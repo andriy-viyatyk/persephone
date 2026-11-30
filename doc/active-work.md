@@ -8,6 +8,9 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
+- *(no epic)*
+  - [ ] US-2265: Glama Dockerfile — run Persephone's MCP server headless in Docker (xvfb + released `.deb` + stdio bridge) so Glama's automated checks pass; config lives in Glama's admin form, not the repo
+
 ## Planned
 
 - *(no epic)*

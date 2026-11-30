@@ -4,6 +4,8 @@
 
 **Website:** [andriy-viyatyk.github.io/persephone](https://andriy-viyatyk.github.io/persephone/) — demo videos, features and use cases, plus the [board catalog](https://andriy-viyatyk.github.io/boards/).
 
+[![Persephone MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/andriy-viyatyk/persephone/badges/score.svg)](https://glama.ai/mcp/servers/andriy-viyatyk/persephone)
+
 ![Demo Video](https://github.com/user-attachments/assets/4ce53cd9-62b9-4a03-b59a-f92e3f877bf2)
 
 ## One viewer for everything
