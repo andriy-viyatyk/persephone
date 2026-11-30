@@ -225,6 +225,31 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Memory growth left open by US-2264
+
+US-2264 (2026-11-30) fixed four leaks and added `main.runtime.processes`. Measure with short stress
+runs: show every page once (a restart mounts only the active page), take a baseline, repeat one
+action, compare. What it left open:
+
+- **The GPU process keeps what browsing adds.** 18 navigations over real sites in one tab: GPU
+  311 → 524 MB, 483 after the page closed; a second round added ~14 MB. A simulated critical
+  memory-pressure signal (`Memory.simulatePressureNotification`) returned 13 MB. Not known: whether
+  it keeps creeping, and whether video is the driver (rerun with and without YouTube from a fresh
+  start). Best lead for the 859 MB seen after 37 h.
+- **A board service process is never stopped when its last page closes** — no idle timer
+  (`src/main/module-service/module-service-supervisor.ts`). A product decision: some services are
+  meant to run in the background.
+- **Small host-side retention for boards:** retired navigation-return claims hold the closed
+  board's iframe and model for 10 minutes (`src/renderer/api/board-navigation-return.ts`);
+  `frameSessionMaps` in `src/renderer/automation/ref.ts` never deletes an entry; main-side board
+  frame and host registries are cleaned only by an explicit unregister
+  (`src/main/board-host/BoardFrameRegistry.ts`, `board-protocol-service.ts`);
+  `boardFileAccess.picks` grows per pick (`src/main/board-file-access.ts`).
+- **Not measured:** Log View and MCP Inspector history (no entry cap), a persistent browser
+  profile's in-memory footprint, unseen mode while on, a Tor browsing run.
+- **Recording:** `recording.start()` never resolves if `cancel()` runs while it waits for the
+  recorder's `start` event (`src/renderer/api/window-recording.ts`).
+
 ### Agent-answered browser JavaScript dialogs leave Electron's native box open
 
 *(Recorded 2026-11-17 during US-2055.)* A web page's `alert`, `confirm` and `prompt` in a browser tab

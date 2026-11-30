@@ -15,6 +15,7 @@ import { pathWatchService } from "../../path-watch-service";
 import { MainUnseenModeNode } from "./main-unseen-mode";
 import { MainSessionNode } from "./main-session";
 import { desktopAwareness } from "../../desktop-awareness";
+import { getProcessMetricsSnapshot } from "./main-process-metrics";
 
 const CAUTION_TOR_RESTART = "restarts the shared Tor daemon and disrupts every active Tor browser partition; bootstrap can take up to 90 seconds.";
 const CAUTION_BOARD_CANCEL = "aborts the board archive download and removes its partial ZIP.";
@@ -92,6 +93,7 @@ const RUNTIME_MEMBERS: readonly IAiMember[] = [
     { name: "paths", kind: "property", summary: "Selected Electron application paths." },
     { name: "uptimeSeconds", kind: "property", summary: "Main-process uptime in seconds." },
     { name: "memoryUsage", kind: "property", summary: "Main-process memory usage scalars." },
+    { name: "processes", kind: "property", summary: "Per-process memory of every Electron process (main, renderers, GPU, utilities), largest first: private and working-set MB, CPU, uptime, and the window, webview or frame URLs each process hosts." },
 ];
 
 const SCRIPT_MEMBERS: readonly IAiMember[] = [
@@ -244,6 +246,7 @@ export class MainRuntimeNode implements IAiVisible {
     get paths() { return this.snapshot.paths; }
     get uptimeSeconds() { return this.snapshot.uptimeSeconds; }
     get memoryUsage() { return this.snapshot.memoryUsage; }
+    get processes() { return getProcessMetricsSnapshot(); }
 
     get aiVision(): IAiVisionDescriptor {
         return {

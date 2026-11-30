@@ -230,7 +230,8 @@ class WindowRecordingModel {
         this.current = undefined;
         this.stopTimer();
         this.unwatchPages();
-        session.recorder?.stream.getTracks().forEach((track) => track.stop());
+        // `output` holds the crop canvas track, which exists before any recorder does.
+        session.output.getTracks().forEach((track) => track.stop());
         session.media.getTracks().forEach((track) => track.stop());
         if (session.video) { session.video.pause(); session.video.srcObject = null; }
         await api.cancelWindowRecording(session.id).catch((error: unknown) => app.ui.notify(t("api.recordingCouldNotRemove", { error: errMessage(error) }), "error"));

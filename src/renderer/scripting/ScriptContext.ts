@@ -6,7 +6,7 @@ import { AppWrapper } from "./api-wrapper/AppWrapper";
 import { PageWrapper } from "./api-wrapper/PageWrapper";
 import { UiFacade } from "./api-wrapper/UiFacade";
 import { styledText } from "./api-wrapper/StyledTextBuilder";
-import { resolveLibraryModule } from "./library-require";
+import { evictRequiredModule, resolveLibraryModule } from "./library-require";
 import { getOrCreateMcpLogViewEditor } from "../api/mcp/log-view-access";
 import { fpResolve } from "../core/utils/file-path";
 import { createIoNamespace } from "./api-wrapper/IoNamespace";
@@ -157,7 +157,7 @@ export class ScriptContext {
                 }
                 const modulePath = id.slice(LIBRARY_PREFIX.length);
                 const resolvedPath = fpResolve(resolveLibraryModule(libraryPath, modulePath));
-                delete nativeRequire.cache[resolvedPath];
+                evictRequiredModule(resolvedPath);
                 globalThis.__activeScriptContext__ = this;
                 try { return nativeRequire(resolvedPath); }
                 finally { globalThis.__activeScriptContext__ = null; }
@@ -169,7 +169,7 @@ export class ScriptContext {
                 try {
                     const resolved = fpResolve(nativeRequire.resolve(id));
                     if (resolved.startsWith(fpResolve(libraryPath))) {
-                        delete nativeRequire.cache[resolved];
+                        evictRequiredModule(resolved);
                     }
                 } catch { /* resolve failed — let native require handle the error */ }
             }
@@ -198,7 +198,7 @@ export class ScriptContext {
             }
             const resolved = fpResolve(ownRequire.resolve(id));
             if (this.libraryPath && resolved.startsWith(fpResolve(this.libraryPath))) {
-                delete nativeRequire.cache[resolved];
+                evictRequiredModule(resolved);
             }
             const previous = globalThis.__activeScriptContext__;
             globalThis.__activeScriptContext__ = this;

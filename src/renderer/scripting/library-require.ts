@@ -74,6 +74,24 @@ export function registerLibraryExtensions(
 }
 
 /**
+ * Drop one module from require.cache so the next require compiles it again.
+ *
+ * Deleting the cache entry alone is not enough: Node also lists every loaded module in its
+ * parent's `module.children` and never removes it, so each re-require would keep the previous
+ * compiled copy (and everything its exports hold) alive for the life of the window.
+ */
+export function evictRequiredModule(resolvedPath: string): void {
+    const cached = require.cache[resolvedPath];
+    if (!cached) return;
+    delete require.cache[resolvedPath];
+    // `parent` is deprecated for finding the importer, but it is the only link to the module
+    // whose `children` array retains this one.
+    const siblings = cached.parent?.children;
+    const index = siblings ? siblings.indexOf(cached) : -1;
+    if (siblings && index !== -1) siblings.splice(index, 1);
+}
+
+/**
  * Clear all require.cache entries under the library folder.
  * Called when library files change (file watcher).
  */
@@ -81,7 +99,7 @@ export function clearLibraryRequireCache(libraryPath: string): void {
     const normalizedLibPath = fpResolve(libraryPath);
     for (const key of Object.keys(require.cache)) {
         if (key.startsWith(normalizedLibPath)) {
-            delete require.cache[key];
+            evictRequiredModule(key);
         }
     }
 }

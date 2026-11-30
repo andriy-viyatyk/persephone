@@ -443,6 +443,8 @@ class TorService {
             await this.setProxyForPartition(partition);
             await ses.clearStorageData();
             await ses.clearCache();
+            // Electron never destroys the session, so drop the rest of what it holds in memory too.
+            await Promise.all([ses.clearCodeCaches({}), ses.clearHostResolverCache(), ses.clearAuthCache()]);
         } catch (err) {
             this.broadcastLog(`Could not fully retire ${partition}: ${errMessage(err)}`);
         }
