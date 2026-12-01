@@ -17,6 +17,8 @@ import { choiceRule, validateCallArguments } from "ai-vision";
 import type { IAiCallContext } from "../ai-vision/root";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import { fpDirname } from "../../core/utils/file-path";
+import { EditorId } from "../../../shared/editor-ids";
+import { editorCatalog } from "../../editors/base/editor-catalog";
 
 // AiVision: the kind-level description of this wrapper. Kept next to the members it
 // describes so a new method and its descriptor entry land in the same diff.
@@ -261,7 +263,11 @@ export class PageCollectionWrapper implements IAiVisible {
                 `pages.openFolder expects an existing directory; use pages.openFile to open a file. Path: ${JSON.stringify(folderPath)}`,
             );
         }
-        const page = await this.pages.openPath(provider.getFolderNavigationUrl(folderPath));
+        // A plain folder resolves to the category view, which only works beside an Explorer panel;
+        // open the bare path so the resolver gives it an Explorer page. Claimed folders (Git Tree,
+        // Mneme, boards) open in their own editor through the Explorer row link.
+        const plainFolder = editorCatalog.resolveFolder(folderPath) === EditorId.categoryView;
+        const page = await this.pages.openPath(plainFolder ? folderPath : provider.getFolderNavigationUrl(folderPath));
         return this.wrap(page);
     }
 
