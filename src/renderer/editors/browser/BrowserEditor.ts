@@ -227,7 +227,8 @@ export class BrowserEditor extends EditorModel<
         this.network.dispose();
         await super.dispose();
 
-        // Clear HTTP cache for this partition to free disk space.
+        // Clear this profile's page caches (HTTP, code, shader, shared dictionaries)
+        // to free disk space; site data stays.
         // Skip incognito/tor: no persist: prefix means no disk storage.
         if (!isPrivateBrowserSession(s)) {
             this.guest.clearCache(this.partition);

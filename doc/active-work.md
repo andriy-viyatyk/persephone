@@ -11,6 +11,7 @@ Overview of all active and planned epics and tasks.
 - *(no epic)*
   - [ ] US-2265: Glama Dockerfile — run Persephone's MCP server headless in Docker (xvfb + released `.deb` + stdio bridge) so Glama's automated checks pass; config lives in Glama's admin form, not the repo
   - [ ] US-2266: `pages.openFolder` on a plain folder opened a bare category view ("Please select a category in the Navigation Panel") instead of an Explorer page — fixed in `PageCollectionWrapper.openFolder`; Git Tree / board / Mneme claims unchanged
+  - [ ] [US-2267: Clear the remaining page caches when a browser tab closes](tasks/US-2267-browser-close-cache-cleanup/README.md) — implemented: shared dictionaries + shader cache added to the per-profile clear on page close; needs a restart to take effect
 
 ## Planned
 

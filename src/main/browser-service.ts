@@ -305,7 +305,13 @@ export const browserService = {
             return;
         }
         const ses = session.fromPartition(partition);
-        await Promise.all([ses.clearCache(), ses.clearCodeCaches({}), ses.clearStorageData({ storages: ["serviceworkers", "cachestorage"] })]);
+        // Page caches only — cookies, localStorage, IndexedDB and File System are site data and stay.
+        await Promise.all([
+            ses.clearCache(),
+            ses.clearCodeCaches({}),
+            ses.clearSharedDictionaryCache(),
+            ses.clearStorageData({ storages: ["serviceworkers", "cachestorage", "shadercache"] }),
+        ]);
     },
     collectDom(key: string) { return collectDom(browserGuests.get(key)); },
     collectLoadedResources(key: string) { return collectLoadedResources(browserGuests.get(key)); },
