@@ -1098,12 +1098,16 @@ The renderer can clear all browsing data for a partition via `ipcRenderer.invoke
 
 ### Automatic Cache Cleanup on Page Close
 
-When a browser page is closed (disposed), its HTTP cache, V8 code cache, and service worker caches are automatically cleared via `BrowserChannel.clearCache`. This prevents Chromium's disk caches from growing indefinitely. Cookies, localStorage, IndexedDB, and sessionStorage are preserved — users stay logged in.
+When a browser page is closed (disposed), its HTTP cache, V8 code cache, shared dictionary cache,
+service worker caches, CacheStorage, and GPU shader cache are automatically cleared via
+`BrowserChannel.clearCache`. The clear is scoped to page caches; cookies, localStorage, IndexedDB,
+File System, and sessionStorage are preserved so users stay logged in.
 
-The `clearCache` IPC handler runs three operations in parallel:
+The `clearCache` IPC handler runs four operations in parallel:
 - `session.clearCache()` — HTTP disk cache (scripts, images, stylesheets)
 - `session.clearCodeCaches({})` — V8 compiled bytecode cache
-- `session.clearStorageData({ storages: ["serviceworkers", "cachestorage"] })` — service worker scripts and CacheStorage
+- `session.clearSharedDictionaryCache()` — shared compression dictionaries
+- `session.clearStorageData({ storages: ["serviceworkers", "cachestorage", "shadercache"] })` — service worker scripts, CacheStorage, and GPU shader cache
 
 Skipped for incognito and Tor pages since they use non-persistent partitions (no `persist:` prefix = memory-only).
 
@@ -1657,6 +1661,10 @@ the active tab's value through a toolbar button and a popover with a vertical Sl
 The popover wheel and guest keyboard or Ctrl+wheel zoom intents change the value in 5% steps.
 `BrowserWebviewModel` updates tab state and sends `BrowserChannel.setZoom`; the main process
 validates the value and verifies that the requesting renderer owns the registered guest.
+
+Browser-tab guests use `transparent: false`, so Chromium paints each page's own background. This
+matters for built-in plain-text and JSON viewers that can choose light or dark text based on
+`color-scheme`; a transparent guest can otherwise show light text over the host's light background.
 
 Browser guests use `zoomMode: "isolated"`, so tabs sharing an origin do not share page zoom.
 The applied guest zoom factor is the host window's zoom factor multiplied by the tab percentage

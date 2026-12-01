@@ -18,6 +18,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 - **Board Explorer trees recover after restart:** restored remote files load their content, and writable actions return when a board service restarts.
 - **Start Mneme also enables it when it is off.** If Mneme is already enabled but stopped, the button restarts the service.
+- **Browser text pages in dark themes:** plain-text and JSON pages now show a readable page background instead of a blank white screen.
 - **Linux shutdown is more reliable.** Persephone no longer aborts when the whole process group receives `SIGTERM`, such as during logout or `systemctl stop`.
 
 ---
