@@ -35,6 +35,7 @@ This page is enough to create and open a board. For the area you are working on,
 | match Persephone's theme; vendor libraries offline; manifest, icon, reload | <!-- board-template:exclude -->[theme-and-assets](theme-and-assets.md) — <!-- /board-template:exclude -->`guides.agents.boards["theme-and-assets"]` |
 | trust, rename or install published boards; review a board | <!-- board-template:exclude -->[published-boards](published-boards.md) — <!-- /board-template:exclude -->`guides.agents.boards["published-boards"]` |
 | ship a board's own `guides` folder | <!-- board-template:exclude -->[own-documentation](own-documentation.md) — <!-- /board-template:exclude -->`guides.agents.boards["own-documentation"]` |
+| read data from a website behind a sign-in with a hidden browser session and a site script | <!-- board-template:exclude -->[browser-sessions](browser-sessions.md) — <!-- /board-template:exclude -->`guides.agents.boards["browser-sessions"]` |
 | find which bridge version added a member; `minBridgeVersion` | <!-- board-template:exclude -->[bridge-versions](bridge-versions.md) — <!-- /board-template:exclude -->`guides.agents.boards["bridge-versions"]` |
 | test a board, read the error log, see the Demo board | <!-- board-template:exclude -->[testing](testing.md) — <!-- /board-template:exclude -->`guides.agents.boards["testing"]` |
 
@@ -80,19 +81,15 @@ The `boards` namespace also exposes shortcut and window operations:
 
 - **`boards.createShortcut(boardRoot, opts?)`**
   -> `Promise<{ linkPath: string } | null>`: create a Windows `.lnk` or Linux `.desktop` board-mode
-  launcher. The root must be absolute, contain `board-manifest.json`, and be trusted or bundled;
-  untrusted boards are rejected with guidance to call `boards.registerBoard(root)`. Without
-  `opts.linkPath`, the Save dialog appears and cancellation returns `null`; Linux defaults to the
-  user applications. An explicit absolute `.lnk` (Windows) or `.desktop` (Linux) path skips the
-  dialog; its parent must exist, and existing files require `opts.overwrite: true`. Returns an
-  absolute path; failures reject without a UI notification.
+  launcher. The root must be absolute, contain `board-manifest.json`, and be trusted or bundled
+  (call `boards.registerBoard(root)` first). Without `opts.linkPath` the Save dialog appears and
+  cancelling returns `null`; an explicit absolute path skips it (its parent must exist; existing
+  files need `opts.overwrite: true`). Failures reject without a UI notification.
 - **`boards.openBoardWindow(boardRoot)`**
   -> `Promise<void>`: create a visible board-mode window or focus the existing one for that root.
   The root must contain `board-manifest.json` and be trusted or bundled; this agent call
   rejects an untrusted board without opening a trust dialog. Use `boards.openBoard(root)` when the
   desired result is an ordinary tab in the current window.
-
-These are host Object Model calls and do not add methods to the board's `persephone` bridge.
 
 ## Develop it
 

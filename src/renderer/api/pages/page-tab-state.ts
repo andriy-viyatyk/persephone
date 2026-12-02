@@ -1,5 +1,6 @@
 import type { PageModel } from "./PageModel";
 import type { OpenFilesState } from "./PagesModel";
+import type { BrowserSessionState } from "../../../shared/browser-session/browser-session-types";
 import { isAudibleEditor } from "../../editors/base/audible-editor";
 
 export type PageTabViewMode = "main" | "right";
@@ -112,4 +113,16 @@ export function canDuplicateModel(page?: PageModel): page is PageModel {
 
 export function canCloseNormal(page: PageModel): boolean {
     return !page.isLockedBoardPage && page.pinSide !== "right";
+}
+
+export interface TabBrowserSessions {
+    sessions: readonly BrowserSessionState[];
+    attention: boolean;
+}
+
+/** The sessions whose owner page is this page or one of its editors (a board passes its editor id). */
+export function tabBrowserSessions(all: readonly BrowserSessionState[], page: PageModel): TabBrowserSessions {
+    const ids = new Set<string>([page.id, ...page.editors.map((editor) => editor.id)]);
+    const sessions = all.filter((session) => session.ownerPageId !== undefined && ids.has(session.ownerPageId));
+    return { sessions, attention: sessions.some((session) => session.attention !== undefined) };
 }

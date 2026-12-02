@@ -30,6 +30,9 @@ export async function runRpc<M extends BoardRpcMethod>(
         throw new BoardRpcError("permission-denied", BoardGrant.deny("service").message);
     }
     if (permission === "dialog") await boardFileAccess.requireDialogPermission(entry.root);
+    if (permission === "browser-session" && !boardTrustService.getGrantFromSnapshot(entry.root)?.browserSessions().length) {
+        throw new BoardRpcError("permission-denied", BoardGrant.deny("browser session").message);
+    }
     if (handler.liveFrameOnly && (!entry.isCurrent() || !entry.token || entry.hostWebContents.isDestroyed())) {
         throw new BoardRpcError("cancelled", "The board frame is closed.");
     }

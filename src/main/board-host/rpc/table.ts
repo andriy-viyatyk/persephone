@@ -5,6 +5,7 @@ import { fileHandlers } from "./files";
 import { serviceHandlers } from "./services";
 import { storageHandlers } from "./storage";
 import { createWatchHandlers } from "./watch";
+import { createBrowserSessionHandlers } from "./browser-session";
 import type { BoardBridgeConnections } from "../BoardBridgeConnections";
 import type { BoardJobRetention } from "../BoardJobRetention";
 import { hostRequest } from "./context";
@@ -22,6 +23,8 @@ export function createBoardRpcHandlers(dependencies: {
 }): {
     handlers: BoardRpcHandlerTable;
     recheckBoardWatches: (boardRoot: string) => Promise<void>;
+    closeBrowserSessions: (boardId: string) => void;
+    recheckBrowserSessions: (boardRoot: string) => Promise<void>;
 } {
     const watchDomain = createWatchHandlers(dependencies.connections);
     const appHandlers = createAppHandlers({
@@ -29,13 +32,19 @@ export function createBoardRpcHandlers(dependencies: {
         currentTimeout: dependencies.currentTimeout,
         hostRequest,
     });
-    const handlers = merge(merge(merge(merge(merge(
+    const sessionDomain = createBrowserSessionHandlers({
+        connections: dependencies.connections,
+        currentTimeout: dependencies.currentTimeout,
+    });
+    const handlers = merge(merge(merge(merge(merge(merge(
         fileHandlers,
         watchDomain.handlers,
-    ), serviceHandlers), capabilityHandlers), storageHandlers), appHandlers);
+    ), serviceHandlers), capabilityHandlers), storageHandlers), appHandlers), sessionDomain.handlers);
     return {
         handlers: handlers satisfies BoardRpcHandlerTable,
         recheckBoardWatches: watchDomain.recheckBoardWatches,
+        closeBrowserSessions: sessionDomain.closeBrowserSessions,
+        recheckBrowserSessions: sessionDomain.recheckBrowserSessions,
     };
 }
 

@@ -45,7 +45,7 @@ export class PagesPersistenceModel {
     private restored = false;
 
     saveState = async (): Promise<void> => {
-        if (!this.restored || appWindow.isBoardMode) return;
+        if (!this.restored || appWindow.isEphemeral) return;
 
         const { pages, leftRight } = this.model.state.get();
         const pageDescriptors: PageDescriptor[] = pages.map((p) => p.getDescriptor()).filter(isPersistedPage);
@@ -69,7 +69,7 @@ export class PagesPersistenceModel {
     saveStateDebounced = debounce(this.saveState, 500, () => this.restored);
 
     restoreState = async () => {
-        if (appWindow.isBoardMode) return;
+        if (appWindow.isEphemeral) return;
         const data = parseObject(
             await appFs.getDataFile(openFilesNameTemplate),
         ) as Partial<WindowState> | undefined;
@@ -267,7 +267,7 @@ export class PagesPersistenceModel {
      */
     init = async () => {
         try {
-            if (!appWindow.isBoardMode) await this.restoreState();
+            if (!appWindow.isEphemeral) await this.restoreState();
         } finally {
             this.restored = true;
         }

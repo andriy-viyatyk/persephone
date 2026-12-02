@@ -14,6 +14,7 @@ import {
 import { runAppStartupPhase, type AppStartupContext } from "./app-startup";
 import type { PagesModel } from "./pages/PagesModel";
 import type { ILinkData } from "./types/io.link-data";
+import { readBrowserSessionId } from "../../shared/browser-session/session-window-arguments";
 
 // Note: IApp (.d.ts) is the script-facing interface for Monaco IntelliSense.
 // App class has additional internal methods and rich internal types.
@@ -114,7 +115,7 @@ class App {
             }
 
             this._serviceValues[descriptor.key] = value;
-            if (!descriptor.initialize) continue;
+            if (!descriptor.initialize || (descriptor.skipInitializeInSessionWindow && readBrowserSessionId(process.argv) !== undefined)) continue;
             try {
                 await descriptor.initialize(value as never);
             } catch (error) {
@@ -156,6 +157,7 @@ class App {
     private _startupContext(rendererIndex: Promise<unknown>): AppStartupContext {
         return {
             rendererIndex,
+            isSessionWindow: readBrowserSessionId(process.argv) !== undefined,
             init: () => this.init(),
             initSetup: () => this.initSetup(),
             loadAppServices: () => this._loadServices(),

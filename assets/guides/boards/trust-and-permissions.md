@@ -87,6 +87,7 @@ The permission list in the trust dialog uses these meanings:
 | `camera`, `microphone`, `computerAudio`, `geolocation` | Use your camera or microphone, capture audio playing on your computer, or read this device's location. Computer audio capture is available on Windows and Linux. Cancellation is currently unavailable on Linux because its echo tuning has not been verified. |
 | `notifications` | Show desktop notifications. |
 | `themes` | Create, change, delete, and apply app themes. This does not grant `appScripting`. |
+| `browserSessions` | Open the listed websites in your browser profiles signed in as you, run the board's own script there, and read anything you can see there; the dialog also shows the board's stated purpose. **Full access.** This applies to every browser profile you have, including ones already signed in to those sites; the board chooses which. While a board has a session open, its page tab shows a sessions button (see [Page Tabs](../screens/tabs.md)). Adding a session, widening its sites, or changing its script or purpose asks you again; removing a session or narrowing its sites does not. |
 
 The board frame's CSP also blocks direct remote `fetch()`/XHR connections. `openExternal` is a
 separate permission for launching links in the OS browser or another app; it does not control service

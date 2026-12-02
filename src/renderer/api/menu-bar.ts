@@ -60,7 +60,7 @@ export class MenuBarModel implements IMenuBar {
     }
 
     open = (folderId?: string): void => {
-        if (appWindow.isBoardMode) return;
+        if (appWindow.isEphemeral) return;
         if (folderId !== undefined) {
             const folder = this.findFolder(folderId);
             if (!folder) {
@@ -88,12 +88,12 @@ export class MenuBarModel implements IMenuBar {
     };
 
     toggle = (): void => {
-        if (appWindow.isBoardMode) return;
+        if (appWindow.isEphemeral) return;
         this.setOpen(!this.isOpen);
     };
 
     openLegacy = (panelId?: string): void => {
-        if (appWindow.isBoardMode) return;
+        if (appWindow.isEphemeral) return;
         const folder = panelId ? this.findFolder(panelId) : undefined;
         this.state.update((state) => {
             state.isOpen = true;

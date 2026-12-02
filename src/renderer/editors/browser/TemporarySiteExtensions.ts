@@ -18,6 +18,8 @@ export interface TemporarySiteExtensionEntry {
     readonly scriptPath?: string | string[];
     readonly inline: boolean;
     readonly source?: string;
+    /** In-process source reader (board site scripts); called on every injection, never exposed by list(). */
+    readonly sourceProvider?: () => Promise<string>;
     readonly params: Record<string, unknown>;
     readonly serializedParams: string;
     readonly revision: number;
@@ -38,7 +40,7 @@ export class TemporarySiteExtensions {
     private readonly outcomes = new Map<string, Map<string, { status: "pending" | "injected" | "deferred" | "error"; error?: string }>>();
     private revision = 0;
 
-    async attach(options: TemporarySiteExtensionOptions): Promise<{ entry: TemporarySiteExtensionEntry; previous?: TemporarySiteExtensionEntry }> {
+    async attach(options: TemporarySiteExtensionOptions, sourceProvider?: () => Promise<string>): Promise<{ entry: TemporarySiteExtensionEntry; previous?: TemporarySiteExtensionEntry }> {
         if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Options must be an object.");
         const authority = parseTemporarySiteExtensionHost(options.host);
         if (options.name !== undefined && (typeof options.name !== "string" || options.name.length > 256)) {
@@ -46,7 +48,8 @@ export class TemporarySiteExtensions {
         }
         const hasPath = options.scriptPath !== undefined;
         const hasSource = options.source !== undefined;
-        if (hasPath === hasSource) throw new Error("Provide exactly one of scriptPath or source.");
+        const hasProvider = sourceProvider !== undefined;
+        if (Number(hasPath) + Number(hasSource) + Number(hasProvider) !== 1) throw new Error("Provide exactly one of scriptPath or source.");
         let scriptPath: string | string[] | undefined;
         let source: string | undefined;
         if (hasPath) {
@@ -56,7 +59,7 @@ export class TemporarySiteExtensions {
             validateTemporaryExtensionPath(options.scriptPath);
             scriptPath = Array.isArray(options.scriptPath) ? [...options.scriptPath] : options.scriptPath;
             await resolveTemporaryExtensionSources(scriptPath);
-        } else {
+        } else if (hasSource) {
             if (typeof options.source !== "string") throw new Error("source must be a string.");
             source = options.source;
             if (new TextEncoder().encode(source).byteLength > 1024 * 1024) throw new Error("source must be at most 1 MiB of UTF-8 text.");
@@ -70,6 +73,7 @@ export class TemporarySiteExtensions {
             ...(scriptPath === undefined ? {} : { scriptPath }),
             inline: source !== undefined,
             ...(source === undefined ? {} : { source }),
+            ...(sourceProvider ? { sourceProvider } : {}),
             params,
             serializedParams,
             revision: ++this.revision,

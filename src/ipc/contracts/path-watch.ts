@@ -24,7 +24,8 @@ export interface PathWatchBatch {
 
 export type PathWatchOwner =
     | { kind: "window"; windowIndex: number }
-    | { kind: "board"; boardRoot: string; boardName: string };
+    | { kind: "board"; boardRoot: string; boardName: string }
+    | { kind: "session"; sessionId: string };
 
 export interface PathWatchSubscribeRequest {
     clientId: string;

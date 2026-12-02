@@ -136,7 +136,7 @@ export class KeyboardService {
                     e.preventDefault();
                     if (matchesShortcut(e, keymap.newWindow)) {
                         api.openNewWindow();
-                    } else if (!appWindow.isBoardMode) {
+                    } else if (!appWindow.isEphemeral) {
                         // Board windows open only the board's own pages.
                         pages.lifecycle.addEmptyPage();
                     }

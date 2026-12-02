@@ -2,6 +2,7 @@ import { englishMessage, t, untranslated } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
 import { BoardGrant, type BoardGrantInput } from "../../../shared/board/board-grant";
 import type { BoardPermissionFlags } from "../../../shared/board/board-permissions";
+import type { BoardBrowserSessionDeclaration } from "../../../shared/board/board-browser-sessions";
 
 export const BOARD_PERMISSION_INTRODUCTION = englishMessage("board.permissionIntroduction");
 export const LEGACY_PERMISSION_EXPLANATION = englishMessage("board.legacyPermissionExplanation");
@@ -116,6 +117,12 @@ function flagLine(key: FlagKey, value: Exclude<FlagValue, false>): BoardPermissi
     );
 }
 
+/** One line per declared browser session; hosts and purpose only (the id and script path are internal). */
+function browserSessionLine({ id, hosts, purpose }: BoardBrowserSessionDeclaration): BoardPermissionLine {
+    return line(`browser-session:${id}`, "board.permissionBrowserSession",
+        { hosts: hosts.join(", "), purpose }, true, "board.permissionBrowserSessionDetail");
+}
+
 const UNRESTRICTED_LINE = line("unrestricted", "board.permissionUnrestricted");
 
 export function boardPermissionLines(grant: BoardGrant): BoardPermissionLine[] {
@@ -124,6 +131,7 @@ export function boardPermissionLines(grant: BoardGrant): BoardPermissionLine[] {
     const lines: BoardPermissionLine[] = [];
     for (const item of items) {
         if (item.kind === "flag") lines.push(flagLine(item.flag, item.value));
+        else if (item.kind === "browser-session") lines.push(browserSessionLine(item.session));
     }
     if (!lines.length) lines.push(line("none", "board.permissionNone"));
     return lines;
@@ -160,5 +168,7 @@ export function boardPermissionDiffLines(
 ): BoardPermissionDiffLine[] {
     return granted.compare(proposed).map(({ item, mark }) => item.kind === "unrestricted"
         ? { ...UNRESTRICTED_LINE, mark }
-        : { ...flagLine(item.flag, item.value), mark });
+        : item.kind === "browser-session"
+            ? { ...browserSessionLine(item.session), mark }
+            : { ...flagLine(item.flag, item.value), mark });
 }

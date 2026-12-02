@@ -508,8 +508,8 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             }
             metadata.append(this.infoRow(t("board.serviceProviders"), providers));
         }
-        if ((info.serviceDeclarationIssues?.length ?? 0) > 0) {
-            for (const issue of info.serviceDeclarationIssues ?? []) {
+        if ((info.manifestDeclarationIssues?.length ?? 0) > 0) {
+            for (const issue of info.manifestDeclarationIssues ?? []) {
                 metadata.append(text(`${untranslated(issue.name)}: ${untranslated(issue.reason)}`, { size: "sm", color: "warning" }));
             }
         }

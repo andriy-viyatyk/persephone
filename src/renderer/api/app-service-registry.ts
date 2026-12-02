@@ -16,6 +16,8 @@ export interface AppServiceDescriptor<TKey extends AppServiceKey, TValue> {
     readonly key: TKey;
     readonly load: () => Promise<TValue>;
     readonly initialize?: (value: TValue) => Promise<void> | void;
+    /** `initialize` calls an endpoint that requires an `openWindows` record, which a browser-session window lacks. */
+    readonly skipInitializeInSessionWindow?: true;
 }
 
 type AppServiceDescriptorUnion = {
@@ -92,6 +94,7 @@ export const appServiceDescriptors = [
     }),
     defineService({
         key: "capabilities",
+        skipInitializeInSessionWindow: true,
         load: async (): Promise<IApp["capabilities"]> => (await import("./capabilities/CapabilitiesClient")).capabilities,
         initialize: async (): Promise<void> => {
             await (await import("./capabilities/CapabilitiesClient")).capabilities.loadIndex();

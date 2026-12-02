@@ -92,31 +92,8 @@ board may legitimately spawn a process — but every one of them needs a reason 
 
 An enabled `service` declaration grants its background process capability. Review it as another
 process and supply-chain surface. `execute`, `service`, and `appScripting` each imply Full access.
-The permission lines use the approved wording:
-
-> This board can do only what is listed below. Without any permission it can still show its own
-> pages, work with the document you open in it, copy to the clipboard, and open links inside
-> Persephone.
-
-| Manifest declaration | Capability and approved permission line |
-|---|---|
-| `execute: true` | Run programs/scripts. “Run programs and scripts on this computer.” — **Full access** |
-| `service: true` | Background program. “Run a background program while Persephone is open.” — **Full access** |
-| `fileSystem: false` | `readFile()` can read only the exact currently hosted document; other reads, writes, and dialogs are denied. Own `board://` assets still work. |
-| `fileSystem: "board"` | Board folder and files picked in its dialogs. “Read and write files in this board's folder (including its own code) and files you pick in its dialogs.” |
-| `fileSystem: "full"` | Any accessible file. “Read and write any file you can access.” — **Full access** |
-| `openExternal: true` | Final OS/browser/application launch. “Open links or files in your browser or another app.” Internal Persephone links still work. Without this permission, an HTTP(S) link using the OS-default-browser setting falls back to an internal Browser tab and is noted in the board log; other external schemes are blocked. |
-| `appScripting: true` | `persephone.call`, capabilities, app scripts/agent tools. “Control Persephone: run app scripts, open and change pages, use agent tools.” — **Full access** |
-| `network: false` | Denies `persephone.fetch()`. |
-| `network: "internet"` | Public services only. “Connect to public internet services; local and private network addresses are blocked.” |
-| `network: "full"` | Internet, computer and LAN. “Connect to the internet, this computer, and your local network.” — **Full access** |
-| `clipboardRead: true` | “Read the contents of your clipboard.” Clipboard writes remain available. |
-| `camera: true` | “Use your camera.” |
-| `microphone: true` | “Use your microphone.” |
-| `computerAudio: true` | “Capture audio playing on your computer.” |
-| `geolocation: true` | “Read this device's location.” |
-| `notifications: true` | “Show desktop notifications.” |
-| `themes: true` | “Create, change, delete, and apply app themes.” This grants only `persephone.themes.*`, not `appScripting`. |
+The permission lines use the approved wording; the full flag-to-line table is in
+[Boards — permissions](./boards/permissions.md#board-permissions).
 
 An all-false manifest says **“No permissions requested.”** Legacy boards are labelled **“Unrestricted”**
 with this explanation: “This board uses an older manifest without permission settings, so it can do
@@ -139,6 +116,16 @@ reductions reconcile silently. When you are reviewing a board for the user, neve
 **Trust Board**, **Accept** or **Unregister board** unless the user expressly asks for that outcome.
 (A board you are building at the user's request is different — you answer its dialogs yourself; see
 the Boards guide, "Who answers the trust dialogs".)
+
+**Browser sessions.** A board that declares `permissions.browserSessions` runs its own script
+inside pages signed in as the user, on any profile, so it is **Full access**. For each session check:
+
+- `hosts`: exact host names the stated purpose actually needs; no unrelated or user-content hosts.
+- `script`: read the file in full. It must read only what `purpose` says, return only that, and send
+  nothing elsewhere (look for `fetch`, `XMLHttpRequest`, `sendBeacon`, forms, cookie and storage reads).
+- `purpose`: specific and matches what the board shows.
+- Calls to `persephone.browserSession.open`: which `profile`, `private` or `tor`, and what the board does with results.
+- `minBridgeVersion` is `1.69.0` or newer. See [browser sessions](./boards/browser-sessions.md).
 
 For theme operations, verify the board declares `themes: true` and uses only the finite
 `persephone.themes.*` methods documented in the [board guide](./boards/bridge.md#the-persephonethemes-bridge).

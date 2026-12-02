@@ -6,6 +6,7 @@ import { MenuBarModel } from "./menu-bar";
 import { WindowScreen } from "./window-screen";
 import { settings } from "./settings";
 import type { IWindow } from "./types/window";
+import { readBrowserSessionId } from "../../shared/browser-session/session-window-arguments";
 
 /**
  * Tell the main process this window has finished persisting its state and may
@@ -39,6 +40,7 @@ export class Window implements IWindow {
     getGlobalMuteSnapshot = globalMuteClient.snapshot;
     releaseAllGlobalMute = globalMuteClient.releaseAll;
     private readonly _boardRoot: string | undefined;
+    private readonly _browserSessionId: string | undefined;
     readonly menuBar = new MenuBarModel();
     readonly screen = new WindowScreen();
     private _windowIndex: number | null = null;
@@ -52,6 +54,7 @@ export class Window implements IWindow {
 
     constructor() {
         const boardArgument = process.argv.find((argument) => argument.startsWith("--persephone-board-root="));
+        this._browserSessionId = readBrowserSessionId(process.argv);
         this._boardRoot = boardArgument ? decodeURIComponent(boardArgument.slice("--persephone-board-root=".length)) : undefined;
         this._initWindowIndex();
         this._initMcpStatus();
@@ -115,6 +118,11 @@ export class Window implements IWindow {
     }
 
     get isBoardMode(): boolean { return this._boardRoot !== undefined; }
+    /** A browser-session window: a stripped window hosting one browser page for a board's session. */
+    get isSessionMode(): boolean { return this._browserSessionId !== undefined; }
+    get browserSessionId(): string | undefined { return this._browserSessionId; }
+    /** Windows whose pages are not the user's persisted tab set (board and browser-session windows). */
+    get isEphemeral(): boolean { return this.isBoardMode || this.isSessionMode; }
     get boardRoot(): string | undefined { return this._boardRoot; }
 
     toggleWindow(): void {

@@ -709,6 +709,17 @@ matching board target, additional claimed-source opens in the same renderer wind
 existing board page and enqueue the new source URL there instead of creating another page. This is
 per-window routing; boards that do not opt in keep the ordinary multi-page behavior.
 
+**Board-owned browser sessions:** A board may declare named `permissions.browserSessions` entries
+with allowed hosts and a script path contained by its root. The user grants this permission with
+the board's other permissions; changing the declaration requires renewed trust. The board opens a
+session through `persephone.browserSession.open()`, selecting a named profile, Private, or Tor.
+Main owns the session window and browser partition, and closes it when its owning board page or
+bridge connection ends. The site script uses the existing main-world site-extension runtime and is
+injected only on declared hosts. While hidden, main blocks navigation outside those hosts and sends
+an attention event; when shown, the window exposes its real address bar and allows sign-in and
+provider pop-ups. Site-script methods return their structured-clone results directly to the board.
+This path is separate from agent browser automation and its bounded `.app` projection.
+
 **Bridge (`window.persephone`):**
 - `persephone.call(path, options?)` is a page-scoped bridge operation over the board's MessagePort. The renderer resolves the AiVision tree using the Board's hosting page (not whichever tab is active), returns JSON-safe shaped values with hints disabled, and rechecks Board trust for every call. It exposes the renderer tree only; process-wide `main` and `windows` routing belongs to the MCP tool.
 - Board `.app` registration has two lifecycles. The main frame's initial `expose()` (and a new remote after reload or a second `expose()`) sends `reason: "register"`; `remote.refresh()` sends `reason: "refresh"` when the same live remote republishes a changed shape. `BoardAiVisionChannel` increments `token` for every shape publication so the facade rebuilds its proxy, but increments `incarnation` only for a new remote. The token is the proxy-cache/shape-generation key; the incarnation is the in-flight-request validity key, so refresh replaces the cached shape without cancelling requests already using the same live handlers.

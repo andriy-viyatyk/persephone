@@ -59,6 +59,8 @@ export const boardCatalog = {
     permissionGeolocation: { message: "Read this device's location." },
     permissionNotifications: { message: "Show desktop notifications." },
     permissionThemes: { message: "Create, change, delete, and apply app themes." },
+    permissionBrowserSession: { message: "Open {hosts} in your browser profiles signed in as you, run its own script there, and read anything you can see there. Purpose: {purpose}", note: "{hosts} is a comma-separated list of web host names; keep it unchanged. {purpose} is text written by the board's author." },
+    permissionBrowserSessionDetail: { message: "This applies to every browser profile you have, including ones already signed in to these sites. The board chooses which profile to use." },
     permissionUnrestricted: { message: "Unrestricted" },
     permissionNone: { message: "No permissions requested." },
     permissionChangeTitle: { message: "Board permissions changed" },

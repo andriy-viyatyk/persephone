@@ -4,6 +4,8 @@ import { DialogsView } from "./ui/dialogs/DialogsView";
 import { installBoardDialogController } from "./ui/dialogs/board-dialog-controller";
 import { PoppersView } from "./ui/dialogs/poppers/PoppersView";
 import { MainPageView } from "./ui/app/MainPageView";
+import { SessionWindowView } from "./ui/app/SessionWindowView";
+import { appWindow } from "./api/window";
 import { installGlobalStyles } from "./theme/global-styles";
 import { installPageActivationEvents } from "./scripting/ai-vision/page-activation";
 import { installBoardWindowIdentity } from "./editors/board/board-window-identity";
@@ -23,7 +25,8 @@ export function mount(container: HTMLElement): () => void {
     const disposePageActivationEvents = installPageActivationEvents();
 
     const disposeBoardWindowIdentity = installBoardWindowIdentity();
-    const mainPage = new MainPageView({});
+    // A browser-session window shows only its one browser page; dialogs, progress, alerts and poppers stay for it.
+    const mainPage = appWindow.isSessionMode ? new SessionWindowView({}) : new MainPageView({});
     container.append(mainPage.root);
     mainPage.mount();
 

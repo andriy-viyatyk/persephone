@@ -1,3 +1,5 @@
+import { normalizeBrowserSessions, type BoardBrowserSessionDeclaration, type BoardBrowserSessionIssueReporter } from "./board-browser-sessions";
+
 export interface BoardPermissionFlags {
     execute: boolean;
     service: boolean;
@@ -15,11 +17,14 @@ export interface BoardPermissionFlags {
 }
 
 export type NormalizedBoardPermissions =
-    | { kind: "flags"; flags: BoardPermissionFlags }
+    | { kind: "flags"; flags: BoardPermissionFlags; browserSessions?: BoardBrowserSessionDeclaration[] }
     | { kind: "legacy"; service: boolean };
 
-/** Parses raw manifest input only; this is not idempotent for normalized values. Use BoardGrant.fromManifest for raw values. */
-export function normalizePermissions(raw: unknown): NormalizedBoardPermissions {
+/**
+ * Parses raw manifest input only; this is not idempotent for normalized values. Use BoardGrant.fromManifest for raw values.
+ * `browserSessions` is omitted when empty so existing boards and stored grants keep identical JSON.
+ */
+export function normalizePermissions(raw: unknown, report?: BoardBrowserSessionIssueReporter): NormalizedBoardPermissions {
     if (Array.isArray(raw)) {
         return { kind: "legacy", service: raw.some((entry) => typeof entry === "string" && entry.trim() === "service") };
     }
@@ -28,6 +33,7 @@ export function normalizePermissions(raw: unknown): NormalizedBoardPermissions {
     const source = raw as Record<string, unknown>;
     const fileSystem = source.fileSystem;
     const network = source.network;
+    const browserSessions = normalizeBrowserSessions(source.browserSessions, report);
     return {
         kind: "flags",
         flags: {
@@ -45,5 +51,6 @@ export function normalizePermissions(raw: unknown): NormalizedBoardPermissions {
             notifications: source.notifications === true,
             themes: source.themes === true,
         },
+        ...(browserSessions.length ? { browserSessions } : {}),
     };
 }

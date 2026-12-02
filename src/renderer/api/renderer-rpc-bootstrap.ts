@@ -1,4 +1,5 @@
 import { registerBoardHostRpc } from "./boards/board-host-rpc";
+import { registerBrowserSessionRpc } from "./browser-sessions/session-rpc";
 import { registerBoardServiceSettingsRpc } from "./board-service-settings";
 import { registerBoardServiceVarsRpc } from "./board-service-vars";
 import { registerMcpCallRpc } from "./mcp/mcp-call-rpc";
@@ -15,6 +16,7 @@ export function initRendererRpc(): void {
     registerBoardServiceSettingsRpc(rendererRpc);
     registerBoardServiceVarsRpc(rendererRpc);
     registerCapabilityOpenRpc(rendererRpc);
+    registerBrowserSessionRpc(rendererRpc);
     rendererRpc.init();
 }
 

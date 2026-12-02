@@ -3,7 +3,8 @@ import { normalizeCapabilityDeclarations, type CapabilityMethod } from "../capab
 import { normalizeBoardLanguages, type BoardLanguages } from "../i18n/board-pack";
 import { normalizeBoardServicePath, normalizeServiceInterfaces, normalizeServiceUses, type BoardServiceInterfaceDeclaration, type BoardServiceUseDeclaration } from "./board-service-declarations";
 import { normalizeBrowserUrlMasks, normalizeFileMasks, normalizeFolderMasks, normalizeFolderEditorMasks, normalizeContentMasks } from "./board-masks";
-import { normalizePermissions, type BoardPermissionFlags, type NormalizedBoardPermissions } from "./board-permissions";
+import type { RawBoardBrowserSession } from "./board-browser-sessions";
+import { normalizePermissions,type BoardPermissionFlags, type NormalizedBoardPermissions } from "./board-permissions";
 import { normalizeBoardSettings, type BoardSettingDeclaration } from "./board-settings-declarations";
 import { normalizeStringList } from "./normalize-string-list";
 
@@ -77,8 +78,9 @@ export interface RawBoardManifest {
     /** Optional capabilities declared by the board. Values are disclosed and forward-compatible.
      * Known disclosure values include `service`, `contentProviders`, and `capabilities`; unknown
      * non-empty values remain visible so newer boards can be inspected by older Persephone builds.
+     * The object form may also carry `browserSessions`, an object keyed by session id (hosts, script, purpose).
      */
-    permissions?: BoardPermissionFlags | string[];
+    permissions?: (BoardPermissionFlags & { browserSessions?: Record<string, RawBoardBrowserSession> }) | string[];
     /** Board-relative Node service entry path, honored only by the service supervisor. */
     service?: string;
     serviceInterfaces?: BoardServiceInterfaceDeclaration[];
@@ -246,7 +248,7 @@ export interface NormalizedBoardManifest {
     secondaryViews?: SecondaryViewDecl[];
     guides?: string;
     association: BoardEditorAssociation | null;
-    issues: { kind: "capability" | "settings" | "service-interface"; name: string; reason: string }[];
+    issues: { kind: "capability" | "settings" | "service-interface" | "browser-session"; name: string; reason: string }[];
 }
 
 export function normalizeContentProviders(raw: unknown): BoardContentProviderDeclaration[] {
@@ -343,7 +345,7 @@ export function parseBoardManifest(raw: unknown): NormalizedBoardManifest | null
     const issues: NormalizedBoardManifest["issues"] = [];
     const normalized: NormalizedBoardManifest = {
         schemaVersion: source.schemaVersion,
-        permissions: normalizePermissions(source.permissions),
+        permissions: normalizePermissions(source.permissions, (name, reason) => { issues.push({ kind: "browser-session", name, reason }); }),
         association: null,
         issues,
     };

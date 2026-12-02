@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { normalizeServiceUses, type BoardServiceUseDeclaration } from "../shared/board/board-service-declarations";
 import type { NormalizedBoardPermissions } from "../shared/board/board-permissions";
+import { restoreBrowserSessions } from "../shared/board/board-browser-sessions";
 import { BoardRoot } from "../shared/board/board-root";
 import { JsonFileStore } from "./json-file-store";
 import { readBoardManifest } from "./board-manifest-reader";
@@ -76,6 +77,11 @@ function validateTrustFile(value: unknown, ctx: { markDirty(): void }): TrustedB
                         (flags as { computerAudio?: boolean }).computerAudio = false;
                         migrated = true;
                     }
+                    // A hand-edited or corrupted list shrinks to its valid subset (fail closed); a missing field stays missing.
+                    const stored = normalized as Extract<NormalizedBoardPermissions, { kind: "flags" }>;
+                    const restored = restoreBrowserSessions(stored.browserSessions);
+                    if (restored.length) stored.browserSessions = restored;
+                    else delete stored.browserSessions;
                 }
             } else if (!reason) reason = "permission kind is invalid";
             if (reason) {

@@ -1,3 +1,28 @@
+## EPIC-221 — Board browser sessions
+
+Completed 2026-12-03. A board opens a website in a browser session window it controls (hidden or shown, on a profile it
+names), injects its own site script on the declared hosts, and gets structured data back from the signed-in page. Exit
+check: the local download-statistics board's `GitHub site` screen reads GoatCounter visits through a hidden session.
+
+- **Session window host (US-2272):** `BrowserSessionService` (`src/main/browser-session/`) owns one Persephone renderer
+  window per session in a stripped session mode hosting one ordinary browser page; hidden windows keep timers running,
+  report a visible page and never take focus; main-frame navigation off the declared hosts is cancelled while hidden
+  (`attention`); the X ends the session; `openInBrowserTab`. Session windows are not `openWindows` records.
+- **Manifest permission (US-2273):** `permissions.browserSessions` parsed in `src/shared/board/board-browser-sessions.ts`,
+  carried in the grant; one trust line per session (hosts, purpose, Full access); widening re-prompts, narrowing reduces.
+- **Board API (US-2274, bridge 1.69.0):** `persephone.browserSession.open` with `app.*` calls into the site script via
+  `webview.executeJavaScript` (structured clone, no cap: 128 MiB and `Uint8Array` verified); script re-read with real-path
+  containment on every injection; sessions close with the board connection.
+- **Sessions tab button (US-2275):** globe button with attention dot, tooltip and popover (Show/Hide/Close) driven by a
+  per-window session store and user-control endpoints.
+- **Guides (US-2276):** `agents/boards/browser-sessions.md`; permissions, review, trust and tabs pages; bridge history split.
+- **Fixes found during verification:** stopping a navigation inside `did-start-navigation` crashed main (now deferred);
+  the first page load of a session was not reported; the junction-escape error named the wrong permission.
+- **Known limits:** manifest hosts take no port; a session window costs a renderer process (350-450 MB in the dev build);
+  the Windows title bar and the guest page's root scrollbars do not follow the Persephone theme.
+- Planned and implemented by Sonnet subagents (user decision for this epic), reviewed and verified by Claude; completion
+  skills and translations by Codex.
+
 ## EPIC-220 — FTP board (remote trees phase 4)
 
 Completed 2026-11-28. Phase 4 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md): an FTP board in

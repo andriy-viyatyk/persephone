@@ -9,7 +9,7 @@ export async function saveWindowStateForShutdown(): Promise<void> {
     } else if (windowRecording.state.status === "ready") {
         await windowRecording.cancel();
     }
-    if (appWindow.isBoardMode) return;
+    if (appWindow.isEphemeral) return;
     await Promise.all(pages.state.get().pages.map((model) => model.saveState()));
     await pages.persistence.saveState();
 }

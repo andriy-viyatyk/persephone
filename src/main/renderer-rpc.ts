@@ -30,6 +30,14 @@ const pendingRequests = new PendingRequests<RendererRpcReply, PendingMeta, strin
     abortError: (reason) => reason ?? codedError("cancelled"),
 });
 const webContentsDisposers = new Map<number, () => void>();
+/** Renderers that are not `openWindows` records (browser-session windows), addressed by `{ webContents }`. */
+const extraTargets = new Map<WebContents, Promise<void>>();
+
+/** Lets `requestRenderer({ webContents })` reach a renderer outside `openWindows`; `whenReady` gates delivery. */
+export function registerRendererRpcTarget(contents: WebContents, whenReady: Promise<void>): () => void {
+    extraTargets.set(contents, whenReady);
+    return () => { if (extraTargets.get(contents) === whenReady) extraTargets.delete(contents); };
+}
 
 function ensureReplyListener(): void {
     if (ipcInitialized) return;
@@ -81,24 +89,27 @@ export async function requestRenderer<M extends RendererRpcMethod>(
 
     const targetWebContents = target && "webContents" in target ? target.webContents : undefined;
     const windowIndex = targetWebContents ? undefined : target && "windowIndex" in target ? target.windowIndex : undefined;
-    const windowData = targetWebContents
+    const extraReady = targetWebContents ? extraTargets.get(targetWebContents) : undefined;
+    const windowData = extraReady ? undefined : targetWebContents
         ? openWindows.allWindowData().find((entry) => entry.window?.window === BrowserWindow.fromWebContents(targetWebContents))
         : windowIndex !== undefined
             ? openWindows.findWindowDataByIndex(windowIndex)
             : openWindows.allWindowData().find((entry) => !entry.boardRoot && entry.window);
 
-    if (!windowData) {
+    if (!windowData && !extraReady) {
         throw codedError("window-unavailable", target && "webContents" in target
             ? "The Board host renderer is unavailable."
             : windowIndex !== undefined ? `Window ${windowIndex} does not exist` : "No renderer window available");
     }
-    if (!windowData.window) {
+    if (windowData && !windowData.window) {
         throw codedError("window-unavailable", `Window ${windowIndex} is closed. Use windows[${windowIndex}].open() to reopen it first.`);
     }
-    if (windowData.whenReady) await windowData.whenReady;
+    if (extraReady) await extraReady;
+    else if (windowData?.whenReady) await windowData.whenReady;
     if (signal?.aborted) throw signal.reason ?? codedError("cancelled");
 
-    const webContents = windowData.window.window.webContents;
+    const webContents = extraReady ? targetWebContents : windowData?.window?.window.webContents;
+    if (!webContents) throw codedError("window-unavailable", "No renderer window available");
     trackWebContents(webContents);
     const { id, promise } = pendingRequests.create(timeoutMs ?? REQUEST_TIMEOUT_MS, signal, {
         meta: { startedAt: Date.now(), method, webContentsId: webContents.id },

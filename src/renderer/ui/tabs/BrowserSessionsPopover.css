@@ -1,0 +1,75 @@
+@layer app {
+    /* Adopts the popover shell as its root, so it declares its whole layout (see uikit/CLAUDE.md). */
+    [data-name="tab-sessions-popover"] {
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        gap: 4px;
+        width: min(420px, calc(100vw - 16px));
+        padding: 4px;
+        background: var(--color-bg-default, currentColor);
+    }
+
+    [data-name="tab-session-row"] {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 8px;
+        border: 1px solid var(--color-border-default);
+        border-radius: 6px;
+        min-width: 0;
+    }
+
+    [data-name="tab-session-row"] > [data-part="heading"] {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    [data-name="tab-session-row"] [data-part="site"] {
+        font-weight: 600;
+        color: var(--color-text-default);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    [data-name="tab-session-row"] [data-part="profile"] {
+        flex: 1 1 auto;
+        font-size: 12px;
+        color: var(--color-text-light);
+    }
+
+    [data-name="tab-session-row"] [data-part="state"] {
+        flex: 0 0 auto;
+        font-size: 12px;
+        color: var(--color-text-light);
+    }
+
+    [data-name="tab-session-row"][data-visible="true"] [data-part="state"] {
+        color: var(--color-success-text);
+    }
+
+    [data-name="tab-session-row"] [data-name="tab-session-url"] {
+        display: block;
+        min-width: 0;
+        font-size: 12px;
+        color: var(--color-text-light);
+    }
+
+    [data-name="tab-session-row"] > [data-part="attention"] {
+        font-size: 12px;
+        color: var(--color-warning-text);
+    }
+
+    [data-name="tab-session-row"] > [data-part="attention"][hidden] {
+        display: none;
+    }
+
+    [data-name="tab-session-row"] > [data-part="actions"] {
+        display: flex;
+        justify-content: flex-end;
+        gap: 6px;
+    }
+}

@@ -110,7 +110,7 @@ export interface BoardPropsInfo {
     pendingUses?: BoardServiceUseDeclaration[];
     pendingUseChanges?: Array<{ kind: "added" | "removed"; use: BoardServiceUseDeclaration }>;
     currentServiceProviders?: BoardServiceProvider[];
-    serviceDeclarationIssues?: Array<{ name: string; reason: string }>;
+    manifestDeclarationIssues?: Array<{ name: string; reason: string }>;
     settings?: BoardSettingDeclaration[];
     secondaryViews?: SecondaryViewDecl[];
     guides?: string;
@@ -450,7 +450,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             pendingUses: permissionSnapshot?.manifestChanged ? permissionSnapshot.manifestUses : undefined,
             pendingUseChanges: permissionSnapshot?.manifestChanged ? permissionSnapshot.useChanges : undefined,
             currentServiceProviders,
-            serviceDeclarationIssues: manifest?.issues.filter((issue) => issue.kind === "service-interface"),
+            manifestDeclarationIssues: manifest?.issues.filter((issue) => issue.kind === "service-interface" || issue.kind === "browser-session"),
             settings: manifest?.settings,
             secondaryViews: manifest?.secondaryViews,
             guides: manifest?.guides,

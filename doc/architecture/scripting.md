@@ -454,6 +454,31 @@ service-channel lifecycle. The [Text Translation guide](../../assets/guides/agen
 defines the request and response contract. Persephone's text editor and Browser editor are
 consumers; the provider engine is supplied by a separately installed and trusted Translate board.
 
+### Board browser sessions
+
+Boards with a `permissions.browserSessions` grant can open a browser session for a declared entry
+with `persephone.browserSession.open(id, options?)`. The normalized declaration pins allowed host
+names and a site-script path inside the board root; main rechecks the live trust grant and declaration
+for each open and method call. The board may select a named profile, Private, or Tor, and may start
+the window hidden. Its site script is re-read from the board folder and injected only on the
+declared hosts, using the existing site-extension runtime's `expose()` model. The board invokes
+exposed methods with `session.app.method(...args)` or `session.call(method, args?)`.
+
+The site method call crosses the board port to main and executes in the page's JavaScript world.
+Its structured-clone result is returned directly to the board, without the size/depth projection
+used by board `.app` calls for agent context. The session handle also exposes `state`, `show()`,
+`hide()`, `openInBrowserTab()`, `close()`, and `onNavigate()` / `onAttention()` / `onClose()`
+subscriptions. Hidden sessions are constrained to declared hosts, including redirects; a blocked
+navigation records attention for the board. Shown sessions use the real browser address bar and can
+navigate to sign-in providers and open pop-ups. Main owns the window and session lifetime; the
+session closes with the board page/bridge connection, on board reload, or when the user closes the
+shown window. There is no idle timeout.
+
+The board permission's trust disclosure identifies the hosts, the site's own script, and access to
+the signed-in page; changes to the declaration require renewed trust. The bridge is version 1.69.0.
+Boards are agent-authored, so there is no typings file for this API; the board authoring guide
+(`assets/guides/agents/boards/browser-sessions.md`) describes the manifest and usage patterns.
+
 ### `io` — Content Delivery API
 
 Provides access to content pipe providers, transformers, pipe assembly, and link events. Boards

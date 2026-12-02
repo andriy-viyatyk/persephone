@@ -3,6 +3,7 @@ import { PROFILE_SRC_SCHEME } from "../ipc/browser-network-ipc";
 import { AudioBackend } from "./audio-backend";
 import { APP_ASSET_SCHEME_PRIVILEGES, registerAppAssetProtocol } from "./app-asset-protocol";
 import { audioService } from "./audio-service";
+import { browserSessions } from "./browser-session/BrowserSessionService";
 import { boardDownloadService } from "./board-download-service";
 import { boardPipeService } from "./board-pipe-service";
 import { boardTrustService } from "./board-trust-service";
@@ -140,6 +141,11 @@ const mainServiceTable: readonly MainServiceRow[] = [
         name: "board origin lookup",
         service: { start: () => openWindows.setBoardOriginLookup(getBoardRootForHost) },
         startPhase: "setup-before-certificate",
+    },
+    {
+        name: "browser sessions",
+        service: { dispose: () => browserSessions.dispose() },
+        disposalPhase: "quit",
     },
     {
         name: "audio",

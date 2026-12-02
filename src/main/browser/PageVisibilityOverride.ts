@@ -20,6 +20,7 @@ export class PageVisibilityOverride {
     private enabled = false;
     private unsubscribeAttachments: (() => void) | undefined;
     private readonly originalSenders = new WeakMap<WebContents, InternalSender>();
+    private readonly pinned = new WeakSet<WebContents>();
     private warnedUnsupported = false;
 
     start(enabled: boolean): void {
@@ -36,6 +37,13 @@ export class PageVisibilityOverride {
         });
     }
 
+    /** Keeps one guest's top document "visible" regardless of unseen mode (a hidden browser-session window). */
+    pin(contents: WebContents): void {
+        this.pinned.add(contents);
+        this.wrapTopDocumentVisibility(contents);
+        this.sendTopDocumentVisibility(contents);
+    }
+
     setEnabled(enabled: boolean): void {
         if (this.enabled === enabled) return;
         this.enabled = enabled;
@@ -49,6 +57,10 @@ export class PageVisibilityOverride {
         this.unsubscribeAttachments?.();
         this.unsubscribeAttachments = undefined;
         this.enabled = false;
+    }
+
+    private keepsVisible(contents: WebContents): boolean {
+        return this.enabled || this.pinned.has(contents);
     }
 
     private eventData(): BrowserEventData {
@@ -69,7 +81,7 @@ export class PageVisibilityOverride {
         internals._sendInternal = (channel: string, ...args: unknown[]) => original.call(
             contents,
             channel,
-            ...(channel === GUEST_VISIBILITY_CHANNEL && this.enabled ? ["visible"] : args),
+            ...(channel === GUEST_VISIBILITY_CHANNEL && this.keepsVisible(contents) ? ["visible"] : args),
         );
     }
 
@@ -80,6 +92,6 @@ export class PageVisibilityOverride {
         const embedder = contents.hostWebContents;
         const window = embedder && !embedder.isDestroyed() ? BrowserWindow.fromWebContents(embedder) : null;
         const real = window && window.isVisible() && !window.isMinimized() ? "visible" : "hidden";
-        original.call(contents, GUEST_VISIBILITY_CHANNEL, this.enabled ? "visible" : real);
+        original.call(contents, GUEST_VISIBILITY_CHANNEL, this.keepsVisible(contents) ? "visible" : real);
     }
 }
