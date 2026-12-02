@@ -1198,8 +1198,9 @@ Bookmarks load through two paths:
 **Eager preload (silent):** `BrowserBookmarksModel` schedules `preloadBookmarks()` after a 300ms delay.
 It resolves the file through `resolveBrowserProfile(state)` and calls
 `BrowserBookmarks.init({ silent: true })`, which skips the password dialog for encrypted files. If
-successful, bookmarks appear immediately on blank tabs. If encrypted, bookmarks remain unloaded until
-the user triggers initialization.
+successful, bookmarks appear immediately on blank tabs and begin tracking the active URL, so the URL-bar
+star reflects whether that page is bookmarked. If encrypted, bookmarks remain unloaded until the user
+triggers initialization.
 
 **Manual trigger (interactive):** User clicks the star or "Open Links"; `BrowserBookmarksModel` checks
 its resource and the resolved bookmark-file path. If no path exists, it shows the "Associate Bookmarks

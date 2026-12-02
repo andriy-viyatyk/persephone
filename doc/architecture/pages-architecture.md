@@ -67,6 +67,10 @@ Cold-start inputs are consumed separately by `app.openStartupInputs()` after `ap
 
 **Ready signal** (`api.windowReady()`): Tells the main process this window is fully initialized. The main process waits for this before sending IPC events like `eMovePageIn` (page transfer between windows). This is critical for multi-window operations.
 
+The main process clears a window's renderer-ready state when its renderer exits or a main-frame
+navigation commits a new document. A navigation canceled and redirected elsewhere does not replace
+the renderer, so it keeps its existing ready state.
+
 **Implementation:** [`/src/renderer.ts`](../../src/renderer.ts), [`/src/renderer/api/app.ts`](../../src/renderer/api/app.ts)
 
 ---

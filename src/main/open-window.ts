@@ -144,9 +144,10 @@ export class OpenWindow {
         }
 
         this.window.webContents.on("render-process-gone", () => this.onRendererUnavailable?.(this));
-        this.window.webContents.on("did-start-navigation", (_event, _url, _inPlace, isMainFrame) => {
-            if (isMainFrame && !_inPlace) this.onRendererUnavailable?.(this);
-        });
+        // A new document replaces the renderer only when a main-frame navigation commits.
+        // `did-start-navigation` also fires for link clicks that `will-navigate` below cancels and
+        // routes elsewhere; the renderer survives those and never sends `windowReady` again.
+        this.window.webContents.on("did-navigate", () => this.onRendererUnavailable?.(this));
 
         this.window.on("close", (event) => {
             if (!this.canQuit) {
