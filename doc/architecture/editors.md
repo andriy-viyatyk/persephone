@@ -388,7 +388,9 @@ Text-bearing editors hold a `TextFileModel` through `contentHost`. The trait tra
 
 Markdown rendering parses raw HTML for compatibility, then sanitizes the resulting HAST before
 creating DOM nodes. Script, frame, form, style, and other active-content elements are removed, and
-URL-bearing properties are checked against the Markdown link and image scheme allowlists.
+URL-bearing properties are checked against the Markdown link and image scheme allowlists. The
+sanitizer preserves the boolean `open` attribute on `<details>`; a later HAST pass wraps the
+non-`<summary>` children in `.md-details-body` for the scoped Markdown preview styling.
 Mermaid diagrams render with `securityLevel: "strict"`; error rendering is suppressed and the
 temporary body container is removed after each render, including when parsing fails.
 

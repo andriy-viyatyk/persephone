@@ -561,6 +561,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── rehypeMarkdownOverrides.ts # HAST rewrites for links and task-list inputs
 │   │   ├── rehypeHighlight.ts        # Search text highlighting
 │   │   ├── rehypeHeadingIds.ts       # Heading slug ids for #fragment links (+ slugifyHeading)
+│   │   ├── rehypeDetailsBody.ts      # Wraps details content for the expanded-block guide line
 │   │   ├── markdown-nav.ts           # isLocalMarkdownHref — local-.md link detection for in-page nav
 │   │   └── index.ts
 │   │

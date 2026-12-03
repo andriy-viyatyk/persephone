@@ -78,6 +78,8 @@ export const markdownSanitizeSchema: Options = {
     ...baseSchema,
     attributes: {
         ...attributes,
+        // `<details open>` starts a collapsible block expanded.
+        details: [...(attributes.details ?? []), "open"],
         "*": [
             ...(baseSchema.attributes?.["*"] ?? []).filter((attribute) => !isNameAttribute(attribute)),
             "className",

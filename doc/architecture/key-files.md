@@ -385,6 +385,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Markdown body host/model contract reused by embedded guide rendering; standalone body factory for the About guide | `/src/renderer/editors/markdown/MarkdownBodyModel.ts` |
 | Shared Markdown find-bar state transitions (open/close, text, match count, next/previous wrap-around) | `/src/renderer/editors/markdown/MarkdownSearchState.ts` |
 | Native Markdown block renderer (unified/remark pipeline, HAST overrides, and owned interactive nodes) | `/src/renderer/editors/markdown/MarkdownBlockView.ts` |
+| Markdown `<details>` body wrapper for expanded-block styling | `/src/renderer/editors/markdown/rehypeDetailsBody.ts` |
 | Hand-written HAST-to-DOM property and namespace conversion | `/src/renderer/editors/markdown/hast-dom.ts` |
 | Log View editor and JSONL document (entry collection, rendering invalidation, tolerant parse, line count, and stable entry ID bookkeeping) | `/src/renderer/editors/log-view/LogViewEditor.ts`, `/src/renderer/editors/log-view/JsonlLogDocument.ts` |
 | Log View entry type catalog (DOM-free type metadata, push validation rules, and derived entry predicates) | `/src/renderer/editors/log-view/log-entry-types.ts` |
