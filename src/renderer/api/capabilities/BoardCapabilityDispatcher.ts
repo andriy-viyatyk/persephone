@@ -122,7 +122,8 @@ class BoardCapabilityDispatcher {
             }
             else this.openReservation(reservation, route);
         }
-        else if (selectedPageId && reservation.page && !producesPage) pages.navigation.showPage(reservation.page.id);
+        // A reservation lives as long as its page, so every later open of the board lands here; bring the page forward.
+        else if (reservation.page && !producesPage) pages.navigation.showPage(reservation.page.id);
         route.reservation = reservation;
         reservation.queue.push(route);
         if (reservation.page) this.bindRouteToPage(reservation, route, reservation.page);
