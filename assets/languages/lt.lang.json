@@ -2053,7 +2053,13 @@
     "voiceTyping.tooLong": "Įrašymas sustabdytas, nes pasiekta penkių minučių riba.",
     "voiceTyping.transcribing": "Transkribuojama — atšaukti galite paspaudę „Esc“",
     "voiceTyping.translatingRecording": "Įrašoma — verčiama į anglų kalbą — sustabdykite sparčiuoju klavišu {binding}, atšaukite paspaudę „Esc“",
-    "voiceTyping.translatingTranscribing": "Transkribuojama anglų kalba — atšaukti galite paspaudę „Esc“"
+    "voiceTyping.translatingTranscribing": "Transkribuojama anglų kalba — atšaukti galite paspaudę „Esc“",
+    "api.boardLinkHandlerUnavailable": "Lenta, kuri atveria {scheme}: nuorodas, nepasiekiama.",
+    "api.failedToOpenBoardLink": "Nepavyko atverti nuorodos jos lentoje: {error}",
+    "board.linkHandlers": "Nuorodų apdorojimo programos",
+    "board.linkHandlerDetails": "{schemes} → {capability} (versija {version})",
+    "board.registrationIssueLinkHandler": "Nuorodų apdorojimo programa",
+    "dialogs.trustLinkHandlers": "Nuorodų schemos: {schemes}. Šių schemų nuorodos atveria šią lentą ir perduoda jai tekstą, kurį ji turi laikyti nepatikimu."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3855,6 +3861,12 @@
     "voiceTyping.tooLong": "c62c3147",
     "voiceTyping.transcribing": "a45bf601",
     "voiceTyping.translatingRecording": "e3db99f8",
-    "voiceTyping.translatingTranscribing": "dcf439f0"
+    "voiceTyping.translatingTranscribing": "dcf439f0",
+    "api.boardLinkHandlerUnavailable": "d555ca48",
+    "api.failedToOpenBoardLink": "794efab9",
+    "board.linkHandlers": "baf5f96a",
+    "board.linkHandlerDetails": "fde4348a",
+    "board.registrationIssueLinkHandler": "77c62b5d",
+    "dialogs.trustLinkHandlers": "b1d62f22"
   }
 }

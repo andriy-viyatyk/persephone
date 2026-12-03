@@ -38,6 +38,14 @@ export type ILinkAction =
             title: string;
         };
     }
+    | {
+        // A board link handler: the capability's `open` runs on exactly this provider.
+        kind: "capability";
+        id: string;
+        version: number;
+        provider: string;
+        payload: { url: string; source: string };
+    }
     | { kind: "notice"; message: string; level: "warning" | "error" };
 
 /**

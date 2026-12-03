@@ -2003,7 +2003,13 @@
     "voiceTyping.tooLong": "La grabación se detuvo al alcanzar el límite de cinco minutos.",
     "voiceTyping.transcribing": "Transcribiendo — Esc para cancelar",
     "voiceTyping.translatingRecording": "Grabando — traduciendo al inglés — {binding} para detener, Esc para cancelar",
-    "voiceTyping.translatingTranscribing": "Transcribiendo en inglés — Esc para cancelar"
+    "voiceTyping.translatingTranscribing": "Transcribiendo en inglés — Esc para cancelar",
+    "api.boardLinkHandlerUnavailable": "El tablero que abre los enlaces {scheme}: no está disponible.",
+    "api.failedToOpenBoardLink": "No se pudo abrir el enlace en su tablero: {error}",
+    "board.linkHandlers": "Controladores de enlaces",
+    "board.linkHandlerDetails": "{schemes} → {capability} (versión {version})",
+    "board.registrationIssueLinkHandler": "Controlador de enlaces",
+    "dialogs.trustLinkHandlers": "Esquemas de enlace: {schemes}. Los enlaces con estos esquemas abren este tablero y le entregan texto que debe tratar como no confiable."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3805,6 +3811,12 @@
     "voiceTyping.tooLong": "c62c3147",
     "voiceTyping.transcribing": "a45bf601",
     "voiceTyping.translatingRecording": "e3db99f8",
-    "voiceTyping.translatingTranscribing": "dcf439f0"
+    "voiceTyping.translatingTranscribing": "dcf439f0",
+    "api.boardLinkHandlerUnavailable": "d555ca48",
+    "api.failedToOpenBoardLink": "794efab9",
+    "board.linkHandlers": "baf5f96a",
+    "board.linkHandlerDetails": "fde4348a",
+    "board.registrationIssueLinkHandler": "77c62b5d",
+    "dialogs.trustLinkHandlers": "b1d62f22"
   }
 }

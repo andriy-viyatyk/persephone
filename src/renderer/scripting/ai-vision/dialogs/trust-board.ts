@@ -19,6 +19,7 @@ const MEMBERS = [
     { name: "change", kind: "property", summary: "Read-only granted/proposed sets and permission-change details when re-trusting." },
     { name: "serviceDeclared", kind: "property", summary: "Whether a valid service entry is declared." },
     { name: "capabilities", kind: "property", summary: "Capability ids disclosed by the board." },
+    { name: "linkHandlerSchemes", kind: "property", summary: "URL schemes the board claims as link handlers; a link in such a scheme opens the board and carries untrusted data." },
     { name: "buttons", kind: "property", summary: "Visible response buttons." },
     {
         name: "click", kind: "method", signature: "click(button: string)",
@@ -79,6 +80,7 @@ export class TrustBoardDialogAdapter implements DialogAdapter {
     }
     get serviceDeclared(): boolean { return dialogState<TrustBoardDialogProps>(this.entry).serviceDeclared; }
     get capabilities(): readonly string[] { return dialogState<TrustBoardDialogProps>(this.entry).capabilities; }
+    get linkHandlerSchemes(): readonly string[] { return dialogState<TrustBoardDialogProps>(this.entry).linkHandlerSchemes; }
     get buttons(): readonly string[] {
         return this.state.change
             ? [UNREGISTER_BOARD, ACCEPT_PERMISSIONS]

@@ -20,7 +20,7 @@ import { ui } from "../ui";
 import type { RendererRpcServer } from "../renderer-rpc";
 import { openBoardTreePage, refreshBoardTreePages } from "./board-tree-page";
 import { isBoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
-import { isAcceptedBoardSchemeForRoot, schemeOf } from "../../content/scheme-registry";
+import { isAcceptedBoardLinkHandler, isAcceptedBoardSchemeForRoot, schemeOf } from "../../content/scheme-registry";
 import { fpIsAbsolute } from "../../core/utils/file-path";
 
 function cloneJson(value: unknown): unknown {
@@ -74,7 +74,8 @@ function isAllowedBoardLinkTarget(target: string, boardRoot: string): boolean {
     const scheme = schemeOf(target);
     if (!scheme) return false;
     if (["file", "http", "https", "mailto"].includes(scheme)) return true;
-    return isAcceptedBoardSchemeForRoot(target, boardRoot);
+    // A link handler is open to every board; a content-provider scheme stays with its owner.
+    return isAcceptedBoardLinkHandler(target) || isAcceptedBoardSchemeForRoot(target, boardRoot);
 }
 
 function invokeThemeMethod(method: string, callArgs: unknown[]): unknown {
@@ -196,14 +197,16 @@ export function registerBoardHostRpc(server: RendererRpcServer): void {
         if (!params || typeof params.target !== "string" || !params.target.trim()
             || typeof params.boardRoot !== "string" || !params.boardRoot) throw new Error("Invalid board openRawLink request.");
         const { target, boardRoot } = params;
-        const editor = typeof params.editor === "string" ? params.editor : undefined;
+        const handlerLink = isAcceptedBoardLinkHandler(target);
+        // A handler link focuses its claiming board; it never redirects or replaces the calling page.
+        const editor = !handlerLink && typeof params.editor === "string" ? params.editor : undefined;
         const revealLine = typeof params.revealLine === "number" ? params.revealLine : undefined;
         const highlightText = typeof params.highlightText === "string" ? params.highlightText : undefined;
-        const reuseKey = typeof params.reuseKey === "string" ? params.reuseKey : undefined;
+        const reuseKey = !handlerLink && typeof params.reuseKey === "string" ? params.reuseKey : undefined;
         if (params.inPlace !== undefined && typeof params.inPlace !== "boolean") {
             throw new Error("Invalid board openRawLink inPlace option.");
         }
-        const inPlace = params.inPlace === true;
+        const inPlace = !handlerLink && params.inPlace === true;
         try {
             if (!isAllowedBoardLinkTarget(target, boardRoot)) {
                 throw new Error("The Board does not own this link scheme.");

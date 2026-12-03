@@ -28,10 +28,18 @@ export interface SchemeHooks {
     resolve: SchemeResolveHook;
 }
 
+/** The capability a board binds a claimed link scheme to. */
+export interface SchemeLinkBinding {
+    readonly capability: string;
+    readonly version: number;
+}
+
 interface SchemeRegistration {
     readonly hooks: SchemeHooks;
     readonly origin: RegistrationOptions["origin"];
     readonly owner?: string;
+    /** Present only for a board link-handler claim; distinguishes it from a content-provider claim. */
+    readonly linkBinding?: SchemeLinkBinding;
 }
 
 const schemeOwnership = new OwnershipRegistry<SchemeRegistration>();
@@ -94,13 +102,19 @@ export function registerScheme(
     scheme: string,
     hooks: SchemeHooks,
     options: RegistrationOptions,
+    linkBinding?: SchemeLinkBinding,
 ): RegistrationResult {
     const normalizedScheme = normalizeScheme(scheme);
     if (options.origin === "board" && isHardReservedScheme(normalizedScheme)) {
         const reason = `Scheme "${normalizedScheme}" is reserved for the platform.`;
         return { accepted: false, reason };
     }
-    const registration: SchemeRegistration = { hooks, origin: options.origin, owner: options.owner };
+    const registration: SchemeRegistration = {
+        hooks,
+        origin: options.origin,
+        owner: options.owner,
+        ...(linkBinding ? { linkBinding } : {}),
+    };
     const existing = schemeOwnership.get(normalizedScheme);
     if (existing) {
         if (existing.origin === "script" && options.origin === "script") {
@@ -139,6 +153,19 @@ export function isAcceptedBoardSchemeForRoot(value: string, boardRoot: string): 
     const scheme = schemeOf(value);
     const owner = scheme ? boardSchemeOwner(scheme) : undefined;
     return owner !== undefined && BoardRoot.tryFrom(owner)?.equals(boardRoot) === true;
+}
+
+/** The board link-handler claim on this scheme (owner root plus bound capability), or undefined. */
+export function boardLinkHandlerClaim(scheme: string): { owner: string; binding: SchemeLinkBinding } | undefined {
+    const registration = schemeOwnership.get(normalizeScheme(scheme))?.value;
+    if (registration?.origin !== "board" || !registration.linkBinding || registration.owner === undefined) return undefined;
+    return { owner: registration.owner, binding: registration.linkBinding };
+}
+
+/** Whether the value's scheme is currently claimed by an accepted board link handler. */
+export function isAcceptedBoardLinkHandler(value: string): boolean {
+    const scheme = schemeOf(value);
+    return scheme !== undefined && boardLinkHandlerClaim(scheme) !== undefined;
 }
 
 export function listRegisteredSchemes(): string[] {

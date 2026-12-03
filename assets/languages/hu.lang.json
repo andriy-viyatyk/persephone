@@ -1953,7 +1953,13 @@
     "voiceTyping.tooLong": "A felvétel leállt, mert elérte az ötperces korlátot.",
     "voiceTyping.transcribing": "Átírás — megszakítás: Esc",
     "voiceTyping.translatingRecording": "Felvétel — fordítás angolra — leállítás: {binding}, megszakítás: Esc",
-    "voiceTyping.translatingTranscribing": "Átírás angolul — megszakítás: Esc"
+    "voiceTyping.translatingTranscribing": "Átírás angolul — megszakítás: Esc",
+    "api.boardLinkHandlerUnavailable": "A(z) {scheme}: hivatkozásokat megnyitó tábla nem érhető el.",
+    "api.failedToOpenBoardLink": "Nem sikerült megnyitni a hivatkozást a tábláján: {error}",
+    "board.linkHandlers": "Hivatkozáskezelők",
+    "board.linkHandlerDetails": "{schemes} → {capability} (verzió: {version})",
+    "board.registrationIssueLinkHandler": "Hivatkozáskezelő",
+    "dialogs.trustLinkHandlers": "Hivatkozássémák: {schemes}. Az ilyen sémájú hivatkozások megnyitják ezt a táblát, és olyan szöveget adnak át neki, amelyet nem megbízhatóként kell kezelnie."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3755,6 +3761,12 @@
     "voiceTyping.tooLong": "c62c3147",
     "voiceTyping.transcribing": "a45bf601",
     "voiceTyping.translatingRecording": "e3db99f8",
-    "voiceTyping.translatingTranscribing": "dcf439f0"
+    "voiceTyping.translatingTranscribing": "dcf439f0",
+    "api.boardLinkHandlerUnavailable": "d555ca48",
+    "api.failedToOpenBoardLink": "794efab9",
+    "board.linkHandlers": "baf5f96a",
+    "board.linkHandlerDetails": "fde4348a",
+    "board.registrationIssueLinkHandler": "77c62b5d",
+    "dialogs.trustLinkHandlers": "b1d62f22"
   }
 }

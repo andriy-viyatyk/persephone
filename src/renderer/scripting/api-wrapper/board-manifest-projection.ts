@@ -1,6 +1,7 @@
 import type {
     IBoardCapabilityDeclaration,
     IBoardContentProviderDeclaration,
+    IBoardLinkHandlerDeclaration,
     IBoardManifest,
     IBoardSecondaryViewDeclaration,
     IBoardSettingDeclaration,
@@ -23,6 +24,7 @@ type BoardManifestFieldsSource = Partial<Pick<NormalizedBoardManifest,
     | "singleInstanceMasks"
     | "contentProviders"
     | "capabilities"
+    | "linkHandlers"
     | "settings"
     | "fileMasks"
     | "browserUrlMasks"
@@ -48,7 +50,7 @@ export function projectBoardManifest(manifest: NormalizedBoardManifest): IBoardM
         ...(typeof manifest.version === "string" ? { version: manifest.version } : {}),
         ...copyDefined(fields, [
             "standalone", "minAppVersion", "permissions", "minBridgeVersion", "service",
-            "singleInstance", "singleInstanceMasks", "contentProviders", "capabilities", "settings",
+            "singleInstance", "singleInstanceMasks", "contentProviders", "capabilities", "linkHandlers", "settings",
             "fileMasks", "browserUrlMasks", "contentMasks", "folderMasks", "folderEditorMasks",
             "folderEditorPriority", "editorPriority", "editorName", "editorKind", "editorSources",
             "secondaryViews", "guides",
@@ -77,6 +79,9 @@ export function projectBoardManifestFields(source: BoardManifestFieldsSource): P
     }
     if (source.capabilities !== undefined) {
         Object.assign(copy, { capabilities: source.capabilities.map(projectBoardCapability) });
+    }
+    if (source.linkHandlers !== undefined) {
+        Object.assign(copy, { linkHandlers: source.linkHandlers.map(projectBoardLinkHandler) });
     }
     if (source.settings !== undefined) Object.assign(copy, { settings: source.settings.map(projectBoardSetting) });
     if (source.fileMasks !== undefined) Object.assign(copy, { fileMasks: [...source.fileMasks] });
@@ -124,6 +129,14 @@ export function projectBoardCapability(capability: {
             ? { alwaysOpensNewPage: capability.alwaysOpensNewPage }
             : {}),
     };
+}
+
+export function projectBoardLinkHandler(handler: {
+    schemes: string[];
+    capability: string;
+    version: number;
+}): IBoardLinkHandlerDeclaration {
+    return { schemes: [...handler.schemes], capability: handler.capability, version: handler.version };
 }
 
 export function projectBoardContentProvider(provider: {

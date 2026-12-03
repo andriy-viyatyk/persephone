@@ -303,6 +303,8 @@ see [state-management.md](architecture/state-management.md).
 - **Layer 2 (Resolvers):** sets `data.pipe` (temporal) + `data.pipeDescriptor` (persisted) + `data.target`, or records a typed non-content `data.action`
 - **Layer 3:** the open-actions dispatcher executes recorded non-content actions; content continues to the open handler, which consumes `data.pipe` and creates/navigates a page. `cleanForStorage(data)` builds `sourceLink` without transient actions.
 
+Board `linkHandlers` claims enter this same scheme registry after content-provider claims and record a capability action pinned to the claiming board. Main chooses an existing page for that board across live windows when possible; delivery still uses the existing capability `open` route.
+
 Content pipes (`IContentPipe`) compose a provider (data source) with transformers (data effects):
 ```typescript
 const pipe = createPipe(new FileProvider(filePath), new ArchiveTransformer(entry));

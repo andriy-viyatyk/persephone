@@ -2003,7 +2003,13 @@
     "voiceTyping.tooLong": "A gravação foi interrompida ao atingir o limite de cinco minutos.",
     "voiceTyping.transcribing": "Transcrevendo — Esc para cancelar",
     "voiceTyping.translatingRecording": "Gravando — traduzindo para inglês — {binding} para parar, Esc para cancelar",
-    "voiceTyping.translatingTranscribing": "Transcrevendo em inglês — Esc para cancelar"
+    "voiceTyping.translatingTranscribing": "Transcrevendo em inglês — Esc para cancelar",
+    "api.boardLinkHandlerUnavailable": "O quadro que abre links {scheme}: não está disponível.",
+    "api.failedToOpenBoardLink": "Não foi possível abrir o link no quadro correspondente: {error}",
+    "board.linkHandlers": "Manipuladores de links",
+    "board.linkHandlerDetails": "{schemes} → {capability} (versão {version})",
+    "board.registrationIssueLinkHandler": "Manipulador de links",
+    "dialogs.trustLinkHandlers": "Esquemas de link: {schemes}. Links nesses esquemas abrem este quadro e entregam a ele um texto que deve ser tratado como não confiável."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3805,6 +3811,12 @@
     "voiceTyping.tooLong": "c62c3147",
     "voiceTyping.transcribing": "a45bf601",
     "voiceTyping.translatingRecording": "e3db99f8",
-    "voiceTyping.translatingTranscribing": "dcf439f0"
+    "voiceTyping.translatingTranscribing": "dcf439f0",
+    "api.boardLinkHandlerUnavailable": "d555ca48",
+    "api.failedToOpenBoardLink": "794efab9",
+    "board.linkHandlers": "baf5f96a",
+    "board.linkHandlerDetails": "fde4348a",
+    "board.registrationIssueLinkHandler": "77c62b5d",
+    "dialogs.trustLinkHandlers": "b1d62f22"
   }
 }

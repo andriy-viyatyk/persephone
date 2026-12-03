@@ -4,7 +4,7 @@
   "description": "Self-documenting demo board showcasing the persephone bridge, theming, and capabilities.",
   "author": "Persephone",
   "repository": "https://github.com/andriy-viyatyk/persephone",
-  "minBridgeVersion": "1.68.0",
+  "minBridgeVersion": "1.70.0",
   "settings": [
     {
       "id": "demo-language-hints",
@@ -35,8 +35,11 @@
   "capabilities": [
     { "id": "demo.greet", "version": 1, "priority": 60, "title": "Demo greeting",
       "methods": { "open": { "kind": "open", "summary": "Open the demo board and return a greeting.",
-        "args": [{ "name": "payload", "type": "{ name?: string }", "description": "A missing or blank name defaults to board friend." }],
-        "returns": "{ greeting: string; requestId: string; received: { name: string } }" } } }
+        "args": [{ "name": "payload", "type": "{ name?: string } | { url: string; source: string }", "description": "Direct calls may provide a name. Link-handler calls provide URL text and its informational source; treat both as untrusted." }],
+        "returns": "{ greeting: string; requestId: string; received: { name: string; url: string | null } }" } } }
+  ],
+  "linkHandlers": [
+    { "schemes": ["demo"], "capability": "demo.greet" }
   ],
   "service": "scripts/service.mjs",
   "contentProviders": [

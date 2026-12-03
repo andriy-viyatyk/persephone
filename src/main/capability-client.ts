@@ -104,6 +104,9 @@ export class CapabilityClient {
                 throw codedError("rejected", "Capability deadlineMs must be a positive finite number.");
             }
             const deadlineMs = requestedDeadline === undefined ? undefined : Math.min(requestedDeadline, CAPABILITY_MAX_TIMEOUT_MS);
+            if (invokeContext?.linkHandler !== undefined && typeof invokeContext.linkHandler !== "boolean") {
+                throw codedError("rejected", "Invalid capability invocation context.");
+            }
             const parent = route.methods !== "value" ? route.parent : undefined;
             if (parent?.isActive && !parent.isActive()) throw codedError("cancelled");
             if (this.active.has(request.requestId)) throw codedError("rejected", "Duplicate capability request id.");
@@ -116,6 +119,9 @@ export class CapabilityClient {
             const controller = new AbortController();
             this.active.set(request.requestId, controller);
             const owner = this.profile.owner;
+            // Window selection is honored only for the renderer's own link pipeline: an app window calling as the
+            // platform. Board pages, services and agents never reach here with a value-route context or are dropped.
+            const linkHandler = invokeContext?.linkHandler === true && !!owner && bound.caller.kind === "platform";
             let channelOpen = false;
             try {
                 const invocationParentRequestId = parent?.requestId ?? parentRequestId;
@@ -126,6 +132,7 @@ export class CapabilityClient {
                     const value = await capabilityRouter.invoke(bound, request.method, request.args, { invocation,
                         ...(owner ? { target: owner } : {}),
                         ...(deadlineMs !== undefined ? { deadlineMs } : {}),
+                        ...(linkHandler ? { linkHandler } : {}),
                         ...(isChannel && route.methods !== "value" ? { channelDelivery: route.delivery(request.requestId) } : {}) });
                     if (!isChannel) return value as CapabilityJson;
                     const channelId = (value as { channelId?: unknown } | null)?.channelId;

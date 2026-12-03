@@ -62,6 +62,9 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
                     ...(state.capabilities.length > 0
                         ? [createTextElement(t("dialogs.trustCapabilities", { capabilities: state.capabilities.map((id) => id || "<empty id>").join(", ") }), { color: "light" })]
                         : []),
+                    ...(state.linkHandlerSchemes.length > 0
+                        ? [createTextElement(t("dialogs.trustLinkHandlers", { schemes: state.linkHandlerSchemes.map((scheme) => `${scheme}:`).join(", ") }), { color: "light" })]
+                        : []),
                     ...(state.serviceInterfaces.length > 0
                         ? [createTextElement(t("dialogs.trustServiceInterfaces", { interfaces: state.serviceInterfaces.map(({ id, version, title }) => `${id}@${version}${title ? ` (${title})` : ""}`).join(", ") }), { color: "light" })]
                         : []),

@@ -80,7 +80,8 @@ class BoardCapabilityDispatcher {
         return this.frames.get(pageId);
     }
 
-    dispatch(registration: CapabilityRegistration, request: IntentRequest): Promise<unknown> {
+    /** `selectedPageId` is main's link-handler page choice; it is used only while it is still a page of this board here. */
+    dispatch(registration: CapabilityRegistration, request: IntentRequest, selectedPageId?: string): Promise<unknown> {
         const root = boardRootOf(registration);
         if (!root) {
             return Promise.reject(new CapabilityError(
@@ -110,7 +111,8 @@ class BoardCapabilityDispatcher {
         const rootKey = BoardRoot.from(root).key;
         const producesPage = registration.alwaysOpensNewPage === true;
         let reservation = producesPage ? undefined : this.reservationsByRoot.get(rootKey);
-        const existingPage = !producesPage && !reservation ? pages.boardPageRouter.findPagesByBoardRoot(root)[0] : undefined;
+        const localPages = !producesPage && !reservation ? pages.boardPageRouter.findPagesByBoardRoot(root) : [];
+        const existingPage = localPages.find((page) => page.id === selectedPageId) ?? localPages[0];
         if (!reservation) {
             reservation = this.createReservation(rootKey, root);
             if (!producesPage) this.reservationsByRoot.set(rootKey, reservation);
@@ -120,6 +122,7 @@ class BoardCapabilityDispatcher {
             }
             else this.openReservation(reservation, route);
         }
+        else if (selectedPageId && reservation.page && !producesPage) pages.navigation.showPage(reservation.page.id);
         route.reservation = reservation;
         reservation.queue.push(route);
         if (reservation.page) this.bindRouteToPage(reservation, route, reservation.page);

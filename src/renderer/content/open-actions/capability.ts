@@ -10,6 +10,15 @@ export async function invokeCapabilityAction(
     _data: ILinkData,
     action: Extract<ILinkAction, { kind: "capability" }>,
 ): Promise<void> {
+    if ("provider" in action) {
+        try {
+            await capabilities.invokeLinkHandler(action.id, action.payload, { version: action.version, provider: action.provider });
+        } catch (error: unknown) {
+            ui.notify(t("api.failedToOpenBoardLink", { error: errMessage(error) }), "error");
+        }
+        return;
+    }
+
     if (action.id === "image.edit") {
         try {
             await openImageForEdit(action.payload);

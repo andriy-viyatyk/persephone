@@ -249,6 +249,13 @@ what makes a cold-start restore possible. WebTorrent piece selection and priorit
 the provider's implementation. `readRange` remains an optional bounded byte-returning method, not
 a stream.
 
+### Claiming a link scheme without serving content
+
+A content-provider scheme makes a board return the bytes of a new page. To make a link such as `db://x`
+open a board that has no service and no bytes to return, use a
+[link handler](capability-handlers.md#link-handlers-a-board-that-opens-for-a-url-scheme) instead. A
+provider claim on a scheme always wins over a link-handler claim.
+
 ### Browser-download URL masks
 
 `browserUrlMasks` is a declaration on `board-manifest.json` that is independent of `fileMasks`.

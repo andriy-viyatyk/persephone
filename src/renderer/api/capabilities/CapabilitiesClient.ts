@@ -87,6 +87,10 @@ function logCancelFailure(error: unknown): void {
     console.error(`Failed to cancel capability invocation: ${errMessage(error)}`);
 }
 
+interface InternalCapabilityInvokeOptions extends CapabilityInvokeOptions {
+    readonly linkHandler?: boolean;
+}
+
 function watchCaller(opts: CapabilityInvokeOptions | undefined, cancel: () => void): () => void {
     const stops: Array<() => void> = [];
     if (opts?.signal) {
@@ -142,6 +146,11 @@ export class CapabilitiesClient implements ICapabilities {
         return projectCapabilityOutcome(await this.invokeOutcome(id, payload, opts));
     }
 
+    /** Exact provider key of the board at `boardRoot` for one open capability, or undefined. */
+    boardOpenProvider(boardRoot: string, id: string, version: number): string | undefined {
+        return this.index.boardOpenProvider(boardRoot, id, version);
+    }
+
     list(): readonly CapabilityInfo[] {
         return Object.freeze(this.index.registrations().map(copyInfo));
     }
@@ -155,7 +164,7 @@ export class CapabilitiesClient implements ICapabilities {
     async invokeOutcome(
         id: string,
         payload: unknown,
-        opts?: CapabilityInvokeOptions,
+        opts?: InternalCapabilityInvokeOptions,
     ): Promise<CapabilityOutcome> {
         const parsed = parseCapabilityId(id);
         if (!parsed.bareId) throw noHandlerError(id);
@@ -173,6 +182,7 @@ export class CapabilitiesClient implements ICapabilities {
             const provider = unwrapClientResult(await api.capabilityGet(parsed.bareId, {
                 forOpen: true,
                 ...(version !== undefined ? { version } : {}),
+                ...(opts?.provider ? { provider: opts.provider } : {}),
                 ...(filter ? { filter } : {}),
             }));
             if (!provider) throw noHandlerError(id, version);
@@ -185,12 +195,22 @@ export class CapabilitiesClient implements ICapabilities {
             const key = { id: provider.id, version: provider.version, provider: provider.provider, handlerKey: provider.handlerKey };
             const outcome = unwrapClientResult(await api.capabilityInvoke(
                 { requestId, key, method: "open", args: [payload], ...(filter ? { filter } : {}) },
-                { ...(parentRequestId ? { parentRequestId } : {}), ...(opts?.deadlineMs !== undefined ? { deadlineMs: opts.deadlineMs } : {}) },
+                { ...(parentRequestId ? { parentRequestId } : {}), ...(opts?.deadlineMs !== undefined ? { deadlineMs: opts.deadlineMs } : {}),
+                    ...(opts?.linkHandler ? { linkHandler: true } : {}) },
             ));
             return outcomeFrom(outcome as CapabilityOutcome | null);
         } catch (error) {
             throw withNoHandlerMessage(toCapabilityError(error, `Capability "${id}" was rejected.`), id, version);
         } finally { stopWatching(); }
+    }
+
+    /** Invoke a board link handler with internal cross-window routing enabled. */
+    invokeLinkHandler(
+        id: string,
+        payload: unknown,
+        opts: Omit<CapabilityInvokeOptions, "provider"> & { provider: string },
+    ): Promise<CapabilityOutcome> {
+        return this.invokeOutcome(id, payload, { ...opts, linkHandler: true });
     }
 }
 

@@ -484,6 +484,17 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             }
             metadata.append(this.infoRow(t("board.capabilities"), capabilities));
         }
+        if ((info.linkHandlers?.length ?? 0) > 0) {
+            const handlers = panel({ direction: "column", gap: "xs", align: "stretch" });
+            for (const handler of info.linkHandlers ?? []) {
+                handlers.append(text(t("board.linkHandlerDetails", {
+                    schemes: untranslated(handler.schemes.join(", ")),
+                    capability: untranslated(handler.capability),
+                    version: handler.version,
+                }), { size: "sm" }));
+            }
+            metadata.append(this.infoRow(t("board.linkHandlers"), handlers));
+        }
         if ((info.serviceInterfaces?.length ?? 0) > 0) {
             const interfaces = panel({ direction: "column", gap: "xs", align: "stretch" });
             for (const declaration of info.serviceInterfaces ?? []) {
@@ -518,6 +529,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             for (const issue of info.registrationIssues ?? []) {
                 const kindKey: MessageKey = issue.kind === "provider" ? "board.registrationIssueProvider"
                     : issue.kind === "scheme" ? "board.registrationIssueScheme"
+                        : issue.kind === "link-handler" ? "board.registrationIssueLinkHandler"
                         : issue.kind === "settings" ? "board.registrationIssueSettings"
                             : issue.kind === "browser-url-mask" ? "board.registrationIssueBrowserMask"
                                 : "board.registrationIssueCapability";

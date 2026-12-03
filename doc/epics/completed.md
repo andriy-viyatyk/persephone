@@ -1,3 +1,27 @@
+## EPIC-222 — Board link handlers
+
+Completed 2026-12-04. A trusted board claims a URL scheme in `linkHandlers: [{ schemes, capability }]`, bound to one of
+its own capabilities with an `open` method; a click on such a link anywhere in Persephone reaches that board as an
+ordinary capability intent with payload `{ url, source }`. Companion: BT-116 in persephone-boards (Force Graph 1.2.0
+passes custom-scheme links through instead of rewriting them to `file:///`).
+
+- **Declaration and routing (US-2278, bridge 1.70.0):** normalized in `src/shared/board/board-link-handlers.ts`; claims
+  registered by `src/renderer/api/boards/board-link-handler-registry.ts` on the shared scheme registry after content
+  providers (provider wins, then first trusted handler; refusals in Board Info). The resolve hook records the existing
+  `capability` link action pinned to the claiming board's provider id (board registrations now carry `boardRoot`, kept
+  out of board/agent projections). Board `openRawLink` may use any accepted handler scheme; `pages.openUrl` accepts
+  opaque `db:x`. Trust dialog lists the schemes; no grant persistence or re-approval (capability precedent).
+  `window.persephone` unchanged; the demo board claims `demo:` as the worked example.
+- **Cross-window focus (US-2279):** `src/main/board-link-window-router.ts` picks the caller's window if it shows the
+  board, else the most recently focused window that does (board-mode included), restores minimized windows, and holds a
+  ref-counted cold-open reservation so concurrent clicks open one page. The hint is honored only for app-window callers.
+- **Tests:** 15 integration tests in `integration-test/tests/boards/extensions/link-handlers.test.mjs` plus extended
+  provider, capability, permission and Board Info tests. Not covered: browser per-site consent, timeouts, cancellation,
+  close/untrust races mid-flight.
+- Plans by Codex (reviewed and corrected by Claude, which dropped grant persistence, a `links.onOpen` API and a new
+  action kind); implementation by Sonnet subagents (user decision for this epic); completion skills and translations by
+  Codex.
+
 ## EPIC-221 — Board browser sessions
 
 Completed 2026-12-03. A board opens a website in a browser session window it controls (hidden or shown, on a profile it

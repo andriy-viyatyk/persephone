@@ -146,6 +146,7 @@ export const dialogsCatalog = {
     trustBoard: { message: "Trust Board" },
     trustTitle: { message: "Trust this board?" },
     trustCapabilities: { message: "Capabilities: {capabilities}" },
+    trustLinkHandlers: { message: "Link schemes: {schemes}. Links in these schemes open this board and hand it text it must treat as untrusted.", note: "Trust dialog line; {schemes} is a comma-separated list of URL schemes with a trailing colon, such as db:." },
     trustServiceInterfaces: { message: "Provider service interfaces: {interfaces}", note: "The placeholder lists interface ids and exact versions declared by this provider board." },
     trustCancel: { message: "Cancel" },
     torTitle: { message: "Tor connection" },

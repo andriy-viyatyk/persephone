@@ -212,6 +212,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Board tree page opening and descriptor identity (validates caller ownership, reuses matching Explorer pages, and restores board tree roots) | `/src/renderer/api/boards/board-tree-page.ts`, `/src/renderer/content/tree-providers/tree-provider-identity.ts`, `/src/shared/board/board-tree-request.ts` |
 | Board tree request and path validation | `/src/shared/board/board-tree-request.ts`, `/src/shared/board/board-tree-path.ts` |
 | URL scheme registry      | `/src/renderer/content/scheme-registry.ts`        |
+| Board link-handler claims (normalization against each board's own open capabilities and registry refresh after content-provider claims) | `/src/renderer/api/boards/board-link-handler-registry.ts`, `/src/shared/board/board-link-handlers.ts` |
+| Board link-handler target-window selection (reuse focused board pages across windows; reserve a caller window for concurrent cold opens) | `/src/main/board-link-window-router.ts` |
 | Built-in URL-scheme hooks | `/src/renderer/content/builtin-schemes.ts`       |
 | File provider (including typed moved-source watch events) | `/src/renderer/content/providers/FileProvider.ts` |
 | Cache file provider      | `/src/renderer/content/providers/CacheFileProvider.ts` |
@@ -221,7 +223,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Shared text codec (`decodeBuffer` / `encodeString`; platform and locale fallback) | `/src/renderer/core/utils/text-encoding.ts` |
 | Link parsers (Layer 1)   | `/src/renderer/content/parsers.ts`                |
 | Typed link-action dispatch (clears caller input and executes the action recorded by each parser/resolver step) | `/src/renderer/content/open-actions/dispatch.ts` |
-| Non-content link actions (browser routing, folder pages, capabilities and notices) | `/src/renderer/content/open-actions/` |
+| Non-content link actions (browser routing, folder pages, pinned board capabilities and notices) | `/src/renderer/content/open-actions/` |
 | Scheme hand-off handled-state sequence | `/src/renderer/content/link-handoff.ts` |
 | Pipe rebuild from persisted source data (`pipeFromSourcePath` and descriptor-first `pipeFromPersistedSource`) | `/src/renderer/content/rebuild-pipe.ts` |
 | Shared content-pipe source watching and moved-source rebuilding | `/src/renderer/content/source-watch.ts` |
@@ -927,7 +929,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Renderer site-extension trust mirror | `/src/renderer/api/site-extension-trust.ts` |
 | Session call-timeout setting owner | `/src/renderer/api/ai-vision-call-timeout.ts` |
 | Shared board identity and manifest-compatibility helpers | `/src/shared/board/board-stable-identity.ts`, `/src/shared/board/board-manifest-queries.ts` |
-| Shared board bridge-version source of truth (`1.69.0` adds board browser sessions; `1.68.0` adds tree-folder watches; `1.67.0` adds host-managed board vars and `refreshTree`; `1.66.0` adds transactional chunk writes; `1.65.0` adds `openTree`; `1.64.0` adds board tree providers; `1.56.0` unifies service-channel rules (`payload-too-large`, `rejected`, `channel-closed`, early-message delivery)) | `/src/shared/board-bridge-version.ts` |
+| Shared board bridge-version source of truth (`1.70.0` adds manifest link handlers that deliver URL intents to a board's open capability; `1.69.0` adds board browser sessions; `1.68.0` adds tree-folder watches; `1.67.0` adds host-managed board vars and `refreshTree`; `1.66.0` adds transactional chunk writes; `1.65.0` adds `openTree`; `1.64.0` adds board tree providers; `1.56.0` unifies service-channel rules (`payload-too-large`, `rejected`, `channel-closed`, early-message delivery)) | `/src/shared/board-bridge-version.ts` |
 | Board TypeScript project file selection (tsconfig include/exclude/files matching, recursive enumeration and bounded source/JSON reads) | `/src/renderer/api/ts-project-files.ts` |
 | Renderer TypeScript project registry (board-owned roots, authorization results, lazy project file metadata and file-to-project lookup) | `/src/renderer/api/ts-project-registry.ts`, `/src/renderer/api/mcp/board-ts-project.ts` |
 | Monaco project IntelliSense (file-backed model URIs, shared extra-library loading, change watching and page bindings) | `/src/renderer/editors/shared/monaco-project-intellisense.ts` |

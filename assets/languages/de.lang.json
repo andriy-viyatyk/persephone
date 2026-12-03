@@ -1953,7 +1953,13 @@
     "voiceTyping.tooLong": "Aufnahme beendet, weil das Zeitlimit von fünf Minuten erreicht wurde.",
     "voiceTyping.transcribing": "Transkription — Esc zum Abbrechen",
     "voiceTyping.translatingRecording": "Aufnahme — Übersetzung ins Englische — {binding} zum Beenden, Esc zum Abbrechen",
-    "voiceTyping.translatingTranscribing": "Transkription auf Englisch — Esc zum Abbrechen"
+    "voiceTyping.translatingTranscribing": "Transkription auf Englisch — Esc zum Abbrechen",
+    "api.boardLinkHandlerUnavailable": "Das Board, das {scheme}:-Links öffnet, ist nicht verfügbar.",
+    "api.failedToOpenBoardLink": "Der Link konnte nicht im zugehörigen Board geöffnet werden: {error}",
+    "board.linkHandlers": "Linkhandler",
+    "board.linkHandlerDetails": "{schemes} → {capability} (Version {version})",
+    "board.registrationIssueLinkHandler": "Linkhandler",
+    "dialogs.trustLinkHandlers": "Linkschemata: {schemes}. Links mit diesen Schemata öffnen dieses Board und übergeben ihm Text, den es als nicht vertrauenswürdig behandeln muss."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3755,6 +3761,12 @@
     "voiceTyping.tooLong": "c62c3147",
     "voiceTyping.transcribing": "a45bf601",
     "voiceTyping.translatingRecording": "e3db99f8",
-    "voiceTyping.translatingTranscribing": "dcf439f0"
+    "voiceTyping.translatingTranscribing": "dcf439f0",
+    "api.boardLinkHandlerUnavailable": "d555ca48",
+    "api.failedToOpenBoardLink": "794efab9",
+    "board.linkHandlers": "baf5f96a",
+    "board.linkHandlerDetails": "fde4348a",
+    "board.registrationIssueLinkHandler": "77c62b5d",
+    "dialogs.trustLinkHandlers": "b1d62f22"
   }
 }

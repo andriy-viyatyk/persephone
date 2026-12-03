@@ -15,6 +15,7 @@ import {
 import { boardEditorId } from "../../../shared/board/board-editor-id";
 import { isBoardFolder, readBoardManifest } from "../../api/boards/board-manifest-io";
 import { normalizeVersionRequirement } from "../../../shared/version-utils";
+import type { BoardLinkHandlerDeclaration } from "../../../shared/board/board-link-handlers";
 import { type BoardContentProviderDeclaration, type BoardCapabilityDeclaration, type BoardEditorKind, type SecondaryViewDecl } from "../../../shared/board/board-manifest-schema";
 import { type BoardServiceInterfaceDeclaration, type BoardServiceUseDeclaration } from "../../../shared/board/board-service-declarations";
 import { ensureBoardDisplayText } from "../../api/boards/board-display-text";
@@ -104,6 +105,7 @@ export interface BoardPropsInfo {
     editorSources?: "local" | "any";
     contentProviders?: BoardContentProviderDeclaration[];
     capabilities?: BoardCapabilityDeclaration[];
+    linkHandlers?: BoardLinkHandlerDeclaration[];
     serviceInterfaces?: BoardServiceInterfaceDeclaration[];
     requestedUses?: BoardServiceUseDeclaration[];
     grantedUses?: BoardServiceUseDeclaration[];
@@ -444,6 +446,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             editorSources: manifest?.editorSources,
             contentProviders,
             capabilities,
+            linkHandlers: manifest?.linkHandlers,
             serviceInterfaces,
             requestedUses,
             grantedUses: permissionSnapshot?.uses ?? [],

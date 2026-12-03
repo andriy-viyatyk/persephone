@@ -175,7 +175,7 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
                 "fileMasks", "browserUrlMasks", "contentMasks", "folderMasks", "folderEditorMasks",
                 "folderEditorPriority", "editorPriority", "editorName", "editorKind", "editorSources",
             ]),
-            ...copyDefined(projected, ["contentProviders", "capabilities", "settings", "secondaryViews", "guides"]),
+            ...copyDefined(projected, ["contentProviders", "capabilities", "linkHandlers", "settings", "secondaryViews", "guides"]),
             ...(properties.registrationIssues !== undefined
                 ? {
                     registrationIssues: properties.registrationIssues.map((issue) => ({

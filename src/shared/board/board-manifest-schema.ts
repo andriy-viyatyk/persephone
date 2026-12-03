@@ -7,6 +7,7 @@ import type { RawBoardBrowserSession } from "./board-browser-sessions";
 import { normalizePermissions,type BoardPermissionFlags, type NormalizedBoardPermissions } from "./board-permissions";
 import { normalizeBoardSettings, type BoardSettingDeclaration } from "./board-settings-declarations";
 import { normalizeStringList } from "./normalize-string-list";
+import { normalizeBoardLinkHandlers, type BoardLinkHandlerDeclaration } from "./board-link-handlers";
 
 export const BOARD_MANIFEST_FILE = "board-manifest.json";
 export const BOARD_MANIFEST_SCHEMA_VERSION = 1;
@@ -89,6 +90,8 @@ export interface RawBoardManifest {
     contentProviders?: BoardContentProviderDeclaration[];
     /** Capability handlers contributed by a trusted board. */
     capabilities?: BoardCapabilityDeclaration[];
+    /** URL schemes this trusted board claims, each bound to one of its own capabilities with an `open` method. */
+    linkHandlers?: BoardLinkHandlerDeclaration[];
     settings?: unknown;
 
     // ── Custom Editor axis  — acted upon only when the board is TRUSTED ──
@@ -234,6 +237,8 @@ export interface NormalizedBoardManifest {
     uses?: BoardServiceUseDeclaration[];
     contentProviders?: BoardContentProviderDeclaration[];
     capabilities?: BoardCapabilityDeclaration[];
+    /** URL schemes this trusted board claims, each bound to one of its own capabilities with an `open` method. */
+    linkHandlers?: BoardLinkHandlerDeclaration[];
     settings?: BoardSettingDeclaration[];
     fileMasks?: string[];
     browserUrlMasks?: string[];
@@ -248,7 +253,7 @@ export interface NormalizedBoardManifest {
     secondaryViews?: SecondaryViewDecl[];
     guides?: string;
     association: BoardEditorAssociation | null;
-    issues: { kind: "capability" | "settings" | "service-interface" | "browser-session"; name: string; reason: string }[];
+    issues: { kind: "capability" | "link-handler" | "settings" | "service-interface" | "browser-session"; name: string; reason: string }[];
 }
 
 export function normalizeContentProviders(raw: unknown): BoardContentProviderDeclaration[] {
@@ -386,6 +391,13 @@ export function parseBoardManifest(raw: unknown): NormalizedBoardManifest | null
         normalized.capabilities = normalizeCapabilityDeclarations(source.capabilities, (name, reason) => {
             issues.push({ kind: "capability", name, reason });
         }, { service: source.service, permissions: source.permissions });
+    }
+    if (has("linkHandlers")) {
+        if (Array.isArray(source.linkHandlers)) {
+            normalized.linkHandlers = normalizeBoardLinkHandlers(source.linkHandlers, normalized.capabilities ?? [], (name, reason) => {
+                issues.push({ kind: "link-handler", name, reason });
+            });
+        } else issues.push({ kind: "link-handler", name: "linkHandlers", reason: "linkHandlers must be an array." });
     }
     if (has("settings")) {
         const declarations = normalizeBoardSettings(raw, (name, reason) => {

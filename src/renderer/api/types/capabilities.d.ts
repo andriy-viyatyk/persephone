@@ -55,6 +55,8 @@ export interface CapabilityHandlerFilter {
 
 export interface CapabilityInvokeOptions {
     readonly version?: number;
+    /** Pin one provider (exact provider key or board name); a missing or ambiguous pin finds no handler. */
+    readonly provider?: string;
     readonly filter?: CapabilityHandlerFilter;
     readonly pageId?: string;
     readonly signal?: AbortSignal;

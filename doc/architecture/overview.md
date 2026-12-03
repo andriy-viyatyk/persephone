@@ -469,6 +469,14 @@ rootPath }` descriptor is persisted and `config` remains opaque to core; boards 
 connection references there rather than credentials. These operations use the existing
 module-service provider channel and its shared deadline policy.
 
+Trusted boards can also claim URL schemes with `linkHandlers`, binding each claim to one of their
+own capabilities with an `open` method. These claims use the registered-scheme pipeline: content
+providers keep precedence, accepted link handlers pin the action to the claiming board, and the
+capability router delivers the original URL as an intent payload. Main selects the target window
+for these link actions, reusing and focusing an existing page for that board in any window when
+available; otherwise the caller's window opens it. Delivery still uses the existing capability
+open RPC and provider authorization.
+
 Tree providers may also implement `watch(config, path, onChange)`. The host asks the service to
 watch the root and folders effectively expanded in each Explorer; the board decides how to detect
 changes and returns a synchronous disposer. A notification causes the host to re-list that folder.

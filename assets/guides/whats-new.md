@@ -12,6 +12,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ## Version 5.0.24 (Upcoming)
 
+- **Boards can open from a link:** a trusted board can claim a URL scheme such as `db:`. Clicking `db://...` in Markdown, a grid, another board or a web page (after the usual per-site consent) brings that board forward and hands it the link to validate: the page already open in the clicking window, else the one in the window you used most recently (a minimized window is restored), else a new page. The trust dialog lists the schemes a board claims. Bridge `1.70.0`.
 - **Boards can provide Explorer trees:** browse remote folders, open files in Persephone, transfer items between supported trees by drag and drop or copy/paste, and download board items to a local folder. Remote folders refresh automatically when the board supports folder watches. Writable remote trees offer **New File**, and files opened through a board provider show its source icon in the editor status bar. Read-only trees remain available as copy sources.
 
 ### Bug Fixes

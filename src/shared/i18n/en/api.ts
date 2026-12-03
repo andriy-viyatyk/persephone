@@ -66,6 +66,8 @@ export const apiCatalog = {
     failedToOpenGuide: { message: "Failed to open guide {path}: {error}" },
     noRestClientRegistered: { message: "No REST Client board is registered. Enable it in Tools & Editors or install a replacement." },
     failedToOpenRequestInRestClient: { message: "Failed to open request in REST Client: {error}" },
+    boardLinkHandlerUnavailable: { message: "The board that opens {scheme}: links is not available.", note: "Warning toast. {scheme} is a URL scheme such as db, shown without the colon." },
+    failedToOpenBoardLink: { message: "Failed to open the link in its board: {error}", note: "Error toast; {error} is the failure reason." },
     failedToOpenImageForEditing: { message: "Failed to open image for editing" },
     providerRegistrationFailed: { message: "Provider registration failed: {error}" },
     proxyTreeTruncated: { message: "The board tree listing for {path} was truncated to {count} items." },

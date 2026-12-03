@@ -6,6 +6,11 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.70.0` adds the manifest field `linkHandlers` (`[{ "schemes": ["db"], "capability": "<id>" }]`): a
+trusted board claims URL schemes and receives each link as an `open` capability intent with payload
+`{ url, source }`. `window.persephone` is unchanged; declare `minBridgeVersion: "1.70.0"` so older builds
+do not offer a board whose links they cannot route. See
+[capability handlers](capability-handlers.md#link-handlers-a-board-that-opens-for-a-url-scheme).
 Bridge `1.69.0` adds `persephone.browserSession.open(id, options)` for boards that declare
 `permissions.browserSessions`: a hidden or visible browser window with a board site script, `s.app`
 calls, and `onNavigate` / `onAttention` / `onClose`. Boards using it should declare

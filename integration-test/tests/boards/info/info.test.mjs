@@ -130,4 +130,30 @@ export default [
             await bestEffort(() => untrustBoard(ctx, root));
         }
     }),
+
+    test("Board Info reports a refused link-handler claim with its owner", async (ctx) => {
+        const handler = fixtureBoard(ctx, "link-handler");
+        const source = fixtureBoard(ctx, "link-handler-source");
+        let page;
+        try {
+            await trustFixtureBoard(ctx, handler);
+            await trustFixtureBoard(ctx, source);
+            page = await openBoardPage(ctx, source);
+            await activatePage(ctx, page.id);
+            await ctx.app.window.screen.click('[data-name="board-toolbar-more"]');
+            await ctx.app.window.screen.click('text="Board properties"');
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[page.id].editor.id,
+                (editorId) => editorId === "board-info",
+            );
+            const properties = await ctx.app.pages[page.id].editor.properties;
+            const issue = (properties.registrationIssues ?? []).find((item) => item.kind === "link-handler" && item.name === "lhdb");
+            ctx.expect(issue).toBeTruthy();
+            ctx.expect(issue.owner.toLowerCase()).toBe(handler.toLowerCase());
+        } finally {
+            await bestEffort(() => closeBoardPage(ctx, page?.id));
+            await bestEffort(() => untrustBoard(ctx, source));
+            await bestEffort(() => untrustBoard(ctx, handler));
+        }
+    }),
 ];

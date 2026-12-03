@@ -21,6 +21,8 @@ export function boardTrustDisclosure(manifest: NormalizedBoardManifest): {
     permissions: NormalizedBoardPermissions;
     serviceDeclared: boolean;
     capabilities: readonly string[];
+    /** URL schemes the board claims as link handlers; disclosed only, never part of a stored grant. */
+    linkHandlerSchemes: readonly string[];
     serviceInterfaces: readonly BoardServiceInterfaceDeclaration[];
     uses: readonly BoardServiceUseDeclaration[];
 } {
@@ -28,6 +30,7 @@ export function boardTrustDisclosure(manifest: NormalizedBoardManifest): {
         permissions: manifest.permissions,
         serviceDeclared: manifest.service !== undefined,
         capabilities: (manifest.capabilities ?? []).map((declaration) => declaration.id),
+        linkHandlerSchemes: (manifest.linkHandlers ?? []).flatMap((handler) => handler.schemes),
         serviceInterfaces: manifest.serviceInterfaces ?? [],
         uses: manifest.uses ?? [],
     };

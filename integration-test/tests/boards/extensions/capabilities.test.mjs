@@ -35,4 +35,15 @@ export default [
             await removeFixtureTrust(ctx, root);
         }
     }),
+
+    test("a link-handler board's bound capability is listed for discovery", async (ctx) => {
+        const root = fixtureBoard(ctx, "link-handler");
+        try {
+            await trustFixtureBoard(ctx, root);
+            const help = await ctx.waitFor("capabilities.$help", (text) => text.includes("test.linkhandler.open"));
+            ctx.expect(help).toContain("Link handler open");
+        } finally {
+            await removeFixtureTrust(ctx, root);
+        }
+    }),
 ];

@@ -40,6 +40,7 @@ import {
     type SchemeHooks,
 } from "../../content/scheme-registry";
 import { createBoardProvider } from "../../content/board-provider-factory";
+import { commitBoardLinkHandlers } from "./board-link-handler-registry";
 import { matchesBoardMasks } from "./board-file-masks";
 import { matchesFileMask, matchesContentMasks, matchesFolderEditorMasks } from "../../../shared/board/board-masks";
 import { boardManifestCompatibility } from "../../../shared/board/board-manifest-queries";
@@ -77,7 +78,7 @@ export interface CustomEditorMatch extends Omit<BoardEditorAssociation, "editorN
 }
 
 /** A board source omitted from the editor registry because its bridge requirement is too new. */
-export type CustomEditorRegistrationIssueKind = "provider" | "scheme" | "capability" | "settings" | "browser-url-mask";
+export type CustomEditorRegistrationIssueKind = "provider" | "scheme" | "capability" | "link-handler" | "settings" | "browser-url-mask";
 
 export interface CustomEditorRegistrationIssue {
     boardRoot: string;
@@ -511,6 +512,9 @@ class CustomEditorRegistry extends TModel<CustomEditorRegistryState> {
         commitUrlMaskAxis(urlMaskIssues, registrationIssues);
         commitCapabilityIssues(capabilityAxis, registrationIssues);
         commitProviderAxis(providerAxis, registrationIssues, dependentSchemeIssues);
+        commitBoardLinkHandlers(boardSources, (root, name, reason, owner) => {
+            addRegistrationIssue(registrationIssues, root, "link-handler", name, reason, owner);
+        });
 
         this.state.update((state) => {
             state.entries = entries;

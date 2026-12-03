@@ -2003,7 +2003,13 @@
     "voiceTyping.tooLong": "Ierakstīšana tika apturēta, jo tika sasniegts piecu minūšu ierobežojums.",
     "voiceTyping.transcribing": "Notiek transkribēšana — Esc, lai atceltu",
     "voiceTyping.translatingRecording": "Notiek ierakstīšana — tulkošana angļu valodā — {binding}, lai apturētu; Esc, lai atceltu",
-    "voiceTyping.translatingTranscribing": "Notiek transkribēšana angļu valodā — Esc, lai atceltu"
+    "voiceTyping.translatingTranscribing": "Notiek transkribēšana angļu valodā — Esc, lai atceltu",
+    "api.boardLinkHandlerUnavailable": "Dēlis, kas atver {scheme}: saites, nav pieejams.",
+    "api.failedToOpenBoardLink": "Neizdevās atvērt saiti tās dēlī: {error}",
+    "board.linkHandlers": "Saišu apstrādātāji",
+    "board.linkHandlerDetails": "{schemes} → {capability} (versija {version})",
+    "board.registrationIssueLinkHandler": "Saišu apstrādātājs",
+    "dialogs.trustLinkHandlers": "Saišu shēmas: {schemes}. Šo shēmu saites atver šo dēli un nodod tam tekstu, kas jāuzskata par neuzticamu."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3805,6 +3811,12 @@
     "voiceTyping.tooLong": "c62c3147",
     "voiceTyping.transcribing": "a45bf601",
     "voiceTyping.translatingRecording": "e3db99f8",
-    "voiceTyping.translatingTranscribing": "dcf439f0"
+    "voiceTyping.translatingTranscribing": "dcf439f0",
+    "api.boardLinkHandlerUnavailable": "d555ca48",
+    "api.failedToOpenBoardLink": "794efab9",
+    "board.linkHandlers": "baf5f96a",
+    "board.linkHandlerDetails": "fde4348a",
+    "board.registrationIssueLinkHandler": "77c62b5d",
+    "dialogs.trustLinkHandlers": "b1d62f22"
   }
 }

@@ -2053,7 +2053,13 @@
     "voiceTyping.tooLong": "Nagrywanie zostało zatrzymane po osiągnięciu limitu pięciu minut.",
     "voiceTyping.transcribing": "Transkrypcja — Esc, aby anulować",
     "voiceTyping.translatingRecording": "Nagrywanie — tłumaczenie na angielski — {binding}, aby zatrzymać; Esc, aby anulować",
-    "voiceTyping.translatingTranscribing": "Transkrypcja na angielski — Esc, aby anulować"
+    "voiceTyping.translatingTranscribing": "Transkrypcja na angielski — Esc, aby anulować",
+    "api.boardLinkHandlerUnavailable": "Tablica otwierająca linki {scheme}: jest niedostępna.",
+    "api.failedToOpenBoardLink": "Nie udało się otworzyć linku na jego tablicy: {error}",
+    "board.linkHandlers": "Obsługa linków",
+    "board.linkHandlerDetails": "{schemes} → {capability} (wersja {version})",
+    "board.registrationIssueLinkHandler": "Obsługa linków",
+    "dialogs.trustLinkHandlers": "Schematy linków: {schemes}. Linki w tych schematach otwierają tę tablicę i przekazują jej tekst, który musi traktować jako niezaufany."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -3855,6 +3861,12 @@
     "voiceTyping.tooLong": "c62c3147",
     "voiceTyping.transcribing": "a45bf601",
     "voiceTyping.translatingRecording": "e3db99f8",
-    "voiceTyping.translatingTranscribing": "dcf439f0"
+    "voiceTyping.translatingTranscribing": "dcf439f0",
+    "api.boardLinkHandlerUnavailable": "d555ca48",
+    "api.failedToOpenBoardLink": "794efab9",
+    "board.linkHandlers": "baf5f96a",
+    "board.linkHandlerDetails": "fde4348a",
+    "board.registrationIssueLinkHandler": "77c62b5d",
+    "dialogs.trustLinkHandlers": "b1d62f22"
   }
 }
