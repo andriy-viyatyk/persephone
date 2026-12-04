@@ -3,6 +3,11 @@
 Ideas and future tasks not yet planned for implementation.
 
 - [ ] **Follow the OS light/dark theme, all platforms.**
+- [ ] **Peer network (connect Persephones across machines).** Joined ai-vision, remote trees and files, optional
+  chat, over provider boards (`persephone.networking@1`) with core-owned identity, end-to-end encryption, approvals
+  and channel grants; reference hub on the user's Azure VM. Five phases in
+  [peer-network-roadmap.md](../reviews/peer-network-roadmap.md) (idea, 2026-12-04; not yet split into epics).
+  Supersedes EPIC-039's transport and pairing design.
 - [ ] **Remote trees (SSH / FTP / Kudu boards).** Boards supply Explorer trees; five phases in
   [remote-trees-roadmap.md](../reviews/remote-trees-roadmap.md); phases 1–4 were EPIC-217..EPIC-220 (board trees, cross-tree copy/move, SSH and FTP boards; completed 2026-11-27/28); phase 5 was EPIC-223 (Kudu board, completed 2026-12-04). Remaining ideas: the roadmap's "Later / optional" list and a longer host deadline for `writeCommit` (uploads where the commit is the whole transfer, as in the Kudu board).
 
@@ -206,6 +211,8 @@ End-to-end-encrypted connection between two Persephone instances — out-of-band
 (pinned public keys), chat, a `peer://` provider for editing a file on the peer's disk, remote
 command control, and a remote window mirror. Persephone's own libsodium layer is the security
 boundary; the transport is pluggable (MQTT backend first). 8 tasks: US-813 … US-820.
+**Superseded (2026-12-04)** by the [peer network roadmap](../reviews/peer-network-roadmap.md), which keeps its feature
+ideas but replaces the MQTT transport and contact-file pairing with provider boards and a hub.
 
 ### [EPIC-022: LinkEditor Embedded Scripts](../epics/EPIC-022.md)
 

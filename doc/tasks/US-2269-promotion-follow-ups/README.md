@@ -38,8 +38,9 @@ Rules carried over from US-2265:
       section Libraries; the list merges in bursts)
 - [ ] awesome-claude-code issue https://github.com/hesreallyhim/awesome-claude-code/issues/3773 reviewed (bot
       validation passed; maintainer reviews best effort)
-- [ ] Glama TDQS rating of the `call` tool finished
-      (https://glama.ai/mcp/servers/andriy-viyatyk/persephone)
+- [x] Glama TDQS rating of the `call` tool finished — **A, 4.7/5**, scored 2026-11-30 (Disambiguation 5, Naming 5,
+      Tool Count 3 — one tool is "borderline thin" but judged deliberate, Completeness 5); the score badge reads
+      "rated A" (https://glama.ai/mcp/servers/andriy-viyatyk/persephone/score)
 
 ### 2. Small actions for the user
 
