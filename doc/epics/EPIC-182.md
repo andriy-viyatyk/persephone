@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 2 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md). It retests the application shell (the tab
+Phase 2 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md). It retests the application shell (the tab
 strip, grouping and compare, the menu bar and header, the dialog views, popup and context menus, global shortcuts)
 by writing scripted tests under `integration-test/tests/shell/`. The deliverable is the tests plus the bugs they
 found. The runner needs no new features; EPIC-181 built everything this phase uses.

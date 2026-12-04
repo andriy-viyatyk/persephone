@@ -6,7 +6,7 @@ editing, remote control, chat, remote browser mirror) are carried forward below.
 
 ## Goal
 
-Connect Persephones running on different machines — the user's own (a home laptop, a cloud VM) and teammates' — so
+Connect Persephones running on the user's own machines (for example, a home laptop and a cloud VM) so
 that features can work across them:
 
 - **Joined ai-vision:** the agent attached to one Persephone drives another through the `call` tree it already uses
@@ -21,8 +21,7 @@ The design follows from a failed direct-connection attempt in the user's real se
 
 - The home router sits behind the ISP's **carrier-grade NAT** (its WAN address is a private `10.x` address): nothing
   at home can accept a connection from the internet, whatever the router's port forwarding says.
-- The work laptop's **managed Windows Firewall ignores local inbound rules** on non-domain networks, so it cannot
-  listen even on the home network.
+- A machine firewall may block inbound connections even on a local network.
 - The user's cloud VM is **pooled** (new hardware from day to day; the profile roams) and the user has **no admin
   rights** there: no inbound ports, and DPAPI-protected secrets stop decrypting after a hardware move (seen with
   `az login`).
@@ -70,16 +69,20 @@ app and that server is personal, the server side must be **replaceable**: anyone
 ## Architecture
 
 ```
-┌───────────── features (channel types, core) ─────────────┐
-│ mcp (joined ai-vision) · fs (remote trees/files) · chat?  │
-├───────────── channel layer (core) ───────────────────────┤
-│ open/accept/refuse · per-channel flow control · fairness  │
-│ grants + live switches · refusal reasons                  │
-├───────────── secure link (core) ─────────────────────────┤
-│ end-to-end encryption, mutual auth with pinned device keys│
-├───────────── byte stream from a provider ────────────────┤
-│ persephone.networking@1 → board service → its server/relay│
-└───────────────────────────────────────────────────────────┘
++-------------------------------------------------------------+
+| features (channel types, core)                              |
+| mcp (joined ai-vision) | fs (remote trees/files) | chat?    |
++-------------------------------------------------------------+
+| channel layer (core)                                        |
+| open/accept/refuse | per-channel flow control | fairness   |
+| grants + live switches | refusal reasons                    |
++-------------------------------------------------------------+
+| secure link (core)                                          |
+| end-to-end encryption, mutual auth with pinned device keys  |
++-------------------------------------------------------------+
+| byte stream from a provider                                 |
+| persephone.networking@1 -> board service -> server/relay    |
++-------------------------------------------------------------+
 ```
 
 ### Contracts (sketch)
@@ -108,8 +111,6 @@ ever holding it.
   a request; the other Persephone shows *"<device> wants to connect"* with **Approve / Reject** and the channels to
   allow (once, or remembered for that device). On approval the provider joins the two streams and core establishes the
   encrypted link.
-- **Teammates:** the admin sends a teammate an access key for a shared network; the teammate's devices appear in the
-  list; every connection still needs approval on the accessed side.
 
 ## Phases
 
@@ -144,7 +145,7 @@ Each phase becomes one or more epics when picked up.
 
 ## Hosting (the user's reference hub)
 
-- **Azure**, the user's personal Pay-As-You-Go subscription (not the company's), **East US** (next to the user's
+- **Azure**, the user's personal Pay-As-You-Go subscription, **East US** (next to the user's
   cloud VM, so the relay adds little delay).
 - **Ubuntu Server 24.04 LTS**, size **B2pts_v2** (2 ARM vCPU, 1 GB) plus a 2 GB swap file; **Standard SSD E4
   (32 GB)** — the OS needs about 4 GB, the hub under 1 GB, SQLite and rotated logs little.
@@ -152,8 +153,6 @@ Each phase becomes one or more epics when picked up.
   port 443 open, SSH (22) only from the user's current IP, key login only.
 - About **$12.20/month** at list prices of 2026-12-04 ($6.13 VM + $3.65 IP + $2.40 disk); first 100 GB/month of
   outbound traffic free.
-- Connecting a company-managed machine (the cloud VM) to a personal hub needs the company's approval; the user
-  checks with IT.
 
 ## Open decisions
 

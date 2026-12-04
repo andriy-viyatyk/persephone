@@ -8,11 +8,11 @@
 
 ## Overview
 
-This is the thirty-fifth epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md). It finishes roadmap item
+This is the thirty-fifth epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md). It finishes roadmap item
 **6.8, Shell and scripting**, after [EPIC-174](EPIC-174.md) (part 2), with the dialog items of **SHL-13**, and takes the
 **dialog slice of item 2.2** (SHL-1 step 2) with it, as the roadmap recommends. Because the dialog work is three tasks,
 it also takes roadmap item **6.9** (MAIN-10) as a separate part. Findings:
-`doc/reviews/refactoring-2026-11/10-shell-scripting.md` (SHL-1, SHL-13) and `doc/reviews/refactoring-2026-11/01-main.md`
+`doc/reviews/archive/refactoring-2026-11/10-shell-scripting.md` (SHL-1, SHL-13) and `doc/reviews/archive/refactoring-2026-11/01-main.md`
 (MAIN-10, MAIN-14).
 
 The code was checked on 2026-11-14, after EPIC-174. The findings hold, with drift:

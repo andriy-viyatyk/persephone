@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 5 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md). A new **Kudu** board in the
+Phase 5 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md). A new **Kudu** board in the
 `persephone-boards` repo (`boards/kudu/`) lets the user save Azure App Service connections, open the app's `/home`
 folder (`site/wwwroot`, `LogFiles`, …) as an Explorer tree through Kudu's file API (VFS), open and save remote files,
 and copy or move files between that tree and local or other board trees. It covers App Service apps where SSH/SFTP is

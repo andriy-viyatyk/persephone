@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 1 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md). A board can already supply the content of a
+Phase 1 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md). A board can already supply the content of a
 single file (`contentProviders` + `persephone.providers.register`, used by the Torrent Viewer). This epic lets a board
 also supply a **tree** that Persephone shows in the Explorer panel, so later boards (SSH, FTP, Kudu — phases 3–5, in
 `persephone-boards`) can browse and edit remote folders. Copying between trees is roadmap phase 2.

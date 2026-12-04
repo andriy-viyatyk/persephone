@@ -2,8 +2,8 @@
 
 **Date:** 2026-11-22 · **Status:** implemented 2026-11-23 (all roadmap steps, see "Roadmap progress"; follow-ups
 closed in US-2180) · **Input:** the first real suite written with the
-web-app test runner ([EPIC-186](../epics/completed.md)), and the 24 feedback items it produced in US-2138
-(closed 2026-11-23, see [completed tasks](../tasks/completed.md); its item list is in git history at `68cdd1e4`,
+web-app test runner ([EPIC-186](../../epics/completed.md)), and the 24 feedback items it produced in US-2138
+(closed 2026-11-23, see [completed tasks](../../tasks/completed.md); its item list is in git history at `68cdd1e4`,
 `doc/tasks/US-2138-web-app-test-feedback/README.md`).
 
 This review reads the pilot suite as evidence, not only its feedback list. The list says what the agent tripped on.
@@ -287,14 +287,14 @@ consumed (from the `claude-limits` status-line snapshot, before → after).
 
 | Step | Epic | Status | 7d used |
 |---|---|---|---|
-| 1a | [EPIC-202](../epics/EPIC-202.md) | done 2026-11-22 | ~1% (59% → 60%) |
-| 1b | [EPIC-203](../epics/EPIC-203.md) | done 2026-11-22 | ~1% (60% → 61%) |
-| 2 | [EPIC-204](../epics/EPIC-204.md) | done 2026-11-22 | <1% (61% → 61%) |
-| 3 | [EPIC-205](../epics/EPIC-205.md) | done 2026-11-22 | ~1% (61% → 62%) |
-| 4 | [EPIC-206](../epics/EPIC-206.md) | done 2026-11-22 | ~1% (62% → 63%) |
-| 5 | [EPIC-207](../epics/EPIC-207.md) | done 2026-11-22 | ~1% (63% → 64%) |
-| 6 | [EPIC-208](../epics/EPIC-208.md) | done 2026-11-22 | ~2% (64% → 66%) |
-| 7 | [EPIC-209](../epics/EPIC-209.md) | done 2026-11-23 | ~1% (66% → 67%) |
+| 1a | [EPIC-202](../../epics/EPIC-202.md) | done 2026-11-22 | ~1% (59% → 60%) |
+| 1b | [EPIC-203](../../epics/EPIC-203.md) | done 2026-11-22 | ~1% (60% → 61%) |
+| 2 | [EPIC-204](../../epics/EPIC-204.md) | done 2026-11-22 | <1% (61% → 61%) |
+| 3 | [EPIC-205](../../epics/EPIC-205.md) | done 2026-11-22 | ~1% (61% → 62%) |
+| 4 | [EPIC-206](../../epics/EPIC-206.md) | done 2026-11-22 | ~1% (62% → 63%) |
+| 5 | [EPIC-207](../../epics/EPIC-207.md) | done 2026-11-22 | ~1% (63% → 64%) |
+| 6 | [EPIC-208](../../epics/EPIC-208.md) | done 2026-11-22 | ~2% (64% → 66%) |
+| 7 | [EPIC-209](../../epics/EPIC-209.md) | done 2026-11-23 | ~1% (66% → 67%) |
 
 After step 5 the pilot suite should be rewritten in part as the acceptance check: the model should lose its generic
 layer and the `*Target` members, and the 518 boolean assertions and most of the 104 sleeps should go.

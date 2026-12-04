@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 3 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md). A new **SSH** board in the
+Phase 3 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md). A new **SSH** board in the
 `persephone-boards` repo (`boards/ssh/`) lets the user save SSH connections, open a remote folder as an Explorer tree,
 open and save remote files, and copy or move files between the remote tree and local or other board trees. It builds on
 [EPIC-217](EPIC-217.md) (board tree providers) and [EPIC-218](EPIC-218.md) (chunked writes, transfers, read-only

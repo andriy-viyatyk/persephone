@@ -7,9 +7,9 @@
 
 ## Overview
 
-This is the seventeenth epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md) and the last part of Phase 5
+This is the seventeenth epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md) and the last part of Phase 5
 (pages, settings, startup and app conventions). It covers roadmap item 5.7 and finding **CORE-11**
-(`doc/reviews/refactoring-2026-11/04-api-core.md`), including its step 4, which is also CORE-3 step 5.
+(`doc/reviews/archive/refactoring-2026-11/04-api-core.md`), including its step 4, which is also CORE-3 step 5.
 
 The code was checked on 2026-11-13, after EPIC-156. The finding's line numbers have drifted; the current state is
 restated here.

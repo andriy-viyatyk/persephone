@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 3 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md). It tests the page sidebar: the Explorer
+Phase 3 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md). It tests the page sidebar: the Explorer
 panel and its file operations, the Search panel, the other sidebar panels, Explorer watching of outside changes, and
 archive browsing. The tests go under `integration-test/tests/sidebar/`. The deliverable is the tests plus the bugs
 they found. The runner needs no new features.

@@ -1,6 +1,6 @@
 # Remote trees roadmap
 
-**Date:** 2026-11-27 · **Status:** accepted 2026-11-27; Phase 1 is [EPIC-217](../epics/EPIC-217.md) (completed 2026-11-27); Phase 2 is [EPIC-218](../epics/EPIC-218.md) (completed 2026-11-28); Phase 3 is [EPIC-219](../epics/EPIC-219.md) (completed 2026-11-28; board publishes after 5.0.24); Phase 4 is [EPIC-220](../epics/EPIC-220.md) (completed 2026-11-28; board publishes after 5.0.24); Phase 5 is [EPIC-223](../epics/EPIC-223.md) (completed 2026-12-04; board publishes after 5.0.24). Each
+**Date:** 2026-11-27 · **Status:** accepted 2026-11-27; Phase 1 is [EPIC-217](../../epics/EPIC-217.md) (completed 2026-11-27); Phase 2 is [EPIC-218](../../epics/EPIC-218.md) (completed 2026-11-28); Phase 3 is [EPIC-219](../../epics/EPIC-219.md) (completed 2026-11-28; board publishes after 5.0.24); Phase 4 is [EPIC-220](../../epics/EPIC-220.md) (completed 2026-11-28; board publishes after 5.0.24); Phase 5 is [EPIC-223](../../epics/EPIC-223.md) (completed 2026-12-04; board publishes after 5.0.24). Each
 phase becomes one epic, created when the previous one closes.
 
 ## Goal
@@ -22,7 +22,7 @@ reaches it through `ProxyProvider` (`src/renderer/content/providers/ProxyProvide
 channel (`src/ipc/module-service-channels.ts`; operations in `src/shared/provider-operation-policy.ts`). The page
 persists the provider descriptor, restores it after restart, and shows **Provider missing** while the board is absent
 or untrusted. Board services are Node with their own npm dependencies, so `ssh2` or an FTP client fits. Secrets go to
-the per-board encrypted `.env.json` ([env-vars guide](../../assets/guides/boards/env-vars.md)), never the board folder.
+the per-board encrypted `.env.json` ([env-vars guide](../../../assets/guides/boards/env-vars.md)), never the board folder.
 
 **Trees: no extension point.**
 
@@ -50,7 +50,7 @@ the per-board encrypted `.env.json` ([env-vars guide](../../assets/guides/boards
 4. **Links into a claimed scheme are untrusted input.** Web-page links already pass the per-site prompt; boards also
    open only connections that are configured, never a host named by the link.
 5. **Testing never touches the customer's servers.** Everything is developed and verified on `persephone-vm`
-   ([linux-development.md](../linux-development.md)) or throwaway containers/mock servers on it.
+   ([linux-development.md](../../linux-development.md)) or throwaway containers/mock servers on it.
 6. **No PHI-specific machinery.** Remote content is treated like any other file content.
 
 ## Phase 1 — Board tree providers (persephone)
@@ -79,7 +79,7 @@ The platform half. Owner modules follow the refactoring guardrails: board rules 
    replacing the hard-coded `torrent:` special case. Bump `BOARD_BRIDGE_VERSION` with a history line.
 7. **Test board.** A minimal board in `C:\projects\test-boards` that serves an in-memory tree (read + write) to verify
    1–6 without any network, plus UI tests for open, browse, edit/save, restore and provider-missing.
-8. **Guides.** Extend [content-providers.md](../../assets/guides/boards/content-providers.md) (tree flag, service API,
+8. **Guides.** Extend [content-providers.md](../../../assets/guides/boards/content-providers.md) (tree flag, service API,
    `openTree`) and the agent board guides.
 
 **Exit:** the test board opens a tree page, browses, edits and saves a file, survives a restart, and degrades to
@@ -165,6 +165,6 @@ Service is the user's own step.
 
 ## Settled questions
 
-Settled in [EPIC-217](../epics/EPIC-217.md) "Epic-level decisions": `openTree` reuses a page already showing the same
+Settled in [EPIC-217](../../epics/EPIC-217.md) "Epic-level decisions": `openTree` reuses a page already showing the same
 tree; no extra "remote" marker in the Explorer header; local ↔ remote drag-and-drop is Phase 2 (requested by the user
 2026-11-27).

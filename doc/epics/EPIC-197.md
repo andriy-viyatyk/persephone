@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 8d of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): the audio and speech boards of the separate
+Phase 8d of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): the audio and speech boards of the separate
 `persephone-boards` repository — audio-player, speech-to-text, text-to-speech and wake-word. It builds on EPIC-196's
 file-backed capture source (Chromium's fake media device fed from a generated WAV, owned test instances only) and on
 the published-board helpers (`tests/helpers/published-boards.mjs`, `tests/published-boards/helpers.mjs`).
@@ -24,7 +24,7 @@ cannot express the call. Tests live in `integration-test/tests/published-boards/
   user's profile or the user's real `%LOCALAPPDATA%`. All audio is synthetic.
 - A bug in a published board is recorded as an open item (file and line) and its test stays failing; the
   `persephone-boards` checkout is read-only. A bug in Persephone is fixed here with a `whats-new.md` line.
-- Every difficulty Codex has driving the boards is recorded in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md).
+- Every difficulty Codex has driving the boards is recorded in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md).
 
 ## Non-goals
 
@@ -73,7 +73,7 @@ Same as EPIC-196 (unattended overnight run):
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, never
   commits or stages, and never edits `persephone-boards`.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 
 ## Area checklists
 

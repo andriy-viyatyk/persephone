@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 1 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md). The refactoring roadmap touched almost
+Phase 1 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md). The refactoring roadmap touched almost
 the whole codebase. This epic retests the core app (startup, settings, session restore, files, scripting, the MCP
 surface itself) by writing scripted tests for it under `integration-test/tests/`. Before that, it grows the
 EPIC-180 runner with the pieces every later phase needs. The deliverable is the tests plus the bugs they found.

@@ -7,7 +7,7 @@
 
 ## Overview
 
-First half of Phase 7 (Board platform and bundled boards) of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md).
+First half of Phase 7 (Board platform and bundled boards) of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md).
 It covers the board platform itself, driven through `boards.*`, `dialogs[i]`, `pages[i].editor` of a board page and the
 `window.persephone` bridge inside small fixture boards:
 
@@ -34,7 +34,7 @@ express the call (call options such as `{ dialog: true }`, or an exact string re
   boards or the real published-boards catalog.
 - Claude fixes each app bug the tests find and adds a `whats-new.md` line for it.
 - Every difficulty Codex has working out how to drive boards and the bridge is recorded in
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md).
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md).
 
 ## Non-goals (Phase 7b)
 
@@ -73,7 +73,7 @@ Same as EPIC-190 (unattended overnight run):
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, and never
   commits or stages.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 
 ## Area checklists
 
@@ -171,7 +171,7 @@ Same as EPIC-190 (unattended overnight run):
    Save dialog of `createShortcut`; OS focus of a board window; board setting types other than string;
    `fileSystem: "full"` and picker grants. Phase 7b: the published-board registration helper, catalog install /
    update / roll back against a fake catalog, Excalidraw and REST Client.
-4. **API gaps recorded for the ai-vision review** (21 entries in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md)):
+4. **API gaps recorded for the ai-vision review** (21 entries in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md)):
    no call member opens Board Info; board settings cannot be set over `call`; bridge permission errors carry `code`
    for files but not for `call`; the `windows[i]` summary's `pageCount` disagrees with `pages.count`;
    `pages.openFile(folder)` makes a workspace page, not the folder's board editor.

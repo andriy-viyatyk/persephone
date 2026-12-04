@@ -10,7 +10,7 @@
 Three published boards could not be tested at all, because opening them reaches outside the Persephone profile or
 onto the network without saying so. That is a test problem, and also a transparency problem for users and agents:
 neither `network: false` in a manifest nor a separate Persephone profile means what a reader would expect. Found in
-EPIC-193 to EPIC-195 (see [ai-vision-feedback.md](../reviews/ai-vision-feedback.md)).
+EPIC-193 to EPIC-195 (see [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md)).
 
 This needs design work on both sides: Persephone (what a board service gets from the host) and `persephone-boards`
 (the boards that use it).

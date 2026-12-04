@@ -7,14 +7,14 @@
 
 ## Overview
 
-This is phase 0 of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md): Persephone on Ubuntu, close to
+This is phase 0 of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md): Persephone on Ubuntu, close to
 feature parity with Windows. The epic does three things:
 
 - makes the development build start on Linux (Ubuntu 26.04 LTS in the user's WSL);
 - adds the one platform layer that every later phase uses;
 - records, from real runs, what else breaks.
 
-The evidence base is the static [inventory](../reviews/multiplatform-2026-11/inventory.md) (`WIN-1` … `WIN-38`). The
+The evidence base is the static [inventory](../reviews/archive/multiplatform-2026-11/inventory.md) (`WIN-1` … `WIN-38`). The
 runtime findings this epic produces will change the later phases.
 
 This epic starts with investigation. US-2198 and US-2201 are live investigation work, and US-2199 and US-2200 may be

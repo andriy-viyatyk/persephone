@@ -7,9 +7,9 @@
 
 ## Overview
 
-This is the twenty-sixth epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md) and part 1 of roadmap item
+This is the twenty-sixth epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md) and part 1 of roadmap item
 **6.5, Settings editor** (findings **EDT-1**, **EDT-2**, **EDT-4** in
-`doc/reviews/refactoring-2026-11/08-editors-tools.md`). EDT-3 (the settings schema with `settingDefault`,
+`doc/reviews/archive/refactoring-2026-11/08-editors-tools.md`). EDT-3 (the settings schema with `settingDefault`,
 `settingOptions` and `settingRange`) was already done in [EPIC-155](EPIC-155.md), and `settings.watch` replaced the
 hand-filtered `onChanged` subscribers there, so the fields built here read ranges, options and defaults from the schema
 and subscribe through `settings.watch`.

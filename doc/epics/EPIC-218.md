@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 2 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md). [EPIC-217](EPIC-217.md) let a board supply
+Phase 2 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md). [EPIC-217](EPIC-217.md) let a board supply
 an Explorer tree. US-2252 establishes transfers between local and board trees, including board-to-board. Archive, Mneme and link trees
 need separately verified adapters before they can join the transfer surface. The SSH, FTP and Kudu boards (phases 3-5)
 can use the engine by implementing the provider operations below.

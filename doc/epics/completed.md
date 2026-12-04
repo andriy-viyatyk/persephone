@@ -1,6 +1,6 @@
 ## EPIC-223 — Kudu board (remote trees phase 5)
 
-Completed 2026-12-04. Phase 5 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md): a Kudu board in
+Completed 2026-12-04. Phase 5 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md): a Kudu board in
 persephone-boards (`boards/kudu`, BT-117..BT-120, see that repo's `doc/tasks/completed.md`) opens an Azure App
 Service's home folder as an Explorer tree through the Kudu file API (VFS). No Persephone code change; the board
 publishes with the SSH and FTP boards after the 5.0.24 release.
@@ -70,7 +70,7 @@ check: the local download-statistics board's `GitHub site` screen reads GoatCoun
 
 ## EPIC-220 — FTP board (remote trees phase 4)
 
-Completed 2026-11-28. Phase 4 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md): an FTP board in
+Completed 2026-11-28. Phase 4 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md): an FTP board in
 persephone-boards (`boards/ftp`, BT-108..BT-111, see that repo's `doc/tasks/completed.md`) plus the three host
 follow-ups EPIC-219 left open. The SSH and FTP boards publish after the 5.0.24 release.
 
@@ -90,7 +90,7 @@ follow-ups EPIC-219 left open. The SSH and FTP boards publish after the 5.0.24 r
 
 ## EPIC-219 — SSH board (remote trees phase 3)
 
-Completed 2026-11-28. Phase 3 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md): an SSH board in
+Completed 2026-11-28. Phase 3 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md): an SSH board in
 persephone-boards (`boards/ssh`, BT-103..BT-107, see that repo's `doc/tasks/completed.md`) plus the host pieces it needs.
 The board publishes after the 5.0.24 release.
 
@@ -113,7 +113,7 @@ The board publishes after the 5.0.24 release.
 
 ## EPIC-218 — Cross-tree transfer (remote trees phase 2)
 
-Completed 2026-11-28. Phase 2 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md): copy and move between
+Completed 2026-11-28. Phase 2 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md): copy and move between
 local and board trees, and board to board.
 
 - **Chunked writes (bridge 1.66.0):** optional `beginWrite` on content providers, carried on the existing provider
@@ -135,7 +135,7 @@ local and board trees, and board to board.
 
 ## EPIC-217 — Board tree providers (remote trees phase 1)
 
-Completed 2026-11-27. Phase 1 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md): a board can supply a
+Completed 2026-11-27. Phase 1 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md): a board can supply a
 file tree that Persephone shows in the Explorer panel, the base for later SSH, FTP and Kudu boards.
 
 - **Factory:** `createTreeProvider({ type, rootPath, url?, config? })` in `src/renderer/content/tree-providers/`
@@ -168,7 +168,7 @@ Epic document: [EPIC-217](EPIC-217.md).
 
 ## EPIC-216 — Linux packaging, release and docs (multiplatform phase 4)
 
-Completed 2026-11-27. Phase 4 of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md): Persephone ships a
+Completed 2026-11-27. Phase 4 of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md): Persephone ships a
 Linux `.deb` next to the Windows assets. The first Linux release goes out through the normal release process when the
 user asks.
 
@@ -203,7 +203,7 @@ Epic document: [EPIC-216](EPIC-216.md).
 
 ## EPIC-215 — Linux native helpers and media (multiplatform phase 3)
 
-Completed 2026-11-27. Phase 3 of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md): the Rust helpers,
+Completed 2026-11-27. Phase 3 of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md): the Rust helpers,
 screen snip, system audio and clipboard history on Ubuntu 26.04 GNOME Wayland. Nothing is released for Linux yet.
 
 - **Rust helpers:** `mneme` and `snip-tool` build on Linux; Windows resources and dependencies are target-gated, and
@@ -234,7 +234,7 @@ Epic document: [EPIC-215](EPIC-215.md).
 
 ## EPIC-214 — Linux desktop integration (multiplatform phase 2)
 
-Completed 2026-11-26. Phase 2 of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md): desktop integration
+Completed 2026-11-26. Phase 2 of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md): desktop integration
 checked on Ubuntu 26.04 GNOME Wayland in a Hyper-V VM the agent drives. Nothing is released for Linux yet.
 
 - **VM:** `scripts/linux-vm/` (`vm.ps1`, real input with ydotool, MCP tunnel); see
@@ -270,7 +270,7 @@ Epic document: [EPIC-214](EPIC-214.md).
 
 ## EPIC-213 — Linux core parity (multiplatform phase 1)
 
-Completed 2026-11-26. Phase 1 of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md): the UI integration
+Completed 2026-11-26. Phase 1 of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md): the UI integration
 suite runs on Linux, locally in WSL and in GitHub Actions. Nothing is released for Linux yet.
 
 - **Suite on Linux:** the runner finds the Linux binary; `windows` and `webgl` are automatic requirements
@@ -302,7 +302,7 @@ Epic document: [EPIC-213](EPIC-213.md).
 
 ## EPIC-212 — Linux bring-up and the platform layer (multiplatform phase 0)
 
-Completed 2026-11-25. This is phase 0 of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md): the dev
+Completed 2026-11-25. This is phase 0 of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md): the dev
 build (`npm start`) runs in WSL Ubuntu 26.04 (WSLg), and nothing is released for Linux yet.
 
 - **Bring-up:** koffi was bumped to 2.16.3, because glibc 2.43 rejects the old binary's executable stack. The setup is
@@ -317,7 +317,7 @@ build (`npm start`) runs in WSL Ubuntu 26.04 (WSLg), and nothing is released for
   - the renderer and the first-paint theme script take the data folder from Electron;
   - the taskbar identity calls run only on Windows;
   - Mneme and snip are gated in the main process.
-- **Runtime discovery:** the pass ([runtime-findings.md](../reviews/multiplatform-2026-11/runtime-findings.md),
+- **Runtime discovery:** the pass ([runtime-findings.md](../reviews/archive/multiplatform-2026-11/runtime-findings.md),
   R-1…R-10) adjusted roadmap phases 1–2.
 - **Fixed from the findings:**
   - an open native dialog no longer breaks window-routed MCP calls on Linux, because the tracker no longer reads the
@@ -395,7 +395,7 @@ the guides advise waiting for the app to be ready. Completion skills by Codex (L
 
 ## EPIC-209 — Guides and scaffolding for web-app tests
 
-Completed 2026-11-23. Step 7, the last step, of the [web-app testing review](../reviews/web-app-testing-review.md)
+Completed 2026-11-23. Step 7, the last step, of the [web-app testing review](../reviews/archive/web-app-testing-review.md)
 roadmap (G5, G7, H3, H4, H5). A temporary extension's `scriptPath` takes a file, an ordered list or a folder (direct
 `.js` files in name order), concatenated into one shared scope with errors mapped to `file:line`
 (`editors/browser/temporary-extension-sources.ts`). `--reporter json-lines` writes a versioned JSON event stream to
@@ -414,7 +414,7 @@ and hover help text corrected. Bridge 1.63.0. Completion skills by Codex (Luna).
 
 ## EPIC-208 — Input fidelity for web-app tests
 
-Completed 2026-11-22. Step 6 of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap (E2, E3,
+Completed 2026-11-22. Step 6 of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap (E2, E3,
 E5, G2; US-2138 items 5, 10, 17 and the bridge half of 2) plus two EPIC-207 follow-ups. `hover()` forces CSS `:hover`
 on the target and its composed ancestors (CDP `CSS.forcePseudoState` in `automation/hover-pseudo-state.ts`, cleared by
 `CSS.disable` at the next pointer action); `click` reveals a hover-hidden target once after a "not visible" result
@@ -436,7 +436,7 @@ Codex (Luna). Epic document: [EPIC-208](EPIC-208.md).
 
 ## EPIC-207 — Page environment for web-app tests
 
-Completed 2026-11-22. Step 5 of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap (F1–F7;
+Completed 2026-11-22. Step 5 of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap (F1–F7;
 US-2138 items 3 storage half, 9, 19, 20). Init scripts at document start (`addInitScript`/`removeInitScript`/
 `clearInitScripts`, CDP `Page.addScriptToEvaluateOnNewDocument` in `cdp/cdp-init-scripts.ts`, restored after a
 debugger reattach). Test powers (`storageState`, `waitForDownload`, `route`, `clipboard`) only on pages the agent
@@ -459,7 +459,7 @@ uninstall` (time keeps flowing). Bridge 1.61.0. Completion skills by Codex (Luna
 
 ## EPIC-206 — Locators for browser automation
 
-Completed 2026-11-22. Step 4 of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap (D0–D5,
+Completed 2026-11-22. Step 4 of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap (D0–D5,
 G6). Every caller-supplied selector now resolves through one page-side grammar (`resolveCandidates` in
 `automation/page-scripts.ts`) and one host entry (`automation/selector-execution.ts`); `fullscreen(selector)` stays
 a CSS-only main-process exception. Engines `role=` (role, name and states from Chromium's accessibility tree, so they
@@ -479,7 +479,7 @@ nodes). Completion skills by Codex (Luna). Epic document: [EPIC-206](EPIC-206.md
 
 ## EPIC-205 — Test structure for web-app tests
 
-Completed 2026-11-22. Step 3 of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap (B2, B4,
+Completed 2026-11-22. Step 3 of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap (B2, B4,
 B7, and the `waitFor` message of US-2138 item 24). `ctx.expect.poll(fn, { timeout, interval, message })` takes every
 matcher including `.not`; an error from the callback (a member that is not there yet) counts as "not yet", and a
 timeout shows the message, the expected side and the last actual value or error. `ctx.waitFor` takes `message`. One
@@ -497,7 +497,7 @@ Epic document: [EPIC-205](EPIC-205.md).
 
 ## EPIC-204 — Test window and session pages for web-app tests
 
-Completed 2026-11-22. Step 2 of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap (A1, A2,
+Completed 2026-11-22. Step 2 of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap (A1, A2,
 A3, A4, C1, C2). `--attach` opens its own test window (`windows.createTestWindow`, closed and forgotten at run
 end) or uses one picked with `--window <index or title>`; every runner and test call is scoped to it by
 `src/test-host/test-window.ts`, and `ctx.root` reaches the whole app. Window indexes are allocated
@@ -516,7 +516,7 @@ or bodies, query values redacted). The web-app test guide became a hub with two 
 
 ## EPIC-203 — Browser automation fixes for web-app tests
 
-Completed 2026-11-22. Step 1b of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap
+Completed 2026-11-22. Step 1b of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap
 (E1, E4, E6, E7, G1, G3, G4, H1, H2, A5). Trusted input scrolls a target inside its own scroll containers before the
 hit test and names a clipping container when it stays clipped; `focus(locator)` and `{ focus: "focus" }` on keyboard
 calls avoid the click; `drag(source, { by })`, an outside `targetPosition`, `steps` and `holdMs`; `clickAt` / `dragTo`
@@ -535,7 +535,7 @@ step 4). Completion skills by Codex (Luna). Epic document: [EPIC-203](EPIC-203.m
 
 ## EPIC-202 — Web-app test runner fixes
 
-Completed 2026-11-22. Step 1a of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap
+Completed 2026-11-22. Step 1a of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap
 (B1, B3, B5, B6, C3, C4, C5), all in `src/test-host/`. `ctx.expect` has the Jest/Playwright matcher set, `.not` and
 `expect(value, message)` (`src/test-host/expect.ts`); an unknown matcher lists the supported ones and a stand-in is
 refused with "await it first". `test.skip`, `test.only` and `test.fails(name, fn, { reason })`; new statuses
@@ -592,7 +592,7 @@ document: [EPIC-200](EPIC-200.md).
 ## EPIC-199 — Agent surface fixes from the ai-vision feedback log
 
 Completed 2026-11-19. Fixes for the agent problems that recurred across the UI test roadmap
-([ai-vision-feedback.md](../reviews/ai-vision-feedback.md)). Interactive snapshots name icon buttons and tree rows the way
+([ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md)). Interactive snapshots name icon buttons and tree rows the way
 a user sees them, and menus carry ids. `$help` gives return types and lists every member and option (a
 `describe-tables-check` runs in lint). `pressKey` reaches main-process shortcuts (`src/main/cdp-key-input.ts`).
 `pages.openFolder` and `pages[id].save()` close two call gaps. Error codes survive `call` in every namespace through
@@ -612,7 +612,7 @@ Final run (dev, 2026-11-19, about 23 minutes), 544 tests: 534 passed, 1 failed, 
 
 ## EPIC-198 — UI test coverage, phase 9b: services, processes, terminal and proxy
 
-Completed 2026-11-18. Phase 9b of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md), its last phase: 28 new
+Completed 2026-11-18. Phase 9b of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md), its last phase: 28 new
 tests in `integration-test/tests/capabilities/`: translate (4) and speech (2) with offline fixture providers (Monaco
 Translate text, browser page translation and restore, a failing provider, `speech.synthesize` discovery and agent
 calls), proc (6: one-shot, streaming, stdin/cwd/env, `shell: false`, spawn failure, kill), terminal (2: "Open Terminal
@@ -620,7 +620,7 @@ here" with a fixture `.cmd` that exits, the "Not a folder" warning), module-serv
 trip, surviving the last page, two-page sharing, settings, crash budget and Board Info) and proxy (8: `app.fetch`
 through test-host SOCKS5 and HTTP CONNECT proxies, credentials, remote name resolution, fail-closed, a proxied default
 browser profile). Codex (Luna) planned and wrote the tests; Claude reviewed, ran and triaged, and recorded 19 cases in
-[ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Fixed:** capability errors keep their code over `call`
+[ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Fixed:** capability errors keep their code over `call`
 (`[code: <code>]` suffix, `error.code` in tests; US-2120); the main process no longer shows an EPIPE dialog when its
 console has closed (orchestrator fix, same commit). **Open:** legacy `serviceInterfaces` ignore board compatibility
 while the capability registry applies it; codes still lost in other namespaces (`ai-vision` resolver); small reach gaps
@@ -638,7 +638,7 @@ carried-over items), 2 skipped (Tor). Completion skills by Codex (Luna). Epic do
 
 ## EPIC-197 — UI test coverage, phase 8d: published audio and speech boards
 
-Completed 2026-11-18. Phase 8d of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 19 new tests.
+Completed 2026-11-18. Phase 8d of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 19 new tests.
 **Added:** test instances get a profile-local `%LOCALAPPDATA%` (`src/main/test-mode/local-app-data.ts`, set before any
 child process starts), so the Speech to Text, Text to Speech and Wake Word services keep their data in the test
 profile; a guard test checks a board service sees it. `--open`/attach instances are not test instances, so every test
@@ -646,7 +646,7 @@ here requires `launch`. Tests in `integration-test/tests/published-boards/`: aud
 `.m3u` and a catalog written at test start), speech-to-text (6) and text-to-speech (4) in their not-installed state
 (no download is ever clicked), wake-word (4, the fake microphone's synthetic signal is rejected and nothing is stored).
 Codex (Luna) planned and wrote the tests; Claude reviewed, ran and triaged, and recorded 10 cases in
-[ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Fixed:** boolean and folder board settings had no
+[ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Fixed:** boolean and folder board settings had no
 `data-name="board-setting-<id>"`. **Open:** Audio Player board bug (`editor.app.next()` replaces an imported playlist
 with a one-item source queue, `audio-player/ai-vision.js:222`, `app.js:122-131`; its test stays failing); coded errors
 lose their code over `call` (`call-tools.ts` `toCallResult`); board doc notes for the owner (wake-word README's
@@ -663,7 +663,7 @@ Codex (Luna). Epic document: [EPIC-197](EPIC-197.md).
 
 ## EPIC-196 — UI test coverage, phase 9a: audio capture source, audio and voice typing
 
-Completed 2026-11-18. Phase 9a of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md); Phase 9 was split,
+Completed 2026-11-18. Phase 9a of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md); Phase 9 was split,
 and 9b keeps the speech and translation services, the terminal, `app.proc`, the module service and the proxy/tunnel.
 **Added:** a file-backed capture source for test instances. `src/main/test-mode/media-capture.ts` turns on Chromium's
 fake media device and `mute-audio` in every test instance, and the suite feeds the fake microphone a generated WAV
@@ -673,7 +673,7 @@ runs them. 14 new tests in the new `capabilities` area: `audio@1` capture (defau
 capture, `cancelComputerAudio`), playback, rejected input, the mute lease and header indicators (11), window recording
 (1), and the Transcript toolbar with an offline `speech.transcribe` fixture provider (2). Board test helpers moved to
 `tests/helpers/boards.mjs`. Codex (Luna) planned and wrote the tests; Claude reviewed, ran and triaged, and recorded
-11 cases in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Fixed:** `agents/audio.md` said every capture
+11 cases in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Fixed:** `agents/audio.md` said every capture
 chunk is 6,400 bytes; a discontinuity flushes a shorter one. No product bug found. **Open:** the EPIC-187 grid decision
 and the EPIC-194 Theme Editor board bug (carried over). **Uncovered:** voice typing through its shortcut (CDP keys from
 `window.screen.pressKey` never reach the main-process `before-input-event`; delivering them through
@@ -688,11 +688,11 @@ document: [EPIC-196](EPIC-196.md).
 
 ## EPIC-195 — UI test coverage, phase 8c: published agent tools
 
-Completed 2026-11-18. Phase 8c of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 10 new tests in
+Completed 2026-11-18. Phase 8c of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 10 new tests in
 `integration-test/tests/published-boards/` for agent-log-viewer (3, from synthetic Claude Code and Codex logs written at
 test start) and aivision-explorer (7, each display checked against the same `call`). Codex (Luna) planned and wrote the
 tests blind; Claude reviewed, ran and triaged, and recorded 15 cases in
-[ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Test support:** the published-board copy skips git-ignored
+[ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Test support:** the published-board copy skips git-ignored
 runtime files (`ui.log`, Agent Log Viewer's `cache/`), which hold data from the user's own sessions. **Fixed:** a
 board's `persephone.call("events.wait")` started at cursor 0 on every call and returned the oldest retained event, so a
 board's live event feed never saw a new one; each board frame now keeps its own cursor. **Open:** the EPIC-187 grid
@@ -710,12 +710,12 @@ over), 2 skipped (Tor). Phase 8d (audio and speech) is next. Completion skills b
 
 ## EPIC-194 — UI test coverage, phase 8b: published apps
 
-Completed 2026-11-18. Phase 8b of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 21 new tests in
+Completed 2026-11-18. Phase 8b of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 21 new tests in
 `integration-test/tests/published-boards/` for six app boards of the `persephone-boards` checkout (todo, notebook,
 force-graph, theme-editor, chess, gem-keep). File boards open through `openPublishedSample`; boards without a file type
 through the new area helper `openPublishedBoard`. Samples are synthetic (committed Todo and Notebook files, graphs
 written at test start). Codex (Luna) planned and wrote the tests blind; Claude reviewed, ran and triaged, and recorded
-13 cases in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Call gap closed:** the test `ctx` could not
+13 cases in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Call gap closed:** the test `ctx` could not
 assign a writable property; `ctx.set(path, value)` sends the assignment, and assigning through `ctx.app` now throws.
 **Fixed:** `call` reported any result object with `pending: true` (a board model's status) as a still-running script,
 so it could not be read. **Open:** the EPIC-187 grid row-insertion decision; `persephone-boards` defects for the board
@@ -732,13 +732,13 @@ passed, 2 failed (grid decision, theme-editor board bug), 2 skipped (Tor); the a
 
 ## EPIC-193 — UI test coverage, phase 8a: published document viewers
 
-Completed 2026-11-18. Phase 8a of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 30 new tests in
+Completed 2026-11-18. Phase 8a of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 30 new tests in
 `integration-test/tests/published-boards/` for nine boards of the `persephone-boards` checkout (pdf, drawio, word,
 excel, powerpoint, font, pe, cert, sqlite viewers), registered with EPIC-192's helper and opened through
 `pages.openFile` by the area helper `openPublishedSample`. Every sample is synthetic: PDF, Office ZIP packages and a
 PE32+ image are built at test start; a generated SQLite database, a two-page `.drawio`, a self-signed certificate with a
 fake subject and the MIT-licensed KaTeX Main font are committed. Codex (Luna) planned and wrote the tests blind;
-Claude reviewed, ran and triaged, and recorded 10 cases in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md).
+Claude reviewed, ran and triaged, and recorded 10 cases in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md).
 **Fixed:** the intermittent EPIC-185 env-vars test had two product causes: the Environment Variables editor lost the
 last edit on close + Save (pending serialize now flushed in `confirmRelease`, as in LinkEditor), and trusted clicks did
 not scroll an element clipped by a scrolling panel (`automation/locator.ts`). The published-board copy's `rm` retries
@@ -756,10 +756,10 @@ next. Completion skills by Codex (Luna). Epic document: [EPIC-193](EPIC-193.md).
 
 ## EPIC-192 — UI test coverage, phase 7b: published-board helper, fake catalog, Excalidraw, REST Client
 
-Completed 2026-11-18. Second half of Phase 7 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 26 new
+Completed 2026-11-18. Second half of Phase 7 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 26 new
 tests in `integration-test/tests/boards/` (`catalog`, `excalidraw`, `rest-client`, `published`); the suite is 403
 tests. Codex (Luna) planned and wrote the tests blind; Claude reviewed, ran and triaged, and recorded 15 cases in
-[ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Runner and test support:** a fake published-boards
+[ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Runner and test support:** a fake published-boards
 catalog on the fixture server (`/boards-catalog/`, ZIP archives built at start from `fixtures/boards-catalog/`), read
 only by a test instance through `PERSEPHONE_TEST_BOARDS_CATALOG_URL` (loopback only, fail closed); a `/refused` route;
 the published-board helper `tests/helpers/published-boards.mjs` with an automatic `published-board-checkout`
@@ -781,12 +781,12 @@ document: [EPIC-192](EPIC-192.md).
 
 ## EPIC-191 — UI test coverage, phase 7a: board platform (lifecycle, permissions, Board Info, bridge, extensions)
 
-Completed 2026-11-18. First half of Phase 7 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 52 new
+Completed 2026-11-18. First half of Phase 7 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 52 new
 tests in the new `integration-test/tests/boards/` area (`lifecycle`, `permissions`, `info`, `bridge`,
 `extensions`) with the area helper `tests/boards/helpers.mjs` and fixture boards under
 `integration-test/fixtures/boards/<module>/` (one board per folder, trusted through the real dialog); the suite is 377
 tests. Codex (Luna) planned and wrote the tests blind; Claude reviewed, ran and triaged, and recorded 21 cases in
-[ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Fixed:** `boards.openBoard` opened a second tab for an
+[ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Fixed:** `boards.openBoard` opened a second tab for an
 open board; a Demo-template board lost its author on a fresh profile, so its settings were rejected; the product test
 host failed any step whose string result began with `Error: `. **Call gap closed:** `boards.requestService` /
 `startService` / `stopService`. **Guide fixes:** `createBoard`/`openBoard` return shapes, the starter `app.js`, the
@@ -805,11 +805,11 @@ afterwards and the `boards` area reran green (52 passed). Completion skills by C
 
 ## EPIC-190 — UI test coverage, phase 6b: browser automation, page models, site extensions, page tools, Tor
 
-Completed 2026-11-18. Second half of Phase 6 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 63 new
+Completed 2026-11-18. Second half of Phase 6 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 63 new
 tests in `integration-test/tests/browser/` (`automation/input`, `automation/observe`, `page-models`, `site-extensions`,
 `page-tools`, `tor`); the `editors/browser` pop-up and temporary-extension tests moved into the `browser` area; the
 suite is 325 tests. Codex (Luna) planned and wrote the tests blind; Claude reviewed, ran and triaged, and recorded 25
-cases in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Runner:** an HTTPS fixture server
+cases in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Runner:** an HTTPS fixture server
 (127.0.0.1:17868, committed test-only certificate, `ctx.httpsUrl`), trusted only by test instances through
 `PERSEPHONE_TEST_TRUSTED_CERTIFICATES`; the seed sets `link-open-behavior` to `internal-browser`, so tests never open
 the OS browser. **Fixed:** `getText`/`getValue`/`getAttribute`/`getHtml`/`exists` were missing from the browser
@@ -835,11 +835,11 @@ document: [EPIC-190](EPIC-190.md).
 
 ## EPIC-189 — UI test coverage, phase 6a: Browser page
 
-Completed 2026-11-18. First half of Phase 6 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 21 new
+Completed 2026-11-18. First half of Phase 6 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 21 new
 tests in the new `integration-test/tests/browser/` area (`navigation`, `tabs`, `profiles`, `downloads`,
 `permissions`), all against the runner's fixture server, with a shared `tests/browser/helpers.mjs`; the suite is 262
 tests. Codex (Luna) planned and wrote the tests blind; Claude reviewed, ran and triaged, and recorded 26 cases in
-[ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Fixed:** `pages[i].editor.reload()` resolved before the
+[ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Fixed:** `pages[i].editor.reload()` resolved before the
 page reloaded and stopped a loading page (EPIC-186 open item); a finished download kept a stale byte count; the
 downloads popup rebuilt its rows on every progress event, so a Cancel click could be lost; the Link editor's Tags and
 Hostnames lists kept a deleted link. **Runner/app test support:** the fixture server serves real content types and a
@@ -861,11 +861,11 @@ document: [EPIC-189](EPIC-189.md).
 
 ## EPIC-188 — UI test coverage, phase 5b: clipboard, MCP inspector, Folder View, agent tools, Git, Mneme
 
-Completed 2026-11-18. Second half of Phase 5 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 20 new
+Completed 2026-11-18. Second half of Phase 5 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 20 new
 tests in `integration-test/tests/tools/` (`clipboard`, `mcp-inspector`, `agent-tools`, `git` with `requires: ["git"]`,
 `mneme` with `requires: ["mneme"]`) and `integration-test/tests/editors/folder/`; the suite is 241 tests. Codex (Luna)
 planned and wrote every test blind; Claude reviewed, ran and triaged, and recorded 24 cases in
-[ai-vision-feedback.md](../reviews/ai-vision-feedback.md). **Runner fix (EPIC-187 leftover):** per-test cleanup now
+[ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). **Runner fix (EPIC-187 leftover):** per-test cleanup now
 discards a test's own unsaved pages, dismisses a leftover renderer dialog or popup menu (failing the test that left it),
 and closes editorless workspace pages, so one stray dialog no longer fails the rest of a module. **App bug fixed:**
 stopping Mneme while its page loaded the status showed "Mneme status failed: Connection closed". **Guide fix:**
@@ -884,11 +884,11 @@ failed, 1 skipped. Completion skills by Codex (Luna). Epic document: [EPIC-188](
 
 ## EPIC-187 — UI test coverage, phase 5a: Grid, Settings, Tools hub, About
 
-Completed 2026-11-18. First half of Phase 5 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 33 new
+Completed 2026-11-18. First half of Phase 5 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 33 new
 tests, 16 in `integration-test/tests/editors/grid/` and 17 in the new `tools` area (`settings-page`, `tools-hub`,
 `guides`); the suite is 221 tests. First coverage epic on the product runner: Codex (Luna) planned and wrote every test
 blind (it cannot start the app), Claude ran and triaged, and every wrong guess about the API went into
-[ai-vision-feedback.md](../reviews/ai-vision-feedback.md) (21 entries). **App bugs fixed:** every app-window highlight
+[ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md) (21 entries). **App bugs fixed:** every app-window highlight
 failed because the CSP blocked the overlay's inline script; the Settings scroll-spy stopped following the scroll after
 a scroll made while a Content tree jump settled; a JSONL file with a bad line showed a partial table (an edit would
 have dropped the rest of the file); a mouse pick in Edit Columns' filter-type list closed the popup. **Runner fix:**
@@ -935,7 +935,7 @@ the `app` stand-in cannot pass call options (`{ dialog: true }`, `maxLength`), s
 
 ## EPIC-185 — UI test coverage, phase 4b: viewer editors
 
-Completed 2026-11-17. Second half of Phase 4 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 34 new
+Completed 2026-11-17. Second half of Phase 4 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 34 new
 tests under `integration-test/tests/editors/` (HTML and SVG preview, Image Viewer, Log View, Link editor, Environment
 Variables editor, Video Player); the suite is 158 tests. **Two app bugs fixed:** `openLinks` opened an `Empty` tab
 because it never made the Link editor the page's main editor (Show Resources, `app.pages.openLinks`, site-extension
@@ -955,7 +955,7 @@ and Save as PNG (native dialog only), clipboard contents. Same working model as 
 
 ## EPIC-184 — UI test coverage, phase 4a: text and document editors
 
-Completed 2026-11-17. First half of Phase 4 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 26 new
+Completed 2026-11-17. First half of Phase 4 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 26 new
 tests under `integration-test/tests/editors/` (Monaco editing, Markdown preview, Mermaid, compare mode and Git diff,
 editor switching), with the area helper in `tests/editors/helpers.mjs`; the suite is 124 tests. **No app bugs found.**
 Claude's checks corrected test errors instead: undo back to the saved text keeps `modified` by design, and redo is
@@ -972,7 +972,7 @@ model as EPIC-183; completion skills by Codex (Luna). Epic document: [EPIC-184](
 
 ## EPIC-183 — UI test coverage, phase 3: page sidebar and Explorer
 
-Completed 2026-11-17. Phase 3 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): 16 new tests under
+Completed 2026-11-17. Phase 3 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): 16 new tests under
 `integration-test/tests/sidebar/` (Explorer, Search, Open Tabs / Recent Files / Script Library / Tools & Editors /
 Boards / Clipboard panels, external file watching and zip archives) with shared helpers in
 `tests/helpers/sidebar-helpers.mjs`; the suite is 103 tests. **App bugs found and fixed:** `window.screen.drag` on an

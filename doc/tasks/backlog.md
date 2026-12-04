@@ -8,8 +8,12 @@ Ideas and future tasks not yet planned for implementation.
   and channel grants; reference hub on the user's Azure VM. Five phases in
   [peer-network-roadmap.md](../reviews/peer-network-roadmap.md) (idea, 2026-12-04; not yet split into epics).
   Supersedes EPIC-039's transport and pairing design.
+- [ ] **Cloud boards (a third board host in Azure).** Boards run in a browser from a Node service; agents build them on
+  dev through MCP (files, browser, git); a resource broker grants Azure resources per board without credentials;
+  approved boards are promoted to UAT and production by the environment owners. Six phases in
+  [cloud-boards-roadmap.md](../reviews/cloud-boards-roadmap.md) (idea, 2026-12-05; not yet split into epics).
 - [ ] **Remote trees (SSH / FTP / Kudu boards).** Boards supply Explorer trees; five phases in
-  [remote-trees-roadmap.md](../reviews/remote-trees-roadmap.md); phases 1–4 were EPIC-217..EPIC-220 (board trees, cross-tree copy/move, SSH and FTP boards; completed 2026-11-27/28); phase 5 was EPIC-223 (Kudu board, completed 2026-12-04). Remaining ideas: the roadmap's "Later / optional" list and a longer host deadline for `writeCommit` (uploads where the commit is the whole transfer, as in the Kudu board).
+  [remote-trees-roadmap.md](../reviews/archive/remote-trees-roadmap.md); phases 1–4 were EPIC-217..EPIC-220 (board trees, cross-tree copy/move, SSH and FTP boards; completed 2026-11-27/28); phase 5 was EPIC-223 (Kudu board, completed 2026-12-04). Remaining ideas: the roadmap's "Later / optional" list and a longer host deadline for `writeCommit` (uploads where the commit is the whole transfer, as in the Kudu board).
 
 ## Follow-ups from EPIC-130 (editors follow file and folder moves)
 

@@ -8,12 +8,12 @@
 
 ## Overview
 
-This is the thirty-third epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md). It closes roadmap item **6.7,
+This is the thirty-third epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md). It closes roadmap item **6.7,
 Tree and UIKit**, with finding **UIK-12** (`components/` mixes model generations; two migrations are half done:
-FileList → FileGrid and `ImperativeSplitter` vs `SplitterView`) in `doc/reviews/refactoring-2026-11/09-uikit.md`.
+FileList → FileGrid and `ImperativeSplitter` vs `SplitterView`) in `doc/reviews/archive/refactoring-2026-11/09-uikit.md`.
 UIK-12 is three tasks, so this epic also takes an independent first slice of item **6.8, Shell and scripting**:
 finding **SHL-11** (the runner "hierarchy", duplicated library preparation, script globals in three places) plus the
-scripting entries of **SHL-13** (dead code) in `doc/reviews/refactoring-2026-11/10-shell-scripting.md`.
+scripting entries of **SHL-13** (dead code) in `doc/reviews/archive/refactoring-2026-11/10-shell-scripting.md`.
 
 The code was checked on 2026-11-14, after EPIC-172. The findings hold, with drift:
 

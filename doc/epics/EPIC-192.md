@@ -7,7 +7,7 @@
 
 ## Overview
 
-Second half of Phase 7 (Board platform and bundled boards) of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md),
+Second half of Phase 7 (Board platform and bundled boards) of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md),
 split from [EPIC-191](EPIC-191.md). It covers what needs new runner or main-process support, plus the two bundled boards:
 
 - **Published-board registration helper:** registers a board from the local `../persephone-boards` checkout
@@ -33,7 +33,7 @@ express the call.
   only from the runner's loopback fixture server, and only a test instance honours the override.
 - Claude fixes each app bug the tests find and adds a `whats-new.md` line for it.
 - Every difficulty Codex has working out how to drive boards, the catalog and the two bundled boards is recorded in
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md).
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md).
 
 ## Non-goals
 
@@ -68,7 +68,7 @@ Same as EPIC-191 (unattended overnight run):
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, and never
   commits or stages.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 
 ## Area checklists
 
@@ -170,7 +170,7 @@ Same as EPIC-191 (unattended overnight run):
    archive download in progress; a catalog transport failure; the update path's busy/veto refusal; the Excalidraw
    `library-path` setting (board settings are written only through the Settings page); a malformed REST Client
    collection, request cancellation and TLS; the published boards themselves (Phase 8).
-3. **API gaps recorded for the ai-vision review** (15 entries in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md)):
+3. **API gaps recorded for the ai-vision review** (15 entries in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md)):
    no save member on a board content-host page (tests switch to Monaco to save); bundled boards are not in
    `boards.list()`; Board Info Download/Register are UI-only; `searchPublished` names the latest version `version`
    while `boards.list()[i].installed` uses `latestVersion`; `pages.closePage` has no discard option for unsaved pages.

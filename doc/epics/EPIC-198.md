@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 9b of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md), its last phase. It takes what EPIC-196's
+Phase 9b of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md), its last phase. It takes what EPIC-196's
 split left for 9b: the speech and translation services as Persephone consumes them, the terminal, `app.proc`, the
 module service (board service processes) and the proxy/tunnel. Tests go in the existing `capabilities` area,
 `integration-test/tests/capabilities/<module>/`, with fixture boards under `fixtures/boards/<module>/`.
@@ -25,7 +25,7 @@ The deliverable is the tests plus the bugs they find. New tests use the `app` ob
 - Every process a test starts (through `app.proc`, a board service or the terminal launcher) is harmless,
   short-lived and ended by the test.
 - A bug in Persephone is fixed here with a `whats-new.md` line; a test never bends to current behavior.
-- Every difficulty Codex has driving the app is recorded in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md).
+- Every difficulty Codex has driving the app is recorded in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md).
 
 ## Non-goals
 
@@ -79,7 +79,7 @@ Same as EPIC-197 (unattended overnight run):
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, never
   commits or stages, and never edits `persephone-boards`.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 
 ## Area checklists
 

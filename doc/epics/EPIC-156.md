@@ -7,9 +7,9 @@
 
 ## Overview
 
-This is the sixteenth epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md) and the sixth part of Phase 5 (pages,
+This is the sixteenth epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md) and the sixth part of Phase 5 (pages,
 settings, startup and app conventions). It covers roadmap item 5.6 and findings **MAIN-6**
-(`doc/reviews/refactoring-2026-11/01-main.md`), **BND-7** and **BND-8** (`02-boundary.md`).
+(`doc/reviews/archive/refactoring-2026-11/01-main.md`), **BND-7** and **BND-8** (`02-boundary.md`).
 
 The code was checked on 2026-11-13, after EPIC-155. Phases 0, 1 and 4 already fixed part of what the findings describe
 (`registry-handler.ts` is deleted; `audio-service` and `board-dialog-service` no longer call `ipcMain` directly;

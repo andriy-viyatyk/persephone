@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 4 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md). A new **FTP** board in the
+Phase 4 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md). A new **FTP** board in the
 `persephone-boards` repo (`boards/ftp/`) lets the user save FTP/FTPS connections, open a remote folder as an Explorer
 tree, open and save remote files, and copy or move files between the remote tree and local or other board trees. It
 follows the [EPIC-219](EPIC-219.md) SSH board almost one to one.

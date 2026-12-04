@@ -1,6 +1,6 @@
 # UI test coverage roadmap
 
-**Date:** 2026-11-16 · **Status:** accepted 2026-11-16; Phase 1 is [EPIC-181](../epics/EPIC-181.md) (completed 2026-11-16); Phase 2 is [EPIC-182](../epics/EPIC-182.md) (completed 2026-11-16); Phase 3 is [EPIC-183](../epics/EPIC-183.md) (completed 2026-11-17); Phase 4a is [EPIC-184](../epics/EPIC-184.md) (completed 2026-11-17); Phase 4b is [EPIC-185](../epics/EPIC-185.md) (completed 2026-11-17); Phase 5a is [EPIC-187](../epics/EPIC-187.md) (completed 2026-11-18); Phase 5b is [EPIC-188](../epics/EPIC-188.md) (completed 2026-11-18); Phase 6a is [EPIC-189](../epics/EPIC-189.md) (completed 2026-11-18); Phase 6b is [EPIC-190](../epics/EPIC-190.md) (completed 2026-11-18); Phase 7a is [EPIC-191](../epics/EPIC-191.md) (completed 2026-11-18); Phase 7b is [EPIC-192](../epics/EPIC-192.md) (completed 2026-11-18); Phase 8a is [EPIC-193](../epics/EPIC-193.md) (completed 2026-11-18); Phase 8b is [EPIC-194](../epics/EPIC-194.md) (completed 2026-11-18); Phase 8c is [EPIC-195](../epics/EPIC-195.md) (completed 2026-11-18); Phase 9a is [EPIC-196](../epics/EPIC-196.md) (completed 2026-11-18); Phase 8d is [EPIC-197](../epics/EPIC-197.md) (completed 2026-11-18); Phase 9b, the last, is [EPIC-198](../epics/EPIC-198.md) (completed 2026-11-18). **The roadmap is complete (2026-11-18):** 525 tests, see [Remaining gaps](#remaining-gaps) · **Builds on:** [EPIC-180](../epics/EPIC-180.md) (runner,
+**Date:** 2026-11-16 · **Status:** accepted 2026-11-16; Phase 1 is [EPIC-181](../../epics/EPIC-181.md) (completed 2026-11-16); Phase 2 is [EPIC-182](../../epics/EPIC-182.md) (completed 2026-11-16); Phase 3 is [EPIC-183](../../epics/EPIC-183.md) (completed 2026-11-17); Phase 4a is [EPIC-184](../../epics/EPIC-184.md) (completed 2026-11-17); Phase 4b is [EPIC-185](../../epics/EPIC-185.md) (completed 2026-11-17); Phase 5a is [EPIC-187](../../epics/EPIC-187.md) (completed 2026-11-18); Phase 5b is [EPIC-188](../../epics/EPIC-188.md) (completed 2026-11-18); Phase 6a is [EPIC-189](../../epics/EPIC-189.md) (completed 2026-11-18); Phase 6b is [EPIC-190](../../epics/EPIC-190.md) (completed 2026-11-18); Phase 7a is [EPIC-191](../../epics/EPIC-191.md) (completed 2026-11-18); Phase 7b is [EPIC-192](../../epics/EPIC-192.md) (completed 2026-11-18); Phase 8a is [EPIC-193](../../epics/EPIC-193.md) (completed 2026-11-18); Phase 8b is [EPIC-194](../../epics/EPIC-194.md) (completed 2026-11-18); Phase 8c is [EPIC-195](../../epics/EPIC-195.md) (completed 2026-11-18); Phase 9a is [EPIC-196](../../epics/EPIC-196.md) (completed 2026-11-18); Phase 8d is [EPIC-197](../../epics/EPIC-197.md) (completed 2026-11-18); Phase 9b, the last, is [EPIC-198](../../epics/EPIC-198.md) (completed 2026-11-18). **The roadmap is complete (2026-11-18):** 525 tests, see [Remaining gaps](#remaining-gaps) · **Builds on:** [EPIC-180](../../epics/EPIC-180.md) (runner,
 `uitest` profile, pilot tests).
 
 The refactoring roadmap touched almost the whole codebase. This roadmap retests every screen and feature once, and
@@ -14,7 +14,7 @@ split into phases. Each phase becomes one epic (or a few), created one at a time
 Each epic follows the same loop. The deliverable is **the tests plus the bugs they found**, not a pass/fail report.
 
 1. **Inventory.** List the area's features from its user guide (`assets/guides/…`), its `data-name` elements
-   ([ui-element-contract](../architecture/ui-element-contract.md)), and its `call` tree (`$help`). The epic document
+   ([ui-element-contract](../../architecture/ui-element-contract.md)), and its `call` tree (`$help`). The epic document
    holds this list as the area's test checklist.
 2. **Write tests** into `integration-test/tests/<area>/`. One file per feature group, and one test per behavior a user
    would notice breaking. Shared steps go in area helpers, not copied between files.
@@ -127,7 +127,7 @@ Grows the runner, then covers what every other area relies on.
 
 ### Phase 3: Page sidebar and Explorer
 
-Tracked in [EPIC-183](../epics/EPIC-183.md) (completed 2026-11-17).
+Tracked in [EPIC-183](../../epics/EPIC-183.md) (completed 2026-11-17).
 
 - **Explorer panel:** browse, expand and collapse, open file, create file and folder, rename, delete, copy and move,
   drag-drop (if `call` can drive it), reveal the active file.
@@ -139,8 +139,8 @@ Tracked in [EPIC-183](../epics/EPIC-183.md) (completed 2026-11-17).
 ### Phase 4: Text and document editors
 
 Split in two. Phase 4a (Monaco, Markdown, Mermaid, compare and Git diff, editor switching) is tracked in
-[EPIC-184](../epics/EPIC-184.md) (completed 2026-11-17); phase 4b (the viewer editors) is
-[EPIC-185](../epics/EPIC-185.md) (completed 2026-11-17).
+[EPIC-184](../../epics/EPIC-184.md) (completed 2026-11-17); phase 4b (the viewer editors) is
+[EPIC-185](../../epics/EPIC-185.md) (completed 2026-11-17).
 
 - **Monaco:** edit, undo, find and replace, language switch, multi-cursor (as far as `call` reaches), word wrap,
   save, format.
@@ -153,7 +153,7 @@ Split in two. Phase 4a (Monaco, Markdown, Mermaid, compare and Git diff, editor 
 ### Phase 5: Data and tool editors
 
 Split in two. Phase 5a (Grid, Settings page, Tools & Editors hub, About and guides) is tracked in
-[EPIC-187](../epics/EPIC-187.md) (completed 2026-11-18); phase 5b ([EPIC-188](../epics/EPIC-188.md), completed 2026-11-18) takes clipboard history, the MCP inspector, category pages, the toolset
+[EPIC-187](../../epics/EPIC-187.md) (completed 2026-11-18); phase 5b ([EPIC-188](../../epics/EPIC-188.md), completed 2026-11-18) takes clipboard history, the MCP inspector, category pages, the toolset
 editor, agent tools, and the optional Git tree and Mneme tests.
 
 - **Grid:** extends the pilot. JSON and CSV editing, sort, filter, add and delete rows, Excel paste, keyboard
@@ -169,7 +169,7 @@ editor, agent tools, and the optional Git tree and Mneme tests.
 ### Phase 6: Browser
 
 Split in two. Phase 6a (the browser page: navigation, inner tabs, zoom, profiles and Incognito, bookmarks,
-downloads, site permissions and blocked pop-ups) is [EPIC-189](../epics/EPIC-189.md) (completed 2026-11-18); phase 6b ([EPIC-190](../epics/EPIC-190.md), completed 2026-11-18) takes browser automation
+downloads, site permissions and blocked pop-ups) is [EPIC-189](../../epics/EPIC-189.md) (completed 2026-11-18); phase 6b ([EPIC-190](../../epics/EPIC-190.md), completed 2026-11-18) takes browser automation
 and page models, site extensions, certificate view, Show Resources, cinema mode and Tor. Everything runs against the
 fixture server.
 
@@ -182,7 +182,7 @@ fixture server.
 ### Phase 7: Board platform and bundled boards
 
 Split in two. Phase 7a (board lifecycle, permissions, Board Info, the bridge and board extensions, from fixture boards)
-is [EPIC-191](../epics/EPIC-191.md) (completed 2026-11-18); phase 7b ([EPIC-192](../epics/EPIC-192.md), completed 2026-11-18) takes the published-board registration helper, catalog install against a
+is [EPIC-191](../../epics/EPIC-191.md) (completed 2026-11-18); phase 7b ([EPIC-192](../../epics/EPIC-192.md), completed 2026-11-18) takes the published-board registration helper, catalog install against a
 fake catalog (needs a test-only catalog base URL) and the bundled Excalidraw and REST Client boards.
 
 - **Runner:** the published-board registration helper (from `../persephone-boards`).
@@ -206,12 +206,12 @@ data round-trips where it edits.
 | 8c Agent tools | agent-log-viewer, aivision-explorer, claude-agent |
 | 8d Audio and speech | audio-player, speech-to-text, text-to-speech, wake-word (depends on Phase 9's capture source) |
 
-Phase 8a is tracked in [EPIC-193](../epics/EPIC-193.md) (completed 2026-11-18); torrent-viewer stayed uncovered
-because opening a `.torrent` starts DHT discovery. Phase 8b is [EPIC-194](../epics/EPIC-194.md) (completed
+Phase 8a is tracked in [EPIC-193](../../epics/EPIC-193.md) (completed 2026-11-18); torrent-viewer stayed uncovered
+because opening a `.torrent` starts DHT discovery. Phase 8b is [EPIC-194](../../epics/EPIC-194.md) (completed
 2026-11-18); translate stayed uncovered because opening it contacts the model registry and stores data outside the
-profile. Phase 8c is [EPIC-195](../epics/EPIC-195.md) (completed 2026-11-18); claude-agent stayed uncovered because
+profile. Phase 8c is [EPIC-195](../../epics/EPIC-195.md) (completed 2026-11-18); claude-agent stayed uncovered because
 opening it reads the user's real agent sessions, CLIs and `%LOCALAPPDATA%` data. Phase 8d is
-[EPIC-197](../epics/EPIC-197.md) (completed 2026-11-18); test instances now get a profile-local `%LOCALAPPDATA%`, so
+[EPIC-197](../../epics/EPIC-197.md) (completed 2026-11-18); test instances now get a profile-local `%LOCALAPPDATA%`, so
 all four boards are covered offline, while transcription, synthesis and wake detection stay uncovered (models
 are downloads, and detection needs real speech).
 
@@ -225,10 +225,10 @@ this repo, because they test the integration between the board and the app.
 - **Speech and translation services.**
 - **Terminal, `app.proc`, the module service, proxy/tunnel.**
 
-Split in two (2026-11-18). Phase 9a ([EPIC-196](../epics/EPIC-196.md), completed 2026-11-18) adds the file-backed capture source (Chromium's
+Split in two (2026-11-18). Phase 9a ([EPIC-196](../../epics/EPIC-196.md), completed 2026-11-18) adds the file-backed capture source (Chromium's
 fake media device fed from a WAV fixture, switched on by test mode) and covers `audio@1`, global mute, window recording
 and voice typing. Phase 9b takes the speech and translation services, the terminal, `app.proc`, the module service and
-the proxy/tunnel. Phase 9b is [EPIC-198](../epics/EPIC-198.md) (completed 2026-11-18): 28 tests in `capabilities/{translate,speech,proc,terminal,module-service,proxy}`, all offline, with fixture providers and test-host proxies. Phase 8d can follow either part. Voice typing through its shortcut stayed uncovered in 9a (CDP keys
+the proxy/tunnel. Phase 9b is [EPIC-198](../../epics/EPIC-198.md) (completed 2026-11-18): 28 tests in `capabilities/{translate,speech,proc,terminal,module-service,proxy}`, all offline, with fixture providers and test-host proxies. Phase 8d can follow either part. Voice typing through its shortcut stayed uncovered in 9a (CDP keys
 never reach the main-process `before-input-event`); the Transcript toolbar covers the same path. The voice assistant UI no longer exists (wake-word moved to its
 board).
 

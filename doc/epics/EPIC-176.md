@@ -8,9 +8,9 @@
 
 ## Overview
 
-This is the thirty-sixth epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md). It finishes roadmap item
+This is the thirty-sixth epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md). It finishes roadmap item
 **2.2, Make `ui/` a pure view layer** (SHL-1, SHL-5), after the speech/DSP slice ([EPIC-162](EPIC-162.md)) and the
-dialog slice ([EPIC-175](EPIC-175.md)). Findings: `doc/reviews/refactoring-2026-11/10-shell-scripting.md` (SHL-1,
+dialog slice ([EPIC-175](EPIC-175.md)). Findings: `doc/reviews/archive/refactoring-2026-11/10-shell-scripting.md` (SHL-1,
 SHL-5).
 
 The code was checked on 2026-11-14, after EPIC-175. Row 2.2 has drifted; part of it is already done:

@@ -7,7 +7,7 @@
 
 ## Overview
 
-This is phase 4, the last building phase, of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md).
+This is phase 4, the last building phase, of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md).
 Phases 0–3 ([EPIC-212](EPIC-212.md) to [EPIC-215](EPIC-215.md)) brought the development build to parity on Ubuntu
 26.04 GNOME Wayland. Nothing has been shipped for Linux yet: every build and release path is still Windows-only.
 
@@ -22,7 +22,7 @@ Phases 0–3 ([EPIC-212](EPIC-212.md) to [EPIC-215](EPIC-215.md)) brought the de
 | Release CI | One `windows-latest` job builds the three crates, VMP-signs and publishes a draft | `.github/workflows/publish.yml` |
 | Release process | Windows assets only | `doc/standards/release-process.md`, `.claude/skills/release/` |
 
-Inputs: roadmap Phase 4, [inventory](../reviews/multiplatform-2026-11/inventory.md) items WIN-1 to WIN-5 and
+Inputs: roadmap Phase 4, [inventory](../reviews/archive/multiplatform-2026-11/inventory.md) items WIN-1 to WIN-5 and
 WIN-37, roadmap decision 6 and user decision 6 (Debian), and the "Out of scope" lists of EPIC-214 and EPIC-215.
 
 ## Goals
@@ -49,7 +49,7 @@ WIN-37, roadmap decision 6 and user decision 6 (Debian), and the "Out of scope" 
 | US-2236 | **Per-platform signing hook and Linux Widevine.** `scripts/vmp-sign.mjs` returns early on Linux (VMP signing exists only for Windows and macOS) with a log line, and keeps its Windows `.exe` selection unchanged. Claude checks Widevine in the packaged Linux build on one DRM test page (L3, no VMP) and records which kind of site refuses; the result goes into the release notes and the browser guide as a known limit (WIN-2, 5) | Codex (implement), Claude VM check | Done |
 | [US-2237](../tasks/US-2237-update-notice-per-platform/README.md) | **Update notice per platform.** `version-service.ts` picks the asset for the running platform and format from the release's `assets` (Windows: the setup `.exe`; Linux: the `.deb`, or the AppImage when `process.env.APPIMAGE` is set) and the notice links that file, falling back to the release page when the asset is missing. The format check is a platform rule in `platform.ts` or a per-platform collaborator, not a new `process.platform` branch (WIN-4) | Codex (plan + implement), Claude check | Done |
 | [US-2238](../tasks/US-2238-release-workflow-matrix/README.md) | **Release workflow matrix.** `publish.yml` gains an `ubuntu-latest` job: builds `mneme` and `snip-tool` for Linux, runs `npm ci`, `build-prod` and `electron-builder --linux --publish always` into the same draft release, and removes its auto-update files (`latest-linux.yml`) the same way the Windows job removes `latest.yml`. The Windows job is unchanged. `doc/standards/release-process.md` and the `release` skill list the Linux assets and the Linux install check. Run once through `workflow_dispatch` on a branch to a throwaway draft, which Claude deletes | Codex (plan + implement), Claude CI check | Done |
-| US-2239 | **Linux docs.** User guides: Linux notes in the pages the [inventory](../reviews/multiplatform-2026-11/inventory.md) "Guide references" lists (paths, shortcuts, commands); `getting-started.md` install steps for both formats; the not-offered features (§3 of the roadmap) stated where users look for them; a `whats-new.md` entry. Repository README: "Windows and Linux" with download notes. The site (separate repository) gets the same wording and is checked with the user before publishing. `npm run guides:check` passes; new UI text, if any, is translated at epic close | Codex (plan + implement) | Done |
+| US-2239 | **Linux docs.** User guides: Linux notes in the pages the [inventory](../reviews/archive/multiplatform-2026-11/inventory.md) "Guide references" lists (paths, shortcuts, commands); `getting-started.md` install steps for both formats; the not-offered features (§3 of the roadmap) stated where users look for them; a `whats-new.md` entry. Repository README: "Windows and Linux" with download notes. The site (separate repository) gets the same wording and is checked with the user before publishing. `npm run guides:check` passes; new UI text, if any, is translated at epic close | Codex (plan + implement) | Done |
 | US-2240 | **Phase 4 exit run (done 2026-11-27, see Notes).** In both clean VMs, from the "clean" checkpoint: install the `.deb` from the CI test draft and run the install checklist (start, dock icon and window grouping, file handoff from Files and the terminal, default browser, tray fallback on plain GNOME, snip, Mneme, transcript, uninstall leaves settings). Run the UI suite against the installed Ubuntu build with `--app`. On Windows, build the installer and check that it is unchanged. Failures are filed as tasks; Debian-only failures are fixed if small, otherwise listed as known limits in the release notes | Claude | Done |
 
 **Order:** US-2234 first; everything else needs a package. US-2233 can run alongside it. US-2235 and US-2236 need

@@ -7,10 +7,10 @@
 
 ## Overview
 
-This is the twenty-first epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md) and covers roadmap item **6.2,
+This is the twenty-first epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md) and covers roadmap item **6.2,
 Automation and facades**, in full: findings BRW-3 and BRW-8 in
-`doc/reviews/refactoring-2026-11/06-browser.md`, and SHL-9, SHL-10 and SHL-12 in
-`doc/reviews/refactoring-2026-11/10-shell-scripting.md`. Item 6.1 closed with [EPIC-160](EPIC-160.md).
+`doc/reviews/archive/refactoring-2026-11/06-browser.md`, and SHL-9, SHL-10 and SHL-12 in
+`doc/reviews/archive/refactoring-2026-11/10-shell-scripting.md`. Item 6.1 closed with [EPIC-160](EPIC-160.md).
 
 The code was checked on 2026-11-13, after EPIC-160. Line numbers in the reports have drifted; the current state:
 

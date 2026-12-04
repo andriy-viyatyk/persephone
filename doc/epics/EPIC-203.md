@@ -7,7 +7,7 @@
 
 ## Overview
 
-Step 1b of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap: the small fixes to browser
+Step 1b of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap: the small fixes to browser
 automation (`src/renderer/automation/`), the browser editor and its page-model bridge (`BrowserPageRemote`), ai-vision
 result shaping, and the browser context-menu path. Step 1a ([EPIC-202](EPIC-202.md)) fixed the runner; this epic
 fixes what the runner drives. Every change benefits any agent that drives a browser page, not only tests.
