@@ -1,3 +1,24 @@
+## EPIC-223 — Kudu board (remote trees phase 5)
+
+Completed 2026-12-04. Phase 5 of the [remote trees roadmap](../reviews/remote-trees-roadmap.md): a Kudu board in
+persephone-boards (`boards/kudu`, BT-117..BT-120, see that repo's `doc/tasks/completed.md`) opens an Azure App
+Service's home folder as an Explorer tree through the Kudu file API (VFS). No Persephone code change; the board
+publishes with the SSH and FTP boards after the 5.0.24 release.
+
+- **Sign-in:** Azure CLI token (`az account get-access-token`, optional tenant) sent only over HTTPS to App Service SCM
+  hosts, or publishing credentials (Basic; `http:` allowed only with them, labeled unencrypted). Links and pages hold
+  the connection id only; connections are read-only until writing is enabled.
+- **Files and trees:** list/stat via parent listings, read and `readRange`, writes spooled locally and sent as one
+  streamed `PUT` with `If-Match: *` (an in-flight upload is never cut off), mkdir and recursive delete, no rename;
+  file and folder watches by polling (10 s / 30 s).
+- **Limit:** with no server-side rename the commit is the whole upload, so an upload must finish within the host's
+  10-second `writeCommit` deadline; a longer commit deadline is recorded in the backlog.
+- **Verification:** live in Persephone against a mock VFS server on `persephone-vm` (BT-117, user unit
+  `kudu-vfs-mock`); fixed during the check: the read-only flag on the tree-root listing and the folder-watch baseline.
+  Azure CLI sign-in against a real App Service is the user's own check.
+- Plans by Codex (Terra) reviewed and corrected by Claude (commit deadline, `az` spawn, token cache); implementation,
+  README and translations by Codex (Luna); live checks, screenshot and fixes by Claude.
+
 ## EPIC-222 — Board link handlers
 
 Completed 2026-12-04. A trusted board claims a URL scheme in `linkHandlers: [{ schemes, capability }]`, bound to one of

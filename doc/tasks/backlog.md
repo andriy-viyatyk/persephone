@@ -3,8 +3,8 @@
 Ideas and future tasks not yet planned for implementation.
 
 - [ ] **Follow the OS light/dark theme, all platforms.**
-- [ ] **Remote trees (SSH / FTP / Kudu boards).** Boards supply Explorer trees; four phases in
-  [remote-trees-roadmap.md](../reviews/remote-trees-roadmap.md); Phase 1 was EPIC-217 (completed 2026-11-27); phase 2 was EPIC-218 (cross-tree copy/move, completed 2026-11-28); phase 3 is EPIC-219 (SSH board, active); phases 4–5 are the FTP and Kudu boards.
+- [ ] **Remote trees (SSH / FTP / Kudu boards).** Boards supply Explorer trees; five phases in
+  [remote-trees-roadmap.md](../reviews/remote-trees-roadmap.md); phases 1–4 were EPIC-217..EPIC-220 (board trees, cross-tree copy/move, SSH and FTP boards; completed 2026-11-27/28); phase 5 was EPIC-223 (Kudu board, completed 2026-12-04). Remaining ideas: the roadmap's "Later / optional" list and a longer host deadline for `writeCommit` (uploads where the commit is the whole transfer, as in the Kudu board).
 
 ## Follow-ups from EPIC-130 (editors follow file and folder moves)
 
