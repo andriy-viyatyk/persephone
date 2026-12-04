@@ -17,6 +17,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Bug Fixes
 
+- **A grid that loses focus no longer looks focused.** The selection outline of an unfocused grid now fades toward the background (dim grey in dark themes, light grey in light ones) instead of the muted text colour, which in Persephone's dark theme was brighter than the focused accent. A single click on a file icon in an unselected row also selects it now. av-grid `2.14.1`.
 - **Board Explorer trees recover after restart:** restored remote files load their content, and writable actions return when a board service restarts.
 - **Start Mneme also enables it when it is off.** If Mneme is already enabled but stopped, the button restarts the service.
 - **Browser text pages in dark themes:** plain-text and JSON pages now show a readable page background instead of a blank white screen.
