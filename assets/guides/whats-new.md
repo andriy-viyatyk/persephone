@@ -10,7 +10,15 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ---
 
-## Version 5.0.24 (Upcoming)
+## Version 5.0.25 (Upcoming)
+
+*No changes yet.*
+
+---
+
+## Version 5.0.24
+
+### New Features
 
 - **Boards can open from a link:** a trusted board can claim a URL scheme such as `db:`. Clicking `db://...` in Markdown, a grid, another board or a web page (after the usual per-site consent) brings that board forward and hands it the link to validate: the page already open in the clicking window, else the one in the window you used most recently (a minimized window is restored), else a new page. The trust dialog lists the schemes a board claims. Bridge `1.70.0`.
 - **Boards can provide Explorer trees:** browse remote folders, open files in Persephone, transfer items between supported trees by drag and drop or copy/paste, and download board items to a local folder. Remote folders refresh automatically when the board supports folder watches. Writable remote trees offer **New File**, and files opened through a board provider show its source icon in the editor status bar. Read-only trees remain available as copy sources.
@@ -19,9 +27,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 ### Bug Fixes
 
 - **Boards can read the app documentation through `persephone.call()`.** `guides` paths now return the guide tree, pages and search results instead of failing with "no AiVision descriptor". `windows` and `main` are available only to MCP agents and now say so.
-
 - **A grid that loses focus no longer looks focused.** The selection outline of an unfocused grid now fades toward the background (dim grey in dark themes, light grey in light ones) instead of the muted text colour, which in Persephone's dark theme was brighter than the focused accent. A single click on a file icon in an unselected row also selects it now. av-grid `2.14.1`.
-- **Board Explorer trees recover after restart:** restored remote files load their content, and writable actions return when a board service restarts.
 - **Start Mneme also enables it when it is off.** If Mneme is already enabled but stopped, the button restarts the service.
 - **Browser text pages in dark themes:** plain-text and JSON pages now show a readable page background instead of a blank white screen.
 - **Board editors open again after following a link in Persephone's window.** Edit Image (Excalidraw), a new theme in Settings, and other board-provided editors no longer report "not installed" until a restart.
@@ -449,15 +455,7 @@ The move removes note script execution; HTML, Mermaid, and SVG previews; Monaco 
 
 ## Version 5.0.14
 
-### Improvements
-
-- **Agent sessions:** Expanded the v1 `agent.session` contract with provider routing, opaque resume
-  ids, capability flags, and session status fields.
-
-### Bug Fixes
-
-- **Boards:** A board page tab follows a renamed board: after a board changes its name, the tab
-  shows the new name when the board is reloaded or the app restarts.
+*Maintenance release: bug fixes and improvements.*
 
 ---
 
