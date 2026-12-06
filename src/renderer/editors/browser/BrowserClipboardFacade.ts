@@ -4,9 +4,9 @@ import { pageClipboardRecorderSource } from "./page-clipboard-recorder";
 import type { IAiMember, IAiVisionDescriptor, IAiVisible } from "ai-vision";
 
 const MEMBERS: readonly IAiMember[] = [
-    { name: "arm", kind: "method", signature: "arm(): Promise<void>", summary: "Observe this page's later text/plain clipboard writes in the current and future documents." },
-    { name: "readText", kind: "method", signature: "readText(): Promise<string | null>", summary: "Read text/plain observed from this page's own writes; returns null until one is observed. Never reads the OS clipboard." },
-    { name: "writeText", kind: "method", signature: "writeText(text: string): Promise<void>", summary: "Stage text for the page's next navigator.clipboard.readText() or trusted Ctrl+V / Shift+Insert paste." },
+    { name: "arm", kind: "method", signature: "arm()", summary: "Isolate the page's clipboard and observe its text/plain writes (current and future documents)." },
+    { name: "readText", kind: "method", signature: "readText() -> string | null", summary: "Last text/plain the page wrote; null until one is observed." },
+    { name: "writeText", kind: "method", signature: "writeText(text)", summary: "Stage text for the page's next clipboard read or Ctrl+V / Shift+Insert paste." },
 ];
 
 const registrations = new WeakMap<BrowserEditor, Map<string, string>>();
@@ -17,9 +17,9 @@ export class BrowserClipboardFacade implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "BrowserClipboard",
-            summary: "Page-scoped clipboard observation and one-shot test input.",
+            summary: "The page's clipboard, isolated for tests; never reads the OS clipboard.",
             members: MEMBERS,
-            help: "Call arm() before the page action to observe. readText() reports only text/plain writes observed from this page and returns null before one; it never reads the OS clipboard. writeText(text) stages a one-shot navigator.clipboard.readText(), Ctrl+V, or Windows Shift+Insert value. After arm() the page's clipboard is isolated from the OS clipboard: copy, cut and paste (keyboard, context menu and Electron menu) and navigator.clipboard read/write never touch it. Copy and cut are replayed against a private buffer; paste delivers the staged text, else the page's own last copy, as an untrusted paste event, with insertText for an uncancelled editable target.",
+            help: "Call arm() before the page action. After arm(), copy, cut and paste (keys, context menu, Electron menu) and navigator.clipboard never touch the OS clipboard: copy and cut go to a private buffer, and paste delivers the staged writeText value (once), else the page's own last copy, as an untrusted paste event (insertText for an uncancelled editable target).",
             summarize: () => ({ kind: "BrowserClipboard" }),
         };
     }

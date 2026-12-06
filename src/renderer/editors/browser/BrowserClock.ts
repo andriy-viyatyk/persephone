@@ -19,12 +19,12 @@ export interface BrowserClockInstallOptions {
 
 const registries = new WeakMap<BrowserEditor, ClockRegistry>();
 const members: readonly IAiMember[] = [
-    { name: "install", kind: "method", signature: "install(options?: { now?: Date | number | string }): Promise<void>", summary: "Install fake page time now and before future documents start." },
-    { name: "fastForward", kind: "method", signature: "fastForward(ms: number): Promise<void>", summary: "Advance page time and run callbacks that become due." },
-    { name: "uninstall", kind: "method", signature: "uninstall(): Promise<void>", summary: "Restore page globals, cancel fake timers, and remove future-document installation." },
+    { name: "install", kind: "method", signature: "install(options?: { now: Date | number | string })", summary: "Install fake time now and in future documents." },
+    { name: "fastForward", kind: "method", signature: "fastForward(ms)", summary: "Advance fake time and run the callbacks that become due." },
+    { name: "uninstall", kind: "method", signature: "uninstall()", summary: "Restore real time, cancel fake timers, stop installing in future documents." },
 ];
 
-const help = "Install before navigation when application startup must use fake time: open about:blank, call install(), then navigateAndWait(). The fake covers Date, Date.now, performance.now, timeout/interval and animation-frame callbacks; queueMicrotask remains native. Time advances with real elapsed time and fastForward(ms). Installing after load affects future global lookups, but does not migrate existing timers or references captured before installation. Each covered same-process frame has an independent clock; host controls affect the main frame only. Call uninstall() to restore current-document globals and remove future installation. Workers, OOPIFs, network timing, and painting are not controlled.";
+const help = "To fake time from startup: open about:blank, install(), then navigateAndWait(). Covers Date, performance.now, timeouts, intervals and animation frames; queueMicrotask, workers, out-of-process iframes, network timing and painting stay real. Fake time also advances with real elapsed time. Installing after load does not migrate existing timers or references captured earlier. Each same-process frame has its own clock; these controls drive the main frame.";
 
 export class BrowserClock implements IAiVisible {
     constructor(private readonly model: BrowserEditor) {}
@@ -32,7 +32,7 @@ export class BrowserClock implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "BrowserClock",
-            summary: "Page-scoped fake time and timer controls.",
+            summary: "Fake page time and timers.",
             members,
             help,
             summarize: () => ({ kind: "BrowserClock" }),
