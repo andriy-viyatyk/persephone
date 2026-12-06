@@ -34,33 +34,14 @@ const REMOVE_ARGUMENTS = [
 ] as const;
 
 const CLIPBOARD_MEMBERS: readonly IAiMember[] = [
-    { name: "items", kind: "property", summary: "Newest-first preview metadata for the first page of stored clipboard history." },
-    { name: "list", kind: "method", signature: "list(offset = 0, limit = 100)", summary: "Read one page of newest-first clipboard previews, with total count and revision." },
-    { name: "read", kind: "method", signature: "read(id: string, flavor?: ClipboardFlavor)", summary: "Read the stored primary content, or one stored flavour, for a history item." },
-    { name: "remove", kind: "method", signature: "remove(id: string)", summary: "Remove one stored clipboard item.", caution: "deletes the stored clipboard item and its payload files" },
-    { name: "clear", kind: "method", signature: "clear()", summary: "Remove all stored clipboard history.", caution: "deletes all stored clipboard history and payload files" },
+    { name: "items", kind: "property", summary: "Previews of the first page (100) of stored history." },
+    { name: "list", kind: "method", signature: "list(offset = 0, limit = 100)", summary: "One page of previews with total and revision (detect changes while paging)." },
+    { name: "read", kind: "method", signature: "read(id, flavor?: 'text' | 'html' | 'image' | 'files')", summary: "Stored content of an item: its primary flavor, or the one named.", help: "text/html return strings, files the stored absolute paths, image a PNG image record. Raise call maxLength if a value is reported as truncated." },
+    { name: "remove", kind: "method", signature: "remove(id)", summary: "Delete one stored item; only when the user asks.", caution: "deletes stored history" },
+    { name: "clear", kind: "method", signature: "clear()", summary: "Delete all stored history; only when the user asks.", caution: "deletes stored history" },
 ];
 
-const CLIPBOARD_HELP = `
-Clipboard history is stored newest first and is available only on supported platforms when clipboard.enabled is true.
-On Wayland, a clipboard write made without recent user input to a Persephone window may be dropped by the compositor.
-Read items for the first page of preview and payload-path metadata, or use list(offset, limit) for
-later pages; offset is zero-based and limit is at most 100. Each list result includes total and
-revision so you can detect changes while paging.
-
-read(id, flavor?) reads only the matching stored payload. Without flavor it reads the item's
-primary flavour. Text and HTML return strings, files return the stored absolute paths as a string
-array, and images return stored PNG data as an image record. Raise call.maxLength if a long
-text value or PNG base64 value is reported as truncated.
-
-On Windows, clipboard changes excluded by Windows privacy metadata were never stored and cannot be reached here. Stored
-content is retained as readable files under the application's data folder by design. This node
-never reads the live OS clipboard and does not accept arbitrary filesystem paths.
-
-remove(id) and clear() delete stored history and payload files. Use them only after the user
-explicitly asks to remove that item or clear clipboard history; discovering these methods is not
-permission to invoke them. Copy-back and listener-health operations are not exposed here.
-`.trim();
+const CLIPBOARD_HELP = `Never the live OS clipboard and no arbitrary paths. On Windows, changes excluded by privacy metadata were never stored. Stored content is kept as readable files in the app's data folder.`;
 
 interface ClipboardImageResult {
     type: "image";
@@ -172,7 +153,7 @@ export class ClipboardHistoryNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "ClipboardHistory",
-            summary: "Stored clipboard history, newest first.",
+            summary: "Stored clipboard history, newest first (not the live OS clipboard).",
             members: CLIPBOARD_MEMBERS,
             help: CLIPBOARD_HELP,
             restricted: () => {

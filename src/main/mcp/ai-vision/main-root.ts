@@ -31,8 +31,13 @@ export const WINDOW_MEMBER_NAMES: readonly string[] = ["index", "windowId", "nam
 const MAIN_ROOT_MEMBERS: readonly IAiMember[] = [
     { name: "windows", kind: "property", node: true, summary: "All windows; windows[i] addresses one." },
     { name: "main", kind: "property", node: true, summary: "Main-process diagnostics and gated scripting." },
-    { name: "guides", kind: "property", node: true, summary: "Documentation tree, page text, layouts, and text search; served by the main process." },
+    { name: "guides", kind: "property", node: true, summary: "Documentation tree and text search." },
 ];
+
+const virtualPlacementAvailability = getPlatformFeature("desktop.virtualPlacement");
+const desktopVisibilityHelp = virtualPlacementAvailability.available === false
+    ? `Other workspaces are not detected (${virtualPlacementAvailability.reason}).`
+    : "Also checks that the window is on the current virtual desktop.";
 
 const WINDOW_MEMBERS: readonly IAiMember[] = [
     { name: "index", kind: "property", summary: "Window index — the value other tools take as windowIndex." },
@@ -41,40 +46,22 @@ const WINDOW_MEMBERS: readonly IAiMember[] = [
     { name: "status", kind: "property", summary: "\"open\" or \"closed\" (a closed window keeps its pages and can be reopened)." },
     { name: "pageCount", kind: "property", summary: "Number of pages the window holds (persisted state)." },
     { name: "activePageId", kind: "property", summary: "Id of the window's active page." },
-    { name: "pages", kind: "property", summary: "The window's pages. Open window: the live Pages collection (windows[i].pages[0].content works). Closed window: summaries from persisted state (id, title, type, editor, filePath) — open() it to get the live collection. `type` contains the editor registry ID (`editorId`); on an open window use `editor`, which is the actionable one." },
+    { name: "pages", kind: "property", summary: "Open window: the live Pages collection. Closed: persisted summaries; open() it for the live one.", help: "Closed-window summaries carry id, title, type, editor, language, filePath, modified, pinSide. `type` is the editor registry id; `editor` is the actionable one." },
     { name: "open", kind: "method", signature: "open()", summary: "Open (or reopen) this window with its persisted pages, and focus it." },
     { name: "focus", kind: "method", signature: "focus()", summary: "Bring an open window to the front." },
-    { name: "nativeDialog", kind: "property", node: true, summary: isWindows
-        ? "Open native dialog state; dismiss cancels it."
-        : "Open native dialog state; dismiss reports that native cancellation is unavailable." },
-    { name: "desktopVisible", kind: "property", summary: "Whether this window is shown, not minimized, and the session is unlocked; Linux workspace visibility is not detected." },
+    { name: "nativeDialog", kind: "property", node: true, summary: "Native dialog this window owns, if any." },
+    { name: "desktopVisible", kind: "property", summary: "Whether this window is shown, not minimized, and the session is unlocked.", help: desktopVisibilityHelp },
 ];
 
 const WINDOWS_MEMBERS: readonly IAiMember[] = [
     { name: "count", kind: "property", summary: "Number of windows, open and closed." },
     { name: "createTestWindow", kind: "method", signature: "createTestWindow()", summary: "Web-app test runner: create a ready test window for an attached run." },
-    { name: "selectTestWindow", kind: "method", signature: "selectTestWindow(selector)", summary: "Web-app test runner: select one open window by index, exact name:name, or unique title substring; unmatched results contain a count only." },
+    { name: "selectTestWindow", kind: "method", signature: "selectTestWindow(selector)", summary: "Web-app test runner: select one open window by index, \"name:<name>\" or unique title substring.", help: "An unmatched selector returns a count only." },
     { name: "createOrSelectNamedTestWindow", kind: "method", signature: "createOrSelectNamedTestWindow(name)", summary: "Web-app test runner: reuse a live named normal window or create and name one." },
-    { name: "disposeTestWindow", kind: "method", signature: "disposeTestWindow(index, windowId)", summary: "Web-app test runner: dispose a window created by createTestWindow when its live identity still matches." },
+    { name: "disposeTestWindow", kind: "method", signature: "disposeTestWindow(index, windowId)", summary: "Web-app test runner: dispose a createTestWindow window if its windowId still matches." },
 ];
 
-const virtualPlacementAvailability = getPlatformFeature("desktop.virtualPlacement");
-const desktopVisibilityHelp = virtualPlacementAvailability.available === false
-    ? `desktopVisible does not detect other workspaces (${virtualPlacementAvailability.reason})`
-    : "desktopVisible also checks whether a window is on the current virtual desktop.";
-
-const WINDOWS_HELP = `
-Persephone can have several windows. windows[i] is one window; set its writable name to give a
-normal window a persistent selector, or set it to null to clear it. Names cannot be assigned to
-boards or closed windows. windows.selectTestWindow("name:<name>") selects an exact live name;
-windows.createOrSelectNamedTestWindow(name) reuses a live named window or creates one. Its own
-members (status, open(),
-focus(), nativeDialog, persisted pages) are answered by the main process. nativeDialog reports
-owned native dialogs${isWindows ? " and dismiss() cancels them" : "; native cancellation is unavailable off Windows"} without choosing or confirming a path. Anything deeper is answered by that
-window itself: prefix any path with "windows[i]." — windows[1].pages, windows[1].page.content,
-windows[1].helpSearch(...). A path without the prefix targets the main (first open) window.
-${desktopVisibilityHelp}
-`;
+const WINDOWS_HELP = `windows[i]'s own members are answered even while it is closed; anything deeper is answered by that window, so open() a closed window first. A window name is a persistent selector for a normal window (not a board window or a closed one); set null to clear.`;
 
 interface IPersistedPageState {
     title?: string;
@@ -167,15 +154,13 @@ export class WindowNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Window",
-            summary: "One Persephone window, its pages, visibility, and any native dialog it owns.",
+            summary: "One Persephone window.",
             members: WINDOW_MEMBERS,
             children: () => [
                 ...(this.status === "open"
-                    ? [{ segment: ".pages", kind: "Pages", summary: this.pageCount + " page(s), answered by the window" }]
+                    ? [{ segment: ".pages", kind: "Pages", summary: this.pageCount + " page(s)" }]
                     : []),
-                { segment: ".nativeDialog", kind: "NativeDialog", summary: isWindows
-                    ? "Owned native dialog state and cancellation."
-                    : "Tracked native dialog state; cancellation is unavailable off Windows." },
+                { segment: ".nativeDialog", kind: "NativeDialog", summary: "Owned native dialog state." },
             ],
             summarize: () => ({ kind: "Window", index: this.index, name: this.name ?? null, status: this.status, pageCount: this.pageCount, activePageId: this.activePageId ?? null }),
         };
@@ -188,7 +173,7 @@ const NATIVE_DIALOG_MEMBERS: readonly IAiMember[] = [
     { name: "title", kind: "property", summary: isWindows ? "Title of the owned native dialog when available." : "Unavailable off Windows; tracked dialog kind remains available." },
     { name: "dismiss", kind: "method", signature: "dismiss()", summary: isWindows
         ? "Cancel native dialogs owned by this window."
-        : "Abort registered message-box controllers and report that native cancellation is unavailable; close native dialogs manually." },
+        : "Abort registered message boxes; other native dialogs must be closed manually." },
 ];
 
 class NativeDialogNode implements IAiVisible {
@@ -212,12 +197,9 @@ class NativeDialogNode implements IAiVisible {
         return {
             kind: "NativeDialog",
             summary: isWindows
-                ? "Native dialogs owned by one Persephone window; agents may cancel but cannot choose or confirm paths."
-                : "Tracked native dialogs owned by one Persephone window; native cancellation is unavailable and dialogs must be closed manually.",
+                ? "Native dialogs this window owns; an agent can cancel one, never enter or confirm a path."
+                : "Native dialogs this window owns; native cancellation is unavailable here, close them manually.",
             members: NATIVE_DIALOG_MEMBERS,
-            help: isWindows
-                ? "Use dismiss() to cancel an owned file picker. This cannot enter a path or confirm Save/Open."
-                : "Native dialog cancellation is unavailable on this platform. Use the operating system controls to close an owned dialog.",
             summarize: async () => ({ kind: "NativeDialog", ...(await this.state()) }),
         };
     }
@@ -238,7 +220,7 @@ export class WindowsNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Windows",
-            summary: "All Persephone windows, open and closed.",
+            summary: "All windows, open and closed. To reach another window prefix the ordinary path with windows[i]. (windows[1].page.content); a path without the prefix targets the main (first open) window.",
             members: WINDOWS_MEMBERS,
             help: WINDOWS_HELP,
             children: () => this.children(),

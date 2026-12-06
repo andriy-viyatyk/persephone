@@ -24,25 +24,25 @@ const TOOLS_UNREGISTER_ARGUMENTS = (registeredRoots: readonly string[]) => [
 ] as const;
 
 const TOOLS_MEMBERS: readonly IAiMember[] = [
-    { name: "search", kind: "method", signature: "search(query?: string, maxResults?: number)", summary: "Search registered tools by keyword or select an exact tool id." },
-    { name: "execute", kind: "method", signature: "execute(toolId: string, args?: Record<string, unknown>)", summary: "Run one registered tool and return its structured result.", caution: "runs the registered script with the user's privileges" },
-    { name: "toolsets", kind: "property", node: true, summary: "Inspect registered toolsets, including invalid and shadowed entries." },
-    { name: "createToolset", kind: "method", signature: "createToolset(name: string, dir: string)", summary: "Scaffold a toolset and offer registration through the user's confirmation dialog.", caution: "writes files and blocks for user consent before registration" },
-    { name: "unregisterToolset", kind: "method", signature: "unregisterToolset(root: string)", summary: "Remove toolset registration so its tools leave search and execution.", caution: "changes tool availability and persisted registration state" },
+    { name: "search", kind: "method", signature: "search(query?, maxResults?)", summary: "List or keyword-search registered tools; \"select:<toolset>/<tool>\" returns one full definition.", help: "A full definition has id, toolset, description, inputSchema?, requirements, env (variable NAMES only), timeoutMs and toolsetRoot." },
+    { name: "execute", kind: "method", signature: "execute(toolId, args?) -> ToolRunResult", summary: "Run one registered tool; a failing process is reported in the result, not thrown.", help: "ToolRunResult: ok, error, result | resultText, logs, stderr, exitCode, timedOut, argWarnings, toolsetRoot. The last ##PERSEPHONE_RESULT##<json> stdout line becomes result; without a marker, stdout becomes resultText. inputSchema checks give advisory argWarnings only; the script validates its input. args may be recorded in local tool logs: keep credentials in the toolset's .env, whose values reach only the child process.", caution: "runs a script with the user's privileges" },
+    { name: "toolsets", kind: "property", node: true, summary: "Registered toolsets, including invalid and shadowed ones." },
+    { name: "createToolset", kind: "method", signature: "createToolset(name, dir)", summary: "Scaffold a toolset and offer registration; only the user's confirmation registers it.", help: "Never grants trust itself and never click the prompt for the user. registered:false means the user declined; the same call can offer it again. registered:true means the user approved and the registry was refreshed.", caution: "writes files; blocks on the user" },
+    { name: "unregisterToolset", kind: "method", signature: "unregisterToolset(root)", summary: "Unregister a toolset (root from tools.toolsets); the folder stays.", help: "No confirmation: it only reduces privilege. Resolves after the registry rebuild. An unknown or already-unregistered root is rejected with the registered roots listed.", caution: "persists the registration change" },
 ];
 
 const TOOLSETS_MEMBERS: readonly IAiMember[] = [
-    { name: "refresh", kind: "method", signature: "refresh()", summary: "Refresh the entire registered-tool registry." },
+    { name: "refresh", kind: "method", signature: "refresh()", summary: "Rebuild the whole registry after editing toolset files (there is no per-toolset refresh)." },
 ];
 
 const TOOLSET_MEMBERS: readonly IAiMember[] = [
-    { name: "name", kind: "property", summary: "The authoritative toolset display name." },
-    { name: "root", kind: "property", summary: "The absolute registered toolset root." },
-    { name: "valid", kind: "property", summary: "Whether the manifest passed structural validation." },
-    { name: "shadowed", kind: "property", summary: "Whether a name collision made this toolset unavailable to execute." },
+    { name: "name", kind: "property", summary: "Toolset name." },
+    { name: "root", kind: "property", summary: "Absolute toolset root." },
+    { name: "valid", kind: "property", summary: "Whether the manifest passed validation." },
+    { name: "shadowed", kind: "property", summary: "A name collision made it unavailable to execute." },
     { name: "errors", kind: "property", summary: "Validation and collision errors." },
-    { name: "manifest", kind: "property", summary: "The parsed manifest projection, when parsing succeeded." },
-    { name: "tools", kind: "property", summary: "Declared tool metadata with environment-variable names only." },
+    { name: "manifest", kind: "property", summary: "Parsed manifest, when parsing succeeded." },
+    { name: "tools", kind: "property", summary: "Declared tools; env lists variable names only." },
 ];
 
 function requireInitialized(): void {
@@ -132,7 +132,7 @@ class ToolsetNode {
             kind: "Toolset",
             summary: "A registered Agent Tools toolset.",
             members: TOOLSET_MEMBERS,
-            help: "Read this live toolset snapshot for manifest validation, declarations, and errors. Its tools are runnable only when valid, not shadowed, and present in the flat tools search; use tools.toolsets.refresh() after editing files. Environment fields are variable names only; values from .env are never returned.",
+            help: "Its tools run only when it is valid and not shadowed.",
             summarize: () => ({ kind: "Toolset", root: this.registeredRoot }),
         };
     }
@@ -169,11 +169,11 @@ class ToolsetsNode {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Toolsets",
-            summary: "Live registered Agent Tools toolsets, including invalid and shadowed records.",
+            summary: "Registered toolsets, including invalid and shadowed ones.",
             members: TOOLSETS_MEMBERS,
             children: () => this.children(),
             index: (key) => this.index(key),
-            help: "Use numeric indexes or exact case-insensitive authoritative toolset names. The collection includes invalid and shadowed registrations. refresh() always rebuilds the whole registry; there is deliberately no per-toolset refresh member.",
+            help: "Index by number or by toolset name (case-insensitive).",
             summarize: () => ({ kind: "Toolsets" }),
         };
     }
@@ -234,7 +234,7 @@ export class ToolsNode {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Tools",
-            summary: "Registered Agent Tools search, execution, inspection, refresh, registration, and unregistration.",
+            summary: "Agent Tools: registered, reusable scripts to search and run.",
             members: TOOLS_MEMBERS,
             children: () => {
                 requireInitialized();
@@ -244,17 +244,7 @@ export class ToolsNode {
                     summary: `${registeredTools.toolsets.length} registered toolset${registeredTools.toolsets.length === 1 ? "" : "s"}`,
                 }];
             },
-            help: `Agent Tools are registered programs, so execute() runs with the user's privileges. The registry is initialized during renderer startup; reads fail closed before that and never initialize or refresh from a getter or children().
-
-search() supports an empty listing, ranked keyword search, and select:<toolset>/<tool> for one full definition. Full definitions contain id, toolset, description, optional inputSchema, requirements, env names, timeoutMs, and toolsetRoot. env contains variable NAMES only: .env values are used only inside the child process and never appear in results. Keep credentials in .env, not in execute() args; args are JSON input and may be recorded in local tool logs.
-
-execute() returns the existing structured ToolRunResult. A process failure is not thrown: use ok, error, exitCode, stderr, logs, and toolsetRoot for self-repair. Fix the tool in toolsetRoot, call tools.toolsets.refresh(), and run it again. The last ##PERSEPHONE_RESULT##<json> line wins; marker-free stdout becomes resultText and stderr is diagnostics.
-
-inputSchema is descriptive and best-effort validation produces advisory argWarnings; warnings never reject the request, and the tool script is the authoritative input validator. Unknown tool ids and toolset indexes/names are request errors with valid choices. toolsets.refresh() refreshes the whole registry and no individual toolset has a refresh member.
-
-createToolset(name, dir) scaffolds through the existing flow and shows the registration confirmation. It never grants trust itself: registered:false means the user declined and the same call can re-offer it; registered:true means approval was obtained before trust and refresh.
-
-unregisterToolset(root) takes the toolset root folder path from tools.toolsets, requires a currently registered root, removes its tools from search and execution, and does not delete the folder. No confirmation dialog is shown because unregistration only reduces privilege; use the caller's own fs call if folder deletion is intended. The method rejects a non-string, empty, unknown, or already-unregistered root and lists the current registered roots in the shared validation error. It awaits the registry rebuild before returning, so its postcondition is true when it resolves.`,
+            help: "Flow: search() → execute(id, args). On a failed run, fix the tool in result.toolsetRoot, call tools.toolsets.refresh(), and run again. createToolset never grants trust itself: the user confirms registration; registered:false means declined, and the same call can re-offer it. Reads fail until the registry has initialized at startup.",
             summarize: () => ({ kind: "Tools" }),
         };
     }

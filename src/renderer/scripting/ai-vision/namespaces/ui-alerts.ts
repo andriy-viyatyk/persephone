@@ -20,10 +20,10 @@ const CLOSE_ARGUMENTS = [
 ] as const;
 
 const ALERTS_MEMBERS: readonly IAiMember[] = [
-    { name: "list", kind: "method", signature: "list()", summary: "Read every held toast in insertion order, including whether it is currently visible." },
-    { name: "count", kind: "method", signature: "count(type?: NotificationType)", summary: "Count held toasts, optionally filtered by severity." },
-    { name: "close", kind: "method", signature: "close(key: number)", summary: "Dismiss one toast by key and settle its pending notify promise.", caution: "dismisses a visible user notification" },
-    { name: "closeAll", kind: "method", signature: "closeAll(type?: NotificationType)", summary: "Dismiss all held toasts, optionally filtered by severity.", caution: "dismisses user notifications and may settle pending notify promises" },
+    { name: "list", kind: "method", signature: "list()", summary: "Every held toast in insertion order with createdAt and visible.", help: "visible is true only for the first three rendered toasts." },
+    { name: "count", kind: "method", signature: "count(type?: 'info' | 'success' | 'warning' | 'error')", summary: "Count held toasts, optionally by severity; count(\"error\") checks for failures." },
+    { name: "close", kind: "method", signature: "close(key)", summary: "Dismiss one toast; settles its ui.notify() promise." },
+    { name: "closeAll", kind: "method", signature: "closeAll(type?)", summary: "Dismiss all held toasts, optionally by severity." },
 ];
 
 export class AlertsNode {
@@ -54,9 +54,9 @@ export class AlertsNode {
 
 export const ALERTS_DESCRIPTOR: IAiVisionDescriptor = {
     kind: "UiAlerts",
-    summary: "Toast notifications held by this renderer window, including read and dismiss actions.",
+    summary: "Toast notifications in this window. Check list() after an action that may have failed, before reporting success.",
     members: ALERTS_MEMBERS,
-    help: "Use ui.alerts.list() after an action that may have reported a failure, and before concluding that the operation succeeded. list() returns every held alert in insertion order; visible is true only for the first three currently rendered toasts, and createdAt identifies when each alert was raised. Use count(\"error\") to check for failures without reading messages. Use close(key) or closeAll(type?) only when serving the user's explicit intent to clear notifications, such as errors caused by the action you just took; closing an alert also resolves the promise returned by ui.notify(). Alerts are scoped to this renderer window.",
+    help: "Close toasts only when the user wants them cleared, such as errors your own action caused.",
     summarize: () => ({ kind: "UiAlerts", count: alertsBarModel.state.get().alerts.length }),
 };
 

@@ -1,39 +1,21 @@
 import type { IAiMember, IAiVisionDescriptor } from "ai-vision";
 
 const SITE_EXTENSION_MEMBERS: readonly IAiMember[] = [
-    { name: "folder", kind: "property", summary: "The effective site-extension root folder (read-only)." },
-    { name: "list", kind: "method", signature: "list()", summary: "List validation, host conflicts, and derived trust state without exposing trust-file data." },
-    { name: "create", kind: "method", signature: "create(id: string, options: { name: string; hosts: string[]; fetchHosts?: string[]; description?: string })", summary: "Scaffold an extension and starter script; it runs once trusted in the matching browser page's Trust bar (you may trust an extension you built on the user's request).", caution: "writes executable code to disk but does not trust or run it" },
-    { name: "reload", kind: "method", signature: "reload(pageId: string)", summary: "Reload the trusted extension in the browser page's current document and preserve page state.", caution: "runs the trusted site script with the signed-in page's capabilities" },
-    { name: "remove", kind: "method", signature: "remove(id: string)", summary: "Ask before removing extension files and revoking any existing trust grant.", caution: "deletes files and revokes trust after user confirmation" },
+    { name: "folder", kind: "property", summary: "The site-extension root folder." },
+    { name: "list", kind: "method", signature: "list()", summary: "Extensions with validation, host conflicts and trust state." },
+    { name: "create", kind: "method", signature: "create(id, options: { name, hosts, fetchHosts?, description? })", summary: "Scaffold manifest.json and a starter extension.js for exact HTTPS hosts; never trusts it.", help: "Edit the script with fs.write. It runs only once trusted in the matching browser page's Trust bar, with the signed-in page's capabilities.", caution: "writes executable code to disk" },
+    { name: "reload", kind: "method", signature: "reload(pageId)", summary: "Re-run the trusted extension in the browser page's current document, keeping page state.", help: "Status: injected (registered:false if the model did not register in time), waiting-for-user (Trust bar still offered), disabled (the user disabled the grant), no-extension (no valid unconflicted match for the host), extension-error, not-current (page unavailable, private, non-HTTPS, not ready, or changed meanwhile).", caution: "runs the site script in the signed-in page" },
+    { name: "remove", kind: "method", signature: "remove(id)", summary: "Delete an extension's files and revoke its trust, after the user confirms.", caution: "blocks on the user; deletes files" },
 ];
 
-const SITE_EXTENSIONS_HELP = `
-siteExtensions manages extensions injected into exact HTTPS hostnames. create(id, options) writes
-manifest.json and extension.js; it never trusts. Trust is answered in the matching browser page's
-Trust bar. For an extension you built on the user's request, call pages[i].editor.trustSiteExtension()
-yourself and tell the user. For any other extension (downloaded, received, unknown origin), the user
-decides, or asks you to review its script and trust it for them. Edit the generated script with
-app.fs.write(...). An extension runs with the signed-in page's capabilities.
+const SITE_EXTENSIONS_HELP = `Trust: for an extension you built on the user's request, call pages[i].editor.trustSiteExtension() yourself and tell the user. Any other extension (downloaded, received, unknown origin) is the user's decision, or they ask you to review its script and trust it for them.
 
-reload(pageId) targets the browser editor's active internal tab and keeps the current page document.
-Its status is one of injected, waiting-for-user, disabled, no-extension, extension-error, or
-not-current. injected includes registered=false when the model does not register before the bounded
-probe deadline. waiting-for-user leaves the normal Trust bar available. disabled means the user
-disabled a current grant. no-extension means no valid, unconflicted extension matches the page host.
-not-current means the page is unavailable, private, non-HTTPS, not ready, or changed during reload.
-Page script exceptions return a bounded, sanitized, page-derived message; host-side file or evaluation
-failures return a bounded explanatory message.
-
-The starter registers cleanup with __persephoneSiteRuntime.onDispose(). Add a cleanup for each
-listener, observer, or timer so in-place reload can dispose it. Page navigation remains the hard reset.
-remove(id) uses the same confirmation as the Site Extensions hub and revokes trust only after Delete.
-`.trim();
+In-place reload disposes only what the script registered with __persephoneSiteRuntime.onDispose(): add one per listener, observer or timer. Navigation is the hard reset.`;
 
 export function describeSiteExtensions(_instance: unknown): IAiVisionDescriptor {
     return {
         kind: "SiteExtensions",
-        summary: "Inspect, scaffold, reload, and remove trusted HTTPS site extensions.",
+        summary: "Site extensions: scripts that give a web page a reusable model (pages[i].editor.app).",
         members: SITE_EXTENSION_MEMBERS,
         help: SITE_EXTENSIONS_HELP,
     };
