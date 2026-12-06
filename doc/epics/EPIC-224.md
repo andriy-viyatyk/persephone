@@ -218,5 +218,5 @@ Scope notes per task:
   [qa/runs/2026-12-06-epic-224-final.md](../../qa/runs/2026-12-06-epic-224-final.md); the cases are in the feedback log.
 - Lesson recorded in the standard: a shared group title must not look like an identifier (models built
   `<host>.automation.<member>` paths), and a `childrenMore` pointer says what the listed entries lack.
-- Open, for the user: ai-vision 1.6.1 (shorter `elements`/`highlight` lines) is built in the ai-vision repo but not
-  committed or published. Completion skills (/review, /document, /userdoc, translations) not run.
+- ai-vision 1.6.1 (shorter `elements`/`highlight` lines) published 2026-12-06 with the user's approval; Persephone depends on
+  `^1.6.1`. Completion skills (/review, /document, /userdoc, translations) not run.
