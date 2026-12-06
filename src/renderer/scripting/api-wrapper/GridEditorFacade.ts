@@ -10,90 +10,85 @@ import { IAiMember, IAiVisible, IAiVisionDescriptor, arrayOfChoicesRule, choiceR
 const GRID_ELEMENTS = [
     {
         name: "grid-search",
-        purpose: "Enter search text for the grid rows.",
+        purpose: "Search text.",
         where: "search box at the right of the grid toolbar, left of the editor switcher",
     },
     {
         name: "grid-search-clear",
-        purpose: "Clear the active grid search.",
+        purpose: "Clear the search.",
         where: "clear button at the right edge of the grid search box",
     },
     {
         name: "grid-column-filter",
-        purpose: "Open the row filter for one grid column.",
-        where: "filter button at the right edge of each column header; appears when the header is hovered, the column is filtered, or its filter popup is open",
+        purpose: "Open a column's filter.",
+        where: "filter button at the right edge of each column header; shown on hover, when the column is filtered, or while its popup is open",
         selector: '.avg-filter-button.avg-column-filtered, .avg-filter-button.avg-filter-open, .avg-header-cell:hover .avg-filter-button',
         reveal: { selector: ".avg-filter-button", display: "inline-flex" },
     },
     {
         name: "grid-columns",
-        purpose: "Open the Edit Columns surface.",
+        purpose: "Open Edit Columns.",
         where: "Edit Columns button on the left side of the grid toolbar",
     },
     {
         name: "grid-csv-options",
-        purpose: "Open CSV Options for a CSV grid.",
+        purpose: "Open CSV Options.",
         where: "CSV Options button beside Edit Columns on the left side of the grid toolbar",
     },
     {
         name: "columns-options-apply",
-        purpose: "Apply validated column edits.",
+        purpose: "Apply column edits.",
         where: "in the Columns popup, bottom-right",
     },
     {
         name: "columns-options-cancel",
-        purpose: "Discard column edits and close the surface.",
+        purpose: "Discard column edits.",
         where: "in the Columns popup, bottom-right, left of Apply",
     },
     {
         name: "csv-options-header",
-        purpose: "Toggle whether the first CSV row is a header.",
+        purpose: "Toggle the CSV header row.",
         where: "in the CSV Options popup, at the top",
     },
     {
         name: "csv-options-delimiter",
-        purpose: "Choose the CSV delimiter.",
+        purpose: "Choose the delimiter.",
         where: "in the CSV Options popup, below the header checkbox",
     },
     {
         name: "csv-options-other",
-        purpose: "Enter a custom CSV delimiter.",
+        purpose: "Custom delimiter.",
         where: "custom delimiter field in the CSV Options popup, at the bottom",
     },
 ] as const;
 
 const GRID_EDITOR_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "rows", kind: "property", summary: "All rows as plain objects; search and column filters do not change this full data set." },
-    { name: "rowKeys", kind: "property", summary: "Row keys in the same order as rows; pass them to editCell and deleteRows." },
-    { name: "columns", kind: "property", summary: "Column definitions (key and display name)." },
-    { name: "rowCount", kind: "property", summary: "Number of rows." },
-    { name: "searchText", kind: "property", summary: "Current search text, or undefined without an attached page." },
-    { name: "sort", kind: "property", summary: "The current single-column sort, or undefined when unsorted or detached." },
-    { name: "filters", kind: "property", summary: "Current normalized filters, or undefined without an attached page." },
-    { name: "selection", kind: "property", summary: "The current cell-range selection, or undefined when absent or detached." },
-    { name: "hiddenColumns", kind: "property", summary: "Keys of hidden columns, or undefined without an attached page." },
-    { name: "visibleRowCount", kind: "property", summary: "The filtered row projection currently shown after search and filters, or undefined when detached." },
-    { name: "csvDelimiter", kind: "property", summary: "The CSV delimiter, or undefined for non-CSV or detached grids." },
-    { name: "csvWithColumns", kind: "property", summary: "Whether CSV uses its first row as headers, or undefined for non-CSV or detached grids." },
-    { name: "editCell", kind: "method", signature: "editCell(columnKey: string, rowKey: string, value: unknown): void", summary: "Edit a single cell value; returns null after the edit.", caution: "changes grid data" },
-    { name: "addRows", kind: "method", signature: "addRows(count = 1, insertIndex?: number): unknown[]", summary: "Add empty rows to a table/grid. Returns the new rows.", caution: "changes grid data" },
-    { name: "deleteRows", kind: "method", signature: "deleteRows(rowKeys: string[]): void", summary: "Delete rows by their keys.", caution: "deletes grid data" },
-    { name: "addColumns", kind: "method", signature: "addColumns(count = 1, insertBeforeKey?: string): Array<{ readonly key: string; readonly name: string }>", summary: "Add new columns. Returns the new column definitions.", caution: "changes grid data" },
-    { name: "deleteColumns", kind: "method", signature: "deleteColumns(columnKeys: string[]): void", summary: "Delete columns by their keys.", caution: "deletes grid data" },
-    { name: "setSearch", kind: "method", signature: "setSearch(text: string): void", summary: "Set search filter text." },
-    { name: "clearSearch", kind: "method", signature: "clearSearch(): void", summary: "Clear search filter." },
-    { name: "setCsvDelimiter", kind: "method", signature: "setCsvDelimiter(delimiter: string): void", summary: "Set the CSV delimiter.", caution: "changes CSV output" },
-    { name: "setCsvWithColumns", kind: "method", signature: "setCsvWithColumns(enabled: boolean): void", summary: "Set whether CSV uses its first row as headers.", caution: "changes CSV output" },
+    { name: "rows", kind: "property", summary: "All rows as objects: the full data set; search and filters do not change it." },
+    { name: "rowKeys", kind: "property", summary: "String row keys; rowKeys[i] addresses rows[i]. Pass them to editCell and deleteRows." },
+    { name: "columns", kind: "property", summary: "Columns as { key, name }." },
+    { name: "rowCount", kind: "property", summary: "Total rows; the count shown to the user is visibleRowCount." },
+    { name: "searchText", kind: "property", summary: "Current search text." },
+    { name: "sort", kind: "property", summary: "Current single-column sort, or undefined." },
+    { name: "filters", kind: "property", summary: "Current column filters (read-only).",
+        help: "A text filter has type \"text\" and value { op, text } for contains, equals or startsWith, or { op } for blank or notBlank; other filter values are not described." },
+    { name: "selection", kind: "property", summary: "Selected cell range (not row checkboxes), or undefined." },
+    { name: "hiddenColumns", kind: "property", summary: "Keys of hidden columns." },
+    { name: "visibleRowCount", kind: "property", summary: "Rows the user sees now, after search and filters." },
+    { name: "csvDelimiter", kind: "property", summary: "CSV delimiter; undefined for JSON/JSONL." },
+    { name: "csvWithColumns", kind: "property", summary: "Whether the CSV's first row is the header; undefined for JSON/JSONL." },
+    { name: "editCell", kind: "method", signature: "editCell(columnKey, rowKey, value)", summary: "Set one cell; rowKey is a string from rowKeys, not an index.", caution: "changes grid data" },
+    { name: "addRows", kind: "method", signature: "addRows(count = 1, insertIndex?)", summary: "Add empty rows; returns them.", caution: "changes grid data" },
+    { name: "deleteRows", kind: "method", signature: "deleteRows(rowKeys: string[])", summary: "Delete rows by key.", caution: "deletes rows" },
+    { name: "addColumns", kind: "method", signature: "addColumns(count = 1, insertBeforeKey?)", summary: "Add columns; returns their { key, name }.", caution: "changes grid data" },
+    { name: "deleteColumns", kind: "method", signature: "deleteColumns(columnKeys: string[])", summary: "Delete columns by key.", caution: "deletes columns" },
+    { name: "setSearch", kind: "method", signature: "setSearch(text)", summary: "Set the search text." },
+    { name: "clearSearch", kind: "method", signature: "clearSearch()", summary: "Clear the search." },
+    { name: "setCsvDelimiter", kind: "method", signature: "setCsvDelimiter(delimiter)", summary: "Set the CSV delimiter; CSV grids only.", caution: "changes CSV output" },
+    { name: "setCsvWithColumns", kind: "method", signature: "setCsvWithColumns(enabled)", summary: "Set whether the first CSV row is the header; CSV grids only.", caution: "changes CSV output" },
 ];
 
-const GRID_EDITOR_HELP = `Access via pages[i].editor after narrowing editor.id to "grid-json", "grid-csv", or "grid-jsonl"; all three IDs share this GridEditor surface.
-Use rows/columns and the read-only state properties for safe reads. The curated elements are grid-search (enter search text), grid-search-clear (clear search), grid-column-filter (open a column filter), grid-columns (open Edit Columns), grid-csv-options (open CSV Options), columns-options-apply (apply column edits), columns-options-cancel (discard column edits), csv-options-header (toggle the CSV header row), csv-options-delimiter (choose a delimiter), and csv-options-other (enter a custom delimiter).
-The CSV controls are declared for every grid but report visible: false for JSON and JSONL; the search-clear control appears only with active search text, and popup controls are visible only while their owning popup is open. Popup elements are page-scoped even though the popups are portaled outside the page.
-The grid-column-filter declaration can temporarily reveal its hover-gated button for highlighting; highlighting does not click, focus, open a popup, or change filter state.
-Selection reports a cell range, not row-checkbox selection. Detached grids report undefined for host-backed optional state; attached zero-row grids report their real search, filters, and visible row count, including "", [], and 0. Array and object getter results are copies. Sort exposes one column only; filters are read-only. A text filter has type "text" and value { op, text } for contains, equals, or startsWith, or { op } for blank or notBlank; custom filter values remain unknown. Sort/filter writes, focus actions, clipboard actions, and column-schema edits are not part of this facade.
-Use rowKeys as the parallel read path for rows: rows remain the JSON data payload, and rowKeys[i] addresses rows[i]. Normal registered rows use index-string keys such as "0" and "1"; an unregistered object defensively receives an r<N> key. Pass these keys to editCell and deleteRows. Use editCell/addRows/addColumns and the delete operations for grid-data changes. setCsvDelimiter and setCsvWithColumns change CSV output and are cautioned writes; CSV-only actions are unavailable for JSON and JSONL.`;
+const GRID_EDITOR_HELP = `rows is parsed data; the page's content is the raw source string. Getter results are copies: change data with editCell, addRows, addColumns and the delete methods. Row keys are index strings such as "0" and "1".
+The grid-column-filter button is hover-gated; highlight reveals it without opening the filter. CSV controls report visible: false on JSON/JSONL grids, and popup controls only while their popup is open.`;
 
 const GRID_ADD_ROWS_ARGUMENTS = [
     numberRule("count", "grid.addRows(1)", { minimum: 1 }),
@@ -120,9 +115,9 @@ export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IA
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "GridEditor",
-            summary: "Grid data manipulation facade.",
+            summary: "Grid rows, cells, search and CSV options.",
             members: GRID_EDITOR_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: GRID_EDITOR_HELP,
             elements: GRID_ELEMENTS,

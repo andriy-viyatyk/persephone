@@ -8,11 +8,11 @@ interface PasswordModel {
 }
 
 const MEMBERS = [
-    { name: "buttons", kind: "property", summary: "Visible safe password actions and cancellation." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible password action." },
-    { name: "cancel", kind: "method", signature: "cancel()", summary: "Cancel without exposing the password." },
+    { name: "buttons", kind: "property", summary: "Encrypt or Decrypt, and Cancel." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by exact button label." },
+    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss without answering." },
 ] as const;
-const AI_VISION = descriptor("PasswordDialog", "A password dialog with a privacy-preserving action surface.", MEMBERS);
+const AI_VISION = descriptor("PasswordDialog", "A password dialog; the password is never exposed.", MEMBERS);
 
 export class PasswordDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}

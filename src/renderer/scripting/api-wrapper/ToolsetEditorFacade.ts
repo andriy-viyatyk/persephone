@@ -7,42 +7,24 @@ import { registeredTools } from "../../api/tools/registered-tools";
 import type { ToolsetEditorModel } from "../../editors/toolset/ToolsetEditorModel";
 
 const TOOLSET_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "toolset-refresh", purpose: "Locate the control that refreshes the registry and this toolset's manifest.", where: "right side of the toolset header" },
-    { name: "toolset-open-folder", purpose: "Locate the control that opens the toolset root in an Explorer page.", where: "toolset action row, first" },
-    { name: "toolset-open-log", purpose: "Locate the control that opens the tool execution log when one exists.", where: "toolset action row, after Open Folder" },
+    { name: "toolset-refresh", purpose: "Refresh the registry and manifest.", where: "toolset header, right" },
+    { name: "toolset-open-folder", purpose: "Open the root in Explorer.", where: "action row, first" },
+    { name: "toolset-open-log", purpose: "Open the execution log.", where: "action row, after Open Folder" },
 ];
 
 const TOOLSET_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "toolsetRoot", kind: "property", summary: "The absolute root of this one toolset, or undefined before it is resolved." },
-    { name: "toolsetName", kind: "property", summary: "The authoritative toolset name used to reach tools.toolsets[toolsetName], or undefined when no root is resolved." },
-    { name: "registered", kind: "property", summary: "Whether this root is registered, or undefined when no root is resolved." },
-    { name: "valid", kind: "property", summary: "Whether the model-resolved manifest is valid, or undefined before resolution." },
-    { name: "errors", kind: "property", summary: "Copied manifest validation errors, including an empty array for a valid manifest." },
-    { name: "refresh", kind: "method", signature: "refresh(): Promise<void>", summary: "Refresh the whole registered-tool registry and this toolset's manifest." },
-    { name: "openFolder", kind: "method", signature: "openFolder(): Promise<void>", summary: "Open this toolset root in an Explorer page.", caution: "navigates to another page" },
-    { name: "openLog", kind: "method", signature: "openLog(): Promise<void>", summary: "Open this toolset's execution log when one exists.", caution: "opens another page" },
+    { name: "toolsetRoot", kind: "property", summary: "Absolute root folder of this toolset." },
+    { name: "toolsetName", kind: "property", summary: "Name for tools.toolsets[toolsetName] (manifest and tools)." },
+    { name: "registered", kind: "property", summary: "Whether the toolset is registered (trusted)." },
+    { name: "valid", kind: "property", summary: "Whether the manifest is valid." },
+    { name: "errors", kind: "property", summary: "Manifest validation errors; [] when valid." },
+    { name: "refresh", kind: "method", signature: "refresh()", summary: "Reload the whole tool registry and this manifest." },
+    { name: "openFolder", kind: "method", signature: "openFolder()", summary: "Open the toolset root in an Explorer page." },
+    { name: "openLog", kind: "method", signature: "openLog()", summary: "Open the execution log, when one exists." },
 ];
 
-const TOOLSET_HELP = `Access via pages[i].editor after narrowing editor.id to "toolset-view".
-This facade identifies exactly one toolset by toolsetRoot, the absolute root used by its
-persephone-toolset:// page identity. toolsetName is the canonical lookup name when the registry
-has a record; use tools.toolsets[toolsetName] for the manifest and declared-tool projection,
-including invalid and shadowed records. The facade deliberately does not duplicate manifest or
-tool data, command text, or a tools registry projection.
-
-registered is read-only status from the existing tools trust state. No facade action registers,
-trusts, or untrusts a toolset, and no member accepts or returns a trust decision or secret.
-Environment values from .env never appear; env is names only in the canonical tools projection.
-The existing RegisterToolsetDialog consent path through dialogs[i] remains the only registration
-path.
-
-refresh(), openFolder(), and openLog() use the model-owned paths and expose no secret argument.
-elements is the curated, page-scoped list of three stable controls; repeated matches use
-{ all: true }. Sidebar, overlay, menu, pinned-rail, and tree controls are not part of this editor
-list. Explorer/sidebar tool trees belong to page.panels; the canonical tools data path remains
-tools.toolsets[toolsetName].`;
+const TOOLSET_HELP = `Manifest and declared tools are read from tools.toolsets[toolsetName]. Registration is through tools.* and the user's
+confirmation; no member here registers or trusts a toolset.`;
 
 export class ToolsetEditorFacade extends EditorFacadeBase<ToolsetEditorModel> implements IAiVisible, IToolsetEditor {
     constructor(
@@ -57,9 +39,9 @@ export class ToolsetEditorFacade extends EditorFacadeBase<ToolsetEditorModel> im
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "ToolsetEditor",
-            summary: "Model-backed toolset identity, validation status, actions, and curated controls.",
+            summary: "One Agent Tools toolset: identity, registration and manifest validation.",
             members: TOOLSET_MEMBERS,
-            identitySummaries: { id: "The concrete editor id: toolset-view.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: toolset-view.", name: "Editor display name." },
             identityIndex: 0,
             help: TOOLSET_HELP,
             elements: TOOLSET_ELEMENTS,

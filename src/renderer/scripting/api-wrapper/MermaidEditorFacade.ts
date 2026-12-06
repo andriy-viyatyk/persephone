@@ -5,44 +5,29 @@ import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
 
 const MERMAID_ELEMENTS = [
-    { name: "text-compare-left", purpose: "Compare this page with the left grouped page.", where: "left side of the Mermaid text toolbar, when comparison is available" },
-    { name: "mermaid-theme", purpose: "Toggle the Mermaid preview's light/dark rendering mode.", where: "right side of the Mermaid toolbar" },
-    { name: "mermaid-look", purpose: "Choose the requested Mermaid look for this page.", where: "right side of the Mermaid toolbar, after Theme" },
-    { name: "mermaid-layout", purpose: "Choose the requested Mermaid layout for this page.", where: "right side of the Mermaid toolbar, after Look" },
-    { name: "mermaid-open-draw", purpose: "Open the rendered diagram in the Drawing Editor.", where: "right side of the Mermaid toolbar, after Layout" },
-    { name: "mermaid-convert-excalidraw", purpose: "Convert the Mermaid source to editable Excalidraw shapes.", where: "right side of the Mermaid toolbar, after Open in Drawing" },
-    { name: "mermaid-save", purpose: "Save the rendered diagram as a PNG.", where: "right side of the Mermaid toolbar, after Convert" },
-    { name: "mermaid-copy", purpose: "Copy the rendered diagram as a PNG to the clipboard.", where: "right edge of the Mermaid toolbar" },
+    { name: "text-compare-left", purpose: "Compare with the left grouped page.", where: "left side of the Mermaid text toolbar, when comparison is available" },
+    { name: "mermaid-theme", purpose: "Toggle light/dark rendering.", where: "right side of the Mermaid toolbar" },
+    { name: "mermaid-look", purpose: "Choose the look.", where: "right side of the Mermaid toolbar, after Theme" },
+    { name: "mermaid-layout", purpose: "Choose the layout.", where: "right side of the Mermaid toolbar, after Look" },
+    { name: "mermaid-open-draw", purpose: "Open in the Drawing Editor.", where: "right side of the Mermaid toolbar, after Layout" },
+    { name: "mermaid-convert-excalidraw", purpose: "Convert to Excalidraw.", where: "right side of the Mermaid toolbar, after Open in Drawing" },
+    { name: "mermaid-save", purpose: "Save as PNG (native dialog).", where: "right side of the Mermaid toolbar, after Convert" },
+    { name: "mermaid-copy", purpose: "Copy as PNG.", where: "right edge of the Mermaid toolbar" },
 ] as const;
 
 const MERMAID_EDITOR_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "svgUrl", kind: "property", summary: "Data URL of the rendered SVG diagram. Empty while loading or on error." },
-    { name: "loading", kind: "property", summary: "True while the diagram is being rendered." },
-    { name: "error", kind: "property", summary: "Error message if rendering failed. Empty on success." },
-    { name: "lightMode", kind: "property", summary: "Whether the Mermaid preview uses light rendering mode." },
-    { name: "savePngToFile", kind: "method", signature: "savePngToFile(filePath: string): Promise<string>", summary: "Render the diagram to PNG (1x scale) and write it to filePath. Parent directories are created as needed. Returns the written path. Renders the diagram on demand if it has not been rendered yet.", caution: "writes a PNG and may overwrite the target" },
-    { name: "toggleLightMode", kind: "method", signature: "toggleLightMode(): void", summary: "Toggle light rendering mode and schedule a Mermaid re-render.", caution: "changes the rendered preview" },
-    { name: "openInDrawingEditor", kind: "method", signature: "openInDrawingEditor(): Promise<void>", summary: "Open the rendered diagram as an image in a new Drawing Editor page.", caution: "opens a new Drawing Editor page" },
-    { name: "convertToExcalidraw", kind: "method", signature: "convertToExcalidraw(): Promise<void>", summary: "Convert Mermaid source to an Excalidraw page, falling back to an image when needed.", caution: "opens a new Excalidraw page" },
-    { name: "copyImageToClipboard", kind: "method", signature: "copyImageToClipboard(): Promise<void>", summary: "Rasterise the rendered diagram and copy it as a PNG to the clipboard.", caution: "writes rendered image data to the clipboard" },
+    { name: "svgUrl", kind: "property", summary: "Rendered SVG as a data URL; \"\" while loading or after an error." },
+    { name: "loading", kind: "property", summary: "Whether a render is running." },
+    { name: "error", kind: "property", summary: "Render error, or \"\"." },
+    { name: "lightMode", kind: "property", summary: "Whether the diagram renders in light mode." },
+    { name: "savePngToFile", kind: "method", signature: "savePngToFile(filePath): string", summary: "Render at 1x to a PNG file (renders first if needed, creates folders); returns the path.", caution: "may overwrite the file" },
+    { name: "toggleLightMode", kind: "method", signature: "toggleLightMode()", summary: "Toggle light mode and re-render." },
+    { name: "openInDrawingEditor", kind: "method", signature: "openInDrawingEditor()", summary: "Open the diagram as an image in a new Drawing Editor page." },
+    { name: "convertToExcalidraw", kind: "method", signature: "convertToExcalidraw()", summary: "Convert to a new Excalidraw page; falls back to an image." },
+    { name: "copyImageToClipboard", kind: "method", signature: "copyImageToClipboard()", summary: "Copy the diagram as a PNG.", caution: "overwrites the clipboard" },
 ];
 
-const MERMAID_EDITOR_HELP = `Access via pages[i].editor after narrowing editor.id to "mermaid-view".
-Mermaid preview facade with controls text-compare-left, mermaid-theme, mermaid-look, mermaid-layout, mermaid-open-draw,
-mermaid-convert-excalidraw, mermaid-save, and mermaid-copy. The Save Image native file dialog is
-opened by mermaid-save. mermaid-open-draw opens a Drawing Editor page; conversion opens an
-Excalidraw page and can notify when the diagram is image-only or falls back to an image. The
-svgUrl is "" while loading or after an error, meaning the diagram is not yet rendered; this is
-deliberate because it is state-backed, unlike the optional source getters on the other preview facades.
-page-tab popup menu exposes Save, Save As..., Rename, Show in File Explorer, Copy File Path,
-Decrypt, Encrypt or Change Password, and Make Unencrypted. Rename File, Unsaved Changes, and
-password dialogs are transient and are accessed through dialogs. elements.visible reports DOM
-presence and layout, not whether a control is enabled; Mermaid export controls remain visible
-while disabled during loading or when no SVG exists. Transient menus are accessed through menus.
-Reading elements does not activate a page, while highlight activates its page and waits for its
-retained slot layout.`;
+const MERMAID_EDITOR_HELP = `Content changes re-render after a short delay: wait for loading false before reading svgUrl. Export controls stay visible while disabled (loading or no SVG).`;
 
 /**
  * Safe facade around MermaidEditor for script access.
@@ -62,9 +47,9 @@ export class MermaidEditorFacade extends EditorFacadeBase<MermaidEditor> impleme
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "MermaidEditor",
-            summary: "Mermaid diagram preview facade.",
+            summary: "Mermaid preview: render state and image export.",
             members: MERMAID_EDITOR_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: MERMAID_EDITOR_HELP,
             elements: MERMAID_ELEMENTS,

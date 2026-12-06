@@ -20,57 +20,40 @@ import type {
 } from "../../api/mneme-types";
 
 const MNEME_CONFIG_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "mneme-start", purpose: "Locate the visible control that starts the stopped Mneme service; it also turns on mneme.enabled when that setting is off.", where: "center of the stopped Mneme page" },
-    { name: "mneme-open-settings", purpose: "Locate the visible control that opens Mneme settings.", where: "center of the stopped Mneme page, beside Start Mneme" },
-    { name: "mneme-open-mcp-inspector", purpose: "Locate the visible control that opens the Mneme MCP Inspector.", where: "right side of the Mneme status bar" },
-    { name: "mneme-open-log", purpose: "Locate the visible control that opens the Mneme sidecar log.", where: "far-right of the Mneme status bar" },
-    { name: "mneme-restart", purpose: "Locate the visible control that restarts the Mneme service.", where: "left side of the Mneme status bar, when disconnected" },
-    { name: "mneme-add-root", purpose: "Locate the visible user-driven add-root workflow.", where: "Roots section header, right side" },
-    { name: "mneme-reindex-all", purpose: "Locate the visible all-roots Mneme reindex control.", where: "Roots section header, beside Add root" },
-    { name: "mneme-update-model", purpose: "Locate the visible embedding-model update control.", where: "Embedding model section header, right side" },
+    { name: "mneme-start", purpose: "Start Mneme (also turns on mneme.enabled).", where: "center, while stopped" },
+    { name: "mneme-open-settings", purpose: "Open Mneme settings.", where: "center, beside Start Mneme" },
+    { name: "mneme-open-mcp-inspector", purpose: "Open the Mneme MCP Inspector.", where: "status bar, right" },
+    { name: "mneme-open-log", purpose: "Open the Mneme log.", where: "status bar, far right" },
+    { name: "mneme-restart", purpose: "Restart Mneme.", where: "status bar, left, when disconnected" },
+    { name: "mneme-add-root", purpose: "Add root (native folder picker).", where: "Roots header, right" },
+    { name: "mneme-reindex-all", purpose: "Reindex all roots.", where: "Roots header, beside Add root" },
+    { name: "mneme-update-model", purpose: "Update the embedding model.", where: "Embedding model header, right" },
 ];
 
 const MNEME_CONFIG_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "running", kind: "property", summary: "Whether the Mneme sidecar is reported running." },
-    { name: "url", kind: "property", summary: "The current credential-free Mneme endpoint, or undefined when unavailable." },
-    { name: "connectionStatus", kind: "property", summary: "The shared Mneme MCP connection status." },
-    { name: "errorMessage", kind: "property", summary: "The current connection error, or undefined when there is none." },
-    { name: "roots", kind: "property", summary: "Copied registered root status records, or undefined before status is fetched." },
-    { name: "model", kind: "property", summary: "Copied embedding-model status, or undefined before status or without a model." },
-    { name: "modelReady", kind: "property", summary: "Whether the fetched embedding model is ready, or undefined before status is fetched." },
-    { name: "reindexProgress", kind: "property", summary: "Copied active reindex progress, or an empty map after status is fetched." },
-    { name: "rootConfigs", kind: "property", summary: "Copied loaded root include/ignore configurations, or an empty map after status is fetched." },
-    { name: "refreshing", kind: "property", summary: "Whether a visible status refresh is in progress." },
-    { name: "refresh", kind: "method", signature: "refresh(): Promise<void>", summary: "Refresh the Mneme status snapshot." },
-    { name: "restart", kind: "method", signature: "restart(): Promise<void>", summary: "Restart the Mneme sidecar and reconnect.", caution: "disrupts the Mneme service and its active connection" },
-    { name: "removeRoot", kind: "method", signature: "removeRoot(root: string): Promise<void>", summary: "Remove a registered Mneme root after the existing confirmation.", caution: "removes the registered root and its derived Mneme index" },
-    { name: "reindex", kind: "method", signature: "reindex(root?: string): Promise<void>", summary: "Rebuild one root's or all roots' derived indexes.", caution: "starts an expensive indexing operation" },
-    { name: "getRootConfig", kind: "method", signature: "getRootConfig(root: string): Promise<void>", summary: "Load one root's include/ignore configuration." },
-    { name: "setRootConfig", kind: "method", signature: "setRootConfig(root: string, include: string[], ignore: string[]): Promise<void>", summary: "Write one root's include/ignore configuration.", caution: "writes root configuration and triggers indexing" },
-    { name: "updateModel", kind: "method", signature: "updateModel(): Promise<void>", summary: "Request the configured embedding-model cache update.", caution: "downloads and writes the local model cache" },
+    { name: "running", kind: "property", summary: "Whether the Mneme process is running." },
+    { name: "url", kind: "property", summary: "Mneme endpoint (no credentials), or undefined." },
+    { name: "connectionStatus", kind: "property", summary: "Mneme MCP connection status." },
+    { name: "errorMessage", kind: "property", summary: "Connection error, or undefined." },
+    { name: "roots", kind: "property", summary: "Registered roots with document count and index status." },
+    { name: "model", kind: "property", summary: "Embedding-model status and files, or undefined." },
+    { name: "modelReady", kind: "property", summary: "Whether the embedding model is ready." },
+    { name: "reindexProgress", kind: "property", summary: "Active reindex progress by root." },
+    { name: "rootConfigs", kind: "property", summary: "Loaded include/ignore configs by root (see getRootConfig)." },
+    { name: "refreshing", kind: "property", summary: "Whether a status refresh is running." },
+    { name: "refresh", kind: "method", signature: "refresh()", summary: "Refresh the status." },
+    { name: "restart", kind: "method", signature: "restart()", summary: "Restart Mneme and reconnect.", caution: "restarts the Mneme process" },
+    { name: "removeRoot", kind: "method", signature: "removeRoot(root)", summary: "Unregister a root and drop its index after the user confirms.", caution: "deletes the root's index; waits for the user's confirmation" },
+    { name: "reindex", kind: "method", signature: "reindex(root?)", summary: "Rebuild one root's index, or all.", caution: "long-running indexing" },
+    { name: "getRootConfig", kind: "method", signature: "getRootConfig(root)", summary: "Load a root's include/ignore into rootConfigs." },
+    { name: "setRootConfig", kind: "method", signature: "setRootConfig(root, include: string[], ignore: string[])", summary: "Write a root's include/ignore lists.", caution: "persists the config and reindexes" },
+    { name: "updateModel", kind: "method", signature: "updateModel()", summary: "Update the embedding-model cache.", caution: "downloads model files" },
 ];
 
-const MNEME_CONFIG_HELP = `Access via pages[i].editor after narrowing editor.id to "mneme-config".
-This page-scoped facade exposes Mneme configuration, connection/service status, root status,
-root filters already loaded by the model, reindex progress, and embedding-model status. It is a
-configuration and browsing surface, not a knowledge-base or filesystem API. Document contents and
-document operations belong to the Mneme MCP server.
-
-url and errorMessage map empty model strings to undefined. roots, model, modelReady, reindexProgress,
-and rootConfigs are absent until a status snapshot exists; genuine empty arrays and maps remain []
-and {}. Nested records are copied, and absent optional fields are omitted rather than returned as
-undefined. No facade member accepts or returns a credential; transport.token is intentionally not
-available.
-
-refresh delegates to the editor model. restart, removeRoot, reindex, setRootConfig, and updateModel
-are cautioned because they disrupt the service, remove derived data, perform expensive indexing,
-write root configuration, or download/write the model cache. removeRoot keeps the model's existing
-confirmation. mneme-start, mneme-open-settings, mneme-add-root, mneme-open-log, and
-mneme-open-mcp-inspector are element locations; add-root remains a native folder picker plus input
-dialog and is not a facade method. The Mneme tree remains page.panels["mneme-tree"], and document
-reading/writing/deletion remains the Mneme MCP responsibility.`;
+// Add root stays explained: agents looked for an addRoot member (feedback log, EPIC-188 / US-2075).
+const MNEME_CONFIG_HELP = `roots, model, modelReady, reindexProgress and rootConfigs are undefined until the first status arrives.
+There is no addRoot: mneme-add-root opens a native folder picker (not a dialogs[0] entry). Documents are read and written
+through the Mneme MCP server; the Mneme tree is page.panels["mneme-tree"].`;
 
 export class MnemeConfigEditorFacade extends EditorFacadeBase<MnemeConfigEditorModel> implements IAiVisible, IMnemeConfigEditor {
     constructor(
@@ -85,9 +68,9 @@ export class MnemeConfigEditorFacade extends EditorFacadeBase<MnemeConfigEditorM
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "MnemeConfigEditor",
-            summary: "Model-backed Mneme configuration and service-status facade.",
+            summary: "Mneme configuration: service status, roots, indexing and the embedding model.",
             members: MNEME_CONFIG_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id: mneme-config.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: mneme-config.", name: "Editor display name." },
             identityIndex: 0,
             help: MNEME_CONFIG_HELP,
             elements: MNEME_CONFIG_ELEMENTS,

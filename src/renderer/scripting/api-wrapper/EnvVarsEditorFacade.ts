@@ -8,59 +8,39 @@ import type { EnvVarsEditor, EnvVarsEditorState } from "../../editors/env-vars/E
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 
 const ENV_VARS_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "env-vars-grid", purpose: "Locate the editable variable grid for the selected namespace and profile.", where: "center of the selected profile pane, below the profile controls" },
-    { name: "env-vars-profile-tabs", purpose: "Select the visible environment profile.", where: "top of the selected namespace pane" },
-    { name: "env-vars-add-profile", purpose: "Add a profile by name in the selected namespace.", where: "right side of the profile tabs" },
-    { name: "env-vars-delete-profile", purpose: "Delete the selected profile through the model-owned confirmation.", where: "right edge of the active profile row" },
-    { name: "env-vars-namespace-row", purpose: "Select a namespace; this control occurs once per namespace row.", where: "left namespace column, one row per namespace" },
-    { name: "env-vars-add-namespace", purpose: "Add a namespace by name.", where: "bottom of the namespace column" },
-    { name: "env-vars-delete-namespace", purpose: "Delete a namespace and its profiles through the model-owned confirmation.", where: "right edge of the active namespace row" },
-    { name: "env-vars-unlock", purpose: "Locate the unlock control for a locked encrypted environment variables file.", where: "center of the locked environment panel, when the file is locked" },
+    { name: "env-vars-grid", purpose: "Variable grid of the selected profile.", where: "center, below the profile tabs" },
+    { name: "env-vars-profile-tabs", purpose: "Profile tabs.", where: "top of the namespace pane" },
+    { name: "env-vars-add-profile", purpose: "Add a profile.", where: "right of the profile tabs" },
+    { name: "env-vars-delete-profile", purpose: "Delete the selected profile.", where: "active profile row, right edge" },
+    { name: "env-vars-namespace-row", purpose: "Namespace rows (one per namespace).", where: "left column" },
+    { name: "env-vars-add-namespace", purpose: "Add a namespace.", where: "bottom of the left column" },
+    { name: "env-vars-delete-namespace", purpose: "Delete a namespace.", where: "active namespace row, right edge" },
+    { name: "env-vars-unlock", purpose: "Unlock an encrypted file.", where: "center, while locked" },
 ];
 
 const ENV_VARS_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "status", kind: "property", summary: "The attached model status: ok, locked, or error; undefined when detached." },
-    { name: "encrypted", kind: "property", summary: "Whether the attached text host uses encryption, or undefined without that host." },
-    { name: "unlocked", kind: "property", summary: "Whether the attached text host is decrypted; only meaningful when encrypted is true — an unencrypted file reports false because it was never locked, not because it is. Undefined without that host." },
-    { name: "errorMessage", kind: "property", summary: "The actual parse error, or undefined when there is no parse error or the page is detached." },
-    { name: "namespaces", kind: "property", summary: "Copied namespace names when parsed successfully, including an empty array for a valid empty file." },
-    { name: "selectedNamespace", kind: "property", summary: "The selected namespace, or undefined for an empty selection or unavailable parsed data." },
-    { name: "profiles", kind: "property", summary: "Copied profiles for the selected namespace when parsed successfully." },
-    { name: "selectedProfile", kind: "property", summary: "The selected profile, or undefined for an empty selection or unavailable parsed data." },
-    { name: "variables", kind: "property", summary: "Copied variable name/value snapshots when parsed successfully; values are not redacted." },
-    { name: "selectNamespace", kind: "method", signature: "selectNamespace(namespace: string): void", summary: "Select an existing namespace." },
-    { name: "selectProfile", kind: "method", signature: "selectProfile(profile: string): void", summary: "Select an existing profile in the selected namespace." },
-    { name: "addNamespace", kind: "method", signature: "addNamespace(name: string): boolean", summary: "Add a namespace by name.", caution: "changes environment-variable structure" },
-    { name: "deleteNamespace", kind: "method", signature: "deleteNamespace(name: string): Promise<void>", summary: "Delete a namespace after the model-owned confirmation.", caution: "deletes environment namespaces and profiles" },
-    { name: "addProfile", kind: "method", signature: "addProfile(namespace: string, name: string): boolean", summary: "Add a profile in a namespace.", caution: "changes environment-variable structure" },
-    { name: "deleteProfile", kind: "method", signature: "deleteProfile(namespace: string, profile: string): Promise<void>", summary: "Delete a profile after the model-owned confirmation.", caution: "deletes an environment profile and its variables" },
-    { name: "showEncryptionDialog", kind: "method", signature: "showEncryptionDialog(message?: string): Promise<void>", summary: "Open the existing button/cancel-only encryption or unlock dialog without exposing its password.", caution: "opens a button/cancel-only password dialog and can decrypt the visible file" },
+    { name: "status", kind: "property", summary: "\"ok\", \"locked\" (encrypted, awaiting password) or \"error\" (see errorMessage)." },
+    { name: "encrypted", kind: "property", summary: "Whether the file is encrypted." },
+    {
+        name: "unlocked", kind: "property", summary: "Whether an encrypted file is decrypted; false for an unencrypted file.",
+        help: "Only meaningful when encrypted is true: an unencrypted file reports false because it was never locked.",
+    },
+    { name: "errorMessage", kind: "property", summary: "Parse error text, or undefined." },
+    { name: "namespaces", kind: "property", summary: "Namespace names; undefined while locked or on error." },
+    { name: "selectedNamespace", kind: "property", summary: "Selected namespace, or undefined." },
+    { name: "profiles", kind: "property", summary: "Profiles of the selected namespace." },
+    { name: "selectedProfile", kind: "property", summary: "Selected profile, or undefined." },
+    { name: "variables", kind: "property", summary: "{ name, value }[] of the selected profile; values are not redacted." },
+    { name: "selectNamespace", kind: "method", signature: "selectNamespace(namespace)", summary: "Select an existing namespace." },
+    { name: "selectProfile", kind: "method", signature: "selectProfile(profile)", summary: "Select a profile of the selected namespace." },
+    { name: "addNamespace", kind: "method", signature: "addNamespace(name): boolean", summary: "Add a namespace." },
+    { name: "deleteNamespace", kind: "method", signature: "deleteNamespace(name)", summary: "Delete a namespace with its profiles after the user confirms.", caution: "deletes data; waits for the user's confirmation" },
+    { name: "addProfile", kind: "method", signature: "addProfile(namespace, name): boolean", summary: "Add a profile to a namespace." },
+    { name: "deleteProfile", kind: "method", signature: "deleteProfile(namespace, profile)", summary: "Delete a profile with its variables after the user confirms.", caution: "deletes data; waits for the user's confirmation" },
+    { name: "showEncryptionDialog", kind: "method", signature: "showEncryptionDialog(message?)", summary: "Ask the user for the password of a locked file; no password passes through the call.", caution: "waits for the user" },
 ];
 
-const ENV_VARS_HELP = `Access via pages[i].editor after narrowing editor.id to "env-vars-view".
-This page-scoped facade exposes the eight curated controls env-vars-grid, env-vars-profile-tabs,
-env-vars-add-profile, env-vars-delete-profile, env-vars-namespace-row, env-vars-add-namespace,
-env-vars-delete-namespace, and env-vars-unlock. env-vars-namespace-row occurs once per namespace
-row. elements resolves selectors below this page's [data-page-id] scope, and highlight activates
-the page, waits for its layout, and highlights all matching controls. For a repeated selector,
-count is the total number of matching rows and highlighted is the number of rings drawn by the
-overlay; a selector does not identify a namespace index.
-
-status is "ok" when parsed data is available, "locked" when an encrypted file is awaiting the
-password dialog, and "error" when parsing failed and errorMessage contains the actual failure
-text. Locked and error states expose undefined parsed collections, profiles, selections, and
-variables. This differs from an attached valid page whose empty collections, profiles, or variable
-records are real [] values. All returned arrays and variable records are fresh copies. After
-unlock, values are returned in full because page.content already contains the plaintext JSON; this
-facade makes no secret-redaction claim. encrypted and unlocked report the real attached text-host
-booleans.
-
-Selection and CRUD actions are model-backed. showEncryptionDialog(message?) awaits the existing
-button/cancel-only dialog and accepts or returns no password. app.boardVars remains the separate
-value-capable environment store and is not duplicated here. Detached actions fail before mutating
-with an unavailable-host diagnostic.`;
+const ENV_VARS_HELP = `While locked or on a parse error the collections, selections and variables are undefined; on a valid file empty ones are [].`;
 
 export class EnvVarsEditorFacade extends EditorFacadeBase<EnvVarsEditor> implements IAiVisible, IEnvVarsEditor {
     constructor(
@@ -75,9 +55,9 @@ export class EnvVarsEditorFacade extends EditorFacadeBase<EnvVarsEditor> impleme
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "EnvVarsEditor",
-            summary: "Environment variables page facade with parsed state and model-backed actions.",
+            summary: "Environment variables file: namespaces, profiles and variables.",
             members: ENV_VARS_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id: env-vars-view.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: env-vars-view.", name: "Editor display name." },
             identityIndex: 0,
             help: ENV_VARS_HELP,
             elements: ENV_VARS_ELEMENTS,

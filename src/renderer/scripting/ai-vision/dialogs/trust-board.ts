@@ -11,42 +11,31 @@ const ACCEPT_PERMISSIONS = "Accept";
 const UNREGISTER_BOARD = "Unregister board";
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
-    { name: "message", kind: "property", summary: "The board permission explanation." },
-    { name: "boardPath", kind: "property", summary: "The board root folder." },
-    { name: "permissions", kind: "property", summary: "The permission set currently proposed in the trust dialog." },
-    { name: "permissionLines", kind: "property", summary: "Read-only plain-language permission lines, including Full access emphasis. In a permission change, each line starts with \"✓ \" (kept), \"+ \" (added) or \"- \" (removed)." },
-    { name: "change", kind: "property", summary: "Read-only granted/proposed sets and permission-change details when re-trusting." },
-    { name: "serviceDeclared", kind: "property", summary: "Whether a valid service entry is declared." },
-    { name: "capabilities", kind: "property", summary: "Capability ids disclosed by the board." },
-    { name: "linkHandlerSchemes", kind: "property", summary: "URL schemes the board claims as link handlers; a link in such a scheme opens the board and carries untrusted data." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
+    { name: "title", kind: "property", summary: "Dialog title." },
+    { name: "message", kind: "property", summary: "The permission explanation shown to the user." },
+    { name: "boardPath", kind: "property", summary: "Board root folder." },
+    { name: "permissions", kind: "property", summary: "Proposed permission set." },
+    { name: "permissionLines", kind: "property", summary: "Permission lines as the user sees them; in a change, marked \"✓ \" kept, \"+ \" added, \"- \" removed." },
+    { name: "change", kind: "property", summary: "Granted and proposed sets when permissions changed." },
+    { name: "serviceDeclared", kind: "property", summary: "Whether a service entry is declared." },
+    { name: "capabilities", kind: "property", summary: "Capability ids the board declares." },
+    { name: "linkHandlerSchemes", kind: "property", summary: "URL schemes the board handles; such links open it carrying untrusted data." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
     {
-        name: "click", kind: "method", signature: "click(button: string)",
-        summary: "Click an exact visible response button; returns the boolean close result.",
-        caution: "For a board you are building at the user's request, click \"Trust Board\" or \"Accept\" yourself. For any other board those are the user's decisions; click them only when the user explicitly asked. Never click \"Unregister board\" unless the user asked for it.",
+        name: "click", kind: "method", signature: "click(button)",
+        summary: "Answer with an exact button label; returns the close result.",
+        caution: "trust is the user's decision",
+        help: "Trust Board and Accept are the user's decisions: click them only when the user explicitly asked, or for a board you are building at the user's request. Never click Unregister board unless the user asked for it.",
     },
-    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without a decision. A new board stays untrusted; a board with a permission change does not run and is removed from its pages (a page left empty closes)." },
+    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss without deciding: a new board stays untrusted; a changed board is removed from its pages." },
 ] as const;
 
-const TRUST_BOARD_HELP = `Two modes. "Trust this board?" (buttons Cancel / Trust Board) asks to trust a new board and
-lists its requested permissions. "Board permissions changed" (buttons Unregister board / Accept,
-no cancel button) appears when a trusted board's manifest adds or widens a permission; Accept
-grants the new set, Unregister board untrusts the board (and uninstalls a catalog install), and
-closing the dialog removes the board from its pages without deciding.
-permissionLines provides the same plain-language list shown to the user. A permission-denied error has the form permission-denied: "<flag>" is not enabled
-in board-manifest.json. A declared service and processes started with execute or executeNode retain
-user file and network access regardless of the other permission flags; network: false is not an
-offline guarantee for those processes. Inspect the source call, add only its required flag or level, then explain
-that added grants prompt for approval the next time the board opens or reloads; reductions apply
-silently. If you are building this board at the user's request (you created it or the user handed it
-to you to develop), the code is yours: click "Trust Board" or "Accept" yourself and keep testing.
-For any other board, review it first using guides.agents["board-review"] and click "Trust Board"
-or "Accept" only when the user explicitly asked. Never click "Unregister board" unless the user
-asked for it.`;
+const TRUST_BOARD_HELP = `Board trust is the user's decision. Tell the user the dialog is waiting, offer the review checklist guides.agents["board-review"], and leave the answer to them unless they explicitly ask you to click — the one exception is a board you are building at the user's request.
+"Trust this board?" (Cancel / Trust Board) trusts a new board. "Board permissions changed" (Unregister board / Accept) appears when a trusted board widens its permissions: Accept grants the new set, Unregister board untrusts it (and uninstalls a catalog install), cancel() removes it from its pages without deciding.
+For board authors: a denied call fails with permission-denied: "<flag>" is not enabled in board-manifest.json; add only the flag that call needs. Added grants prompt on the next open or reload; reductions apply silently. A declared service and execute/executeNode processes keep the user's file and network access whatever the flags; network: false does not make them offline.`;
 
 const AI_VISION: IAiVisionDescriptor = {
-    ...descriptor("TrustBoardDialog", "A board trust confirmation dialog.", MEMBERS),
+    ...descriptor("TrustBoardDialog", "Board trust or permission-change question for the user.", MEMBERS),
     help: TRUST_BOARD_HELP,
 };
 

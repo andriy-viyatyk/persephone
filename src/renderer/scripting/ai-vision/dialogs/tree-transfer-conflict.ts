@@ -9,16 +9,16 @@ const SKIP = "Skip";
 const CANCEL = "Cancel";
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The conflict dialog title." },
-    { name: "message", kind: "property", summary: "The source and destination paths involved in the conflict." },
+    { name: "title", kind: "property", summary: "Dialog title." },
+    { name: "message", kind: "property", summary: "The conflicting source and destination." },
     { name: "sourceName", kind: "property", summary: "The conflicting source item name." },
     { name: "destinationPath", kind: "property", summary: "The existing destination path." },
     { name: "sourceKind", kind: "property", summary: "Whether the source is a file or folder." },
     { name: "destinationKind", kind: "property", summary: "Whether the destination is a file or folder." },
-    { name: "applyToAll", kind: "property", summary: "Whether this choice will apply to subsequent conflicts." },
-    { name: "buttons", kind: "property", summary: "Visible conflict choices." },
-    { name: "setApplyToAll", kind: "method", signature: "setApplyToAll(enabled: boolean)", summary: "Set whether this choice applies to subsequent conflicts." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Choose Overwrite, Keep Both, Skip, or Cancel." },
+    { name: "applyToAll", kind: "property", summary: "Whether the choice applies to later conflicts." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
+    { name: "setApplyToAll", kind: "method", signature: "setApplyToAll(enabled)", summary: "Set whether the choice applies to later conflicts." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Choose Overwrite, Keep Both, Skip or Cancel." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Cancel the transfer and dismiss the conflict." },
 ] as const;
 const AI_VISION = descriptor("TreeTransferConflictDialog", "A file or folder name conflict during a tree transfer.", MEMBERS);

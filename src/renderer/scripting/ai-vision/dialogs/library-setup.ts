@@ -6,15 +6,15 @@ import { DialogButton } from "../../../api/dialogs/dialog-buttons";
 interface LibrarySetupModel { link(): Promise<void>; }
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "folderPath", kind: "property", summary: "The script library folder." },
     { name: "copyExamples", kind: "property", summary: "Whether to copy example scripts." },
     { name: "linking", kind: "property", summary: "Whether library linking is in progress." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible response button." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by exact button label." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without linking a library." },
 ] as const;
-const AI_VISION = descriptor("LibrarySetupDialog", "A script library setup dialog awaiting a response.", MEMBERS);
+const AI_VISION = descriptor("LibrarySetupDialog", "A script library setup dialog.", MEMBERS);
 
 export class LibrarySetupDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}

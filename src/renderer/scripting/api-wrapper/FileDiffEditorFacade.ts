@@ -3,33 +3,20 @@ import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { FileDiffEditor } from "../../editors/file-diff/FileDiffEditor";
 
 const FILE_DIFF_ELEMENTS = [
-    { name: "file-diff-picker-from", purpose: "Open the popover for selecting the original revision.", where: "left side of the diff toolbar" },
-    { name: "file-diff-picker-to", purpose: "Open the popover for selecting the modified revision.", where: "left side of the diff toolbar, after From" },
-    { name: "text-compare-left", purpose: "Enter compare mode with the current file as the right page when a comparable left page exists.", where: "left side of the text toolbar, after the diff selectors, when comparison is available" },
-    { name: "text-show-resources", purpose: "Extract and open resources from an HTML host.", where: "right side of the text toolbar, when the host language is HTML" },
+    { name: "file-diff-picker-from", purpose: "Pick the original revision.", where: "diff toolbar, left" },
+    { name: "file-diff-picker-to", purpose: "Pick the modified revision.", where: "diff toolbar, after From" },
+    { name: "text-compare-left", purpose: "Compare with the grouped left page.", where: "text toolbar, when available" },
+    { name: "text-show-resources", purpose: "Open resources of an HTML file.", where: "text toolbar, for HTML" },
 ] as const;
 
 const FILE_DIFF_EDITOR_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "from", kind: "property", summary: "The resolved original revision, or undefined while repository-backed diff state is loading." },
-    { name: "to", kind: "property", summary: "The resolved modified revision, or undefined while repository-backed diff state is loading." },
-    { name: "hasStaged", kind: "property", summary: "Whether the file has staged changes, or undefined while repository-backed diff state is loading." },
-    { name: "readOnly", kind: "property", summary: "Whether the resolved modified revision is not the editable working tree, or undefined while it is loading." },
+    { name: "from", kind: "property", summary: "Original revision; undefined while loading." },
+    { name: "to", kind: "property", summary: "Modified revision; undefined while loading." },
+    { name: "hasStaged", kind: "property", summary: "Whether the file has staged changes; undefined while loading." },
+    { name: "readOnly", kind: "property", summary: "True unless to.kind is \"unstaged\" (the editable working tree)." },
 ];
 
-const FILE_DIFF_EDITOR_HELP = `Access via pages[i].editor after narrowing editor.id to "file-diff".
-File Diff exposes the selected original and modified revisions, whether staged changes were detected,
-and whether the modified side is read-only. These state values are undefined until the attached host,
-repository identity, and revision defaults have resolved; readOnly is true unless to.kind is
-"unstaged".
-
-elements is the page-scoped inventory of the two revision-picker buttons and the shared text controls
-that apply to this host. The picker buttons open popovers containing the revision tree. text-compare-left
-enters compare mode when a comparable grouped left page exists, and text-show-resources opens extracted
-HTML resources when the host language is html. The File History panel is owned by page.panels under
-git-diff-revisions; its git-diff-revisions-refresh and git-diff-revisions-tree descendants are panel
-controls and are not duplicated in this editor inventory.`;
+const FILE_DIFF_EDITOR_HELP = `The File History panel is page.panels["git-diff-revisions"].`;
 
 export class FileDiffEditorFacade extends EditorFacadeBase<FileDiffEditor> implements IAiVisible {
     constructor(private readonly editor: FileDiffEditor, readonly id: string, readonly name: string) {
@@ -40,9 +27,9 @@ export class FileDiffEditorFacade extends EditorFacadeBase<FileDiffEditor> imple
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "FileDiffEditor",
-            summary: "File Diff facade with revision identity and shared text controls.",
+            summary: "Git file diff between two revisions.",
             members: FILE_DIFF_EDITOR_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: file-diff.", name: "Editor display name." },
             identityIndex: 0,
             help: FILE_DIFF_EDITOR_HELP,
             elements: FILE_DIFF_ELEMENTS,

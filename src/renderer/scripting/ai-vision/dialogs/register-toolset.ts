@@ -6,16 +6,16 @@ import { DialogButton } from "../../../api/dialogs/dialog-buttons";
 const REGISTER_TOOLSET = "Register toolset";
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "message", kind: "property", summary: "The toolset registration explanation." },
     { name: "toolsetName", kind: "property", summary: "The toolset name." },
     { name: "toolsetRoot", kind: "property", summary: "The toolset root folder." },
     { name: "tools", kind: "property", summary: "Tools proposed for registration." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible response button; returns the boolean close result." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by exact button label; returns the close result.", caution: "registering lets its tools run as programs; the user decides" },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without registering." },
 ] as const;
-const AI_VISION = descriptor("RegisterToolsetDialog", "A toolset registration confirmation dialog.", MEMBERS);
+const AI_VISION = descriptor("RegisterToolsetDialog", "A toolset registration question for the user.", MEMBERS);
 
 export class RegisterToolsetDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}
