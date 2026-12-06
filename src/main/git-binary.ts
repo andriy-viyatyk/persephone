@@ -220,10 +220,17 @@ async function selectedWorkingCopyBinary(): Promise<GitBinary> {
     throw new Error(`Bundled Git is unavailable: ${bundled.reason ?? "bundled-missing"}`);
 }
 
-function createGit(dir: string, binary: GitBinary, options: Partial<SimpleGitOptions> = {}, catalog = false): SimpleGit {
+function createGit(
+    dir: string,
+    binary: GitBinary,
+    options: Partial<SimpleGitOptions> = {},
+    catalog = false,
+    noLazyFetch = false,
+): SimpleGit {
     const root = binary.source === "bundled" ? bundledRoot() : undefined;
     const isBundled = !!root;
     const allowEnvironment: string[] = [...BASE_ALLOWED_ENV];
+    if (noLazyFetch) allowEnvironment.push("GIT_NO_LAZY_FETCH");
     if (isBundled) allowEnvironment.push("GIT_EXEC_PATH");
     if (isBundled && isLinux) allowEnvironment.push("GIT_CONFIG_SYSTEM", "GIT_TEMPLATE_DIR", "PREFIX");
 
@@ -254,8 +261,25 @@ export async function workingCopyGit(dir: string, options?: Partial<SimpleGitOpt
     return createGit(dir, await selectedWorkingCopyBinary(), options);
 }
 
-export async function catalogGit(dir: string): Promise<SimpleGit> {
+export interface CatalogGitOptions {
+    noLazyFetch?: boolean;
+    abort?: AbortSignal;
+    input?: (args: readonly string[]) => string | Buffer | undefined;
+}
+
+export async function catalogGit(dir: string, options: CatalogGitOptions = {}): Promise<SimpleGit> {
     const bundled = await getBundledDetection();
     if (!usable(bundled)) throw new Error(`Bundled Git is unavailable: ${bundled.reason ?? "bundled-missing"}`);
-    return createGit(dir, { path: bundled.path, version: bundled.version, source: "bundled" }, {}, true);
+    const git = createGit(dir, {
+        path: bundled.path,
+        version: bundled.version,
+        source: "bundled",
+    }, {
+        trimmed: false,
+        ...(options.abort ? { abort: options.abort } : {}),
+        ...(options.input ? { input: options.input } : {}),
+    }, true, options.noLazyFetch === true);
+    git.env("GIT_TERMINAL_PROMPT", "0");
+    if (options.noLazyFetch) git.env("GIT_NO_LAZY_FETCH", "1");
+    return git;
 }

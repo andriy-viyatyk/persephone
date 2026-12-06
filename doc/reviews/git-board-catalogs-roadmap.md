@@ -1,6 +1,6 @@
 # Git board catalogs roadmap
 
-**Date:** 2026-12-06 · **Status:** investigated, proposed direction; epic 1 is [EPIC-225](../epics/EPIC-225.md), epics 2-6 not yet written. Comes from
+**Date:** 2026-12-06 · **Status:** investigated, proposed direction; epic 1 is [EPIC-225](../epics/EPIC-225.md), epic 2 is [EPIC-226](../epics/EPIC-226.md) (completed), epics 3-6 not yet written. Comes from
 [US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md), which holds the original idea and design notes.
 
 ## Goal
@@ -222,6 +222,15 @@ GitHub. The result replaces today's 24-hour `electronStore` cache of `boards-man
 install (same name, different commit) is shown as a change and runs the permissions check; a deleted tag leaves the
 installed board as it is.
 
+**Built in [EPIC-226](../epics/EPIC-226.md)** (`src/shared/board/catalog-*.ts`, `src/main/board-catalog/`). What
+changed against the plan above: step 2 needs its own request when `catalog.json` changed (its blob must be read before
+the manifest paths are known), so a refresh is a fetch plus up to two batched blob fetches, both with
+`fetch.negotiationAlgorithm=noop`; every release's manifest is fetched and checked once, not only the newest; the
+result does not replace the `boards-manifest.json` cache until epic 3 can install from it, and there is no background
+schedule yet (refresh on demand); moved and deleted tags are reported against the previous refresh. Measured on a
+`persephone-boards` mirror: 8.5 s for the first refresh, 3.3 s when nothing changed, independent of the number of
+releases. Decisions and reasons are in the epic.
+
 ### 5. Install, update, switch
 
 - **Install:** create the empty board root, then `read-tree -u --reset <commit>:<path>` with the board's index (one
@@ -349,7 +358,7 @@ Removing the ZIPs comes last, in its own Persephone release, once most users run
 | # | Epic | Contents | Depends on |
 |---|---|---|---|
 | 1 | **Built-in git** ([EPIC-225](../epics/EPIC-225.md)) | Package dugite-native for Windows and Linux; `git-binary.ts` locator; system-or-bundled rule plus setting; `simple-git` binary option; `git.enabled` on by default; settings page shows the git in use; installer size check; Linux credential store setup | — |
-| 2 | **Git catalog engine** | Source registry; `catalog.git` clone and refresh (sections 3–4); `catalog.json` reader and tag parsing (semver order, pre-releases); manifest batch fetch; `catalog.json` added to `persephone-boards` with the zip catalog kept | 1 |
+| 2 | **Git catalog engine** ([EPIC-226](../epics/EPIC-226.md)) | Source registry; `catalog.git` clone and refresh (sections 3–4); `catalog.json` reader and tag parsing (semver order, pre-releases); manifest batch fetch; `catalog.json` added to `persephone-boards` with the zip catalog kept | 1 |
 | 3 | **Install, update and switch from git** | Mapped-folder install; registry fields; in-place update with rollback; adopting zip installs (5a); Board Info Version, Branch and Commit lists; pinned state; permissions re-check on switch | 2 |
 | 4 | **Several catalogs** | Add, remove and order sources in Settings; Azure DevOps sign-in flow and errors; source shown in the trust dialog and Board Info; editor priority between sources; same-id rule | 2 (UI after 3) |
 | 5 | **Publish and release** | Publish flow with review and exclude list; the folder becomes a git board in place; Push and Release; rebuild-and-retry; pull requests for protected branches | 3, 6 |

@@ -10,8 +10,79 @@ export function parseVersion(version: string): number[] {
     return cleaned.split(".").map((part) => parseInt(part, 10) || 0);
 }
 
+export interface StrictSemVer {
+    readonly major: string;
+    readonly minor: string;
+    readonly patch: string;
+    readonly prerelease: readonly string[];
+    readonly build: readonly string[];
+}
+
+const STRICT_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+
+/** Parse the complete SemVer 2.0 form, returning undefined for anything else. */
+export function parseStrictSemVer(version: string): StrictSemVer | undefined {
+    const match = STRICT_SEMVER.exec(version);
+    if (!match) return undefined;
+
+    const prerelease = match[4]?.split(".") ?? [];
+    if (prerelease.some((identifier) => /^\d+$/.test(identifier) && identifier.length > 1 && identifier[0] === "0")) {
+        return undefined;
+    }
+
+    return {
+        major: match[1],
+        minor: match[2],
+        patch: match[3],
+        prerelease,
+        build: match[5]?.split(".") ?? [],
+    };
+}
+
+function compareNumericIdentifiers(left: string, right: string): number {
+    if (left.length !== right.length) return left.length < right.length ? -1 : 1;
+    return left === right ? 0 : left < right ? -1 : 1;
+}
+
+function compareSemVer(left: StrictSemVer, right: StrictSemVer): number {
+    for (const component of ["major", "minor", "patch"] as const) {
+        const comparison = compareNumericIdentifiers(left[component], right[component]);
+        if (comparison !== 0) return comparison;
+    }
+
+    if (left.prerelease.length === 0 || right.prerelease.length === 0) {
+        if (left.prerelease.length === right.prerelease.length) return 0;
+        return left.prerelease.length === 0 ? 1 : -1;
+    }
+
+    const count = Math.min(left.prerelease.length, right.prerelease.length);
+    for (let index = 0; index < count; index++) {
+        const leftIdentifier = left.prerelease[index];
+        const rightIdentifier = right.prerelease[index];
+        const leftNumeric = /^\d+$/.test(leftIdentifier);
+        const rightNumeric = /^\d+$/.test(rightIdentifier);
+        let comparison: number;
+        if (leftNumeric && rightNumeric) {
+            comparison = compareNumericIdentifiers(leftIdentifier, rightIdentifier);
+        } else if (leftNumeric !== rightNumeric) {
+            comparison = leftNumeric ? -1 : 1;
+        } else {
+            comparison = leftIdentifier === rightIdentifier ? 0 : leftIdentifier < rightIdentifier ? -1 : 1;
+        }
+        if (comparison !== 0) return comparison;
+    }
+
+    return left.prerelease.length === right.prerelease.length
+        ? 0
+        : left.prerelease.length < right.prerelease.length ? -1 : 1;
+}
+
 /** Returns 1 if `latest` > `current`, -1 if `latest` < `current`, 0 if equal. */
 export function compareVersions(current: string, latest: string): number {
+    const currentSemVer = parseStrictSemVer(current);
+    const latestSemVer = parseStrictSemVer(latest);
+    if (currentSemVer && latestSemVer) return compareSemVer(latestSemVer, currentSemVer);
+
     const currentParts = parseVersion(current);
     const latestParts = parseVersion(latest);
 

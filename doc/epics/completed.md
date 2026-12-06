@@ -1,3 +1,23 @@
+## EPIC-226 — Git catalog engine
+
+Completed 2026-12-06. The engine behind git board catalogs: shared catalog rules (`catalog.json`, strict
+`<id>-v<semver>` tags, semver order with pre-releases, source URL rules) and a main-process service that keeps one
+blob-less `catalog.git` per source and refreshes it in a fixed number of git processes. `persephone-boards` writes
+`catalog.json` (US-2292, in that repo). Epic 2 of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md).
+[Epic doc](EPIC-226.md).
+
+- [x] US-2292: `catalog.json` in `persephone-boards` (script + generated file), in the `persephone-boards` repo
+- [x] [US-2293: Catalog format rules and source registry](../tasks/US-2293-catalog-format-rules/README.md)
+- [x] [US-2294: Catalog service: catalog.git clone and refresh](../tasks/US-2294-catalog-git-refresh/README.md)
+- **Decisions:** nothing user-facing yet (the zip catalog stays the install source until epic 3); refresh on demand
+  only; every release manifest validated, manifests persisted only for the newest stable and pre-release; moved and
+  deleted tags reported against the previous refresh; https and ssh source URLs only; lazy fetch off per command.
+- **Verified** in dev Persephone against the private test repo `persephone-catalog-test` (releases, prefix trap,
+  pre-release, annotated notes, version mismatch refused, moved and deleted tags, failure keeps the last result,
+  corrupt clone recloned once); a `persephone-boards` mirror refreshes in 8.5 s first, 3.3 s after.
+- **Not verified:** restart persistence, Linux, Azure DevOps.
+- Planned by Codex Terra, implemented and completion skills by Codex Luna, reviewed and verified by Claude.
+
 ## EPIC-225 — Built-in git
 
 Completed 2026-12-06. Persephone ships dugite-native git 2.56.1 for Windows x64 and Linux x64 under `resources/git/`,

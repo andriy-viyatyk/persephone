@@ -7,6 +7,7 @@ import { getNetworkLogMetadata, getNetworkLogSnapshot, clearNetworkLog } from ".
 import { downloadService } from "../../download-service";
 import { openWindows } from "../../open-windows";
 import { publishedBoardsService } from "../../published-boards-service";
+import { boardCatalogService } from "../../board-catalog/catalog-service";
 import { torService } from "../../tor-service";
 import { capabilityRouter } from "../../capability-router";
 
@@ -128,6 +129,7 @@ function createScope(consoleLogs: MainConsoleLogEntry[]): Record<string, unknown
         downloadService,
         boardDownloadService,
         publishedBoardsService,
+        boardCatalogService,
         boardProtocol,
         networkLogger,
         capabilityRouter,

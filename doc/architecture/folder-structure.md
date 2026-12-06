@@ -1238,6 +1238,12 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── browser-network-service.ts # Profile/Incognito proxy state, profile-src:// policy setup, guest WebRTC policy, egress check, session-src hand-off
 ├── tor-src-protocol.ts     # tor-src:// scheme policy setup — fetches through a Tor partition session; guarded by partition shape and live-partition check
 ├── git-binary.ts           # Locate system/bundled Git and create working-copy or catalog simple-git instances
+├── board-catalog/          # Main-process on-demand Git catalog engine; source registry, partial clone, refresh and result persistence
+│   ├── catalog-service.ts  # Source lifecycle, refresh coalescing and last-result/release lookup
+│   ├── catalog-repository.ts # Catalog Git clone/fetch, tag listing and batched release-manifest reads
+│   ├── refresh-flow.ts     # Validate releases, select stable/prerelease versions and persist refresh state
+│   ├── source-registry.ts  # Validated catalog sources and deterministic source keys
+│   └── result-store.ts     # Per-source validated refresh.json persistence
 ├── git-service.ts          # Git access via git-binary.ts — status, stage/unstage/commit, branch/switch, fetch/push/pull, ahead-behind, log/show — main-process only
 ├── download-path-queue.ts  # One Save dialog at a time per page, bounded queue
 ├── download-service.ts     # Browser downloads stage in temp (paused at 32 MB) while an async Save As dialog is open; test instances save under test-mode/test-downloads; completed files receive Mark-of-the-Web from the final redirect URL

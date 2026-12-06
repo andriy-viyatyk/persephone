@@ -128,7 +128,9 @@ per-run artifact. `persephone-test --init <folder>` copies the offline starter s
 **JSON files in the data folder** (`<userData>/data/`) are read and written through `JsonFileStore`
 (`src/main/json-file-store.ts`): atomic temp-file + rename, serialized writes, a per-store `validate`, and one
 corrupt-file policy (warn once, start from the default, overwrite on the next save). No service writes its own file.
-Trust, permission decisions, UI preferences, open windows and recent downloads use it.
+Trust, permission decisions, UI preferences, open windows and recent downloads use it. The Git board catalog source
+registry and each source's last successful refresh are also validated JSON files under `data/board-sources/`; the
+catalog service keeps its partial `catalog.git` clone beside the refresh result.
 
 **electron-store** (`src/main/e-store.ts`, one shared `config.json` in `userData`) holds only machine-local,
 loss-tolerant scalars and caches that nothing validates, migrates or reasons about for security:
@@ -821,6 +823,8 @@ Bundled boards are app-owned rather than user-trusted: they are discovered from 
 resources, never copied or written to the persisted trusted-board records, and do not show a trust dialog. The
 Built-in tab presents their creatable item and its Disable action; disabling a board removes its
 file masks and capability/provider/scheme registrations through the same reactive rebuild.
+
+**Git board catalog engine:** `src/shared/board/` owns validation for `catalog.json`, exact `<board-id>-v<semver>` release tags, source URLs and branches, SemVer ordering, and serializable refresh results. The main-process `boardCatalogService` in `src/main/board-catalog/` keeps one blob-less `catalog.git` clone per source under `data/board-sources/`, fetches the configured branch and tags on demand, and batches missing release manifests by object id. It records valid releases, per-release errors, and moved or deleted tags in a validated JSON refresh file; a failed refresh preserves the last successful result. This engine is available to main-process code and the main-script diagnostic scope; it does not expose a renderer API or perform board installation.
 
 **Published catalog:** boards published to a GitHub repo (`andriy-viyatyk/persephone-boards`) can be discovered and installed in-app. The main-process `published-boards-service.ts` fetches the raw `boards-manifest.json` (24h-gated, cached for offline use, and `isSafeBoardId`-guarded so a traversal/separator `id` never becomes an install path); a `board-download-service.ts` streams the per-board release ZIP with an incremental sha256 verify. On the renderer, `published-boards.ts` holds the catalog reactively, and `board-install.ts` / `board-install-registry.ts` / `board-updates.ts` handle the sha256-verified download → extract → registry-record install (which trusts *nothing* — the code lands on disk inert for review), in-place folder-swap updates and rollbacks that never destroy a working board, and silent update detection. Installation and properties both flow through the **Board Info editor** (`editors/board-info/`); registration is always the separate `showTrustBoardDialog` consent step, so an installed catalog board is indistinguishable from a locally-authored trusted board once registered. A catalog entry may declare a **screenshot** — a bare file name, guarded like the `id` because it is interpolated into a raw URL, and resolved to a URL as the catalog leaves the service rather than stored with it. It is shown on the catalog surfaces, loaded directly from the repo, and excluded from the release ZIP; see [editors.md](editors.md) for the full contract.
 

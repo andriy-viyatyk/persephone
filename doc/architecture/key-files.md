@@ -28,6 +28,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Shared filename-extension to MIME-type lookup for board files, pipes, and media | `/src/shared/mime-types.ts` |
 | Browser URL glob matcher (case-insensitive whole-URL compiler anchored at both ends) | `/src/shared/browser-url-masks.ts` |
 | Shared board manifest schema, normalization and queries (service declarations, settings, editor/content associations, permissions, root and stable identity helpers) | `/src/shared/board/board-manifest-schema.ts`, `/src/shared/board/board-manifest-queries.ts`, `/src/shared/board/board-service-declarations.ts`, `/src/shared/board/board-settings-declarations.ts`, `/src/shared/board/board-permissions.ts`, `/src/shared/board/board-masks.ts`, `/src/shared/board/normalize-string-list.ts`, `/src/shared/board/board-stable-identity.ts` |
+| Shared Git catalog format rules (bounded `catalog.json` validation, exact release-tag parsing and selection, source URL/ref normalization, result contracts) | `/src/shared/board/catalog-format.ts`, `/src/shared/board/catalog-release.ts`, `/src/shared/board/catalog-source.ts`, `/src/shared/board/catalog-result.ts` |
 | Board root value object (absolute-path validation, platform-aware canonical comparison key and stable digest inputs) | `/src/shared/board/board-root.ts` |
 | Board permission grant value object (legacy and explicit grants, policy projection, comparison, widening and reduction) | `/src/shared/board/board-grant.ts` |
 | Board browser-session manifest declarations, host validation, and board API contract | `/src/shared/board/board-browser-sessions.ts`, `/src/shared/board/board-browser-session-api.ts` |
@@ -606,11 +607,12 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Isolated HTML preview origin (per-preview content and storage lifecycle; live root HTML plus folder-confined sibling resources under a preview CSP) | `/src/main/html-preview-protocol.ts` |
 | MCP server definition — instructions, guides, tools | `/src/main/mcp/`             |
 | Main-process AiVision roots and service descriptors, including read-only path-watch diagnostics, per-process runtime metrics, and the settings-gated main script node | `/src/main/mcp/ai-vision/` |
+| Main-script diagnostic access to the on-demand Git board catalog service | `/src/main/mcp/ai-vision/main-script.ts`, `/src/main/mcp/ai-vision/main-services.ts` |
 | Electron process metrics snapshot (memory, CPU, uptime, and owning window/webview/frame URLs) | `/src/main/mcp/ai-vision/main-process-metrics.ts` |
 | MCP tool definitions (the `call` tool — the whole manifest — as data) | `/src/main/mcp/tools/` |
 | MCP server factory (manifest assembly and guide-resource registration) | `/src/main/mcp/server-factory.ts` |
 | MCP `call` routing and result formatting (renderer forwarding, per-session hint dedupe/reset, timeout/attention handling, script-specific pending results, path prefixing, and native image content blocks) | `/src/main/mcp/tools/call-tools.ts` |
-| Main-process JSON persistence (validated load, serialized atomic async writes, synchronous save path) | `/src/main/json-file-store.ts` |
+| Main-process JSON persistence (validated load, serialized atomic async writes, synchronous save path, nested file-path-safe temporary names) | `/src/main/json-file-store.ts` |
 | Main-process electron-store wrapper (lazily creates the per-profile `config.json` store after the active `userData` path is applied) | `/src/main/e-store.ts` |
 | Per-window native dialog tracking, attention snapshots, and cancellation through the native dialog helper | `/src/main/native-dialog-tracker.ts` |
 | Video/audio player editor view | `/src/renderer/editors/video/VideoView.ts` |
@@ -705,7 +707,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | VMP signing (build hook) | `/scripts/vmp-sign.mjs`                           |
 | Packaged Electron fuses (disable RunAsNode, Node environment/inspector overrides; enable cookie encryption and asar integrity) | `/electron-builder.yml` |
 | Git working-copy service (main; status, refs, history, mutations, and never-throw IPC boundary; delegates binary choice and client construction) | `/src/main/git-service.ts` |
-| Git binary selection and simple-git factories (system/bundled detection, version floor, bundled environment, working-copy and catalog roles) | `/src/main/git-binary.ts` |
+| Git binary selection and simple-git factories (system/bundled detection, version floor, bundled environment, working-copy and catalog roles; catalog fetch can disable lazy object fetch) | `/src/main/git-binary.ts` |
+| Main-process Git board catalog engine (source registry, blob-less clone and batched release-manifest refresh, persisted results, source removal) | `/src/main/board-catalog/catalog-service.ts`, `/src/main/board-catalog/source-registry.ts`, `/src/main/board-catalog/catalog-repository.ts`, `/src/main/board-catalog/refresh-flow.ts`, `/src/main/board-catalog/result-store.ts` |
 | Fetch, SHA-256 verify, and extract the pinned dugite-native Git bundle into the local cache | `/scripts/fetch-git.mjs` |
 | Git Integration settings section (binary preference and active Git status) | `/src/renderer/editors/settings/sections/GitIntegrationSection.ts` |
 | Git IPC types            | `/src/ipc/git-ipc.ts`                             |
@@ -852,7 +855,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Published-boards catalog service (main; mirrors `version-service` — `net.fetch` the raw `boards-manifest.json`, 24h `electronStore` gate + `force`, cached last-good catalog for offline, `ePublishedBoardsUpdated` broadcast; `getBoardVersions(id)` on-demand `versions-manifest.json` fetch; `isSafeBoardId` charset guard drops traversal/separator ids before they reach the install engine, and the same rule as `isSafeAssetName` gates a catalog-declared `screenshot` to a bare file name, since it is interpolated into a raw URL; `screenshotUrl` is derived by `withScreenshotUrls` as a catalog LEAVES the service — never stored — so the cache stays branch-agnostic, a `PERSEPHONE_BOARDS_BRANCH` switch applies without a refetch, and a changed base URL isn't read as changed content by `catalogsEqual`; `PERSEPHONE_BOARDS_BRANCH` dev source override) | `/src/main/published-boards-service.ts` |
 | Test-only published-catalog base selection (ordinary app uses the published source; test instances accept only a validated loopback override) | `/src/main/test-mode/published-boards-catalog.ts` |
 | Board download service (main; streamed `net.fetch` → temp file + incremental sha256, throttled `eBoardInstallProgress`, digest check) | `/src/main/board-download-service.ts` |
-| Version utils (shared; `parseVersion`/`compareVersions` — extracted so the renderer catalog model can compare without pulling main-only imports. `compareVersions(current, latest)` returns 1 when the **second** arg is newer) | `/src/shared/version-utils.ts` |
+| Version utils (shared; strict SemVer parsing and precedence plus the compatible loose `parseVersion`/`compareVersions` fallback. `compareVersions(current, latest)` returns 1 when the **second** arg is newer) | `/src/shared/version-utils.ts` |
 | Latest release metadata and per-platform download-asset selection | `/src/main/version-service.ts`, `/src/shared/update-asset-policy.ts` |
 | Published-boards renderer model (reactive catalog and `listEntries()` projection joining localized display, usage group, install/update state, compatibility, and card identity; file/folder matching, versions, refresh) | `/src/renderer/api/boards/published-boards.ts` |
 | Published catalog board display names and descriptions (locale/base-locale lookup from catalog `localized` metadata, preserving English source fields) | `/src/renderer/api/boards/published-board-display-text.ts` |
