@@ -12,11 +12,13 @@ working-tree changes, and Git actions in panels around the main view.
 
 ## How to Open
 
-Enable **Git Integration** in [Settings](../screens/settings.md), then click a recognized repository's
+Git Integration is on by default. Click a recognized repository's
 `.git` row in File Explorer. The row opens Git Tree directly; its separate **Open Git Tree** button
 is no longer needed. Use the Editor switch in the page toolbar to choose **Folder View** when you
-need to browse the `.git` folder's own contents, then switch back to Git Tree. Git integration is
-off by default.
+need to browse the `.git` folder's own contents, then switch back to Git Tree. Persephone includes
+Git. By default, working-copy operations use a suitable system Git when available and otherwise
+fall back to the bundled Git. Choose **Git for working copies** in [Settings](../screens/settings.md)
+to use Automatic, System git, or Bundled git; the section shows the executable in use and its version.
 
 ## Layout
 
@@ -98,6 +100,7 @@ guides and [Settings](../screens/settings.md).
 
 ## Errors and limits
 
-No Git features appear while Git Integration is disabled or Git is unavailable on PATH. A repository
-must be open for history and working-tree operations; a failed pull or push leaves the repository
-state for inspection and reports the Git error.
+No Git features appear while Git Integration is disabled or the selected Git executable is
+unavailable. Check the Git Integration status in Settings to see which executable Persephone found
+and why a fallback or probe failed. A repository must be open for history and working-tree
+operations; a failed pull or push leaves the repository state for inspection and reports the Git error.

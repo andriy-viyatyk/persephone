@@ -1,3 +1,19 @@
+## EPIC-225 — Built-in git
+
+Completed 2026-12-06. Persephone ships dugite-native git 2.56.1 for Windows x64 and Linux x64 under `resources/git/`,
+git integration is on by default, and Settings shows the git in use. Epic 1 of the
+[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-225.md).
+
+- [x] [US-2289: Download, verify and package dugite-native git](../tasks/US-2289-bundle-dugite-git/README.md)
+- [x] [US-2290: `git-binary.ts` locator and the two-role rule](../tasks/US-2290-git-binary-locator/README.md)
+- [x] [US-2291: Git on by default; the settings page shows the git in use](../tasks/US-2291-git-on-by-default/README.md)
+- **Decisions:** system git floor 2.23.0 and catalog work always bundled; git bundled in the installer (about +30 MB
+  Windows, +45 MB .deb); Linux bundled config `credential.helper = manager`, `credentialStore = secretservice`,
+  `http.sslCAInfo` = the system CA bundle; a one-time migration turns git on for existing profiles.
+- **Not verified:** Linux (packaging, GCM, credential store, CA bundle) waits for the Linux test task on the Ubuntu VM;
+  no full `npm run dist` was run (installer size is an xz estimate).
+- Planned by Codex Terra, implemented and completion skills by Codex Luna, reviewed by Claude.
+
 ## EPIC-224 — Laconic ai-vision descriptors
 
 Completed 2026-12-06. The text an agent reads through `call` (member lines, `$help` bodies, root overview, tool

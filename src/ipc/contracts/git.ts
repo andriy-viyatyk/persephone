@@ -2,6 +2,7 @@ import type { TimeoutExemptions } from "../timeout-exemptions";
 import type {
     GitAheadBehind,
     GitCommit,
+    GitBinaryPreference,
     GitFetchOptions,
     GitFileChange,
     GitIdentity,
@@ -20,6 +21,7 @@ import type {
 
 export interface GitApi {
     gitProbe: () => Promise<GitProbeResult>;
+    gitSetBinaryPreference: (preference: GitBinaryPreference) => Promise<void>;
     gitDetectRepo: (dir: string) => Promise<GitRepoInfo | null>;
     gitLog: (dir: string, opts: GitLogOptions) => Promise<GitCommit[]>;
     gitShow: (dir: string, rev: string, path: string) => Promise<string>;

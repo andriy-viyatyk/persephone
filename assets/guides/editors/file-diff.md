@@ -12,9 +12,11 @@ content-page target.
 
 ## How to Open
 
-Enable Git Integration, open a tracked text file, and choose **Git Diff** in the page switch toolbar.
-The default compares the latest commit with the current Unstaged working tree. Git Tree can also
-open a selected change in this editor.
+With Git Integration enabled (it is on by default), open a tracked text file and choose **Git Diff**
+in the page switch toolbar. Persephone includes Git; working-copy operations use a suitable system
+Git when available or the bundled Git. Choose the executable with **Git for working copies** in
+[Settings](../screens/settings.md). The default comparison is the latest commit against the current
+Unstaged working tree. Git Tree can also open a selected change in this editor.
 
 ## Layout
 
@@ -72,6 +74,6 @@ After narrowing `page.editor.id` to `file-diff`, the facade exposes `from`, `to`
 
 ## Errors and limits
 
-Without a Git repository or an available Git executable, the editor shows an explanatory error and a
-switch back to Text Editor; its switch option is hidden for unsupported files. Git Integration is off
-by default. Only the Unstaged To revision is editable.
+Without a Git repository or an available selected Git executable, the editor shows an explanatory
+error and a switch back to Text Editor; its switch option is hidden for unsupported files. Settings
+shows which Git executable is in use and its version. Only the Unstaged To revision is editable.

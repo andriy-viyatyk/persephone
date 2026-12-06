@@ -2,13 +2,9 @@ import { app } from "../../../api/app";
 import { settings } from "../../../api/settings";
 import { settingDefault, settingOptions } from "../../../api/settings-schema";
 import { ui } from "../../../api/ui";
-import { createComponentModelDriver, TComponentModel, type ComponentModelDriver } from "../../../core/state/model";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
-import { DotView } from "../../../uikit/Dot/DotView";
-import { SubtreeSwap } from "../../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
-import { createDepsGate, type DepsGate } from "../../../uikit/shared/deps-gate";
-import { createSectionRoot, helpLabel, panel, text } from "./settings-native";
+import { createSectionRoot, helpLabel, panel } from "./settings-native";
 import { t } from "../../../../shared/i18n/t";
 import { createLibraryPathField, PathField } from "../fields/PathField";
 import { appSettingsStore } from "../fields/settings-store";
@@ -66,125 +62,6 @@ export class EditorBehaviorSectionView extends VanillaView<Record<string, never>
         row.append(checkbox.root);
         checkbox.mount();
         this.root.append(row);
-    }
-}
-
-interface GitIntegrationState { probe: { installed: boolean; version?: string } | null; }
-
-class GitIntegrationModel extends TComponentModel<GitIntegrationState, { gitEnabled: boolean }> {
-    private initialized = false;
-    private readonly gitEnabledGate: DepsGate = createDepsGate();
-    private cancelProbe: (() => void) | undefined;
-
-    setProbe = (probe: GitIntegrationState["probe"]): void => this.state.update((state) => { state.probe = probe; });
-
-    init(): void {
-        this.updateProbe(this.props.gitEnabled);
-        this.gitEnabledGate.prime([this.props.gitEnabled]);
-        this.initialized = true;
-    }
-
-    setProps = (props: { gitEnabled: boolean }): void => {
-        if (!this.initialized) return;
-        if (this.gitEnabledGate.changed([props.gitEnabled])) this.updateProbe(props.gitEnabled);
-    };
-
-    private updateProbe(gitEnabled: boolean): void {
-        this.cancelProbe?.();
-        this.cancelProbe = undefined;
-        if (!gitEnabled) {
-            this.setProbe(null);
-            return;
-        }
-
-        let alive = true;
-        this.cancelProbe = () => { alive = false; };
-        void import("../../../api/git")
-            .then(({ git }) => git.probe())
-            .then((result) => { if (alive) this.setProbe(result); })
-            .catch(() => { if (alive) this.setProbe({ installed: false }); });
-    }
-
-    dispose(): void {
-        this.cancelProbe?.();
-        this.cancelProbe = undefined;
-    }
-}
-
-class GitStatusView extends VanillaView<{ probe: NonNullable<GitIntegrationState["probe"]> }> {
-    private dot: DotView | undefined;
-
-    public constructor(props: { probe: NonNullable<GitIntegrationState["probe"]> }) {
-        const root = panel({ direction: "row", align: "center", gap: "md", paddingBottom: "lg" });
-        super(props, root);
-    }
-
-    protected onMount(): void {
-        this.dot = this.child(new DotView({ size: "sm", color: this.props.probe.installed ? "success" : "neutral" }));
-        this.root.append(this.dot.root, text(this.props.probe.installed ? t("settings.gitDetected", { version: this.props.probe.version ?? "" }).trim() : t("settings.gitNotFound"), { size: "sm", color: "light" }));
-        this.dot.mount();
-    }
-}
-
-export class GitIntegrationSectionView extends VanillaView<Record<string, never>> {
-    private driver: ComponentModelDriver<GitIntegrationState, { gitEnabled: boolean }, GitIntegrationModel> | undefined;
-    private model: GitIntegrationModel | undefined;
-    private statusSwap: SubtreeSwap<string> | undefined;
-
-    public constructor(props: Record<string, never>) {
-        super(props, createSectionRoot("settings-section"));
-    }
-
-    protected onMount(): void {
-        const driver = createComponentModelDriver(
-            { gitEnabled: settings.get("git.enabled") },
-            GitIntegrationModel,
-            { probe: null },
-        );
-        this.driver = driver;
-        const model = driver.model;
-        this.model = model;
-        this.own(() => driver.dispose());
-
-        const row = panel({ direction: "row", align: "center", gap: "md", paddingBottom: "lg" });
-        const checkbox = this.child(new CheckboxField({
-            store: appSettingsStore as SettingsStore<boolean>,
-            id: "git.enabled",
-            label: t("settings.enableGitIntegration"),
-        }));
-        row.append(checkbox.root);
-        checkbox.mount();
-        this.root.append(row);
-        const host = document.createElement("div");
-        host.style.display = "contents";
-        this.root.append(host);
-        this.statusSwap = new SubtreeSwap(host);
-        this.own(() => this.statusSwap?.dispose());
-        driver.mount();
-        this.bind(model.state, (state) => state, (state) => this.sync(state));
-        this.own(settings.watch("git.enabled", () => {
-            driver.update({ gitEnabled: settings.get("git.enabled") });
-            this.sync(model.state.get());
-        }));
-    }
-
-    protected onDispose(): void {
-        this.driver = undefined;
-        this.model = undefined;
-        this.statusSwap = undefined;
-    }
-
-    private sync(state: GitIntegrationState): void {
-        const model = this.model;
-        if (!model) return;
-        const probe = model.props.gitEnabled ? state.probe : null;
-        if (probe) {
-            this.statusSwap?.set(`${probe.installed}-${probe.version ?? ""}`, () => {
-                const view = new GitStatusView({ probe });
-                view.mount();
-                return view;
-            });
-        } else this.statusSwap?.clear();
     }
 }
 

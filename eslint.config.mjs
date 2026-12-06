@@ -728,6 +728,7 @@ export default tseslint.config(
     {
         ignores: [
             "scratches/**",
+            ".cache/dugite-git/**",
             ".persephone/**",
             "assets/editor-types/**",
             "out/**",

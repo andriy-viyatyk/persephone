@@ -2,12 +2,14 @@ import type { GitIdentity, GitSwitchTarget } from "../git-ipc";
 import type { GitApi } from "../contracts/git";
 import { bindDomain } from "./endpoint-registry";
 import * as gitService from "../../main/git-service";
+import { setGitBinaryPreference } from "../../main/git-binary";
 
 
 
 export function initGitHandlers(): void {
     bindDomain<GitApi>({
         gitProbe: async () => gitService.probeGit(),
+        gitSetBinaryPreference: async (_event, preference) => setGitBinaryPreference(preference),
         gitDetectRepo: async (_event, dir: string) => gitService.detectRepo(dir),
         gitLog: async (_event, dir: string, options) => gitService.log(dir, options),
         gitShow: async (_event, dir: string, rev: string, path: string) =>

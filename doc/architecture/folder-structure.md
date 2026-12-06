@@ -53,6 +53,7 @@ persephone/
 │   ├── build-prod.mjs      # Vite production build — Node-targeted main plus preload, preload-webview, renderer, board-shim, search-worker, and ESM utility-process hosts
 │   ├── build-board-lib.mjs # Manual Excalidraw vendor-graph snapshot generator (run only when its pinned version changes)
 │   ├── build-rest-client-lib.mjs # Build the REST Client board's committed CodeMirror browser module
+│   ├── fetch-git.mjs      # Download, checksum-verify, and extract pinned dugite-native Git to .cache/dugite-git/
 │   ├── i18n-check.mjs      # Bundle and run the language-pack validation command
 │   ├── i18n-check-entry.ts # Check pack completeness/source hashes and generated en-XA
 │   ├── typecheck-strict.mjs # Per-folder strictNullChecks gate run by `npm run typecheck`
@@ -759,7 +760,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   │   ├── FileSearchSection.ts
 │   │   │   ├── ClipboardSection.ts    # Opt-in clipboard history and item-cap settings
 │   │   │   ├── ThemeSection.ts
-│   │   │   ├── SettingsSections.ts
+│   │   │   ├── GitIntegrationSection.ts # Git binary preference and active binary status
+│   │   │   ├── SettingsSections.ts     # General settings sections and composition
 │   │   │   ├── BoardSettingsSection.ts # Manifest-declared board controls and reset actions
 │   │   │   └── settings-native.ts   # Shared native settings helpers
 │   │   └── index.ts
@@ -1235,7 +1237,8 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── session-proxy.ts        # Shared session proxy primitives (one proxy, no direct fallback; set direct; geo lookup) for Tor and profile networks
 ├── browser-network-service.ts # Profile/Incognito proxy state, profile-src:// policy setup, guest WebRTC policy, egress check, session-src hand-off
 ├── tor-src-protocol.ts     # tor-src:// scheme policy setup — fetches through a Tor partition session; guarded by partition shape and live-partition check
-├── git-service.ts          # Git access via simple-git — status, stage/unstage/commit, branch/switch, fetch/push/pull, ahead-behind, log/show, --version probe — main-process only
+├── git-binary.ts           # Locate system/bundled Git and create working-copy or catalog simple-git instances
+├── git-service.ts          # Git access via git-binary.ts — status, stage/unstage/commit, branch/switch, fetch/push/pull, ahead-behind, log/show — main-process only
 ├── download-path-queue.ts  # One Save dialog at a time per page, bounded queue
 ├── download-service.ts     # Browser downloads stage in temp (paused at 32 MB) while an async Save As dialog is open; test instances save under test-mode/test-downloads; completed files receive Mark-of-the-Web from the final redirect URL
 ├── download-capture.ts     # Armed test-page downloads saved under a temporary capture root for run-folder collection

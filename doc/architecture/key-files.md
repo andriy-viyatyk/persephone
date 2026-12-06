@@ -704,7 +704,10 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Mneme root/search editor (+ Explorer-like tree sidebar; Pattern B per-folder singleton) | `/src/renderer/editors/mneme-root/MnemeRootEditorModel.ts` |
 | VMP signing (build hook) | `/scripts/vmp-sign.mjs`                           |
 | Packaged Electron fuses (disable RunAsNode, Node environment/inspector overrides; enable cookie encryption and asar integrity) | `/electron-builder.yml` |
-| Git service (main; `gitAt()` creates simple-git 4 instances with the allow-list for explicit `GIT_*` variables) | `/src/main/git-service.ts` |
+| Git working-copy service (main; status, refs, history, mutations, and never-throw IPC boundary; delegates binary choice and client construction) | `/src/main/git-service.ts` |
+| Git binary selection and simple-git factories (system/bundled detection, version floor, bundled environment, working-copy and catalog roles) | `/src/main/git-binary.ts` |
+| Fetch, SHA-256 verify, and extract the pinned dugite-native Git bundle into the local cache | `/scripts/fetch-git.mjs` |
+| Git Integration settings section (binary preference and active Git status) | `/src/renderer/editors/settings/sections/GitIntegrationSection.ts` |
 | Git IPC types            | `/src/ipc/git-ipc.ts`                             |
 | Clipboard IPC types and renderer event payloads (`ClipboardHistoryItem.dropEffect` for file lists) | `/src/ipc/clipboard-ipc.ts` |
 | Browser URL-claim snapshot IPC (renderer-to-main generation-numbered claims and endpoint validation) | `/src/ipc/contracts/boards.ts`, `/src/ipc/renderer/api.ts`, `/src/ipc/main/board-handlers.ts` |

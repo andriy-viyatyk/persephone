@@ -11,7 +11,15 @@
 export interface GitProbeResult {
     installed: boolean;
     version?: string; // e.g. "2.43.0"
+    source?: "system" | "bundled";
+    path?: string;
+    reason?: GitProbeReason;
+    fallbackReason?: GitProbeReason;
+    systemVersion?: string;
 }
+
+export type GitProbeReason = "system-not-found" | "system-too-old" | "bundled-missing" | "probe-failed";
+export type GitBinaryPreference = "auto" | "system" | "bundled";
 
 /** Repo membership for a directory. */
 export interface GitRepoInfo {

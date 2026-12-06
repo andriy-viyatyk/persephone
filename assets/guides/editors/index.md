@@ -58,7 +58,9 @@ The default and switchable combinations include JSON with Grid, Markdown with Pr
 `.excalidraw` with the bundled Excalidraw board, `.svg` and `.html` with Preview, and
 `.mmd`/`.mermaid` with Mermaid.
 CSV, JSONL, and NDJSON can use Grid; Git Diff is offered for text files in a repository when Git
-integration is enabled. Archives, images, and audio/video normally have one specialized editor.
+integration is enabled. Git integration is on by default, and Persephone includes Git. Working-copy
+operations use a suitable system Git when available, then fall back to the bundled Git; choose the
+executable in Settings → Git Integration. Archives, images, and audio/video normally have one specialized editor.
 
 Content detection can add a switch without a special filename: Links requires `"type": "link-editor"` and `"links"`.
 The REST Client board recognizes `.rest.json` files and JSON content with `"type": "rest-client"` and `"requests"`. Log View is narrower: it accepts `.log.jsonl`, or JSONL
@@ -92,7 +94,9 @@ pages, including REST Client, are opened through their file or board entry rathe
 is opened through its specialized route rather than an arbitrary add-page call. Parse errors usually
 mean the content does not match the editor's format; the detailed page and the linked format guide
 are the next check. If a switch is missing, verify the filename suffix and the content marker listed
-above. Git and Mneme are both off by default; enable them in Settings when their pages are absent.
+above. Mneme is off by default; enable it in Settings when its pages are absent. Git integration is
+on by default; if Git features are missing, check that Git Integration is enabled and review the
+selected executable and status in Settings.
 
 The editor pages own the `editorId` mappings. The detailed agent and format references link back to
 their user-facing editor pages without claiming those IDs, so F1 and the guide browser have one

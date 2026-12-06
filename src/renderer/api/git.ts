@@ -13,7 +13,7 @@ import { fpDirname } from "../core/utils/file-path";
 import { errMessage } from "../../shared/utils";
 import { api } from "../../ipc/renderer/api";
 import { settings } from "./settings";
-import type { GitRepoInfo, GitProbeResult, GitCommit, GitLogOptions, GitStatusResult, GitFileChange, GitMutationResult, GitIdentity, GitRefs, GitSwitchTarget, GitFetchOptions, GitAheadBehind, GitPushOptions, GitPushResult, GitPullOptions, GitPullResult } from "../../ipc/git-ipc";
+import type { GitRepoInfo, GitProbeResult, GitBinaryPreference, GitCommit, GitLogOptions, GitStatusResult, GitFileChange, GitMutationResult, GitIdentity, GitRefs, GitSwitchTarget, GitFetchOptions, GitAheadBehind, GitPushOptions, GitPushResult, GitPullOptions, GitPullResult } from "../../ipc/git-ipc";
 
 const EMPTY_STATUS: GitStatusResult = { staged: [], unstaged: [] };
 const EMPTY_IDENTITY: GitIdentity = { name: "", email: "" };
@@ -26,8 +26,23 @@ const PULL_FAIL: GitPullResult = { ok: false, error: "git disabled" };
 // concurrent opens in the same directory collapse to a single git spawn.
 // Lives for the process lifetime (v1 — no invalidation; Concern E).
 const repoCache = new Map<string, Promise<GitRepoInfo | null>>();
+let binaryPreferenceQueue: Promise<void> = Promise.resolve();
+let latestBinaryPreferencePush: Promise<void> = Promise.resolve();
 
 export const git = {
+    /** Publish working-copy preference updates in order; failed pushes do not block later ones. */
+    setBinaryPreference(preference: GitBinaryPreference): Promise<void> {
+        const push = binaryPreferenceQueue
+            .then(() => api.gitSetBinaryPreference(preference))
+            .then(() => this.clearRepoCache());
+        latestBinaryPreferencePush = push;
+        binaryPreferenceQueue = push.catch(() => {});
+        return push;
+    },
+    /** Clear cached positive and negative repo detections after binary preference changes. */
+    clearRepoCache(): void {
+        repoCache.clear();
+    },
     /**
      * Detect repo membership for a file path. Returns `null` (no git spawn)
      * when the "git.enabled" setting is off, for untitled buffers, or for
@@ -48,8 +63,10 @@ export const git = {
         return p;
     },
 
-    /** Settings-page availability probe (`git --version`). Not cached. */
-    probe(): Promise<GitProbeResult> {
+    /** Settings-page availability probe (`git --version`). Waits for the latest preference push. */
+    async probe(): Promise<GitProbeResult> {
+        const preferencePush = latestBinaryPreferencePush;
+        await preferencePush;
         return api.gitProbe();
     },
 

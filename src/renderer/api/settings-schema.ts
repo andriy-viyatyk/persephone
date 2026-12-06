@@ -59,7 +59,8 @@ export const SETTINGS_SCHEMA = {
     "vlc-path": { default: "", comment: isLinux ? "Path to the VLC executable used for formats Chromium cannot decode (AVI, MKV, WMA).\nLeave empty to search PATH for vlc." : "Absolute path to vlc.exe, used for formats Chromium cannot decode (AVI, MKV, WMA).\nLeave empty to auto-detect C:\\Program Files\\VideoLAN\\VLC\\vlc.exe." },
     "terminal.command": { default: "", comment: isLinux ? "Terminal launched by \"Open Terminal here\".\nExecutable name or absolute path only; use a wrapper script when extra arguments are needed.\nLeave empty to auto-detect an installed terminal on first use." : "Terminal launched by \"Open Terminal here\".\nCommand name or absolute path — pwsh, powershell, cmd, or wt.\nLeave empty to auto-detect on first use (pwsh -> powershell -> cmd)." },
     "video-stream.port": { default: profileDefaultPort(7866, rendererProfileName()), comment: "Port for the local video streaming server, which serves media to the player and to VLC.\nNumber. Default: 7866; named application profiles (--profile): 7966 (+100).\nChange if the port is already in use.", range: { min: 1024, max: 65535 } as const },
-    "git.enabled": { default: false, comment: "Enable Git integration — the Git Tree and Git Diff editors.\nBoolean. Default: false, and with it off Persephone performs no git activity at all.\nRequires git installed and on PATH. This is usually why a user cannot find git features." },
+    "git.enabled": { default: true, comment: "Enable Git integration for the Git Tree and Git Diff editors.\nBoolean. Default: true. Persephone ships Git for working-copy operations. Disabling this stops all Git activity.\nThe selected working-copy executable is controlled by \"git.binary\"." },
+    "git.binary": { default: "auto" as "auto" | "system" | "bundled", options: ["auto", "system", "bundled"] as const, comment: "Git executable used for working-copy operations.\nOne of: \"auto\" (system Git >= 2.23.0, then bundled Git), \"system\" (system Git only), or \"bundled\" (bundled Git only). Default: auto.", normalize: normalizeGitBinaryPreference },
     "window.close-to-tray": { default: true, comment: "Keep Persephone running in the notification tray after its last window is closed.\nBoolean. Default: true — closing the last window only hides it when a tray is available.\nOn Linux without an available tray, closing the last window quits even when this is true.\nBackground services stay up only while the window is hidden. Set false to make closing the\nlast window quit the app outright. Quit from the tray always exits regardless of this setting." },
     "editor.word-wrap": { default: false, comment: "Default word wrapping for newly shown Text Editor pages.\nBoolean. Default: false. This is read when a Text Editor page is first shown\nwithout saved page state; existing pages keep their own persisted choice." },
     "board-vars.file": { default: "", comment: "Absolute path to the board environment-variables file (.env.json).\nHolds per-board variables and secrets, deliberately OUTSIDE board folders so a board\nfolder can be shared without its secrets. May be password-encrypted via the file's\nencryption menu, in which case its values cannot be read until the user unlocks it." },
@@ -75,7 +76,9 @@ export const SETTINGS_SCHEMA = {
 } as const;
 
 export type AppSettingsKey = keyof typeof SETTINGS_SCHEMA;
-type WidenDefault<K extends AppSettingsKey, Value> = K extends "link-open-behavior"
+type WidenDefault<K extends AppSettingsKey, Value> = K extends "git.binary"
+    ? "auto" | "system" | "bundled"
+    : K extends "link-open-behavior"
     ? "default-browser" | "internal-browser"
     : Value extends string ? string : Value extends number ? number : Value extends boolean ? boolean : Value;
 type SettingsDefaults = { [K in AppSettingsKey]: WidenDefault<K, (typeof SETTINGS_SCHEMA)[K]["default"]> };
@@ -98,6 +101,9 @@ export const settingRange = <K extends SettingsWithRange>(key: K): RangeFor<K> =
 
 export function normalizeClipboardMaxItems(value: unknown): number {
     return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 1000 ? value : 100;
+}
+export function normalizeGitBinaryPreference(value: unknown): "auto" | "system" | "bundled" {
+    return value === "system" || value === "bundled" ? value : "auto";
 }
 export function normalizeVoiceTypingAutoStopSilence(value: unknown): number {
     return typeof value === "number" && [0, 2000, 3000, 5000, 10000].includes(value) ? value : 0;
@@ -175,6 +181,11 @@ export const SETTINGS_MIGRATIONS: readonly ((settings: Record<string, unknown>, 
             }
         }
         delete settings["editor-categories-popover-size"];
+        return true;
+    },
+    (settings) => {
+        if (settings["git.enabled"] !== false || Object.prototype.hasOwnProperty.call(settings, "git.binary")) return false;
+        settings["git.enabled"] = true;
         return true;
     },
 ];

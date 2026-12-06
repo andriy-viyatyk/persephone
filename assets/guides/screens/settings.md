@@ -55,7 +55,7 @@ section to scroll to its content; scrolling the panels updates the selected sect
 - File Search → `search-extensions`, `search-exclude`
 - Clipboard → `clipboard.enabled`, `clipboard.max-items`
 - MCP Server / Mneme → `agent-tips.enabled`, `mcp.enabled`, `mcp.port`, `main.scripting.enabled`, `mneme.enabled`, `mneme.port`
-- Git Integration → `git.enabled`
+- Git Integration → `git.enabled`, `git.binary`
 - Board Environment Variables → `board-vars.file`
 - Script Library → `script-library.path`
 - Video Player → `vlc-path`, `video-stream.port`
@@ -104,6 +104,13 @@ The **Editor Behavior** section contains **Enable Word Wrap by default**, which 
 It controls the initial wrapping state only when a newly shown Text Editor page has no saved page
 state. Existing Text Editor pages keep their own persisted Word Wrap choice; use the Text Editor's
 toolbar toggle to change one of those pages.
+
+## Git Integration
+
+Git is on by default, and Persephone includes Git. **Git for working copies** selects the executable
+for Git Tree and Git Diff. **Automatic** prefers system Git 2.23.0 or newer, then falls back to
+bundled Git; **System git** or **Bundled git** force that choice. When enabled, this section shows
+the executable and version, with any fallback or availability reason.
 
 ## Voice Typing
 
@@ -252,7 +259,8 @@ Named profiles and XDG configuration can change the data root.
 |---|---|
 | `mcp.enabled` | Off by default; enables the MCP server and starts it immediately when saved |
 | `mcp.port` | Defaults to 7865, or 7965 in a named application profile; changing it requires disabling and re-enabling MCP to move a running server |
-| `git.enabled` | Off by default; controls whether Git Tree and Git Diff features appear |
+| `git.enabled` | On by default; controls whether Git Tree and Git Diff features appear |
+| `git.binary` | Defaults to Automatic: use a system Git version 2.23.0 or newer when available, then fall back to bundled Git. System and Bundled options force that choice. The Git Integration section shows the executable in use and its version. |
 | `clipboard.enabled` | Off by default; records clipboard items for the Clipboard sidebar panel on Windows; saved key is retained on unsupported platforms |
 | `clipboard.max-items` | Defaults to 100; retains between 1 and 1000 clipboard history items |
 | `voice-typing.shortcut` | Defaults to `Alt+V`; starts and stops voice typing, and can be changed under General |

@@ -23,10 +23,10 @@ import { ThemeSectionView } from "./sections/ThemeSection";
 import { LanguageSectionView } from "./sections/LanguageSection";
 import { BoardSettingsSectionView } from "./sections/BoardSettingsSection";
 import { MicrophoneAudioSectionView } from "./sections/MicrophoneAudioSection";
+import { GitIntegrationSectionView } from "./sections/GitIntegrationSection";
 import {
     BoardVarsSectionView,
     EditorBehaviorSectionView,
-    GitIntegrationSectionView,
     LinkBehaviorSectionView,
     createScriptLibrarySection,
     VoiceTypingSettingsSectionView,

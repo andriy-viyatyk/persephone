@@ -12,7 +12,9 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ## Version 5.0.25 (Upcoming)
 
-*No changes yet.*
+### New Features
+
+- **Git works without a separate installation:** Git integration is on by default and Persephone includes Git. Working-copy features use a suitable system Git when available or the bundled Git, with a selector and status in Settings.
 
 ---
 

@@ -322,7 +322,8 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         panelName: "settings-panel-git-integration",
         where: "Settings > Integrations > Git Integration",
         rows: [
-            { key: "git.enabled", label: "Git integration", purpose: "Whether Git Tree and Git Diff editors are enabled; Git must be on PATH." },
+            { key: "git.enabled", label: "Git integration", purpose: "Git Tree and Git Diff are enabled by default; Persephone ships Git, and disabling integration stops Git activity." },
+            { key: "git.binary", label: "Working-copy Git", purpose: "Select automatic system-first Git with bundled fallback, system Git only (minimum 2.23.0), or bundled Git only." },
         ],
     },
     {

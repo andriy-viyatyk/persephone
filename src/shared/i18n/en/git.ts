@@ -10,7 +10,7 @@ export const gitCatalog = {
     switchToTextEditor: { message: "Switch to Text Editor" },
     fromRevision: { message: "From", note: "Caption for the left side of a Git diff." },
     gitUnavailable: { message: "Git is unavailable." },
-    historyUnavailable: { message: "Git is unavailable — check that git is installed and on your PATH, and that Git integration is enabled in Settings." },
+    historyUnavailable: { message: "Git history is unavailable. Check Git Integration in Settings." },
     historyLoading: { message: "Loading history…" },
     selectCommitChanges: { message: "Select a commit to view its changes." },
     noFileChangesInCommit: { message: "No file changes in this commit." },

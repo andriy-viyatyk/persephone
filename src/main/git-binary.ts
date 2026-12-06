@@ -1,0 +1,261 @@
+import { execFile as execFileCallback } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { promisify } from "node:util";
+import { simpleGit, type SimpleGit, type SimpleGitOptions } from "simple-git";
+import { app } from "electron";
+import type { GitBinaryPreference, GitProbeReason, GitProbeResult } from "../ipc/git-ipc";
+import { isLinux, isWindows } from "../shared/platform";
+import { getAppRootPath } from "./utils";
+import { findLinuxExecutable } from "./linux-executable-lookup";
+
+const execFile = promisify(execFileCallback);
+const MINIMUM_GIT_VERSION = [2, 23, 0] as const;
+const BASE_ALLOWED_ENV = ["GIT_OPTIONAL_LOCKS", "GIT_TERMINAL_PROMPT"] as const;
+
+interface GitVersion {
+    text: string;
+    parts: readonly [number, number, number];
+}
+
+interface BinaryDetection {
+    path?: string;
+    version?: GitVersion;
+    reason?: GitProbeReason;
+}
+
+interface GitBinary {
+    path: string;
+    version: GitVersion;
+    source: "system" | "bundled";
+}
+
+let preference: GitBinaryPreference = "auto";
+let systemDetection: Promise<BinaryDetection> | undefined;
+let bundledDetection: Promise<BinaryDetection> | undefined;
+
+function bundledRoot(): string | undefined {
+    if (process.arch !== "x64" || (!isWindows && !isLinux)) return undefined;
+    if (app.isPackaged) {
+        // In packaged builds resourcesPath is the parent of the unpacked git folder.
+        return path.join(process.resourcesPath, "git");
+    }
+    return path.join(getAppRootPath(), ".cache", "dugite-git", isWindows ? "win32-x64" : "linux-x64");
+}
+
+function bundledExecutable(): string | undefined {
+    const root = bundledRoot();
+    if (!root) return undefined;
+    return path.join(root, isWindows ? "cmd" : "bin", isWindows ? "git.exe" : "git");
+}
+
+function windowsPathValue(): string {
+    const key = Object.keys(process.env).find((name) => name.toLowerCase() === "path");
+    return key ? process.env[key] ?? "" : "";
+}
+
+function findWindowsExecutable(): string | undefined {
+    for (const entry of windowsPathValue().split(path.delimiter)) {
+        const directory = entry.trim().replace(/^"|"$/g, "");
+        if (!directory) continue;
+        const candidate = path.join(directory, "git.exe");
+        try {
+            if (fs.statSync(candidate).isFile()) return candidate;
+        } catch {
+            // Continue through PATH; a missing entry is an ordinary lookup miss.
+        }
+    }
+    return undefined;
+}
+
+function parseVersion(output: string): GitVersion | undefined {
+    const match = output.match(/\bgit version\s+(\d+)\.(\d+)\.(\d+)(?:\.[^\s]+)?/i);
+    if (!match) return undefined;
+    const parts = [Number(match[1]), Number(match[2]), Number(match[3])] as const;
+    return { text: parts.join("."), parts };
+}
+
+function isSupportedVersion(version: GitVersion): boolean {
+    for (let index = 0; index < MINIMUM_GIT_VERSION.length; index += 1) {
+        if (version.parts[index] !== MINIMUM_GIT_VERSION[index]) {
+            return version.parts[index] > MINIMUM_GIT_VERSION[index];
+        }
+    }
+    return true;
+}
+
+/**
+ * Variables simple-git's environment guard checks besides `GIT_*` (`GitEnvKeys` in `@simple-git/argv-parser`).
+ * An explicitly supplied environment that still contains one of them makes simple-git throw unless it is allowed.
+ */
+const GUARDED_NON_GIT_ENV = new Set(["editor", "pager", "prefix", "ssh_askpass", "visual"]);
+
+/**
+ * The inherited environment without the variables simple-git guards. simple-git strips those itself only when no
+ * environment is supplied; this module always supplies one, because `.env(name, value)` on an instance without an
+ * environment object starts an empty one, and git would then run without PATH, HOME or USERPROFILE.
+ */
+function childEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const filtered: NodeJS.ProcessEnv = {};
+    for (const [key, value] of Object.entries(environment)) {
+        const lower = key.toLowerCase();
+        if (value === undefined || lower.startsWith("git_") || GUARDED_NON_GIT_ENV.has(lower)) continue;
+        filtered[key] = value;
+    }
+    return filtered;
+}
+
+function bundledEnvironment(root: string, base = process.env): NodeJS.ProcessEnv {
+    const environment = childEnvironment(base);
+    if (isWindows) {
+        const pathKey = Object.keys(environment).find((key) => key.toLowerCase() === "path") ?? "PATH";
+        const prefix = [path.join(root, "ucrt64", "bin"), path.join(root, "ucrt64", "usr", "bin")].join(path.delimiter);
+        environment[pathKey] = `${prefix}${path.delimiter}${environment[pathKey] ?? ""}`;
+        environment.GIT_EXEC_PATH = path.join(root, "ucrt64", "libexec", "git-core");
+    } else {
+        environment.GIT_EXEC_PATH = path.join(root, "libexec", "git-core");
+        environment.GIT_CONFIG_SYSTEM = path.join(root, "etc", "gitconfig");
+        environment.GIT_TEMPLATE_DIR = path.join(root, "share", "git-core", "templates");
+        environment.PREFIX = root;
+    }
+    return environment;
+}
+
+async function probeExecutable(executable: string, environment: NodeJS.ProcessEnv): Promise<BinaryDetection> {
+    try {
+        const result = await execFile(executable, ["--version"], { env: environment, windowsHide: true, timeout: 5000 });
+        const version = parseVersion(result.stdout);
+        if (!version) return { path: executable, reason: "probe-failed" };
+        return { path: executable, version, ...(!isSupportedVersion(version) ? { reason: "system-too-old" as const } : {}) };
+    } catch {
+        return { path: executable, reason: "probe-failed" };
+    }
+}
+
+async function detectSystemGit(): Promise<BinaryDetection> {
+    const executable = isWindows ? findWindowsExecutable() : isLinux ? findLinuxExecutable("git") : undefined;
+    if (!executable) return { reason: "system-not-found" };
+    return probeExecutable(executable, childEnvironment(process.env));
+}
+
+async function detectBundledGit(): Promise<BinaryDetection> {
+    const root = bundledRoot();
+    const executable = bundledExecutable();
+    if (!root || !executable || !fs.existsSync(executable)) return { reason: "bundled-missing" };
+    const result = await probeExecutable(executable, bundledEnvironment(root));
+    // A bundle below the floor is a failed bundle probe, not a system-version error.
+    if (result.version && !isSupportedVersion(result.version)) return { path: executable, reason: "probe-failed" };
+    return result;
+}
+
+function getSystemDetection(): Promise<BinaryDetection> {
+    systemDetection ??= detectSystemGit().catch((): BinaryDetection => ({ reason: "probe-failed" }));
+    return systemDetection;
+}
+
+function getBundledDetection(): Promise<BinaryDetection> {
+    bundledDetection ??= detectBundledGit().catch((): BinaryDetection => ({ reason: "probe-failed" }));
+    return bundledDetection;
+}
+
+function usable(detection: BinaryDetection): detection is BinaryDetection & { path: string; version: GitVersion } {
+    return !!detection.path && !!detection.version && isSupportedVersion(detection.version);
+}
+
+export function setGitBinaryPreference(value: unknown): void {
+    const normalized: GitBinaryPreference = value === "system" || value === "bundled" ? value : "auto";
+    if (normalized === preference) return;
+    preference = normalized;
+    systemDetection = undefined;
+    bundledDetection = undefined;
+}
+
+export async function probeGitBinary(): Promise<GitProbeResult> {
+    const selectedPreference = preference;
+    if (selectedPreference === "system") {
+        const system = await getSystemDetection();
+        return usable(system)
+            ? { installed: true, source: "system", path: system.path, version: system.version.text }
+            : { installed: false, reason: system.reason ?? "probe-failed", ...(system.version ? { systemVersion: system.version.text } : {}) };
+    }
+
+    if (selectedPreference === "bundled") {
+        const bundled = await getBundledDetection();
+        return usable(bundled)
+            ? { installed: true, source: "bundled", path: bundled.path, version: bundled.version.text }
+            : { installed: false, reason: bundled.reason ?? "bundled-missing" };
+    }
+
+    const system = await getSystemDetection();
+    if (usable(system)) return { installed: true, source: "system", path: system.path, version: system.version.text };
+    const bundled = await getBundledDetection();
+    if (usable(bundled)) {
+        return {
+            installed: true,
+            source: "bundled",
+            path: bundled.path,
+            version: bundled.version.text,
+            fallbackReason: system.reason ?? "probe-failed",
+            ...(system.reason === "system-too-old" && system.version ? { systemVersion: system.version.text } : {}),
+        };
+    }
+    return {
+        installed: false,
+        reason: bundled.reason ?? "bundled-missing",
+        fallbackReason: system.reason ?? "probe-failed",
+        ...(system.reason === "system-too-old" && system.version ? { systemVersion: system.version.text } : {}),
+    };
+}
+
+async function selectedWorkingCopyBinary(): Promise<GitBinary> {
+    const selectedPreference = preference;
+    if (selectedPreference !== "bundled") {
+        const system = await getSystemDetection();
+        if (usable(system)) return { path: system.path, version: system.version, source: "system" };
+        if (selectedPreference === "system") throw new Error(`System Git is unavailable: ${system.reason ?? "probe-failed"}`);
+    }
+
+    const bundled = await getBundledDetection();
+    if (usable(bundled)) return { path: bundled.path, version: bundled.version, source: "bundled" };
+    throw new Error(`Bundled Git is unavailable: ${bundled.reason ?? "bundled-missing"}`);
+}
+
+function createGit(dir: string, binary: GitBinary, options: Partial<SimpleGitOptions> = {}, catalog = false): SimpleGit {
+    const root = binary.source === "bundled" ? bundledRoot() : undefined;
+    const isBundled = !!root;
+    const allowEnvironment: string[] = [...BASE_ALLOWED_ENV];
+    if (isBundled) allowEnvironment.push("GIT_EXEC_PATH");
+    if (isBundled && isLinux) allowEnvironment.push("GIT_CONFIG_SYSTEM", "GIT_TEMPLATE_DIR", "PREFIX");
+
+    // simple-git 4 rejects a custom binary path containing a space (for example under "Program Files") unless this
+    // is set. Persephone chooses the path itself: the system git found on PATH or its own bundled tree.
+    const unsafe: NonNullable<SimpleGitOptions["unsafe"]> = { allowUnsafeCustomBinary: true };
+    if (isBundled && isWindows) unsafe.allowUnsafeExec = true;
+    if (isBundled && isLinux) {
+        unsafe.allowUnsafeExec = true;
+        unsafe.allowUnsafeConfigPaths = true;
+        unsafe.allowUnsafeTemplateDir = true;
+    }
+    if (catalog) unsafe.allowUnsafeHooksPath = true;
+
+    const git = simpleGit(dir, {
+        ...options,
+        binary: binary.path,
+        allowEnvironment,
+        unsafe,
+        ...(catalog ? { config: ["core.hooksPath=", "core.autocrlf=false"] } : {}),
+    });
+    // A fresh object per instance: later `.env(name, value)` calls in git-service.ts add to it.
+    git.env(root ? bundledEnvironment(root) : childEnvironment(process.env));
+    return git;
+}
+
+export async function workingCopyGit(dir: string, options?: Partial<SimpleGitOptions>): Promise<SimpleGit> {
+    return createGit(dir, await selectedWorkingCopyBinary(), options);
+}
+
+export async function catalogGit(dir: string): Promise<SimpleGit> {
+    const bundled = await getBundledDetection();
+    if (!usable(bundled)) throw new Error(`Bundled Git is unavailable: ${bundled.reason ?? "bundled-missing"}`);
+    return createGit(dir, { path: bundled.path, version: bundled.version, source: "bundled" }, {}, true);
+}

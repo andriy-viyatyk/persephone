@@ -2,7 +2,8 @@ import { AUDIO_SETTINGS_UPDATE } from "../../ipc/audio-channels";
 import { api } from "../../ipc/renderer/api";
 import { t } from "../../shared/i18n/t";
 import { errMessage } from "../../shared/utils";
-import { normalizeClipboardMaxItems } from "./settings-schema";
+import { normalizeClipboardMaxItems, normalizeGitBinaryPreference } from "./settings-schema";
+import { git } from "./git";
 import type { AppSettingsKey } from "./settings-schema";
 import { ui } from "./ui";
 import type { settings } from "./settings";
@@ -41,6 +42,10 @@ export function startSettingsEffects(settingsInstance: Settings): void {
                 void api.setWindowsSsoEnabled(!!enabled);
             }),
             applyImmediately: () => void api.setWindowsSsoEnabled(!!settingsInstance.get("browser-windows-sso")),
+        },
+        {
+            watch: () => settingsInstance.watch("git.binary", (preference) => publishGitBinaryPreference(preference)),
+            applyImmediately: () => publishGitBinaryPreference(settingsInstance.get("git.binary")),
         },
         {
             // MCP is intentionally applied only after the existing 1.5 s startup delay.
@@ -91,6 +96,14 @@ export function startSettingsEffects(settingsInstance: Settings): void {
         void api.setMcpEnabled(enabled, port || undefined).catch((error: unknown) => {
             ui.notify(t("api.mcpProfileStartFailed", { port: port || 7865, error: errMessage(error) }), "error");
         });
+    }
+
+    function publishGitBinaryPreference(value: unknown): void {
+        const preference = normalizeGitBinaryPreference(value);
+        void git.setBinaryPreference(preference)
+            .catch((error: unknown) => {
+                console.warn(`Failed to apply Git binary preference: ${errMessage(error)}`);
+            });
     }
 
     function applyMneme(enabled: boolean, initial: boolean): void {

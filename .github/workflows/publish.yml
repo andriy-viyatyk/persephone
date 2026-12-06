@@ -114,6 +114,7 @@ jobs:
       - name: Build Linux release packages
         run: |
           set -euo pipefail
+          npm run git:fetch -- linux-x64
           npm run build-prod
           # The .deb is the only Linux release format (US-2235: an AppImage cannot keep the sandbox on Ubuntu).
           npx electron-builder --linux deb --x64 --publish never

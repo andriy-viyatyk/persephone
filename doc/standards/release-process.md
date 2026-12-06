@@ -10,6 +10,17 @@ portable ZIP. The release workflow also builds the Linux packages in CI on `ubun
 `persephone-<version>-linux-amd64.deb` (the only Linux format). Both
 platforms' assets are attached to the same draft.
 
+Git is shipped outside the asar at `resources/git/`; the Windows and Linux `extraResources`
+entries map their platform-specific cache trees there. Before packaging, populate the platform's
+verified source tree with `npm run git:fetch -- win32-x64` on Windows or
+`npm run git:fetch -- linux-x64` on Linux. The scripts `dist`, `dist:zip`, and `dist:publish`
+fetch Windows Git automatically; `dist:linux` fetches Linux Git automatically. The release
+workflow also fetches Linux Git before its direct Linux packaging step. Fetching downloads the
+pinned dugite-native archive, verifies its SHA-256, and extracts it under
+`.cache/dugite-git/<platform>/`; this cache is ignored by Git. Build each target on its supported
+host because Linux extraction must preserve symlinks and executable modes. Do not package a
+target whose verified cache has not been fetched.
+
 Before publishing a Linux package, Claude runs the
 [distro install check](../linux-development.md#install-check-on-other-distributions) on the draft
 (`gh workflow run linux-distros.yml --ref <branch> -f tag=vX.Y.Z`) and waits for it to pass on every

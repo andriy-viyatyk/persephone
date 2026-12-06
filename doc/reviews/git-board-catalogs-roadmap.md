@@ -1,6 +1,6 @@
 # Git board catalogs roadmap
 
-**Date:** 2026-12-06 · **Status:** investigated, proposed direction; not yet split into epic documents. Comes from
+**Date:** 2026-12-06 · **Status:** investigated, proposed direction; epic 1 is [EPIC-225](../epics/EPIC-225.md), epics 2-6 not yet written. Comes from
 [US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md), which holds the original idea and design notes.
 
 ## Goal
@@ -348,7 +348,7 @@ Removing the ZIPs comes last, in its own Persephone release, once most users run
 
 | # | Epic | Contents | Depends on |
 |---|---|---|---|
-| 1 | **Built-in git** | Package dugite-native for Windows and Linux; `git-binary.ts` locator; system-or-bundled rule plus setting; `simple-git` binary option; `git.enabled` on by default; settings page shows the git in use; installer size check; Linux credential store setup | — |
+| 1 | **Built-in git** ([EPIC-225](../epics/EPIC-225.md)) | Package dugite-native for Windows and Linux; `git-binary.ts` locator; system-or-bundled rule plus setting; `simple-git` binary option; `git.enabled` on by default; settings page shows the git in use; installer size check; Linux credential store setup | — |
 | 2 | **Git catalog engine** | Source registry; `catalog.git` clone and refresh (sections 3–4); `catalog.json` reader and tag parsing (semver order, pre-releases); manifest batch fetch; `catalog.json` added to `persephone-boards` with the zip catalog kept | 1 |
 | 3 | **Install, update and switch from git** | Mapped-folder install; registry fields; in-place update with rollback; adopting zip installs (5a); Board Info Version, Branch and Commit lists; pinned state; permissions re-check on switch | 2 |
 | 4 | **Several catalogs** | Add, remove and order sources in Settings; Azure DevOps sign-in flow and errors; source shown in the trust dialog and Board Info; editor priority between sources; same-id rule | 2 (UI after 3) |
@@ -373,10 +373,17 @@ Epic 1 is useful on its own (git features on by default) and can ship first.
    GitHub"). On Azure DevOps, part of the Azure DevOps test task. The JSON `{ version, commit }` pointer fallback is
    dropped from the design: every tag operation Persephone needs works on GitHub.
 2. **Minimum system git version** for the working-copy features, and whether catalog work may ever use the system git.
+   **Decided (EPIC-225):** 2.23.0, the version that added `git switch`, the newest feature the working-copy code uses.
+   Catalog work never uses the system git: its measured behaviors hold only for the one bundled build.
 3. **Installer size:** accept about +30 MB, or download git on first use, which needs network on first use and a
    checksum list shipped in the app.
+   **Decided (EPIC-225):** bundle it. Git is on by default and must work offline and behind a proxy on first launch; a
+   first-use download needs its own UI, checksum list, retry path and update channel to save about 15%.
 4. **Linux:** Git Credential Manager needs `credential.credentialStore` (secretservice, gpg or cache). Choose the
    default and test on the Ubuntu VM.
+   **Decided (EPIC-225):** `secretservice`, written into the bundled git's own system config so a user's
+   `~/.gitconfig` overrides it (encrypted desktop keyring, persists, the .deb already depends on `libsecret-1-0`).
+   Still to test on the Ubuntu VM.
 5. **Index files and the user's folder** (epic 3): the index lives outside the board folder, so a user who moves or
    copies a board folder by hand gets a folder git doesn't know. Treat it like a zip install that lost its registry
    entry (today's pruning), or re-adopt by root.
