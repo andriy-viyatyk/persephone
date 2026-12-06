@@ -7,19 +7,19 @@ import { pageScopeSelector } from "./page-elements";
 import { tabIsActive, tabSoundInputs } from "../../api/pages/page-tab-state";
 
 const TAB_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "page-tab", purpose: "This page's tab-strip root.", where: "in the header tab strip" },
-    { name: "tab-language", purpose: "This page's language/editor-type button; absent for editors without a language control.", where: "inside this page's tab, when a language control exists" },
-    { name: "tab-close", purpose: "This page's close or ungroup button.", where: "right edge of this page's tab" },
-    { name: "tab-sound", purpose: "This page's mute/unmute button; present only while its sound indicator is shown.", where: "inside this page's tab, when the sound indicator is shown" },
+    { name: "page-tab", purpose: "This page's tab.", where: "in the header tab strip" },
+    { name: "tab-language", purpose: "This page's language/editor-type button, when the editor has one.", where: "inside this page's tab" },
+    { name: "tab-close", purpose: "Close or ungroup button.", where: "right edge of this page's tab" },
+    { name: "tab-sound", purpose: "Mute/unmute button, while the sound indicator is shown.", where: "inside this page's tab" },
 ];
 
 const TAB_MEMBERS: readonly IAiMember[] = [
-    { name: "title", kind: "property", summary: "The real page title, including when the pinned tab hides its title text." },
-    { name: "modified", kind: "property", summary: "Whether this page has unsaved changes." },
-    { name: "pinned", kind: "property", summary: "Whether this page's tab is pinned on the left; right pin is false." },
-    { name: "pinSide", kind: "property", summary: "Tab pin side: left, right, or undefined when unpinned." },
-    { name: "active", kind: "property", summary: "Whether this tab is active, including the grouped partner shown beside the active page." },
-    { name: "soundIndicator", kind: "property", summary: "Whether the tab's sound/mute indicator is currently present." },
+    { name: "title", kind: "property", summary: "The page title, even when a pinned tab hides it." },
+    { name: "modified", kind: "property", summary: "Unsaved changes." },
+    { name: "pinned", kind: "property", summary: "Pinned on the left; a right-pinned tab is false." },
+    { name: "pinSide", kind: "property", summary: "\"left\", \"right\" or undefined." },
+    { name: "active", kind: "property", summary: "Shown as active, including the grouped partner beside the active page." },
+    { name: "soundIndicator", kind: "property", summary: "Whether the sound/mute indicator is shown." },
 ];
 
 function centerTabElement(selector: string): void {
@@ -73,11 +73,11 @@ export class PageTabNode implements IAiVisible {
         });
         return {
             kind: "PageTab",
-            summary: "This page's tab-strip entry, presentation state, and visible controls.",
+            summary: "This page's tab: its state and controls.",
             members: [...TAB_MEMBERS, ...elements.members],
             provide: elements.provide,
             elements: TAB_ELEMENTS,
-            help: "title is the real page title even when a pinned tab hides its title text on screen. pinned means left-pinned only; pinSide is left, right, or undefined. modified, pinned, pinSide, active, and soundIndicator mirror the live tab presentation; active includes the grouped partner shown beside the active page. A right-pinned page can appear in a popover without becoming active. Use elements and highlight(name) for the tab root and its conditional controls. Reading or highlighting this node never activates the page. Tab actions are on the pages node: use pages.showPage, closePage, pinTab, unpinTab, and moveTab.",
+            help: "Reading or highlighting this node never activates the page. Tab actions are on pages: showPage, closePage, pinTab, unpinTab, moveTab.",
             summarize: () => ({
                 kind: "PageTab",
                 title: this.title,
