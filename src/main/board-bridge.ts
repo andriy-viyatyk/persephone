@@ -49,6 +49,10 @@ export function recheckBoardWatches(boardRoot: string): Promise<void> {
     return rpcComposition.recheckBoardWatches(boardRoot);
 }
 
+export function recheckBrowserSessions(boardRoot: string): Promise<void> {
+    return rpcComposition.recheckBrowserSessions(boardRoot);
+}
+
 export function reapBoardOwner(ownerId: string): void {
     jobRetention.reapBoardOwner(ownerId);
 }
@@ -97,6 +101,7 @@ export function createBoardPort(
             code: "renderer-reloaded",
             message: "The board page closed or was reloaded.",
         }),
+        closeBrowserSessions: (id) => rpcComposition.closeBrowserSessions(id),
         releaseTsProjects: (connection) => hostRequest(connection, "releaseTsProjects", { owner: connection.boardId }),
     });
     boardConnections.add(entry);

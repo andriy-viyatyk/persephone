@@ -38,6 +38,7 @@ user-facing wording:
 | `geolocation: true` | “Read this device's location.” |
 | `notifications: true` | “Show desktop notifications.” |
 | `themes: true` | “Create, change, delete, and apply app themes.” This does not grant `appScripting`. |
+| `browserSessions: { id: { hosts, script, purpose } }` | Open the listed hosts in the user's browser profiles signed in as the user, run the board's own script there, and read what it sees. “Open {hosts} in your browser profiles signed in as you, run its own script there, and read anything you can see there. Purpose: {purpose}” — **Full access** Details: <!-- board-template:exclude -->[browser sessions](browser-sessions.md)<!-- /board-template:exclude --> (bridge `1.69.0`). |
 
 The flag's runtime gate and denial result depend on the API being called:
 
@@ -56,6 +57,7 @@ The flag's runtime gate and denial result depend on the API being called:
 | `geolocation` | Chromium geolocation permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |
 | `notifications` | Chromium desktop-notification permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |
 | `themes` | Board theme RPC methods. | The theme request rejects with `permission-denied`. |
+| `browserSessions` | `persephone.browserSession.open()` for a declared session id. | The call rejects with `permission-denied` (no sessions granted) or `not-declared` (id not granted). |
 
 The bridge error is `permission-denied: "<flag>" is not enabled in board-manifest.json` where
 the API throws that error. Chromium permission checks are denied through Electron's permission

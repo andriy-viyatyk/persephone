@@ -1,0 +1,129 @@
+# Writing ai-vision descriptors
+
+The text an agent reads through `call` is its whole map of Persephone: member lines, `$help` bodies, node summaries,
+the root overview, the `call` tool description and the MCP server instructions. Every character is paid for by every
+agent that reads it. This standard keeps that text short and correct. Applied to the whole tree, it halved the text
+without removing a member; follow it in every change that adds or edits descriptor text, so the text does not grow
+back.
+
+Applies to: descriptors under `src/renderer/scripting/ai-vision/`, editor facades (`*Facade.ts`, `EditorFacadeBase.ts`),
+dialog adapters, the main-process nodes (`src/main/mcp/`), `src/main/mcp/manifest.ts` (server instructions) and
+`src/main/mcp/tools/call-tools.ts` (tool description). It does not apply to the guide corpus in `assets/guides/` or
+to board and site models (`.app`), which their authors own; board authors get a short version of these rules in
+`assets/guides/agents/ai-vision.md`.
+
+## 1. What a sentence must earn
+
+Write for a model that already knows Playwright, VS Code, Electron, Node and the DOM. Keep only what would surprise
+it:
+
+- Persephone-specific names: paths, members, option names, entry types, setting keys.
+- Behaviour that differs from what such a model would guess: `openUrlInBrowserTab` returns before the document
+  loads; a grid's `content` is a string; reading `grouped` creates a page; `logView.push` returns before the user
+  answers.
+- Trust, consent and data-loss rules.
+
+Delete what it would guess: that `close()` closes, that `zoom(delta)` zooms, that a getter is read-only when it has no
+setter, that clicking changes the UI.
+
+## 2. One short sentence per member
+
+A member line is the signature plus one sentence, about 100 characters after the signature. It says what the member
+is for, not how it works.
+
+- **Signatures keep parameter and option names and drop obvious types.** Drop `Promise<void>`, `: void` and
+  primitive types (`: string`, `: number`, `: boolean`). Keep a type when its name says something (`IPageSummary`),
+  and keep literal unions an agent must choose from (`'primary' | 'largest'`).
+- **Detail goes to the member's own help.** Anything longer — option semantics, edge cases, return shapes, examples —
+  goes in `IAiMember.help` (ai-vision 1.6), which `<path>.<member>.$help` returns and member lists never print.
+- **Return shapes are named, not spelled out.** Name the shape once in the body of the node that owns it
+  ("returns a page summary, see `pages.$help`"); never repeat a 17-field object in three member lines.
+
+Before → after (`window.ts`):
+
+```ts
+// Before: 300+ chars, the detail is in the member line
+{ name: "moveToDisplay", kind: "method",
+  signature: "moveToDisplay(target: number | 'primary' | 'largest' | 'smallest' | 'other', options?: { maximize?: boolean; fullscreen?: boolean }): Promise<IWindowMoveResult>",
+  summary: "Center this window on a display; largest/smallest use DIP bounds area and other is relative to this window. A video already in fullscreen goes fullscreen again on the new display." },
+
+// After: one sentence; the rest is one $help away
+{ name: "moveToDisplay", kind: "method",
+  signature: "moveToDisplay(target: number | 'primary' | 'largest' | 'smallest' | 'other', options?: { maximize, fullscreen })",
+  summary: "Center this window on a display.",
+  help: "largest/smallest compare DIP bounds area; other is the first display that is not this window's. A video already in fullscreen goes fullscreen again on the new display." },
+```
+
+## 3. One owner per fact
+
+A fact lives on the node that owns the behaviour. Other nodes at most name the owner's path ("output to the user:
+`pages.logView`"). The tool description, the server instructions and the root overview together carry one overview,
+not three: the tool description says how `call` works, the server instructions say what Persephone is for and where to
+start, and the root overview maps the top-level areas. No sentence appears in two of them.
+
+Members shared by several hosts (the browser page facade, the board facade and `window.screen`) are declared once, as
+a shared member group (`IAiMember.group`, ai-vision 1.6), in `src/renderer/scripting/ai-vision/browser-automation-members.ts`.
+That file also holds the one statement of the locator grammar. Each host's own text covers only its differences.
+A group title is printed where a member line would be, so it must not look like an identifier. The title
+`automation (shared; …)` was read as a path (`window.screen.automation.snapshot`). Write a sentence-like title
+that says the members are called on the node itself.
+
+## 4. What a body holds
+
+A `$help` body holds only what member lines cannot:
+
+- workflows that span several members ("`push` returns ids at once; poll `dialogResult(id)`");
+- gotchas and surprising behaviour;
+- the rules of the node (trust, coordinate space, what an index means).
+
+A body never restates a member line, never names a source file, a task id, a test helper, an internal class or a
+phase of past work, and never lists what the node does not do. One exception: an absence stays when the feedback log
+([reviews/archive/ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md)) or a QA run shows agents reaching
+for it ("there is no `goForward`; use `navigate`").
+
+If a body would only repeat the summary or the member list, leave `help` out.
+
+## 5. Cautions only for the non-obvious
+
+A `caution` tag is printed on every member list, so it must change what an agent does. Use it only for:
+
+- deleting or overwriting user data;
+- running processes or code;
+- blocking on the user (a dialog that waits for an answer);
+- persisting a setting;
+- affecting other windows or the whole application;
+- a getter with side effects.
+
+"Changes the visible UI", "creates a visible window" or "changes the visible application window" is not a caution.
+Keep the tag short: `caution: "deletes the file"`, not a sentence.
+
+## 6. Live children stay short
+
+A live-children list prints on every read. Summaries in it are a few words. ai-vision 1.6 caps listed children (20 by
+default, `childrenLimit` to change it) and prints a "+N more" line; give that line a pointer to the full list
+(`childrenMore`) when the node has a list method. Say what the listed entries lack and that the method is one
+read-only call ("these entries carry no roots; every local board with its root in one read-only call: boards.list()").
+A bare "full list: boards.list()" led one agent to read 76 children one by one.
+
+## 7. Size budgets
+
+| Text | Budget |
+|---|---|
+| Member line | about 100 chars after the signature |
+| One node's first hint (summary, children, members) | at most 6,000 chars |
+| First automation host's hint | at most 6,000 chars; each further host at most 1,500 |
+| Live children in a hint | about 20 lines |
+
+Measure with `node qa/tools/descriptor-report.mjs <outBase>` against a running instance (MCP on port 7865, or set
+`MCP_URL`). It walks the tree with `$describe` and writes per-kind sizes, duplicate member lines and caution counts to
+`<outBase>.json`, and the full agent-visible text to `<outBase>.txt`. Open a browser page, a board, a grid and other
+editors first so their kinds are reached.
+
+## 8. Checking that agents still understand
+
+A descriptor change that deletes or moves a fact an agent depends on is checked with the comprehension bank
+([qa/surfaces/descriptor-comprehension.md](../../qa/surfaces/descriptor-comprehension.md)) and the gate
+([qa/surfaces/gate.md](../../qa/surfaces/gate.md)): run the affected questions with Haiku (`mcp-test-agent-call`) and
+Codex Luna (an empty working folder, `call` only; `qa/tools/codex-call-trace.mjs` lists its calls). When an answer
+gets worse, first state the missing fact better, then — if two rewordings fail — restore the original text and mark it
+with a one-line comment naming its feedback-log entry.

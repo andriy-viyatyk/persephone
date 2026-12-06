@@ -24,8 +24,8 @@ const STEP_ARGUMENTS = [
 ] as const;
 
 const GUIDE_MEMBERS: readonly IAiMember[] = [
-    { name: "step", kind: "method", signature: "step(target: string, message: string, options?: { buttons?: string[]; timeoutMs?: number })", summary: "Point at one UI target and wait for the user to press Skip or Next.", caution: "changes the visible UI and waits for user input" },
-    { name: "end", kind: "method", signature: "end()", summary: "Clear the current guide overlay and finish the walkthrough.", caution: "changes the visible UI" },
+    { name: "step", kind: "method", signature: "step(target, message, options?: { buttons, timeoutMs })", summary: "Point at one control and wait for Skip or Next; on pending: true, call again for the same target.", help: "target: a curated ui.elements name, a CSS selector starting with [, # or ., or a bare data-name; for other controls read the owning node's elements. Default timeout 50 s, max 110 s. pending also covers a card dismissed without a button; the repeat call redraws it in place.", caution: "blocks on the user" },
+    { name: "end", kind: "method", signature: "end()", summary: "Clear the guide overlay after the last step returns." },
 ];
 
 interface GuideOptions {
@@ -312,9 +312,9 @@ export class GuideNode {
 
 const GUIDE_DESCRIPTOR: IAiVisionDescriptor = {
     kind: "UiGuide",
-    summary: "A guided, one-control-at-a-time walkthrough that waits for the user's choice.",
+    summary: "One-control-at-a-time walkthrough that waits for the user (to point without waiting: ui.highlight).",
     members: GUIDE_MEMBERS,
-    help: "Use ui.elements to learn the curated control names and their purposes. Use ui.highlight to point at one control and return when it is drawn. The step target may be a curated shell name, a CSS selector beginning with [, #, or ., or a bare data-name value. For non-shell controls, read the owning node's elements for its selector. Use ui.guide.step(target, message) to point at one control and wait for the user to press Skip or Next; call one step per control. When step returns pending, including after the user dismissed the card without pressing a button, call ui.guide.step(...) again for the same target to re-draw it in place. Call ui.guide.end() after a step has returned to clear the final guide overlay and finish the walkthrough. end() cannot interrupt a step call currently blocked in the same one-call-at-a-time MCP client; the timeout is the escape from that blocked call.",
+    help: "end() cannot interrupt a step that is blocking the same MCP client; the step's timeout is the way out.",
     summarize: () => ({ kind: "UiGuide" }),
 };
 

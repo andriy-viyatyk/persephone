@@ -15,14 +15,14 @@ import { cancelDialog, descriptor, requireButton, type DialogAdapter, type Dialo
  * credential, and guessing at its members is exactly what the privacy rule forbids.
  */
 const MEMBERS = [
-    { name: "buttons", kind: "property", summary: "Always empty: this dialog has no adapter, so its buttons are unknown." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Always fails — no button names are known for this dialog.", caution: "not usable on this dialog; use cancel()" },
-    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog. The only action available without an adapter." },
+    { name: "buttons", kind: "property", summary: "Always empty: buttons are unknown." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Always fails here; use cancel()." },
+    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog; the only action here." },
 ] as const;
 
 const AI_VISION = descriptor(
     "UnknownDialog",
-    "An open dialog with no AiVision adapter: it can be dismissed, but not read or answered by button.",
+    "A dialog that cannot be read or answered; it can only be dismissed.",
     MEMBERS,
 );
 

@@ -5,7 +5,8 @@ export function withEditorGuideHelp(editorId: string, baseHelp: string): string 
     const guidePath = editorRegistry.resolveDefinition(editorId)?.guidePath;
     if (!guidePath) return baseHelp;
 
-    return `${baseHelp}\n\nGuide: read ${guideCallPath(guidePath)} for the page text; show it with ${guideUrl(guidePath)}.`;
+    const guideLine = `Guide: read ${guideCallPath(guidePath)} for the page text; show it with ${guideUrl(guidePath)}.`;
+    return baseHelp.trim() ? `${baseHelp}\n\n${guideLine}` : guideLine;
 }
 
 function guideCallPath(path: string): string {

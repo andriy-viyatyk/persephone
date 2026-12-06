@@ -1,6 +1,7 @@
 import type {
     IBoardCapabilityDeclaration,
     IBoardContentProviderDeclaration,
+    IBoardLinkHandlerDeclaration,
     IBoardSecondaryViewDeclaration,
     IBoardSettingDeclaration,
 } from "./board-editor";
@@ -17,9 +18,10 @@ export type BoardInfoInstallState =
 
 export type IBoardInfoContentProviderDeclaration = IBoardContentProviderDeclaration;
 export type IBoardInfoCapabilityDeclaration = IBoardCapabilityDeclaration;
+export type IBoardInfoLinkHandlerDeclaration = IBoardLinkHandlerDeclaration;
 
 export interface IBoardInfoRegistrationIssue {
-    readonly kind: "provider" | "scheme" | "capability" | "settings" | "browser-url-mask";
+    readonly kind: "provider" | "scheme" | "capability" | "link-handler" | "settings" | "browser-url-mask";
     readonly name: string;
     readonly reason: string;
     readonly owner?: string;
@@ -84,6 +86,7 @@ export interface IBoardInfoProperties {
     readonly editorSources?: "local" | "any";
     readonly contentProviders?: readonly IBoardInfoContentProviderDeclaration[];
     readonly capabilities?: readonly IBoardInfoCapabilityDeclaration[];
+    readonly linkHandlers?: readonly IBoardInfoLinkHandlerDeclaration[];
     readonly settings?: readonly IBoardSettingDeclaration[];
     readonly secondaryViews?: readonly IBoardSecondaryViewDeclaration[];
     readonly guides?: string;

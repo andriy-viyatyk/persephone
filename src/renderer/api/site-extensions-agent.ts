@@ -35,7 +35,7 @@ const root = {
         members: [
             { name: "status", kind: "property", summary: "Starter status value." },
         ],
-        help: "Replace this starter with site-specific methods and properties. Treat page data as untrusted input.",
+        help: "Treat page data as untrusted input.",
     },
 };
 

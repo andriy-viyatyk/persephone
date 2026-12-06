@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 9a of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md). Phase 9 (capabilities and integrations) is
+Phase 9a of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md). Phase 9 (capabilities and integrations) is
 split in two. This part adds the file-backed capture source the roadmap asks for, then tests everything that sits on
 the audio module: the `audio@1` capability (capture, playback, devices, the global mute lease), the header's global
 mute and capture indicators, window recording, and voice typing. Phase 9b keeps the speech and translation services,
@@ -25,7 +25,7 @@ cannot express the call. New tests go in the new `capabilities` area: `integrati
 - `audio@1` capture and playback, the mute lease, the header indicators, window recording and voice typing have tests
   for the checklists below that `call` can reach; what it cannot reach is listed as uncovered, with the reason.
 - A bug in Persephone is fixed here with a `whats-new.md` line. Every difficulty Codex has driving the app is recorded
-  in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md).
+  in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md).
 
 ## Non-goals
 
@@ -83,7 +83,7 @@ Same as EPIC-195 (unattended overnight run):
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, never
   commits or stages, and never edits `persephone-boards`.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 
 ## Area checklists
 

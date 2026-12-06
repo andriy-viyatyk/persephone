@@ -28,6 +28,7 @@ import { createCapabilityApi } from "./board-shim/capability-api";
 import { createAiVisionApi } from "./board-shim/ai-vision-api";
 import { createStorageApi } from "./board-shim/storage-api";
 import { createExecuteApi } from "./board-shim/execute-api";
+import { createBrowserSessionApi } from "./board-shim/browser-session-api";
 import { createBridgeActionsApi } from "./board-shim/bridge-actions-api";
 
 const boot: BoardBootContext =
@@ -80,6 +81,7 @@ const aiVision = createAiVisionApi({ hostFrame, view: viewRole });
 const storage = createStorageApi({ mainPort, hostFrame });
 const execute = createExecuteApi({ mainPort });
 const actions = createBridgeActionsApi({ mainPort, hostFrame });
+const browserSession = createBrowserSessionApi({ mainPort });
 
 const coreFragment = { version: BOARD_BRIDGE_VERSION };
 
@@ -121,5 +123,6 @@ installFrameBehaviours({ hostFrame, mainPort, hostText: i18n.hostText, openRawLi
     execute.api,
     icons.api,
     actions.api,
+    browserSession.api,
 );
 hostFrame.listen();

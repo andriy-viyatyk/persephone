@@ -9,7 +9,7 @@
 
 The work happens in the `persephone-boards` repo (`C:\projects\persephone-boards`, branch `develop`). This epic is
 tracked in the Persephone repo because the problems were found here, while the UI test roadmap covered the published
-boards (EPIC-193 to EPIC-198). The evidence is in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md) and in
+boards (EPIC-193 to EPIC-198). The evidence is in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md) and in
 those epics' open items in [completed.md](completed.md).
 
 Each fix is a board change: bump the board's `version`, then republish through the boards catalog.

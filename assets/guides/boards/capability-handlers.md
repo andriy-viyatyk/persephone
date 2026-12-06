@@ -139,6 +139,44 @@ Scripts running in Persephone can discover or invoke the same indexed handlers t
 [`app.capabilities`](../scripting/api/app-capabilities-and-vars.md#capabilities). Board pages use the asynchronous
 `persephone.capabilities` bridge documented above.
 
+## Link handlers: a board that opens for a URL scheme
+
+A trusted board can claim a URL scheme such as `db:` and bind it to one of its own capabilities that
+has an `open` method. A link in that scheme (Markdown, a grid cell, another board's link or iframe
+anchor, `pages.openUrl`, or a browser page after the per-site consent) opens the board's page, or shows
+the page that is already open (in the clicking window if it has one, otherwise in the window you used
+most recently, including a board window; a minimized window is restored), and delivers the URL as an
+ordinary capability intent. Links clicked at the same moment in two windows open one page. Set `minBridgeVersion: "1.70.0"`.
+
+```json
+{
+  "minBridgeVersion": "1.70.0",
+  "capabilities": [{ "id": "example.db.open", "version": 1 }],
+  "linkHandlers": [{ "schemes": ["db"], "capability": "example.db.open" }]
+}
+```
+
+```js
+persephone.intent.onRequest(async (request) => {
+    if (request.id !== "example.db.open") return;
+    try {
+        await openValidatedUrl(request.payload.url);   // payload: { url, source }
+        request.resolve(null);
+    } catch (error) { request.reject(error); }
+});
+```
+
+- `capability` must name exactly one capability of the same board with an `open` method; it cannot be
+  `headless` or `alwaysOpensNewPage`. No capability is created for you.
+- Schemes are matched case-insensitively; `db://x` and `db:x` both work. A scheme needs at least two
+  characters, and `http`, `https`, `file`, `data`, `blob`, `mneme` and `persephone-*` are refused.
+- A content-provider claim on a scheme wins over a link-handler claim; between handlers the first
+  accepted trusted board wins. Refused claims, with the owner, show in Board Info.
+- The URL and `source` (where the link came from) are untrusted: validate the URL, and never build SQL or
+  paths from it unchecked. The request settles under the normal capability deadline and is not replayed.
+- The trust dialog names the claimed schemes. Changing link handlers does not ask for approval again.
+
+
 For new declarations and clients, see [Capabilities](../agents/capabilities/errors-agent-calls-examples.md); `app.capabilities.invoke()` keeps its compatibility signature while using the current provider selection rules.
 
 ---

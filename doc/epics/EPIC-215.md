@@ -7,7 +7,7 @@
 
 ## Overview
 
-This is phase 3 of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md). Phase 2
+This is phase 3 of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md). Phase 2
 ([EPIC-214](EPIC-214.md)) made Persephone a working desktop app on Ubuntu 26.04 GNOME Wayland. Four features are
 still switched off on Linux in `src/shared/platform-features.ts`, because each depends on Windows-only code:
 
@@ -22,7 +22,7 @@ Wayland does not let an app read the screen, system audio or the clipboard on it
 portal, PipeWire, or not at all. So the epic starts with a measurement task in the VM that picks the mechanism for
 each feature before Codex plans anything.
 
-Inputs: roadmap Phase 3, [inventory](../reviews/multiplatform-2026-11/inventory.md) items WIN-16 (second half), 18,
+Inputs: roadmap Phase 3, [inventory](../reviews/archive/multiplatform-2026-11/inventory.md) items WIN-16 (second half), 18,
 19, 33 and 34, and EPIC-214's out-of-scope list.
 
 ## Goals

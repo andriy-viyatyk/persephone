@@ -56,6 +56,14 @@ export interface IBoardSecondaryViewDeclaration {
 export interface IBoardContentProviderDeclaration {
     readonly type: string;
     readonly schemes?: readonly string[];
+    readonly tree?: boolean;
+}
+
+/** A URL-scheme claim bound to one of the board's own capabilities that has an `open` method. */
+export interface IBoardLinkHandlerDeclaration {
+    readonly schemes: readonly string[];
+    readonly capability: string;
+    readonly version: number;
 }
 
 export interface IBoardCapabilityDeclaration {
@@ -101,6 +109,7 @@ export interface IBoardManifest {
     readonly service?: string;
     readonly contentProviders?: readonly IBoardContentProviderDeclaration[];
     readonly capabilities?: readonly IBoardCapabilityDeclaration[];
+    readonly linkHandlers?: readonly IBoardLinkHandlerDeclaration[];
     readonly settings?: readonly IBoardSettingDeclaration[];
     readonly fileMasks?: readonly string[];
     readonly browserUrlMasks?: readonly string[];

@@ -4,11 +4,20 @@ export type ProviderOperation =
     | "readBinary"
     | "readRange"
     | "writeBinary"
+    | "writeBegin"
+    | "writeChunk"
+    | "writeCommit"
+    | "writeAbort"
     | "stat"
     | "watchSubscribe"
     | "watchUnsubscribe"
     | "statusSubscribe"
-    | "statusUnsubscribe";
+    | "statusUnsubscribe"
+    | "treeList"
+    | "treeStat"
+    | "treeMkdir"
+    | "treeRename"
+    | "treeDelete";
 
 export interface ProviderOperationPolicy {
     /** End-to-end deadline, owned by the renderer client (`module-service.request`); absent =
@@ -24,9 +33,18 @@ export const PROVIDER_OPERATION_POLICY: Readonly<Record<ProviderOperation, Provi
     readBinary: { requestClass: "content-read" },
     readRange: { requestClass: "content-read" },
     writeBinary: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
+    writeBegin: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
+    writeChunk: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
+    writeCommit: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
+    writeAbort: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
     stat: { requestClass: "control" },
     watchSubscribe: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
     watchUnsubscribe: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
     statusSubscribe: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
     statusUnsubscribe: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
+    treeList: { requestClass: "content-read" },
+    treeStat: { requestClass: "content-read" },
+    treeMkdir: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
+    treeRename: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
+    treeDelete: { deadlineMs: CAPABILITY_DEFAULT_TIMEOUT_MS, requestClass: "control" },
 };

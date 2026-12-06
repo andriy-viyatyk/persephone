@@ -461,7 +461,8 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
                 const schemes = (provider.schemes?.length ?? 0) > 0
                     ? ` (${untranslated(provider.schemes?.join(", ") ?? "")})`
                     : "";
-                providers.append(text(`${untranslated(provider.type)}${schemes}`, { size: "sm" }));
+                const tree = provider.tree === true ? ` · ${t("board.treeProvider")}` : "";
+                providers.append(text(`${untranslated(provider.type)}${schemes}${tree}`, { size: "sm" }));
             }
             metadata.append(this.infoRow(t("board.contentProviders"), providers));
         }
@@ -482,6 +483,17 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
                 capabilities.append(text(details.join("; "), { size: "sm" }));
             }
             metadata.append(this.infoRow(t("board.capabilities"), capabilities));
+        }
+        if ((info.linkHandlers?.length ?? 0) > 0) {
+            const handlers = panel({ direction: "column", gap: "xs", align: "stretch" });
+            for (const handler of info.linkHandlers ?? []) {
+                handlers.append(text(t("board.linkHandlerDetails", {
+                    schemes: untranslated(handler.schemes.join(", ")),
+                    capability: untranslated(handler.capability),
+                    version: handler.version,
+                }), { size: "sm" }));
+            }
+            metadata.append(this.infoRow(t("board.linkHandlers"), handlers));
         }
         if ((info.serviceInterfaces?.length ?? 0) > 0) {
             const interfaces = panel({ direction: "column", gap: "xs", align: "stretch" });
@@ -507,8 +519,8 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             }
             metadata.append(this.infoRow(t("board.serviceProviders"), providers));
         }
-        if ((info.serviceDeclarationIssues?.length ?? 0) > 0) {
-            for (const issue of info.serviceDeclarationIssues ?? []) {
+        if ((info.manifestDeclarationIssues?.length ?? 0) > 0) {
+            for (const issue of info.manifestDeclarationIssues ?? []) {
                 metadata.append(text(`${untranslated(issue.name)}: ${untranslated(issue.reason)}`, { size: "sm", color: "warning" }));
             }
         }
@@ -517,6 +529,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             for (const issue of info.registrationIssues ?? []) {
                 const kindKey: MessageKey = issue.kind === "provider" ? "board.registrationIssueProvider"
                     : issue.kind === "scheme" ? "board.registrationIssueScheme"
+                        : issue.kind === "link-handler" ? "board.registrationIssueLinkHandler"
                         : issue.kind === "settings" ? "board.registrationIssueSettings"
                             : issue.kind === "browser-url-mask" ? "board.registrationIssueBrowserMask"
                                 : "board.registrationIssueCapability";

@@ -17,6 +17,9 @@ export interface CapabilityRegistration extends BoardCapabilityDeclaration {
     name: string;
     handlerKey: string;
     origin: "platform" | "board";
+    /** Local board folder. Internal: reaches the app-window snapshot only, never a client-facing projection. */
+    boardRoot?: string;
+    boardName?: string;
     backend?: CapabilityBackendKind;
     methods: Record<string, CapabilityMethod>;
 }
@@ -45,7 +48,8 @@ class CapabilityRegistry {
         const previous = this.boards;
         this.boards = snapshot.boards.flatMap((board) => (board.capabilities ?? []).filter((declaration) => isBoardDeclarable(declaration.id) && !declaration.id.startsWith("system.")).map((declaration, index) => ({
             ...declaration, version: declaration.version ?? 1, priority: declaration.priority ?? 50,
-            provider: boardRootDigest(BoardRoot.from(board.boardRoot)), name: board.boardName ?? "", handlerKey: `${boardRootDigest(BoardRoot.from(board.boardRoot))}:${index}`,
+            provider: boardRootDigest(BoardRoot.from(board.boardRoot)), name: board.boardName ?? "",
+            boardRoot: board.boardRoot, boardName: board.boardName, handlerKey: `${boardRootDigest(BoardRoot.from(board.boardRoot))}:${index}`,
             origin: "board" as const, backend: "board-service" as const, methods: Object.fromEntries(Object.entries(declaration.methods ?? {}).filter(([, method]) =>
                 method.kind === "open" || (!!board.service && board.canStartService))),
         })).filter((entry) => Object.keys(entry.methods).length > 0)).map((entry) => {

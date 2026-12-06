@@ -358,4 +358,32 @@ export default [
             await bestEffort(() => untrustBoard(ctx, root));
         }
     }),
+
+    test("the first-trust dialog names claimed link schemes and later scheme changes do not ask again", async (ctx) => {
+        const root = fixtureBoard(ctx, "link-handler");
+        const manifestPath = path.join(root, "board-manifest.json");
+        const original = await ctx.app.fs.read(manifestPath);
+        let page;
+        try {
+            await ctx.call("boards.registerBoard", [root], { dialog: true });
+            await waitForDialog(ctx, (title) => title === "Trust this board?");
+            ctx.expect(await ctx.call("dialogs[0].linkHandlerSchemes", undefined, { dialog: true })).toEqual(["lhdb"]);
+            await ctx.call("dialogs[0].click", ["Trust Board"], { dialog: true });
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.boards.list(),
+                (boards) => boards.some((board) => board.trusted && board.root.toLowerCase() === root.toLowerCase()),
+            );
+            const changed = JSON.parse(original);
+            changed.linkHandlers = [{ schemes: ["lhdb", "lhextra"], capability: "test.linkhandler.open" }];
+            await resetBoardFile(ctx, root, "board-manifest.json", `${JSON.stringify(changed, null, 2)}
+`);
+            // A permission-change dialog would block opening the board; a scheme change must not.
+            page = await openBoardPage(ctx, root);
+            ctx.expect(typeof page.id).toBe("string");
+        } finally {
+            await bestEffort(() => closeBoardPage(ctx, page?.id));
+            await bestEffort(() => resetBoardFile(ctx, root, "board-manifest.json", original));
+            await bestEffort(() => untrustBoard(ctx, root));
+        }
+    }),
 ];

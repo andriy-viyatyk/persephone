@@ -9,19 +9,19 @@ const NO_LAYOUT_MESSAGE = "This page is a catalogue or API/format reference rath
 const GUIDE_NOT_FOUND_EXAMPLE = 'guides["editors/grid"]';
 
 const GUIDES_MEMBERS: readonly IAiMember[] = [
-    { name: "search", kind: "method", signature: "search(query: string, limit = 10)", summary: "Search documentation text across the guide corpus; use helpSearch for the live descriptor graph." },
-    { name: "whatsNew", kind: "property", summary: "What's new: the release notes / changelog section for the running version, and what changed since you last saw this app; use guides[\"whats-new\"] for the complete release notes history." },
+    { name: "search", kind: "method", signature: "search(query, limit = 10)", summary: "Search guide text; helpSearch searches the live object model instead." },
+    { name: "whatsNew", kind: "property", summary: "Release notes for the running version (what's new); full history: guides[\"whats-new\"]." },
 ];
 
 const GUIDE_PAGE_MEMBERS: readonly IAiMember[] = [
-    { name: "layout", kind: "property", summary: "The page's ## Layout schema; catalogue and API/format reference pages may legitimately have none." },
+    { name: "layout", kind: "property", summary: "The page's ## Layout schema; reference pages have none." },
 ];
 
 const GUIDE_SEARCH_DESCRIPTOR: IAiVisionDescriptor = {
     kind: "GuideSearch",
     summary: "Text search over documentation pages.",
     members: [],
-    help: "guides.search(query, limit = 10) searches documentation text across all indexed Markdown pages; use helpSearch for the live descriptor graph and object-model paths.",
+    help: "Hits carry \"call\" (read the page) and \"open\" (its guide URL). For object-model paths use helpSearch.",
 };
 
 const SEARCH_ARGUMENTS = [
@@ -63,9 +63,9 @@ export class GuidesNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Guides",
-            summary: "Documentation tree and text search for how to do something or where it is. Reading a page returns its text for your own use; to SHOW the user a guide, open the page's \"open\" URL — pages.openUrl(\"persephone-guide://editors/grid\") for a Markdown tab, or pages[\"about-page\"].editor.open(\"editors/grid\") for the About guide browser — never by copying its text into a new page. Use guides.search(query) for what the documentation says about X, and guides.whatsNew for what changed in this release.",
+            summary: "How-to documentation tree. Reading a page returns its text for your own use; to SHOW the user a guide, open its \"open\" URL — pages.openUrl(\"persephone-guide://editors/grid\") (Markdown tab) or pages[\"about-page\"].editor.open(\"editors/grid\") (About guide browser) — never copy its text into a new page.",
             members: GUIDES_MEMBERS,
-            help: "Reading a guide page returns its text for your use; showing the user a guide means opening it — not copying its text into a new page. pages.openUrl(\"persephone-guide://editors/grid\") opens an ordinary Markdown tab, while pages[\"about-page\"].editor.open(\"editors/grid\") opens it in the About guide browser next to the version card. Every tree entry and search hit carries both strings: \"call\" to read the page, \"open\" to show it. guides.search searches documentation text; helpSearch searches the live descriptor graph for object-model paths.",
+            help: "Tree entries and search hits carry \"call\" (the path that reads the page) and \"open\" (its guide URL).",
             children: async () => toChildren(await this.index.getTree()),
             index: key => typeof key === "string" ? this.createNode(key) : undefined,
             provide: name => GUIDES_MEMBERS.some(member => member.name === name)
@@ -104,6 +104,7 @@ class GuideFolderNode implements IAiVisible {
             kind: "GuideFolder",
             summary: `Guide folder "${this.path}".`,
             members: [],
+            childrenLimit: 30,
             children: async () => toChildren(await this.getChildren()),
             index: key => typeof key === "string" ? this.createNode(joinPath(this.path, key)) : undefined,
             provide: name => ({ value: this.createNode(joinPath(this.path, name)) }),
@@ -139,8 +140,8 @@ class GuidePageNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "GuidePage",
-            summary: `Guide page "${this.path}"; its terminal value is front-matter-stripped text.`,
-            help: `Read this page for its text; show it by opening pages.openUrl("${guideUrl(this.path)}") as a Markdown tab or pages["about-page"].editor.open("${this.path}") in the About browser — not by copying its text into a new page.`,
+            summary: `Guide page "${this.path}"; reading it returns its text.`,
+            help: `To show it to the user: pages.openUrl("${guideUrl(this.path)}") or pages["about-page"].editor.open("${this.path}"), never a copy of its text.`,
             members: GUIDE_PAGE_MEMBERS,
             summarize: async () => {
                 const page = await this.index.getPage(this.path);
@@ -163,7 +164,7 @@ function toChildren(nodes: readonly GuideTreeNode[]): readonly IAiChild[] {
     return nodes.map(node => ({
         segment: childSegment(node),
         kind: node.kind === "folder" ? "GuideFolder" : "GuidePage",
-        summary: `${node.kind === "folder" ? `folder: ${node.path}` : `${node.title}: ${node.summary}`}${formatDiagnostics(node)}`,
+        summary: `${node.kind === "folder" ? `${node.children.length} entries` : `${node.title}: ${node.summary}`}${formatDiagnostics(node)}`,
     }));
 }
 

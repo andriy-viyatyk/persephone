@@ -16,6 +16,7 @@ import { onWebContentsGone } from "./webcontents-lifetime";
 import { requestRenderer, RENDERER_REQUEST_NO_TIMEOUT } from "./renderer-rpc";
 import type { OpenedCapabilityChannel } from "./capability-backend";
 import { capabilityBackendRegistry } from "./capability-backend-registry";
+import { boardLinkWindowRouter } from "./board-link-window-router";
 
 export type CapabilityCaller = { kind: "platform" | "agent" } | { kind: "board-page" | "board-service"; provider: string };
 export interface CapabilityOptions { version?: number; provider?: string; filter?: { mime?: string; representation?: string }; forOpen?: boolean }
@@ -30,6 +31,8 @@ export interface CapabilityCallContext {
     parentRequestId?: string;
     deadlineMs?: number;
     originatingWindowId?: number;
+    /** Window-selection request from an app window link pipeline; the capability client sets it only for platform callers. */
+    linkHandler?: boolean;
     caller?: CapabilityCallerIdentity;
     invocation?: MainCapabilityInvocationContext;
     channelDelivery?: ChannelDelivery;
@@ -299,17 +302,22 @@ class CapabilityRouter {
         if (invocation.depth + 1 > MAX_INTENT_DEPTH || chain.includes(registration.handlerKey)) throw codedError("cycle");
         const count = this.handlerCounts.get(registration.handlerKey) ?? 0;
         if (!unlimited && count >= MAX_OUTSTANDING_INTENTS_PER_HANDLER) throw codedError("busy");
-        const target = context.target ?? context.owner
+        const callerTarget = context.target ?? context.owner
             ?? (invocation.originatingWindowId !== undefined ? openWindows.getRendererByWindowId(invocation.originatingWindowId) : undefined)
             ?? (bound.caller.kind === "board-service" ? openWindows.getLastFocusedNormalRenderer() : undefined);
-        const window = target && !target.isDestroyed() ? BrowserWindow.fromWebContents(target) : null;
-        const windowData = window ? openWindows.findWindowDataByWindow(window) : undefined;
-        if (!target || !windowData?.rendererReady) throw codedError("no-handler");
+        const callerWindow = callerTarget && !callerTarget.isDestroyed() ? BrowserWindow.fromWebContents(callerTarget) : null;
+        const callerWindowData = callerWindow ? openWindows.findWindowDataByWindow(callerWindow) : undefined;
+        if (!callerTarget || !callerWindowData?.rendererReady) throw codedError("no-handler");
         const board = registration.origin === "board" ? capabilityRegistry.board(registration.provider) : undefined;
         if (registration.origin === "board" && !board) throw codedError("untrusted");
         const deadlineAt = Math.min(Date.now() + (context.deadlineMs ?? registration.methods[method].timeoutMs), context.deadlineAt ?? Infinity);
         if (deadlineAt <= Date.now()) throw codedError("timeout");
         if (context.signal?.aborted || context.owner?.isDestroyed()) throw codedError("cancelled");
+        // The hint selects a window only; the exact bound provider was authorized above and again before dispatch.
+        const lease = context.linkHandler && bound.caller.kind === "platform" && context.owner
+            && registration.origin === "board" && registration.boardRoot
+            ? boardLinkWindowRouter.acquire(registration.boardRoot, callerTarget) : undefined;
+        const target = lease?.target ?? callerTarget;
         const requestId = randomUUID();
         const dispatch: BoundOpenDispatch = {
             registration: { id: registration.id, version: registration.version, priority: registration.priority,
@@ -318,6 +326,7 @@ class CapabilityRouter {
                 ...(registration.representation !== undefined ? { representation: registration.representation } : {}),
                 ...(registration.alwaysOpensNewPage !== undefined ? { alwaysOpensNewPage: registration.alwaysOpensNewPage } : {}) },
             request: { requestId, id: registration.id, version: registration.version, payload, chain: [...chain], depth: invocation.depth, deadlineAt },
+            ...(lease?.pageId ? { pageId: lease.pageId } : {}),
         };
         this.handlerCounts.set(registration.handlerKey, count + 1);
         const openAbort = new AbortController();
@@ -341,11 +350,13 @@ class CapabilityRouter {
             let outcome: CapabilityOutcome | undefined;
             try {
                 this.authorize(bound, method);
+                boardLinkWindowRouter.reveal(target, callerTarget);
                 outcome = await requestRenderer("capabilityOpen", dispatch, { webContents: target }, RENDERER_REQUEST_NO_TIMEOUT, signal);
             } catch (error) { throw toOpenError(error); }
             return checkedJson({ ...(typeof outcome?.pageId === "string" ? { pageId: outcome.pageId } : {}), result: outcome?.result ?? null });
         } finally {
             clearTimeout(deadlineTimer);
+            lease?.release();
             unsubscribe();
             stopTarget();
             stopOwner?.();

@@ -18,6 +18,41 @@ export interface MonacoEditorHostProps {
     onChange?: (value: string) => void;
 }
 
+/**
+ * The span that differs between two texts, after trimming the common prefix and suffix:
+ * `current[start, currentEnd)` is replaced by `next[start, nextEnd)`. The boundaries never split
+ * a CRLF pair or a surrogate pair, so they are valid model offsets.
+ */
+function findChangedSpan(current: string, next: string): { start: number; currentEnd: number; nextEnd: number } {
+    const shortest = Math.min(current.length, next.length);
+    let start = 0;
+    while (start < shortest && current.charCodeAt(start) === next.charCodeAt(start)) start++;
+    if (start > 0 && isPairLead(current.charCodeAt(start - 1))) start--;
+
+    let currentEnd = current.length;
+    let nextEnd = next.length;
+    while (currentEnd > start && nextEnd > start && current.charCodeAt(currentEnd - 1) === next.charCodeAt(nextEnd - 1)) {
+        currentEnd--;
+        nextEnd--;
+    }
+    // The character at the boundary is part of the common suffix; keep a pair's second half with its first.
+    if (currentEnd < current.length && isPairTrail(current.charCodeAt(currentEnd))) {
+        currentEnd++;
+        nextEnd++;
+    }
+    return { start, currentEnd, nextEnd };
+}
+
+/** First half of a two-unit sequence: `\r` (of CRLF) or a high surrogate. */
+function isPairLead(code: number): boolean {
+    return code === 13 || (code >= 0xd800 && code <= 0xdbff);
+}
+
+/** Second half of a two-unit sequence: `\n` (of CRLF) or a low surrogate. */
+function isPairTrail(code: number): boolean {
+    return code === 10 || (code >= 0xdc00 && code <= 0xdfff);
+}
+
 function createHostRoot(): HTMLDivElement {
     const root = document.createElement("div");
     root.className = "monaco-editor-host-root";
@@ -105,7 +140,9 @@ export class MonacoEditorHostView extends VanillaView<MonacoEditorHostProps> {
     public setValue(value: string): void {
         const editor = this.assertReady();
         const model = editor.getModel();
-        if (!model || model.getValue() === value) return;
+        if (!model) return;
+        const current = model.getValue();
+        if (current === value) return;
 
         const previousSuppression = this.suppressOnChange;
         this.suppressOnChange = true;
@@ -113,10 +150,16 @@ export class MonacoEditorHostView extends VanillaView<MonacoEditorHostProps> {
             if (editor.getOption(monaco.editor.EditorOption.readOnly)) {
                 editor.setValue(value);
             } else {
-                const range = model.getFullModelRange();
+                // Replace only the span that differs. The edit stays undoable, and the undo stack
+                // (which Monaco never caps) keeps the changed span instead of two full copies of
+                // the text for every sync of a file that something else keeps rewriting.
+                const span = findChangedSpan(current, value);
                 editor.executeEdits("external-sync", [{
-                    range,
-                    text: value,
+                    range: monaco.Range.fromPositions(
+                        model.getPositionAt(span.start),
+                        model.getPositionAt(span.currentEnd),
+                    ),
+                    text: value.slice(span.start, span.nextEnd),
                     forceMoveMarkers: true,
                 }]);
                 editor.pushUndoStop();

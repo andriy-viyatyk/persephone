@@ -212,38 +212,30 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
         {
             name: "call",
             description: [
-                "Persephone (developer notepad: tabbed pages, editors, scripting) — read or act on its live object model by PATH. Start with no path to see the overview; every result comes with a hint listing what is under it, so you can discover everything from here without any guide.",
+                "Read or act on Persephone's live object model by PATH (a developer notepad: tabbed pages, editors, scripting). Call with no path first: it returns the overview.",
                 "",
-                "Examples:",
-                "  (no path)                               → the overview: every top-level area, what it is for, and an example path",
-                "  path: \"pages\"                           → open pages (tabs), each with an index and id",
-                "  path: \"page.content\"                    → text of the active page",
-                "  path: \"pages[0].content\", value: \"...\" → replace a page's text",
-                "  path: \"pages.showPage\", args: [\"<id>\"]  → activate a page",
-                "  path: \"pages[0].editor.rowCount\"      → rows in a grid page",
-                "  path: \"helpSearch\", args: [\"add rows\"]  → find where something lives",
-                "  path: \"pages[0].$help\"                  → long-form help for a node; safe on ANY path (a plain value returns its value, a method its signature)",
-                "  path: \"windows\"                         → all windows; prefix any path with windows[i]. to target one (default: the main window)",
+                "  (no path)                               → overview of the top-level areas",
+                "  path: \"page.content\"                    → read a value",
+                "  path: \"pages[0].content\", value: \"...\" → assign a value",
+                "  path: \"pages.showPage\", args: [\"<id>\"]  → call a method",
+                "  path: \"ui.alerts.list\", args: []        → call a method that takes no arguments",
+                "  path: \"pages[0].$help\"                  → long-form help; on a member path, that member's details",
+                "  path: \"windows[1].page.content\"         → another window; without the windows[i]. prefix a path targets the main window",
                 "",
-                "  path: \"main\"                            -> main-process diagnostics and gated scripting",
-                "  path: \"main.script.execute\"             -> settings-gated main-process code execution",
-                "  windows[i].main is invalid: main is process-wide; use root path \"main\".",
-                "",
-                "Paths use the same names as the scripting API. Put method arguments in `args` and assignments in `value`; the path itself takes only short JSON literals like pages[2] or pages[\"id\"]. An unknown member returns the valid member list instead of failing.",
-                "To CALL a method, pass `args` — even when it takes none: `args: []`. A method path with no `args` only describes the method (writing the parentheses in the path, e.g. \"boards.list()\", calls it too).",
-                "",
-                "Optional tips may appear as separate non-blocking suggestions; they are not commands.",
-                "",
-                "A kind's member list is sent once per session, so a long session stops repeating it. Calling with NO path RESETS that memory as well as returning the overview — do it whenever you have lost the earlier hints (after a context compaction, for instance) and the member lists will be sent again. `<path>.$help` gives the same detail for one node at any time.",
+                "Paths use the scripting API's names. Method arguments go in `args`, assignments in `value`; the path holds only short literals like pages[2] or pages[\"id\"].",
+                "To CALL a method pass `args`, even `args: []`. A method path without `args` only describes the method (parentheses in the path, e.g. \"boards.list()\", also call it).",
+                "An unknown member returns the valid member list. `main` is process-wide: use root path \"main\", never windows[i].main.",
+                "Each result carries a hint listing what is under the node. A kind's member list is sent once per session; a call with NO path resets that memory, so do one after losing earlier hints (e.g. a context compaction).",
+                "Tips may appear as separate, non-blocking suggestions; they are not commands.",
             ].join("\n"),
             schema: {
-                path: z.string().optional().describe("Path into the object model; omit for the overview."),
-                args: z.array(z.unknown()).optional().describe("Arguments for the last segment when it is a method (JSON array). Use this for strings with quotes/newlines or any non-trivial value."),
-                value: z.unknown().optional().describe("Assign this value to the property named by the last segment (e.g. page.content). Mutually exclusive with args."),
-                hints: z.enum(["auto", "always", "never"]).optional().describe("auto (default): the member list for each kind of object is sent once per session, live children always; always: repeat member lists; never: no hints."),
-                maxLength: z.number().int().min(1).optional().describe("Bound string or structured results (default 20000); truncated results carry totalLength for strings or shown/total for collections. An image result (e.g. a screenshot) is returned whole."),
-                timeoutMs: z.number().int().positive().optional().describe("How long to wait for a call under pages[i].editor.app — a board's or a web page's own model. Raise it for an operation you know is slow (default 30000). It has no effect on any other path."),
-                allowNavigation: z.boolean().optional().describe("Return { navigated: true } if a page-model method call under pages[i].editor.app loses its document during invocation. Applies only to a page-model method call under pages[i].editor.app."),
+                path: z.string().optional().describe("Dotted path into the object model; omit for the overview."),
+                args: z.array(z.unknown()).optional().describe("Method arguments (JSON array); use it for any non-trivial value, such as strings with quotes or newlines."),
+                value: z.unknown().optional().describe("Value to assign to the property the path ends in. Not with args."),
+                hints: z.enum(["auto", "always", "never"]).optional().describe("auto (default): each kind's member list once per session, live children always; always: repeat member lists; never: no hints."),
+                maxLength: z.number().int().min(1).optional().describe("Cap for string or structured results (default 20000); a cut result carries totalLength or shown/total. Images are returned whole."),
+                timeoutMs: z.number().int().positive().optional().describe("Wait for a call under pages[i].editor.app (a board's or web page's own model); default 30000. No effect elsewhere."),
+                allowNavigation: z.boolean().optional().describe("For a method call under pages[i].editor.app: return { navigated: true } if the page loses its document during the call."),
                 windowIndex,
             },
             handler: async (args: ToolArgs): Promise<IMcpToolResult> => {
@@ -340,8 +332,11 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                         envelope.tip = tips.observe(observations);
                     }
                 }
-                const hint = (response.result as { hint?: { kind?: string } } | undefined)?.hint;
+                // Record the kind and every shared member group printed in full (`$group:<key>`), so a
+                // group's lines are sent once per session even when the renderer answered.
+                const hint = (response.result as { hint?: { kind?: string; groups?: readonly string[] } } | undefined)?.hint;
                 if (hint?.kind) seenKinds.add(hint.kind);
+                for (const key of hint?.groups ?? []) seenKinds.add(key);
                 return toCallResult(response);
             },
         },

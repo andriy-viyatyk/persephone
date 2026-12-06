@@ -18,6 +18,10 @@ import { createLinkData } from "../../../shared/link-data";
 import { t } from "../../../shared/i18n/t";
 import { ui } from "../ui";
 import type { RendererRpcServer } from "../renderer-rpc";
+import { openBoardTreePage, refreshBoardTreePages } from "./board-tree-page";
+import { isBoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
+import { isAcceptedBoardLinkHandler, isAcceptedBoardSchemeForRoot, schemeOf } from "../../content/scheme-registry";
+import { fpIsAbsolute } from "../../core/utils/file-path";
 
 function cloneJson(value: unknown): unknown {
     const seen = new Set<object>();
@@ -63,6 +67,15 @@ function resolveBoardHost(ownerId: string) {
         throw new Error("The Board is no longer attached to its hosting page.");
     }
     return { page, boardEditor, boardRoot, contextEditor };
+}
+
+function isAllowedBoardLinkTarget(target: string, boardRoot: string): boolean {
+    if (fpIsAbsolute(target) || /^data:image\/png;base64,/i.test(target)) return true;
+    const scheme = schemeOf(target);
+    if (!scheme) return false;
+    if (["file", "http", "https", "mailto"].includes(scheme)) return true;
+    // A link handler is open to every board; a content-provider scheme stays with its owner.
+    return isAcceptedBoardLinkHandler(target) || isAcceptedBoardSchemeForRoot(target, boardRoot);
 }
 
 function invokeThemeMethod(method: string, callArgs: unknown[]): unknown {
@@ -184,15 +197,20 @@ export function registerBoardHostRpc(server: RendererRpcServer): void {
         if (!params || typeof params.target !== "string" || !params.target.trim()
             || typeof params.boardRoot !== "string" || !params.boardRoot) throw new Error("Invalid board openRawLink request.");
         const { target, boardRoot } = params;
-        const editor = typeof params.editor === "string" ? params.editor : undefined;
+        const handlerLink = isAcceptedBoardLinkHandler(target);
+        // A handler link focuses its claiming board; it never redirects or replaces the calling page.
+        const editor = !handlerLink && typeof params.editor === "string" ? params.editor : undefined;
         const revealLine = typeof params.revealLine === "number" ? params.revealLine : undefined;
         const highlightText = typeof params.highlightText === "string" ? params.highlightText : undefined;
-        const reuseKey = typeof params.reuseKey === "string" ? params.reuseKey : undefined;
+        const reuseKey = !handlerLink && typeof params.reuseKey === "string" ? params.reuseKey : undefined;
         if (params.inPlace !== undefined && typeof params.inPlace !== "boolean") {
             throw new Error("Invalid board openRawLink inPlace option.");
         }
-        const inPlace = params.inPlace === true;
+        const inPlace = !handlerLink && params.inPlace === true;
         try {
+            if (!isAllowedBoardLinkTarget(target, boardRoot)) {
+                throw new Error("The Board does not own this link scheme.");
+            }
             const page = inPlace
                 ? resolveBoardHost(typeof params.ownerId === "string" ? params.ownerId : "").page
                 : undefined;
@@ -215,6 +233,19 @@ export function registerBoardHostRpc(server: RendererRpcServer): void {
             void ui.notify(t("api.actionFailed", { action, error: errMessage(error) }), "error");
             throw error;
         }
+    });
+    server.register("openTree", async (params): Promise<null> => {
+        if (!params || typeof params.boardRoot !== "string" || !params.boardRoot) {
+            throw new Error("Invalid board openTree request.");
+        }
+        await openBoardTreePage(pages, params, params.boardRoot);
+        return null;
+    });
+    server.register("refreshTree", async (params): Promise<number> => {
+        if (!isBoardRefreshTreeRequest(params) || typeof params.boardRoot !== "string" || !params.boardRoot) {
+            throw new Error("Invalid board refreshTree request.");
+        }
+        return refreshBoardTreePages(pages, params, params.boardRoot);
     });
     server.register("openBoard", async (params): Promise<null> => {
         if (!params || typeof params.folder !== "string" || !params.folder.trim()) throw new Error("Invalid board openBoard request.");

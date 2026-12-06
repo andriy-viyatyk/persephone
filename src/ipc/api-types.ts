@@ -17,6 +17,7 @@ import type { BoardPipesApi } from "./contracts/board-pipes";
 import type { SiteExtensionsApi, SiteExtensionsEvents } from "./contracts/site-extensions";
 import type { PathWatchApi, PathWatchEvents } from "./contracts/path-watch";
 import type { BrowserApi, BrowserEvents } from "./contracts/browser";
+import type { BrowserSessionsApi, BrowserSessionsEvents } from "./contracts/browser-sessions";
 import type { EventObject } from "./contracts/event-object";
 import type { WireError } from "../shared/wire-error";
 
@@ -32,11 +33,11 @@ export const APP_WINDOW_CDP_KEY = "__app-window__";
 export type Api =
     WindowApi & AppApi & FilesApi & DownloadsApi & CapabilitiesApi & McpMnemeApi & AudioApi &
     ClipboardApi & RecordingApi & MediaApi & ShellApi & GitApi & BoardsApi & ModuleServicesApi &
-    VoiceTypingApi & BoardPipesApi & SiteExtensionsApi & PathWatchApi & BrowserApi;
+    VoiceTypingApi & BoardPipesApi & SiteExtensionsApi & PathWatchApi & BrowserApi & BrowserSessionsApi;
 export type EventApi =
     WindowEvents & AppEvents & FilesEvents & DownloadsEvents & CapabilitiesEvents & McpMnemeEvents &
     AudioEvents & ClipboardEvents & BoardsEvents & ModuleServicesEvents & VoiceTypingEvents &
-    SiteExtensionsEvents & PathWatchEvents & BrowserEvents;
+    SiteExtensionsEvents & PathWatchEvents & BrowserEvents & BrowserSessionsEvents;
 export type { EventObject };
 export type { HostServiceChannelRequest } from "./contracts/module-services";
 export type { CreateBoardShortcutRequest } from "./contracts/window";

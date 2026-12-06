@@ -37,7 +37,25 @@ import { errMessage } from "../shared/utils";
  * page. Never matches Tor (`browser-tor-…`) or the app session.
  */
 const PROFILE_PARTITION_RE = /^(?:persist:browser-.+|browser-incognito-[0-9a-f-]+)$/;
+/** An Incognito page's own in-memory partition (`getPartitionString`). */
+const INCOGNITO_PARTITION_RE = /^browser-incognito-[0-9a-f-]+$/;
 const TOKEN_RE = /^[a-f0-9]{32}$/;
+
+/** Release everything a closed page's in-memory session still holds. */
+async function emptyClosedSession(ses: Session, partition: string): Promise<void> {
+    try {
+        await ses.closeAllConnections();
+        await Promise.all([
+            ses.clearCache(),
+            ses.clearStorageData(),
+            ses.clearCodeCaches({}),
+            ses.clearHostResolverCache(),
+            ses.clearAuthCache(),
+        ]);
+    } catch (err) {
+        console.warn(`[browser-network] Could not empty ${partition}: ${errMessage(err)}`);
+    }
+}
 
 /** Cap on the egress IP lookup, so an unreachable proxy cannot hang the dialog. */
 const LOOKUP_TIMEOUT_MS = 20_000;
@@ -97,11 +115,19 @@ class BrowserNetworkService {
         return { token };
     }
 
-    /** Drop an Incognito page's entry when the page closes; its session dies with it. */
+    /**
+     * Drop an Incognito page's entry when the page closes, and empty its session.
+     *
+     * Electron never destroys a session: an in-memory partition keeps its HTTP cache, storage and
+     * pooled connections in the main and network processes until the app quits. Each Incognito
+     * page has its own partition, so without this every closed page stays in memory (measured:
+     * ~75 MB after 18 page loads).
+     */
     release(partition: string): void {
-        if (!partition.startsWith("browser-incognito-")) return;
+        if (!INCOGNITO_PARTITION_RE.test(partition)) return;
         const entry = this.proxied.get(partition);
         if (entry) this.forget(partition, entry);
+        void emptyClosedSession(session.fromPartition(partition), partition);
     }
 
     /** True when `ses` is a browser profile session currently behind a proxy. */

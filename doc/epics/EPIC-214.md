@@ -7,7 +7,7 @@
 
 ## Overview
 
-This is phase 2 of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md). Phase 1
+This is phase 2 of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md). Phase 1
 ([EPIC-213](EPIC-213.md)) made the core work on Linux: the UI suite passes in WSL and in GitHub Actions. This epic
 makes Persephone behave like a desktop application on Ubuntu: window and tray, a second launch handing files to the
 running app, terminal and external tools, default browser and board shortcuts, the file clipboard and drag and drop,
@@ -17,8 +17,8 @@ WSL's GUI support is not a GNOME desktop, so the exit check runs in a Hyper-V Ub
 Wayland (roadmap decision 8). The first task sets that VM up and writes the checklist; the last task runs it. Work in
 between is developed in WSL and checked in the VM.
 
-Inputs: roadmap Phase 2, the [inventory](../reviews/multiplatform-2026-11/inventory.md) items WIN-7 to 11, 14 to 17,
-30 and 31, and the [runtime findings](../reviews/multiplatform-2026-11/runtime-findings.md) R-4 to R-7. EPIC-213 also
+Inputs: roadmap Phase 2, the [inventory](../reviews/archive/multiplatform-2026-11/inventory.md) items WIN-7 to 11, 14 to 17,
+30 and 31, and the [runtime findings](../reviews/archive/multiplatform-2026-11/runtime-findings.md) R-4 to R-7. EPIC-213 also
 left GNOME-only checks for this epic (see US-2219).
 
 ## Goals

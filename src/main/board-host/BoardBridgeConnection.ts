@@ -48,6 +48,7 @@ export interface BoardBridgeConnectionOptions {
     reserveWatch: (rootKey: string) => void;
     releaseWatch: (rootKey: string) => void;
     closeServiceChannels: (boardId: string) => void;
+    closeBrowserSessions: (boardId: string) => void;
     releaseTsProjects: (connection: BoardBridgeConnection) => Promise<void>;
 }
 
@@ -119,6 +120,7 @@ export class BoardBridgeConnection {
         this.token = "";
         this.capabilities.dispose();
         this.options.closeServiceChannels(this.boardId);
+        this.options.closeBrowserSessions(this.boardId);
         if (this.watchdog) {
             clearTimeout(this.watchdog);
             this.watchdog = undefined;

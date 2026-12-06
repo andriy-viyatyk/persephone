@@ -53,6 +53,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
                 permissions: proposed,
                 serviceDeclared: false,
                 capabilities: [],
+                linkHandlerSchemes: [],
                 serviceInterfaces: [],
                 uses: snapshot.manifestUses,
                 change: { granted: snapshot.permissions, proposed, changes, legacyTransition, grantedUses: snapshot.uses, proposedUses: snapshot.manifestUses, useChanges: snapshot.useChanges },
@@ -81,7 +82,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
     if (manifest) await ensureBoardDisplayText(boardRoot, manifest).catch((): void => undefined);
     const disclosure = manifest
         ? boardTrustDisclosure(manifest)
-        : { permissions: BoardGrant.fromManifest(undefined).toWire(), serviceDeclared: false, capabilities: [] as string[], serviceInterfaces: [], uses: [] };
+        : { permissions: BoardGrant.fromManifest(undefined).toWire(), serviceDeclared: false, capabilities: [] as string[], linkHandlerSchemes: [] as string[], serviceInterfaces: [], uses: [] };
     const englishName = manifest?.name?.trim() || fpBasename(boardRoot);
     const boardName = boardDisplayText(boardRoot, manifest, boardMetadataKeys.name, englishName);
     const accepted = await showTrustBoardDialog(boardRoot, { ...disclosure, boardName });

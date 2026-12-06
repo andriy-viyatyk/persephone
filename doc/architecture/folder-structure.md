@@ -171,6 +171,11 @@ components; its `BoardsPanelEditorModel` and `BoardsSecondaryView` own the optio
 The process-neutral `src/shared/board/board-explorer-root.ts` owns the fallback order for a new
 board-page Explorer. `src/renderer/editors/board/model/BoardWorkingFolder.ts` owns a transient
 working-folder declaration, and `frame/working-folder-bridge.ts` routes its trusted main-frame API.
+Board browser sessions are split across `src/shared/board/` manifest and wire contracts,
+`src/main/browser-session/` window, profile and navigation owners, `src/main/board-host/` board
+ownership and RPC dispatch, and `src/renderer/api/browser-sessions/` client state. The dedicated
+session window renderer lives under `src/renderer/ui/app/`; the tab control and session popover
+live under `src/renderer/ui/tabs/`.
 The optional Clipboard panel has a separate editor and view under `src/renderer/editors/clipboard/`,
 while its history state and IPC operations live in `src/renderer/api/clipboard-history.ts`; board://
 pipe resources are served from `src/renderer/content/pipe-resource-server.ts`.
@@ -204,6 +209,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── settings-schema.ts  # Ordered setting defaults, normalization, options, ranges, and migrations
 │   ├── settings-effects.ts # Settings-driven process and feature side effects
 │   ├── browser-profiles.ts # Internal browser-profile rules, partition lookup, and permission IPC
+│   ├── browser-sessions/    # Renderer clients for board-owned browser-session IPC and page state
 │   ├── site-extensions.ts  # Site-extension validation, listings, and trust summary
 │   ├── speech/             # Shared speech provider, typed session and microphone services
 │   │   ├── SpeechTranscriptionProvider.ts
@@ -257,6 +263,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── proc.ts             # IProc implementation (app.proc.execute) — the ipcRenderer transport for the shared execute() handle (shared/execute-handle.ts); compile-time drift guard keeps it in sync with runner-channels.ts
 │   ├── terminal.ts         # openTerminalAt(dir) helper — reads terminal.command, auto-detects pwsh→powershell→cmd on first use and saves it, then launches ("Open Terminal here")
 │   ├── module-service.ts   # Renderer client for main-routed service requests, direct board channels, and the optional per-window host-renderer lease
+│   ├── module-service-tree-availability.ts # Board-root/type notifications when a tree provider registers again
 │   ├── board-service-settings.ts # Trust- and service-gated settings reads/subscriptions for host-managed board services
 │   ├── ts-project-files.ts # Bounded tsconfig-based TypeScript project file selection
 │   ├── ts-project-registry.ts # Board-owned TypeScript project roots and file lookup
@@ -289,6 +296,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── IPageHost.ts            # IPageHost interface — editor↔owner contract (PageModel + BrowserPanelHost)
 │   │   ├── PageRestore.ts          # Deferred restore state, cancellation, readiness and typed retry
 │   │   ├── RecoveryPlaceholder.ts  # Failed-restore descriptor, retry/close coordination and cache protection
+│   │   ├── StartupPageRestore.ts    # Startup placeholders, renderer-ready gate, retry and completion signals
+│   │   ├── PageRecovery.ts          # Identity-checked recovery-page reconstruction and replacement
 │   │   ├── SecondaryViewsModel.ts  # Reactive sidebar layout state (open, width, activePanel)
 │   │   ├── panel-key.ts            # Composite panel-key helpers (`${editorId}::${panelId}`)
 │   │   ├── PagesModel.ts           # Base: state, subscriptions, composes submodels
@@ -417,6 +426,10 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── tree-providers/           # ITreeProvider implementations
 │   │   ├── FileTreeProvider.ts  # Local filesystem directories
 │   │   ├── ArchiveTreeProvider.ts # Archives (ZIP, RAR, 7z, TAR, cab, ISO — read-only)
+│   │   ├── ProxyTreeProvider.ts # Trusted board service tree over the module-service provider channel
+│   │   ├── board-tree-watches.ts # Explorer folder-watch intents and replay when the service registers again
+│   │   ├── tree-provider-factory.ts # Type-to-provider construction shared by tree hosts
+│   │   ├── tree-provider-identity.ts # Stable identity for persisted board tree sources
 │   │   ├── tree-provider-capabilities.ts # Classified watch batches and internal provider capability predicates
 │   │   ├── tree-provider-link.ts # tree-category:// link format (encode/decode)
 │   │   ├── MnemeTreeProvider.ts  # ITreeProvider over a Mneme root — browse like a filesystem; create/rename/delete; drag-drop import
@@ -436,6 +449,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── MainPageView.ts         # Native root layout and view lifecycle
 │   │   ├── AppHeaderView.ts        # App-window header composition
 │   │   ├── BoardWindowHeaderView.ts # Board-window header composition
+│   │   ├── SessionWindowView.ts      # Single-page browser-session window renderer
 │   │   ├── HeaderStatusIndicatorsView.ts # App-only status indicators
 │   │   ├── RecordingControlsView.ts # Recording controls and chrome snapshot
 │   │   ├── GlobalMuteButtonView.ts # Shared app-level mute control
@@ -452,6 +466,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── PageTabsView.ts         # Native tab strip and scroll projection
 │   │   ├── PageTab.ts              # Tab props/constants and shared helpers
 │   │   ├── PageTabView.ts          # Native tab presentation, drag, and activation behavior
+│   │   ├── PageTabSessionsButton.ts # Board browser-session button and tooltip
+│   │   ├── BrowserSessionsPopoverView.ts # Session profile, URL, attention, show/hide and close actions
 │   │   └── PageTabs.css
 │   ├── sidebar/            # Sidebar/menu panel
 │   │   ├── MenuBarView.ts          # Native top menu bar
@@ -545,6 +561,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── rehypeMarkdownOverrides.ts # HAST rewrites for links and task-list inputs
 │   │   ├── rehypeHighlight.ts        # Search text highlighting
 │   │   ├── rehypeHeadingIds.ts       # Heading slug ids for #fragment links (+ slugifyHeading)
+│   │   ├── rehypeDetailsBody.ts      # Wraps details content for the expanded-block guide line
 │   │   ├── markdown-nav.ts           # isLocalMarkdownHref — local-.md link detection for in-page nav
 │   │   └── index.ts
 │   │
@@ -1020,6 +1037,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── TreeProviderView.ts # Native tree chrome and UIKit Tree wiring
 │   │   ├── TreeProviderViewModel.ts # Controlled expansion, search projection, selection, actions, and drops
 │   │   ├── provider-tree-store.ts # Provider tree builds, expanded-child listing, and serialized watch refresh
+│   │   ├── provider-tree-watch-controller.ts # Provider watch wiring and serialized refresh application
+│   │   ├── provider-tree-folder-watches.ts # Watch subscriptions for the visible, effectively expanded folders
 │   │   ├── provider-tree-expansion.ts # Saved paths and normal/deep-search expansion state
 │   │   ├── tree-provider-node.ts # Provider tree node transforms and lookup helpers
 │   │   ├── tree-search-filter.ts # Search matching and display-tree filtering
@@ -1175,6 +1194,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   ├── tools/              # Advertised tool definitions — call, the whole manifest
 │   └── ai-vision/          # Main-process AiVision roots, service descriptors, and gated main scripting
 ├── browser-service.ts      # Browser composition and IPC-facing service surface
+├── browser-session/         # Board-owned session windows, profile routing, and host navigation policy
 ├── media-grants.ts         # One-shot recording, voice-typing, transcript and audio-window grant instances
 ├── one-shot-frame-grant.ts # Reusable one-shot grant lifecycle and optional frame binding
 ├── site-permission-store.ts # Persistent profile decisions and in-memory private-session decisions
@@ -1234,6 +1254,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── board-host/              # Main-side board host lifecycle and MessagePort collaborators
 │   ├── BoardHostService.ts  # Board mount/theme/port/frame lifecycle orchestration for IPC handlers
 │   ├── BoardFrameRegistry.ts # Mounted-frame identity and metadata used by dialogs, CDP and board pipes
+│   ├── BoardBrowserSessions.ts # Board-authorized browser-session ownership and event routing
 │   ├── BoardBridgeConnection.ts # Per-port watches, capability client, TypeScript projects, cursors, watchdog and disposal
 │   ├── BoardBridgeConnections.ts # Live connection index, host teardown, watch reservations and load reporting
 │   ├── BoardJobRetention.ts # Busy-owner job retention and per-sink/owner/host reaping
@@ -1306,6 +1327,7 @@ unguarded `ipcMain` listener or handler.
 ├── contracts/              # Domain request signatures, event payloads, and endpoint-specific timeout exemptions
 │   ├── app.ts              # Application APIs and lifecycle event contracts
 │   ├── boards.ts           # Board lifecycle, bridge, automation, and catalog APIs/events
+│   ├── browser-sessions.ts # Board-owned browser-session IPC and event contract
 │   ├── window.ts           # Window and display APIs/events
 │   └── ...                 # Audio, files, capabilities, Git, module services, and other domains
 ├── api-types.ts            # Composes domain contracts into Api and EventApi

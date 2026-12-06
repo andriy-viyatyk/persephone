@@ -139,7 +139,7 @@ The board opens immediately after creation.
 | open, run, edit and manage boards; the demo board, icon and error log | [getting-started](getting-started.md) |
 | configure board settings, the toolbar, the right-click menu, or the sidebar panel | [board-ui](board-ui.md) |
 | declare services, capabilities and intents | [services-and-capabilities](services-and-capabilities.md) |
-| handle capability and intent requests | [capability-handlers](capability-handlers.md) |
+| handle capability and intent requests, or open the board from a URL scheme | [capability-handlers](capability-handlers.md) |
 | serve content providers or claim Browser downloads | [content-providers](content-providers.md) |
 | make a board the editor for a file type or folder | [custom-editors](custom-editors.md) |
 | handle source opens, unsaved work, content-host and stream-host editors | [custom-editors-advanced](custom-editors-advanced.md) |

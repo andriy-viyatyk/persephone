@@ -4,7 +4,7 @@
 import { AI_VISION_SCHEMA_VERSION, expose } from "ai-vision/remote";
 import { createElements, highlightElement } from "ai-vision/dom";
 import type { IAiElementDeclaration } from "ai-vision";
-import { AI_VISION_HOST_SIGNAL } from "ai-vision";
+import { AI_VISION_HOST_SIGNAL, getAiVision } from "ai-vision";
 import { validateSiteActions } from "./shared/site-extension-actions";
 import type { SiteActionDefinition } from "./shared/site-extension-actions";
 import { createSiteExtensionHelpers } from "./site-extension-helpers";
@@ -28,6 +28,7 @@ declare const params: Readonly<Record<string, unknown>>;
 const target = window as unknown as { __persephoneSiteRuntime?: SiteRuntime };
 if (!target.__persephoneSiteRuntime) {
     let remote: ReturnType<typeof expose> | undefined;
+    let exposedRoot: object | undefined;
     const cleanups: Array<() => void> = [];
     let handlers = new Map<string, () => unknown>();
     let nextFetchId = 0;
@@ -43,6 +44,7 @@ if (!target.__persephoneSiteRuntime) {
         expose(root) {
             remote?.dispose();
             remote = expose(root);
+            exposedRoot = root;
             helpers.bindRemote(remote);
             return remote;
         },
@@ -117,6 +119,7 @@ if (!target.__persephoneSiteRuntime) {
             }
             remote?.dispose();
             remote = undefined;
+            exposedRoot = undefined;
         },
         createElements: (declarations: readonly IAiElementDeclaration[]) =>
             createElements(declarations, highlightElement),
@@ -127,6 +130,28 @@ if (!target.__persephoneSiteRuntime) {
         __ownsRemote: { value: helpers.ownsRemote },
         __beginInvocation: { value: helpers.beginInvocation },
         __finishInvocation: { value: helpers.finishInvocation },
+        // Board site-script calls: the declared method runs directly, so the result is not shaped, capped or JSON-encoded.
+        __hasModel: { value: (): boolean => exposedRoot !== undefined },
+        __callExposed: {
+            value: async (name: string, args: readonly unknown[]): Promise<unknown> => {
+                const root = exposedRoot;
+                if (!root) throw Object.assign(new Error("No site model is exposed."), { code: "no-model" });
+                const member = getAiVision(root)?.members.find((item) => item.name === name);
+                const method = member?.kind === "method" ? (root as Record<string, unknown>)[name] : undefined;
+                if (typeof method !== "function") {
+                    throw Object.assign(new Error(`"${name}" is not a declared method of the site model.`), { code: "not-a-method" });
+                }
+                const invocation = helpers.beginInvocation();
+                try {
+                    const value: unknown = await method.apply(root, args);
+                    helpers.finishInvocation(invocation, true);
+                    return value;
+                } catch (error) {
+                    helpers.finishInvocation(invocation, false);
+                    throw error;
+                }
+            },
+        },
     });
     target.__persephoneSiteRuntime = Object.freeze(runtime);
 }

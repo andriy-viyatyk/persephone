@@ -16,7 +16,7 @@ work page, while opening a right-pinned page shows it in a popover over that pag
 
 ```
 +---------------------------------------------------------------------+
-| [page-tab] [language] [title] [sound]               [close/ungroup] |  one tab in the header strip; conditional controls stay inside it
+| [page-tab] [language] [title] [sound]                 [close/ungroup] |  one tab in the header strip; conditional controls stay inside it
 +---------------------------------------------------------------------+
 ```
 
@@ -27,6 +27,7 @@ work page, while opening a right-pinned page shows it in a popover over that pag
 - Language/editor type → `tab-language`
 - Close or ungroup → `tab-close`
 - Sound indicator → `tab-sound`
+- Browser sessions button (after the title, before sound or close) → `tab-sessions`; its popover → `tab-sessions-popover`, rows → `tab-session-row`, row buttons → `tab-session-toggle` and `tab-session-close`
 - Tab title → no entry: content text, not an addressable control
 
 ### When a tab is grouped or modified
@@ -74,12 +75,20 @@ from the tab, or moved to another window; right-click one to unpin it or move it
 +---------------------------------------------------------------------+
 ```
 
+### When a board has browser sessions open
+
+```
++---------------------------------------------------------------------+
+| [page-tab] [title] [sessions]                          [close]      |  session control follows the title
++---------------------------------------------------------------------+
+```
+
 ### Drawn controls without `elements`
 
 - Tab title text — no entry: title is content, not an interactive control.
 - Tab right-click menu — no entry: transient popup outside the shell contract.
 
-Evidence: `PageTabView.ts:136-158,370-403` and `ui-element-contract.md:98-124`.
+Evidence: `PageTabView.ts:350-368,465-471` and `ui-element-contract.md:98-124`.
 
 ## Tab controls and states
 
@@ -90,10 +99,23 @@ Evidence: `PageTabView.ts:136-158,370-403` and `ui-element-contract.md:98-124`.
 | Language button | Chooses Monaco syntax highlighting for the active page | `[data-name="tab-language"]` |
 | Close button | Closes a page, or ungroups it when grouped; becomes a dot for unsaved changes | `[data-name="tab-close"]` |
 | Mute button | Appears when the page plays audio | `[data-name="tab-sound"]` |
+| Sessions button | Appears after the title, before sound or close, while the board has a browser session open | `[data-name="tab-sessions"]` |
 | Title text | The visible tab title | `[data-part="title-label"]` |
 
 Tab state attributes include `data-active`, `data-modified`, `data-pinned`, `data-temp`,
 `data-deleted`, `data-grouped`, and `data-has-encryption`.
+
+## Browser sessions button
+
+A board that reads a signed-in website can open a **browser session**, a window it controls. While
+the board has at least one, its tab shows a globe button before the sound button. Its tooltip lists
+one line per session, such as "example.com (hidden)". A warning dot appears when a hidden session
+tried to leave its allowed sites and was blocked; **Show** clears it. Click the button for a popover
+with one row per session: site, profile, address, hidden or visible, and the attention reason. Each
+row has **Show** or **Hide** and **Close**. **Hide** is disabled while the page is outside the sites
+the board declared. Closing from here tells the board the user ended the session. Sessions also end
+when the board reloads, its tab closes or moves to another window. Right-pinned chips have no room for
+the button.
 
 ## Language and pinned-tab shapes
 

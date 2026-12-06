@@ -18,51 +18,46 @@ import { PageHistoryNode } from "../ai-vision/page-history";
 import { PagePanelsNode } from "../ai-vision/page-panels";
 import { PageTabNode } from "../ai-vision/page-tab";
 import { isArchiveFile, isArchivePath, isPlainLocalPath } from "../../core/utils/file-path";
+import { isLocalFileProvider } from "../../content/tree-providers/tree-provider-capabilities";
+import type { ExplorerEditor } from "../../editors/explorer/ExplorerEditorModel";
 
 const PAGE_MEMBERS: readonly IAiMember[] = [
-    { name: "id", kind: "property", summary: "Stable page id (use in pages[\"<id>\"])." },
+    { name: "id", kind: "property", summary: "Stable page id (pages[\"<id>\"])." },
     { name: "title", kind: "property", summary: "Tab title." },
-    { name: "filePath", kind: "property", summary: "Backing file path, or nothing for an unsaved page." },
-    { name: "workspaceFolder", kind: "property", summary: "The project folder this page's Explorer is rooted at — this page's workspace (Persephone's equivalent of a VS Code workspace folder). Nothing when the page has no folder Explorer." },
-    { name: "modified", kind: "property", summary: "Whether there are unsaved changes, including a board-reported draft." },
-    { name: "pinned", kind: "property", summary: "Whether the tab is pinned on the left; right-pinned tabs are false." },
-    { name: "pinSide", kind: "property", summary: "Tab pin side: left, right, or undefined when unpinned." },
-    { name: "content", kind: "property", writable: true, summary: "The page's text (text-based editors only; empty for browser/image pages). Assign with \"value\"." },
-    { name: "pipe", kind: "property", node: true, summary: "The current primary content pipe and its live provider/transformer status." },
-    { name: "language", kind: "property", writable: true, summary: "Language id. Assigning changes it and returns { ok: true }; use page.tab.highlight(\"tab-language\") when the user asks where it is changed." },
-    { name: "tab", kind: "property", node: true, summary: "This page's tab-strip entry and its visible controls." },
-    { name: "editor", kind: "property", node: true, summary: "Current editor facade; inspect its id to discover the available operations. A tab left open after its editor was closed reports an empty id and no .editor child — open a file into it with pages.navigatePageTo, or close it." },
-    { name: "editorSwitches", kind: "property", node: true, summary: "The current editor, toolbar-identical switch options, and unrestricted editor switching." },
-    { name: "history", kind: "property", node: true, summary: "This page's live page-model Back and Forward history." },
+    { name: "filePath", kind: "property", summary: "Backing file path, or undefined for an unsaved page." },
+    { name: "workspaceFolder", kind: "property", summary: "The folder this page's Explorer is rooted at (its workspace), or undefined." },
+    { name: "modified", kind: "property", summary: "Unsaved changes, including a board-reported draft." },
+    { name: "pinned", kind: "property", summary: "Pinned on the left; a right-pinned tab is false." },
+    { name: "pinSide", kind: "property", summary: "\"left\", \"right\" or undefined." },
+    {
+        name: "content", kind: "property", writable: true,
+        summary: "The page's text (text-based editors; empty for browser and image pages). Assign with \"value\".",
+        help: "A read or assignment is the raw source; success does not mean a structured editor rendered it. Parse JSON before writing structured content, and to check the rendered editor, activate the page and use window.screen.snapshot().",
+    },
+    { name: "pipe", kind: "property", node: true, summary: "Content pipe status." },
+    { name: "language", kind: "property", writable: true, summary: "Language id; assigning returns { ok: true }. Asked where it is changed, use page.tab.highlight(\"tab-language\")." },
+    { name: "tab", kind: "property", node: true, summary: "This page's tab and its controls." },
+    { name: "editor", kind: "property", node: true, summary: "Current editor facade; its id tells which operations exist." },
+    { name: "editorSwitches", kind: "property", node: true, summary: "Switch this page's editor." },
+    { name: "history", kind: "property", node: true, summary: "This page's Back and Forward history." },
     { name: "data", kind: "property", summary: "Free-form per-page data bag shared between scripts." },
-    { name: "panels", kind: "property", node: true, summary: "Live sidebar panels, writable persistent width, bare-id expansion, and whole-sidebar toggle." },
-    { name: "grouped", kind: "property", summary: "The page shown beside this one.", caution: "reading it CREATES a grouped page if none exists" },
-    { name: "runScript", kind: "method", signature: "runScript()", summary: "Run this page's JavaScript/TypeScript content as a script; returns the output text." },
-    { name: "save", kind: "method", signature: "save() -> boolean", summary: "Save the current page through its content host; returns whether it saved. An untitled page opens Save As and returns dialog attention while waiting for the user's choice." },
+    { name: "panels", kind: "property", node: true, summary: "This page's sidebar panels." },
+    { name: "grouped", kind: "property", summary: "The page shown beside this one; to only look, use pages.groupedPage.", caution: "reading it CREATES a grouped page if none exists" },
+    { name: "runScript", kind: "method", signature: "runScript()", summary: "Run this page's JavaScript/TypeScript content; returns the output text.", caution: "runs code" },
+    {
+        name: "save", kind: "method", signature: "save() -> boolean",
+        summary: "Save the page; returns whether it saved.",
+        help: "An untitled page opens Save As and returns dialog attention while the user chooses; a cancelled dialog returns false. A page with no file content (no content host) throws.",
+    },
 ];
 
 const PAGE_HELP = `
-One open page (tab). page and pages.activePage identify the active page the user works on; a
-right-pinned page may appear in a popover over it without becoming active. Plain properties describe
-the page; content holds text for text-based editors and can
-be assigned with value. editor is the current editor facade; inspect editor.id to narrow its operation
-union (for example, if page.editor.id is "grid-json", page.editor.addRows(5) is valid). editorSwitches
-exposes the toolbar's merged options and switchTo(id), which accepts any registered editor id.
-tab is this page's tab-strip entry and its curated controls; its title remains available even when a
-pinned tab hides title text. Use pages.showPage, closePage, pinTab, unpinTab, and moveTab for tab
-actions. history is this page's live Back and Forward history; it exposes page-model destinations,
-not Browser webview history. The panels node is a live view of the page's sidebar. Grouped is a side-by-side page and
-creates one when none exists. A successful content read or assignment reports the raw source, not
-that a structured editor rendered it successfully. Parse JSON before writing structured content,
-or REST content, then activate the page and use window.screen.snapshot() when you need to verify the
-rendered editor. A page can have NO editor: a tab stays open when its editor is closed under it (for
-example after its board is deleted), rendering as an "Empty" tab. Such a page is listed here like any
-other and can be activated, pinned, moved and closed; its editor id is empty, content and language
-read empty, and pages.navigatePageTo(pageId, filePath) opens a file into it.
-Call save() to save the current main editor's content host; it returns the host's boolean result.
-An untitled page opens Save As and returns dialog attention while it waits for the user's choice;
-the call returns false if the dialog is cancelled. A page with no content host throws because it has
-no file content to save.
+Narrow page.editor.id before editor-specific calls: if it is "grid-json", page.editor.addRows(5) is
+valid.
+A page can have NO editor: a tab stays open when its editor is closed under it (for example after its
+board is deleted) and shows as "Empty". It is listed and can be activated, pinned, moved and closed;
+its editor id is empty, it has no .editor child, content and language read empty, and
+pages.navigatePageTo(pageId, filePath) opens a file into it.
 `;
 
 interface IBrowserPrivacyState {
@@ -131,10 +126,10 @@ export class PageWrapper implements IAiVisible {
     /** The folder this page's Explorer is rooted at — Persephone's equivalent of a VS Code
      * workspace folder; undefined when the page has no Explorer or is browsing an archive. */
     get workspaceFolder(): string | undefined {
-        const explorer = (this.page as PageModel | null)?.findExplorer?.();
-        if (!explorer) return undefined;
-        const state = explorer.state.get() as { rootPath?: string };
-        const rootPath = state.rootPath;
+        const explorer = (this.page as PageModel | null)?.findExplorer?.() as ExplorerEditor | undefined;
+        if (!explorer?.treeProvider || !isLocalFileProvider(explorer.treeProvider)) return undefined;
+        const state = explorer.state.get() as { rootPath?: string; tree?: { rootPath?: string } };
+        const rootPath = state.tree?.rootPath ?? state.rootPath;
         // Archive pages use the raw archive file as the Explorer root, so reject both archive
         // entries and archive files while retaining the required plain-local-path gate.
         if (!rootPath || !isPlainLocalPath(rootPath)
@@ -210,7 +205,7 @@ export class PageWrapper implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Page",
-            summary: "One open page (tab): its text, content pipe status, language, editor facade, editor switches, page history, live sidebar panels, and grouped page.",
+            summary: "One open page (tab).",
             members: PAGE_MEMBERS,
             help: PAGE_HELP,
             identity: () => `pages[${JSON.stringify(this.id)}]`,
@@ -245,7 +240,7 @@ export class PageWrapper implements IAiVisible {
         if (this.pipe) children.push({
             segment: ".pipe",
             kind: "ContentPipe",
-            summary: "the primary content pipe's read-only stage status",
+            summary: "content pipe status",
         });
         const pageId = this.id;
         if (pages.query.isGrouped(pageId)) {
@@ -292,14 +287,18 @@ export class PageWrapper implements IAiVisible {
     }
 
     async runScript(): Promise<string> {
-        if (!this.model) {
+        await pages.startupRestore.waitForSettled();
+        const page = pages.query.findPage(this.id);
+        const attached = page?.mainEditor;
+        if (!attached) {
             throw new Error(`Page ${JSON.stringify(this.id)} has no editor, so there is no script to run.`);
         }
-        const language = this.language;
+        const current = new PageWrapper(attached, this.releaseList, this.outputFlags, this.callContext, page);
+        const language = current.language;
         const { isScriptLanguage } = await import("../transpile");
         if (!isScriptLanguage(language)) throw new Error("runScript() is only available for javascript/typescript pages");
         const { scriptRunner } = await import("../ScriptRunner");
-        return scriptRunner.runWithResult(this.content, this.model, language);
+        return scriptRunner.runWithResult(current.content, attached, language);
     }
 
     async save(): Promise<boolean> {

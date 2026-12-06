@@ -4,19 +4,16 @@ import type { LinkItem } from "../../editors/link-editor/linkTypes";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 
 const LINK_EDITOR_MEMBERS: readonly IAiMember[] = [
-    { name: "links", kind: "property", summary: "All links (complete data, not filtered by UI)." },
+    { name: "links", kind: "property", summary: "All links, unfiltered by the UI, as copies { id, url, title, category, tags, pinned, isDirectory }." },
     { name: "categories", kind: "property", summary: "All category names." },
     { name: "tags", kind: "property", summary: "All tag names." },
-    { name: "linksCount", kind: "property", summary: "Total number of links." },
-    { name: "addLink", kind: "method", signature: "addLink(url: string, title?: string, category?: string): void", summary: "Add a new link." },
-    { name: "deleteLink", kind: "method", signature: "deleteLink(id: string): void", summary: "Delete a link by ID.", caution: "deletes link data" },
-    { name: "updateLink", kind: "method", signature: "updateLink(id: string, data: { title?: string; category?: string; url?: string }): void", summary: "Update link properties. Map url to the link's href." },
+    { name: "linksCount", kind: "property", summary: "Total links." },
+    { name: "addLink", kind: "method", signature: "addLink(url, title?, category?)", summary: "Add a link." },
+    { name: "deleteLink", kind: "method", signature: "deleteLink(id)", summary: "Delete a link at once, without a confirmation.", caution: "deletes the link" },
+    { name: "updateLink", kind: "method", signature: "updateLink(id, data: { title?, category?, url? })", summary: "Update a link's title, category or url." },
 ];
 
-const LINK_EDITOR_HELP = `Access via pages[i].editor after narrowing editor.id to "link-view".
-Links, categories, and tags management. links are copied LinkItem projections: href is exposed as
-url, and each snapshot includes pinned and isDirectory state. addLink(), updateLink(), and
-deleteLink() are model-backed; deleteLink() does not open a confirmation dialog.`;
+const LINK_EDITOR_HELP = "";
 
 /**
  * Safe facade around LinkEditor for script access.
@@ -31,9 +28,9 @@ export class LinkEditorFacade extends EditorFacadeBase<LinkEditor> implements IA
 
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
-            kind: "LinkEditor", summary: "Links management facade.",
+            kind: "LinkEditor", summary: "Links collection: links, categories and tags.",
             members: LINK_EDITOR_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             help: LINK_EDITOR_HELP,
             summarize: () => ({
                 kind: "LinkEditor", id: this.id, name: this.name,

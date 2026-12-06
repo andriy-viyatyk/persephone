@@ -7,7 +7,7 @@
 
 ## Overview
 
-Step 6 of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap (section 3 E and G2). Trusted
+Step 6 of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap (section 3 E and G2). Trusted
 input in browser pages still differs from a user's pointer in three ways the pilot suite hit: a click whose target is
 re-rendered by a hover handler silently produces no `click`, CSS `:hover` is not applied so hover-revealed controls
 stay invisible, and there is no press / move / release member to inspect a gesture while the button is held. Separately,

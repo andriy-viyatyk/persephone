@@ -47,6 +47,24 @@
         visibility: hidden;
     }
 
+    /* The sessions button stays visible while the page owns sessions; the dot is its attention marker. */
+    [data-type="page-tab"] [data-part="sessions-button"] {
+        position: relative;
+        display: inline-flex;
+        flex-shrink: 0;
+    }
+
+    [data-type="page-tab"] [data-part="sessions-button"] > [data-type="dot"] {
+        position: absolute;
+        top: 1px;
+        right: 1px;
+        pointer-events: none;
+    }
+
+    [data-type="page-tab"] [data-part="sessions-button"] > [data-type="dot"][hidden] {
+        display: none;
+    }
+
     [data-type="page-tab"] [data-part="sound-button"][data-active] {
         visibility: visible;
     }
@@ -270,7 +288,8 @@
     }
 
     [data-type="page-tab"][data-mode="right"] [data-part="title-label"],
-    [data-type="page-tab"][data-mode="right"] [data-part="sound-button"] {
+    [data-type="page-tab"][data-mode="right"] [data-part="sound-button"],
+    [data-type="page-tab"][data-mode="right"] [data-part="sessions-button"] {
         display: none;
     }
 

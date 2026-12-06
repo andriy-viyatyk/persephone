@@ -91,7 +91,7 @@ export class PageTabsView extends VanillaView<object> {
         // A board window opens only the pages its board asks for; new custom pages belong in a
         // normal Persephone window, so board mode has no new-page button.
         this.root.append(this.wrapper);
-        if (!appWindow.isBoardMode) this.root.append(this.addButton.root);
+        if (!appWindow.isEphemeral) this.root.append(this.addButton.root);
 
         this.child(this.scrollLeftButton).mount();
         this.child(this.scrollRightButton).mount();

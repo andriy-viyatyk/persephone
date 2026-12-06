@@ -1,5 +1,6 @@
 import { api } from "../../../ipc/renderer/api";
 import rendererEvents from "../../../ipc/renderer/renderer-events";
+import { BoardRoot } from "../../../shared/board/board-root";
 import { MainSnapshotMirror } from "../../core/state/MainSnapshotMirror";
 
 export type CapabilityIndex = Awaited<ReturnType<typeof api.getCapabilityIndex>>;
@@ -17,5 +18,22 @@ export class CapabilityIndexMirror extends MainSnapshotMirror<CapabilityIndex | 
 
     registrations(): CapabilityIndex["legacyRegistrations"] {
         return this.snapshot?.legacyRegistrations ?? [];
+    }
+
+    /**
+     * The exact provider key of the board at `boardRoot` for one open capability, or undefined when
+     * the mapping is absent, stale or ambiguous. Matches by board root equality plus id and version;
+     * the provider digest is computed by main and never derived here.
+     */
+    boardOpenProvider(boardRoot: string, id: string, version: number): string | undefined {
+        const root = BoardRoot.tryFrom(boardRoot);
+        if (!root) return undefined;
+        const providers = new Set<string>();
+        for (const entry of this.snapshot?.registrations ?? []) {
+            if (entry.origin !== "board" || entry.id !== id || entry.version !== version) continue;
+            if (!entry.boardRoot || entry.methods.open?.kind !== "open") continue;
+            if (root.equals(entry.boardRoot)) providers.add(entry.provider);
+        }
+        return providers.size === 1 ? [...providers][0] : undefined;
     }
 }

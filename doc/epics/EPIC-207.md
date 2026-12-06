@@ -7,7 +7,7 @@
 
 ## Overview
 
-Step 5 of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap (section 3 F). A test cannot set
+Step 5 of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap (section 3 F). A test cannot set
 up a browser page **before the app's scripts run**, and cannot observe or shape what leaves the page: a temporary
 extension is injected when the document is ready, after the app has already read its storage and captured `fetch`.
 The pilot suite worked around this by patching `URL.createObjectURL`, `XMLHttpRequest.prototype.open`, dispatching

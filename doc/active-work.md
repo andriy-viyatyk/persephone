@@ -8,13 +8,12 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
-*(none)*
+- *(none)*
 
 ## Planned
 
 - *(no epic)*
-  - [ ] US-2242: Packaged Linux build: intermittent main-process SIGILL. Seen twice in EPIC-216's exit run: once when systemd stopped every app process at once, and once at the start of the `boards/bridge` module under `--app` (GdkPixbuf "loaders could not be found" warnings just before). A targeted rerun passed 18/18. Get a symbolized stack (`/var/crash/_opt_persephone_persephone.1000.crash`, `apport-retrace`) before guessing
-  - [ ] US-2241: "Start Mneme" on the Mneme page starts the sidecar but leaves the page "Disconnected" while `mneme.enabled` is false (the shared connection follows only the setting; `MnemeConfigView` `mneme-start` → `restartMneme`). Found in the EPIC-216 exit run, all platforms; decide whether Start should also enable the setting
+  - [ ] [US-2269: Promotion follow-ups (tracking)](tasks/US-2269-promotion-follow-ups/README.md) — what US-2265 left open: 3 maintainer waits + Glama rating, Glama Auto-Release and ai-vision npm keywords (user), optional articles/pitches
   - [ ] [US-2139: Board hotkeys](tasks/US-2139-board-hotkeys/README.md) — recorded idea, not investigated: a board declares an action with a default hotkey, the user can rebind it, and it works with no board page open
 
 ## Scheduled

@@ -13,10 +13,20 @@ rejected with `error` code `busy`; it is not queued or interleaved. The provider
 
 | Request | Fields | Meaning |
 |---|---|---|
-| `send` | `text`, optional reserved `attachments` | Start one turn. V1 providers may reject non-empty attachments as unsupported. |
+| `send` | `text`, optional `attachments` | Start one turn. See [Image attachments](#image-attachments). |
 | `interrupt` | — | Interrupt the active turn; no-op if idle. |
 | `approval-response` | `requestId`, `decision: "allow" \| "allow-session" \| "deny"`, optional `message` | Resolve a pending approval, subject to the provider's permission ceiling. |
 | `close` | — | End the live session and close the channel. |
+
+### Image attachments
+
+`attachments` is an optional array of `{type:"image", mediaType, data}`. `mediaType` is
+`image/png`, `image/jpeg`, `image/gif` or `image/webp`; `data` is plain base64, not a `data:` URL.
+With at least one valid image, `text` may be an empty string. A provider that accepts images sets
+`capabilities.images: true` in its description and states its own count and size limits (Agent
+Chat: 5 images, about 700 KiB each). A provider without that flag, or a request over its limits or
+with an unknown attachment type, is rejected with an `error`; images are never dropped silently.
+Callers that send only `text` are unaffected.
 
 ## Provider events
 

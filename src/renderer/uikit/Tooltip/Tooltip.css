@@ -15,5 +15,7 @@
 
     [data-type="tooltip"] [data-part="content"] {
         display: block;
+        /* A string content may carry line breaks (one line per entry). */
+        white-space: pre-line;
     }
 }

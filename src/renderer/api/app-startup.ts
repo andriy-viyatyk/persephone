@@ -21,11 +21,14 @@ export interface AppStartupContext {
     reportBackgroundFailure(name: string, error: unknown): void;
     setPages(pages: PagesModel): void;
     getPages(): PagesModel;
-    setRendererEventsService(service: { openLaunchInput(input: LaunchInput): Promise<void> }): void;
+    setRendererEventsService(service: { openLaunchInput(input: LaunchInput): Promise<void>; releaseStartupEvents(): void }): void;
+    getRendererEventsService(): { releaseStartupEvents(): void } | undefined;
     openStartupInput(input: LaunchInput): Promise<void>;
     checkEmptyPage(): void;
     notifyMnemeExited(error: string): void;
     openRawLink(link: ILinkData): Promise<void>;
+    /** True in a browser-session window (a stripped host for one browser page). */
+    readonly isSessionWindow: boolean;
 }
 
 /** One operation in the ordered renderer startup table. */
@@ -35,6 +38,10 @@ export interface AppStartupEntry {
     readonly start: (context: AppStartupContext) => Promise<void> | void;
     readonly background?: true;
     readonly delayMs?: number;
+    /** Not run in a browser-session window (no content restore, user scripts, launch inputs or endpoints that need an `openWindows` record). */
+    readonly skipInSessionWindow?: true;
+    /** Runs only in a browser-session window. */
+    readonly sessionWindowOnly?: true;
 }
 
 export const appStartupEntries: readonly AppStartupEntry[] = [
@@ -65,6 +72,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
     },
     {
         name: "module-service-status",
+        skipInSessionWindow: true,
         phase: "services",
         start: async () => {
             const { moduleServiceStatus } = await import("./module-service-status");
@@ -81,6 +89,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
     },
     {
         name: "board-vars-watch",
+        skipInSessionWindow: true,
         phase: "services",
         start: async () => {
             const { boardVars } = await import("./board-vars/BoardEnvStore");
@@ -108,6 +117,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
     },
     {
         name: "published-boards",
+        skipInSessionWindow: true,
         phase: "services",
         background: true,
         start: async () => {
@@ -117,6 +127,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
     },
     {
         name: "board-install-registry",
+        skipInSessionWindow: true,
         phase: "services",
         background: true,
         start: async () => {
@@ -126,6 +137,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
     },
     {
         name: "registered-tools",
+        skipInSessionWindow: true,
         phase: "services",
         background: true,
         start: async () => {
@@ -241,6 +253,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
     },
     {
         name: "voice-typing",
+        skipInSessionWindow: true,
         phase: "events",
         start: async () => {
             const { voiceTypingService } = await import("./speech/voice-typing/VoiceTypingService");
@@ -248,7 +261,18 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         },
     },
     {
+        name: "browser-sessions-store",
+        skipInSessionWindow: true,
+        phase: "events",
+        // The sessions tab button reads this window's mirror of the main-process session list.
+        start: async () => {
+            const { browserSessionsStore } = await import("./browser-sessions/session-store");
+            browserSessionsStore.start();
+        },
+    },
+    {
         name: "mneme-exit-notification",
+        skipInSessionWindow: true,
         phase: "events",
         start: async (context) => {
             const ipcRendererEvents = (await import("../../ipc/renderer/renderer-events")).default;
@@ -259,6 +283,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
     },
     {
         name: "mneme-and-autoload-startup",
+        skipInSessionWindow: true,
         phase: "deferred",
         delayMs: 1500,
         background: true,
@@ -273,6 +298,9 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
             }
             try {
                 const { autoloadService } = await import("./autoload-service");
+                const startupRestore = context.getPages().startupRestore;
+                await Promise.all([startupRestore.settled, startupRestore.ready]);
+                if (startupRestore.isClosed) return;
                 await autoloadService.loadScripts();
             } catch (error) {
                 context.reportBackgroundFailure("autoload-startup", error);
@@ -280,7 +308,18 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         },
     },
     {
+        name: "browser-session-ready",
+        phase: "before-mount",
+        sessionWindowOnly: true,
+        // The session window is not an `openWindows` record; this is its own ready signal to main.
+        start: async () => {
+            const { api } = await import("../../ipc/renderer/api");
+            await api.browserSessionWindowReady();
+        },
+    },
+    {
         name: "launch-board-window",
+        skipInSessionWindow: true,
         phase: "before-mount",
         // Resolve and lock the board page before startup inputs can navigate elsewhere.
         start: async (context) => {
@@ -296,14 +335,19 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
     },
     {
         name: "startup-inputs",
+        skipInSessionWindow: true,
         phase: "before-mount",
         start: async (context) => {
             const { api } = await import("../../ipc/renderer/api");
             const startupInputs = await api.getStartupInputs();
-            for (const input of startupInputs) {
-                await context.openStartupInput(input);
-            }
-            context.checkEmptyPage();
+            const pages = context.getPages();
+            void Promise.all([pages.startupRestore.settled, pages.startupRestore.ready]).then(async () => {
+                if (pages.startupRestore.isClosed) return;
+                for (const input of startupInputs) await context.openStartupInput(input);
+                context.checkEmptyPage();
+                const events = context.getRendererEventsService();
+                events?.releaseStartupEvents();
+            });
         },
     },
 ];
@@ -315,6 +359,7 @@ export async function runAppStartupPhase(
 ): Promise<void> {
     for (const entry of appStartupEntries) {
         if (entry.phase !== phase) continue;
+        if (context.isSessionWindow ? entry.skipInSessionWindow : entry.sessionWindowOnly) continue;
         if (entry.delayMs !== undefined) {
             setTimeout(() => runBackgroundEntry(entry, context), entry.delayMs);
         } else if (entry.background) {

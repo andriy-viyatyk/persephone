@@ -15,53 +15,51 @@ import { pathWatchService } from "../../path-watch-service";
 import { MainUnseenModeNode } from "./main-unseen-mode";
 import { MainSessionNode } from "./main-session";
 import { desktopAwareness } from "../../desktop-awareness";
+import { getProcessMetricsSnapshot } from "./main-process-metrics";
 
-const CAUTION_TOR_RESTART = "restarts the shared Tor daemon and disrupts every active Tor browser partition; bootstrap can take up to 90 seconds.";
-const CAUTION_BOARD_CANCEL = "aborts the board archive download and removes its partial ZIP.";
-const CAUTION_NETWORK_CLEAR = "irreversibly clears the selected in-memory network log.";
-const CAUTION_SCRIPT = "main-process code has a larger blast radius; it can freeze or terminate the whole app.";
-const CAUTION_SCRIPT_TIMEOUT = "a synchronous infinite loop blocks the main event loop and cannot be interrupted by the timeout; it freezes every window until the code returns or the process is killed.";
+const CAUTION_TOR_RESTART = "disrupts every Tor browser page in every window; bootstrap takes up to 90 s";
+const CAUTION_BOARD_CANCEL = "deletes the partial download";
+const CAUTION_NETWORK_CLEAR = "clears the log irreversibly";
+const CAUTION_SCRIPT = "runs code in the main process; can freeze or kill the whole app";
 
 const MAIN_MEMBERS: readonly IAiMember[] = [
-    { name: "windows", kind: "property", node: true, summary: "The same live window collection exposed at the root windows path." },
-    { name: "mcp", kind: "property", node: true, summary: "MCP HTTP server state and bounded session metadata." },
-    { name: "tor", kind: "property", node: true, summary: "Shared Tor daemon status and partition-scoped restart." },
+    { name: "windows", kind: "property", node: true, summary: "Same collection as the root windows." },
+    { name: "mcp", kind: "property", node: true, summary: "MCP server state and sessions." },
+    { name: "tor", kind: "property", node: true, summary: "Tor daemon status and restart." },
     { name: "boards", kind: "property", node: true, summary: "Board protocol registrations and archive downloads." },
-    { name: "downloads", kind: "property", node: true, summary: "Read-only download manager snapshots; use renderer downloads.* to change them." },
-    { name: "networkLog", kind: "property", node: true, summary: "Bounded browser network metadata by registration key." },
-    { name: "runtime", kind: "property", node: true, summary: "Bounded application, runtime, path, uptime, and memory diagnostics." },
+    { name: "downloads", kind: "property", node: true, summary: "Download snapshots (read-only)." },
+    { name: "networkLog", kind: "property", node: true, summary: "Browser network metadata by key." },
+    { name: "runtime", kind: "property", node: true, summary: "Versions, paths, uptime, per-process memory." },
     { name: "script", kind: "property", node: true, summary: "Settings-gated main-process script execution." },
-    { name: "watchers", kind: "property", node: true, summary: "Read-only bounded path-watch diagnostics." },
-    { name: "unseenMode", kind: "property", node: true, summary: "Temporary process-wide control for animation and timer throttling while unseen." },
-    { name: "session", kind: "property", node: true, summary: "Current process-wide desktop session lock state." },
+    { name: "watchers", kind: "property", node: true, summary: "Path-watch diagnostics." },
+    { name: "unseenMode", kind: "property", node: true, summary: "Temporary background-throttling control." },
+    { name: "session", kind: "property", node: true, summary: "Desktop session lock state." },
 ];
 
-const MAIN_HELP = "Main is process-wide. It exposes windows, session lock state, mcp, tor, boards, downloads, networkLog, runtime, read-only watchers diagnostics, the temporary unseenMode control, and the settings-gated script branch.";
-
 const WATCHERS_MEMBERS: readonly IAiMember[] = [
-    { name: "summary", kind: "property", summary: "Watcher and subscription counts plus aggregate events, batches, and rescans." },
-    { name: "watchers", kind: "property", summary: "At most 100 OS watcher snapshots." },
-    { name: "subscriptions", kind: "property", summary: "At most 100 subscription snapshots, including owner and served root." },
-    { name: "recentMoves", kind: "property", summary: "The latest 100 confirmed intent moves, with source and timestamp." },
-    { name: "pendingMoves", kind: "property", summary: "At most 256 live move intents with phase, expiry, and matched subscription count." },
-    { name: "recent", kind: "method", signature: "recent(limit = 50)", summary: "Recent bounded raw events and batches from the 500-entry ring buffer." },
+    { name: "summary", kind: "property", summary: "Watcher and subscription counts; aggregate events, batches, rescans." },
+    { name: "watchers", kind: "property", summary: "OS watchers (at most 100)." },
+    { name: "subscriptions", kind: "property", summary: "Subscriptions with owner and served root (at most 100)." },
+    { name: "recentMoves", kind: "property", summary: "Latest confirmed intent moves (at most 100)." },
+    { name: "pendingMoves", kind: "property", summary: "Live move intents with phase and expiry (at most 256)." },
+    { name: "recent", kind: "method", signature: "recent(limit = 50)", summary: "Recent raw events and batches (500-entry ring buffer)." },
 ];
 
 const MCP_MEMBERS: readonly IAiMember[] = [
     { name: "running", kind: "property", summary: "Whether the MCP HTTP server is running." },
     { name: "url", kind: "property", summary: "The loopback MCP endpoint URL." },
     { name: "clientCount", kind: "property", summary: "Number of active MCP sessions." },
-    { name: "sessions", kind: "property", summary: "Bounded session metadata in map order: ordinal, eight-character idPrefix, lastActivity, and idleMs." },
+    { name: "sessions", kind: "property", summary: "Per session: ordinal, idPrefix (8 chars), lastActivity, idleMs." },
 ];
 
 const TOR_MEMBERS: readonly IAiMember[] = [
-    { name: "status", kind: "property", summary: "Running, pending, active partition, port, and executable-configuration status." },
-    { name: "restart", kind: "method", signature: "restart(partition)", summary: "Restart the shared Tor daemon for an active partition.", caution: CAUTION_TOR_RESTART },
+    { name: "status", kind: "property", summary: "Running, pending, activePartitions, port, executable configuration." },
+    { name: "restart", kind: "method", signature: "restart(partition)", summary: "Restart the shared Tor daemon; partition must be one of status.activePartitions.", caution: CAUTION_TOR_RESTART },
 ];
 
 const BOARD_MEMBERS: readonly IAiMember[] = [
-    { name: "protocol", kind: "property", summary: "Bounded live board protocol registrations." },
-    { name: "downloads", kind: "property", node: true, summary: "In-flight board archive downloads and their install ids." },
+    { name: "protocol", kind: "property", summary: "Live board protocol registrations." },
+    { name: "downloads", kind: "property", node: true, summary: "In-flight board archive downloads." },
 ];
 
 const BOARD_DOWNLOAD_MEMBERS: readonly IAiMember[] = [
@@ -71,44 +69,35 @@ const BOARD_DOWNLOAD_MEMBERS: readonly IAiMember[] = [
 ];
 
 const DOWNLOAD_MEMBERS: readonly IAiMember[] = [
-    { name: "getDownloads", kind: "method", signature: "getDownloads()", summary: "Return bounded download entries, including transfers awaiting a save path; use renderer downloads.* to cancel, open, reveal, or clear them." },
+    { name: "getDownloads", kind: "method", signature: "getDownloads()", summary: "Download entries; status awaitingPath means transferred but waiting for a save location." },
 ];
 
 const NETWORK_MEMBERS: readonly IAiMember[] = [
     { name: "keys", kind: "property", summary: "Registered browser log keys with aggregate entry counts." },
-    { name: "get", kind: "method", signature: "get(key, limit = 20)", summary: "Return recent bounded request metadata without headers or bodies.", caution: "URLs may contain query data from the visited site." },
-    { name: "clear", kind: "method", signature: "clear(key)", summary: "Clear one in-memory page network log.", caution: CAUTION_NETWORK_CLEAR },
+    { name: "get", kind: "method", signature: "get(key, limit = 20)", summary: "Recent request metadata (no headers or bodies); URLs may carry the site's query data." },
+    { name: "clear", kind: "method", signature: "clear(key)", summary: "Clear one page's network log.", caution: CAUTION_NETWORK_CLEAR },
 ];
 
 const RUNTIME_MEMBERS: readonly IAiMember[] = [
-    { name: "appVersion", kind: "property", summary: "Persephone application version." },
-    { name: "electron", kind: "property", summary: "Electron runtime version." },
-    { name: "chrome", kind: "property", summary: "Chrome runtime version." },
-    { name: "node", kind: "property", summary: "Node.js runtime version." },
-    { name: "isPackaged", kind: "property", summary: "Whether this is a packaged application build." },
-    { name: "appPath", kind: "property", summary: "Electron application root path." },
-    { name: "resourcesDir", kind: "property", summary: "Main-owned application resources root path." },
-    { name: "demoBoardDir", kind: "property", summary: "Bundled Demo board template directory; use it when creating a Demo board." },
-    { name: "paths", kind: "property", summary: "Selected Electron application paths." },
-    { name: "uptimeSeconds", kind: "property", summary: "Main-process uptime in seconds." },
-    { name: "memoryUsage", kind: "property", summary: "Main-process memory usage scalars." },
+    { name: "appVersion", kind: "property", summary: "Persephone version." },
+    { name: "electron", kind: "property", summary: "Electron version." },
+    { name: "chrome", kind: "property", summary: "Chrome version." },
+    { name: "node", kind: "property", summary: "Node.js version." },
+    { name: "isPackaged", kind: "property", summary: "Whether this is a packaged build." },
+    { name: "appPath", kind: "property", summary: "Electron app root path." },
+    { name: "resourcesDir", kind: "property", summary: "Application resources root." },
+    { name: "demoBoardDir", kind: "property", summary: "Bundled Demo board template directory." },
+    { name: "paths", kind: "property", summary: "userData, appData, exe, temp, documents, downloads." },
+    { name: "uptimeSeconds", kind: "property", summary: "Main-process uptime." },
+    { name: "memoryUsage", kind: "property", summary: "Main-process memory usage." },
+    { name: "processes", kind: "property", summary: "Memory and CPU of every Electron process, largest first, with the URLs each hosts." },
 ];
 
 const SCRIPT_MEMBERS: readonly IAiMember[] = [
-    { name: "execute", kind: "method", signature: "execute(code)", summary: "Evaluate code in the main process and return a shaped result plus captured console logs.", caution: `${CAUTION_SCRIPT} ${CAUTION_SCRIPT_TIMEOUT}` },
+    { name: "execute", kind: "method", signature: "execute(code)", summary: "Evaluate code in the main process; returns the shaped result, isError and consoleLogs.", caution: CAUTION_SCRIPT },
 ];
 
-const SCRIPT_HELP = `
-main.script.execute(code) evaluates JavaScript in the main process. It is enabled by the
-"Allow main-process scripts" checkbox in Settings → MCP Server and is on by default only in
-development builds. The supplied scope names are electron, openWindows, torService,
-downloadService, boardDownloadService, publishedBoardsService, boardProtocol, and networkLogger.
-Expressions and await are supported; the result is shaped and returned with isError and
-consoleLogs entries. The evaluation timeout is ${MAIN_SCRIPT_TIMEOUT_MS / 1000} seconds. A timeout
-cannot cancel a JavaScript promise, so async work may still be running and side effects performed
-before an exception or timeout remain performed. A synchronous while (true) loop blocks the main
-event loop, defeats the timer, and freezes every window until the code returns or the process is killed.
-`;
+const SCRIPT_HELP = `Scope: electron, openWindows, torService, downloadService, boardDownloadService, publishedBoardsService, boardProtocol, networkLogger; expressions and await work. The ${MAIN_SCRIPT_TIMEOUT_MS / 1000} s timeout cannot cancel a promise (async work keeps running, side effects stay) or interrupt a synchronous loop, which freezes every window until it returns. For versions and memory read main.runtime instead.`;
 
 export class MainMcpNode implements IAiVisible {
     get running() { return isMcpHttpServerRunning(); }
@@ -119,7 +108,7 @@ export class MainMcpNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "MainMcp",
-            summary: "MCP HTTP server state and bounded session metadata.",
+            summary: "MCP HTTP server state and sessions.",
             members: MCP_MEMBERS,
             summarize: () => ({ kind: "MainMcp", running: this.running, url: this.url, clientCount: this.clientCount }),
         };
@@ -139,9 +128,8 @@ export class MainTorNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "MainTor",
-            summary: "Shared Tor daemon status and partition-scoped restart.",
+            summary: "Shared Tor daemon status and restart.",
             members: TOR_MEMBERS,
-            help: "Read status first and pass one of its opaque activePartitions values to restart(partition).",
             summarize: () => ({ kind: "MainTor", ...this.status }),
         };
     }
@@ -187,9 +175,8 @@ export class MainDownloadsNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "MainDownloads",
-            summary: "Read-only download manager snapshots.",
+            summary: "Read-only download snapshots; to change downloads use the renderer's downloads.",
             members: DOWNLOAD_MEMBERS,
-            help: "Entries with status awaitingPath have finished transferring but are waiting for a save location. Use renderer downloads.cancelDownload(), openDownload(), showInFolder(), and clearCompleted() to change downloads.",
             summarize: () => ({ kind: "MainDownloads", downloads: this.getDownloads() }),
         };
     }
@@ -203,7 +190,7 @@ export class MainNetworkLogNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "MainNetworkLog",
-            summary: "Bounded browser network metadata by registration key.",
+            summary: "Browser network metadata by registration key.",
             members: NETWORK_MEMBERS,
             summarize: () => ({ kind: "MainNetworkLog", keys: this.keys }),
         };
@@ -244,11 +231,12 @@ export class MainRuntimeNode implements IAiVisible {
     get paths() { return this.snapshot.paths; }
     get uptimeSeconds() { return this.snapshot.uptimeSeconds; }
     get memoryUsage() { return this.snapshot.memoryUsage; }
+    get processes() { return getProcessMetricsSnapshot(); }
 
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "MainRuntime",
-            summary: "Bounded application, runtime, path, uptime, and memory diagnostics.",
+            summary: "Versions, paths, uptime and memory diagnostics.",
             members: RUNTIME_MEMBERS,
             summarize: () => ({ kind: "MainRuntime", ...this.snapshot }),
         };
@@ -261,7 +249,7 @@ export class MainScriptNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "MainScript",
-            summary: "Settings-gated main-process script execution.",
+            summary: "Main-process script execution, off unless Settings → MCP Server → \"Allow main-process scripts\" is checked (on by default only in development builds).",
             members: SCRIPT_MEMBERS,
             help: SCRIPT_HELP,
             restricted: () => isMainScriptsEnabled() ? undefined : MAIN_SCRIPT_DISABLED_MESSAGE,
@@ -283,9 +271,8 @@ export class MainWatchersNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "MainWatchers",
-            summary: "Read-only bounded path-watch service diagnostics.",
+            summary: "Read-only path-watch service diagnostics.",
             members: WATCHERS_MEMBERS,
-            help: "Snapshots are read-only. Watchers and subscriptions are limited to 100 entries, pendingMoves to 256 intents, and recentMoves to 100 confirmed moves; recent(limit = 50) reads at most 500 in-memory event and batch records.",
             summarize: () => ({ kind: "MainWatchers", summary: this.summary, recentMoves: this.recentMoves, pendingMoves: this.pendingMoves }),
         };
     }
@@ -308,9 +295,8 @@ export class MainNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Main",
-            summary: "Main-process diagnostics and gated scripting.",
+            summary: "Process-wide diagnostics and gated scripting; the path is main, never windows[i].main.",
             members: MAIN_MEMBERS,
-            help: MAIN_HELP,
             children: (): readonly IAiChild[] => MAIN_MEMBERS.map(member => ({ segment: `.${member.name}`, kind: member.name === "windows" ? "Windows" : `Main${member.name[0].toUpperCase()}${member.name.slice(1)}`, summary: member.summary })),
             summarize: () => ({ kind: "Main", services: MAIN_MEMBERS.map(member => member.name) }),
         };

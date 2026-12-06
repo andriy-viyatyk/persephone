@@ -57,13 +57,19 @@ layer includes `capabilities`, whose handlers are seeded from editor capability 
 
 **Layer 2 — Pages** (`app.initPages()`): Restores pages from persistent storage. Saving is suppressed for the whole of the restore. Restore attaches pages one at a time, and each `attachPage` subscribes the page and its editors to the debounced save, so a save that fired mid-restore would serialise an empty or partial page list over the real session — normally harmless because a later save wins, but permanent if the window is closed or reloaded inside that window. `PagesPersistenceModel` gates both the debounced wrapper and `saveState` itself, because some call sites save without the debounce. The gate re-schedules rather than drops, so a suppressed save still runs once restore completes.
 
-The gate tracks *restore in progress* and nothing else, and is released in a `finally`. A persisted page that fails to restore remains as a recovery placeholder with Retry and Close actions, so the original descriptor is retained until the user retries successfully or closes the page. A `schemaVersion` bump still discards every page by design. Persistence must keep working after failures; switching saving off because one descriptor failed would turn a recoverable page into a session that never persists again.
+`StartupPageRestore` first creates placeholders for persisted descriptors and waits for the renderer's `windowReady()` acknowledgement before constructing their content. This keeps board-backed providers and other page restore work that calls renderer RPC from blocking startup before the main process can answer. The readiness wait is outside `PagesPersistenceModel.init()`, so the restore-save gate does not wait on work that itself needs the window to become ready. Startup inputs and background autoload wait for startup restore to settle and readiness to complete.
+
+The save gate tracks *restore in progress* and nothing else, and is released in a `finally`. A persisted page that fails to restore remains as a recovery placeholder with Retry and Close actions, so the original descriptor is retained until the user retries successfully or closes the page. `PageRecovery` owns identity-checked replacement after a successful retry; `StartupPageRestore` owns the startup placeholder set, readiness retries, and completion signal. A `schemaVersion` bump still discards every page by design. Persistence must keep working after failures; switching saving off because one descriptor failed would turn a recoverable page into a session that never persists again.
 
 Cold-start inputs are consumed separately by `app.openStartupInputs()` after `app.initEvents()`. Main selects launch operands and parses them into a typed list of file, HTTP(S) URL, and diff inputs. The same parser handles Electron's `second-instance` event and launcher-pipe messages; relative paths use the working directory supplied by each entry point. The renderer dispatches startup inputs through the retained `RendererEventsService` only after the raw-link pipeline is registered. Files and URLs use the normal link pipeline, with launch URLs marked for internal-browser handling; diffs open through the page diff flow. After all inputs are dispatched, the app ensures an empty page exists if needed. The development launcher forwards arguments after `npm start --` to Electron, and all valid cold-start operands are opened in order.
 
 **Layer 3 — Events** (`app.initEvents()`): Initializes 4 internal event services (GlobalEventService, KeyboardService, WindowStateService, RendererEventsService) that subscribe to DOM events and IPC channels, including the raw-link open pipeline.
 
 **Ready signal** (`api.windowReady()`): Tells the main process this window is fully initialized. The main process waits for this before sending IPC events like `eMovePageIn` (page transfer between windows). This is critical for multi-window operations.
+
+The main process clears a window's renderer-ready state when its renderer exits or a main-frame
+navigation commits a new document. A navigation canceled and redirected elsewhere does not replace
+the renderer, so it keeps its existing ready state.
 
 **Implementation:** [`/src/renderer.ts`](../../src/renderer.ts), [`/src/renderer/api/app.ts`](../../src/renderer/api/app.ts)
 
@@ -118,7 +124,7 @@ EditorModel (the content inside a page — replaceable during navigation)
 └── getRestoreData() / applyRestoreData() // serialization
 ```
 
-**Source:** [`PageModel.ts`](../../src/renderer/api/pages/PageModel.ts), [`PageRestore.ts`](../../src/renderer/api/pages/PageRestore.ts), [`RecoveryPlaceholder.ts`](../../src/renderer/api/pages/RecoveryPlaceholder.ts), [`EditorModel.ts`](../../src/renderer/editors/base/EditorModel.ts)
+**Source:** [`PageModel.ts`](../../src/renderer/api/pages/PageModel.ts), [`PageRestore.ts`](../../src/renderer/api/pages/PageRestore.ts), [`RecoveryPlaceholder.ts`](../../src/renderer/api/pages/RecoveryPlaceholder.ts), [`StartupPageRestore.ts`](../../src/renderer/api/pages/StartupPageRestore.ts), [`PageRecovery.ts`](../../src/renderer/api/pages/PageRecovery.ts), [`EditorModel.ts`](../../src/renderer/editors/base/EditorModel.ts)
 
 `PageModel` owns page identity, attached editor membership, the main-editor selection, navigation-related page context,
 secondary-view state, and the page descriptor. Restore attempts and failed-session recovery are separate collaborators:
@@ -457,7 +463,7 @@ import { pages } from "../api/pages";
 ### Public (in `IPageCollection`, exposed to scripts)
 
 - Queries: `all`, `activePage`, `popoverPage`, `groupedPage`, `compare`, `logView`, `findPage()`, `getGroupedPage()`, `isLastPage()`, `isGrouped()`.
-- Lifecycle and openers: `PageCollectionWrapper` keeps the script methods `openFile()`, `closePage()`, `openFileWithDialog()`, `navigatePageTo()`, `addEmptyPage()`, `addEditorPage()`, `addDrawPage()`, `openLinks()`, `openDiff()`, `showAboutPage()`, `showSettingsPage()`, `showMcpInspectorPage()`, `showMnemeConfigPage()`, `showToolsHubPage()`, `showBrowserPage()`, and `openUrlInBrowserTab()` (plus `openUrl()`). Its `openFile(filePath)` delegates to the collection's Layer 1 `openPath(filePath)`, accepts files and folders, and returns the opened page when the path resolves. A folder produces an editorless page with an Explorer rooted at that folder; because that page has no file path, `PagesModel.openPath()` uses the resolver's ephemeral `ILinkData.openedPageId` to return it.
+- Lifecycle and openers: `PageCollectionWrapper` keeps the script methods `openFile()`, `openFolder()`, `closePage()`, `openFileWithDialog()`, `navigatePageTo()`, `addEmptyPage()`, `addEditorPage()`, `addDrawPage()`, `openLinks()`, `openDiff()`, `showAboutPage()`, `showSettingsPage()`, `showMcpInspectorPage()`, `showMnemeConfigPage()`, `showToolsHubPage()`, `showBrowserPage()`, and `openUrlInBrowserTab()` (plus `openUrl()`). Its `openFile(filePath)` delegates to the collection's Layer 1 `openPath(filePath)`, accepts files and plain folders, and returns the opened page when the path resolves. A plain folder produces an editorless page with an Explorer rooted at that folder; because that page has no file path, `PagesModel.openPath()` uses the resolver's ephemeral `ILinkData.openedPageId` to return it. `openFolder(folderPath)` validates the directory and uses the bare path for plain folders so they open in that Explorer page; folders claimed by Git Tree, Mneme, or a board use the Explorer row link so their owning editor opens.
 - Navigation: `showPage()`, `openPopover()`, `closePopover()`, `showNext()`, `showPrevious()`.
 - Layout: `moveTab()`, `pinTab(side)`, `unpinTab()`, `group()`, `ungroup()`.
 

@@ -165,6 +165,8 @@ export class BrowserBookmarksModel {
         this.bookmarks = bookmarks;
         this.configureBookmarks(bookmarks);
         this.model.state.update((s) => { s.bookmarksReady = true; });
+        // ensureBookmarks returns early once a preload has set `this.bookmarks`, so tracking starts here.
+        this.startBookmarkTracking(bookmarks);
     };
 
     initBookmarks = async (filePath: string): Promise<BrowserBookmarks | null> => {

@@ -17,6 +17,7 @@ pipeline, but `ILinkData.target` does not name a capability.
 | [`src/main/capability-registry.ts`](../../src/main/capability-registry.ts) | Main-process platform and board provider index, snapshots and revision notifications. |
 | [`src/main/capability-client.ts`](../../src/main/capability-client.ts) | Per-owner list/get/invoke front door, request validation, duplicate-id tracking, cancellation and error mapping. |
 | [`src/main/capability-router.ts`](../../src/main/capability-router.ts) | Caller visibility, resolution, provider binding, reauthorization, limits and dispatch for `call`, `channel` and `open`. |
+| [`src/main/board-link-window-router.ts`](../../src/main/board-link-window-router.ts) | Target-window selection for pinned board link-handler opens, including cross-window page reuse and cold-open reservations. |
 | [`src/main/capability-backend.ts`](../../src/main/capability-backend.ts), [`board-service-backend.ts`](../../src/main/board-service-backend.ts) and [`audio-backend.ts`](../../src/main/audio-backend.ts) | Router backend contract and adapters for board services and audio. |
 | [`src/shared/service-channel.ts`](../../src/shared/service-channel.ts) and [`src/shared/service-channel-node.ts`](../../src/shared/service-channel-node.ts) | The shared windowed-ack channel used by the board shim and typed module-service host. |
 | [`src/shared/capability-contract.ts`](../../src/shared/capability-contract.ts) and [`capability-limits.ts`](../../src/shared/capability-limits.ts) | Declaration normalization, legacy projection, shared method types and limits. |
@@ -118,6 +119,23 @@ or `BoardCapabilityDispatcher`. The RPC propagates cancellation to the renderer;
 second timeout because the router owns the deadline (`RENDERER_REQUEST_NO_TIMEOUT`). The renderer
 RPC's dedicated cancel channel replaces the former `eCapabilityOpen`, `eCapabilityOpenCancel` and
 `eCapabilityOpenResult` event sequence and its `BoundOpenSettlement` type.
+
+### Board link handlers
+
+A board may declare `linkHandlers` to bind one or more URL schemes to one of its own capabilities
+with an `open` method. The renderer's `BoardLinkHandlerRegistry` registers accepted claims after
+content-provider schemes, so a provider claim wins and the first accepted handler claim owns a
+scheme. Reserved or already-owned claims are reported as registration issues. When a link resolves,
+the shared pipeline records a capability action pinned to the claiming board and passes the URL and
+informational source in the intent payload; it does not add another action protocol or capability.
+
+For these pinned link opens, `BoardLinkWindowRouter` checks the main-frame board registrations in
+live windows. It keeps the caller's window when it already has the board page; otherwise it chooses
+the most recently focused window with that board page and reveals it. If no page is open, the caller's
+window receives the open. Concurrent cold opens for one board share a temporary target reservation.
+The router only selects a destination: capability resolution and authorization still bind the call to
+the claiming board, and intent delivery continues through the existing `capabilityOpen` RPC. This
+internal routing option is not part of the public `CapabilityInvokeOptions` scripting type.
 
 ## Method routing
 

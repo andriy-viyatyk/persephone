@@ -25,12 +25,15 @@ export async function showBrowserPage(
     }
     const { editor } = result;
     const page = model.lifecycle.addPage(editor);
-    if (options?.tor) {
-        void editor.tor.init().then((result) => {
-            if (result.success && options.url) editor.navigate(options.url);
-        });
-    }
+    if (options?.tor) startTorNavigation(editor, options.url);
     return page;
+}
+
+/** A Tor page navigates only after its Tor process is up (`createNew` skips the initial navigation for Tor). */
+export function startTorNavigation(editor: BrowserEditor, url: string | undefined): void {
+    void editor.tor.init().then((result) => {
+        if (result.success && url) editor.navigate(url);
+    });
 }
 
 export async function openUrlInBrowserTab(

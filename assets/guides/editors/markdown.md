@@ -9,7 +9,8 @@ editorId: "md-view"
 
 Markdown files open in a rendered Preview, with Text Editor available for source editing. The
 renderer supports GitHub-flavored Markdown, task lists, syntax-highlighted fenced code, and inline
-Mermaid diagrams.
+Mermaid diagrams. HTML `<details><summary>` blocks render as collapsible sections; add `open` to
+`<details>` to show a section expanded initially.
 
 ## How to Open
 

@@ -147,6 +147,7 @@ complete (`N/N`) with no stale hashes. Work that changed no catalog messages ski
 | Understand state management   | [architecture/state-management.md](architecture/state-management.md) |
 | Work with pages/tabs          | [architecture/pages-architecture.md](architecture/pages-architecture.md) |
 | Address a UI element / add `data-name` | [architecture/ui-element-contract.md](architecture/ui-element-contract.md) |
+| Write agent-facing `call` text (members, `$help`, cautions) | [standards/ai-vision-descriptors.md](standards/ai-vision-descriptors.md) |
 | Add sidebar panels            | [architecture/secondary-views.md](architecture/secondary-views.md) |
 | Work with scripting system    | [architecture/scripting.md](architecture/scripting.md) |
 | Work with capabilities (board/platform/agent) | [architecture/capabilities.md](architecture/capabilities.md) |
@@ -239,7 +240,7 @@ Full details: [architecture/folder-structure.md](architecture/folder-structure.m
 
 ## Refactoring guardrails
 
-The [refactoring roadmap](reviews/refactoring-roadmap.md) is removing duplicated rules and protocols. These keep them from
+The [refactoring roadmap](reviews/archive/refactoring-roadmap.md) is removing duplicated rules and protocols. These keep them from
 coming back; a plan or change that breaks one is sent back:
 
 1. **No new protocol code.** A new cross-process message uses the shared primitives for its boundary (service
@@ -302,6 +303,8 @@ see [state-management.md](architecture/state-management.md).
 - **Layer 1 (Parsers):** reads `data.href`, sets `data.url` (`openRawLink` → `openLink`)
 - **Layer 2 (Resolvers):** sets `data.pipe` (temporal) + `data.pipeDescriptor` (persisted) + `data.target`, or records a typed non-content `data.action`
 - **Layer 3:** the open-actions dispatcher executes recorded non-content actions; content continues to the open handler, which consumes `data.pipe` and creates/navigates a page. `cleanForStorage(data)` builds `sourceLink` without transient actions.
+
+Board `linkHandlers` claims enter this same scheme registry after content-provider claims and record a capability action pinned to the claiming board. Main chooses an existing page for that board across live windows when possible; delivery still uses the existing capability `open` route.
 
 Content pipes (`IContentPipe`) compose a provider (data source) with transformers (data effects):
 ```typescript

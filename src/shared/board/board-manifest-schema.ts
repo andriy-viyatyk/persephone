@@ -3,9 +3,11 @@ import { normalizeCapabilityDeclarations, type CapabilityMethod } from "../capab
 import { normalizeBoardLanguages, type BoardLanguages } from "../i18n/board-pack";
 import { normalizeBoardServicePath, normalizeServiceInterfaces, normalizeServiceUses, type BoardServiceInterfaceDeclaration, type BoardServiceUseDeclaration } from "./board-service-declarations";
 import { normalizeBrowserUrlMasks, normalizeFileMasks, normalizeFolderMasks, normalizeFolderEditorMasks, normalizeContentMasks } from "./board-masks";
-import { normalizePermissions, type BoardPermissionFlags, type NormalizedBoardPermissions } from "./board-permissions";
+import type { RawBoardBrowserSession } from "./board-browser-sessions";
+import { normalizePermissions,type BoardPermissionFlags, type NormalizedBoardPermissions } from "./board-permissions";
 import { normalizeBoardSettings, type BoardSettingDeclaration } from "./board-settings-declarations";
 import { normalizeStringList } from "./normalize-string-list";
+import { normalizeBoardLinkHandlers, type BoardLinkHandlerDeclaration } from "./board-link-handlers";
 
 export const BOARD_MANIFEST_FILE = "board-manifest.json";
 export const BOARD_MANIFEST_SCHEMA_VERSION = 1;
@@ -19,6 +21,7 @@ export interface SecondaryViewDecl {
 export interface BoardContentProviderDeclaration {
     type: string;
     schemes?: string[];
+    tree?: boolean;
 }
 
 export interface BoardCapabilityDeclaration {
@@ -76,8 +79,9 @@ export interface RawBoardManifest {
     /** Optional capabilities declared by the board. Values are disclosed and forward-compatible.
      * Known disclosure values include `service`, `contentProviders`, and `capabilities`; unknown
      * non-empty values remain visible so newer boards can be inspected by older Persephone builds.
+     * The object form may also carry `browserSessions`, an object keyed by session id (hosts, script, purpose).
      */
-    permissions?: BoardPermissionFlags | string[];
+    permissions?: (BoardPermissionFlags & { browserSessions?: Record<string, RawBoardBrowserSession> }) | string[];
     /** Board-relative Node service entry path, honored only by the service supervisor. */
     service?: string;
     serviceInterfaces?: BoardServiceInterfaceDeclaration[];
@@ -86,6 +90,8 @@ export interface RawBoardManifest {
     contentProviders?: BoardContentProviderDeclaration[];
     /** Capability handlers contributed by a trusted board. */
     capabilities?: BoardCapabilityDeclaration[];
+    /** URL schemes this trusted board claims, each bound to one of its own capabilities with an `open` method. */
+    linkHandlers?: BoardLinkHandlerDeclaration[];
     settings?: unknown;
 
     // ── Custom Editor axis  — acted upon only when the board is TRUSTED ──
@@ -231,6 +237,8 @@ export interface NormalizedBoardManifest {
     uses?: BoardServiceUseDeclaration[];
     contentProviders?: BoardContentProviderDeclaration[];
     capabilities?: BoardCapabilityDeclaration[];
+    /** URL schemes this trusted board claims, each bound to one of its own capabilities with an `open` method. */
+    linkHandlers?: BoardLinkHandlerDeclaration[];
     settings?: BoardSettingDeclaration[];
     fileMasks?: string[];
     browserUrlMasks?: string[];
@@ -245,7 +253,7 @@ export interface NormalizedBoardManifest {
     secondaryViews?: SecondaryViewDecl[];
     guides?: string;
     association: BoardEditorAssociation | null;
-    issues: { kind: "capability" | "settings" | "service-interface"; name: string; reason: string }[];
+    issues: { kind: "capability" | "link-handler" | "settings" | "service-interface" | "browser-session"; name: string; reason: string }[];
 }
 
 export function normalizeContentProviders(raw: unknown): BoardContentProviderDeclaration[] {
@@ -253,13 +261,13 @@ export function normalizeContentProviders(raw: unknown): BoardContentProviderDec
     const out: BoardContentProviderDeclaration[] = [];
     for (const entry of raw) {
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
-        const candidate = entry as { type?: unknown; schemes?: unknown };
+        const candidate = entry as { type?: unknown; schemes?: unknown; tree?: unknown };
         const type = typeof candidate.type === "string" ? candidate.type.trim() : "";
         if (!type) continue;
         const schemes = normalizeStringList(candidate.schemes, {
             map: (entry) => entry.trim().toLowerCase().replace(/:$/, ""),
         });
-        out.push({ type, schemes });
+        out.push({ type, schemes, ...(candidate.tree === true ? { tree: true } : {}) });
     }
     return out;
 }
@@ -342,7 +350,7 @@ export function parseBoardManifest(raw: unknown): NormalizedBoardManifest | null
     const issues: NormalizedBoardManifest["issues"] = [];
     const normalized: NormalizedBoardManifest = {
         schemaVersion: source.schemaVersion,
-        permissions: normalizePermissions(source.permissions),
+        permissions: normalizePermissions(source.permissions, (name, reason) => { issues.push({ kind: "browser-session", name, reason }); }),
         association: null,
         issues,
     };
@@ -383,6 +391,13 @@ export function parseBoardManifest(raw: unknown): NormalizedBoardManifest | null
         normalized.capabilities = normalizeCapabilityDeclarations(source.capabilities, (name, reason) => {
             issues.push({ kind: "capability", name, reason });
         }, { service: source.service, permissions: source.permissions });
+    }
+    if (has("linkHandlers")) {
+        if (Array.isArray(source.linkHandlers)) {
+            normalized.linkHandlers = normalizeBoardLinkHandlers(source.linkHandlers, normalized.capabilities ?? [], (name, reason) => {
+                issues.push({ kind: "link-handler", name, reason });
+            });
+        } else issues.push({ kind: "link-handler", name: "linkHandlers", reason: "linkHandlers must be an array." });
     }
     if (has("settings")) {
         const declarations = normalizeBoardSettings(raw, (name, reason) => {

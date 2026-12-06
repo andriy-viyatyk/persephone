@@ -16,7 +16,7 @@ Boards can also declare service-backed content providers:
 
 ```json
 {
-  "contentProviders": [{ "type": "acme/mem", "schemes": ["mem"] }]
+  "contentProviders": [{ "type": "example/mem", "schemes": ["mem"] }]
 }
 ```
 
@@ -30,6 +30,82 @@ capability, settings, and browser URL mask registrations. Boards may not claim `
 the declared background service. Provider registration is
 controlled by the `contentProviders` declaration itself; it is separate from the permission flags.
 
+### Browse a board-provided tree
+
+A board can make the same content provider available in the Explorer by adding `"tree": true` to
+its declaration:
+
+```json
+{
+  "contentProviders": [{ "type": "example/mem", "schemes": ["mem"], "tree": true }]
+}
+```
+
+Register the tree from the declared module service with `persephone.treeProviders.register()`.
+The type must be declared with `tree: true`; Persephone refuses tree registration for other types.
+`list()` and `stat()` are required. `list(config, path, { signal })` returns
+`{ items, truncated, readOnly? }`; this becomes the board's `treeList` result. Set
+`readOnly: true` when listing a folder on a connection that cannot be changed. Persephone applies
+the flag when it appears in the tree's root listing:
+write menus, Cut, Paste, and drop targets are disabled for that tree, while Copy and Download to…
+remain available. The flag can change when the root is listed again, and the service must still
+reject writes for read-only connections. Each item has a unique single-segment `name`, its child `path`, an `href`
+using one of the board's declared schemes, and an `isDirectory` flag; `size` and ISO `mtime` are
+optional. `stat(config, path, { signal })` returns `{ exists, isDirectory, size?, mtime? }`.
+Optional `mkdir(config, path)`, `rename(config, oldPath, newPath)`, and `delete(config, path)`
+enable those Explorer actions. Listing and stat support cancellation and have no timer deadline;
+mutations use the service request deadline. Search within a board-provided tree is not available.
+Tree providers may optionally register
+`watch?(config: Record<string, unknown>, path: string, onChange: (event: unknown) => void): () => void`.
+The method is
+called synchronously for the root and folders that are effectively expanded through visible
+ancestors in each Explorer. `onChange(event)` is a signal; the host ignores its payload and lists
+that folder again. Return a disposer function synchronously to stop detection when the folder is
+collapsed, removed, the page closes, or the provider loses ownership. Desired subscriptions replay
+after service restart. A tree without `watch` continues to browse normally. The board owns change
+detection, polling if needed, and cleanup; Persephone does not poll tree providers. Set
+`minBridgeVersion: "1.68.0"` when using this method.
+Persephone can transfer files between supported local and board trees when both providers expose
+the required read and write operations; a board tree without write support cannot be a destination.
+Writable board trees also offer **New File** in a folder's context menu. The board must support
+writing file content; a read-only tree does not offer the action.
+
+```js
+persephone.treeProviders.register("example/mem", {
+    async list(config, path, { signal }) {
+        const entries = await readFolder(config, path, { signal });
+        return {
+            items: entries.map(entry => ({
+                name: entry.name,
+                path: path === "/" ? `/${entry.name}` : `${path}/${entry.name}`,
+                href: `mem://${config.root}/${encodeURIComponent(entry.id)}`,
+                isDirectory: entry.isDirectory,
+            })),
+            truncated: false,
+        };
+    },
+    async stat(config, path, { signal }) {
+        return readMetadata(config, path, { signal });
+    },
+    watch(config, path, onChange) {
+        const timer = setInterval(() => onChange({}), config.pollIntervalMs ?? 2000);
+        return () => clearInterval(timer);
+    },
+});
+```
+
+The board can open or focus an Explorer page for its tree with
+`persephone.openTree({ type, config, rootPath, title? })`. The calling board must own the accepted
+declaration for `type`. `config` is board-owned JSON data saved with the page, so keep credentials
+in the board's secure storage and pass only a reference. Repeating the call with the same `type`,
+`config`, and `rootPath` focuses the existing page. `openTree()` requires bridge version `1.65.0`;
+tree registration requires `1.64.0`.
+
+A board may also pass URLs in its own declared schemes to `persephone.openRawLink()`. Persephone
+routes those links through the board's content provider, while continuing to accept absolute paths,
+`file:`, `http:`, `https:`, and `mailto:` links. The board cannot use a scheme claimed by another
+board.
+
 A web page in a browser tab can also link to a claimed scheme. Treat such a URL as untrusted input:
 the page chooses its path and query. Persephone opens it only right after the user clicks or
 presses a key in the page, and only after the user allows that site to open the scheme in your
@@ -38,7 +114,7 @@ board (asked once per site, remembered until restart).
 Register the implementation from the declared module service, not from the board page:
 
 ```js
-persephone.providers.register("acme/mem", {
+persephone.providers.register("example/mem", {
     readBinary(config) {
         return new TextEncoder().encode(`content for ${config.name}`);
     },
@@ -49,6 +125,44 @@ persephone.providers.register("acme/mem", {
 ```
 
 `readBinary()` must return a `Uint8Array`; `writeBinary()`, `stat()`, and `watch()` are optional.
+
+### Transactional chunked writes
+
+A writable provider may optionally register all four methods `writeBegin(config, { signal })`,
+`writeChunk(handle, data, { signal })`, `writeCommit(handle, { signal })`, and `writeAbort(handle)`.
+These are the board service methods; on the content-pipe side, Persephone exposes the capability as
+`beginWrite()`, which returns a session with `write(chunk)`, `commit()`, and `abort()` methods.
+Registering only part of the board-side group is rejected. Keep `writable: true` and `writeBinary()`
+for existing buffered callers. A complete group advertises chunk-write capability; providers
+without it keep using buffered writes, which remain capped at 256 MiB.
+
+The host supplies a private handle returned by `writeBegin`; it is never sent to the renderer. Each
+session accepts sequential awaited chunks of at most 1 MiB, including zero chunks for an empty file.
+There are at most 16 open or starting/closing sessions across the service, all leases, and provider
+types. Every begin, chunk, commit, and abort request has its own 10-second deadline; there is no
+whole-file deadline. Reject writes after termination and make `writeAbort` idempotent. The signal
+remains associated with begin, chunks, and commit. Cooperate with it: after cancellation or a failed
+write, stop accepting chunks, wait for in-flight work, and discard the staged target. Commit should
+publish only after the full write is complete. A successful commit replaces the target; keep an old
+target intact until then. Report cleanup failures, and make abort safe to repeat.
+
+Persephone sends abort on renderer cancellation, timeout, provider disposal, and lease loss. If a
+begin reply is lost, the renderer still sends `writeAbort` by its generated write ID; host-side
+cleanup remains authoritative if that request cannot reach the service. A lease loss cleans up its
+sessions after in-flight operations settle. Commit can race cancellation: if rename already
+succeeded, the destination is committed and cannot be rolled back. A timed-out commit is never
+reported as success, so its outcome may be uncertain.
+
+A killed utility process cannot run `writeAbort`, and Persephone has neither remote credentials nor
+the board's temporary names. For persistent targets, use a durable connection-scoped temp journal or
+an identifiable exclusive temp namespace, then reconcile uncommitted entries on the next service
+start or connection before accepting writes. Detect a completed rename separately from an orphan and
+never delete the destination. Recovery is eventual and board-owned; it cannot be guaranteed if the
+board or remote host never reconnects. In-memory boards lose their staged session map on process
+death. Local file providers also use identifiable exclusive sibling temps; process termination can
+leave one behind, so recovery must never sweep unrelated files.
+
+The `1.66.0` bridge adds these optional methods. Set `minBridgeVersion: "1.66.0"` when using them.
 
 Add `readRange(config, range)` to serve ranged reads without buffering the whole resource into
 memory first — this is what lets the built-in editors (Monaco, Image, the media player) and a
@@ -61,7 +175,7 @@ than 1 MB in one call — the platform pulls a large read as a sequence of bound
 again for the next range once the previous one is consumed:
 
 ```js
-persephone.providers.register("acme/mem", {
+persephone.providers.register("example/mem", {
     readBinary(config) { /* ... */ },
     readRange(config, range) {
         const data = loadFromWherever(config);
@@ -89,7 +203,7 @@ optional trailing `{ signal }` argument — second for `readBinary`/`stat`, thir
 `AbortSignal` that fires when the platform stops waiting:
 
 ```js
-persephone.providers.register("acme/mem", {
+persephone.providers.register("example/mem", {
     readBinary(config, options) {
         options?.signal?.addEventListener("abort", () => cancelUnderlyingWork());
         return loadFromWherever(config);
@@ -134,6 +248,13 @@ complete href in `config.url`, not separate `infoHash` and `path` fields; the em
 what makes a cold-start restore possible. WebTorrent piece selection and prioritisation belong to
 the provider's implementation. `readRange` remains an optional bounded byte-returning method, not
 a stream.
+
+### Claiming a link scheme without serving content
+
+A content-provider scheme makes a board return the bytes of a new page. To make a link such as `db://x`
+open a board that has no service and no bytes to return, use a
+[link handler](capability-handlers.md#link-handlers-a-board-that-opens-for-a-url-scheme) instead. A
+provider claim on a scheme always wins over a link-handler claim.
 
 ### Browser-download URL masks
 

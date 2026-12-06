@@ -5,6 +5,8 @@ import { clipboard, ClipboardItem, nativeImage } from "electron";
 import type { BoardCallRequest } from "../../../ipc/board-bridge/port-protocol";
 import type { OpenFileDialogParams, OpenFolderDialogParams, SaveFileDialogParams } from "../../../ipc/api-param-types";
 import { BoardGrantDeniedError } from "../../../shared/board/board-grant";
+import { isValidBoardTreePath } from "../../../shared/board/board-tree-path";
+import { isBoardOpenTreeRequest, isBoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
 import { boardFileAccess } from "../../board-file-access";
 import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "../../native-dialogs";
 import { errMessage } from "../../../shared/utils";
@@ -17,6 +19,8 @@ import { toBytes } from "./file-bytes";
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 import type { BoardJobRetention } from "../BoardJobRetention";
 import type { BoardRpcSlice } from "./types";
+import { refreshBoardTrees } from "./refresh-tree";
+import { answerBoardGuidesCall, routeBoardCallPath } from "./main-owned-call";
 
 const MAX_TS_PROJECTS_PER_FRAME = 8;
 
@@ -38,6 +42,12 @@ async function runBoardCall(entry: BoardBridgeConnection, request: BoardCallRequ
     if (request.args !== undefined && !Array.isArray(request.args)) throw new Error("persephone.call() options.args must be an array.");
     if (request.timeoutMs !== undefined && !isPositiveIntegerTimeout(request.timeoutMs)) {
         throw new Error("Board call timeoutMs must be a positive integer.");
+    }
+    const route = routeBoardCallPath(request.path);
+    if (typeof route === "object") throw new BoardRpcError("not-found", route.error);
+    if (route === "guides") {
+        try { return jsonSafe(await answerBoardGuidesCall(entry.root, request)); }
+        catch (error: unknown) { throw error instanceof BoardRpcError ? error : new BoardRpcError("error", errMessage(error, "Board call failed.")); }
     }
     const boardId = entry.boardId;
     const timeout = resolveBoardCallTimeout(request.timeoutMs, undefined, dependencies.currentTimeout());
@@ -70,11 +80,10 @@ openRawLink: { handle: async (entry, href, rawOptions) => {
         if (!isAbsolutePath && !isPngDataUrl) {
             try { parsedUrl = new URL(trimmedHref); } catch { /* Not a URL; reject below. */ }
         }
-        const allowedProtocol = parsedUrl && ["file:", "http:", "https:", "mailto:", "torrent:"].includes(parsedUrl.protocol.toLowerCase());
-        if (!isAbsolutePath && !isPngDataUrl && !allowedProtocol) {
+        if (!isAbsolutePath && !isPngDataUrl && !parsedUrl) {
             throw new BoardRpcError(
                 "invalid-argument",
-                "openRawLink accepts only absolute paths, file:, http:, https:, mailto:, data:image/png;base64, and torrent: links.",
+                "openRawLink accepts only absolute paths or valid absolute URLs.",
             );
         }
         if (rawOptions !== undefined && (!rawOptions || typeof rawOptions !== "object" || Array.isArray(rawOptions))) {
@@ -118,6 +127,20 @@ openRawLink: { handle: async (entry, href, rawOptions) => {
             ...(inPlace ? { ownerId: entry.ownerId } : {}),
         });
         return undefined;
+    } },
+openTree: { handle: async (entry, rawRequest) => {
+        if (!isBoardOpenTreeRequest(rawRequest) || !isValidBoardTreePath(rawRequest.rootPath)) {
+            throw new BoardRpcError("invalid-argument", "Invalid openTree request.");
+        }
+        ownerWindow(entry.hostWebContents)?.focus();
+        await dependencies.hostRequest(entry, "openTree", { ...rawRequest, boardRoot: entry.root });
+        return undefined;
+    } },
+refreshTree: { handle: async (entry, rawRequest) => {
+        if (!isBoardRefreshTreeRequest(rawRequest)) {
+            throw new BoardRpcError("invalid-argument", "Invalid refreshTree request.");
+        }
+        return refreshBoardTrees(entry, rawRequest);
     } },
 openBoard: { handle: async (entry, folder) => {
         if (typeof folder !== "string" || !folder.trim()) {
@@ -197,6 +220,8 @@ call: { handle: (entry, request) => runBoardCall(entry, request, dependencies) }
 
 export type AppDomainKeys =
     | "openRawLink"
+    | "openTree"
+    | "refreshTree"
     | "openBoard"
     | "openFileDialog"
     | "saveFileDialog"

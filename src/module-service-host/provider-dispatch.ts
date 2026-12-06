@@ -2,14 +2,22 @@ import { MAX_BUFFERED_PIPE_BYTES, MAX_BOARD_PIPE_CHUNK_BYTES } from "../shared/b
 import { MAX_OUTSTANDING_REQUESTS_PER_SERVICE } from "../shared/capability-limits";
 import { PROVIDER_OPERATION_POLICY } from "../shared/provider-operation-policy";
 import { errMessage } from "../shared/utils";
-import type { ProviderOperation, ProviderRequest, ProviderResult, ProviderWireErrorCode, ProviderWireStat, ProviderWireStatus } from "../ipc/module-service-channels";
+import type { ProviderOperation, ProviderRequest, ProviderResult, ProviderWireErrorCode, ProviderWireStat, ProviderWireStatus, TreeProviderRequest } from "../ipc/module-service-channels";
 import type { RendererLease, RendererLeaseManager, ProviderSubscription } from "./renderer-lease";
 import { isRecord } from "./validation";
+import type { TreeProviderDispatch } from "./tree-provider-dispatch";
+import { isValidBoardTreePath } from "../shared/board/board-tree-path";
+import { ProviderWriteSessions, type ProviderWriteImplementation } from "./provider-write-sessions";
+import { providerWatchKey, subscribeProviderWatch, unsubscribeProviderWatch } from "./provider-watch-subscriptions";
 
 export interface ProviderImplementation {
     readBinary(config: Record<string, unknown>, context: { signal: AbortSignal }): Promise<unknown> | unknown;
     readRange?(config: Record<string, unknown>, range: { start: number; end: number } | undefined, context: { signal: AbortSignal }): Promise<unknown> | unknown;
     writeBinary?(config: Record<string, unknown>, data: Uint8Array): Promise<unknown> | unknown;
+    writeBegin?(config: Record<string, unknown>, context: { signal: AbortSignal }): Promise<unknown> | unknown;
+    writeChunk?(handle: unknown, data: Uint8Array, context: { signal: AbortSignal }): Promise<unknown> | unknown;
+    writeCommit?(handle: unknown, context: { signal: AbortSignal }): Promise<unknown> | unknown;
+    writeAbort?(handle: unknown): Promise<unknown> | unknown;
     stat?(config: Record<string, unknown>, context: { signal: AbortSignal }): Promise<unknown> | unknown;
     watch?(config: Record<string, unknown>, listener: (event: unknown) => void): (() => void) | { dispose(): void };
     status?(config: Record<string, unknown>, listener: (status: unknown) => void): (() => void) | { dispose(): void };
@@ -28,42 +36,62 @@ export interface ProviderDispatch {
     register(type: string, implementation: unknown): void;
     announceCapabilities(lease: RendererLease): void;
     handleRendererRequest(lease: RendererLease, message: unknown): void;
+    closeLease(lease: RendererLease): Promise<void>;
 }
 
 type ValidatedProviderRequest = ProviderRequest & (
     | { operation: "readBinary" | "stat" }
     | { operation: "readRange"; range: { start: number; end: number } }
     | { operation: "writeBinary"; data: Uint8Array }
-    | { operation: "watchSubscribe" | "watchUnsubscribe" | "statusSubscribe" | "statusUnsubscribe"; subscriptionId: string }
+    | { operation: "writeBegin" | "writeAbort" | "writeCommit"; writeId: string }
+    | { operation: "writeChunk"; writeId: string; data: Uint8Array }
+    | { operation: "treeList" | "treeStat" | "treeMkdir" | "treeDelete"; path: string }
+    | { operation: "treeRename"; path: string; newPath: string }
+    | { operation: "watchSubscribe" | "watchUnsubscribe" | "statusSubscribe" | "statusUnsubscribe"; subscriptionId: string; treePath?: string }
 );
 
-export function createProviderDispatch(dependencies: { rendererLeases(): RendererLeaseManager; entryLoaded(): boolean }): ProviderDispatch {
+export function createProviderDispatch(dependencies: {
+    rendererLeases(): RendererLeaseManager;
+    entryLoaded(): boolean;
+    treeProviders: TreeProviderDispatch;
+}): ProviderDispatch {
     const providers = new Map<string, ProviderImplementation>();
+    const writeSessions = new ProviderWriteSessions();
     const PROVIDER_STATUS_STATES: ReadonlySet<string> = new Set(["idle", "connecting", "active", "done", "error"]);
     const PROVIDER_STATUS_INTERVAL_MS = 250;
 
-function providerKey(type: string, subscriptionId: string): string {
-    return `${type}\u0000${subscriptionId}`;
-}
-
 function announceCapabilities(lease: RendererLease): void {
     if (!lease?.attached || !dependencies.entryLoaded() || !dependencies.rendererLeases().isCurrent(lease)) return;
-    for (const [type, implementation] of providers) {
+    const types = new Set([...providers.keys(), ...dependencies.treeProviders.types()]);
+    for (const type of types) {
+        const implementation = providers.get(type);
+        const tree = dependencies.treeProviders.capabilities(type);
         dependencies.rendererLeases().post(lease, {
             kind: "provider-capabilities",
             type,
-            writable: implementation.writable === true && typeof implementation.writeBinary === "function",
-            rangeReadable: typeof implementation.readRange === "function",
+            writable: implementation?.writable === true && typeof implementation.writeBinary === "function",
+            rangeReadable: typeof implementation?.readRange === "function",
+            chunkWritable: hasChunkWrite(implementation),
+            treeRegistered: tree !== undefined,
+            tree: tree ?? { mkdir: false, rename: false, delete: false },
         });
     }
 }
 
 function isProviderImplementation(value: unknown): value is ProviderImplementation {
     if (!isRecord(value) || typeof value.readBinary !== "function") return false;
-    for (const method of ["writeBinary", "stat", "watch", "readRange", "status"] as const) {
+    for (const method of ["writeBinary", "stat", "watch", "readRange", "status", "writeBegin", "writeChunk", "writeCommit", "writeAbort"] as const) {
         if (value[method] !== undefined && typeof value[method] !== "function") return false;
     }
+    const chunkMethods = [value.writeBegin, value.writeChunk, value.writeCommit, value.writeAbort];
+    if (chunkMethods.some(method => method !== undefined) && (chunkMethods.some(method => typeof method !== "function") || value.writable !== true || typeof value.writeBinary !== "function")) return false;
     return true;
+}
+
+function hasChunkWrite(implementation: ProviderImplementation | undefined): boolean {
+    return Boolean(implementation && typeof implementation.writeBegin === "function"
+        && typeof implementation.writeChunk === "function" && typeof implementation.writeCommit === "function"
+        && typeof implementation.writeAbort === "function" && implementation.writable === true);
 }
 
 function registerProvider(type: string, implementation: unknown): void {
@@ -92,9 +120,34 @@ function isProviderRequest(message: unknown, validation: { message?: string }): 
         && (typeof message.subscriptionId !== "string" || message.subscriptionId.length === 0)) {
         validation.message = "Malformed provider subscription request."; return false;
     }
+    if (message.treePath !== undefined) {
+        if (message.operation !== "watchSubscribe" && message.operation !== "watchUnsubscribe") {
+            validation.message = "treePath is only valid for tree watch subscriptions.";
+            return false;
+        }
+        if (!isValidBoardTreePath(message.treePath)) {
+            validation.message = "Malformed tree provider watch path.";
+            return false;
+        }
+    }
     if (message.operation === "writeBinary"
         && (!isUint8Array(message.data) || message.data.byteLength > MAX_BUFFERED_PIPE_BYTES)) {
         validation.message = "Malformed or oversized provider payload."; return false;
+    }
+    if (["writeBegin", "writeChunk", "writeCommit", "writeAbort"].includes(message.operation)
+        && (typeof message.writeId !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(message.writeId))) {
+        validation.message = "Malformed provider write ID."; return false;
+    }
+    if (message.operation === "writeChunk"
+        && (!isUint8Array(message.data) || message.data.byteLength > MAX_BOARD_PIPE_CHUNK_BYTES)) {
+        validation.message = "Malformed or oversized provider write chunk."; return false;
+    }
+    if (["treeList", "treeStat", "treeMkdir", "treeRename", "treeDelete"].includes(message.operation)) {
+        if (!isValidBoardTreePath(message.path)
+            || (message.operation === "treeRename" && !isValidBoardTreePath(message.newPath))) {
+            validation.message = "Malformed tree provider path.";
+            return false;
+        }
     }
     if (message.operation === "readRange") {
         const range = message.range;
@@ -125,6 +178,30 @@ function validStat(stat: unknown): stat is ProviderWireStat {
 }
 
 async function executeProviderRequest(lease: RendererLease, request: ValidatedProviderRequest, controller: AbortController): Promise<ProviderResult> {
+    if (request.treePath !== undefined) {
+        const subscriptionId = request.subscriptionId;
+        const treePath = request.treePath;
+        if (typeof subscriptionId !== "string") {
+            return providerFailure("provider-failed", "Tree watch request is missing its subscription ID.");
+        }
+        const key = providerWatchKey(request.type, subscriptionId, treePath);
+        if (request.operation === "watchUnsubscribe") return unsubscribeProviderWatch(lease, key);
+        return subscribeProviderWatch(
+            lease,
+            key,
+            subscriptionId,
+            () => dependencies.rendererLeases().isCurrent(lease) && lease.attached,
+            (event) => dependencies.rendererLeases().post(lease, {
+                kind: "provider-event",
+                subscriptionId,
+                event: typeof event === "string" ? event : String(event),
+            }),
+            (onChange) => dependencies.treeProviders.watch(request.type, request.config, treePath, onChange),
+        );
+    }
+    if (request.operation.startsWith("tree")) {
+        return dependencies.treeProviders.execute(request as TreeProviderRequest, controller.signal);
+    }
     const implementation = providers.get(request.type);
     if (!implementation) return providerFailure("provider-not-registered", `Provider "${request.type}" is not registered.`);
 
@@ -168,11 +245,32 @@ async function executeProviderRequest(lease: RendererLease, request: ValidatedPr
         return { kind: "provider-result", operation: "writeBinary", ok: true };
     }
 
+    if (request.operation === "writeBegin") {
+        if (!hasChunkWrite(implementation) || implementation.writable !== true) {
+            return providerFailure("provider-read-only", `Provider "${request.type}" does not support chunked writes.`);
+        }
+        await writeSessions.begin(lease, request.writeId, request.type, request.config,
+            implementation as ProviderWriteImplementation, controller.signal);
+        return { kind: "provider-result", operation: "writeBegin", ok: true, writeId: request.writeId };
+    }
+    if (request.operation === "writeChunk") {
+        await writeSessions.chunk(lease, request.writeId, request.type, copyBytes(request.data), controller.signal);
+        return { kind: "provider-result", operation: "writeChunk", ok: true, writeId: request.writeId };
+    }
+    if (request.operation === "writeCommit") {
+        await writeSessions.commit(lease, request.writeId, request.type, controller.signal);
+        return { kind: "provider-result", operation: "writeCommit", ok: true, writeId: request.writeId };
+    }
+    if (request.operation === "writeAbort") {
+        await writeSessions.abort(lease, request.writeId, request.type);
+        return { kind: "provider-result", operation: "writeAbort", ok: true, writeId: request.writeId };
+    }
+
     if (request.operation === "stat") {
         if (typeof implementation.stat !== "function") {
             return { kind: "provider-result", operation: "stat", ok: true, stat: { exists: true } };
         }
-        // The renderer owns provider-operation deadlines; stat has no deadline by policy.
+        // Content stat remains a control request with no deadline by policy.
         const stat = await Promise.resolve(
             implementation.stat(request.config, { signal: controller.signal }),
         );
@@ -180,8 +278,11 @@ async function executeProviderRequest(lease: RendererLease, request: ValidatedPr
         return { kind: "provider-result", operation: "stat", ok: true, stat };
     }
 
-    const subscriptionId = request.subscriptionId!;
-    const key = providerKey(request.type, subscriptionId);
+    const subscriptionId = request.subscriptionId;
+    if (typeof subscriptionId !== "string") {
+        return providerFailure("provider-failed", "Provider subscription request is missing its subscription ID.");
+    }
+    const key = providerWatchKey(request.type, subscriptionId);
     if (request.operation === "statusUnsubscribe") {
         const subscription = lease.subscriptions.get(key);
         if (subscription) {
@@ -271,39 +372,25 @@ async function executeProviderRequest(lease: RendererLease, request: ValidatedPr
     }
 
     if (request.operation === "watchUnsubscribe") {
-        const subscription = lease.subscriptions.get(key);
-        if (subscription) {
-            lease.subscriptions.delete(key);
-            try {
-                subscription.dispose();
-            } catch (error: unknown) {
-                return providerFailure("provider-failed", errMessage(error, "watch disposer failed."));
-            }
-        }
-        return { kind: "provider-result", operation: "watchUnsubscribe", ok: true };
+        return unsubscribeProviderWatch(lease, key);
     }
 
-    if (typeof implementation.watch !== "function") {
+    const watch = implementation.watch;
+    if (typeof watch !== "function") {
         return providerFailure("provider-failed", `Provider "${request.type}" does not support watch().`);
     }
-    let disposer: (() => void) | { dispose(): void };
-    try {
-        disposer = implementation.watch(request.config, (event: unknown): void => {
-            if (!dependencies.rendererLeases().isCurrent(lease) || !lease.attached || !lease.subscriptions.has(key)) return;
-            dependencies.rendererLeases().post(lease, {
-                kind: "provider-event",
-                subscriptionId,
-                event: typeof event === "string" ? event : String(event),
-            });
-        });
-    } catch (error: unknown) {
-        return providerFailure("provider-failed", errMessage(error, "watch() failed."));
-    }
-    if (typeof disposer !== "function") {
-        return providerFailure("provider-invalid-result", "watch() must return a disposer.");
-    }
-    lease.subscriptions.set(key, { dispose: disposer, clear: (): void => undefined, lastSentAt: 0 });
-    return { kind: "provider-result", operation: "watchSubscribe", ok: true };
+    return subscribeProviderWatch(
+        lease,
+        key,
+        subscriptionId,
+        () => dependencies.rendererLeases().isCurrent(lease) && lease.attached,
+        (event) => dependencies.rendererLeases().post(lease, {
+            kind: "provider-event",
+            subscriptionId,
+            event: typeof event === "string" ? event : String(event),
+        }),
+        (onChange) => watch.call(implementation, request.config, onChange),
+    );
 }
 
 function finishProviderRequest(lease: RendererLease, requestId: string, result: ProviderResult): void {
@@ -408,5 +495,5 @@ function copyProviderStatus(value: unknown): ProviderStatusSnapshot | undefined 
 }
 
 
-return { register: registerProvider, announceCapabilities, handleRendererRequest };
+return { register: registerProvider, announceCapabilities, handleRendererRequest, closeLease: (lease: RendererLease) => writeSessions.closeLease(lease) };
 }

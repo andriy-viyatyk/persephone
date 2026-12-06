@@ -7,7 +7,7 @@
 
 ## Overview
 
-First half of Phase 6 (Browser) of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md). Phase 6 is too
+First half of Phase 6 (Browser) of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md). Phase 6 is too
 large for one night, so it is split:
 
 - **6a (this epic): the browser page itself.** Navigation and the URL bar, Back / Forward / Reload / Home / Stop,
@@ -33,7 +33,7 @@ The deliverable is the tests plus the bugs they find. New tests use the `app` ob
 - The fixture server serves HTML pages as HTML and offers a download route, so browser tests need no private servers.
 - Claude fixes each app bug the tests find and adds a `whats-new.md` line for it.
 - Every difficulty Codex has working out how to drive the browser is recorded in
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md). Browser automation is a main ai-vision surface.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). Browser automation is a main ai-vision surface.
 
 ## Non-goals
 
@@ -56,7 +56,7 @@ Same as EPIC-188 (unattended overnight run):
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, and never
   commits or stages.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 - Every test works only inside its own folder under `ctx.fixture(...)` and closes what it opens. The suite has no
   expected-failure marker, so a known app failure that cannot be fixed tonight stays failing and is listed under Open
   items.
@@ -201,7 +201,7 @@ Same as EPIC-188 (unattended overnight run):
    earlier search queries and the search URL an engine would load (need the internet); Open in Windows Default App and
    Show in Folder (external programs); camera and microphone permissions (hardware).
 4. **Dead code:** `BrowserBookmarksModel.handleBookmarkLinkClick` has no callers since EPIC-023.
-5. **API gaps recorded for the ai-vision review** (26 entries in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md)):
+5. **API gaps recorded for the ai-vision review** (26 entries in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md)):
    `ctx.openBrowser` returns no page id; icon buttons have no accessible name; the browser facade's `elements` omit the
    permission controls; `waitFor` conditions are exclusive; the downloads row buttons and drawer rows have no names.
 

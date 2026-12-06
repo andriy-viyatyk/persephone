@@ -5,8 +5,8 @@ import { createCapabilityProxy } from "../../../../shared/capability-client";
 import { codedError } from "../../../../shared/coded-error";
 
 const CAPABILITIES_MEMBERS: readonly IAiMember[] = [
-    { name: "list", kind: "method", signature: "list()", summary: "List capability registrations using the legacy discovery view." },
-    { name: "handlers", kind: "method", signature: "handlers(id: string, filter?: { mime?: string })", summary: "List legacy candidates for one capability id." },
+    { name: "list", kind: "method", signature: "list()", summary: "All registrations (legacy discovery view)." },
+    { name: "handlers", kind: "method", signature: "handlers(id, filter?: { mime })", summary: "Candidates for one capability id (legacy discovery view)." },
 ];
 
 function unwrap<T>(result: import("../../../../ipc/capability-bus-channels").CapabilityClientResult<T>): T {
@@ -31,14 +31,13 @@ function methodSignature(name: string, method: CapabilityProvider["methods"][str
     return `${name}(${method.args.map((argument) => `${argument.name}${argument.optional ? "?" : ""}: ${argument.type}`).join(", ")})`;
 }
 
-function methodHelp(name: string, method: CapabilityProvider["methods"][string]): string {
-    const description = `${methodSignature(name, method)} — ${method.summary}`;
-    if (method.kind === "channel") return `${description}\n  channel (not callable by agents)`;
+function methodHelp(method: CapabilityProvider["methods"][string]): string | undefined {
+    if (method.kind === "channel") return undefined;
     // An agent `open` settles as `{ pageId?, result }`; the manifest's `returns` describes `result` only.
     const returns = method.kind === "open"
-        ? `\n  Returns: { pageId?: string; result: ${method.returns ?? "unspecified"} }`
-        : method.returns ? `\n  Returns: ${method.returns}` : "";
-    return `${description}${returns}\n  Timeout: ${method.timeoutMs} ms`;
+        ? `Returns { pageId?, result: ${method.returns ?? "unspecified"} }. `
+        : method.returns ? `Returns ${method.returns}. ` : "";
+    return `${returns}Timeout ${method.timeoutMs} ms.`;
 }
 
 class CapabilityProvidersNode {
@@ -70,7 +69,7 @@ class CapabilityProvidersNode {
             members: [],
             children: () => this.children(),
             index: (key) => this.index(key),
-            help: "Select an exact provider key or name for one invocation. This does not change provider preferences.",
+            help: "Index by provider key or name to pin it for one call; preferences are unchanged.",
             summarize: () => ({ id: this.id, providers: this.providers.map(({ provider, name, title, version }) => ({ provider, name, title, version })) }),
         };
     }
@@ -110,25 +109,21 @@ class CapabilityNode {
             name,
             kind: "method" as const,
             signature: methodSignature(name, method),
-            summary: method.kind === "channel" ? `${method.summary} Channel is discovery-only for agents.` : method.summary,
+            summary: method.kind === "channel" ? `${method.summary} (channel: not callable by agents)` : method.summary,
+            help: methodHelp(method),
         }));
     }
 
     private children(): readonly IAiChild[] {
         return [
             ...this.methodMembers().map((method) => ({ segment: `.${method.name}`, kind: method.kind === "method" ? "CapabilityMethod" : "CapabilityProperty", summary: method.summary })),
-            { segment: ".providers", kind: "CapabilityProviders", summary: "Pin one eligible provider for an invocation without changing preferences." },
+            { segment: ".providers", kind: "CapabilityProviders", summary: "Pin one provider for a call." },
         ];
     }
 
     private help(): string {
-        const provider = this.selected;
-        const entries = this.eligible.map((candidate) => `${candidate.name} — key ${candidate.provider} (${candidate.title ?? candidate.name}, v${candidate.version})`);
-        return [
-            `${this.id} v${provider.version} — selected: ${providerLabel(provider)}`,
-            `Providers: ${entries.join("; ") || "(none)"}`,
-            ...Object.entries(provider.methods).map(([name, method]) => methodHelp(name, method)),
-        ].join("\n");
+        const entries = this.eligible.map((candidate) => `${candidate.name} (key ${candidate.provider}, v${candidate.version})`);
+        return `Providers: ${entries.join("; ") || "(none)"}. Return shape and timeout: <method>.$help.`;
     }
 
     provide(name: string): { value: unknown } | undefined {
@@ -144,7 +139,7 @@ class CapabilityNode {
         return {
             kind: "Capability",
             summary: `${this.id} v${this.selected.version}, selected ${providerLabel(this.selected)}.`,
-            members: this.methodMembers().concat({ name: "providers", kind: "property", node: true, summary: "Pin an eligible provider for an invocation without changing preferences." }),
+            members: this.methodMembers().concat({ name: "providers", kind: "property", node: true, summary: "Pin one eligible provider for a call; preferences are unchanged." }),
             children: () => this.children(),
             provide: (name) => this.provide(name),
             help: (): string => this.help(),
@@ -185,32 +180,19 @@ class AgentCapabilitiesNode {
             return {
                 segment: `[${JSON.stringify(id)}]`,
                 kind: "Capability",
-                summary: `${id}${provider ? ` v${provider.version} — ${provider.name}: ${agentMethodList(provider)}` : ""}`,
+                summary: provider ? `${provider.title ? `${provider.title} (${provider.name})` : provider.name}: ${agentMethodList(provider)}` : id,
             };
         });
-    }
-
-    private help(): string {
-        const entries = [...new Set(this.snapshot.map((provider) => provider.id))].map((id) => {
-            const provider = this.selected.get(id);
-            return provider ? `  ${id} v${provider.version}${provider.title ? ` — ${provider.title}` : ""} (${provider.name}): ${agentMethodList(provider)}` : undefined;
-        }).filter((entry): entry is string => !!entry);
-        return [
-            'capabilities — registered capabilities; open one with capabilities["<id>"].$help',
-            ...entries,
-            "list() — list registrations; handlers(id) — list candidates for an id",
-            "Other surfaces: tools (registered scripts); pages[i].editor.app (open board models)",
-        ].join("\n");
     }
 
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Capabilities",
-            summary: "Live capabilities visible to an agent; list() and handlers(id) retain the legacy discovery view.",
+            summary: "Live agent-visible capability registry.",
             members: CAPABILITIES_MEMBERS,
             children: () => this.children(),
             index: (key) => this.index(key),
-            help: (): string => this.help(),
+            help: 'Open one with capabilities["<id>"].$help and call capabilities["<id>"].<method>(...). Not here: registered scripts (tools), open board models (pages[i].editor.app).',
             summarize: () => ({ kind: "Capabilities", ids: [...new Set(this.snapshot.map((provider) => provider.id))] }),
         };
     }
@@ -222,6 +204,5 @@ void agentCapabilitiesNode.refresh().catch((): void => undefined);
 export function describeCapabilities(_instance: unknown): IAiVisionDescriptor {
     return {
         ...agentCapabilitiesNode.aiVision,
-        summary: "Live agent-visible capability registry; list() and handlers(id) retain their legacy discovery behavior.",
     };
 }

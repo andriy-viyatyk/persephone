@@ -8,6 +8,7 @@ import type {
     PathWatchSubscribeRequest,
     PathWatchUnsubscribeRequest,
 } from "../contracts/path-watch";
+import { browserSessions } from "../../main/browser-session/BrowserSessionService";
 import { openWindows } from "../../main/open-windows";
 import { pathWatchService, type PathWatchSubscribeResult } from "../../main/path-watch-service";
 import { onWebContentsGone } from "../../main/webcontents-lifetime";
@@ -25,6 +26,9 @@ const watchedSenders = new WeakSet<WebContents>();
 const ownersBySender = new Map<number, PathWatchOwner>();
 
 function getOwner(event: IpcMainEvent): PathWatchOwner {
+    // A session window is not an `openWindows` record; it is its own owner so closing one never drops another's watches.
+    const sessionId = browserSessions.sessionIdOf(event.sender);
+    if (sessionId) return { kind: "session", sessionId };
     const window = BrowserWindow.fromWebContents(event.sender);
     const windowIndex = window ? openWindows.findByWindow(window)?.index : undefined;
     if (windowIndex === undefined || windowIndex < 0) throw new Error("Path-watch sender window is unavailable.");

@@ -167,6 +167,10 @@ export function initializeBrowserService(): void {
                 webPreferences.nodeIntegration = false;
                 // Isolate browser-tab zoom from other guests sharing the origin.
                 webPreferences.zoomMode = "isolated";
+                // Paint the page's own canvas like a normal browser. With Electron's default transparent guest,
+                // a page whose root color-scheme resolves to dark (Chromium's text/plain and JSON viewers declare
+                // "light dark") gets light text but no dark background, so it showed white-on-white.
+                webPreferences.transparent = false;
                 applyPageDialogPreferences(webPreferences);
                 webPreferences.additionalArguments = [
                     ...argumentsList.filter((argument) => argument !== "--persephone-unseen-mode-enabled"),
@@ -305,7 +309,13 @@ export const browserService = {
             return;
         }
         const ses = session.fromPartition(partition);
-        await Promise.all([ses.clearCache(), ses.clearCodeCaches({}), ses.clearStorageData({ storages: ["serviceworkers", "cachestorage"] })]);
+        // Page caches only — cookies, localStorage, IndexedDB and File System are site data and stay.
+        await Promise.all([
+            ses.clearCache(),
+            ses.clearCodeCaches({}),
+            ses.clearSharedDictionaryCache(),
+            ses.clearStorageData({ storages: ["serviceworkers", "cachestorage", "shadercache"] }),
+        ]);
     },
     collectDom(key: string) { return collectDom(browserGuests.get(key)); },
     collectLoadedResources(key: string) { return collectLoadedResources(browserGuests.get(key)); },

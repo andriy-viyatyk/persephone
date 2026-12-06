@@ -317,7 +317,7 @@ At epic close:
 ### 2026-08-24 — epic close: review and documentation passes
 
 **Review.** Delegated to Codex over the whole range `c9453d3a..HEAD` (19 commits, 146 files,
-+11,137/−7,917 in `src/`) and recorded at [`doc/reviews/EPIC-058-review.md`](../reviews/EPIC-058-review.md).
++11,137/−7,917 in `src/`) and recorded at [`doc/reviews/archive/EPIC-058-review.md`](../reviews/archive/EPIC-058-review.md).
 Two findings; both were verified against source rather than accepted.
 
 **P1 — real, fixed.** `GitTreeView.onUpdate` read `this.props.sideSelect?.selectionKey` as the

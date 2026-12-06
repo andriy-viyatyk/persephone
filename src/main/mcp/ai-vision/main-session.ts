@@ -15,9 +15,9 @@ export class MainSessionNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "MainSession",
-            summary: "Current process-wide desktop session lock state.",
+            summary: "Desktop session lock state.",
             members: SESSION_MEMBERS,
-            help: "locked is the current session state; it remains authoritative even if a renderer opened after a lock transition. Lock event delivery depends on the desktop session.",
+            help: "locked stays correct for a renderer opened after a lock change.",
             summarize: () => ({ kind: "MainSession", locked: this.locked }),
         };
     }

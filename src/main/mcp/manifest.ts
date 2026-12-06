@@ -20,23 +20,15 @@ export function getServerInfo() {
 // Sent to the client on initialize — keep this short because it is read every session.
 export const SERVER_INSTRUCTIONS = [
     "Persephone is a developer notepad with tabbed pages, specialized editors, and JavaScript/TypeScript scripting. GitHub: https://github.com/andriy-viyatyk/persephone",
-    "Use Persephone to display rich content to the user: code, diagrams, tables/grids, images, and web pages.",
-    "Start with `call` and no path to see the overview; follow its hints and node `$help`.",
-    "Use `pages.logView.push(...)` for output, rich results, and questions, e.g. `push([{ type: \"output.markdown\", text: \"# Done\" }])`; entry types are listed in `guides[\"formats/ui-push\"]`.",
-    "Create pages with `pages.addEditorPage(...)`; assign `pages[i].content` to update text.",
-    "`page` and `pages.activePage` are the active work page even while a right-pinned page is open in a popover over it; `pages.popoverPage` identifies that popover page.",
-    "Open a web URL with `pages.openUrlInBrowserTab(...)`, then use `pages[i].editor.*`.",
-    "Use `window.screen.*` for Persephone's own window and `pages[i].editor.*` for browser or board pages.",
-    "Run renderer code with `script.execute(code)`; use `main.script.execute(code)` only when enabled.",
-    "For editor choices, start with `guides.editors.index` or `guides.editors.<editor>`; reading returns text for your use, while showing a guide means opening it — not copying its text into a new page — with `pages.openUrl(\"persephone-guide://editors/<editor>\")` for an ordinary Markdown tab or `pages[\"about-page\"].editor.open(\"editors/<editor>\")` for the About guide browser next to the version card; for links JSON use `guides.formats.<page>` (the matching resources remain available as an alternative).",
-    "For boards, use `boards.*` and `guides.agents.boards.index` (a hub; its table lists the other pages); the `persephone://guides/boards` resource is the same hub.",
-    "For capability calls and provider/consumer guidance, use `capabilities.$help` and `guides.agents.capabilities.index` or `persephone://guides/capabilities`.",
-    "To add a language or fix a translation, follow `guides.agents.languages`; use `guides.agents[\"languages-glossary\"]` when choosing terminology.",
-    "For Agent Tools, find registered tools with `tools.search()` and run one with `tools.execute(id, args)`.",
+    "Use it to show the user rich content: code, diagrams, tables/grids, images, and web pages.",
+    "Start with `call` and no path, then follow its hints and `$help`. Where to start:",
+    "- Output and questions for the user: `pages.logView.push(...)`, e.g. path `pages.logView.push` with `args: [[{ type: \"output.markdown\", text: \"# Done\" }]]` (other entry types: `pages.logView.$help`).",
+    "- `page` and `pages.activePage` stay the active work page while a right-pinned popover is open; the popover page is `pages.popoverPage`.",
+    "- Browser and board pages: `pages[i].editor`; Persephone's own window: `window.screen`.",
+    "- Documentation: `guides`; to show a guide to the user, open it (never copy its text into a page), see `guides.$help`. The `persephone://guides/*` resources are the same files.",
     clipboardHistoryAvailability.available
-        ? "Clipboard history is opt-in: when `clipboard.enabled` is true, discover stored history under `clipboard` with `call`; when it is false, that node is absent. This reads stored history only and never the live OS clipboard."
-        : `Clipboard history is unavailable: ${"reason" in clipboardHistoryAvailability ? clipboardHistoryAvailability.reason : ""} The clipboard node is unavailable.`,
-    "For Persephone controls, start with `guides.screens` or `guides.screens.index`; for browser automation use `guides.agents.browser`. For a reusable model on a page without `.app`, read `guides.agents[\"site-extensions\"]` or `persephone://guides/site-extensions`. The `persephone://guides/*` resources are the same files as `guides.*`.",
+        ? "- Clipboard history: `clipboard`, present only when `clipboard.enabled` is true; it is stored history, never the live OS clipboard."
+        : `- Clipboard history is unavailable: ${"reason" in clipboardHistoryAvailability ? clipboardHistoryAvailability.reason : ""}`,
 ].join("\n");
 
 // ——— Guides ————————————————————————————————————————————————————————————————

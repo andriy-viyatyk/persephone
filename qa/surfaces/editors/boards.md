@@ -54,7 +54,7 @@ catalog, and when that catalog has not loaded `updateAvailable` is **absent** (u
 present. `busy` is a real `false` on an idle board, not absent.
 
 Then, on a board the user has **not** trusted: `renderState` is `"untrusted"`, `restricted()`
-returns text, and `$help` names the Trust-this-Board dialog and the `dialogs[0]` path that answers
+returns text, and `$help` names the "Trust this board?" dialog and the `dialogs[0]` path that answers
 it. On a board whose folder is gone, `renderState` is `"not-found"` and it is **not** restricted —
 an empty board is not private content.
 

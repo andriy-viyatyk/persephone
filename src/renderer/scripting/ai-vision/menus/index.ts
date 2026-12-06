@@ -17,25 +17,24 @@ export interface MenuItemInfo {
 }
 
 const POPUP_MENU_MEMBERS: IAiVisionDescriptor["members"] = [
-    { name: "items", kind: "property", summary: "Visible popup items in source order, including nested submenu entries." },
-    { name: "click", kind: "method", signature: "click(idOrLabel: string)", summary: "Activate by unique id first, or by a unique exact displayed/qualified label." },
-    { name: "close", kind: "method", signature: "close()", summary: "Dismiss the popup menu." },
+    { name: "items", kind: "property", summary: "Visible items in order, submenu entries included (qualified label \"Parent > Child\")." },
+    { name: "click", kind: "method", signature: "click(idOrLabel)", summary: "Activate an enabled leaf by exact id, else by unique displayed or qualified label." },
+    { name: "close", kind: "method", signature: "close()", summary: "Dismiss the menu." },
 ];
 
 const POPUP_MENU_DESCRIPTOR: IAiVisionDescriptor = {
     kind: "PopupMenu",
-    summary: "The live application popup menu and its visible actions.",
+    summary: "The open application popup menu.",
     members: POPUP_MENU_MEMBERS,
-    help: "items is a safe snapshot. click(value) prefers a unique exact id; if none matches, it accepts a unique exact displayed or qualified label. Use it for an enabled leaf, or close() to dismiss the popup.",
 };
 
 const MENUS_MEMBERS: IAiVisionDescriptor["members"] = [];
 
 const MENUS_DESCRIPTOR: IAiVisionDescriptor = {
     kind: "Menus",
-    summary: "The currently open renderer application popup menu and its visible items; UIKit dropdown/menu widgets are not entries here.",
+    summary: "The open application popup menu as menus[0]; UIKit dropdowns are not here — reach them through window.screen.",
+    help: "Read menus[0].items, then menus[0].click(idOrLabel): a unique exact id first, else a unique displayed or qualified (\"Parent > Child\") label; menus[0].close() dismisses the menu.",
     members: MENUS_MEMBERS,
-    help: "menus[0] is the currently open renderer application popup menu and its visible items; UIKit dropdown/menu widgets are not entries here. click(value) prefers a unique exact id and accepts a unique exact displayed or qualified label when no id matches. Read items, activate an enabled leaf, or dismiss it with close().",
 };
 
 function popupItems(): MenuItem[] | undefined {

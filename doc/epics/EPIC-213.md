@@ -7,9 +7,9 @@
 
 ## Overview
 
-This is phase 1 of the [multiplatform roadmap](../reviews/multiplatform-roadmap.md). Phase 0
+This is phase 1 of the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md). Phase 0
 ([EPIC-212](EPIC-212.md)) made the dev build start in WSL, added the platform layer, and recorded the
-[runtime findings](../reviews/multiplatform-2026-11/runtime-findings.md). This epic fixes the Windows assumptions left
+[runtime findings](../reviews/archive/multiplatform-2026-11/runtime-findings.md). This epic fixes the Windows assumptions left
 in shared code (paths, file-access grants, board and module environments, encoding, fonts, keyboard) and makes the
 UI integration suite run on Linux, locally in WSL and in GitHub Actions.
 

@@ -35,7 +35,7 @@ available; `electron`, `app`, `BrowserWindow`, `webContents`, and `ipcMain` are 
 from the board root, including its `node_modules`. The environment is sanitized to the supervisor
 allowlist plus `PERSEPHONE_SERVICE=1`, `PERSEPHONE_BOARD_ROOT`, `PERSEPHONE_LOCALE`, and
 `PERSEPHONE_BOARD_DATA`. On Linux, the environment allowlist includes `PATH`, `HOME`, XDG config,
-data, cache, state and runtime directories, `TMPDIR`, locale, and timezone variables; Windows
+data, cache, state and runtime directories, `TMPDIR`, `SSH_AUTH_SOCK`, locale, and timezone variables; Windows
 uses its Windows system and user variables. The board data path is profile-scoped: the default
 Windows profile uses
 `%LOCALAPPDATA%\Persephone\board-data\<id>`, while Linux, named profiles, and test instances use
@@ -58,6 +58,26 @@ Bridge 1.36.0. A board that depends on this service locale contract must set
 store it at `<boardRoot>/ui.log`; bundled boards store it at `<userData>/board-logs/<id>/ui.log`.
 The selected application profile determines `userData`.
 
+### Board environment variables from a service
+
+A host-managed service can read and update its board's own environment-variable namespace with
+`persephone.var`. It does not need the board page to be open:
+
+```js
+const token = await persephone.var.get("API_TOKEN");
+await persephone.var.set("API_TOKEN", token);
+const names = await persephone.var.keys();
+await persephone.var.delete("OLD_TOKEN");
+```
+
+These requests have no timer deadline because the first call may wait while the user creates the
+environment-variable file or unlocks it. If the user declines setup or the file remains locked, the
+call rejects with `error.code === "board-vars-declined"`; load or store failures reject with
+`error.code === "board-vars-unavailable"`. Handle these errors in the service's request flow. If a
+request arrives while Persephone is still starting, it fails promptly with
+`error.code === "window-unavailable"` so restoring a board-backed page cannot deadlock startup;
+the caller can retry after the window is ready. Raw-protocol services do not provide this API.
+
 For a resident backend tied to the visible page, `executeNode()` can also keep one long-lived
 script open and exchange JSON lines over stdin/stdout. This avoids starting a new child for each
 operation; use `setBoardBusy(true)` if it must survive a reload, then re-attach by `name` with
@@ -71,18 +91,34 @@ srv.write(JSON.stringify({ id: 1, sql }) + "\n");   // per query — db stays op
 
 ## Service-backed content providers
 
-Declare `contentProviders: [{ "type": "acme/mem", "schemes": ["mem"] }]` in the manifest and
+Declare `contentProviders: [{ "type": "example/mem", "schemes": ["mem"] }]` in the manifest and
 implement the matching type inside the module service with
 `persephone.providers.register(type, implementation)`. This registration is service-only because
 the implementation contains functions that cannot cross the board frame's structured-clone RPC.
 The implementation supplies `readBinary(config)` and may supply `readRange(config, range)`,
-`writeBinary(config, data)`, `stat(config)`, `status(config, emit)`, and `watch(config, onChange)`;
-`status` and `watch` return disposers. `readRange` is optional: when present, the provider receives
+`writeBinary(config, data)`, `stat(config)`, `status(config, emit)`, and content `watch(config, onChange)`;
+`status` and content `watch` return disposers. `readRange` is optional: when present, the provider receives
 bounded ranged pulls (at most 1 MiB per call) as `Uint8Array` results; when absent, the pipe falls back to whole-resource
 `readBinary()` buffering, capped at 256 MiB. `readBinary()`, `readRange()`, and `stat()` have no
 platform deadline. Only reads are exempt from the shared control-request cap; `stat()` still counts
 against it. `writeBinary()`, `watchSubscribe()`, and `watchUnsubscribe()` use the service request
 deadline. Cancellation releases pending requests, such as on page or frame teardown.
+
+For resources larger than the single-buffer limit, a provider may instead opt into transactional
+chunked writes. Set `writable: true` and implement all four methods on the registered provider:
+
+```js
+writeBegin(config, { signal })         // create a temporary destination; return an opaque handle
+writeChunk(handle, bytes, { signal })  // append one Uint8Array chunk, at most 1 MiB
+writeCommit(handle, { signal })        // atomically publish the completed destination
+writeAbort(handle)                     // remove temporary data after failure or cancellation
+```
+
+`writeBegin`, `writeChunk`, and `writeCommit` may be async. The host serializes session operations,
+associates each session with its originating renderer lease, and calls `writeAbort` when the session
+is cancelled or its lease closes. A service can have at most 16 open write sessions. If the
+provider does not supply all four methods with `writable: true`, it uses `writeBinary()` instead;
+that fallback is bounded to 256 MiB. Chunked writes use the shared provider-operation deadline.
 
 An implementation may also supply `status(config, emit)` to report transient provider status.
 Call `emit(snapshot)` with `{ state, text?, detail?, progress?, rate? }`, where `state` is
@@ -97,6 +133,46 @@ Info. New independent registration issues produce a toast once; unchanged issues
 on refresh. Reserved schemes are `http`, `https`, `file`, `data`, `blob`, `mneme`, and every
 `persephone-*` name. Provider registration is service-owned; there is no `contentProviders`
 permission flag. The service requires `service: true`.
+
+### Tree providers
+
+Add `"tree": true` to a `contentProviders` entry and register handlers in the module service with
+`persephone.treeProviders.register(type, implementation)`. `list(config, path, { signal })` and
+`stat(config, path, { signal })` are required; optional `mkdir`, `rename`, and `delete` enable
+Explorer actions. Items have a unique single-segment name, child path, declared-scheme href, and
+directory flag. There is no tree-search operation. Listing and stat support cancellation without a
+timer deadline; mutations use the shared service-request deadline. Root `list()` may return
+`readOnly: true`; the board service must still enforce its write permissions. See the
+[content-provider guide](../../boards/content-providers.md#browse-a-board-provided-tree) for the
+full result and transfer contract.
+
+A tree implementation may optionally provide
+`watch?(config: Record<string, unknown>, path: string, onChange: (event: unknown) => void): () => void`,
+with a synchronous disposer:
+
+```js
+watch(config, path, onChange) {
+    const timer = setInterval(() => onChange({}), config.pollIntervalMs ?? 2000);
+    return () => clearInterval(timer);
+}
+```
+
+Each Explorer watches its root and effectively expanded folders beneath visible ancestors. The
+host ignores the callback payload and re-lists the folder. Return a synchronous disposer;
+Persephone disposes it on collapse, removal, page close, or owner loss, and replays desired watches
+after restart. Trees without `watch` remain browsable. The board owns change detection, polling,
+and cleanup; Persephone does not poll.
+Declare `minBridgeVersion: "1.68.0"` when using tree watches.
+
+From a board frame, `persephone.openTree({ type, config, rootPath, title? })` opens its Explorer.
+The caller must own the accepted declaration; `rootPath` is `/` or a valid provider path. Repeating
+the same type, config, and root focuses the existing page. Requires bridge `1.65.0`.
+
+After a connection setting changes, `persephone.refreshTree({ type, config, rootPath? })` re-lists
+matching open Explorer roots owned by the caller. Config matching ignores key order; optional
+`rootPath` limits the match. The result counts attempted pages, including errors. It neither creates
+nor focuses pages. Root listing refreshes `readOnly`; the service enforces mutations. Requires
+bridge `1.67.0`.
 
 The `service` permission controls whether the declared background program can run. The Trust board
 dialog and Board Info show the permission set granted to that board. The service runs as a normal

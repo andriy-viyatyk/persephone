@@ -145,7 +145,7 @@ These hold for every epic in this roadmap. Each epic restates the ones it relies
 
 ## 5. Phases
 
-### Phase 0 — Linux bring-up and the platform layer ([EPIC-212](../epics/EPIC-212.md))
+### Phase 0 — Linux bring-up and the platform layer ([EPIC-212](../../epics/EPIC-212.md))
 
 **Exit:** `npm start` works in WSL, the main window opens, and files open, edit and save. The inventory gains a
 runtime-findings addendum.
@@ -162,7 +162,7 @@ runtime-findings addendum.
   [`multiplatform-2026-11/runtime-findings.md`](multiplatform-2026-11/runtime-findings.md); Phases 1–2 below are
   adjusted from it.
 
-### Phase 1 — Core parity ([EPIC-213](../epics/EPIC-213.md))
+### Phase 1 — Core parity ([EPIC-213](../../epics/EPIC-213.md))
 
 **Exit:** the integration suite runs on Linux under Xvfb, and every test without `requires: ["windows"]` passes.
 
@@ -189,7 +189,7 @@ Adjusted from the [runtime findings](multiplatform-2026-11/runtime-findings.md) 
   Windows (WIN-36).
 - GitHub Actions job: build plus the suite on `ubuntu-latest` (development only, no release yet).
 
-### Phase 2 — Desktop integration ([EPIC-214](../epics/EPIC-214.md))
+### Phase 2 — Desktop integration ([EPIC-214](../../epics/EPIC-214.md))
 
 **Exit:** a manual checklist passes in a Hyper-V Ubuntu 26.04 VM, on GNOME Wayland.
 
@@ -207,7 +207,7 @@ Adjusted from the [runtime findings](multiplatform-2026-11/runtime-findings.md) 
 - Settings and i18n: platform-neutral labels, and Linux options in the terminal settings. The `appSettings.json`
   comments and defaults name `tor.exe`, `vlc.exe`, `pwsh`/`cmd` and `mneme.exe` (R-7).
 
-### Phase 3 — Native helpers and media ([EPIC-215](../epics/EPIC-215.md))
+### Phase 3 — Native helpers and media ([EPIC-215](../../epics/EPIC-215.md))
 
 **Exit:** snip, system-audio transcript and mneme work on Ubuntu 26.04 (Wayland).
 
@@ -218,12 +218,12 @@ Adjusted from the [runtime findings](multiplatform-2026-11/runtime-findings.md) 
 - Mneme Linux build, ONNX Runtime packaging and a check that search results match Windows (WIN-34).
 - The clipboard watcher's Linux backend, if Phase 2 kept history limited to while Persephone is focused (WIN-16).
 
-### Phase 4 — Packaging, release and docs ([EPIC-216](../epics/EPIC-216.md))
+### Phase 4 — Packaging, release and docs ([EPIC-216](../../epics/EPIC-216.md))
 
 **Exit (completed 2026-11-27):** The `.deb` is built by CI alongside the Windows assets and passes the install
 checklist on clean Ubuntu 26.04 and Debian 13 VMs. The first Linux release has not been published; it follows the
 normal release process when requested. GitHub Releases is the only channel. See the phase notes in
-[`EPIC-216`](../epics/EPIC-216.md) for the install and UI-suite results.
+[`EPIC-216`](../../epics/EPIC-216.md) for the install and UI-suite results.
 
 - **Debian check (decision 6):** a second Hyper-V VM with Debian stable (GNOME, Wayland), built and controlled the
   same way as `persephone-vm`. Install the `.deb` and run the install, window, tray-fallback (plain GNOME has no tray),

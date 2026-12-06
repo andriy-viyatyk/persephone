@@ -7,7 +7,7 @@
 
 ## Overview
 
-First half of Phase 5 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md). Phase 5 lists eleven
+First half of Phase 5 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md). Phase 5 lists eleven
 surfaces, which is too many for one epic, so it is split the way Phase 4 was. This epic (5a) covers the Grid editor,
 the Settings page, the Tools & Editors hub, and the About page with its guide browser. Phase 5b takes the rest:
 clipboard history, MCP inspector, category pages, the toolset editor, agent tools, and the optional Git tree and Mneme
@@ -23,7 +23,7 @@ This is the first coverage epic on the product test runner (EPIC-186), so every 
   is listed as uncovered, with the reason.
 - Claude fixes each app bug the tests find and adds a `whats-new.md` line for it.
 - Every difficulty Codex has working out how to drive the app is recorded in
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md).
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md).
 
 ## Non-goals
 
@@ -46,7 +46,7 @@ Unattended overnight run, so it differs from EPIC-185 in two ways:
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, and never
   commits or stages.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 - Every test works only inside its own folder under `ctx.fixture(...)` and closes what it opens. Known app failures
   that cannot be fixed tonight stay failing (the suite has no expected-failure marker) and are listed under Open items.
 
@@ -177,7 +177,7 @@ The module already holds the five pilot tests (`grid.test.mjs`). New tests go in
 - Each task: Codex Luna planned (session A), Claude reviewed (the grid plan went back once to read the `av-grid`
   source in `node_modules`; the tools-hub plan once for the call-tree root), Codex Luna wrote the tests (session B).
   Claude ran every module and triaged; most failures were test bugs from guessing the API without a live app, all
-  recorded in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md) (21 entries).
+  recorded in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md) (21 entries).
 - Four app bugs fixed (above), with `whats-new.md` lines. Guide fix: `web-app-tests.md` now says that a string result
   that is valid JSON text comes back parsed.
 - Completion skills on Codex (Luna): review found nothing; document made no changes; userdoc reworded the highlight

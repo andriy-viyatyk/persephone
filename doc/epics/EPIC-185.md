@@ -7,7 +7,7 @@
 
 ## Overview
 
-Second half of Phase 4 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md), after
+Second half of Phase 4 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md), after
 [EPIC-184](EPIC-184.md) (phase 4a). This epic covers the viewer editors: HTML Preview, SVG Preview, Image Viewer,
 Log View, the Link editor, the Environment Variables editor and the Video Player. The tests go under
 `integration-test/tests/editors/`. The deliverable is the tests plus the bugs they find. The runner needs no new

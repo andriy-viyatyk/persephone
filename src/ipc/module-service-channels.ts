@@ -70,6 +70,7 @@ export const STOP_REASON_LEASE_REASON: Readonly<Record<ServiceStopReason, Render
     quit: "quit",
 };
 export type ServiceStorageOperation = "get" | "set" | "delete" | "keys";
+export type ServiceBoardVarOperation = "get" | "set" | "delete" | "keys";
 export type ServiceErrorPayload = WireError;
 export type ModuleServicePortResult = { ok: true } | { ok: false; error: ServiceErrorPayload };
 export interface ServiceHostConfig {
@@ -145,6 +146,7 @@ export type ServiceParentMessage =
     | { kind: "storage-response"; requestId: string; result?: unknown; error?: unknown }
     | { kind: "mcp-endpoint-response"; requestId: string; result?: unknown; error?: ServiceErrorPayload }
     | { kind: "board-settings-response"; requestId: string; result?: unknown; error?: ServiceErrorPayload }
+    | { kind: "board-vars-response"; requestId: string; result?: unknown; error?: ServiceErrorPayload }
     | { kind: "board-settings-subscribe-response"; requestId: string; error?: ServiceErrorPayload }
     | { kind: "board-settings-unsubscribe-response"; requestId: string; error?: ServiceErrorPayload }
     | { kind: "board-settings-changed"; subscriptionId: string; id: string; value: unknown };
@@ -169,6 +171,7 @@ export type ServiceMainMessage =
     }
     | { kind: "mcp-endpoint-request"; requestId: string; operation: "issue" | "revoke"; token?: string }
     | { kind: "board-settings-get"; requestId: string; id: string }
+    | { kind: "board-vars-request"; requestId: string; operation: ServiceBoardVarOperation; args: unknown[] }
     | { kind: "board-settings-subscribe"; requestId: string; subscriptionId: string }
     | { kind: "board-settings-unsubscribe"; requestId: string; subscriptionId: string }
     | { kind: "channel-ended"; channelId: string };
@@ -179,8 +182,43 @@ export interface ProviderRequest {
     type: string;
     config: Record<string, unknown>;
     subscriptionId?: string;
+    /** Present only for a tree-folder watch; omitted content watches retain their existing route. */
+    treePath?: string;
     data?: Uint8Array;
     range?: { start: number; end: number };
+    path?: string;
+    newPath?: string;
+    writeId?: string;
+}
+
+export type TreeProviderOperation = "treeList" | "treeStat" | "treeMkdir" | "treeRename" | "treeDelete";
+
+export interface TreeProviderRequest {
+    kind: "provider";
+    operation: TreeProviderOperation;
+    type: string;
+    config: Record<string, unknown>;
+    path: string;
+    newPath?: string;
+}
+
+export interface ProviderTreeItem {
+    name: string;
+    path: string;
+    href: string;
+    isDirectory: boolean;
+    size?: number;
+    mtime?: string;
+}
+
+export interface ProviderTreeStat {
+    exists: boolean;
+    isDirectory: boolean;
+    linkKind?: "file" | "directory" | "file-symlink" | "directory-symlink";
+    href?: string;
+    deleteMode?: "recursive" | "empty-only";
+    size?: number;
+    mtime?: string;
 }
 
 export interface ProviderWireStat {
@@ -215,7 +253,12 @@ export type ProviderResult =
     | { kind: "provider-result"; operation: "readBinary"; ok: true; data: Uint8Array }
     | { kind: "provider-result"; operation: "readRange"; ok: true; data: Uint8Array }
     | { kind: "provider-result"; operation: "writeBinary"; ok: true }
+    | { kind: "provider-result"; operation: "writeBegin"; ok: true; writeId: string }
+    | { kind: "provider-result"; operation: "writeChunk" | "writeCommit" | "writeAbort"; ok: true; writeId: string }
     | { kind: "provider-result"; operation: "stat"; ok: true; stat: ProviderWireStat }
+    | { kind: "provider-result"; operation: "treeList"; ok: true; items: ProviderTreeItem[]; truncated: boolean; readOnly?: boolean }
+    | { kind: "provider-result"; operation: "treeStat"; ok: true; stat: ProviderTreeStat }
+    | { kind: "provider-result"; operation: "treeMkdir" | "treeRename" | "treeDelete"; ok: true }
     | { kind: "provider-result"; operation: "watchSubscribe" | "watchUnsubscribe" | "statusSubscribe" | "statusUnsubscribe"; ok: true }
     | { kind: "provider-result"; ok: false; error: ProviderWireError };
 
@@ -236,9 +279,12 @@ export interface ProviderCapabilities {
     type: string;
     writable: boolean;
     rangeReadable: boolean;
+    chunkWritable: boolean;
+    treeRegistered: boolean;
+    tree: { mkdir: boolean; rename: boolean; delete: boolean };
 }
 
-/** Pushed by the host whenever the number of in-flight `readBinary`/`readRange` requests for a
+/** Pushed by the host whenever the number of in-flight content-read-class requests for a
  *  lease changes. This count lets the board know a read is outstanding without identifying it. */
 export interface ProviderActiveContentReadCount {
     kind: "content-read-count";
@@ -249,9 +295,9 @@ export type RendererServiceMessage =
     | { kind: "hello"; generation: number; leaseNonce: string }
     | { kind: "hello-ack"; generation: number; leaseNonce: string }
     | { kind: "request"; requestId: string; message: unknown }
-    /** Renderer → host only, no response expected. Frees the matching `readBinary`/`readRange`
-     *  request's slot and best-effort aborts the board's implementation. Never sent for
-     *  control operations (`writeBinary`/`stat`/`watch*`), which keep their 10s deadline instead. */
+    /** Renderer → host only, no response expected. Frees the matching content-read-class
+     *  request's slot and best-effort aborts the board's implementation. Cancellation releases
+     *  the slot even when the board ignores its signal. */
     | { kind: "cancel"; requestId: string }
     | { kind: "response"; requestId: string; result?: unknown; error?: ServiceErrorPayload }
     | ProviderEvent

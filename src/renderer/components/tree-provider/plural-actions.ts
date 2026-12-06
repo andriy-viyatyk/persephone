@@ -10,12 +10,13 @@ import type { MenuItem } from "../../uikit/Menu";
 import { ui } from "../../api/ui";
 import { isUrlOrCurl } from "../../content/link-utils";
 import { toClipboard } from "../../api/clipboard";
-import { CopyIcon, CutIcon, DeleteIcon } from "../../theme/icons";
-import { copyPathsToOsClipboard } from "./os-clipboard";
-import { isLocalFileProvider } from "../../content/tree-providers/tree-provider-capabilities";
+import { CopyIcon, CutIcon, DeleteIcon, DownloadIcon } from "../../theme/icons";
+import { isLocalFileProvider, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { hrefCompareKey } from "../../../shared/path-containment";
+import { errMessage } from "../../../shared/utils";
+import { sameHref } from "./href-utils";
 
 /**
  * Drop any selected item that lives inside another selected folder. A folder-level action
@@ -41,21 +42,39 @@ export function pruneNestedItems<T extends Pick<ILink, "href" | "isDirectory">>(
     });
 }
 
+/** Use verified provider paths for board hrefs, which are opaque and not path-shaped. */
+export function pruneProviderItems<T extends ILink>(provider: ITreeProvider, items: T[]): T[] {
+    const capability = treeTransferCapability(provider);
+    if (capability?.sourceKind !== "board") return pruneNestedItems(items);
+    const paths = items.map((item) => sameHref(item.href, provider.rootPath)
+        ? provider.rootPath
+        : capability.pathForLink(item));
+    return items.filter((item, itemIndex) => !items.some((parent, parentIndex) => {
+        if (!parent.isDirectory || parentIndex === itemIndex) return false;
+        const inside = capability.isInside(paths[parentIndex], paths[itemIndex]);
+        if (inside === undefined) throw new Error(t("dialogs.treeTransferContainmentUnknown"));
+        return inside;
+    }));
+}
+
 /** Set-shaped actions over N selected items. `items` must already be pruned, so every count
  *  shown here is the pruned count. */
 export function buildMultiItemMenuItems(
     provider: ITreeProvider,
     items: ILink[],
     onDelete: () => void,
+    onClipboard: (items: ILink[], cut: boolean) => void,
+    onDownload: (items: ILink[]) => void,
 ): MenuItem[] {
     const hrefs = items.map((i) => i.href);
     const hasRoot = hrefs.includes(provider.rootPath);
     const n = items.length;
     const menuItems: MenuItem[] = [];
+    const copyHrefs = !isLocalFileProvider(provider) || items.every(item => isUrlOrCurl(item.href));
 
     menuItems.push({
-        id: items.every((x) => isUrlOrCurl(x.href)) ? "copy-hrefs" : "copy-paths",
-        label: items.every((x) => isUrlOrCurl(x.href))
+        id: copyHrefs ? "copy-hrefs" : "copy-paths",
+        label: copyHrefs
             ? t("menus.copyHrefsCount", { count: n })
             : t("menus.copyPathsCount", { count: n }),
         icon: CopyIcon.createElement(),
@@ -65,22 +84,32 @@ export function buildMultiItemMenuItems(
     // OS file clipboard — Windows Explorer interop, file provider only. No Cut when the
     // tree root is in the set (mirrors the single-row gating). A folder's listed children
     // never include the provider root, so the guard is inert for the folder-content view.
-    if (isLocalFileProvider(provider)) {
-        if (!hasRoot) {
+    const transfer = treeTransferCapability(provider);
+    if (!hasRoot && transfer?.sourceKind === "board") menuItems.push({
+        startGroup: true,
+        id: "download-to",
+        label: t("menus.downloadTo"),
+        icon: DownloadIcon.createElement(),
+        onClick: () => onDownload(items),
+    });
+
+    if (isLocalFileProvider(provider) || transfer?.sourceKind === "board") {
+        if (!hasRoot && (isLocalFileProvider(provider)
+            || (!!provider.writable && !!provider.deleteItem && transfer?.sourceKind === "board"))) {
             menuItems.push({
                 startGroup: true,
                 id: "cut",
                 label: t("menus.cutCount", { count: n }),
                 icon: CutIcon.createElement(),
-                onClick: () => copyPathsToOsClipboard(hrefs, true),
+                onClick: () => onClipboard(items, true),
             });
         }
-        menuItems.push({
+        if (!hasRoot || isLocalFileProvider(provider)) menuItems.push({
             startGroup: hasRoot,
             id: "copy",
             label: t("menus.copyCount", { count: n }),
             icon: CopyIcon.createElement(),
-            onClick: () => copyPathsToOsClipboard(hrefs, false),
+            onClick: () => onClipboard(items, false),
         });
     }
 
@@ -119,7 +148,7 @@ export async function deleteItemsBatch(
     items: ILink[],
     onSingle: (item: ILink) => Promise<void>,
 ): Promise<BatchDeleteOutcome> {
-    if (!provider.deleteItem || !items.length) return "none";
+    if (!provider.writable || !provider.deleteItem || !items.length) return "none";
 
     const targets = pruneNestedItems(items);
     if (!targets.length) return "none";
@@ -148,13 +177,13 @@ export async function deleteItemsBatch(
                 try {
                     await provider.deleteItem?.(target.href);
                 } catch (err) {
-                    errors.push(`${target.title}: ${err?.message || "failed"}`);
+                    errors.push(`${target.title}: ${errMessage(err, "failed")}`);
                 }
                 done++;
             }
         })());
     } catch (err) {
-        ui.notify(err?.message || t("menus.failedToDelete"), "warning");
+        ui.notify(errMessage(err, t("menus.failedToDelete")), "warning");
     }
     if (errors.length) {
         const shown = errors.slice(0, 5).join("\n");

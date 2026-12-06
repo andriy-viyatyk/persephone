@@ -2,7 +2,7 @@ import { hrefKey, sameHref } from "./href-utils";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import { TraitSet, traited, type Traited } from "../../core/traits/traits";
 import { isTraitTypeId, TraitTypeId, type TraitDragPayload } from "../../core/traits";
-import { isLocalFileProvider } from "../../content/tree-providers/tree-provider-capabilities";
+import { isLocalFileProvider, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { getTraitDropAction } from "./drop-dispatch";
 import {
     TreeProviderViewModel,
@@ -13,6 +13,7 @@ import {
 import type { TreeProviderNode } from "./tree-provider-node";
 import { createTreeProviderItemIconElement, subscribeFileIconElements } from "../icons/icon-elements";
 import { t } from "../../../shared/i18n/t";
+import { ui } from "../../api/ui";
 import { TREE_ITEM_KEY } from "../../uikit/Tree/types";
 import type { TreeProps } from "../../uikit/Tree/types";
 import type { SlotContent } from "../../uikit/shared/fill-slot";
@@ -23,10 +24,18 @@ import { InputView } from "../../uikit/Input/InputView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
+import { ButtonView } from "../../uikit/Button/ButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
+import "../../uikit/Button/Button.css";
 import "../../uikit/Text/Text.css";
 import "./TreeProviderView.css";
+import { isProviderResolutionError, ProviderUnavailableError } from "../../content/registry";
+import { errMessage } from "../../../shared/utils";
+import { clearTreeDragSource, registerTreeDragSource } from "./tree-drag-source";
+import { treeDropMode } from "./tree-drop-mode";
+import { LINK, resolveTraits } from "../../core/traits";
+import { copyLocalItemsInto, dropOsFilesInto, moveTreeItemsInto, resolveDropTarget, transferTreeFiles, transferTreeItems } from "./tree-drop-actions";
 
 type ViewProps = TreeProviderViewProps;
 
@@ -60,6 +69,9 @@ export class TreeProviderView extends VanillaView<ViewProps> {
     private searchField: HTMLInputElement | undefined;
     private messagePanel: HTMLDivElement | undefined;
     private messageText: HTMLSpanElement | undefined;
+    private messageDetail: HTMLSpanElement | undefined;
+    private retryButton: ButtonView | undefined;
+    private readonly folderRetryButtons = new Map<string, ButtonView>();
     private arm: Arm | undefined;
     private previousDeepSearch: boolean | undefined;
     private lastDisplayTree: TreeProviderNode | null | undefined;
@@ -67,6 +79,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
     private activeIndex: number | null = null;
     private iconSubscription: (() => void) | undefined;
     private inert = false;
+    private dragToken: string | undefined;
     private renderTrailingOwner: ViewProps["renderTrailing"] | undefined;
     private cachedRenderTrailing: TreeProps<TreeProviderNode>["renderTrailing"] | undefined;
 
@@ -89,6 +102,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         // Tree and search views must release their DOM and listeners before the driver disposes
         // TreeProviderViewModel and clears its one-way reveal request.
         this.own(() => { this.inert = true; });
+        this.own(() => clearTreeDragSource(this.dragToken));
         this.own(() => this.treeSwap.dispose());
         this.own(() => this.driver.dispose());
         // Children release their reveal request before the model driver is disposed.
@@ -122,6 +136,9 @@ export class TreeProviderView extends VanillaView<ViewProps> {
             (state) => ({
                 displayTree: state.displayTree,
                 error: state.error,
+                loading: state.loading,
+                loadingHrefs: state.loadingHrefs,
+                loadErrors: state.loadErrors,
                 searchText: state.searchText,
                 searchVisible: state.searchVisible,
                 expandedValues: state.expandedValues,
@@ -143,13 +160,20 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         if (state.error) {
             this.leaveTreeArm();
             this.removeSearch();
-            this.showMessage("error", state.error);
+            const missingProvider = isProviderResolutionError(state.error)
+                && !(state.error instanceof ProviderUnavailableError && state.error.cause !== undefined);
+            this.showMessage(
+                "error",
+                missingProvider ? t("explorer.providerMissing") : errMessage(state.error, t("menus.failedToLoadItems")),
+                missingProvider ? errMessage(state.error) : undefined,
+                this.model.buildTree,
+            );
             return;
         }
         if (!tNodes) {
             this.leaveTreeArm();
             this.removeSearch();
-            this.showMessage("empty", t("mneme.noContent"));
+            this.showMessage("empty", state.loading ? t("menus.loading") : t("mneme.noContent"));
             return;
         }
 
@@ -173,6 +197,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
 
     private tNodesFor(displayTree: TreeProviderNode | null): Traited<TreeProviderNode[]> | null {
         if (displayTree === this.lastDisplayTree) return this.lastTNodes;
+        this.iconCache.clear();
         this.lastDisplayTree = displayTree;
         this.lastTNodes = displayTree
             ? traited<TreeProviderNode[]>([displayTree], tpvNodeTraits)
@@ -202,11 +227,11 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         }
     }
 
-    private showMessage(kind: "error" | "empty", value: string): void {
+    private showMessage(kind: "error" | "empty", value: string, detail?: string, retry?: () => void): void {
         if (!this.messagePanel) {
             this.messagePanel = createPanelElement({
                 name: kind === "error" ? "tree-provider-error" : "tree-provider-empty",
-                direction: "row",
+                direction: "column",
             });
             this.root.append(this.messagePanel);
         }
@@ -224,6 +249,29 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         }
         this.messageText.dataset.color = kind === "error" ? "error" : "light";
         this.messageText.textContent = value;
+        if (detail) {
+            if (!this.messageDetail) {
+                this.messageDetail = createTextElement(detail, { variant: "default", size: "sm", color: "light" });
+                this.messagePanel.append(this.messageDetail);
+            }
+            this.messageDetail.textContent = detail;
+        } else {
+            this.messageDetail?.remove();
+            this.messageDetail = undefined;
+        }
+        if (retry) {
+            const buttonProps = { name: "tree-provider-retry", size: "sm" as const, children: t("menus.retry"), onClick: retry };
+            if (!this.retryButton) {
+                this.retryButton = this.child(new ButtonView(buttonProps));
+                this.retryButton.mount();
+                this.messagePanel.append(this.retryButton.root);
+            } else {
+                this.retryButton.update(buttonProps);
+            }
+        } else if (this.retryButton) {
+            this.releaseChild(this.retryButton);
+            this.retryButton = undefined;
+        }
         this.arm = kind;
     }
 
@@ -231,6 +279,9 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         this.messagePanel?.remove();
         this.messagePanel = undefined;
         this.messageText = undefined;
+        this.messageDetail = undefined;
+        if (this.retryButton) this.releaseChild(this.retryButton);
+        this.retryButton = undefined;
     }
 
     private ensureSearch(): void {
@@ -333,8 +384,10 @@ export class TreeProviderView extends VanillaView<ViewProps> {
                     : TraitTypeId.ILink)
                 : undefined,
             getDragData: writable ? this.getDragData : undefined,
+            dragEffectAllowed: "copyMove",
+            traitDropDefaultEffect: "copy",
             acceptsDrop: writable,
-            acceptsFileDrop: writable && !!provider.importFiles,
+            acceptsFileDrop: writable && (!!provider.importFiles || !!treeTransferCapability(provider)),
             canTraitDrop: writable ? this.canTraitDrop : undefined,
             onTraitDrop: writable ? this.onTraitDrop : undefined,
             onDragStartOverride: osDragEnabled ? this.onOsDragStart : undefined,
@@ -356,13 +409,42 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         const owner = this.props.renderTrailing;
         if (!owner) {
             this.renderTrailingOwner = undefined;
-            this.cachedRenderTrailing = undefined;
-            return undefined;
-        }
-        if (owner !== this.renderTrailingOwner) {
+        } else if (owner !== this.renderTrailingOwner) {
             this.renderTrailingOwner = owner;
-            this.cachedRenderTrailing = (node) => owner(node.data);
         }
+        this.cachedRenderTrailing = (node) => {
+            const state = this.model.state.get();
+            const key = hrefKey(node.data.href);
+            if (state.loading && sameHref(node.data.href, this.props.provider.rootPath)) {
+                return createTextElement(t("menus.loading"), { variant: "default", size: "sm", color: "light" });
+            }
+            if (state.loadingHrefs.some(href => hrefKey(href) === key)) {
+                return createTextElement(t("menus.loading"), { variant: "default", size: "sm", color: "light" });
+            }
+            const error = state.loadErrors[key];
+            if (error) {
+                const props = {
+                    name: "tree-provider-folder-retry",
+                    size: "sm" as const,
+                    title: error,
+                    children: t("menus.retry"),
+                    onClick: (event: MouseEvent) => {
+                        event.stopPropagation();
+                        this.model.retryLoad(node.data.href);
+                    },
+                };
+                let retry = this.folderRetryButtons.get(key);
+                if (!retry) {
+                    retry = this.child(new ButtonView(props));
+                    retry.mount();
+                    this.folderRetryButtons.set(key, retry);
+                } else {
+                    retry.update(props);
+                }
+                return retry.root;
+            }
+            return owner?.(node.data);
+        };
         return this.cachedRenderTrailing;
     }
 
@@ -448,7 +530,10 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         const provider = this.props.provider;
         if (sameHref(node.data.href, provider.rootPath)) return null;
         const items = this.model.dragItemsFor(node);
-        return items.length ? { items, sourceId: provider.sourceUrl } : null;
+        if (!items.length) return null;
+        clearTreeDragSource(this.dragToken);
+        this.dragToken = registerTreeDragSource(provider);
+        return { items, sourceId: provider.sourceUrl, treeDragToken: this.dragToken };
     };
 
     private readonly onOsDragStart = (
@@ -460,18 +545,45 @@ export class TreeProviderView extends VanillaView<ViewProps> {
     private readonly canTraitDrop = (
         node: TreeProviderNode,
         payload: TraitDragPayload,
+        _level: number,
     ): boolean => this.props.provider.writable
-        && !!getTraitDropAction(this.props.provider, node.data.href, payload);
+        && (!!getTraitDropAction(this.props.provider, node.data.href, payload, true, false,
+            resolveDropTarget(this.props.provider, node.data).path)
+            || !!getTraitDropAction(this.props.provider, node.data.href, payload, true, true,
+                resolveDropTarget(this.props.provider, node.data).path));
 
-    private readonly onTraitDrop = (node: TreeProviderNode, payload: TraitDragPayload): void => {
-        const action = getTraitDropAction(this.props.provider, node.data.href, payload);
+    private readonly onTraitDrop = (node: TreeProviderNode, payload: TraitDragPayload, _level: number, event: DragEvent): void => {
+        const link = resolveTraits(payload.typeId)?.get(LINK);
+        const sameTree = link?.getSourceId?.(payload.data) === this.props.provider.sourceUrl;
+        const mode = treeDropMode(sameTree, event);
+        const action = getTraitDropAction(this.props.provider, node.data.href, payload, true, mode === "copy",
+            resolveDropTarget(this.props.provider, node.data).path);
         if (!action) return;
         if (action.kind === "move") {
             void this.model.moveItems(action.items, node);
+        } else if (action.kind === "copy-local") {
+            void copyLocalItemsInto(this.props.provider, action.items, resolveDropTarget(this.props.provider, node.data))
+                .finally(() => { if (!this.inert) void this.model.buildTree(); });
+        } else if (action.kind === "move-tree") {
+            void moveTreeItemsInto(action.provider, action.items, action.sourcePaths,
+                resolveDropTarget(this.props.provider, node.data)).finally(() => {
+                if (!this.inert) void this.model.buildTree();
+            });
         } else if (action.kind === "import-links") {
             void this.model.importLinksTo(action.items, node);
+        } else if (action.kind === "transfer") {
+            void transferTreeItems(action.sourceProvider, this.props.provider, action.items,
+                resolveDropTarget(this.props.provider, node.data), mode).finally(() => {
+                if (!this.inert) void this.model.buildTree();
+            });
+        } else if (action.kind === "transfer-files") {
+            void transferTreeFiles(action.files, this.props.provider, resolveDropTarget(this.props.provider, node.data), mode).finally(() => {
+                if (!this.inert) void this.model.buildTree();
+            });
+        } else if (action.kind === "transfer-source-unavailable") {
+            ui.notify(t("dialogs.treeTransferLiveSourceUnavailable"), "warning");
         } else if (isLocalFileProvider(this.props.provider)) {
-            void this.model.dropOsFilesInto(action.files, node);
+            void dropOsFilesInto(this.props.provider, action.files, resolveDropTarget(this.props.provider, node.data));
         } else {
             void this.model.importFiles(action.files, node);
         }

@@ -1,4 +1,5 @@
 import { normalizePermissions, type BoardPermissionFlags, type NormalizedBoardPermissions } from "./board-permissions";
+import { browserSessionChanges, compareBrowserSessions, type BoardBrowserSessionDeclaration } from "./board-browser-sessions";
 
 export type BoardFileSystemMode = false | "board" | "full";
 export type BoardNetworkMode = false | "internet" | "full";
@@ -27,6 +28,7 @@ export type BoardPermissionChange = {
 
 export type BoardGrantItem =
     | { kind: "flag"; flag: keyof BoardPermissionFlags; value: true | "board" | "internet" | "full" }
+    | { kind: "browser-session"; session: BoardBrowserSessionDeclaration }
     | { kind: "unrestricted" };
 
 export interface BoardGrantComparison {
@@ -44,6 +46,11 @@ export class BoardGrantDeniedError extends Error {
 }
 
 const permissionRank: Record<string, number> = { false: 0, board: 1, internet: 1, full: 2 };
+
+/** Declared browser sessions of an object-form permission set; empty for a legacy one. */
+function sessionsOf(permissions: NormalizedBoardPermissions): readonly BoardBrowserSessionDeclaration[] {
+    return permissions.kind === "flags" ? permissions.browserSessions ?? [] : [];
+}
 
 function permissionJson(input: BoardGrantInput | undefined): string | undefined {
     if (input === undefined) return undefined;
@@ -119,13 +126,24 @@ export class BoardGrant {
         return features;
     }
 
-    items(): BoardGrantItem[] {
-        if (this.permissions.kind === "legacy") return [{ kind: "unrestricted" }];
-        return (Object.keys(this.permissions.flags) as (keyof BoardPermissionFlags)[])
-            .filter((flag) => this.permissions.kind === "flags" && this.permissions.flags[flag] !== false)
-            .map((flag) => ({ kind: "flag", flag, value: this.permissions.kind === "flags" ? this.permissions.flags[flag] as true | "board" | "internet" | "full" : true }));
+    /** Declared browser sessions of the granted set; empty for a legacy grant (a legacy manifest cannot declare any). */
+    browserSessions(): readonly BoardBrowserSessionDeclaration[] {
+        return sessionsOf(this.permissions);
     }
 
+    browserSession(id: string): BoardBrowserSessionDeclaration | undefined {
+        return this.browserSessions().find((session) => session.id === id);
+    }
+
+    items(): BoardGrantItem[] {
+        if (this.permissions.kind === "legacy") return [{ kind: "unrestricted" }];
+        const flagItems: BoardGrantItem[] = (Object.keys(this.permissions.flags) as (keyof BoardPermissionFlags)[])
+            .filter((flag) => this.permissions.kind === "flags" && this.permissions.flags[flag] !== false)
+            .map((flag) => ({ kind: "flag", flag, value: this.permissions.kind === "flags" ? this.permissions.flags[flag] as true | "board" | "internet" | "full" : true }));
+        return [...flagItems, ...this.browserSessions().map((session): BoardGrantItem => ({ kind: "browser-session", session }))];
+    }
+
+    /** Flag changes only; browser-session changes surface through items()/compare(). */
     diff(proposed: BoardGrantInput): BoardPermissionChange[] {
         const next = BoardGrant.asPermissions(proposed);
         if (this.permissions.kind === "legacy" || next.kind === "legacy") return [];
@@ -158,6 +176,9 @@ export class BoardGrant {
             }
         }
         if (next.kind === "legacy" && this.permissions.kind === "flags") rows.push({ item: { kind: "unrestricted" }, mark: "added" });
+        for (const { session, mark } of compareBrowserSessions(sessionsOf(this.permissions), sessionsOf(next))) {
+            rows.push({ item: { kind: "browser-session", session }, mark });
+        }
         return rows;
     }
 
@@ -165,7 +186,8 @@ export class BoardGrant {
         const next = BoardGrant.asPermissions(proposed);
         return this.permissions.kind !== next.kind
             || (this.permissions.kind === "legacy" && next.kind === "legacy" && next.service)
-            || this.diff(next).some(({ kind }) => kind !== "removed");
+            || this.diff(next).some(({ kind }) => kind !== "removed")
+            || browserSessionChanges(this.browserSessions(), sessionsOf(next)).some(({ change }) => change === "added" || change === "widened");
     }
 
     reductionTo(proposed: BoardGrantInput): string[] | undefined {
@@ -184,6 +206,9 @@ export class BoardGrant {
             if (newRank > oldRank) return undefined;
             reductions.push(`${flag}: ${oldValue} -> ${newValue}`);
         }
+        const sessionChanges = browserSessionChanges(this.browserSessions(), sessionsOf(next));
+        if (sessionChanges.some(({ change }) => change === "added" || change === "widened")) return undefined;
+        for (const { id, change } of sessionChanges) reductions.push(`browserSession ${id}: ${change}`);
         return reductions.length ? reductions : undefined;
     }
 
@@ -201,9 +226,13 @@ export class BoardGrant {
     }
 
     clone(): NormalizedBoardPermissions {
-        return this.permissions.kind === "legacy"
-            ? { kind: "legacy", service: this.permissions.service }
-            : { kind: "flags", flags: { ...this.permissions.flags } };
+        if (this.permissions.kind === "legacy") return { kind: "legacy", service: this.permissions.service };
+        const sessions = this.browserSessions();
+        return {
+            kind: "flags",
+            flags: { ...this.permissions.flags },
+            ...(sessions.length ? { browserSessions: sessions.map((session) => ({ ...session, hosts: [...session.hosts] })) } : {}),
+        };
     }
 
     private static asPermissions(input: BoardGrantInput): NormalizedBoardPermissions {

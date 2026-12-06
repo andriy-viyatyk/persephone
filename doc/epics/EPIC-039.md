@@ -2,7 +2,9 @@
 
 ## Status
 
-**Status:** Backlog (recorded idea — see `../tasks/backlog.md`)
+**Status:** Backlog (recorded idea — see `../tasks/backlog.md`). **Superseded 2026-12-04** by the
+[peer network roadmap](../reviews/peer-network-roadmap.md): its feature ideas carry over; the MQTT transport and
+contact-file pairing do not.
 **Created:** 2026-07-09
 **Completed:**
 

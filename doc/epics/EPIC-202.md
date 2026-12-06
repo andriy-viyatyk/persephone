@@ -7,7 +7,7 @@
 
 ## Overview
 
-Step 1a of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap: the small, design-free fixes
+Step 1a of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap: the small, design-free fixes
 to the test runner in `src/test-host/`. The first real suite written with the runner
 ([US-2138](../tasks/US-2138-web-app-test-feedback/README.md)) wrote 518 of its 1,922 assertions as
 `expect(x).toBe(true)`, could not mark a test that fails on purpose, could not retry a flake or run one test by name,

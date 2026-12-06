@@ -8,9 +8,9 @@
 
 ## Overview
 
-This is the thirty-first epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md) and part 3 of roadmap item
+This is the thirty-first epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md) and part 3 of roadmap item
 **6.7, Tree and UIKit**: findings **UIK-5** (repaint change-detection) and **UIK-4** (pooled virtual-row hosting) in
-`doc/reviews/refactoring-2026-11/09-uikit.md`. The review says to pair them so the tracker and the pooled host land
+`doc/reviews/archive/refactoring-2026-11/09-uikit.md`. The review says to pair them so the tracker and the pooled host land
 together.
 
 The code was checked on 2026-11-14, after EPIC-170. The findings still hold, with one drift:

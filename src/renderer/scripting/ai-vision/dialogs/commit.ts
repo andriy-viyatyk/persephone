@@ -4,17 +4,17 @@ import { DialogButton } from "../../../api/dialogs/dialog-buttons";
 import { cancelDialog, descriptor, dialogState, modelWith, type DialogAdapter, type DialogEntry } from "./shared";
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "branch", kind: "property", summary: "The target branch." },
     { name: "message", kind: "property", summary: "The commit message." },
     { name: "name", kind: "property", summary: "The commit author name." },
     { name: "email", kind: "property", summary: "The commit author email." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
     { name: "committing", kind: "property", summary: "Whether a commit is in progress." },
-    { name: "click", kind: "method", signature: "click(idOrLabel: string)", summary: "Click by unique id first, then by unique exact displayed label." },
-    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without selecting a response." },
+    { name: "click", kind: "method", signature: "click(idOrLabel)", summary: "Click by button id or exact label." },
+    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss without answering." },
 ] as const;
-const AI_VISION = descriptor("CommitDialog", "A commit dialog awaiting a response.", MEMBERS);
+const AI_VISION = descriptor("CommitDialog", "A Git commit dialog.", MEMBERS);
 
 export class CommitDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}

@@ -7,7 +7,7 @@
 
 ## Overview
 
-First half of Phase 4 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md). The roadmap allows splitting
+First half of Phase 4 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md). The roadmap allows splitting
 Phase 4 in two when the checklist runs long, and it does: this epic covers the text editor (Monaco), Markdown preview,
 Mermaid, compare and Git diff, and editor switching. The viewer editors (HTML, SVG, Image, Log View, Links, Env-vars,
 Video) follow in phase 4b. The tests go under `integration-test/tests/editors/`. The deliverable is the tests plus the

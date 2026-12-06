@@ -7,6 +7,7 @@ import { decodeCategoryLink } from "../../content/tree-providers/tree-provider-l
 import { ContextMenuEvent } from "../../api/events/events";
 import { pages } from "../../api/pages";
 import { canDrag, tabIsActive, tabIsGrouped, tabMenuAvailability, tabPopoverIsOpen, tabSoundInputs } from "../../api/pages/page-tab-state";
+import { browserSessionsStore } from "../../api/browser-sessions/session-store";
 import { appWindow } from "../../api/window";
 import { settings } from "../../api/settings";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
@@ -22,6 +23,7 @@ import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { attachTooltip, type TooltipAttachment } from "../../uikit/Tooltip/attach-tooltip";
 import { openMenu, type MenuHandle } from "../../uikit/Menu/attach-menu";
 import type { MenuItem } from "../../uikit/Menu/types";
+import { PageTabSessionsButton } from "./PageTabSessionsButton";
 import type { PageTabProps } from "./PageTab";
 import "./PageTab.css";
 
@@ -115,6 +117,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
     private languageIconHost: HTMLElement | undefined;
     private closeIconHost: HTMLElement | undefined;
     private soundButton: IconButtonView | undefined;
+    private readonly sessionsButton: PageTabSessionsButton;
     private languageMenu: MenuHandle | undefined;
     private focusedBeforeLanguageMenu: HTMLElement | null = null;
     private titleTooltip: TooltipAttachment | undefined;
@@ -122,6 +125,10 @@ export class PageTabView extends VanillaView<PageTabProps> {
     private editorUnsubscribe: () => void = () => undefined;
     private workingUnsubscribe: () => void = () => undefined;
     private workingEditor: EditorModel | null = null;
+    /** The page whose state the tab is bound to. A restored or recovered page replaces the
+     *  PageModel under the same id, so update() must rebind when the model object changes. */
+    private boundModel: PageTabProps["model"] | undefined;
+    private modelStateUnsubscribe: () => void = () => undefined;
     private iconUnsubscribe: (() => void) | undefined;
     private languageSettingsSubscription: (() => void) | undefined;
     private languageIconCleanup: (() => void) | undefined;
@@ -157,6 +164,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
             ...{"data-part": "close-button"},
             onClick: () => this.closeClick(),
         });
+        this.sessionsButton = new PageTabSessionsButton({ page: props.model });
     }
 
     protected onMount(): void {
@@ -174,6 +182,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
 
         this.child(this.languageButton).mount();
         this.child(this.closeButton).mount();
+        this.child(this.sessionsButton).mount();
         this.languageIconHost = this.languageButton.root.querySelector<HTMLElement>('[data-part="icon"]') ?? undefined;
         this.closeIconHost = this.closeButton.root.querySelector<HTMLElement>('[data-part="icon"]') ?? undefined;
 
@@ -198,15 +207,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
             if (this.currentEditor) this.applyEditorProjection(this.projectEditorState(this.currentEditor));
         }));
         this.languageSettingsSubscription = this.ownSubscription(settings.watch("tab-recent-languages", () => this.updateLanguageMenu()));
-        this.bind(
-            this.props.model.state,
-            (state) => ({ pinSide: state.pinSide, mainEditorId: state.mainEditorId, version: state.version }),
-            () => {
-                this.syncEditorSubscription();
-                this.syncWorkingSubscription();
-                this.updateView();
-            },
-        );
+        this.bindModelState();
         this.bind(
             pages.state,
             (state) => ({
@@ -221,13 +222,17 @@ export class PageTabView extends VanillaView<PageTabProps> {
                 this.updateView();
             },
         );
+        this.bind(browserSessionsStore.state, (state) => state.sessions, () => this.syncSessionsButton());
         this.syncEditorSubscription();
         this.syncWorkingSubscription();
         this.updateView();
     }
 
     protected onUpdate(props: PageTabProps): void {
-        if (props.model !== this.props.model) {
+        // VanillaView.update() assigns this.props before calling onUpdate, so compare against
+        // the model the tab is actually bound to.
+        if (props.model !== this.boundModel) {
+            this.bindModelState();
             this.syncEditorSubscription();
             this.syncWorkingSubscription();
         }
@@ -246,6 +251,20 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.languageIconCleanup?.();
         this.closeIconCleanup?.();
         this.emptyIconCleanup?.();
+    }
+
+    private bindModelState(): void {
+        this.modelStateUnsubscribe();
+        this.boundModel = this.props.model;
+        this.modelStateUnsubscribe = this.bind(
+            this.props.model.state,
+            (state) => ({ pinSide: state.pinSide, mainEditorId: state.mainEditorId, version: state.version }),
+            () => {
+                this.syncEditorSubscription();
+                this.syncWorkingSubscription();
+                this.updateView();
+            },
+        );
     }
 
     private syncEditorSubscription(): void {
@@ -345,6 +364,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
         });
         this.syncPinnedTooltip(pinned || this.props.mode === "right", this.projection.filePath || this.projection.title);
         this.syncSoundButton();
+        this.syncSessionsButton();
         this.closeButton.update({
             name: "tab-close",
             size: "sm",
@@ -439,6 +459,14 @@ export class PageTabView extends VanillaView<PageTabProps> {
                 },
             });
         }
+    }
+
+    /** The button sits before the sound button and exists only while the page owns browser sessions. */
+    private syncSessionsButton(): void {
+        const owns = this.sessionsButton.sync(this.props.model, browserSessionsStore.state.get().sessions);
+        const root = this.sessionsButton.root;
+        if (owns && root.parentNode !== this.root) this.root.insertBefore(root, this.soundButton?.root ?? this.closeButton.root);
+        else if (!owns && root.parentNode) root.remove();
     }
 
     private updateIcons(): void {

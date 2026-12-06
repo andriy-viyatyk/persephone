@@ -15,6 +15,7 @@ import {
 import { boardEditorId } from "../../../shared/board/board-editor-id";
 import { isBoardFolder, readBoardManifest } from "../../api/boards/board-manifest-io";
 import { normalizeVersionRequirement } from "../../../shared/version-utils";
+import type { BoardLinkHandlerDeclaration } from "../../../shared/board/board-link-handlers";
 import { type BoardContentProviderDeclaration, type BoardCapabilityDeclaration, type BoardEditorKind, type SecondaryViewDecl } from "../../../shared/board/board-manifest-schema";
 import { type BoardServiceInterfaceDeclaration, type BoardServiceUseDeclaration } from "../../../shared/board/board-service-declarations";
 import { ensureBoardDisplayText } from "../../api/boards/board-display-text";
@@ -104,13 +105,14 @@ export interface BoardPropsInfo {
     editorSources?: "local" | "any";
     contentProviders?: BoardContentProviderDeclaration[];
     capabilities?: BoardCapabilityDeclaration[];
+    linkHandlers?: BoardLinkHandlerDeclaration[];
     serviceInterfaces?: BoardServiceInterfaceDeclaration[];
     requestedUses?: BoardServiceUseDeclaration[];
     grantedUses?: BoardServiceUseDeclaration[];
     pendingUses?: BoardServiceUseDeclaration[];
     pendingUseChanges?: Array<{ kind: "added" | "removed"; use: BoardServiceUseDeclaration }>;
     currentServiceProviders?: BoardServiceProvider[];
-    serviceDeclarationIssues?: Array<{ name: string; reason: string }>;
+    manifestDeclarationIssues?: Array<{ name: string; reason: string }>;
     settings?: BoardSettingDeclaration[];
     secondaryViews?: SecondaryViewDecl[];
     guides?: string;
@@ -444,13 +446,14 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             editorSources: manifest?.editorSources,
             contentProviders,
             capabilities,
+            linkHandlers: manifest?.linkHandlers,
             serviceInterfaces,
             requestedUses,
             grantedUses: permissionSnapshot?.uses ?? [],
             pendingUses: permissionSnapshot?.manifestChanged ? permissionSnapshot.manifestUses : undefined,
             pendingUseChanges: permissionSnapshot?.manifestChanged ? permissionSnapshot.useChanges : undefined,
             currentServiceProviders,
-            serviceDeclarationIssues: manifest?.issues.filter((issue) => issue.kind === "service-interface"),
+            manifestDeclarationIssues: manifest?.issues.filter((issue) => issue.kind === "service-interface" || issue.kind === "browser-session"),
             settings: manifest?.settings,
             secondaryViews: manifest?.secondaryViews,
             guides: manifest?.guides,

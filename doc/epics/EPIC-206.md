@@ -7,7 +7,7 @@
 
 ## Overview
 
-Step 4 of the [web-app testing review](../reviews/web-app-testing-review.md) roadmap (section 3 D and G6). A locator is
+Step 4 of the [web-app testing review](../reviews/archive/web-app-testing-review.md) roadmap (section 3 D and G6). A locator is
 today a CSS selector, a `text=` string or a snapshot ref. Agents trained on Playwright write `getByRole`,
 `getByLabel`, `locator(...).getByText(...)`; none of these can be expressed, so the pilot suite's page model grew a
 hand-written role/label layer and fourteen "tag-and-return" members that write `data-*` attributes into the app's DOM

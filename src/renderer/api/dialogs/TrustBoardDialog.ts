@@ -13,6 +13,7 @@ export interface TrustBoardDialogProps {
     permissions: NormalizedBoardPermissions;
     serviceDeclared: boolean;
     capabilities: readonly string[];
+    linkHandlerSchemes: readonly string[];
     serviceInterfaces: readonly BoardServiceInterfaceDeclaration[];
     uses: readonly BoardServiceUseDeclaration[];
     change?: {

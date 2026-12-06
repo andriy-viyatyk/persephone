@@ -7,9 +7,9 @@
 
 ## Overview
 
-This is the eighteenth epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md) and the first of Phase 6 (feature
+This is the eighteenth epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md) and the first of Phase 6 (feature
 areas). Roadmap item 6.1 (Browser) covers eleven findings (BRW-1, 2, 4, 5, 6, 7, 9, 10, 11, 12 in
-`doc/reviews/refactoring-2026-11/06-browser.md`, plus MAIN-7 in `01-main.md`) — far more than one epic. This epic is
+`doc/reviews/archive/refactoring-2026-11/06-browser.md`, plus MAIN-7 in `01-main.md`) — far more than one epic. This epic is
 **6.1 part 1**: the renderer-side model work centred on `BrowserWebviewModel`. The view split, tab state, guest
 protocol, bookmarks, page creation and the main-process side are parts 2 and 3 (see [Remainder](#remainder)).
 

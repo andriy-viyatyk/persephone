@@ -21,7 +21,7 @@ export default [
         const callTool = tools.find((tool) => tool.name === "call");
         ctx.expect(Boolean(callTool)).toBe(true);
         ctx.expect(callTool.description).toContain("live object model by PATH");
-        ctx.expect(callTool.description).toContain("Start with no path to see the overview");
+        ctx.expect(callTool.description).toContain("Call with no path first");
         ctx.expect(JSON.stringify(callTool.inputSchema)).toContain("maxLength");
 
         const rootText = await ctx.callText("$help", []);

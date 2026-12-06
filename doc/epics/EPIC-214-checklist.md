@@ -1,6 +1,6 @@
 # EPIC-214 checklist: Linux desktop on GNOME Wayland
 
-The Phase 2 exit check from the [multiplatform roadmap](../reviews/multiplatform-roadmap.md). Each line is run by
+The Phase 2 exit check from the [multiplatform roadmap](../reviews/archive/multiplatform-roadmap.md). Each line is run by
 hand in the `persephone-vm` Ubuntu 26.04 VM (GNOME, Wayland session; see
 [linux-development.md](../linux-development.md#ubuntu-vm-desktop-checks)), with a dev build started through
 `vm.ps1 app-start`. The owning task makes the line pass; [US-2220](EPIC-214.md) runs the whole list at the end and

@@ -7,7 +7,7 @@
 
 ## Overview
 
-Phase 8a of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md): the ten document-viewer boards of the
+Phase 8a of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md): the ten document-viewer boards of the
 separate `persephone-boards` repository — pdf-viewer, word-viewer, excel-viewer, powerpoint-viewer, drawio-viewer,
 font-viewer, pe-viewer, cert-viewer, sqlite-viewer and torrent-viewer. Each board is registered into the test profile
 from the local checkout with EPIC-192's helper (`tests/helpers/published-boards.mjs`), and each gets: it opens its
@@ -25,7 +25,7 @@ The deliverable is the tests plus the bugs they find. New tests use the `app` ob
   never start a download.
 - A bug in a published board is recorded as an open item (file and line) and its test stays failing; the
   `persephone-boards` checkout is read-only. A bug in Persephone itself is fixed here with a `whats-new.md` line.
-- Every difficulty Codex has driving the boards is recorded in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md).
+- Every difficulty Codex has driving the boards is recorded in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md).
 
 ## Non-goals
 
@@ -69,7 +69,7 @@ Same as EPIC-192 (unattended overnight run):
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, never
   commits or stages, and never edits `persephone-boards`.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 
 ## Area checklists
 

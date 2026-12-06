@@ -7,7 +7,7 @@
 
 ## Overview
 
-Second half of Phase 6 (Browser) of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md), after
+Second half of Phase 6 (Browser) of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md), after
 [EPIC-189](EPIC-189.md) (6a, the browser page itself). It covers:
 
 - **Browser automation** on `pages[i].editor`: snapshot and refs, trusted input, form fill, keys, drag, file inputs,
@@ -35,7 +35,7 @@ options such as `{ dialog: true }`, or an exact string result).
   internet.
 - Claude fixes each app bug the tests find and adds a `whats-new.md` line for it.
 - Every difficulty Codex has working out how to drive the browser, page models and site extensions is recorded in
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md). These are core ai-vision surfaces.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). These are core ai-vision surfaces.
 
 ## Non-goals
 
@@ -73,7 +73,7 @@ Same as EPIC-189 (unattended overnight run):
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, and never
   commits or stages.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 - Fixture pages live under `integration-test/fixtures/http/browser/<module>/` and are opened with
   `ctx.httpUrl("/browser/<module>/<page>.html")` or, over HTTPS, `ctx.httpsUrl(...)`. The suite has no expected-failure
   marker, so a known app failure that cannot be fixed tonight stays failing and is listed under Open items.
@@ -213,7 +213,7 @@ Same as EPIC-189 (unattended overnight run):
    (unavailable in Electron guest pages, so `handleDialog`'s `promptText` is untestable); the certificate viewer itself
    (`certificate.view` comes from the cert-viewer board, Phase 8a); cinema mode inside nested frames; Tor through the
    network (runs only with `--with network,tor` and `PERSEPHONE_TEST_TOR_EXE`); the `webmcp_2` namespace collision.
-3. **API gaps recorded for the ai-vision review** (25 entries in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md)):
+3. **API gaps recorded for the ai-vision review** (25 entries in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md)):
    no `showResources()` member; the `siteExtensionTrustPrompt` field names and the remove handshake are not in the
    guide; `$describe`'s `node: true` is undocumented; awaiting a node returns its summary, not its values.
 

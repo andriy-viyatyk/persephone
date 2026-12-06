@@ -454,9 +454,37 @@ service-channel lifecycle. The [Text Translation guide](../../assets/guides/agen
 defines the request and response contract. Persephone's text editor and Browser editor are
 consumers; the provider engine is supplied by a separately installed and trusted Translate board.
 
+### Board browser sessions
+
+Boards with a `permissions.browserSessions` grant can open a browser session for a declared entry
+with `persephone.browserSession.open(id, options?)`. The normalized declaration pins allowed host
+names and a site-script path inside the board root; main rechecks the live trust grant and declaration
+for each open and method call. The board may select a named profile, Private, or Tor, and may start
+the window hidden. Its site script is re-read from the board folder and injected only on the
+declared hosts, using the existing site-extension runtime's `expose()` model. The board invokes
+exposed methods with `session.app.method(...args)` or `session.call(method, args?)`.
+
+The site method call crosses the board port to main and executes in the page's JavaScript world.
+Its structured-clone result is returned directly to the board, without the size/depth projection
+used by board `.app` calls for agent context. The session handle also exposes `state`, `show()`,
+`hide()`, `openInBrowserTab()`, `close()`, and `onNavigate()` / `onAttention()` / `onClose()`
+subscriptions. Hidden sessions are constrained to declared hosts, including redirects; a blocked
+navigation records attention for the board. Shown sessions use the real browser address bar and can
+navigate to sign-in providers and open pop-ups. Main owns the window and session lifetime; the
+session closes with the board page/bridge connection, on board reload, or when the user closes the
+shown window. There is no idle timeout.
+
+The board permission's trust disclosure identifies the hosts, the site's own script, and access to
+the signed-in page; changes to the declaration require renewed trust. The bridge is version 1.69.0.
+Boards are agent-authored, so there is no typings file for this API; the board authoring guide
+(`assets/guides/agents/boards/browser-sessions.md`) describes the manifest and usage patterns.
+
 ### `io` — Content Delivery API
 
-Provides access to content pipe providers, transformers, pipe assembly, and link events.
+Provides access to content pipe providers, transformers, pipe assembly, and link events. Boards
+declare service-backed provider types in `contentProviders`; entries with `tree: true` can also
+serve Explorer trees through the module-service API. See the [board content provider guide](../../assets/guides/agents/boards/services.md)
+for the service registration contract.
 
 ```typescript
 interface IIoNamespace {
@@ -1039,6 +1067,16 @@ segment, is side-effect free, and can describe a restricted node without opening
 The local renderer root, remote board/page models, and main-side routing all pass this result through
 the normal call result; `$help` remains the prose-oriented path for agents.
 
+Three package features keep the hint text short. A member's `help` field holds its long-form text:
+`<path>.<member>.$help` and `$describe` return it, member lists never print it. A member `group`
+marks lines shared by several kinds; the browser, board and app-window automation members form one
+group in `browser-automation-members.ts`, printed once per MCP session and named by one line on
+every later kind that carries it (the per-session `seenKinds` set holds the group keys, so no extra
+state crosses the renderer/main boundary). Listed live children are capped in hints and `$help`
+with a "+N more" line, and a node's `childrenMore` text points to its list method; `$describe`
+stays complete. How to write the text itself is in
+[standards/ai-vision-descriptors.md](../standards/ai-vision-descriptors.md).
+
 For a page with a primary content pipe, `pages[pageId].pipe` is an AiVision node. MCP path calls
 and `$describe` expose its read-only `stages` and `summary` properties; stage entries identify the
 provider or transformer and its current status snapshot. The MCP projection is observational only
@@ -1178,13 +1216,17 @@ Board `persephone.call()` bridge keep their plain-value contracts and do not car
 envelope.
 
 For renderer routes, the MCP `call` tool builds a fresh `ScriptContext` and resolves paths through
-`AiRoot`; the main process separately resolves process-owned `windows` and `main` paths before
-forwarding renderer paths. `AppWrapper.call(path, options?)` uses the same resolver and renderer
-descriptors but is rooted in the current script's page context, with hints disabled and JSON-safe
-results; it does not route `main.*` or `windows[i]`.
+`AiRoot`; the main process separately resolves process-owned `windows`, `main` and `guides` paths
+before forwarding renderer paths. The renderer root lists those three names only so the overview
+is complete. `AppWrapper.call(path, options?)` uses the same resolver and renderer descriptors but
+is rooted in the current script's page context, with hints disabled and JSON-safe results; it does
+not route `main.*`, `windows[i]` or `guides`.
 The Board `persephone.call()` surface is similarly page-scoped to the Board's hosting page, checks
-trust for every request, and returns only shaped values. Use the MCP call path for main-process
-diagnostics or the settings-gated `main.script.execute(code)` branch.
+trust for every request, and returns only shaped values. Before forwarding, the main-process board
+RPC routes the path (`src/main/board-host/rpc/main-owned-call.ts`): `guides` paths are answered in
+main against a guides-only root, after the same `appScripting` grant check; `main` and `windows`
+reject as MCP-only. Use the MCP call path for main-process diagnostics or the settings-gated
+`main.script.execute(code)` branch.
 
 The MCP call tool keeps its `seenKinds` hint-deduplication set in the MCP server closure, so it is
 shared by calls in one session while the renderer remains stateless. With automatic hints, a
@@ -1212,8 +1254,10 @@ values; absent optional fields are omitted during shaping rather than emitted as
 Wraps `PagesModel` and mirrors `IPageCollection`. Its `all` projection follows the open
 `PageModel` list in tab order, including pages whose `mainEditor` is `null`; all page query methods
 return `PageWrapper` instances instead of raw `EditorModel` values. This keeps the scripting page
-surface aligned with the visible tab strip. `pages.openFile(path)` accepts a folder as well as a
-file; a folder opens an editorless page whose Explorer is rooted there. Persephone has no separate
+surface aligned with the visible tab strip. `pages.openFile(path)` accepts files and plain folders;
+a plain folder opens an editorless page whose Explorer is rooted there. `pages.openFolder(path)`
+validates the directory, opens plain folders through that Explorer-page route, and opens folders
+claimed by Git Tree, Mneme, or a board through their Explorer row link. Persephone has no separate
 workspace feature, workspace files, workspace settings, or multi-root workspaces: a page with a
 project-folder Explorer root is the equivalent workspace, exposed as `page.workspaceFolder` (and
 omitted for pages without a local-folder Explorer or for archive browsing). Local absolute

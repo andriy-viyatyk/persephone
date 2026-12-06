@@ -121,7 +121,8 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   keeps its current root. See the [folder-editor](folder-editor.md) and
   [toolbar](toolbar-and-footer.md) guides for the related behavior.
 - `persephone.call(path, options?)` — requires `appScripting: true`; resolve the same bounded AiVision descriptor tree as the
-  <!-- board-template:exclude -->MCP `call` tool<!-- /board-template:exclude -->, rooted at the page hosting this Board. The Board must be trusted; trust is checked
+  <!-- board-template:exclude -->MCP `call` tool<!-- /board-template:exclude -->, rooted at the page hosting this Board. `guides` reads the app documentation (tree, pages, `guides.search`);
+  `windows` and `main` are not reachable from a Board and reject. The Board must be trusted; trust is checked
   again when each call resolves, so revoking trust also blocks an already-mounted Board. The call
   always uses `hints: "never"` and returns only a JSON-safe plain value; it rejects an `Error` for
   resolver, transport, timeout, or serialization failures. `args` invokes the final method,

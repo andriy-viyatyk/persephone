@@ -7,12 +7,12 @@
 
 ## Overview
 
-This is the twenty-fifth epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md) and the third and last part of
+This is the twenty-fifth epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md) and the third and last part of
 roadmap item **6.4, Editor framework**. Part 1 ([EPIC-163](EPIC-163.md)) landed the framework core in `editors/base/`;
 part 2 ([EPIC-164](EPIC-164.md)) the per-editor internals (source watching, `VideoStreamSession`, image actions,
 `TextEditorPageView`, grid codecs). This epic takes the sidebar-panel cluster recorded as part 3: **EDC-9** (panel
 views without IO), **EDC-10** (`ExplorerEditor` split into panel editors) and **EDC-11** (`TreeProviderHost`) from
-`doc/reviews/refactoring-2026-11/07-editors-core.md`.
+`doc/reviews/archive/refactoring-2026-11/07-editors-core.md`.
 
 The code was checked on 2026-11-13, after EPIC-164. Line numbers in the report have drifted; the current state:
 

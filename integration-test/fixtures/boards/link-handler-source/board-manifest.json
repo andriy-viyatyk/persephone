@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "name": "US-2278 Link Source",
+  "description": "Second claimant: same capability id at higher priority, claims lhsrc plus lhdb and us2094 (refused when owned elsewhere), and sends links.",
+  "author": "Persephone test fixture",
+  "minBridgeVersion": "1.70.0",
+  "permissions": {
+    "execute": false, "service": false, "fileSystem": false, "openExternal": false,
+    "appScripting": false, "network": false, "clipboardRead": false, "camera": false,
+    "microphone": false, "computerAudio": false, "geolocation": false, "notifications": false,
+    "themes": false
+  },
+  "capabilities": [
+    { "id": "test.linkhandler.open", "version": 1, "priority": 90, "title": "Link source open" }
+  ],
+  "linkHandlers": [
+    { "schemes": ["lhsrc", "lhdb", "us2094"], "capability": "test.linkhandler.open" }
+  ]
+}

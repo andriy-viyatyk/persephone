@@ -7,7 +7,7 @@
 
 ## Overview
 
-Second half of Phase 5 of the [UI test coverage roadmap](../reviews/ui-test-roadmap.md). EPIC-187 (5a) covered the
+Second half of Phase 5 of the [UI test coverage roadmap](../reviews/archive/ui-test-roadmap.md). EPIC-187 (5a) covered the
 Grid editor, the Settings page, the Tools & Editors hub and the guides. This epic covers the rest of the phase:
 clipboard history, the MCP Inspector, the category pages (Folder View, editor `category-view`), the toolset editor
 with agent tools, and the two optional features, Git Tree (`requires: ["git"]`) and Mneme (`requires: ["mneme"]`).
@@ -25,7 +25,7 @@ The deliverable is the tests plus the bugs they find. New tests use the `app` ob
 - Runner cleanup answers a leftover "Unsaved Changes" dialog, so one stray dialog cannot fail the rest of a module.
 - Claude fixes each app bug the tests find and adds a `whats-new.md` line for it.
 - Every difficulty Codex has working out how to drive the app is recorded in
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md).
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md).
 
 ## Non-goals
 
@@ -47,7 +47,7 @@ Same as EPIC-187 (unattended overnight run):
 - Codex never uses the persephone MCP tool or port 7865, never runs `npm start`, `build-prod` or Electron, and never
   commits or stages.
 - Every Codex brief asks for an `AI-VISION FEEDBACK` section; Claude appends each case to
-  [ai-vision-feedback.md](../reviews/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
+  [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md), plus every failure caused by a wrong guess about the API.
 - Every test works only inside its own folder under `ctx.fixture(...)` and closes what it opens. The suite has no
   expected-failure marker, so a known app failure that cannot be fixed tonight stays failing and is listed under Open
   items.
@@ -187,7 +187,7 @@ Same as EPIC-187 (unattended overnight run):
    Environment Variables editor…`), which still fails in launched runs.
 2. **Uncovered:** Git Pull and Push (need a remote), Git Tree remembered layout (not exposed by the facade), Mneme vector
    and hybrid search and model download (need the embedding model), Mneme's Add root button (native folder picker).
-3. **API gaps recorded for the ai-vision review** (see [ai-vision-feedback.md](../reviews/ai-vision-feedback.md)):
+3. **API gaps recorded for the ai-vision review** (see [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md)):
    the `app` stand-in still cannot pass call options (`{ dialog: true }`, `maxLength`); tree rows have no item-name
    accessible label; the MCP Inspector's argument fields and the Mneme Config page's Add root have no call path.
 

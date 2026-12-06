@@ -4,18 +4,18 @@ import { normalizeDialogButton } from "../../../api/dialogs/dialog-buttons";
 import { cancelDialog, closeWithResult, descriptor, dialogState, resolveDialogButton, modelWith, type DialogAdapter, type DialogEntry } from "./shared";
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "text", kind: "property", summary: "The initial text content." },
     { name: "editorText", kind: "property", summary: "The current editor text." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
     { name: "readOnly", kind: "property", summary: "Whether the text editor is read-only." },
     { name: "options", kind: "property", summary: "Editor display options." },
     { name: "width", kind: "property", summary: "Dialog width, if specified." },
     { name: "height", kind: "property", summary: "Dialog height, if specified." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible response button; returns the boolean close result." },
-    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without selecting a response." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by button id or exact label; returns the close result." },
+    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss without answering." },
 ] as const;
-const AI_VISION = descriptor("TextDialog", "A text dialog awaiting a response.", MEMBERS);
+const AI_VISION = descriptor("TextDialog", "A text-editor dialog.", MEMBERS);
 
 export class TextDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}

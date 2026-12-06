@@ -8,14 +8,14 @@ const CREATE_BOARD_VARS = "Create";
 interface CreateBoardVarsStorageModel { submit(): Promise<void>; }
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "path", kind: "property", summary: "The environment variables file path." },
     { name: "creating", kind: "property", summary: "Whether storage creation is in progress." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible response button." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by exact button label." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without creating storage." },
 ] as const;
-const AI_VISION = descriptor("CreateBoardVarsStorageDialog", "An environment variables storage dialog awaiting a response.", MEMBERS);
+const AI_VISION = descriptor("CreateBoardVarsStorageDialog", "A new environment-variables storage dialog.", MEMBERS);
 
 export class CreateBoardVarsStorageDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}

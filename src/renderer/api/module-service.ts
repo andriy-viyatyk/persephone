@@ -8,20 +8,24 @@ import {
     STOP_REASON_CODE,
     type BoardServiceStatus,
     type ProviderRequest,
+    type ProviderResult,
     type ProviderWireStatus,
+    type TreeProviderRequest,
+    type TreeProviderOperation,
     type RendererServiceMessage,
 } from "../../ipc/module-service-channels";
 import { api } from "../../ipc/renderer/api";
 import { errMessage } from "../../shared/utils";
 import { codedError, toCodedError } from "../../shared/coded-error";
 import { moduleServiceStatus } from "./module-service-status";
+import { notifyModuleServiceTreeAvailable } from "./module-service-tree-availability";
 
 interface PendingRequest {
     resolve: (value: unknown) => void;
     reject: (reason: Error) => void;
     timer?: ReturnType<typeof setTimeout>;
     removeAbortListener?: () => void;
-    /** `readBinary`/`readRange` are excluded from the shared control-request cap. */
+    /** Content-read-class operations are excluded from the shared control-request cap. */
     requestClass: "content-read" | "control";
 }
 
@@ -34,6 +38,7 @@ interface Acquisition {
 interface ProviderWatchIntent {
     request: ProviderRequest;
     callback: (event: string) => void;
+    onAcknowledged?: () => void;
     acknowledged: boolean;
 }
 
@@ -55,11 +60,13 @@ interface ServiceLeaseClient {
     pending: Map<string, PendingRequest>;
     capabilities: Map<string, boolean>;
     rangeCapabilities: Map<string, boolean>;
+    chunkCapabilities: Map<string, boolean>;
+    treeCapabilities: Map<string, { registered: boolean; capabilities: { mkdir: boolean; rename: boolean; delete: boolean } }>;
     watchIntents: Map<string, ProviderWatchIntent>;
     statusIntents: Map<string, ProviderStatusIntent>;
     requestNumber: number;
     disposed: boolean;
-    /** Live count of outstanding `readBinary`/`readRange` requests, pushed by the host via
+    /** Live count of outstanding content-read-class requests, pushed by the host via
      *  `content-read-count` event. */
     activeContentReads: number;
 }
@@ -101,6 +108,8 @@ function getClient(boardRoot: string): ServiceLeaseClient {
             pending: new Map(),
             capabilities: new Map(),
             rangeCapabilities: new Map(),
+            chunkCapabilities: new Map(),
+            treeCapabilities: new Map(),
             watchIntents: new Map(),
             statusIntents: new Map(),
             requestNumber: 0,
@@ -174,8 +183,21 @@ function handleMessage(client: ServiceLeaseClient, message: RendererServiceMessa
     }
     if (message.kind === "provider-capabilities") {
         if (client.state === "attached" && typeof message.type === "string") {
+            const wasTreeRegistered = client.treeCapabilities.get(message.type)?.registered === true;
             client.capabilities.set(message.type, message.writable === true);
             client.rangeCapabilities.set(message.type, message.rangeReadable === true);
+            client.chunkCapabilities.set(message.type, message.chunkWritable === true);
+            client.treeCapabilities.set(message.type, {
+                registered: message.treeRegistered === true,
+                capabilities: {
+                    mkdir: message.tree?.mkdir === true,
+                    rename: message.tree?.rename === true,
+                    delete: message.tree?.delete === true,
+                },
+            });
+            if (!wasTreeRegistered && message.treeRegistered === true) {
+                notifyModuleServiceTreeAvailable(client.boardRoot, message.type);
+            }
         }
         return;
     }
@@ -256,6 +278,8 @@ function loseLease(client: ServiceLeaseClient, code: string): void {
     client.state = "lost";
     client.capabilities.clear();
     client.rangeCapabilities.clear();
+    client.chunkCapabilities.clear();
+    client.treeCapabilities.clear();
     client.activeContentReads = 0;
     for (const intent of client.watchIntents.values()) intent.acknowledged = false;
     for (const intent of client.statusIntents.values()) {
@@ -372,6 +396,55 @@ function request(
     });
 }
 
+type TreeProviderSuccess = Extract<ProviderResult, { operation: TreeProviderOperation; ok: true }>;
+type TreeProviderFailure = Extract<ProviderResult, { ok: false }>;
+
+function requestTree(
+    boardRoot: string,
+    message: TreeProviderRequest,
+    signal?: AbortSignal,
+): Promise<TreeProviderSuccess | TreeProviderFailure> {
+    return request(boardRoot, message, signal).then((value: unknown): TreeProviderSuccess | TreeProviderFailure => {
+        if (!value || typeof value !== "object") throw codedError("provider-invalid-result", "Tree provider response was malformed.");
+        const result = value as { kind?: unknown; ok?: unknown; operation?: unknown; error?: unknown };
+        if (result.kind !== "provider-result" || typeof result.ok !== "boolean") {
+            throw codedError("provider-invalid-result", "Tree provider response was malformed.");
+        }
+        if (result.ok === false) {
+            const error = result.error as { kind?: unknown; code?: unknown; message?: unknown } | undefined;
+            if (!error || error.kind !== "provider-error"
+                || typeof error.code !== "string" || typeof error.message !== "string") {
+                throw codedError("provider-invalid-result", "Tree provider error response was malformed.");
+            }
+            return result as TreeProviderFailure;
+        }
+        if (result.operation !== message.operation) {
+            throw codedError("provider-invalid-result", "Tree provider response operation did not match the request.");
+        }
+        if (message.operation === "treeList"
+            && (!Array.isArray((value as { items?: unknown }).items)
+                || typeof (value as { truncated?: unknown }).truncated !== "boolean"
+                || ((value as { readOnly?: unknown }).readOnly !== undefined
+                    && typeof (value as { readOnly?: unknown }).readOnly !== "boolean"))) {
+            throw codedError("provider-invalid-result", "Tree list response was malformed.");
+        }
+        if (message.operation === "treeStat") {
+            const stat = (value as { stat?: { exists?: unknown; isDirectory?: unknown; linkKind?: unknown; href?: unknown; deleteMode?: unknown; size?: unknown; mtime?: unknown } }).stat;
+            if (!stat || typeof stat.exists !== "boolean" || typeof stat.isDirectory !== "boolean") {
+                throw codedError("provider-invalid-result", "Tree stat response was malformed.");
+            }
+            if ((stat.linkKind !== undefined && !["file", "directory", "file-symlink", "directory-symlink"].includes(String(stat.linkKind)))
+                || (stat.href !== undefined && typeof stat.href !== "string")
+                || (stat.deleteMode !== undefined && stat.deleteMode !== "recursive" && stat.deleteMode !== "empty-only")
+                || (stat.size !== undefined && (typeof stat.size !== "number" || !Number.isSafeInteger(stat.size) || stat.size < 0))
+                || (stat.mtime !== undefined && typeof stat.mtime !== "string")) {
+                throw codedError("provider-invalid-result", "Tree stat response was malformed.");
+            }
+        }
+        return result as TreeProviderSuccess;
+    });
+}
+
 function isWatchAcknowledgement(result: unknown): boolean {
     if (!result || typeof result !== "object") return false;
     const candidate = result as { kind?: unknown; operation?: unknown; ok?: unknown };
@@ -392,7 +465,7 @@ function replayWatchIntents(client: ServiceLeaseClient): void {
         void request(client.boardRoot, intent.request).then(
             (result) => {
                 const current = client.watchIntents.get(subscriptionId);
-                if (!current) {
+                if (current !== intent) {
                     if (isWatchAcknowledgement(result)) {
                         void request(client.boardRoot, {
                             ...intent.request,
@@ -402,6 +475,7 @@ function replayWatchIntents(client: ServiceLeaseClient): void {
                     return;
                 }
                 current.acknowledged = isWatchAcknowledgement(result);
+                if (current.acknowledged) current.onAcknowledged?.();
             },
             () => {
                 // Keep the caller-owned intent for a later lease. This attempt has settled.
@@ -431,6 +505,7 @@ function subscribeProvider(
     boardRoot: string,
     requestMessage: ProviderRequest,
     callback: (event: string) => void,
+    onAcknowledged?: () => void,
 ): () => void {
     ensureInitialized();
     const client = getClient(boardRoot);
@@ -440,13 +515,14 @@ function subscribeProvider(
     const intent: ProviderWatchIntent = {
         request: requestMessage,
         callback,
+        onAcknowledged,
         acknowledged: false,
     };
     client.watchIntents.set(key, intent);
     void request(boardRoot, requestMessage).then(
         (result) => {
             const current = client.watchIntents.get(key);
-            if (!current) {
+            if (current !== intent) {
                 if (isWatchAcknowledgement(result)) {
                     void request(boardRoot, {
                         ...requestMessage,
@@ -456,6 +532,7 @@ function subscribeProvider(
                 return;
             }
             current.acknowledged = isWatchAcknowledgement(result);
+            if (current.acknowledged) current.onAcknowledged?.();
         },
         () => {
             // A missing service or port is a settled subscribe attempt, not a retained Promise.
@@ -477,6 +554,8 @@ function subscribeProvider(
         }
     };
 }
+
+// (The callback is stored on the intent, so service lease replay uses the same acknowledgement path.)
 
 function subscribeProviderStatus(
     boardRoot: string,
@@ -532,7 +611,20 @@ function providerRangeReadable(boardRoot: string, type: string): boolean | undef
     return client?.rangeCapabilities.get(type);
 }
 
-/** Live count of `readBinary`/`readRange` requests currently outstanding against this board's
+function providerChunkWritable(boardRoot: string, type: string): boolean | undefined {
+    const client = clients.get(BoardRoot.from(boardRoot).key);
+    return client?.chunkCapabilities.get(type);
+}
+
+function providerTreeCapabilities(
+    boardRoot: string,
+    type: string,
+): { mkdir: boolean; rename: boolean; delete: boolean } | undefined {
+    const entry = clients.get(BoardRoot.from(boardRoot).key)?.treeCapabilities.get(type);
+    return entry?.registered ? { ...entry.capabilities } : undefined;
+}
+
+/** Live count of content-read-class requests currently outstanding against this board's
  *  service. Mirrors `providerWritable`/`providerRangeReadable`'s shape —
  *  a plain getter, no new subscription primitive. */
 function activeContentReads(boardRoot: string): number {
@@ -542,9 +634,12 @@ function activeContentReads(boardRoot: string): number {
 export const moduleService = {
     acquire,
     request,
+    requestTree,
     subscribeProvider,
     subscribeProviderStatus,
     providerWritable,
     providerRangeReadable,
+    providerChunkWritable,
+    providerTreeCapabilities,
     activeContentReads,
 };

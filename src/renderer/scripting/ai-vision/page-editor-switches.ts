@@ -13,13 +13,13 @@ import type {
 import type { IEditorSwitchOption } from "../../api/types/page-editor-switches";
 
 const SWITCH_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "page-editor-switch", purpose: "The page toolbar's editor switch control.", selector: '[data-name="page-editor-switch"]', where: "last control on a TextChromeView/PageToolbarView toolbar; Board places its embedded switch after its custom controls" },
+    { name: "page-editor-switch", purpose: "The page toolbar's editor switch control.", selector: '[data-name="page-editor-switch"]', where: "last control on the page toolbar; on a board, after the board's own controls" },
 ];
 
 const SWITCH_MEMBERS: readonly IAiMember[] = [
-    { name: "current", kind: "property", summary: "The current main editor id." },
-    { name: "options", kind: "property", summary: "Readonly Array<{ id: string; label: string; title?: string }> of editor switch candidates shown by the page toolbar, including board and install entries." },
-    { name: "switchTo", kind: "method", signature: "switchTo(id: string): Promise<void>", summary: "Switch to any registered editor id, not only an id listed in options.", caution: "changes the page editor; after awaiting, the switch is verified and a normal-return/no-switch result names the likely release-prompt or missing-file cause" },
+    { name: "current", kind: "property", summary: "The current editor id; empty for an editorless page." },
+    { name: "options", kind: "property", summary: "The toolbar's switch candidates as { id, label, title? } objects, including board and install entries." },
+    { name: "switchTo", kind: "method", signature: "switchTo(id)", summary: "Switch to any registered editor id, not only one in options.", help: "The switch is verified after it completes; the same id is a no-op. If the editor did not change, the call throws: the user may have declined the release prompt, or the page has no file to rebuild over." },
 ];
 
 export class PageEditorSwitchesNode implements IAiVisible {
@@ -70,11 +70,10 @@ export class PageEditorSwitchesNode implements IAiVisible {
         });
         return {
             kind: "PageEditorSwitches",
-            summary: "The current page's editor switch state and toolbar candidates.",
+            summary: "The page's current editor and the editors it can switch to.",
             members: [...SWITCH_MEMBERS, ...elements.members],
             provide: elements.provide,
             elements: SWITCH_ELEMENTS,
-            help: "current is the page's main editor id, or empty when the page has no editor (a tab left open after its editor was closed) — options is then empty too, and pages.navigatePageTo is what gives the tab content again. options is the exact merged candidate list shown by the toolbar, including compatible editors, trusted board matches, and the install entry. switchTo(id) accepts any registered editor id rather than being limited to options; it awaits the switch and verifies mainEditor.editorId. A same-id call is a silent no-op. If the switch returns without changing the id, the release prompt may have been declined or the page may have no file to rebuild over. Unknown ids preserve the registry's rejection.",
             summarize: () => ({ kind: "PageEditorSwitches", current: this.current, options: this.options }),
         };
     }

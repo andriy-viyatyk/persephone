@@ -1,5 +1,6 @@
 import { BrowserWindow, type WebContents } from "electron";
 import type { SenderPolicy } from "./ipc-sender-guard";
+import { browserSessions } from "./browser-session/BrowserSessionService";
 import { openWindows } from "./open-windows";
 
 export const requireAppWindow: SenderPolicy = (event) => {
@@ -12,6 +13,9 @@ export const requireNormalWindow: SenderPolicy = (event) => {
     const registered = window && openWindows.findByWindow(window);
     return !!registered && !registered.boardRoot;
 };
+
+/** Only the renderer of a browser-session window; `requireAppWindow` and `requireNormalWindow` deliberately exclude it. */
+export const requireBrowserSessionWindow: SenderPolicy = (event) => browserSessions.isSessionWindow(event.sender);
 
 export function requireWindowOf(target: WebContents | (() => WebContents | undefined)): SenderPolicy {
     return (event) => {

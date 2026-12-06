@@ -64,7 +64,8 @@ channel afterward. Discovery replies use the request's optional `id` as describe
   `capabilities`, a provider feature-flag object a chat UI may use to gate provider-specific
   controls: `providerSetup`, `sessionStore`, `transcriptFollow`, `permissionModes`,
   `modelSelection`, `effortSelection`, `slashCommands`, `mcpPanel`, `subagents`, `tokenUsage`,
-  `costUsage`, `contextUsage`, and `rateLimits`. It also includes `setup: { required: boolean,
+  `costUsage`, `contextUsage`, `rateLimits`, and `images` (the provider accepts image
+  `attachments` on `send`). It also includes `setup: { required: boolean,
   ready: boolean }` to describe provider setup requirements, and may include `provider`, the bounded
   provider id. Models and efforts reflect what this installed CLI and account can currently use.
 - `{type:"list-sessions", cwd?}` returns `type:"sessions"` with resumable entries containing

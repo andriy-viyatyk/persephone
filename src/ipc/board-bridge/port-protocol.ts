@@ -16,6 +16,10 @@ import {
 } from "../runner-channels";
 import type { BoardThemePalette } from "./boot";
 import type { BoardServiceStatus } from "../module-service-channels";
+import type {
+    BoardBrowserSessionEvent, BoardBrowserSessionOpenOptions, BoardBrowserSessionOpened, BoardBrowserSessionState,
+} from "../../shared/board/board-browser-session-api";
+import type { BoardOpenTreeRequest, BoardRefreshTreeRequest } from "../../shared/board/board-tree-request";
 
 export type BoardNotifyType = "info" | "success" | "warning" | "error";
 export interface BoardNotifyMsg { message: string; type?: BoardNotifyType; persistent?: boolean }
@@ -35,6 +39,8 @@ export interface BoardCallRequest { path: string; args?: unknown[]; value?: unkn
 /** Positional arguments and result types for every private board RPC. */
 export interface BoardPortMethods {
     openRawLink: { params: [href: string, options?: BoardOpenRawLinkOptions]; result: void };
+    openTree: { params: [request: BoardOpenTreeRequest]; result: void };
+    refreshTree: { params: [request: BoardRefreshTreeRequest]; result: number };
     openBoard: { params: [folder: string]; result: void };
     openFileDialog: { params: [params: unknown]; result: string[] | undefined };
     saveFileDialog: { params: [params: unknown]; result: string | undefined };
@@ -69,11 +75,17 @@ export interface BoardPortMethods {
     clipboardWriteImage: { params: [data: Uint8Array | ArrayBuffer]; result: void };
     clipboardWriteText: { params: [text: string]; result: void };
     call: { params: [request: BoardCallRequest]; result: unknown };
+    browserSessionOpen: { params: [id: string, options?: BoardBrowserSessionOpenOptions]; result: BoardBrowserSessionOpened };
+    browserSessionShow: { params: [sessionId: string, options?: { message?: string }]; result: BoardBrowserSessionState };
+    browserSessionHide: { params: [sessionId: string]; result: BoardBrowserSessionState };
+    browserSessionClose: { params: [sessionId: string]; result: void };
+    browserSessionOpenInBrowserTab: { params: [sessionId: string]; result: { sameProfile: boolean } };
+    browserSessionCall: { params: [sessionId: string, method: string, args?: unknown[], options?: { timeoutMs?: number }]; result: unknown };
 }
 export type BoardRpcMethod = keyof BoardPortMethods;
 export type BoardPortParams<M extends BoardRpcMethod> = BoardPortMethods[M]["params"];
 export type BoardPortResult<M extends BoardRpcMethod> = BoardPortMethods[M]["result"];
-export type BoardPermissionRequirement = "service-interface" | "service" | "dialog";
+export type BoardPermissionRequirement = "service-interface" | "service" | "dialog" | "browser-session";
 
 export interface BoardToMainEvents {
     connected: Record<string, never>;
@@ -86,6 +98,7 @@ export interface BoardToMainEvents {
 export interface MainToBoardEvents {
     watch: { watchId: number; batch: PathWatchBatch };
     theme: { palette: BoardThemePalette };
+    browserSessionEvent: BoardBrowserSessionEvent;
     [RunnerChannel.stdout]: RunnerChunkMsg;
     [RunnerChannel.stderr]: RunnerChunkMsg;
     [RunnerChannel.exit]: RunnerExitMsg;

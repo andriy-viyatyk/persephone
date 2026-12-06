@@ -24,10 +24,10 @@ This page is enough to create and open a board. For the area you are working on,
 | add user-editable board settings | <!-- board-template:exclude -->[settings](settings.md) — <!-- /board-template:exclude -->`guides.agents.boards["settings"]` |
 | add toolbar buttons, menus, breadcrumbs, the footer, or `.p-*` styling | <!-- board-template:exclude -->[toolbar-and-footer](toolbar-and-footer.md) — <!-- /board-template:exclude -->`guides.agents.boards["toolbar-and-footer"]` |
 | run backend scripts, use the themes bridge, page visibility, page-scoped state, long-running processes | <!-- board-template:exclude -->[bridge](bridge.md) — <!-- /board-template:exclude -->`guides.agents.boards["bridge"]` |
-| open pages, files or boards, show dialogs, send notifications, return from a third-party site | <!-- board-template:exclude -->[integration-tier](integration-tier.md) — <!-- /board-template:exclude -->`guides.agents.boards["integration-tier"]` |
+| open pages, files, boards or trees, show dialogs, send notifications, return from a third-party site | <!-- board-template:exclude -->[integration-tier](integration-tier.md) — <!-- /board-template:exclude -->`guides.agents.boards["integration-tier"]` |
 | read/write files and folders, watch changes, call the app (`persephone.call`) | <!-- board-template:exclude -->[files-and-app-access](files-and-app-access.md) — <!-- /board-template:exclude -->`guides.agents.boards["files-and-app-access"]` |
-| run a board service, shared storage, content providers, download URL claims | <!-- board-template:exclude -->[services](services.md) — <!-- /board-template:exclude -->`guides.agents.boards["services"]` |
-| provide or consume capabilities and intents | <!-- board-template:exclude -->[capability-handlers](capability-handlers.md) — <!-- /board-template:exclude -->`guides.agents.boards["capability-handlers"]` |
+| run a board service, shared storage, file or tree content providers, download URL claims | <!-- board-template:exclude -->[services](services.md) — <!-- /board-template:exclude -->`guides.agents.boards["services"]` |
+| provide or consume capabilities and intents, or claim a URL scheme (`linkHandlers`) | <!-- board-template:exclude -->[capability-handlers](capability-handlers.md) — <!-- /board-template:exclude -->`guides.agents.boards["capability-handlers"]` |
 | make a board the editor for a folder, claim a folder, or navigate a file in its own page | <!-- board-template:exclude -->[folder-editor](folder-editor.md) — <!-- /board-template:exclude -->`guides.agents.boards["folder-editor"]` |
 | keep a board's secrets or API keys outside its folder (env vars, `persephone.var`) | <!-- board-template:exclude -->[languages-and-env](languages-and-env.md) — <!-- /board-template:exclude -->`guides.agents.boards["languages-and-env"]` |
 | make a board translatable (language packs) | <!-- board-template:exclude -->[languages-and-env](languages-and-env.md) — <!-- /board-template:exclude -->`guides.agents.boards["languages-and-env"]` |
@@ -35,6 +35,7 @@ This page is enough to create and open a board. For the area you are working on,
 | match Persephone's theme; vendor libraries offline; manifest, icon, reload | <!-- board-template:exclude -->[theme-and-assets](theme-and-assets.md) — <!-- /board-template:exclude -->`guides.agents.boards["theme-and-assets"]` |
 | trust, rename or install published boards; review a board | <!-- board-template:exclude -->[published-boards](published-boards.md) — <!-- /board-template:exclude -->`guides.agents.boards["published-boards"]` |
 | ship a board's own `guides` folder | <!-- board-template:exclude -->[own-documentation](own-documentation.md) — <!-- /board-template:exclude -->`guides.agents.boards["own-documentation"]` |
+| read data from a website behind a sign-in with a hidden browser session and a site script | <!-- board-template:exclude -->[browser-sessions](browser-sessions.md) — <!-- /board-template:exclude -->`guides.agents.boards["browser-sessions"]` |
 | find which bridge version added a member; `minBridgeVersion` | <!-- board-template:exclude -->[bridge-versions](bridge-versions.md) — <!-- /board-template:exclude -->`guides.agents.boards["bridge-versions"]` |
 | test a board, read the error log, see the Demo board | <!-- board-template:exclude -->[testing](testing.md) — <!-- /board-template:exclude -->`guides.agents.boards["testing"]` |
 
@@ -80,19 +81,15 @@ The `boards` namespace also exposes shortcut and window operations:
 
 - **`boards.createShortcut(boardRoot, opts?)`**
   -> `Promise<{ linkPath: string } | null>`: create a Windows `.lnk` or Linux `.desktop` board-mode
-  launcher. The root must be absolute, contain `board-manifest.json`, and be trusted or bundled;
-  untrusted boards are rejected with guidance to call `boards.registerBoard(root)`. Without
-  `opts.linkPath`, the Save dialog appears and cancellation returns `null`; Linux defaults to the
-  user applications. An explicit absolute `.lnk` (Windows) or `.desktop` (Linux) path skips the
-  dialog; its parent must exist, and existing files require `opts.overwrite: true`. Returns an
-  absolute path; failures reject without a UI notification.
+  launcher. The root must be absolute, contain `board-manifest.json`, and be trusted or bundled
+  (call `boards.registerBoard(root)` first). Without `opts.linkPath` the Save dialog appears and
+  cancelling returns `null`; an explicit absolute path skips it (its parent must exist; existing
+  files need `opts.overwrite: true`). Failures reject without a UI notification.
 - **`boards.openBoardWindow(boardRoot)`**
   -> `Promise<void>`: create a visible board-mode window or focus the existing one for that root.
   The root must contain `board-manifest.json` and be trusted or bundled; this agent call
   rejects an untrusted board without opening a trust dialog. Use `boards.openBoard(root)` when the
   desired result is an ordinary tab in the current window.
-
-These are host Object Model calls and do not add methods to the board's `persephone` bridge.
 
 ## Develop it
 

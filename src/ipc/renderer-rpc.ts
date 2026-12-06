@@ -3,6 +3,8 @@ import type { BoardCallRequest } from "./board-bridge/port-protocol";
 import type { BoardServiceSettingValue } from "./board-service-settings-channels";
 import type { BoundOpenDispatch, CapabilityOutcome } from "./capability-bus-channels";
 import type { WireError } from "../shared/wire-error";
+import type { BoardOpenTreeRequest, BoardRefreshTreeRequest } from "../shared/board/board-tree-request";
+import type { BrowserSessionProfile } from "../shared/browser-session/browser-session-types";
 
 export const RendererRpcChannel = {
     request: "renderer-rpc:request",
@@ -31,20 +33,35 @@ export interface McpCallParams {
 /** Renderer-only codes are method-not-found and invalid-params; main may also send timeout,
  * window-unavailable, and cancelled. Settings handlers may send untrusted, service-exited, and
  * service-error. `capabilityOpen` handlers may fail with any capability error code (from the board
- * transport) or an uncoded error (validation); main maps them. Uncoded failures use the shared default error code. */
+ * transport) or an uncoded error (validation); main maps them. Uncoded failures use the shared default error code.
+ * `browserSessionOpenPage` handlers may also fail with profile-unknown and refused. */
 export interface RendererRpcMethods {
     mcpCall: { params: McpCallParams; result: unknown };
     boardCall: { params: { ownerId: string; boardId: string; request: BoardCallRequest }; result: unknown };
     boardThemes: { params: { ownerId: string; boardId: string; method: string; args: unknown[]; value?: unknown }; result: unknown };
     openRawLink: { params: { target: string; boardRoot: string; editor?: string; revealLine?: number; highlightText?: string; reuseKey?: string; inPlace?: boolean; ownerId?: string }; result: null };
+    openTree: { params: BoardOpenTreeRequest & { boardRoot: string }; result: null };
+    refreshTree: { params: BoardRefreshTreeRequest & { boardRoot: string }; result: number };
     openBoard: { params: { folder: string }; result: null };
     registerTsProject: { params: { root: string; owner: string }; result: null };
     unregisterTsProject: { params: { root: string; owner: string }; result: null };
     releaseTsProjects: { params: { owner: string }; result: null };
     serviceSettingsGet: { params: { boardRoot: string; id: string }; result: BoardServiceSettingValue };
+    serviceBoardVar: { params: { boardRoot: string; operation: "get" | "set" | "delete" | "keys"; args: unknown[] }; result: unknown };
     serviceSettingsSubscribe: { params: { boardRoot: string; subscriptionId: string }; result: null };
     serviceSettingsUnsubscribe: { params: { boardRoot: string; subscriptionId: string }; result: null };
     capabilityOpen: { params: BoundOpenDispatch; result: CapabilityOutcome };
+    browserSessionOpenPage: { params: { url: string; profile: BrowserSessionProfile }; result: null };            // session renderer
+    browserSessionDispose: { params: Record<string, never>; result: null };                                      // session renderer
+    browserSessionAttachScript: { params: { hosts: string[]; name: string }; result: null };                     // session renderer
+    browserSessionCallApp: { params: { method: string; args: unknown[] }; result: unknown };                     // session renderer
+    browserSessionOpenBrowserTab: { params: { url: string; profile: BrowserSessionProfile }; result: { pageId?: string; sameProfile: boolean } }; // normal renderer
 }
 
 export type RendererRpcMethod = keyof RendererRpcMethods;
+
+/**
+ * Methods an owner may call on a session page through `requestPage`. `browserSessionCallApp` handlers fail with the codes in
+ * `BoardBrowserSessionErrorCode`: `no-model`, `not-a-method`, `script-error`, `result-not-cloneable`, `page-navigated`.
+ */
+export type BrowserSessionPageMethod = "browserSessionAttachScript" | "browserSessionCallApp";

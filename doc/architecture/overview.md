@@ -236,10 +236,11 @@ The `ai-vision` npm package describes this live object model for path-based
 callers without creating a second hierarchy. Renderer wrappers and editor facades expose descriptors
 next to the objects they describe; the shared resolver walks those descriptors, including dynamic
 page/editor children, restricted nodes, assignments, and bounded result shaping. The MCP `call`
-tool routes the process-owned `windows` and `main` roots in main, then forwards renderer paths to a
-selected window. `AppWrapper.call()` and the Board `persephone.call()` bridge are renderer-rooted
-surfaces: they resolve the page/app tree only and do not execute the MCP main-process routing, so
-`main.*` is not available through either programmatic surface.
+tool routes the process-owned `windows`, `main` and `guides` roots in main, then forwards renderer
+paths to a selected window. `AppWrapper.call()` and the Board `persephone.call()` bridge are
+renderer-rooted surfaces: they resolve the page/app tree only and do not execute the MCP
+main-process routing, so `main.*` and `windows` are not available through either programmatic
+surface. The Board bridge alone also answers `guides` from main (see the Boards section below).
 
 An AiVision descriptor may own a `provide(name)` seam for members that are computed from renderer
 state rather than stored on the described object. The renderer uses that seam for curated
@@ -414,6 +415,7 @@ See [scripting.md](./scripting.md).
   them, and `tools.unregisterToolset` revokes a registered root without deleting its folder. There
   is no manifest-trimming flag, because there is nothing left to trim.
 - The `call` MCP tool is routed in main: `main` and `windows[i]` are resolved against main-process descriptors, while the remainder is forwarded to the selected renderer and resolved against its AiVision root. Main-process script evaluation is a separately settings-gated branch (`Settings → MCP Server → Allow main-process scripts`); `AppWrapper.call()` does not provide that branch.
+- The main-process `runtime.processes` property provides a point-in-time snapshot of Electron process memory, CPU, uptime, and hosted window/webview/frame URLs, sorted by private memory where available and working set otherwise. URL query strings and fragments are omitted; private memory is available on Windows.
 - MCP `call` result shaping is general-purpose: when any resolved member returns `{ type: "image", data, mimeType }` or `{ image: { data, mimeType }, ...metadata }`, the main-process adapter emits metadata as text plus a native MCP image content block. The capability is not specific to browser screenshots.
 - Renderer `call` results can carry a leading attention block for open renderer dialogs, popup menus, and unanswered inline Log View dialogs. Each inline dialog is reported once per renderer while unresolved. If the action itself opens a blocking renderer dialog, the call returns a pending result while the action continues; a subsequent `call` can inspect `dialogs[i]` and use its adapter's `click(button)` or `cancel()` path. Popup menus are exposed as `menus[0]` with read-only item snapshots and `click(label)` / `close()` actions.
 - The renderer AiVision root also exposes curated `ui.elements` declarations with live visibility and resolved selectors, plus `ui.highlight(name, message?)`, which delegates to the app highlight overlay and resolves once the overlay is drawn. The element list is intentionally curated rather than an exhaustive DOM inventory.
@@ -458,6 +460,35 @@ types are author-namespaced (they must contain `/`), and schemes and provider ty
 owner: platform/reserved names are protected and the first trusted board registration wins.
 Unknown persisted provider types restore as a restorable missing provider; a trusted board whose
 service is still starting uses the pending state and lazy module-service acquisition.
+
+A provider declaration may also set `tree: true`. Its module service registers `list` and `stat`
+handlers through `persephone.treeProviders.register`; optional `mkdir`, `rename`, and `delete`
+handlers define the supported mutations. The renderer's `ProxyTreeProvider` validates returned
+items and requires each file link to use a scheme owned by that board. `persephone.openTree()`
+opens an Explorer page for one of the caller's declared tree types. The `{ type, config,
+rootPath }` descriptor is persisted and `config` remains opaque to core; boards should store
+connection references there rather than credentials. These operations use the existing
+module-service provider channel and its shared deadline policy.
+
+Trusted boards can also claim URL schemes with `linkHandlers`, binding each claim to one of their
+own capabilities with an `open` method. These claims use the registered-scheme pipeline: content
+providers keep precedence, accepted link handlers pin the action to the claiming board, and the
+capability router delivers the original URL as an intent payload. Main selects the target window
+for these link actions, reusing and focusing an existing page for that board in any window when
+available; otherwise the caller's window opens it. Delivery still uses the existing capability
+open RPC and provider authorization.
+
+Tree providers may also implement `watch(config, path, onChange)`. The host asks the service to
+watch the root and folders effectively expanded in each Explorer; the board decides how to detect
+changes and returns a synchronous disposer. A notification causes the host to re-list that folder.
+Desired watches are restored when the provider registers again after a service restart. Trees
+without `watch` remain browsable and refresh manually.
+
+Tree listings may mark a folder `readOnly: true`; when that marker is returned for the tree root,
+the renderer disables writes for that connection's Explorer tree even if the provider type also
+supports writes. The service still enforces its own access rules. Cross-tree copy and move share
+the `TreeTransfer` engine; it streams content through provider pipes, uses transactional chunked
+writes when the destination supports them, and removes move sources only after complete copies.
 
 Custom-editor boards may use `editorKind: "stream-host"` to keep the platform-owned pipe in memory
 and receive `persephone.host.streamUrl()`. The resulting
@@ -687,8 +718,19 @@ matching board target, additional claimed-source opens in the same renderer wind
 existing board page and enqueue the new source URL there instead of creating another page. This is
 per-window routing; boards that do not opt in keep the ordinary multi-page behavior.
 
+**Board-owned browser sessions:** A board may declare named `permissions.browserSessions` entries
+with allowed hosts and a script path contained by its root. The user grants this permission with
+the board's other permissions; changing the declaration requires renewed trust. The board opens a
+session through `persephone.browserSession.open()`, selecting a named profile, Private, or Tor.
+Main owns the session window and browser partition, and closes it when its owning board page or
+bridge connection ends. The site script uses the existing main-world site-extension runtime and is
+injected only on declared hosts. While hidden, main blocks navigation outside those hosts and sends
+an attention event; when shown, the window exposes its real address bar and allows sign-in and
+provider pop-ups. Site-script methods return their structured-clone results directly to the board.
+This path is separate from agent browser automation and its bounded `.app` projection.
+
 **Bridge (`window.persephone`):**
-- `persephone.call(path, options?)` is a page-scoped bridge operation over the board's MessagePort. The renderer resolves the AiVision tree using the Board's hosting page (not whichever tab is active), returns JSON-safe shaped values with hints disabled, and rechecks Board trust for every call. It exposes the renderer tree only; process-wide `main` and `windows` routing belongs to the MCP tool.
+- `persephone.call(path, options?)` is a page-scoped bridge operation over the board's MessagePort. The renderer resolves the AiVision tree using the Board's hosting page (not whichever tab is active), returns JSON-safe shaped values with hints disabled, and rechecks Board trust for every call. It exposes the renderer tree plus one main-owned root: the main-process board RPC (`board-host/rpc/main-owned-call.ts`) answers `guides` paths itself under the same `appScripting` grant, because the renderer only lists that name. `main` and `windows` are MCP-only and reject with a not-found error.
 - Board `.app` registration has two lifecycles. The main frame's initial `expose()` (and a new remote after reload or a second `expose()`) sends `reason: "register"`; `remote.refresh()` sends `reason: "refresh"` when the same live remote republishes a changed shape. `BoardAiVisionChannel` increments `token` for every shape publication so the facade rebuilds its proxy, but increments `incarnation` only for a new remote. The token is the proxy-cache/shape-generation key; the incarnation is the in-flight-request validity key, so refresh replaces the cached shape without cancelling requests already using the same live handlers.
 - An `<iframe>` cannot run an Electron preload/`contextBridge`, so the bridge is delivered over a `MessagePort` RPC instead. Main mints a `MessageChannelMain` port pair **per board**; the renderer brokers a one-time handshake — it requests a port on mount and, on the iframe's `load`, transfers `port1` into the frame with explicit `targetOrigin: "board://<host>"`. Thereafter the board talks **directly** to a main-process handler over the duplex port (the host is out of the data path). `src/board-shim.ts` is the composition root for the browser-only modules in `src/board-shim/`: `MainPortChannel` owns the main port queue, RPC and routing; `HostFrameChannel` owns the frame protocol; and feature factories own each API namespace and its state. The root installs listeners before author code runs and assigns `window.persephone` synchronously. The `board://` handler inlines the browser IIFE into served board HTML `<head>`. Port-dependent calls made before the handshake queue, then flush on connect.
 - The private port RPC contract is `BoardPortMethods` in `src/ipc/board-bridge/port-protocol.ts`: each method maps positional `params` to a result type, and `BoardRpcMethod` is derived from its keys. Requests, replies, and fire-and-forget events use typed `req`/`res`/`evt` envelopes with the shared `RequestId` and `WireError` contract. The shim and main dispatcher use the same request/reply correlation; `call` is an RPC method and runner/notify traffic is typed events. Main composes per-domain handlers under `src/main/board-host/rpc/`; each table entry may declare a permission and live-frame requirement, enforced centrally before the domain handler runs. Runtime argument validation remains necessary because board code is untrusted, and failures use coded `BoardRpcError`s.

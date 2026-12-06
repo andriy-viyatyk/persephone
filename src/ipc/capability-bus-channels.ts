@@ -45,6 +45,8 @@ export interface IntentRequest extends IntentEnvelope {
 export interface BoundOpenDispatch {
     registration: CapabilityRegistration;
     request: IntentRequest;
+    /** Link-handler routing only: the board page main selected in the target window. The renderer revalidates it. */
+    pageId?: string;
 }
 
 export interface CapabilityKey { id: string; version: number; provider: string; handlerKey: string }
@@ -56,7 +58,8 @@ export interface CapabilityClientOptions {
     /** Internal to app.capabilities.invoke: only open methods, any major unless version is given. */
     forOpen?: boolean;
 }
-export interface CapabilityInvokeContext { parentRequestId?: string; deadlineMs?: number }
+/** `linkHandler` is a window-selection request from the renderer link pipeline only; main honors it for app-window platform callers and it grants nothing. */
+export interface CapabilityInvokeContext { parentRequestId?: string; deadlineMs?: number; linkHandler?: boolean }
 export type CapabilityProvider = CapabilityKey & { name: string; origin: "board" | "platform"; title?: string; priority: number; accepts?: readonly string[]; representation?: string; methods: Readonly<Record<string, CapabilityMethod>> };
 export interface CapabilityClientInvoke { requestId: string; key: CapabilityKey; method: string; args: unknown[]; filter?: CapabilityClientOptions["filter"]; asAgent?: boolean }
 export type CapabilityClientResult<T> = { ok: true; value: T } | { ok: false; error: { code: ClientErrorCode; message: string } };

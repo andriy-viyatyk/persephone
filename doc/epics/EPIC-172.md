@@ -8,11 +8,11 @@
 
 ## Overview
 
-This is the thirty-second epic of the [refactoring roadmap](../reviews/refactoring-roadmap.md) and part 4 of roadmap item
+This is the thirty-second epic of the [refactoring roadmap](../reviews/archive/refactoring-roadmap.md) and part 4 of roadmap item
 **6.7, Tree and UIKit**: findings **UIK-6** (the combobox and list family duplicates trait resolution, filtering and
 keyboard navigation), **UIK-9** (tree-provider views hand-build Panel DOM, `…Impl` naming), **UIK-10** (React-era
 leftovers) and **UIK-11** (DOM-attribute helpers and rest-prop blacklists) in
-`doc/reviews/refactoring-2026-11/09-uikit.md`, plus the follow-up EPIC-171 recorded: `EditorsTreeView`,
+`doc/reviews/archive/refactoring-2026-11/09-uikit.md`, plus the follow-up EPIC-171 recorded: `EditorsTreeView`,
 `SettingsView`, `GitRefsView` and `AboutGuideBrowserView` signal tree repaints through fresh callback identities.
 
 The code was checked on 2026-11-14, after EPIC-171. The findings hold, with drift:

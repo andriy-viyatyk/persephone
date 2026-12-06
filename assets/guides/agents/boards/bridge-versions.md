@@ -6,93 +6,43 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
-Bridge `1.63.0` lets `pages[i].editor.attachTestExtension()` accept `scriptPath` as an ordered
-array of absolute files or a folder of direct `.js` / `.JS` files, in addition to one file. Board
-`persephone.call()` forwards the option through its existing browser-editor route. Files in a folder
-load in plain filename order and all selected files run in one scope.
+Bridge `1.70.0` adds the manifest field `linkHandlers` (`[{ "schemes": ["db"], "capability": "<id>" }]`): a
+trusted board claims URL schemes and receives each link as an `open` capability intent with payload
+`{ url, source }`. `window.persephone` is unchanged; declare `minBridgeVersion: "1.70.0"` so older builds
+do not offer a board whose links they cannot route. See
+[capability handlers](capability-handlers.md#link-handlers-a-board-that-opens-for-a-url-scheme).
+Bridge `1.69.0` adds `persephone.browserSession.open(id, options)` for boards that declare
+`permissions.browserSessions`: a hidden or visible browser window with a board site script, `s.app`
+calls, and `onNavigate` / `onAttention` / `onClose`. Boards using it should declare
+`minBridgeVersion: "1.69.0"`; see [browser sessions](browser-sessions.md).
+Entries `1.59.0` to `1.63.0` (browser automation) are in
+[bridge version history: browser automation](bridge-versions-browser-automation.md).
 
-Bridge `1.62.0` treats a trusted click as delivered when the target closes during the release command,
-adds `hoverFirst` to click options (default true; automatic hover reveal runs only after a not-visible
-actionability result), and applies CSS `:hover` to browser and board guests until the next pointer action.
-Trusted browser and board left-clicks also check that the page dispatched a `click` event by default;
-pass `{ checkClick: false }` for press-driven pages. A missing event is reported as the coded
-`click-not-dispatched` error, with replaced press/release targets named when they differ.
-Board calls also expose `mouseDown(target, options?)`, `mouseMove(target, options?)`,
-`mouseUp(target?, options?)`, and `wheel(delta, target?, options?)`. Buttons stay held across calls;
-move events retain the full CDP button mask so page state can be inspected before release. Locator
-targets use actionability checks, coordinate targets use the selected board frame's viewport CSS
-pixels, and wheel deltas pass through unchanged. The runner releases held buttons for adopted pages.
-Browser page-model access through `pages[i].editor.app` also stays available across same-document
-SPA navigation while the page runtime survives; reads wait briefly for an already-running probe.
+Bridge `1.68.0` adds optional `watch(config, path, onChange)` to tree-provider registrations.
+The board service owns change detection and returns a synchronous disposer; Explorer watches its
+root and effectively expanded folders, and desired watches replay after service restart. Boards
+using it should declare `minBridgeVersion: "1.68.0"`.
 
-Bridge `1.61.0` exposes browser-editor `addInitScript(source, options?)`, `waitForDownload(options?)`, and
-`route(urlOrRegex, response, options?)`, `unroute(urlOrRegex?)`, and `unrouteAll()`;
-`removeInitScript(id, options?)`, and `clearInitScripts(options?)` through
-`window.persephone.call()`. Init scripts are scoped to one browser tab and run before scripts in
-future documents; they do not run in the current document. Source is limited to 1,000,000
-characters and each tab can hold 50 registrations. They cover the main frame and same-process child
-frames, not OOPIFs. DevTools detaches CDP, pausing scripts until the next automation call restores
-registrations. `waitForDownload()` is limited to agent-opened or test-adopted pages, waits up to
-595 seconds, and reports the page-supplied filename plus the captured file path and size. Request routes
-are declarative, page-scoped, and limited to test-power pages; the newest matching route wins. See
-[Browser automation](../browser.md) for lifecycle details.
-The browser editor also exposes `storageState()` and page-scoped `storage.clear()` / `storage.set()`.
-Hidden `adoptForTestRun()`, `releaseFromTestRun()`, and `applyStorageStateForTestRun(state)` members
-support the web-app test runner through the same call tree. Storage state contains sensitive cookie
-and origin data; see the browser and web-app test guides for access and persistence behavior.
-The browser editor also exposes `clipboard.arm()`, `clipboard.readText()`, and
-`clipboard.writeText(text)` for page-scoped test clipboard observation and input. This is part of
-Bridge `1.61.0`; it does not require a version bump. `readText()` reports only text observed from
-the page's own writes and never reads the OS clipboard.
-The browser editor also exposes `clock.install({ now? })`, `clock.fastForward(ms)`, and
-`clock.uninstall()` through `window.persephone.call()`. Install before navigation when application
-startup must use fake page time; fast-forward runs due page timers. This extends Bridge `1.61.0`
-without another version bump.
+Bridge `1.67.0` adds host-managed service access to a board's own environment-variable profile
+(`persephone.var.get/set/delete/keys`) and adds `persephone.var.delete()` and `persephone.var.keys()`
+to board pages. Page `keys()` matches `list()`; existing `list()` and `show()` remain available.
+It also adds `persephone.refreshTree({ type, config, rootPath? })`, which re-lists matching open
+Explorer trees without creating or focusing pages, and passes `SSH_AUTH_SOCK` to Linux services.
 
-Bridge `1.60.0` resolves selectors through one shared path. The existing `text=` selector now
-works for synthetic typing and focus, file input selection, and snapshot roots through board calls.
-Browser page-model refs are converted to ordinary automation refs before results reach board calls.
-Selector strings also support `role=`, `label=`, `placeholder=`, `testid=`, `title=`, and `alt=`
-alongside CSS and `text=`. For example, use `role=button[name="Save"]` or `label=Email`;
-role and name come from Chromium's accessibility tree, and role name matching normalizes whitespace
-and supports substring, case-sensitive exact (`"Save"s`), and `/pattern/flags` forms. Role state
-filters support checked, disabled, expanded, level, pressed, and selected; role matches exclude
-ignored accessibility nodes unless `[include-hidden]` is specified. `testid=` compares `data-testid`
-exactly, and quoted `text=` retains exact matching. Selector strings run in the selected board
-frame's main frame; snapshot refs may address joined frame content. Fullscreen remains CSS-only.
-Selector strings support `>>` chaining, CSS `:has-text("...")` and `:visible` suffix filters,
-and signed `nth=N` steps. Locator objects accept exactly one of `role`, `label`, `placeholder`,
-`testId`, `title`, `alt`, `text`, or `selector`, with `name`, `exact`, `within`, `hasText`,
-`visible`, and `nth` modifiers. Regex role names use JSON-safe `{ regex, flags? }` objects.
-For example, `ref=e12 >> text=Save` scopes to a main-frame ref and `ref=` must be the first step;
-frame refs remain available through the direct `{ ref }` form. Snapshot roots and wait selector
-APIs remain selector/ref-only.
+Bridge `1.66.0` adds optional transactional chunked writes to host-service providers
+(`writeBegin`, `writeChunk`, `writeCommit`, `writeAbort`) and extends tree-provider `stat()` with
+optional link kind, content href (including for a missing destination), and directory deletion mode.
+Tree-provider `list()` may return `readOnly: true` to disable write actions for that connection's tree.
+Chunks are limited to 1 MiB, each operation has a 10-second deadline, and at most 16 write sessions may be open service-wide.
+Boards using the methods should declare `minBridgeVersion: "1.66.0"`; see the content-provider guide
+for cancellation, cleanup, and persistent-target recovery requirements.
 
-Bridge `1.60.0` also exposes `count`, `isVisible`, `isEnabled`, `isChecked`, `innerText`,
-`allInnerTexts`, `boundingBox`, `query`, and `waitForFunction` through `window.persephone.call()`.
-Locator reads resolve through the same selector engines. Single-element reads use strict matching;
-pass `{ nth }` to choose a zero-based match. `query` defaults to role, name, trimmed text, visible,
-enabled, checked, tag, and ref, and captures at most 200 matches in document order. `value` and
-`attributes` are opt-in because they expose page data; raise the outer call `maxLength` for large
-results. Role and name are Chromium accessibility facts and may be null when no exposed AX node
-exists. Returned refs are ordinary snapshot refs and remain valid while their element stays in the DOM.
-Snapshot pointer-generic names may include descendant text even when query's AX name is empty. Selector
-engines retain their own query ordering and visibility rules. `boundingBox` uses main-viewport CSS
-pixels; OOPIF refs are unsupported. `waitForFunction` accepts a function or source string, JSON-safe
-args and results, rAF or numeric polling, and a timeout capped at 28 seconds. It runs caller-authored
-JavaScript in the board page and can mutate page state; over `persephone.call()` provide a source
-string because call arguments must be JSON. This wait does not extend the outer request timeout.
+Bridge `1.65.0` adds `persephone.openTree()` for opening or focusing an accepted board tree and
+allows `persephone.openRawLink()` to route links in schemes accepted for the calling board.
 
-Bridge `1.59.0` extends trusted board input with `focus(locator)` and `focus: "focus"` on
-keyboard actions, relative and timed drags, and `clickAt` / `dragTo` in the selected board-frame
-viewport. It also scrolls targets within nested containers before hit testing and reports the
-nearest clipping container when a target remains clipped. Browser page-model replies observed through
-`persephone.call()` now report navigation during invocation as `page-navigated`, fail reported length
-cuts with `result-truncated`, and preserve page-side object key order. These additions are available
-through `persephone.call()` and `$help` / `$describe`; no manifest permission is required. Browser
-editor calls also accept hidden Playwright aliases with browser-specific unknown-name suggestions,
-and trusted automation right-clicks leave Persephone's browser menu closed by default unless
-`nativeMenu: true` is passed.
+Bridge `1.64.0` adds the manifest `contentProviders[].tree` flag and the host-service
+`persephone.treeProviders.register(type, implementation)` API for listing, statting, and optional
+tree writes. Boards using tree providers should declare `minBridgeVersion: "1.64.0"`.
 
 Bridge `1.58.0` adds `persephone.setWorkingFolder(path)`, which sets or clears the transient folder
 used as the board page's initial File Explorer root. It requires no manifest permission; only the

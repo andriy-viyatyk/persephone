@@ -121,13 +121,13 @@ const SETTINGS_ELEMENT_MEMBERS: readonly IAiMember[] = settingsElements.members.
 );
 
 const SETTINGS_MEMBERS: readonly IAiMember[] = [
-    { name: "theme", kind: "property", summary: "Current theme name; readonly." },
-    { name: "get", kind: "method", signature: "get<T = any>(key: string)", summary: "Read a setting; unknown keys return undefined." },
-    { name: "set", kind: "method", signature: "set<T = any>(key: string, value: T)", summary: "Persist a setting automatically after a debounce. Asking WHERE a setting is changed is not asking to change it — for that, use settings.highlight(key) and leave the value alone.", caution: "changes application configuration and may actuate services through onChanged; a few keys are refused here because they would disconnect you" },
-    { name: "onChanged", kind: "property", summary: "Change notification event; the event object is not an AiVision node." },
-    { name: "browserProfiles", kind: "property", summary: "Configured browser profile names; readonly projection of the browser-profiles setting." },
-    { name: "defaultBrowserProfile", kind: "property", summary: "Configured default browser profile name; an empty string selects the built-in default." },
-    { name: "sections", kind: "property", summary: "The Settings page's grouped sections and hand-written setting-key rows." },
+    { name: "theme", kind: "property", summary: "Current theme name." },
+    { name: "get", kind: "method", signature: "get(key)", summary: "Read a setting; unknown keys return undefined." },
+    { name: "set", kind: "method", signature: "set(key, value)", summary: "Persist a setting. A WHERE question is not a request to change it: use highlight(key) and leave the value.", help: "Saved after a debounce. Keys that would disconnect this MCP session (mcp.enabled off, mcp.port) are refused.", caution: "persists a setting; may start or stop services" },
+    { name: "onChanged", kind: "property", summary: "Change event (script use; not a node)." },
+    { name: "browserProfiles", kind: "property", summary: "Configured browser profile names." },
+    { name: "defaultBrowserProfile", kind: "property", summary: "Default browser profile name; \"\" is the built-in default." },
+    { name: "sections", kind: "property", summary: "The Settings page's grouped sections with their setting-key rows." },
     ...SETTINGS_ELEMENT_MEMBERS,
 ];
 
@@ -135,7 +135,7 @@ export function describeSettings(instance: unknown): IAiVisionDescriptor {
     const settings = instance as ISettings;
     return {
         kind: "Settings",
-        summary: "Read and persist application configuration with change notifications.",
+        summary: "Application settings.",
         members: SETTINGS_MEMBERS,
         elements: SETTINGS_ELEMENTS,
         provide: (name) => {
@@ -164,7 +164,7 @@ export function describeSettings(instance: unknown): IAiVisionDescriptor {
             }
             return settingsElements.provide(name);
         },
-        help: `The Settings page exposes a grouped section catalog and generated setting-row elements. Read sections to find the hand-written setting-key catalog, and use highlight(key) to open or activate Settings and point at a supported key's section. highlight points and returns; to point and wait for the user, pass the selector from settings.elements to ui.guide.step. The five real settings without a Settings-page row remain available through get/set. browserProfiles and defaultBrowserProfile are convenient read-only projections for choosing browser profiles. Use set only when you intend to persist an application change.`,
+        help: `highlight(key) opens Settings and points at the key's section, then returns; to point and wait for the user, pass the selector from settings.elements to ui.guide.step. A few real settings have no Settings row; get/set still work for them.`,
         summarize: () => ({ kind: "Settings", theme: settings.theme }),
     };
 }

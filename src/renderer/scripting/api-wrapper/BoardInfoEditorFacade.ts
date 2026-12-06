@@ -20,78 +20,44 @@ import {
 } from "./board-manifest-projection";
 
 const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "board-info-browse", purpose: "Locate the install-location folder picker.", where: "install mode, beside the install-location field" },
-    { name: "board-info-download", purpose: "Locate all matching catalog Download controls.", where: "on each catalog board tile, beside its details" },
-    { name: "board-info-cancel", purpose: "Locate the active archive download's Cancel control.", where: "on the active downloading board tile" },
-    { name: "board-info-retry", purpose: "Locate a failed catalog download's Retry control.", where: "on a failed catalog board tile" },
-    { name: "board-info-register", purpose: "Locate the downloaded board Register board control.", where: "on a downloaded board tile" },
-    { name: "board-info-delete", purpose: "Locate Delete download for an unregistered archive.", where: "on a downloaded unregistered board tile, beside Register board" },
-    { name: "board-info-open", purpose: "Locate Open board in properties mode.", where: "properties mode, board action row" },
-    { name: "board-info-uninstall", purpose: "Locate the catalog-install Uninstall control.", where: "properties mode, board action row for a catalog install" },
-    { name: "board-info-unregister", purpose: "Locate the local-board Unregister control.", where: "properties mode, board action row for a local board" },
-    { name: "board-info-versions-retry", purpose: "Locate Retry when published version history failed.", where: "published versions section, when loading failed" },
-    { name: "board-info-version-install", purpose: "Locate repeated Update/Install version controls for update or rollback.", where: "on each published version row" },
+    { name: "board-info-browse", purpose: "Install-location folder picker.", where: "install mode, beside the location field" },
+    { name: "board-info-download", purpose: "Download buttons.", where: "each catalog tile" },
+    { name: "board-info-cancel", purpose: "Cancel the active download.", where: "downloading tile" },
+    { name: "board-info-retry", purpose: "Retry a failed download.", where: "failed tile" },
+    { name: "board-info-register", purpose: "Register board.", where: "downloaded tile" },
+    { name: "board-info-delete", purpose: "Delete an unregistered download.", where: "downloaded tile, beside Register" },
+    { name: "board-info-open", purpose: "Open board.", where: "properties mode, action row" },
+    { name: "board-info-uninstall", purpose: "Uninstall a catalog install.", where: "properties mode, action row" },
+    { name: "board-info-unregister", purpose: "Unregister a local board.", where: "properties mode, action row" },
+    { name: "board-info-versions-retry", purpose: "Retry loading version history.", where: "versions section, after a failure" },
+    { name: "board-info-version-install", purpose: "Update/Install buttons per version.", where: "each version row" },
 ];
 
 const BOARD_INFO_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "mode", kind: "property", summary: "Model-backed install or properties mode." },
-    { name: "matches", kind: "property", summary: "Fresh catalog match snapshots with install, download, and trust status." },
-    { name: "installDir", kind: "property", summary: "The selected parent directory for catalog downloads, or undefined before it is established." },
-    { name: "properties", kind: "property", summary: "A copied installed-board snapshot. permissions is the main-owned GRANTED set; proposedPermissions and permissionChanges describe the live manifest separately." },
-    { name: "reviewPermissionChange", kind: "method", signature: "reviewPermissionChange(): Promise<void>", summary: "Open the current board's permission-change dialog; this action does not choose or accept it." },
-    { name: "versions", kind: "property", summary: "Copied published version snapshots, undefined until history loads successfully." },
-    { name: "versionsState", kind: "property", summary: "Published-version loading state, or undefined when version history does not apply." },
-    { name: "changeInstallDir", kind: "method", signature: "changeInstallDir(): Promise<void>", summary: "Open the native install-location folder picker and retain its selected directory." },
-    { name: "setInstallDir", kind: "method", signature: "setInstallDir(dir: string): void", summary: "Set the install directory to an explicit filesystem path; installDir remains readable." },
-    { name: "cancelDownload", kind: "method", signature: "cancelDownload(catalogId: string): void", summary: "Cancel the model-owned archive download after validating its current catalog id." },
+    { name: "mode", kind: "property", summary: "\"install\" (catalog boards to download) or \"properties\" (one installed board)." },
+    {
+        name: "matches", kind: "property", summary: "Matching catalog boards with installState and download progress.",
+        help: "installState: available, downloading, error, downloaded or registered. No archive URLs or hashes.",
+    },
+    { name: "installDir", kind: "property", summary: "Parent folder for downloads, or undefined before one is chosen." },
+    {
+        name: "properties", kind: "property", summary: "Installed board snapshot (IBoardInfoProperties), or undefined.",
+        help: "permissions is the granted set; proposedPermissions and permissionChanges describe the current manifest; trusted comes from the trust registry.",
+    },
+    { name: "reviewPermissionChange", kind: "method", signature: "reviewPermissionChange()", summary: "Open the permission-change dialog; the user decides, not this call.", caution: "waits for the user's answer" },
+    { name: "versions", kind: "property", summary: "Published versions; undefined until history loads, [] when empty." },
+    { name: "versionsState", kind: "property", summary: "\"idle\" | \"loading\" | \"error\"; undefined when version history does not apply." },
+    { name: "changeInstallDir", kind: "method", signature: "changeInstallDir()", summary: "Open the native folder picker for installDir (not a dialogs[0] entry).", caution: "waits for the user" },
+    { name: "setInstallDir", kind: "method", signature: "setInstallDir(dir)", summary: "Set installDir to a path without the picker." },
+    { name: "cancelDownload", kind: "method", signature: "cancelDownload(catalogId)", summary: "Cancel an active download; throws for an id not in matches." },
 ];
 
-const BOARD_INFO_HELP = `Access via pages[i].editor after narrowing editor.id to "board-info".
-This model-backed facade reports the Board Info install/properties surface and its eleven curated
-page-scoped controls. mode is "install" until the model has state.boardRoot, then "properties";
-the facade never reads BoardInfoEditorView, page text, or the DOM to calculate state.
-
-matches, properties, and versions are fresh snapshots. matches includes catalog metadata, archive
-size, and the visible available/downloading/error/downloaded/registered state, but never archive
-URLs, hashes, or live model objects. properties recalculates trusted from the app trust registry.
-versions is undefined until a catalog history succeeds, and [] means a successful empty history;
-versionsState is undefined when catalog history does not apply. installDir is the selected download
-parent; setInstallDir(dir) selects an explicit filesystem path and changeInstallDir() opens the native
-folder picker. Displayed paths remain real and copyable. cancelDownload(catalogId)
-delegates to the model's private board-install cancellation path and rejects ids not in current
-matches; a valid id without an active download remains idempotent.
-
-The screen's lifecycle actions remain on boards.*: use boards.downloadPublished(match.id, { dir:
-installDir }) to download, boards.registerBoard(properties.root) to register, and
-boards.openBoard(properties.root) to open. Use boards.getPublishedVersions(properties.catalogId)
-for a read-only refresh, boards.checkPublishedUpdates() followed by
-boards.installPublished(properties.catalogId, { version }) for update or rollback,
-boards.uninstallBoard(properties.catalogId) for catalog uninstall/delete, and
-boards.unregisterBoard(properties.root) for local unregister. The visible
-board-info-version-install controls only locate Update/Install buttons; this facade adds no
-update, rollback, installBoardVersion, download, register, uninstall, unregister, deleteDownload,
-or openBoard member.
-
-Downloading is inert and untrusted. Registration is the only trust-granting step and remains the
-user click through "Trust this board?"; no facade method accepts or returns a trust decision, calls
-boardRegistry.trust(), or bypasses that dialog. The separate environment-variable namespace collision
-confirmation follows the trust prompt. All renderer dialog answers are made through the live
-dialogs[0] adapter: this includes Trust this board?, the namespace-collision dialog, and generic
-confirmations titled "Folder already exists", "Remove board", "Delete board", and "Board is open".
-Trust this board? is implemented by src/renderer/api/dialogs/TrustBoardDialog.ts and answered by
-src/renderer/scripting/ai-vision/dialogs/trust-board.ts; the namespace-collision dialog uses the
-NamespaceCollisionDialog adapter at src/renderer/scripting/ai-vision/dialogs/namespace-collision.ts;
-and those generic confirmations use src/renderer/scripting/ai-vision/dialogs/confirmation.ts. The
-install-location picker from fs.showFolderDialog() is native and is not a dialogs[0] entry; progress
-displays are not trust decisions.
-
-pages[i].content already returns the adopted file host's text, or "" without a host; this facade
-adds no content or host getter. Board variables remain a separate credential surface:
-app.boardVars.get() and the board-side persephone.var.get path already return values, list() returns
-names, and this facade adds no value, setter, .env, or password path. Existing boards.* members
-remain the lifecycle action paths; this facade only owns the folder picker and download cancellation.`;
+// The boards.* mapping stays: agents looked for Download/Register as facade members (feedback log, EPIC-192 / US-2096).
+const BOARD_INFO_HELP = `Lifecycle actions are on boards.*, not this facade: boards.downloadPublished(match.id, { dir: installDir }),
+boards.registerBoard(properties.root), boards.openBoard(properties.root),
+boards.checkPublishedUpdates() then boards.installPublished(properties.catalogId, { version }) for update or rollback,
+boards.uninstallBoard(properties.catalogId), boards.unregisterBoard(properties.root).
+A download is inert and untrusted; registering asks the user "Trust this board?" in dialogs[0], and only the user answers it.`;
 
 function projectPermissionLines(permissions: NonNullable<IBoardInfoProperties["permissions"]>): string[] {
     return boardPermissionLines(BoardGrant.from(permissions)).flatMap(({ text, detail, fullAccess }) =>
@@ -119,9 +85,9 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "BoardInfoEditor",
-            summary: "Model-backed Board Info catalog, install, properties, and version facade.",
+            summary: "Board Info: catalog boards to install, or an installed board's properties and versions.",
             members: BOARD_INFO_MEMBERS,
-            identitySummaries: { id: "The concrete editor id: board-info.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: board-info.", name: "Editor display name." },
             identityIndex: 0,
             help: BOARD_INFO_HELP,
             elements: BOARD_INFO_ELEMENTS,
@@ -175,7 +141,7 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
                 "fileMasks", "browserUrlMasks", "contentMasks", "folderMasks", "folderEditorMasks",
                 "folderEditorPriority", "editorPriority", "editorName", "editorKind", "editorSources",
             ]),
-            ...copyDefined(projected, ["contentProviders", "capabilities", "settings", "secondaryViews", "guides"]),
+            ...copyDefined(projected, ["contentProviders", "capabilities", "linkHandlers", "settings", "secondaryViews", "guides"]),
             ...(properties.registrationIssues !== undefined
                 ? {
                     registrationIssues: properties.registrationIssues.map((issue) => ({

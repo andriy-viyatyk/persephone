@@ -21,28 +21,32 @@ interface BoardPanelOwnerState { secondaryViewDefs?: BoardPanelDeclaration[]; }
 interface RenderedPanel extends IPagePanel { model: EditorModel; panelId: string; }
 
 const PAGE_PANELS_MEMBERS: readonly IAiMember[] = [
-    { name: "items", kind: "property", summary: "Live sidebar panel records in renderer order, including bare id, label, owner identity, and expanded state." },
-    { name: "isOpen", kind: "property", summary: "Whether the page sidebar is open; read-only model state, false before the lazy sidebar model exists." },
-    { name: "width", kind: "property", writable: true, summary: "Current sidebar width; setting it resizes and persists the sidebar." },
-    { name: "expand", kind: "method", signature: "expand(panelId: string)", summary: "Expand a panel by bare id; duplicate ids resolve to the first rendered owner and composite ids are rejected.", caution: "changes the visible UI" },
-    { name: "toggleSidebar", kind: "method", signature: "toggleSidebar()", summary: "Flip the whole sidebar container open or closed; never creates an Explorer. Throws when the page has no panels, and when closing is refused because a non-Explorer panel keeps the sidebar open.", caution: "changes the visible UI" },
+    { name: "items", kind: "property", summary: "Panel records in display order: id, label, owning editor, expanded." },
+    { name: "isOpen", kind: "property", summary: "Whether the sidebar is open; false before the sidebar was first created." },
+    { name: "width", kind: "property", writable: true, summary: "Sidebar width, or null; assign a positive number to resize it and remember the width." },
+    { name: "expand", kind: "method", signature: "expand(panelId)", summary: "Expand a panel by bare id; a duplicated id picks the first owner, a composite id is rejected." },
+    {
+        name: "toggleSidebar", kind: "method", signature: "toggleSidebar()",
+        summary: "Open or close the whole sidebar; never creates an Explorer.",
+        help: "Throws when the page has no panels, and when closing is refused because a panel other than the Explorer keeps the sidebar open.",
+    },
 ];
 
 const PANEL_NODE_MEMBERS: readonly IAiMember[] = [
-    { name: "explorer", kind: "property", node: true, summary: "The live Explorer panel node, when present on this page." },
-    { name: "search", kind: "property", node: true, summary: "The live Search panel node, when present on this page." },
-    { name: "boards", kind: "property", node: true, summary: "The live Boards panel node, when present on this page." },
-    { name: "git", kind: "property", node: true, summary: "The live merged Git panel node, when present on this page." },
-    { name: "rest", kind: "property", node: true, summary: "The live REST panel node, when present on this page." },
-    { name: "archive", kind: "property", node: true, summary: "The live Archive panel node, when present on this page." },
-    { name: "fileHistory", kind: "property", node: true, summary: "The live File History panel node, when present on this page." },
+    { name: "explorer", kind: "property", node: true, summary: "The Explorer panel, when present." },
+    { name: "search", kind: "property", node: true, summary: "The Search panel, when present." },
+    { name: "boards", kind: "property", node: true, summary: "The Boards panel, when present." },
+    { name: "git", kind: "property", node: true, summary: "The Git panel, when present." },
+    { name: "rest", kind: "property", node: true, summary: "The REST panel, when present." },
+    { name: "archive", kind: "property", node: true, summary: "The Archive panel, when present." },
+    { name: "fileHistory", kind: "property", node: true, summary: "The File History panel, when present." },
 ];
 
 const SIDEBAR_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "page-nav-panel", purpose: "The page toolbar control that opens the file Explorer sidebar.", where: "far left of the page toolbar" },
-    { name: "secondary-views-container", purpose: "The page's sidebar panel container; present while the sidebar is open.", where: "left side of the page area, when the sidebar is open" },
-    { name: "secondary-views-stack", purpose: "The collapsible stack of the page's sidebar panels.", where: "inside the sidebar, below the panel headers" },
-    { name: "secondary-views-splitter", purpose: "Resizes the page's sidebar.", where: "right edge of the sidebar" },
+    { name: "page-nav-panel", purpose: "Toolbar button that opens the Explorer sidebar.", where: "far left of the page toolbar" },
+    { name: "secondary-views-container", purpose: "The sidebar, while open.", where: "left side of the page area" },
+    { name: "secondary-views-stack", purpose: "The stack of collapsible panels.", where: "inside the sidebar" },
+    { name: "secondary-views-splitter", purpose: "Resizes the sidebar.", where: "right edge of the sidebar" },
 ];
 
 const ALIAS_TO_PANEL_ID: Readonly<Record<string, string>> = {
@@ -160,29 +164,29 @@ function panelKind(record: RenderedPanel): "explorer" | "search" | "boards" | "g
 
 function panelElements(kind: ReturnType<typeof panelKind>): readonly IAiElementDeclaration[] {
     const explorer: readonly (readonly [string, string, string?, string?])[] = [
-        ["explorer-secondary-view", "The Explorer panel body.", undefined, "Explorer sidebar panel body"], ["explorer-header-actions", "The Explorer header action group.", undefined, "right side of the Explorer panel header"],
-        ["explorer-up", "Navigate the Explorer root upward.", undefined, "Explorer panel header actions, first"], ["explorer-search", "Open Search for the Explorer root.", undefined, "Explorer panel header actions, after Up"],
-        ["explorer-boards", "Open Boards for the Explorer root.", undefined, "Explorer panel header actions, after Search"], ["explorer-collapse-all", "Locate the view-owned collapse-all control; no facade action is attached.", undefined, "Explorer panel header actions, after Boards"],
-        ["explorer-close", "Close the Explorer sidebar.", undefined, "right edge of the Explorer panel header"], ["explorer-open-board", "Open a visible board manifest; this selector may repeat.", undefined, "on each matching board row in the Explorer body"],
-        ["explorer-open-toolset", "Open a visible toolset; this selector may repeat.", undefined, "on each matching toolset row in the Explorer body"], ["explorer-open-git", "Open a visible Git Tree entry; this selector may repeat.", undefined, "on each matching Git entry in the Explorer body"],
-        ["explorer-open-mneme", "Open a visible Mneme root; this selector may repeat.", undefined, "on each matching Mneme entry in the Explorer body"],
+        ["explorer-secondary-view", "The Explorer panel body.", undefined, "Explorer panel body"], ["explorer-header-actions", "The Explorer header actions.", undefined, "right side of the Explorer header"],
+        ["explorer-up", "Move the root up.", undefined, "Explorer header actions, first"], ["explorer-search", "Open Search for the root.", undefined, "Explorer header actions, after Up"],
+        ["explorer-boards", "Open Boards for the root.", undefined, "Explorer header actions, after Search"], ["explorer-collapse-all", "Collapse all (location only).", undefined, "Explorer header actions, after Boards"],
+        ["explorer-close", "Close the Explorer sidebar.", undefined, "right edge of the Explorer header"], ["explorer-open-board", "Open a board; one per board row.", undefined, "on board rows in the Explorer body"],
+        ["explorer-open-toolset", "Open a toolset; one per toolset row.", undefined, "on toolset rows in the Explorer body"], ["explorer-open-git", "Open a Git Tree entry; one per Git row.", undefined, "on Git rows in the Explorer body"],
+        ["explorer-open-mneme", "Open a Mneme root; one per Mneme row.", undefined, "on Mneme rows in the Explorer body"],
     ] as const;
-    const search: readonly (readonly [string, string, string?, string?])[] = [["search-secondary-view", "The Search panel body.", undefined, "Search sidebar panel body"], ["search-secondary-close", "Close Search.", undefined, "right edge of the Search panel header"]];
+    const search: readonly (readonly [string, string, string?, string?])[] = [["search-secondary-view", "The Search panel body.", undefined, "Search panel body"], ["search-secondary-close", "Close Search.", undefined, "right edge of the Search header"]];
     const boards: readonly (readonly [string, string, string?, string?])[] = [
-        ["boards-empty", "The Boards empty state.", undefined, "Boards panel body, when no boards are available"], ["boards-empty-actions", "The Boards empty-state action group.", undefined, "Boards empty state, below its message"],
-        ["boards-create-empty", "Locate empty-state board creation; no facade creation action is attached.", undefined, "Boards empty state, first action"], ["boards-create-demo-empty", "Locate empty-state Demo board creation; no facade creation action is attached.", undefined, "Boards empty state, after Create board"],
-        ["boards-secondary-view", "The Boards panel body.", undefined, "Boards sidebar panel body"], ["boards-tools-switch-bar", "The Boards/Tools switch bar.", undefined, "top of the Boards panel body"], ["boards-close", "Close Boards.", undefined, "right edge of the Boards panel header"],
-        ["boards-tools-switch", "Switch the model-owned Boards/Tools display.", undefined, "top of the Boards panel body, before its list"], ["boards-create", "Locate board creation; no facade creation action is attached.", undefined, "top of the Boards list, beside the Boards/Tools switch"],
-        ["explorer-boards", "The data-driven Boards tree; inspect copied board state instead.", undefined, "Boards panel body, on the repeated board list"], ["explorer-tools", "The data-driven Tools tree; inspect copied toolset state instead.", undefined, "Tools panel body, on the repeated toolset list"],
+        ["boards-empty", "The Boards empty state.", undefined, "Boards panel body, when there are no boards"], ["boards-empty-actions", "The empty-state actions.", undefined, "below the empty-state message"],
+        ["boards-create-empty", "Create board, empty state (location only).", undefined, "empty state, first action"], ["boards-create-demo-empty", "Create Demo board, empty state (location only).", undefined, "empty state, after Create board"],
+        ["boards-secondary-view", "The Boards panel body.", undefined, "Boards panel body"], ["boards-tools-switch-bar", "The Boards/Tools switch bar.", undefined, "top of the Boards panel body"], ["boards-close", "Close Boards.", undefined, "right edge of the Boards header"],
+        ["boards-tools-switch", "Switch Boards/Tools.", undefined, "top of the Boards panel body"], ["boards-create", "Create board (location only).", undefined, "beside the Boards/Tools switch"],
+        ["explorer-boards", "The board list; read the boards member for data.", undefined, "Boards panel body"], ["explorer-tools", "The toolset list; read the tools member for data.", undefined, "Tools panel body"],
     ] as const;
     const git: readonly (readonly [string, string, string?, string?])[] = [
-        ["git-panel", "The merged Git panel body.", undefined, "Git sidebar panel body"], ["git-panel-toolbar", "The Git panel toolbar host.", undefined, "top of the Git panel body"], ["git-panel-tabs", "Switch Git Changes/Branches/Tags.", undefined, "left side of the Git panel toolbar"],
-        ["git-branches-sort-alpha", "Switch Git ref ordering.", undefined, "right side of the Git panel toolbar, on Branches or Tags"], ["git-panel-header-actions", "The Git panel header action host.", undefined, "right side of the Git panel header"], ["git-panel-refresh", "Refresh Git model projections.", undefined, "Git panel header actions, first"],
-        ["git-panel-close", "Close the Git panel/editor through its model lifecycle.", undefined, "far-right of the Git panel header actions"], ["git-panel-repo-name", "The Git repository label.", undefined, "Git panel header, beside the Git title"], ["git-changes", "The Changes view root.", undefined, "Git Changes body"],
-        ["git-changes-unstaged", "The unstaged changes list.", undefined, "Git Changes body, unstaged list"], ["git-changes-staged", "The staged changes list.", undefined, "Git Changes body, staged list"], ["git-changes-toolbar", "The Changes toolbar.", undefined, "top of the Git Changes body"],
-        ["git-changes-file", "A repeated changed-file control; it does not identify a path or row.", '[data-name="git-changes-unstaged"], [data-name="git-changes-staged"]', "on each repeated changed-file row"], ["git-commit", "Locate Commit; no facade commit action is attached.", undefined, "Git Changes toolbar, commit action area"],
-        ["git-stage", "Locate Stage; no facade stage action is attached.", undefined, "on each unstaged changed-file row"], ["git-unstage", "Locate Unstage; no facade unstage action is attached.", undefined, "on each staged changed-file row"], ["git-changes-splitter", "The Changes panel splitter.", undefined, "between the Git changes lists"],
-        ["git-branches-tree", "The data-driven branch tree.", undefined, "Git Branches body"], ["git-tags-tree", "The data-driven tag tree.", undefined, "Git Tags body"],
+        ["git-panel", "The Git panel body.", undefined, "Git panel body"], ["git-panel-toolbar", "The Git panel toolbar.", undefined, "top of the Git panel body"], ["git-panel-tabs", "Changes/Branches/Tags tabs.", undefined, "left side of the Git toolbar"],
+        ["git-branches-sort-alpha", "Ref ordering switch.", undefined, "right side of the Git toolbar, on Branches or Tags"], ["git-panel-header-actions", "The Git header actions.", undefined, "right side of the Git header"], ["git-panel-refresh", "Refresh.", undefined, "Git header actions, first"],
+        ["git-panel-close", "Close the Git panel.", undefined, "far right of the Git header actions"], ["git-panel-repo-name", "The repository name.", undefined, "Git header, beside the title"], ["git-changes", "The Changes view.", undefined, "Git Changes body"],
+        ["git-changes-unstaged", "The unstaged changes list.", undefined, "Git Changes body"], ["git-changes-staged", "The staged changes list.", undefined, "Git Changes body"], ["git-changes-toolbar", "The Changes toolbar.", undefined, "top of the Git Changes body"],
+        ["git-changes-file", "A changed-file row; one per file.", '[data-name="git-changes-unstaged"], [data-name="git-changes-staged"]', "on each changed-file row"], ["git-commit", "Commit (location only).", undefined, "Git Changes toolbar"],
+        ["git-stage", "Stage (location only).", undefined, "on each unstaged file row"], ["git-unstage", "Unstage (location only).", undefined, "on each staged file row"], ["git-changes-splitter", "Splitter between the change lists.", undefined, "between the Git change lists"],
+        ["git-branches-tree", "The branch tree.", undefined, "Git Branches body"], ["git-tags-tree", "The tag tree.", undefined, "Git Tags body"],
     ] as const;
     const source: readonly (readonly [string, string, string?, string?])[] = kind === "explorer" ? explorer : kind === "search" ? search : kind === "boards" ? boards : kind === "git" ? git : [];
     return source.map(([name, purpose, selector, where]) => ({ name, purpose, ...(selector ? { selector } : {}), ...(where ? { where } : {}) }));
@@ -190,45 +194,44 @@ function panelElements(kind: ReturnType<typeof panelKind>): readonly IAiElementD
 
 function panelSpecificMembers(kind: ReturnType<typeof panelKind>): readonly IAiMember[] {
     if (kind === "explorer") return [
-        { name: "rootPath", kind: "property", summary: "The Explorer root, or undefined without a provider." }, { name: "selectedHref", kind: "property", summary: "The selected Explorer href, or undefined without a selection." },
-        { name: "providerType", kind: "property", summary: "The Explorer provider type, or undefined without a provider." }, { name: "items", kind: "property", summary: "A promise of copied root items; [] is a real empty directory." },
-        { name: "itemCount", kind: "property", summary: "A promise of the copied root item count." }, { name: "listItems", kind: "method", signature: "listItems()", summary: "List copied Explorer items." },
-        { name: "openItem", kind: "method", signature: "openItem(item)", summary: "Open an Explorer item through the model path.", caution: "navigates the current page" }, { name: "revealItem", kind: "method", signature: "revealItem(href)", summary: "Reveal an Explorer item when its mounted panel is active." },
-        { name: "expand", kind: "method", signature: "expand(path: string)", summary: "Expand a folder by path, loading ancestors as needed." },
-        { name: "collapse", kind: "method", signature: "collapse(path: string)", summary: "Collapse a folder by path." },
-        { name: "navigateUp", kind: "method", signature: "navigateUp()", summary: "Navigate the Explorer root upward." }, { name: "openSearch", kind: "method", signature: "openSearch(folder?)", summary: "Open Search for the Explorer root." },
-        { name: "openBoards", kind: "method", signature: "openBoards()", summary: "Open Boards for the Explorer root." },
+        { name: "rootPath", kind: "property", summary: "The tree provider's root (the workspace folder, not necessarily the shown folder), or undefined." }, { name: "selectedHref", kind: "property", summary: "The selected href, or undefined." },
+        { name: "providerType", kind: "property", summary: "The tree provider type, or undefined." }, { name: "items", kind: "property", summary: "Promise of copied root items; [] is a real empty folder." },
+        { name: "itemCount", kind: "property", summary: "Promise of the root item count." }, { name: "listItems", kind: "method", signature: "listItems()", summary: "List copied root items." },
+        { name: "openItem", kind: "method", signature: "openItem(item)", summary: "Open an item, navigating this page." }, { name: "revealItem", kind: "method", signature: "revealItem(href)", summary: "Reveal a loaded href while the panel is active; non-local trees reject unknown hrefs." },
+        { name: "expand", kind: "method", signature: "expand(path)", summary: "Expand a path; local trees load its ancestors, other trees need it loaded." },
+        { name: "collapse", kind: "method", signature: "collapse(path)", summary: "Collapse a path." },
+        { name: "navigateUp", kind: "method", signature: "navigateUp()", summary: "Move the root up one folder." }, { name: "openSearch", kind: "method", signature: "openSearch(folder?)", summary: "Open Search; local-file trees only." },
+        { name: "openBoards", kind: "method", signature: "openBoards()", summary: "Open the Boards panel for this root." },
         { name: "close", kind: "method", signature: "close()", summary: "Close the Explorer sidebar." },
     ];
     if (kind === "search") return [
-        { name: "query", kind: "property", summary: "The current search query." }, { name: "includePattern", kind: "property", summary: "The current include pattern." }, { name: "excludePattern", kind: "property", summary: "The current exclude pattern." },
-        { name: "searchFolder", kind: "property", summary: "The current search folder." }, { name: "results", kind: "property", summary: "Copied search result rows, or undefined before Search state exists." },
-        { name: "totalMatches", kind: "property", summary: "The total search match count." }, { name: "totalFiles", kind: "property", summary: "The total search file count." },
-        { name: "openSearchResult", kind: "method", signature: "openSearchResult(path, lineNumber?)", summary: "Open a search result through the model path.", caution: "navigates the current page" }, { name: "close", kind: "method", signature: "close()", summary: "Close Search." },
+        { name: "query", kind: "property", summary: "Search query." }, { name: "includePattern", kind: "property", summary: "Include pattern." }, { name: "excludePattern", kind: "property", summary: "Exclude pattern." },
+        { name: "searchFolder", kind: "property", summary: "Search folder." }, { name: "results", kind: "property", summary: "Copied result rows (first 200), or undefined before a search." },
+        { name: "totalMatches", kind: "property", summary: "Total matches." }, { name: "totalFiles", kind: "property", summary: "Total files with matches." },
+        { name: "openSearchResult", kind: "method", signature: "openSearchResult(path, lineNumber?)", summary: "Open a result, navigating this page." }, { name: "close", kind: "method", signature: "close()", summary: "Close Search." },
     ];
     if (kind === "boards") return [
-        { name: "rootPath", kind: "property", summary: "The Boards root, or undefined without a usable Explorer root." }, { name: "tab", kind: "property", summary: "The model-owned Boards/Tools tab." },
-        { name: "boards", kind: "property", summary: "Copied board roots under the Explorer root." }, { name: "tools", kind: "property", summary: "Copied registered toolset roots under the Explorer root." },
-        { name: "boardCount", kind: "property", summary: "The board count." }, { name: "toolsetCount", kind: "property", summary: "The toolset count." },
-        { name: "setTab", kind: "method", signature: "setTab(tab)", summary: "Switch the model-owned Boards/Tools tab." }, { name: "openBoard", kind: "method", signature: "openBoard(root)", summary: "Open a board through the model path.", caution: "navigates the current page" },
-        { name: "openToolset", kind: "method", signature: "openToolset(root)", summary: "Open a toolset through the model path.", caution: "navigates the current page" }, { name: "close", kind: "method", signature: "close()", summary: "Close Boards." },
+        { name: "rootPath", kind: "property", summary: "The Boards root, or undefined without a usable Explorer root." }, { name: "tab", kind: "property", summary: "\"boards\" or \"tools\"." },
+        { name: "boards", kind: "property", summary: "Board roots under the Explorer root." }, { name: "tools", kind: "property", summary: "Registered toolsets under it, as { root, name }." },
+        { name: "boardCount", kind: "property", summary: "Board count." }, { name: "toolsetCount", kind: "property", summary: "Toolset count." },
+        { name: "setTab", kind: "method", signature: 'setTab(tab: "boards" | "tools")', summary: "Switch the Boards/Tools tab." }, { name: "openBoard", kind: "method", signature: "openBoard(root)", summary: "Open a board, navigating this page." },
+        { name: "openToolset", kind: "method", signature: "openToolset(root)", summary: "Open a toolset, navigating this page." }, { name: "close", kind: "method", signature: "close()", summary: "Close Boards." },
     ];
     if (kind === "git") return [
-        { name: "activeTab", kind: "property", summary: "The active Git Changes/Branches/Tags tab." }, { name: "branch", kind: "property", summary: "The current branch, or undefined for detached/no repository." },
-        { name: "staged", kind: "property", summary: "Copied staged changes, or undefined without a repository." }, { name: "unstaged", kind: "property", summary: "Copied unstaged changes, or undefined without a repository." },
-        { name: "refs", kind: "property", summary: "Copied refs, or undefined without a repository." }, { name: "aheadBehind", kind: "property", summary: "Copied ahead/behind counts." }, { name: "fileCount", kind: "property", summary: "The count of distinct changed paths." },
-        { name: "refresh", kind: "method", signature: "refresh()", summary: "Refresh Git model projections." }, { name: "selectTab", kind: "method", signature: "selectTab(tab)", summary: "Select the Git panel tab." }, { name: "setAlphabetical", kind: "method", signature: "setAlphabetical(value)", summary: "Set Git ref ordering." },
-        { name: "openChange", kind: "method", signature: "openChange(path, list?)", summary: "Open a validated change through the model path.", caution: "navigates the current page" }, { name: "revealRef", kind: "method", signature: "revealRef(name, kind)", summary: "Reveal a loaded ref in the mounted Git Tree." }, { name: "close", kind: "method", signature: "close()", summary: "Close the Git panel/editor through its model lifecycle." },
+        { name: "activeTab", kind: "property", summary: "\"changes\", \"branches\" or \"tags\"." }, { name: "branch", kind: "property", summary: "Current branch, or undefined (detached or no repository)." },
+        { name: "staged", kind: "property", summary: "Staged changes, or undefined without a repository." }, { name: "unstaged", kind: "property", summary: "Unstaged changes, or undefined without a repository." },
+        { name: "refs", kind: "property", summary: "Full ref lists (state holds a capped sample), or undefined without a repository." }, { name: "aheadBehind", kind: "property", summary: "Ahead/behind counts." }, { name: "fileCount", kind: "property", summary: "Number of distinct changed paths." },
+        { name: "refresh", kind: "method", signature: "refresh()", summary: "Reload the Git state." }, { name: "selectTab", kind: "method", signature: 'selectTab(tab: "changes" | "branches" | "tags")', summary: "Select a Git panel tab." }, { name: "setAlphabetical", kind: "method", signature: "setAlphabetical(value)", summary: "Sort refs alphabetically, or not." },
+        { name: "openChange", kind: "method", signature: 'openChange(path, list?: "unstaged" | "staged")', summary: "Open a change's diff, navigating this page." }, { name: "revealRef", kind: "method", signature: 'revealRef(name, kind: "branch" | "remote-branch" | "tag")', summary: "Reveal a loaded ref in the Git tree." }, { name: "close", kind: "method", signature: "close()", summary: "Close the Git panel." },
     ];
     return [];
 }
 
-const PANEL_HELP = `Panel nodes are live and page-scoped. Their id, label, ownerEditorId, expanded,
-state, and elements are read at call time; deferred panels expose only generic state and elements: [].
-Current-task nodes expose copied model state and model/page actions. Repeated controls use
-highlightOptions: { all: true }: count is total matching controls and highlighted is rings drawn, and
-a repeated selector does not identify a row, path, change, or ref index. Git mutation controls remain
-element-only. Reading children(), provide(), or index() never creates Explorer, a sidebar model, or a view.`;
+const PANEL_HELP = `Values are read at call time. A generic PagePanel has only id, label, ownerEditorId, expanded
+and state, and no elements. A board's board-secondary:<viewId> panel content is driven through
+pages[i].editor: switchTab("board-secondary:<viewId>"), then snapshot() and click(). A control repeated per row highlights every match (count: matches,
+highlighted: rings drawn) and does not identify a row, path, change or ref. Git stage, unstage and
+commit exist only as elements to point at.`;
 
 export class PagePanelNode implements IAiVisible {
     constructor(private readonly hostProvider: () => IPageHost | null, private readonly resolver: () => RenderedPanel | undefined) {}
@@ -299,7 +302,7 @@ export class PagePanelNode implements IAiVisible {
         const host = this.hostProvider(); const record = this.record;
         const scopeSelector = host && record ? `${pageScopeSelector(host.id)} [data-type="collapsible-panel"][data-name=${JSON.stringify(record.panelId)}]` : undefined;
         const elements = createElements(declarations, ui.highlightElement.bind(ui), { scopeSelector, beforeHighlight: host ? () => activatePageAndWaitForLayout(host.id) : undefined, highlightOptions: { all: true } });
-        return { kind: this.kind === "generic" ? "PagePanel" : `${this.kind[0].toUpperCase()}${this.kind.slice(1)}Panel`, summary: this.kind === "generic" ? "Generic deferred sidebar panel node." : `Model-backed ${this.kind} sidebar panel node.`, members: [...PANEL_COMMON_MEMBERS, ...panelSpecificMembers(this.kind), ...elements.members], elements: declarations, provide: elements.provide, help: PANEL_HELP, summarize: () => ({ kind: "PagePanel", id: this.id, label: this.label, ownerEditorId: this.ownerEditorId, expanded: this.expanded, state: this.state }) };
+        return { kind: this.kind === "generic" ? "PagePanel" : `${this.kind[0].toUpperCase()}${this.kind.slice(1)}Panel`, summary: this.kind === "generic" ? "A sidebar panel with generic state only." : `The ${this.kind} sidebar panel.`, members: [...PANEL_COMMON_MEMBERS, ...panelSpecificMembers(this.kind), ...elements.members], elements: declarations, provide: elements.provide, help: PANEL_HELP, summarize: () => ({ kind: "PagePanel", id: this.id, label: this.label, ownerEditorId: this.ownerEditorId, expanded: this.expanded, state: this.state }) };
     }
     private explorerOwner(): ExplorerEditor | undefined { const owner = this.owner; if (owner instanceof ExplorerEditor) return owner; if (owner instanceof BoardsPanelEditor || owner instanceof ClipboardPanelEditor) { const explorer = owner.page?.findExplorer!(); return explorer instanceof ExplorerEditor ? explorer : undefined; } return undefined; }
     private requireExplorer(): ExplorerEditor { const owner = this.explorerOwner(); if (!owner) throw new Error("Explorer action unavailable: panel owner is not Explorer."); return owner; }
@@ -308,9 +311,9 @@ export class PagePanelNode implements IAiVisible {
 }
 
 const PANEL_COMMON_MEMBERS: readonly IAiMember[] = [
-    { name: "id", kind: "property", summary: "The registered panel id." }, { name: "label", kind: "property", summary: "The current panel display label." },
-    { name: "ownerEditorId", kind: "property", summary: "The owning editor instance id." }, { name: "expanded", kind: "property", summary: "Whether this rendered panel is expanded." },
-    { name: "state", kind: "property", summary: "A copied panel-specific state snapshot." },
+    { name: "id", kind: "property", summary: "Panel id." }, { name: "label", kind: "property", summary: "Display label." },
+    { name: "ownerEditorId", kind: "property", summary: "Owning editor instance id." }, { name: "expanded", kind: "property", summary: "Whether it is expanded." },
+    { name: "state", kind: "property", summary: "Copied panel-specific state." },
 ];
 
 export class PagePanelsNode implements IAiVisible {
@@ -351,7 +354,7 @@ export class PagePanelsNode implements IAiVisible {
     children(): readonly IAiChild[] { const host = this.hostProvider(); if (!host) return []; const records = this.projectItems(host); const children: IAiChild[] = []; const aliases = new Set<string>(); for (const record of records) { const alias = Object.keys(ALIAS_TO_PANEL_ID).find(key => ALIAS_TO_PANEL_ID[key] === record.panelId); if (alias && !aliases.has(alias)) { aliases.add(alias); children.push({ segment: `.${alias}`, kind: `${panelKind(record)}Panel`, summary: `${record.label} panel` }); } children.push({ segment: `[${JSON.stringify(record.panelId)}]`, kind: `${panelKind(record)}Panel`, summary: `${record.label} panel owned by ${record.editorId}` }); } return children; }
     index(key: string | number): PagePanelNode | undefined { if (typeof key !== "string") return undefined; const panelId = ALIAS_TO_PANEL_ID[key] ?? key; const host = this.hostProvider(); if (!host || !this.projectItems(host).some(item => item.panelId === panelId)) return undefined; return new PagePanelNode(this.hostProvider, () => this.resolveRecord(panelId)); }
     provide(name: string): { value: unknown } | undefined { if (name === "elements" || name === "highlight") return this.sidebarElements().provide(name); const panelId = ALIAS_TO_PANEL_ID[name]; if (!panelId) return undefined; const host = this.hostProvider(); if (!host || !this.projectItems(host).some(item => item.panelId === panelId)) return undefined; return { value: new PagePanelNode(this.hostProvider, () => this.resolveRecord(panelId)) }; }
-    get aiVision(): IAiVisionDescriptor { const elements = this.sidebarElements(); return { kind: "PagePanels", summary: "The page's live sidebar panels, whole-sidebar state, and sidebar controls.", members: [...PAGE_PANELS_MEMBERS, ...PANEL_NODE_MEMBERS, ...elements.members], children: () => this.children(), index: key => this.index(key), provide: name => this.provide(name), elements: SIDEBAR_ELEMENTS, help: `items is a live renderer-order projection of registered panels. Alias children resolve only while present; exact registered ids are indexable with page.panels["id"]. Duplicate owners remain visible in items and bare alias/index access chooses the first rendered owner. isOpen and width retain their false/null lazy-model contracts. Assign a positive number to width to resize and persist the sidebar width. The Explorer panel's expand(path) and collapse(path) resolve filesystem paths, load ancestors, and update folder expansion. children(), provide(), and index() are cheap and side-effect free; they never provision Explorer or a sidebar. Use each panel's own close control/lifecycle.`, summarize: () => ({ kind: "PagePanels", items: this.items, isOpen: this.isOpen, width: this.width }) }; }
+    get aiVision(): IAiVisionDescriptor { const elements = this.sidebarElements(); return { kind: "PagePanels", summary: "The page's sidebar: its panels, open state, width and controls.", members: [...PAGE_PANELS_MEMBERS, ...PANEL_NODE_MEMBERS, ...elements.members], children: () => this.children(), index: key => this.index(key), provide: name => this.provide(name), elements: SIDEBAR_ELEMENTS, help: `Aliases (explorer, git, …) resolve only while the panel is present; any panel id in items is indexable as page.panels["<id>"]. With duplicate owners an alias or index picks the first one. Close a panel with its own close().`, summarize: () => ({ kind: "PagePanels", items: this.items, isOpen: this.isOpen, width: this.width }) }; }
     private sidebarElements() { const host = this.hostProvider(); return createElements(SIDEBAR_ELEMENTS, ui.highlightElement.bind(ui), { scopeSelector: host ? pageScopeSelector(host.id) : undefined, beforeHighlight: host ? () => activatePageAndWaitForLayout(host.id) : undefined }); }
     private resolveRecord(panelId: string): RenderedPanel | undefined { const host = this.hostProvider(); return host ? this.projectItems(host).find(item => item.panelId === panelId) : undefined; }
 }

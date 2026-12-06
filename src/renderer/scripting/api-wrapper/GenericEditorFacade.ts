@@ -1,11 +1,11 @@
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 
 const GENERIC_EDITOR_MEMBERS: readonly IAiMember[] = [
-    { name: "id", kind: "property", summary: "The concrete current editor id." },
-    { name: "name", kind: "property", summary: "The editor's registry display name." },
+    { name: "id", kind: "property", summary: "Current editor id." },
+    { name: "name", kind: "property", summary: "Editor display name." },
 ];
 
-const GENERIC_EDITOR_HELP = "The current editor exposes no scripting operations or shipped guide mapping yet. Its id and name identify the editor so a later editor facade can be selected when available.";
+const GENERIC_EDITOR_HELP = "This editor has no scripting operations; id and name identify it.";
 
 export class GenericEditorFacade implements IAiVisible {
     constructor(
@@ -16,7 +16,7 @@ export class GenericEditorFacade implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Editor",
-            summary: "Generic editor identity facade.",
+            summary: "An editor with identity only.",
             members: GENERIC_EDITOR_MEMBERS,
             help: GENERIC_EDITOR_HELP,
             summarize: () => ({ kind: "Editor", id: this.id, name: this.name }),

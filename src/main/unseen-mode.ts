@@ -45,6 +45,11 @@ export class UnseenModeService {
         return { enabled: true };
     }
 
+    /** Keeps a browser-session guest's top document "visible" while its host window is hidden. */
+    keepGuestVisible(contents: WebContents): void {
+        this.pageVisibility.pin(contents);
+    }
+
     disable(): { enabled: false } {
         this.enabledValue = false;
         this.pageVisibility.setEnabled(false);

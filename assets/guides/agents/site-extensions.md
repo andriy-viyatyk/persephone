@@ -12,6 +12,9 @@ summary: "Choose, study, scaffold, trust, reload, and verify a site extension th
 |---|---|---|
 | See a complete bounded model with explicit reads, refresh, and cleanup | [Complete generic example](./site-extensions-example.md) | `guides.agents["site-extensions-example"]` |
 
+Boards can also run a site script in a hidden or visible session window; it uses this same runtime
+and `expose()` model (see [Boards — browser sessions](./boards/browser-sessions.md)).
+
 ## When to build a site extension
 
 Start with `pages[pageId].editor.app`. If it already has the model you need, use it. For a one-off

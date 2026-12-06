@@ -1,4 +1,4 @@
-import { isSchemeRegistered, schemeOf } from "../../content/scheme-registry";
+import { isAcceptedBoardLinkHandler, isSchemeRegistered, schemeOf } from "../../content/scheme-registry";
 import { isPlausibleFilePath } from "../../content/link-utils";
 import "../../content/builtin-schemes";
 
@@ -53,8 +53,21 @@ function isValidDataUrl(value: string): boolean {
     }
 }
 
+/** A board link-handler URL: `scheme:data` or `scheme://data` with nonempty data and no whitespace. */
+function isValidLinkHandlerUrl(value: string, scheme: string): boolean {
+    if (/\s/.test(value)) return false;
+    const data = value.slice(scheme.length + 1).replace(/^\/\//, "");
+    if (data.length === 0) return false;
+    try {
+        return new URL(value).protocol === `${scheme}:`;
+    } catch {
+        return false;
+    }
+}
+
 function isValidRegisteredScheme(value: string): boolean {
     const scheme = schemeOf(value);
+    if (scheme && isAcceptedBoardLinkHandler(value)) return isValidLinkHandlerUrl(value, scheme);
     const match = /^[a-z][a-z\d+.-]*:\/\//i.exec(value);
     if (!scheme || !match || !isSchemeRegistered(scheme)) return false;
     if (/\s/.test(value) || value.slice(match[0].length).length === 0) return false;

@@ -49,13 +49,14 @@
         handledIntentIds.add(request.requestId);
         const payload = request.payload && typeof request.payload === "object"
             && !Array.isArray(request.payload) ? request.payload : {};
+        const url = typeof payload.url === "string" ? payload.url : undefined;
         const name = typeof payload.name === "string" && payload.name.trim()
             ? payload.name.trim()
             : "board friend";
         request.resolve({
-            greeting: `Hello, ${name}!`,
+            greeting: url ? `Received untrusted link text: ${url}` : `Hello, ${name}!`,
             requestId: request.requestId,
-            received: { name },
+            received: { name, url: url ?? null },
         });
     }
     P.intent.onRequest(handleGreeting);
@@ -193,6 +194,11 @@
             const reply = await P.capabilities.invoke("demo.greet", { name: "Demo board" });
             print(JSON.stringify(reply, null, 2));
             print("The reply includes the handler pageId and its structured result.");
+        },
+        async openDemoLink() {
+            header("openRawLink → demo:hello");
+            await P.openRawLink("demo:hello");
+            print("The demo.greet intent receives the URL as untrusted text.");
         },
 
         // --- navigation returns -------------------------------------------
@@ -457,6 +463,16 @@
                 `${response.status} · ${result.contentRange} · content.open()`;
             document.getElementById("stream-readout").textContent = JSON.stringify(result, null, 2);
             print(JSON.stringify(result, null, 2));
+        },
+        async openTree() {
+            header("persephone.openTree → demo/mem");
+            await P.openTree({ type: "demo/mem", config: {}, rootPath: "/", title: "Demo service tree" });
+            print("opened the demo/mem provider in Explorer");
+        },
+        async refreshTree() {
+            header("persephone.refreshTree → demo/mem");
+            const refreshed = await P.refreshTree({ type: "demo/mem", config: {}, rootPath: "/" });
+            print(`refresh attempted for ${refreshed} matching Explorer page(s)`);
         },
 
         // --- integration tier ----------------------------------------------

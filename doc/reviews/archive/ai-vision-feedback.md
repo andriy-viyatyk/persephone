@@ -1770,3 +1770,37 @@ entry can touch more than one theme.
 - **What the agent expected:** A mounted agent guide for Agent Chat, as other published boards have.
 - **What actually happened:** Agent Chat had none; its README and CLAUDE.md were the only description of the `editor.app` model.
 - **How it was resolved:** US-2133 added `guides/index.md` and `guides/agent.md` with one example result per model method.
+
+### 2026-12-06 · EPIC-224 / US-2286 · Claude Haiku, Codex Luna (comprehension bank and gate)
+- **Area:** call path (shared member group title)
+- **What the agent expected:** Members listed under the heading `automation (shared; …):` to sit on a sub-node, so it sent `pages[i].editor.automation.snapshot` and `window.screen.automation.snapshot`.
+- **What actually happened:** Six after-run sessions built paths through the label; one answer (Luna F7) was wrong. The heading is printed at member indentation, so an identifier-like title reads as a member.
+- **How it was resolved:** Reworded once: the title now reads `Shared automation methods, called on this node itself (e.g. <this path>.snapshot()); …`. None of the 28 reruns sent an `automation` segment.
+- **Suggested improvement:** A group title must not look like an identifier. Standard rule in `doc/standards/ai-vision-descriptors.md`.
+
+### 2026-12-06 · EPIC-224 / US-2286 · Claude Haiku, Codex Luna (comprehension bank and gate)
+- **Area:** $help (facts deleted by the trim)
+- **What the agent expected:** These facts, which the trim had removed or moved behind `<member>.$help`: `menus[0].click(idOrLabel)` matching and `close()` (Menus body); the language for `addEditorPage("grid-json", …)`; the `push([{ type: "output.markdown", … }])` shape in the server instructions; "reusing the active browser page" for `openUrlInBrowserTab`.
+- **What actually happened:** Extra calls, or a wrong score, on F6, E7, E2 and gate G.8.
+- **How it was resolved:** Reworded once: a short Menus body, the grid-json/json example in the `addEditorPage` summary, the push example in the instructions, and "reusing the active browser page as a new tab". E2, E7 and G.8 are fixed. F6 scores better than baseline; its extra calls pay for a fallback (`window.screen`) that the baseline never gave.
+
+### 2026-12-06 · EPIC-224 / US-2286 · Claude Haiku (comprehension bank A6)
+- **Area:** $help (board secondary views)
+- **What the agent expected:** That the secondary view's tab id is the `id` from `secondaryViews` (`"nav"`), or that a generic PagePanel (no elements) could not be driven at all.
+- **What actually happened:** Round 1 scored W, P, P. The text said "board-secondary:<viewId> frames" but did not say that this string is the tab id.
+- **How it was resolved:** Second reword: `tabs`, `switchTab` and the BoardEditor body give the id `"board-secondary:<viewId>"`, and the PagePanel help points at `pages[i].editor`. Round 2 scored C 3/3. It still makes 5–8 calls, all on whether a collapsed panel must be expanded first.
+- **Suggested improvement:** Say in BoardEditor whether a secondary frame can be driven while its panel is collapsed.
+
+### 2026-12-06 · EPIC-224 / US-2286 · Codex Luna (comprehension bank A4, N1)
+- **Area:** $help / value size
+- **What the agent expected:** A4: that the BrowserEditor body says `window.screen` cannot see web content (the fact lived only in WindowScreen). N1: one read of `boards` to give every root (the baseline printed all 76 boards with roots on every read).
+- **What actually happened:** A4 scored P in one run of three. N1: the capped children carried no roots, and one run read `boards[0..75]` one by one (80 calls). Later runs called `boards.list()`, which is cut at the default `maxLength` (about 26,000 chars for 76 boards) and needs a second read.
+- **How it was resolved:** A4: one clause in the BrowserEditor body, C 3/3. N1: the `childrenMore` pointer says the entries carry no roots, and `list()` says it is one read-only call that needs a higher `maxLength` for many boards. Now C 3/3 at 6 calls against a baseline of P at 3. The uncapped children were not restored: they cost 9,600 chars on every `boards` read.
+- **Suggested improvement:** Give `list()` a compact shape, or give a concrete `maxLength` figure.
+
+### 2026-12-06 · user report · AiVision Explorer board (persephone.call)
+- **Area:** board `persephone.call()` / root members
+- **What the agent expected:** That every root member the overview lists can be read from a board, as it can from the MCP `call` tool.
+- **What actually happened:** Expanding `guides` failed with "has no AiVision descriptor". The MCP tool answers `guides`, `main` and `windows` in the main process; a board call goes straight to the hosting window, which lists those names but holds no value for them.
+- **How it was resolved:** The board RPC (`src/main/board-host/rpc/main-owned-call.ts`) answers `guides` from the main process under the same `appScripting` grant, and rejects `main` and `windows` with a clear MCP-only error. The root summaries of `windows` and `main` say "(MCP only)". The VS Code extension already serves its own `guides` to boards.
+- **Suggested improvement:** Script `app.call()` in the renderer has the same gap for `guides`.

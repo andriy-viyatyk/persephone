@@ -1,8 +1,7 @@
 import { globalMuteService } from "./global-mute-service";
-import { applicationProfileName } from "./application-profile";
 import { browserGuests, reapplyBrowserGuestZoom } from "./browser/BrowserGuestRegistry";
 import { HostFullscreenController } from "./host-fullscreen-controller";
-import { app, BrowserWindow, nativeImage, screen, type WebContents } from "electron";
+import { BrowserWindow, nativeImage, screen, type WebContents } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,15 +10,14 @@ import type { EventPayload } from "../ipc/event-types";
 import { sendRendererEvent } from "../ipc/main/renderer-event-sender";
 import { debounce } from "../shared/utils";
 import { electronStore } from "./e-store";
-import { getAssetPath, getDataFolder } from "./utils";
-import { STARTUP_DATA_DIR_ARG } from "../shared/application-profile";
-import { appPartition } from "./constants";
+import { getAssetPath } from "./utils";
 import { boardAppId, boardProfileArgument, boardRootForLaunchArgs, boardWindowIconPath, getBoardLauncherPath, writeBoardWindowIcon } from "./board-window-identity";
 import { BoardRoot } from "../shared/board/board-root";
 import { boardWindowStateKey } from "./board-root-hashes";
 import { VoiceTypingController, type VoiceTypingState } from "./voice-typing-controller";
 import { isWindows } from "../shared/platform";
 import { windowPlatformPolicy } from "./window-platform-policy";
+import { appRendererWebPreferences, loadRendererDocument } from "./renderer-window";
 
 interface WindowState {
     width: number;
@@ -98,29 +96,7 @@ export class OpenWindow {
             ...(windowPlatformPolicy.useWindowPosition ? { x: windowState.x, y: windowState.y } : {}),
             icon: getAssetPath("icon.png"),
             frame: false,
-            webPreferences: {
-                preload: path.join(__dirname, "preload.js"),
-                partition: appPartition,
-                nodeIntegration: true,
-                contextIsolation: false,
-                additionalArguments: [
-                    `${STARTUP_DATA_DIR_ARG}${getDataFolder()}`,
-                    `--persephone-preferred-languages=${JSON.stringify(app.getPreferredSystemLanguages())}`,
-                    `--persephone-languages-dir=${getAssetPath("languages")}`,
-                    ...(applicationProfileName() ? [`--persephone-application-profile=${applicationProfileName()}`] : []),
-                    ...(boardRoot ? [`--persephone-board-root=${encodeURIComponent(boardRoot)}`] : []),
-                ],
-                // webSecurity stays off because the renderer reads cross-origin responses with
-                // Chromium fetch — favicon cache, Image editor, the in-app MCP client (which must send no Origin:
-                // the MCP servers refuse browser requests, and user scripts' global fetch — and the dev
-                // origin (http://localhost) loads file:// media. It grants nothing an attacker in this window lacks:
-                // nodeIntegration already bypasses SOP. Guest content stays isolated (sandboxed preview, board://).
-                webSecurity: false,
-                webviewTag: true,
-                plugins: true,
-                nodeIntegrationInSubFrames: false,
-                spellcheck: false,
-            },
+            webPreferences: appRendererWebPreferences(boardRoot ? [`--persephone-board-root=${encodeURIComponent(boardRoot)}`] : []),
         });
 
         this.hostFullscreen = new HostFullscreenController(this.window, browserGuests);
@@ -144,9 +120,10 @@ export class OpenWindow {
         }
 
         this.window.webContents.on("render-process-gone", () => this.onRendererUnavailable?.(this));
-        this.window.webContents.on("did-start-navigation", (_event, _url, _inPlace, isMainFrame) => {
-            if (isMainFrame && !_inPlace) this.onRendererUnavailable?.(this);
-        });
+        // A new document replaces the renderer only when a main-frame navigation commits.
+        // `did-start-navigation` also fires for link clicks that `will-navigate` below cancels and
+        // routes elsewhere; the renderer survives those and never sends `windowReady` again.
+        this.window.webContents.on("did-navigate", () => this.onRendererUnavailable?.(this));
 
         this.window.on("close", (event) => {
             if (!this.canQuit) {
@@ -328,16 +305,7 @@ export class OpenWindow {
             this.send("eOpenUrl", { url: details.url, ...(boardRoot ? { boardRoot } : {}) });
         });
 
-        if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-            this.window.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-        } else {
-            this.window.loadFile(
-                path.join(
-                    __dirname,
-                    `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`,
-                ),
-            );
-        }
+        loadRendererDocument(this.window);
         if (!windowPlatformPolicy.waitForReadyToShow) this.window.show();
 
         // this.window.webContents.openDevTools();

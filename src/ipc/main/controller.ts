@@ -4,6 +4,7 @@ import { initBoardHandlers } from "./board-handlers";
 import { initBoardPipeHandlers, initBoardPipeReplyHandler } from "./board-pipe-handlers";
 import { initBoardDialogHandlers } from "./board-dialog-handlers";
 import { initBrowserHandlers } from "./browser-handlers";
+import { initBrowserSessionHandlers } from "./browser-session-handlers";
 import { initBrowserNetworkHandlers } from "./browser-network-handlers";
 import { initCdpHandlers } from "./cdp-handlers";
 import { initCommandRunnerHandlers } from "./command-runner-handlers";
@@ -41,6 +42,7 @@ const init = (): void => {
         initAudioHandlers,
         initBoardDialogHandlers,
         initBrowserHandlers,
+        initBrowserSessionHandlers,
         initBrowserNetworkHandlers,
         initCdpHandlers,
         initCommandRunnerHandlers,

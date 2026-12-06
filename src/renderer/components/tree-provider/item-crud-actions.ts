@@ -1,9 +1,11 @@
 import type { ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
 import { ui } from "../../api/ui";
 import { errMessage } from "../../../shared/utils";
-import { pasteOsClipboardInto } from "./os-clipboard";
+import { pasteTreeClipboardInto, reportTreePasteFailure } from "./tree-paste-actions";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
+import { joinTreeChild } from "./tree-path";
+import { treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 
 export interface ItemCrudContext {
     provider: ITreeProvider;
@@ -14,14 +16,24 @@ export interface ItemCrudContext {
 
 /** Paste OS clipboard files into a directory and refresh after a successful operation. */
 export async function pasteIntoDir(context: ItemCrudContext, directory: string): Promise<void> {
-    if (await pasteOsClipboardInto(context.provider, directory)) {
-        await context.refresh();
+    try {
+        if (await pasteTreeClipboardInto(context.provider, directory)) await context.refresh();
+    } catch (error: unknown) {
+        reportTreePasteFailure(error);
     }
+}
+
+/** A tree with a transfer capability addresses a not-yet-listed child by path (a board tree asks
+ *  its service for the href); others resolve it through their own link map. */
+async function newChildHref(provider: ITreeProvider, directory: string, name: string): Promise<string> {
+    const transfer = treeTransferCapability(provider);
+    if (!transfer) return provider.resolveLink(joinTreeChild(directory, name));
+    return transfer.resolveContentHref(transfer.joinChild(directory, name));
 }
 
 export async function createNewFile(context: ItemCrudContext, directory: string): Promise<void> {
     const { provider } = context;
-    if (!provider.addItem) return;
+    if (!provider.writable || !provider.addItem) return;
 
     const inputResult = await ui.input(t("menus.enterFileName"), {
         title: t("menus.newFile"),
@@ -30,8 +42,8 @@ export async function createNewFile(context: ItemCrudContext, directory: string)
     if (inputResult?.button !== DialogButton.create || !inputResult.value.trim()) return;
 
     const name = inputResult.value.trim();
-    const href = provider.resolveLink(directory ? directory + "/" + name : name);
     try {
+        const href = await newChildHref(provider, directory, name);
         await provider.addItem({
             href,
             title: name,
@@ -48,7 +60,7 @@ export async function createNewFile(context: ItemCrudContext, directory: string)
 
 export async function createNewFolder(context: ItemCrudContext, directory: string): Promise<void> {
     const { provider } = context;
-    if (!provider.mkdir) return;
+    if (!provider.writable || !provider.mkdir) return;
 
     const inputResult = await ui.input(t("menus.enterFolderName"), {
         title: t("menus.newFolder"),
@@ -57,7 +69,7 @@ export async function createNewFolder(context: ItemCrudContext, directory: strin
     if (inputResult?.button !== DialogButton.create || !inputResult.value.trim()) return;
 
     const name = inputResult.value.trim();
-    const folderPath = directory ? directory + "/" + name : name;
+    const folderPath = joinTreeChild(directory, name);
     try {
         await provider.mkdir(folderPath);
     } catch (error) {
@@ -69,7 +81,7 @@ export async function createNewFolder(context: ItemCrudContext, directory: strin
 
 export async function renameItem(context: ItemCrudContext, item: ITreeProviderItem): Promise<void> {
     const { provider } = context;
-    if (!provider.rename) return;
+    if (!provider.writable || !provider.rename) return;
 
     const inputResult = await ui.input(t("menus.enterNewName"), {
         title: item.isDirectory ? t("menus.renameFolder") : t("menus.renameFile"),
@@ -81,7 +93,7 @@ export async function renameItem(context: ItemCrudContext, item: ITreeProviderIt
 
     const name = inputResult.value.trim();
     const category = item.category;
-    const newPath = category ? category + "/" + name : name;
+    const newPath = joinTreeChild(category, name);
     try {
         await provider.rename(context.getItemPath(item), newPath);
     } catch (error) {
@@ -96,7 +108,7 @@ export async function deleteItemAction(
     item: ITreeProviderItem,
 ): Promise<void> {
     const { provider } = context;
-    if (!provider.deleteItem) return;
+    if (!provider.writable || !provider.deleteItem) return;
 
     const button = await ui.confirm(
         t("menus.deleteItemConfirmation", { title: item.title }),

@@ -6,18 +6,18 @@ import { DialogButton } from "../../../api/dialogs/dialog-buttons";
 type EditLinkDialogState = ReturnType<EditLinkDialogModel["state"]["get"]>;
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "linkTitle", kind: "property", summary: "The current link title." },
     { name: "href", kind: "property", summary: "The current link URL." },
     { name: "category", kind: "property", summary: "The current link category." },
     { name: "tags", kind: "property", summary: "The current link tags." },
     { name: "imgSrc", kind: "property", summary: "The current image URL." },
     { name: "target", kind: "property", summary: "The selected target editor." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible response button." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by exact button label." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without saving." },
 ] as const;
-const AI_VISION = descriptor("EditLinkDialog", "A link editor dialog awaiting a response.", MEMBERS);
+const AI_VISION = descriptor("EditLinkDialog", "A link edit dialog.", MEMBERS);
 
 interface EditLinkModel {
     save(): void;

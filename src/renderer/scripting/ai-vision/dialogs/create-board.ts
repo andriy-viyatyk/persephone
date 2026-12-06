@@ -8,16 +8,16 @@ const CREATE_BOARD = "Create";
 interface CreateBoardModel { submit(): Promise<void>; }
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "template", kind: "property", summary: "The board template to create." },
     { name: "folder", kind: "property", summary: "The parent folder." },
     { name: "name", kind: "property", summary: "The new board name." },
     { name: "creating", kind: "property", summary: "Whether board creation is in progress." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible response button." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by exact button label." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without creating a board." },
 ] as const;
-const AI_VISION = descriptor("CreateBoardDialog", "A board creation dialog awaiting a response.", MEMBERS);
+const AI_VISION = descriptor("CreateBoardDialog", "A new-board dialog.", MEMBERS);
 
 export class CreateBoardDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}

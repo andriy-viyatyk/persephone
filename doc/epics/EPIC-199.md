@@ -8,7 +8,7 @@
 ## Overview
 
 EPIC-187 to EPIC-198 drove the whole app through `call` and logged every place an agent got stuck, about 225 entries
-in [ai-vision-feedback.md](../reviews/ai-vision-feedback.md). Claude reviewed the log on 2026-11-18. This epic fixes
+in [ai-vision-feedback.md](../reviews/archive/ai-vision-feedback.md). Claude reviewed the log on 2026-11-18. This epic fixes
 the problems that recur and that any agent hits over MCP, not only the test suite.
 
 How the review sorted the entries:

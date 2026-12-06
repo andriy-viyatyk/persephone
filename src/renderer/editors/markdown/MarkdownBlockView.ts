@@ -16,6 +16,7 @@ import { toClipboard } from "../../api/clipboard";
 import type { MarkdownBodyQueue, MarkdownQueueRequest } from "./MarkdownBodyModel";
 import { PERSEPHONE_GUIDE_PREFIX } from "../../../shared/guides/guide-links";
 import { rehypeHeadingIds, slugifyHeading } from "./rehypeHeadingIds";
+import { rehypeDetailsBody } from "./rehypeDetailsBody";
 import { createRehypeHighlight } from "./rehypeHighlight";
 import { rehypeMarkdownOverrides } from "./rehypeMarkdownOverrides";
 import { createCodeBlockNode, createPreBlockNode } from "./CodeBlock";
@@ -358,7 +359,8 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
                 filePath: this.props.filePath,
                 wikiRoot: this.wikiRoot,
             })
-            .use(rehypeHeadingIds);
+            .use(rehypeHeadingIds)
+            .use(rehypeDetailsBody);
         if (this.props.highlightText) {
             processor.use(createRehypeHighlight(this.props.highlightText));
         }

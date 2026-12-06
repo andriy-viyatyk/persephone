@@ -185,11 +185,11 @@ export class BrowserSiteExtensionController {
 
     listTemporary(): ReturnType<TemporarySiteExtensions["list"]> { return this.temporary.list(); }
 
-    async attachTemporary(options: TemporarySiteExtensionOptions): Promise<{
+    async attachTemporary(options: TemporarySiteExtensionOptions, sourceProvider?: () => Promise<string>): Promise<{
         host: string;
         targets: { id: string; status: "injected" | "deferred" | "error"; error?: string }[];
     }> {
-        const { entry, previous } = await this.temporary.attach(options);
+        const { entry, previous } = await this.temporary.attach(options, sourceProvider);
         const targets: { id: string; status: "injected" | "deferred" | "error"; error?: string }[] = [];
         const tabs = this.model.state.get().tabs;
         const cleanupFailures = previous
@@ -521,6 +521,8 @@ export class BrowserSiteExtensionController {
                 ? fs.read(selection.extension.scriptPath).then((source) => ({ source, files: [] as TemporaryExtensionSourceFile[] }))
                 : selection.entry.source !== undefined
                     ? Promise.resolve({ source: selection.entry.source, files: [] as TemporaryExtensionSourceFile[] })
+                    : selection.entry.sourceProvider
+                        ? selection.entry.sourceProvider().then((source) => ({ source, files: [] as TemporaryExtensionSourceFile[] }))
                     : selection.entry.scriptPath === undefined
                         ? Promise.reject(new Error("Temporary extension has no scriptPath."))
                         : resolveTemporaryExtensionSources(selection.entry.scriptPath).then((resolved) => {
