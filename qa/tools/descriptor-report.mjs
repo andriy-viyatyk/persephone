@@ -59,10 +59,6 @@ function memberLine(member) {
     return `  ${name} — ${member.summary}${flags.length ? ` [${flags.join("; ")}]` : ""}`;
 }
 
-function childLine(child) {
-    return `  ${child.path} — ${child.kind}: ${child.summary}${child.restricted ? ` [restricted: ${child.restricted}]` : ""}`;
-}
-
 const outOfScope = path => /\.app(\.|\[|$)/.test(path) || /\.providers\[/.test(path);
 
 const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "descriptor-report", version: "1" } });
@@ -99,7 +95,10 @@ while (queue.length && visited < MAX_NODES) {
     if (!kinds.has(description.kind)) {
         const help = await call(path ? `${path}.$help` : "$help");
         const lines = members.map(memberLine);
-        const childLines = children.map(childLine);
+        const helpText = help.texts.filter(text => !text.startsWith("Attention:") && !text.startsWith("--- events")).join("\n");
+        // Children as an agent sees them: the block `$help` prints (capped by the host), not the
+        // complete `$describe` list.
+        const childBlock = helpText.match(/\nchildren \(live\):\n[\s\S]*$/)?.[0] ?? "";
         kinds.set(description.kind, {
             kind: description.kind,
             path,
@@ -112,9 +111,9 @@ while (queue.length && visited < MAX_NODES) {
             cautions: members.filter(member => member.caution).length,
             cautionChars: members.reduce((sum, member) => sum + (member.caution ? member.caution.length + 11 : 0), 0),
             children: children.length,
-            childChars: childLines.reduce((sum, line) => sum + line.length + 1, 0),
+            childChars: childBlock.length,
             lines,
-            helpText: help.texts.join("\n"),
+            helpText,
         });
     }
 
