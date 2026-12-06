@@ -360,6 +360,16 @@ Two other repos depend on the catalog, and both have to keep working through the
 **Order:** 1, 3 and 4 must be live before Persephone can release boards (epic 5 ships). 2 and 5 can land any time.
 Removing the ZIPs comes last, in its own Persephone release, once most users run a git-capable Persephone.
 
+**Built in [EPIC-228](../epics/EPIC-228.md)** (changes 2-5; change 1 in EPIC-226). What changed against the plan above:
+`size` is written now (Persephone's zip reader and the site ignore it) and filled in for existing entries, so the site
+can switch to it whenever the ZIPs go; the ZIP is always built from a commit, also for main-tip versions; tags are read
+from the remote, never the local clone; an older version released late adds its history line but keeps the newer
+`boards-manifest.json` entry; a pre-release gets a GitHub release but no manifest entry; the workflow also has a manual
+trigger, for tag pushes GitHub does not report (more than three tags at once, or a tag on a commit before this change).
+The site deploy needs a `SITE_DEPLOY_TOKEN` secret the user creates (steps in the epic). **For epic 5:** push the
+release commit and its tag in one `git push --atomic`, or the branch run may tag the commit first and reject
+Persephone's annotated tag; a rejected tag push whose tag already points at the same commit is a success.
+
 ## Proposed epics
 
 | # | Epic | Contents | Depends on |
@@ -369,7 +379,7 @@ Removing the ZIPs comes last, in its own Persephone release, once most users run
 | 3 | **Install, update and switch from git** ([EPIC-227](../epics/EPIC-227.md)) | Mapped-folder install; registry fields; in-place update with rollback; adopting zip installs (5a); Board Info Version, Branch and Commit lists; pinned state; permissions re-check on switch | 2 |
 | 4 | **Several catalogs** | Add, remove and order sources in Settings; Azure DevOps sign-in flow and errors; source shown in the trust dialog and Board Info; editor priority between sources; same-id rule | 2 (UI after 3) |
 | 5 | **Publish and release** | Publish flow with review and exclude list; the folder becomes a git board in place; Push and Release; rebuild-and-retry; pull requests for protected branches | 3, 6 |
-| 6 | **`persephone-boards` and the site** | Section 8: `catalog.json`; `boards-manifest.json` kept as the site summary; releases for tags Persephone pushed; workflow on tag pushes; site deploy started from the boards workflow; site reads `size` once the ZIPs go | 2 (step 1); before 5 ships (steps 3–4) |
+| 6 | **`persephone-boards` and the site** ([EPIC-228](../epics/EPIC-228.md)) | Section 8: `catalog.json`; `boards-manifest.json` kept as the site summary; releases for tags Persephone pushed; workflow on tag pushes; site deploy started from the boards workflow; site reads `size` once the ZIPs go | 2 (step 1); before 5 ships (steps 3–4) |
 
 Epic 1 is useful on its own (git features on by default) and can ship first.
 

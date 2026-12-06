@@ -1,3 +1,24 @@
+## EPIC-228 — `persephone-boards` and the site
+
+Completed 2026-12-07. The `persephone-boards` publish automation releases a board from a tag Persephone pushed: a tag
+with no GitHub release gets one on the existing tag, with the ZIP built from the tagged commit, and its manifest entry
+and history line on main. The workflow also runs on `*-v*` tag pushes and on demand, and starts the site's deploy when
+it released something (needs the user's `SITE_DEPLOY_TOKEN` secret). `boards-manifest.json` stays as the site's list
+and gains `size`. Epic 6 of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md).
+[Epic doc](EPIC-228.md).
+
+- [x] US-2298: Publish script: release tags without a GitHub release, `size` field, in the `persephone-boards` repo
+- [x] US-2299: Publish workflow: tag pushes, manual runs, site deploy; repo docs, in the `persephone-boards` repo
+- **Decisions:** one release path built from a commit (`git archive`); tags read from origin; `size` added now with a
+  backfill of the 27 entries; an older version keeps the newer entry and does not take "Latest"; pre-releases get a
+  release but no manifest entry; deploy failures never fail the publish; manifest push retries once with a rebase.
+  Epic 5 must push the release commit and tag in one `git push --atomic`.
+- **Verified** on the private test repo (branch push, tag ahead of and behind the branch, pre-release, bad tag, branch
+  and tags together, re-run, Windows local run, backfill, moved branch) and read-only on `persephone-boards` (158 tags,
+  158 releases; `--dry-run` releases nothing).
+- **Not verified:** the deploy step with a real token, the manual trigger, a push of more than three tags.
+- Done by Claude directly (no Codex; no task folders); completion skills skipped, nothing in Persephone but docs.
+
 ## EPIC-227 — Install, update and switch boards from git
 
 Completed 2026-12-07. Boards from `persephone-boards` install, update and switch with git: the board's repo folder is
