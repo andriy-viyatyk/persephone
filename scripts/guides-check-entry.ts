@@ -67,7 +67,8 @@ export async function runGuidesCheck(args: readonly string[]): Promise<void> {
             failures.push(`${key}: front matter is missing or lacks title, audience or summary`);
         }
 
-        const length = parsed.content.length;
+        // Count LF-normalized text: core.autocrlf checkouts add a "\r" per line on Windows.
+        const length = parsed.content.replace(/\r/g, "").length;
         if (length > PAGE_LIMIT && !(key in SIZE_EXEMPT)) {
             failures.push(`${key}: ${length} characters, over the ${PAGE_LIMIT} page limit (split it)`);
         }
