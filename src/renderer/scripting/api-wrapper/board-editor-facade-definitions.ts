@@ -52,9 +52,9 @@ export const BOARD_MEMBERS: readonly IAiMember[] = [
 ];
 
 export const BOARD_AUTOMATION_TAB_MEMBERS: readonly IAiMember[] = [
-    property("tabs", "Main frame plus declared board-secondary:<viewId> frames."),
+    property("tabs", "Frames: the main one plus one per secondary view, whose id is \"board-secondary:<viewId>\"."),
     property("activeTab", "Selected frame."),
-    method("switchTab", "switchTab(tabId)", "Select a frame; required before driving a secondary view."),
+    method("switchTab", "switchTab(tabId)", "Select a frame by its tabs id, e.g. \"board-secondary:nav\"; required before driving a secondary view."),
 ];
 
 export const APP_MEMBER: IAiMember = {
@@ -73,8 +73,9 @@ chrome (toolbar, trust prompt, secondary-view controls); iframe content never ap
 Coordinates (clickAt, dragTo, mouse*, wheel) are CSS pixels of the selected board frame's viewport,
 without host-window or board offsets. Automation waits up to 5 s for a loading frame.
 
-tabs are the main frame and the declared board-secondary:<viewId> frames: call switchTab(tabId) before
-driving a secondary view. Boards have no navigation, no tab add/close, no fullPage screenshot and no
+tabs are the main frame and one frame per declared secondary view, with tab id
+"board-secondary:<viewId>" (secondaryViews lists the bare viewId). To drive a secondary view, call
+switchTab("board-secondary:<viewId>"), then snapshot() and click() as for the main frame. Boards have no navigation, no tab add/close, no fullPage screenshot and no
 network history. Opening and closing the secondary panels belongs to page.panels.
 
 Trust: this facade never grants or accepts trust. Untrusted content stays restricted until the user

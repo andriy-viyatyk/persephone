@@ -64,6 +64,9 @@ start, and the root overview maps the top-level areas. No sentence appears in tw
 Members shared by several hosts (the browser page facade, the board facade and `window.screen`) are declared once, as
 a shared member group (`IAiMember.group`, ai-vision 1.6), in `src/renderer/scripting/ai-vision/browser-automation-members.ts`.
 That file also holds the one statement of the locator grammar. Each host's own text covers only its differences.
+A group title is printed where a member line would be, so it must not look like an identifier. The title
+`automation (shared; …)` was read as a path (`window.screen.automation.snapshot`). Write a sentence-like title
+that says the members are called on the node itself.
 
 ## 4. What a body holds
 
@@ -98,7 +101,9 @@ Keep the tag short: `caution: "deletes the file"`, not a sentence.
 
 A live-children list prints on every read. Summaries in it are a few words. ai-vision 1.6 caps listed children (20 by
 default, `childrenLimit` to change it) and prints a "+N more" line; give that line a pointer to the full list
-(`childrenMore`) when the node has a list method.
+(`childrenMore`) when the node has a list method. Say what the listed entries lack and that the method is one
+read-only call ("these entries carry no roots; every local board with its root in one read-only call: boards.list()").
+A bare "full list: boards.list()" led one agent to read 76 children one by one.
 
 ## 7. Size budgets
 

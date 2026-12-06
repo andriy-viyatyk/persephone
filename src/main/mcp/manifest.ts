@@ -22,7 +22,7 @@ export const SERVER_INSTRUCTIONS = [
     "Persephone is a developer notepad with tabbed pages, specialized editors, and JavaScript/TypeScript scripting. GitHub: https://github.com/andriy-viyatyk/persephone",
     "Use it to show the user rich content: code, diagrams, tables/grids, images, and web pages.",
     "Start with `call` and no path, then follow its hints and `$help`. Where to start:",
-    "- Output and questions for the user: `pages.logView.push(...)` (entry types such as `output.markdown`: see `pages.logView.$help`).",
+    "- Output and questions for the user: `pages.logView.push(...)`, e.g. path `pages.logView.push` with `args: [[{ type: \"output.markdown\", text: \"# Done\" }]]` (other entry types: `pages.logView.$help`).",
     "- `page` and `pages.activePage` stay the active work page while a right-pinned popover is open; the popover page is `pages.popoverPage`.",
     "- Browser and board pages: `pages[i].editor`; Persephone's own window: `window.screen`.",
     "- Documentation: `guides`; to show a guide to the user, open it (never copy its text into a page), see `guides.$help`. The `persephone://guides/*` resources are the same files.",

@@ -46,7 +46,7 @@ export default [
             pageId = await openInspector(ctx, SELF_ENDPOINT);
             const editor = ctx.app.pages[pageId].editor;
             const help = await editor.$help;
-            ctx.expect(help).toContain("MCP Inspector connection and panel state");
+            ctx.expect(help).toContain("connect to an MCP server");
             ctx.expect(help).toContain("availablePanels");
             ctx.expect(await editor.connectionStatus).toBe("disconnected");
             ctx.expect(await editor.serverName).toBe("");

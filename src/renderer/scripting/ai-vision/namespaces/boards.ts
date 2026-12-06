@@ -25,7 +25,7 @@ const BOARDS_MEMBERS: readonly IAiMember[] = [
     { name: "registerBoard", kind: "method", signature: "registerBoard(boardRoot)", summary: "Request trust for a board through the user's trust dialog; the only trust path.", caution: "blocks on the user; persists trust" },
     { name: "unregisterBoard", kind: "method", signature: "unregisterBoard(boardRoot)", summary: "Remove board trust and its pin.", caution: "persists trust removal" },
     { name: "renameBoard", kind: "method", signature: "renameBoard(boardRoot, newName)", summary: "Rename a board folder and carry its state over.", caution: "moves files; changes an open board's path" },
-    { name: "list", kind: "method", signature: "list()", summary: "This machine's local trusted, installed and open board roots.", help: "Bundled boards (Excalidraw, REST Client) are allowed without trust and are not listed. Absent optional fields (installed, service, deprecationNote) are omitted, not null. A deprecationNote means the board's board-manifest.json needs an object-form permissions block." },
+    { name: "list", kind: "method", signature: "list()", summary: "Every local board (trusted, installed or open) with its root, in one read-only call; many boards need a higher call maxLength.", help: "Bundled boards (Excalidraw, REST Client) are allowed without trust and are not listed. Absent optional fields (installed, service, deprecationNote) are omitted, not null. A deprecationNote means the board's board-manifest.json needs an object-form permissions block." },
     { name: "requestService", kind: "method", signature: "requestService(boardRoot, message)", summary: "Send one message to a trusted board's declared service, starting it lazily; returns its reply.", caution: "may start a process" },
     { name: "startService", kind: "method", signature: "startService(boardRoot)", summary: "Start a trusted board's declared service and reset its restart budget.", caution: "starts a process" },
     { name: "stopService", kind: "method", signature: "stopService(boardRoot)", summary: "Stop a board's declared service; list() reports service state." },
@@ -67,7 +67,8 @@ export function describeBoards(_instance: unknown): IAiVisionDescriptor {
             return undefined;
         },
         childrenLimit: 12,
-        childrenMore: "full local list with roots: boards.list()",
+        // A bare "full list: boards.list()" pointer led Luna to read boards[0..75] one by one (EPIC-224 after-run).
+        childrenMore: "these entries carry no roots; every local board with its root in one read-only call: boards.list()",
         help: "boards.list() is the local inventory; the live children are only a hint. Catalog flow: searchPublished() → downloadPublished() or installPublished(); neither grants trust. Review downloaded files, then registerBoard(root). openBoardWindow and createShortcut refuse untrusted non-bundled boards." + boardShortcutUnavailableHelp,
         summarize: () => ({ kind: "Boards", boardCount: getCurrentBoardListings().length }),
     };

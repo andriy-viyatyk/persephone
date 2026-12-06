@@ -139,19 +139,22 @@ Descriptor fields worth knowing (the full contract is in the `ai-vision` package
 | `help` | Long-form text (or a sync function returning it) for `<path>.$help`. |
 | `summarize` | Sync or async JSON-able instance summary — what a bare read of the node returns. |
 | `index` | Sync lookup behind `items[3]` / `items["id"]`; `undefined` means no such item. |
-| `children` | Optional live child listing; must be cheap and side-effect free. |
+| `children` | Optional live child listing; cheap, side-effect free; hints show 20 (`childrenLimit`). |
 | `elements` | Declarations for curated on-screen controls (below). |
 | `restricted` | Sync gate returning text; the whole subtree then stops resolving. |
 
 Member fields: `name`, `kind` (`property` | `method`), `summary`, and optionally `signature`,
-`caution`, `writable` (allows assignment), `node: true` (the value is another described node, so
-search may follow it), `indexable`.
+`help` (detail shown only by `<path>.<member>.$help`), `caution`, `writable` (allows assignment),
+`node: true` (the value is another described node, so search may follow it), `indexable`.
 
-Three rules pay off later:
+Four rules pay off later:
 
-- **Write the summaries for someone who cannot see your UI.** They are the entire interface. Say
-  what an id is, what a name must already exist, what is a filter and what is a write.
-- **Put `caution` on anything immediate and destructive.** It prints alongside the member.
+- **Write for someone who cannot see your UI, in one sentence per member.** Say what an id is,
+  what must already exist, what is a filter and what is a write. Option details, limits and
+  examples go in the member's `help`; every agent pays for each member line, few read `help`.
+- **`help` holds workflows and gotchas, not a second member list.** No source paths or history.
+- **Put `caution` only on what an agent would not guess:** deletes or overwrites, runs code, waits
+  for the user. A visible UI change is not a caution.
 - **Nest with `node: true`.** A collection node with its own `index` and item descriptor is what
   makes `items[0].title` resolve and `helpSearch` reach inside.
 

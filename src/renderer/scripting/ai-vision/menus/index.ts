@@ -33,6 +33,7 @@ const MENUS_MEMBERS: IAiVisionDescriptor["members"] = [];
 const MENUS_DESCRIPTOR: IAiVisionDescriptor = {
     kind: "Menus",
     summary: "The open application popup menu as menus[0]; UIKit dropdowns are not here — reach them through window.screen.",
+    help: "Read menus[0].items, then menus[0].click(idOrLabel): a unique exact id first, else a unique displayed or qualified (\"Parent > Child\") label; menus[0].close() dismisses the menu.",
     members: MENUS_MEMBERS,
 };
 

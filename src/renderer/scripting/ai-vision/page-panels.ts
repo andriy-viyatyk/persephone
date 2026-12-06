@@ -228,7 +228,8 @@ function panelSpecificMembers(kind: ReturnType<typeof panelKind>): readonly IAiM
 }
 
 const PANEL_HELP = `Values are read at call time. A generic PagePanel has only id, label, ownerEditorId, expanded
-and state, and no elements. A control repeated per row highlights every match (count: matches,
+and state, and no elements. A board's board-secondary:<viewId> panel content is driven through
+pages[i].editor: switchTab("board-secondary:<viewId>"), then snapshot() and click(). A control repeated per row highlights every match (count: matches,
 highlighted: rings drawn) and does not identify a row, path, change or ref. Git stage, unstage and
 commit exist only as elements to point at.`;
 

@@ -52,7 +52,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
     { name: "addEmptyPage", kind: "method", signature: "addEmptyPage()", summary: "New empty text page; returns its page summary." },
     {
         name: "addEditorPage", kind: "method", signature: "addEditorPage(editor, language, title, content?) -> page summary",
-        summary: "Create a page with an editor, e.g. grid-json for a table or mermaid-view for a diagram; content is a string.",
+        summary: "Create a page with an editor and string content, e.g. (\"grid-json\", \"json\", title, content) for a table; other editors' language and title suffix: addEditorPage.$help.",
         help: "A non-monaco editor needs its language; a structured editor may also need the title suffix its switch button depends on. The editors registry and the pages guide list editor, language and suffix.",
     },
     { name: "addDrawPage", kind: "method", signature: "addDrawPage(dataUrl, title?)", summary: "New drawing page from an image data URL." },
@@ -72,7 +72,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
     },
     {
         name: "openUrlInBrowserTab", kind: "method", signature: "openUrlInBrowserTab(url, options?: { incognito, profileName, external }) -> string | null",
-        summary: "Open a web page or search text in a browser tab; returns the page id BEFORE the document loads.",
+        summary: "Open a web page or search text in the built-in browser, reusing the active browser page as a new tab; returns the page id BEFORE the document loads.",
         help: "With a browser page active, the URL opens as a new inner tab of that page. An action taken straight away can land on the old document and still report success: first await pages[pageId].editor.waitFor({ selector }) or ({ text }) for content you expect; waitForNavigation() can return at once because the old document is already complete. Read pages[pageId].title after the wait. For a URL naming a file, use pages.openUrl.",
     },
     {

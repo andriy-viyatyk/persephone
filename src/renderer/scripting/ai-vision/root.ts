@@ -112,7 +112,7 @@ const SCRIPT_MEMBERS: readonly IAiMember[] = [
 ];
 
 const SCRIPT_HELP = `
-page is the active work page, or the page pageId names. language is "javascript" (default) or
+The code gets app, page, and io as globals; page is the active work page, or the page pageId names. language is "javascript" (default) or
 "typescript", transpiled without type checking. A completed run returns
 { text, language, isError, consoleLogs }: text is the last expression, consoleLogs the console output.
 A syntax or runtime error in the code is not a tool error: the call succeeds with isError: true, the

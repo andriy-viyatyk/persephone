@@ -9,7 +9,8 @@ export const AUTOMATION_GROUP = "automation";
  */
 export const AUTOMATION_MEMBER_GROUPS: readonly IAiMemberGroup[] = [{
     key: AUTOMATION_GROUP,
-    title: "automation (shared; locators and \"…\" options: click.$help)",
+    // Not a path segment: an identifier-like title was read as `<host>.automation.<member>` (EPIC-224 after-run).
+    title: "Shared automation methods, called on this node itself (e.g. <this path>.snapshot()); locators and \"…\" options: click.$help",
 }];
 
 /** The one statement of the common options and the locator grammar, shown by `click.$help`. */

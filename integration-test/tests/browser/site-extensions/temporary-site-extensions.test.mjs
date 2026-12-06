@@ -108,7 +108,8 @@ export default [
 
             const help = await ctx.callText(`pages[${JSON.stringify(page.id)}].editor.$help`);
             ctx.expect(help).toContain("attachTestExtension");
-            ctx.expect(help).toContain("no privileged fetch broker");
+            const memberHelp = await ctx.callText(`pages[${JSON.stringify(page.id)}].editor.attachTestExtension.$help`);
+            ctx.expect(memberHelp).toContain("no privileged fetch broker");
             await ctx.app.pages[page.id].editor.detachTestExtension(server.host);
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.testExtensions, (items) => items.length === 0)).toEqual([]);
             ctx.expect(await ctx.app.pages[page.id].editor.siteActions).toEqual([]);

@@ -137,7 +137,8 @@ const BROWSER_EDITOR_HELP = `Narrow pages[i].editor by editor.id "browser-view".
 navigation, script, route, storage and dialog members also take tabId in their last options object
 (an inner tab id or an owned pop-up id).
 
-The web page is read and driven with snapshot() and its refs, or locators (click.$help). elements and
+The web page is read and driven here, never through window.screen (it cannot see web content): with
+snapshot() and its refs, or locators (click.$help). elements and
 highlight cover only Persephone's browser chrome (address bar, toolbar, tab strip, blocked-popup bar),
 which snapshot() does not show; transient menus, drawers and the downloads popup are reached through
 the control that opens them. Coordinates (clickAt, dragTo, mouse*, wheel) are CSS pixels of the

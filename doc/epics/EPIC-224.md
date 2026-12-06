@@ -145,11 +145,11 @@ to what a member does.
 |------|-------|--------|
 | [US-2281](../tasks/US-2281-descriptor-baseline/README.md) | Descriptor writing standard, size report and baseline | Done |
 | AV-003 (ai-vision) | Member help, shared member groups and a live-children cap; release 1.6.0 | Done (1.6.0 released 2026-12-06) |
-| US-2282 | Automation hosts: one shared member group and one locator grammar for browser, board and `window.screen` | Planned |
-| US-2283 | Entry text: tool description, server instructions, root, `pages`, `page` and its sub-nodes; shared `elements` / `highlight` lines | Planned |
-| US-2284 | Root namespaces: `boards`, `tools`, `script`, `settings`, `ui`, `fs`, `window`, `events`, the rest of `namespaces/`, and the main-process nodes (`main.*`, `windows`, `guides`) | Planned |
-| US-2285 | Editor facades, dialog adapters and menus | Planned |
-| US-2286 | Final measurement and gate run; update QA files, integration tests and guides that quote descriptor text | Planned |
+| US-2282 | Automation hosts: one shared member group and one locator grammar for browser, board and `window.screen` | Implemented (unreviewed) |
+| US-2283 | Entry text: tool description, server instructions, root, `pages`, `page` and its sub-nodes; shared `elements` / `highlight` lines | Implemented (unreviewed) |
+| US-2284 | Root namespaces: `boards`, `tools`, `script`, `settings`, `ui`, `fs`, `window`, `events`, the rest of `namespaces/`, and the main-process nodes (`main.*`, `windows`, `guides`) | Implemented (unreviewed) |
+| US-2285 | Editor facades, dialog adapters and menus | Implemented (unreviewed) |
+| US-2286 | Final measurement and gate run; update QA files, integration tests and guides that quote descriptor text | Implemented (unreviewed) |
 
 Order: US-2281 → AV-003 → US-2282 → US-2283, US-2284, US-2285 (independent of each other) → US-2286.
 
@@ -210,3 +210,13 @@ Scope notes per task:
 - Reworked at the user's request: the scenarios run once before and once after all trimming, not per change; only the
   parts that got worse are reworded and rerun (decisions 10 and 13). The epic runs autonomously with Claude and Opus
   subagents; Codex is used only as the Luna test subject (decision 14).
+- US-2282..US-2286 implemented in one autonomous run (Claude and Opus subagents). Members + bodies + overview went
+  from 215,556 to 89,688 chars (−58%; goal ≤ 107,778 met) with no member removed. Missed: BrowserEditor's first hint
+  is 8,857 chars (goal 6,000), from about 55 members of its own; GuideFolder prints 25 children (4,296 chars).
+- The after-run confirmed eight regressions. Rewording fixed every score regression, in one round or two, and no text
+  was reverted. Three call-count exceptions are accepted, with reasons, in
+  [qa/runs/2026-12-06-epic-224-final.md](../../qa/runs/2026-12-06-epic-224-final.md); the cases are in the feedback log.
+- Lesson recorded in the standard: a shared group title must not look like an identifier (models built
+  `<host>.automation.<member>` paths), and a `childrenMore` pointer says what the listed entries lack.
+- Open, for the user: ai-vision 1.6.1 (shorter `elements`/`highlight` lines) is built in the ai-vision repo but not
+  committed or published. Completion skills (/review, /document, /userdoc, translations) not run.
