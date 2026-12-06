@@ -3,6 +3,7 @@ import { fs as appFs } from "../../api/fs";
 import { fpDirname } from "../../core/utils/file-path";
 import { publishedBoards } from "../../api/boards/published-boards";
 import { boardInstallRegistry } from "../../api/boards/board-install-registry";
+import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { listBoardUpdates } from "../../api/boards/board-updates";
 import { createLinkData } from "../../../shared/link-data";
 import { t } from "../../../shared/i18n/t";
@@ -108,6 +109,7 @@ export class BoardToolbarView extends VanillaView<{
         this.child(this.boardControls).mount();
         this.own(publishedBoards.subscribeCatalog(this.sync));
         this.own(boardInstallRegistry.subscribeInstalled(this.sync));
+        this.own(boardGitCatalog.subscribe(this.sync));
         void publishedBoards.load();
         void boardInstallRegistry.load();
         this.bind(this.model.state, (state) => ({

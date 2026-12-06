@@ -5,6 +5,7 @@ import { boardLifecycle } from "../../api/boards/board-lifecycle";
 import { ui } from "../../api/ui";
 import { listBoardUpdates, runBoardUpdate } from "../../api/boards/board-updates";
 import { publishedBoards } from "../../api/boards/published-boards";
+import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { settings } from "../../api/settings";
 import type { AppSettingsKey } from "../../api/settings-schema";
 import { createLinkData } from "../../../shared/link-data";
@@ -65,6 +66,7 @@ export class EditorsTreeView extends VanillaView<EditorsTreeViewProps> {
         this.tree.mount();
         this.own(boardRegistry.subscribeMembership(this.refresh));
         this.own(publishedBoards.subscribeCatalog(this.refresh));
+        this.own(boardGitCatalog.subscribe(this.refresh));
         const settingsKeys = ["browser-profiles", "editor-categories"] as const satisfies readonly AppSettingsKey[];
         for (const key of settingsKeys) this.own(settings.watch(key, this.refresh));
         this.own(boardIdentity.onChanged((event) => {

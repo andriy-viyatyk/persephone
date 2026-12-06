@@ -161,7 +161,7 @@ dev server.
 The renderer API includes `api/ui-preferences.ts`, a synchronous cache for scalar UI preferences
 owned and persisted by the main process. It is hydrated during service initialization so page
 construction never waits for a preference read. Board domain services and policy now live under
-`src/renderer/api/boards/`; `src/renderer/api/boards.ts` remains the `app.boards` facade, while
+`src/renderer/api/boards/`; `src/renderer/api/boards.ts` remains the `app.boards` facade. Git catalog operations are split among `board-git-catalog.ts` (renderer mirror), `board-git-install.ts` (install and reconcile), `board-git-adoption.ts`, `board-published-install.ts` (catalog choice), and `board-lifecycle.ts` (idle/page-release coordination). `board-install.ts` and `board-updates.ts` retain the ZIP path. `board-install-registry.ts` stores both ZIP and Git install metadata. Board Info Git state and lists live in `src/renderer/editors/board-info/BoardSourceModel.ts` and `components/BoardSourceSectionView.ts`; ZIP version/install state lives in `BoardZipVersionsModel.ts` and `BoardInfoInstallModel.ts`. The adjacent editor directory
 `src/renderer/editors/board/` contains the board editor and its native views. The shared board
 manifest schema, `BoardGrant`, and `BoardRoot` are process-neutral value objects in
 `src/shared/board/`. The `api/boards/` directory groups board-specific collaborators such as
@@ -844,6 +844,10 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── board-info/         # Board Info editor ("board-info") — install + properties over one host-capable holder
 │   │   ├── BoardInfoEditorModel.ts   # EditorModel — install/properties modes; file- or folder-keyed catalog matches; preserves folderPath through Download→Register; adopts/yields CONTENT_HOST_TRAIT without rendering
 │   │   ├── BoardInfoEditorView.ts     # Download→Register install UI + properties/versions UI (UIKit only)
+│   │   ├── BoardInfoInstallModel.ts   # ZIP install and download state owner
+│   │   ├── BoardZipVersionsModel.ts   # ZIP catalog version-history loading
+│   │   ├── BoardSourceModel.ts       # Git ref lists, checkout status, switching, pinning, and discard state
+│   │   ├── components/BoardSourceSectionView.ts # Git status and Versions/Branches/Commits lists
 │   │   ├── BoardScreenshotView.ts      # Catalog screenshot at a fixed 16:10 footprint — remote <img>, placeholder on no-URL/404; also used by the hub's Search boards tab
 │   │   ├── board-info-id.ts          # BOARD_INFO_EDITOR_ID constant (avoids an import cycle with PageToolbarView)
 │   │   ├── open-board-info.ts        # openBoardInfo(page,opts) replaces a page's editor; openBoardInfoPage(opts) opens a new page
@@ -1238,12 +1242,15 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── browser-network-service.ts # Profile/Incognito proxy state, profile-src:// policy setup, guest WebRTC policy, egress check, session-src hand-off
 ├── tor-src-protocol.ts     # tor-src:// scheme policy setup — fetches through a Tor partition session; guarded by partition shape and live-partition check
 ├── git-binary.ts           # Locate system/bundled Git and create working-copy or catalog simple-git instances
-├── board-catalog/          # Main-process on-demand Git catalog engine; source registry, partial clone, refresh and result persistence
+├── board-catalog/          # Main-process Git catalog refresh and mapped board checkout engine
 │   ├── catalog-service.ts  # Source lifecycle, refresh coalescing and last-result/release lookup
 │   ├── catalog-repository.ts # Catalog Git clone/fetch, tag listing and batched release-manifest reads
 │   ├── refresh-flow.ts     # Validate releases, select stable/prerelease versions and persist refresh state
 │   ├── source-registry.ts  # Validated catalog sources and deterministic source keys
-│   └── result-store.ts     # Per-source validated refresh.json persistence
+│   ├── result-store.ts     # Per-source validated refresh.json persistence
+│   ├── catalog-scheduler.ts # Startup and daily registered-source refresh
+│   ├── catalog-operation-queue.ts # Per-source and per-installed-root serialization
+│   └── board-checkout.ts   # Mapped-folder install, switch/rollback, status, discard, adoption and ref lists
 ├── git-service.ts          # Git access via git-binary.ts — status, stage/unstage/commit, branch/switch, fetch/push/pull, ahead-behind, log/show — main-process only
 ├── download-path-queue.ts  # One Save dialog at a time per page, bounded queue
 ├── download-service.ts     # Browser downloads stage in temp (paused at 32 MB) while an async Save As dialog is open; test instances save under test-mode/test-downloads; completed files receive Mark-of-the-Web from the final redirect URL

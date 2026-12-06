@@ -231,6 +231,7 @@ function createGit(
     const isBundled = !!root;
     const allowEnvironment: string[] = [...BASE_ALLOWED_ENV];
     if (noLazyFetch) allowEnvironment.push("GIT_NO_LAZY_FETCH");
+    allowEnvironment.push("GIT_INDEX_FILE");
     if (isBundled) allowEnvironment.push("GIT_EXEC_PATH");
     if (isBundled && isLinux) allowEnvironment.push("GIT_CONFIG_SYSTEM", "GIT_TEMPLATE_DIR", "PREFIX");
 
@@ -244,6 +245,9 @@ function createGit(
         unsafe.allowUnsafeTemplateDir = true;
     }
     if (catalog) unsafe.allowUnsafeHooksPath = true;
+    // Board checkouts pass --git-dir=<catalog.git> and --work-tree=<board root>, which simple-git refuses unless this
+    // is set. Catalog code builds both paths itself (data folder and the install registry), never from user input.
+    if (catalog) unsafe.allowUnsafeConfigPaths = true;
 
     const git = simpleGit(dir, {
         ...options,
@@ -263,6 +267,7 @@ export async function workingCopyGit(dir: string, options?: Partial<SimpleGitOpt
 
 export interface CatalogGitOptions {
     noLazyFetch?: boolean;
+    indexFile?: string;
     abort?: AbortSignal;
     input?: (args: readonly string[]) => string | Buffer | undefined;
 }
@@ -281,5 +286,6 @@ export async function catalogGit(dir: string, options: CatalogGitOptions = {}): 
     }, true, options.noLazyFetch === true);
     git.env("GIT_TERMINAL_PROMPT", "0");
     if (options.noLazyFetch) git.env("GIT_NO_LAZY_FETCH", "1");
+    if (options.indexFile) git.env("GIT_INDEX_FILE", options.indexFile);
     return git;
 }

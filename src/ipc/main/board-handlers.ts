@@ -25,6 +25,8 @@ import type { NormalizedBoardPermissions } from "../../shared/board/board-permis
 import type { BoardServiceUseDeclaration } from "../../shared/board/board-service-declarations";
 import type { BoardServiceProvider } from "../board-bridge/port-protocol";
 import { bindDomain } from "./endpoint-registry";
+import { boardCheckoutService } from "../../main/board-catalog/board-checkout";
+import { boardCatalogService } from "../../main/board-catalog/catalog-service";
 
 export function initBoardHandlers(): void {
     bindDomain<BoardsApi>({
@@ -213,5 +215,17 @@ export function initBoardHandlers(): void {
         setDisabledBundledBoards: async (_event, ids: string[]): Promise<void> => {
             await boardTrustService.setDisabledBundledBoards(ids);
         },
+        installGitBoard: async (_event, request) => boardCheckoutService.install(request),
+        switchGitBoard: async (_event, request) => boardCheckoutService.switch(request),
+        getGitBoardStatus: async (_event, request) => boardCheckoutService.status(request),
+        discardGitBoardChanges: async (_event, request) => boardCheckoutService.discard(request),
+        adoptGitBoard: async (_event, request) => boardCheckoutService.adopt(request),
+        dropGitBoardIndex: async (_event, request) => boardCheckoutService.dropIndex(request),
+        listGitBoardReleases: async (_event, sourceKey, boardId) => boardCheckoutService.listReleases(sourceKey, boardId),
+        listGitBoardCommits: async (_event, request) => boardCheckoutService.listCommits(request),
+        listGitBoardBranches: async (_event, request) => boardCheckoutService.listBranches(request),
+        getBoardCatalogLastResult: async (_event, sourceKey) => boardCatalogService.getLastResult(sourceKey),
+        refreshBoardCatalog: async (_event, sourceKey) => boardCatalogService.refresh(sourceKey),
+        listBoardCatalogSources: async () => boardCatalogService.listBoardCatalogSources(),
     });
 }

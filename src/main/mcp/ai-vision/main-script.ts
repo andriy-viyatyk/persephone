@@ -8,6 +8,7 @@ import { downloadService } from "../../download-service";
 import { openWindows } from "../../open-windows";
 import { publishedBoardsService } from "../../published-boards-service";
 import { boardCatalogService } from "../../board-catalog/catalog-service";
+import { boardCheckoutService } from "../../board-catalog/board-checkout";
 import { torService } from "../../tor-service";
 import { capabilityRouter } from "../../capability-router";
 
@@ -130,6 +131,7 @@ function createScope(consoleLogs: MainConsoleLogEntry[]): Record<string, unknown
         boardDownloadService,
         publishedBoardsService,
         boardCatalogService,
+        boardCheckoutService,
         boardProtocol,
         networkLogger,
         capabilityRouter,

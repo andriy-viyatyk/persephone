@@ -136,6 +136,16 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         },
     },
     {
+        name: "board-git-catalog",
+        skipInSessionWindow: true,
+        phase: "services",
+        background: true,
+        start: async () => {
+            const { boardGitCatalog } = await import("./boards/board-git-catalog");
+            await boardGitCatalog.load();
+        },
+    },
+    {
         name: "registered-tools",
         skipInSessionWindow: true,
         phase: "services",

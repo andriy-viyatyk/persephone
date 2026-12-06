@@ -9,6 +9,7 @@ import { boardDisplayText, onBoardDisplayTextChanged } from "./board-display-tex
 import { boardInstallRegistry } from "./board-install-registry";
 import { customEditorRegistry, type CustomEditorMatch } from "./custom-editor-registry";
 import { publishedBoards } from "./published-boards";
+import { boardGitCatalog } from "./board-git-catalog";
 import { BOARD_INFO_EDITOR_ID } from "../../editors/board-info/board-info-id";
 import type { EditorCandidate, EditorDescription, EditorResolution, EditorSource } from "../../editors/base/editor-catalog";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
@@ -113,6 +114,7 @@ export class BoardEditorSource implements EditorSource {
         subscriptions.add(customEditorRegistry.state.subscribe(listener, (state) => state.entries));
         subscriptions.add(boardInstallRegistry.subscribeInstalled(listener));
         subscriptions.add(publishedBoards.subscribeCatalog(listener));
+        subscriptions.add(boardGitCatalog.subscribe(listener));
         subscriptions.add(onBoardDisplayTextChanged(() => listener()));
         return () => subscriptions.dispose();
     }

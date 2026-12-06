@@ -11,6 +11,9 @@ import { CatalogSourceRegistry, catalogSourceRegistry, type RegisteredCatalogSou
 import { catalogResultStore } from "./result-store";
 import { catalogRepository } from "./catalog-repository";
 import { CatalogRefreshFlow } from "./refresh-flow";
+import { catalogOperationQueue } from "./catalog-operation-queue";
+import { openWindows } from "../open-windows";
+import type { BoardCatalogSourceEntry } from "../../shared/board/board-checkout";
 
 function sourceKey(source: CatalogSource): string {
     return createHash("sha256").update(catalogSourceIdentity(source), "utf8").digest("hex").slice(0, 16);
@@ -27,6 +30,20 @@ export class CatalogService {
 
     listSources(): Promise<RegisteredCatalogSource[]> {
         return this.registry.listSources();
+    }
+
+    async listBoardCatalogSources(): Promise<BoardCatalogSourceEntry[]> {
+        const defaultIdentity = catalogSourceIdentity(DEFAULT_CATALOG_SOURCE);
+        return (await this.registry.listSources()).map(({ key, url, branch }) => ({
+            key,
+            url,
+            branch,
+            isDefault: catalogSourceIdentity({ url, branch }) === defaultIdentity,
+        }));
+    }
+
+    async assertSourceAvailable(key: string): Promise<void> {
+        if (this.removing.has(key) || !await this.registry.getSource(key)) throw new Error(`Catalog source ${key} is not registered or is being removed.`);
     }
 
     async registerSource(input: unknown): Promise<string> {
@@ -50,12 +67,14 @@ export class CatalogService {
                 }
                 this.removing.set(key, catalogSourceIdentity(source));
                 await this.inFlight.get(key)?.catch((): undefined => undefined);
-                const sourceDirectory = path.join(getDataFolder(), "board-sources", key);
-                await fs.rm(sourceDirectory, { recursive: true, force: true });
-                await this.registry.removeSource(key);
-                catalogResultStore.clear(key);
-                this.refreshCalls.delete(key);
-                this.inFlight.delete(key);
+                await catalogOperationQueue.runSource(key, async () => {
+                    const sourceDirectory = path.join(getDataFolder(), "board-sources", key);
+                    await fs.rm(sourceDirectory, { recursive: true, force: true });
+                    await this.registry.removeSource(key);
+                    catalogResultStore.clear(key);
+                    this.refreshCalls.delete(key);
+                    this.inFlight.delete(key);
+                });
             } catch (error) {
                 throw new Error(`Could not remove catalog source ${key}: ${errMessage(error)}`, { cause: error });
             } finally {
@@ -73,7 +92,15 @@ export class CatalogService {
 
         let call = this.refreshCalls.get(key);
         if (!call) {
-            call = coalescePendingCall(() => this.refreshFlow.refresh(key, source));
+            call = coalescePendingCall(() => catalogOperationQueue.runSource(key, async () => {
+                if (this.removing.has(key) || !await this.registry.getSource(key)) throw new Error(`Catalog source ${key} is being removed.`);
+                const state = await this.refreshFlow.refresh(key, source);
+                if (state.result && !state.lastError) {
+                    try { openWindows.send("eBoardCatalogRefreshed", { sourceKey: key }); }
+                    catch (error) { console.warn(`Could not broadcast refreshed board catalog ${key}: ${errMessage(error)}`); }
+                }
+                return state;
+            }));
             this.refreshCalls.set(key, call);
         }
         const promise = call();
@@ -104,8 +131,7 @@ export class CatalogService {
         const state = await this.getLastResult(sourceKey);
         for (const board of state.result?.boards ?? []) {
             if (board.id !== id) continue;
-            const release = board.releases.find((entry) => entry.version === version && !entry.error
-                && (entry.version === board.newestStable || entry.version === board.newestPrerelease));
+            const release = board.releases.find((entry) => entry.version === version && !entry.error && !!entry.treeHash);
             if (!release) return undefined;
             return { tag: release.tag, commit: release.commit, ...(release.treeHash ? { treeHash: release.treeHash } : {}) };
         }

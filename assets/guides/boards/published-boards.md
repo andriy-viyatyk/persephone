@@ -8,7 +8,7 @@ summary: "Discover, install, update and roll back published boards, recommended 
 
 ## Published boards catalog — discover, install, update
 
-Persephone maintains a small **catalog of boards published by the project** — ready-made custom editors and tools you can install without building them yourself. The flagship example is the **PDF Viewer** board — it replaced Persephone's former built-in PDF viewer (see [Editors — PDF Viewer](published-boards.md#published-boards-catalog--discover-install-update)), so PDF viewing is now a ~3.5 MB opt-in download instead of ~21 MB of pdf.js shipped to every installation. Other examples include a `.drawio` diagram viewer. The catalog is refreshed automatically in the background (roughly once a day) and can also be refreshed on demand.
+Persephone maintains a small **catalog of boards published by the project** — ready-made custom editors and tools you can install without building them yourself. The flagship example is the **PDF Viewer** board — it replaced Persephone's former built-in PDF viewer (see [Editors — PDF Viewer](published-boards.md#published-boards-catalog--discover-install-update)), so PDF viewing is now a ~3.5 MB opt-in download instead of ~21 MB of pdf.js shipped to every installation. Other examples include a `.drawio` diagram viewer. The catalog refreshes automatically in the background (roughly once a day) and can also be refreshed on demand. For boards with a matching Git release, Persephone installs and updates the board from that release; ZIP downloads remain the fallback when a release is unavailable.
 
 ### Discovering a board
 
@@ -22,8 +22,8 @@ Each board's card in the **Search boards** tab shows a **screenshot** of the boa
 
 Installing a published board is always two separate, explicit steps — nothing is ever trusted or executed on your behalf:
 
-1. **Download** — the Board Info screen shows the board's name, version, description, file types or folder claim, and download size, plus an install-location field (defaults to a Persephone data folder; **Browse…** to choose another). Clicking **Download** fetches the ZIP with a byte-progress bar, verifies its checksum, and extracts it to disk. **Nothing is trusted yet** — the downloaded board sits inert on disk, exactly like any other folder of files. This is the point at which you (or your AI agent) can open the folder and read its scripts before deciding to trust it.
-2. **Register board** — once downloaded, the screen shows **"Downloaded — not registered"** with the folder's path and a reminder that you can ask your AI agent to review the board's files first. Clicking **Register board** shows the same **Trust board** dialog every board shows on first use (see [Board trust gate](trust-and-permissions.md#board-trust-gate) above). Only after you accept does the board become active — the file or folder you opened switches to the new editor automatically, and the switch control now shows it (`Text | <Board Name>` or `Folder View | <Board Name>`) instead of `+`.
+1. **Install** — the Board Info screen shows the board's name, version, description, file types or folder claim, plus an install-location field (defaults to a Persephone data folder; **Browse…** to choose another). Persephone uses the catalog's Git release when available and otherwise downloads the ZIP, verifies it, and extracts it to disk. **Nothing is trusted yet** — the installed board sits inert on disk, exactly like any other folder of files. This is the point at which you (or your AI agent) can inspect its files before deciding to trust it.
+2. **Register board** — once installed, the screen shows **"Downloaded — not registered"** with the folder's path and a reminder that you can ask your AI agent to review the board's files first. Clicking **Register board** shows the same **Trust board** dialog every board shows on first use (see [Board trust gate](trust-and-permissions.md#board-trust-gate) above). Only after you accept does the board become active — the file or folder you opened switches to the new editor automatically, and the switch control now shows it (`Text | <Board Name>` or `Folder View | <Board Name>`) instead of `+`.
 
 You can delete a downloaded-but-not-yet-registered board directly from this screen — nothing was ever trusted, so there's nothing to untrust.
 
@@ -31,7 +31,10 @@ You can delete a downloaded-but-not-yet-registered board directly from this scre
 
 Once a board is installed, the same **Board Info** screen switches to a **properties** view — reached from the **Boards** Explorer panel, the in-board toolbar's **… → Board properties**, the Editors tree, or an update notification. It shows the board's description, author, install location, file-type association, trust state, and installed version, plus:
 
-- **Versions** — the board's full published version history, newest first, fetched on demand. The version you have installed is marked **Current**; a newer compatible version is highlighted. Click **Update** (or **Install** on an older entry) to switch to that version — the swap is safe: your existing folder is only replaced once the new version has downloaded and verified successfully, so a failed download or a cancelled update never leaves you with a broken board. A version that needs a newer Persephone than the one you're running is shown disabled with a **"Requires Persephone ≥ X"** hint.
+- **Git source lists** — Git-installed boards have **Versions**, **Branches**, and **Commits** tabs. Versions lists releases, including pre-releases, newest first; the current release is marked **Current**. Branches are fetched when you open that tab. Select a row's switch action to change versions or check out a branch or commit; Persephone asks for confirmation before changing the board. A compatible newer stable release is offered as an update. Older releases can be selected too.
+- **ZIP versions** — boards that use the ZIP fallback show the published version history, newest first. The installed version is marked **Current**; a newer compatible version is highlighted. Choose **Update** or **Install** to switch to a version. A version that needs a newer Persephone is disabled with a **"Requires Persephone ≥ X"** hint.
+- **Status and local changes** — a Git board shows its current release, branch, or commit and whether it is on unreleased code. The status line counts local changes, with modified, deleted, and untracked paths listed below. Modified or deleted tracked files block a switch or update until you discard them. **Discard** asks for confirmation and restores tracked files to the installed version; it leaves untracked files in place. If a tracked file was deleted, restoring it can overwrite a new untracked file at the same path.
+- **Pinned boards** — checking out a branch or commit pins the board to that ref; it is labeled **Unreleased code** and does not receive update offers. Use **Back to the latest release** to return to the newest stable release. An older released version is not pinned and can still receive update offers.
 - **Uninstall** — removes the board's folder from disk and forgets it. This only appears for boards installed from the catalog; a board you (or an agent) created locally shows **Unregister** instead, which only forgets it — the folder is kept.
 - **Open board** — switches back to the board itself.
 
@@ -43,7 +46,7 @@ When you remove or unregister a board, Persephone closes its open pages and stop
 service before completing the removal. This applies whether you remove it from Board Info, the Boards
 panel, or the Editors tree. Renaming a board keeps its category pin in the same position.
 
-> Updating or rolling back a board replaces its files, including any local edits you made by hand — there's no separate warning for that beyond the click itself.
+> Git switches stop when tracked files have local edits, so review or discard those changes before switching. ZIP fallback updates replace the installed files after the new archive has been verified.
 
 ### Checking for new boards
 

@@ -1,0 +1,12 @@
+@layer editor {
+    [data-type="board-info-source"] {
+        min-width: 0;
+        padding: var(--space-md, 0px);
+        border: 1px solid var(--color-border-default, currentColor);
+        border-radius: var(--radius-md, 0px);
+    }
+
+    [data-type="board-info-source"] [data-part="change-row"] {
+        overflow-wrap: anywhere;
+    }
+}

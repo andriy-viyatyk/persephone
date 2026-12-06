@@ -20,7 +20,10 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 | [Install location] [Browse]                                         |  install-mode location row
 | [catalog tiles: Download / Cancel / Retry / Register]               |  install-mode catalog body
 | [properties: Open / Uninstall / Unregister]                         |  properties-mode action row
-| [published versions: Retry / Update or Install]                     |  published versions body
+| [metadata]                                                          |  properties details
+| [ZIP versions: Retry / Update or Install]                            |  ZIP fallback version list
+| [Git status and Versions / Branches / Commits tabs]                  |  Git source and release/branch/commit lists
+| [Git actions: Back to latest release / Discard]                      |  actions when applicable; local change paths below
 +---------------------------------------------------------------------+
 ```
 
@@ -37,6 +40,11 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 - Unregister → `board-info-unregister`
 - Retry published versions → `board-info-versions-retry`
 - Update or Install version → `board-info-version-install`
+- Git Versions / Branches / Commits → `board-info-source-versions`, `board-info-source-branches`, `board-info-source-commits` (Git source tab row)
+- Switch release / branch / commit → `board-info-source-release-switch`, `board-info-source-branch-switch`, `board-info-source-commit-switch` (each source row)
+- Retry Git status or list → `board-info-source-retry` (the failed status or list)
+- Back to the latest release → `board-info-source-back-latest` (Git source action row when the board is pinned)
+- Discard local changes → `board-info-source-discard` (Git source action row when tracked changes exist)
 
 ### When Board Info is in install mode
 
@@ -53,15 +61,12 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 ```
 +---------------------------------------------------------------------+
 | [Open] [Uninstall or Unregister]                                    |  properties mode action row for the selected board
-| [published versions: loading/error/empty/available]                 |  published versions section below the properties
-+---------------------------------------------------------------------+
-```
-
-### When a published-version list is loading, failed, empty, or available
-
-```
-+---------------------------------------------------------------------+
-| [Retry] [published version rows]                [Update or Install] |  published-version list with its state-specific action
+| [board metadata]                                                    |  properties details
+| [ZIP versions: loading/error/empty/available]                        |  version history for ZIP installs
+| [Git ref/status] [Versions] [Branches] [Commits]                    |  Git source for Git installs; lists appear below the selected tab
+| [source rows and switch actions]                                    |  release, branch or commit list for the selected tab
+| [Back to latest release] [Discard]                                  |  Git actions when pinned or when tracked local changes exist
+| [modified/deleted/untracked paths]                                  |  local change details for Git installs
 +---------------------------------------------------------------------+
 ```
 
@@ -75,7 +80,7 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 
 ### Drawn controls without `elements`
 
-- Install progress, dynamic catalog/version rows, and the native install-location folder picker — no entry: progress and rows are repeated state; the picker is an OS dialog.
+- Install progress, dynamic catalog/version/source rows, local-change paths, and the native install-location folder picker — no entry: progress and rows are repeated state; the picker is an OS dialog.
 
 Evidence: `BoardInfoEditorView.ts:83-90,188-309,316-429,455-470` and `BoardInfoEditorFacade.ts:18-30`.
 

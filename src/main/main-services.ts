@@ -64,6 +64,7 @@ import type { PermissionPolicyStartDependencies } from "./permission-policy-serv
 import { unseenMode } from "./unseen-mode";
 import { desktopAwareness } from "./desktop-awareness";
 import { desktopPlacement } from "./test-mode/desktop-placement";
+import { catalogScheduler } from "./board-catalog/catalog-scheduler";
 
 export interface MainService {
     start?(): void | Promise<void>;
@@ -354,6 +355,12 @@ const mainServiceTable: readonly MainServiceRow[] = [
             },
         },
         startPhase: "ready",
+    },
+    {
+        name: "board catalog refresh scheduler",
+        service: { start: () => catalogScheduler.start(), dispose: () => catalogScheduler.dispose() },
+        startPhase: "ready",
+        disposalPhase: "quit",
     },
     {
         name: "MCP HTTP server",

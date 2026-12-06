@@ -19,6 +19,8 @@ import { createBoardFromTemplate } from "./boards/board-scaffold";
 import { requestBoardTrust } from "./boards/request-board-trust";
 import { downloadBoard } from "./boards/board-install";
 import { boardLifecycle } from "./boards/board-lifecycle";
+import { boardGitCatalog } from "./boards/board-git-catalog";
+import { downloadPublishedVersion, installPublishedVersion } from "./boards/board-published-install";
 import { encodePersephoneBoardLink } from "../content/persephone-board-link";
 import { api } from "../../ipc/renderer/api";
 import { type BoardServiceStatus } from "../../ipc/module-service-channels";
@@ -64,7 +66,7 @@ async function create(name: string, dir: string, template: string): Promise<stri
 
 /** Load the catalog + install registry so the sync catalog helpers below have data. */
 async function ensureCatalog(): Promise<void> {
-    await publishedBoards.load();
+    await Promise.all([publishedBoards.load(), boardGitCatalog.load()]);
     await boardInstallRegistry.load();
 }
 
@@ -299,6 +301,7 @@ export const boards: IBoards = {
         await ensureCatalog();
         const q = query?.trim().toLowerCase();
         const catalog = publishedBoards.getCatalog();
+        const projections = new Map(publishedBoards.listEntries().map((entry) => [entry.board.id, entry]));
         return catalog
             .filter((b) => {
                 if (!q) return true;
@@ -310,11 +313,12 @@ export const boards: IBoards = {
             .map((b): PublishedBoardResult => {
                 const inst = boardInstallRegistry.getById(b.id);
                 const update = inst ? getBoardUpdate(inst.root) : null;
+                const projection = projections.get(b.id);
                 return {
                     id: b.id,
                     name: b.name,
                     description: b.description,
-                    version: b.version,
+                    version: projection?.selectedVersion ?? b.version,
                     fileMasks: b.fileMasks,
                     folderMasks: b.folderMasks,
                     folderEditorMasks: b.folderEditorMasks,
@@ -322,9 +326,9 @@ export const boards: IBoards = {
                     editorName: b.editorName,
                     editorKind: b.editorKind,
                     standalone: b.standalone,
-                    minAppVersion: b.minAppVersion,
+                    minAppVersion: projection?.selectedMinAppVersion ?? b.minAppVersion,
                     size: b.archive.size,
-                    compatible: publishedBoards.isCompatible(b.minAppVersion),
+                    compatible: projection?.compatible ?? publishedBoards.isCompatible(b.minAppVersion),
                     installed: !!inst,
                     installedRoot: inst?.root,
                     installedVersion: inst?.version,
@@ -370,7 +374,11 @@ export const boards: IBoards = {
         }
 
         const dir = opts?.dir ?? (await defaultInstallDir());
-        return downloadBoard(resolved, dir);
+        if (opts?.version) {
+            const result = await downloadPublishedVersion(resolved, dir, opts.version);
+            if (result.handled) return result.root;
+        }
+        return downloadBoard(resolved, dir, undefined, !!opts?.version);
     },
 
     installPublished: async (
@@ -388,13 +396,8 @@ export const boards: IBoards = {
             const vm = await publishedBoards.getVersions(id);
             const v = vm?.versions.find((x) => x.version === opts.version);
             if (!v) throw new Error(`Version not found for "${id}": ${opts.version}`);
-            const ok = await boardLifecycle.installVersion({
-                root: reg.root,
-                id,
-                name: entry.name,
-                archive: v.archive,
-                version: v.version,
-                minAppVersion: v.minAppVersion,
+            const ok = await installPublishedVersion({
+                id, name: entry.name, version: v, archive: v.archive, minAppVersion: v.minAppVersion,
             });
             return ok ? reg.root : undefined;
         }

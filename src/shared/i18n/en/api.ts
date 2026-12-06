@@ -40,6 +40,7 @@ export const apiCatalog = {
     boardInstalled: { message: "Installed {name} v{version}.", note: "Success notification; `{name}` is the installed board's displayed name." },
     boardInstallFailed: { message: "Install failed: {error}" },
     boardVersionRequiresApp: { message: "This version requires Persephone ≥ {version}." },
+    gitBoardZipUpdateRefused: { message: "This board is installed from Git and cannot be updated from a ZIP archive." },
     duplicateCapabilityRegistration: { message: "Duplicate capability registration: \"{name}\". The first registration remains active.", note: "Registration warning; `{name}` is the duplicate capability identifier." },
     unhandledPromiseRejection: { message: "Unhandled promise rejection: {reason}" },
     updateAvailable: { message: "New version {version} is available! Click to open About page." },

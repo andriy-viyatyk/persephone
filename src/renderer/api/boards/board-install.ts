@@ -9,13 +9,20 @@
 import { api } from "../../../ipc/renderer/api";
 import { fs } from "../fs";
 import { archiveService } from "../archive-service";
-import { fpJoin, fpDirname, fpIsInside } from "../../core/utils/file-path";
+import { fpJoin, fpDirname } from "../../core/utils/file-path";
 import { readBoardManifest } from "./board-manifest-io";
 import { PublishedBoardArchive, PublishedBoardInfo } from "../../../ipc/api-param-types";
 import { boardInstallRegistry } from "./board-install-registry";
 import { boardRegistry } from "./board-registry";
 import { invalidateBoardDisplayText } from "./board-display-text";
 import { customEditorRegistry } from "./custom-editor-registry";
+import { assertContained } from "./board-install-path";
+import { boardLifecycle } from "./board-lifecycle";
+import { boardGitCatalog } from "./board-git-catalog";
+import { selectBoardOffer } from "../../../shared/board/board-offer";
+import { installGitBoardRelease } from "./board-git-install";
+import { adoptDefaultSource } from "./board-git-adoption";
+import { t } from "../../../shared/i18n/t";
 
 function newInstallId(): string {
     return crypto.randomUUID();
@@ -27,12 +34,6 @@ function newInstallId(): string {
  * (`isSafeBoardId`), so this should never trip in practice — but building a filesystem path from a
  * network-supplied `id` warrants a second, local barrier regardless of who the caller is.
  */
-function assertContained(parent: string, child: string): void {
-    if (!fpIsInside(parent, child)) {
-        throw new Error(`Refusing to write board files outside the boards folder: ${child}`);
-    }
-}
-
 /**
  * Download → verify → extract → validate → record a board into `<targetParentDir>/<id>`.
  * Returns the install root. Trusts NOTHING (registration is a separate step). Throws on
@@ -42,17 +43,57 @@ export async function downloadBoard(
     entry: PublishedBoardInfo,
     targetParentDir: string,
     installId: string = newInstallId(),
+    forceZip = false,
 ): Promise<string> {
     const root = fpJoin(targetParentDir, entry.id);
     assertContained(targetParentDir, root);
+
+    await boardGitCatalog.load();
+    await boardInstallRegistry.load();
+    let installed = boardInstallRegistry.getByRoot(root);
+    const sourceKey = installed?.source ?? boardGitCatalog.getDefaultKey();
+    const offer = selectBoardOffer(entry, sourceKey ? boardGitCatalog.get(sourceKey) : undefined, installed);
+    const selectedTarget = installed?.source ? offer?.update : offer?.target;
+    if (!forceZip && installed?.source && !selectedTarget) return root;
+    if (!forceZip && selectedTarget?.kind === "git") {
+        if (installed && !installed.source) {
+            const result = boardGitCatalog.get(selectedTarget.sourceKey)?.result;
+            if (result) {
+                await adoptDefaultSource(result);
+                await boardInstallRegistry.load();
+                installed = boardInstallRegistry.getByRoot(root);
+            }
+        }
+        if (installed?.source) {
+            const ok = await boardLifecycle.switchGitBoard(root, selectedTarget.ref);
+            if (!ok) throw new Error(t("board.gitInstallCancelledOrFailed"));
+            return root;
+        }
+        if (installed) {
+            const ok = await boardLifecycle.installVersion({ root, id: entry.id, name: entry.name,
+                archive: entry.archive, version: entry.version, minAppVersion: entry.minAppVersion });
+            if (!ok) throw new Error(t("board.gitInstallCancelledOrFailed"));
+            return root;
+        }
+        if (await fs.exists(root)) throw new Error(t("board.gitTargetFolderExists", { path: root }));
+        await installGitBoardRelease({ sourceKey: selectedTarget.sourceKey, boardId: entry.id, root,
+            version: selectedTarget.release.version, expectedCommit: selectedTarget.release.commit, tag: selectedTarget.release.tag });
+        await boardRegistry.reload();
+        await customEditorRegistry.refresh();
+        return root;
+    }
 
     if (await fs.exists(root)) {
         const existing = boardInstallRegistry.getByRoot(root);
         if (!existing || existing.id !== entry.id) {
             throw new Error(`Target folder already exists: ${root}`);
         }
+        if (existing.source) throw new Error(t("api.gitBoardZipUpdateRefused"));
         // Same board re-installed into its own root → treat as an update (swap).
-        return updateBoard(entry);
+        const ok = await boardLifecycle.installVersion({ root, id: entry.id, name: entry.name,
+            archive: entry.archive, version: entry.version, minAppVersion: entry.minAppVersion });
+        if (!ok) throw new Error(t("board.gitInstallCancelledOrFailed"));
+        return root;
     }
 
     // `installId` may be supplied by the caller (Board Info editor) so it can correlate

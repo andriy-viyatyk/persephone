@@ -1,6 +1,7 @@
 import { api } from "../../../ipc/renderer/api";
 import type { PublishedBoardArchive } from "../../../ipc/api-param-types";
 import { BoardRoot } from "../../../shared/board/board-root";
+import { BOARD_INCOMPATIBLE, BOARD_LOCAL_CHANGES, BOARD_TARGET_MOVED, type BoardCheckoutRef } from "../../../shared/board/board-checkout";
 import { createLinkData } from "../../../shared/link-data";
 import { errMessage } from "../../../shared/utils";
 import { getActiveLocale } from "../../../shared/i18n/active-locale";
@@ -22,6 +23,8 @@ import { installVersion, renameReleasedFolder } from "./board-install";
 import { readBoardManifest } from "./board-manifest-io";
 import { publishedBoardDisplayText } from "./published-board-display-text";
 import { publishedBoards } from "./published-boards";
+import { reconcileGitBoard, requireGitString, switchGitBoardFiles, sameInstalledGitEntry } from "./board-git-install";
+import { customEditorRegistry } from "./custom-editor-registry";
 
 type IdleAction = "updating" | "deleting" | "removing";
 
@@ -65,12 +68,21 @@ class BoardLifecycle {
     async delete(root: string): Promise<boolean> {
         await boardRegistry.load();
         if (boardRegistry.isBundled(root)) return false;
+        await boardInstallRegistry.load();
+        const installedBeforeDelete = boardInstallRegistry.getByRoot(root);
         if (await fs.exists(root)) {
             // Nothing may hold the folder open: on Windows a live handle inside it makes the files delete but the
             // folder itself fail with ENOTEMPTY (US-1407).
             if (!(await this.release(root, "deleting", false))) return false;
             try {
+                await boardInstallRegistry.load();
+                const current = boardInstallRegistry.getByRoot(root);
+                if (installedBeforeDelete
+                    ? !sameInstalledGitEntry(current, installedBeforeDelete)
+                    : current !== undefined) return false;
                 await api.stopModuleService(root);
+                if (installedBeforeDelete?.source) await api.dropGitBoardIndex({ sourceKey: installedBeforeDelete.source,
+                    boardId: installedBeforeDelete.id, root: installedBeforeDelete.root });
                 await fs.removeDir(root, true);
             } catch (err) {
                 void ui.notify(errMessage(err, t("api.failedToDeleteBoardFolder")), "error");
@@ -119,7 +131,21 @@ class BoardLifecycle {
         const matchingPages = pages.boardPageRouter.findPagesByBoardRoot(boardRoot);
 
         await api.stopModuleService(boardRoot);
+        await boardInstallRegistry.load();
+        const currentInstallEntry = boardInstallRegistry.getByRoot(boardRoot);
+        if (installEntry ? !sameInstalledGitEntry(currentInstallEntry, installEntry) : currentInstallEntry !== undefined) {
+            throw new Error(t("board.gitBoardChangedWhileRenaming"));
+        }
         await renameReleasedFolder(boardRoot, newRoot);
+        if (installEntry?.source) {
+            try {
+                await api.dropGitBoardIndex({ sourceKey: installEntry.source, boardId: installEntry.id, root: boardRoot });
+            } catch (error) {
+                try { await renameReleasedFolder(newRoot, boardRoot); }
+                catch (rollbackError) { console.warn("Failed to restore a Git board folder after index cleanup failed.", rollbackError); }
+                throw error;
+            }
+        }
         // Carry the category membership FIRST (US-1836 D4): `untrust(old)` makes this window's model prune `old`,
         // and with the ref already re-keyed there is nothing left to drop.
         editorCategories.moveBoardRef(boardRoot, newRoot);
@@ -145,6 +171,12 @@ class BoardLifecycle {
     async installVersion(args: {
         root: string; id: string; name: string; archive: PublishedBoardArchive; version: string; minAppVersion?: string;
     }): Promise<boolean> {
+        await boardInstallRegistry.load();
+        const installed = boardInstallRegistry.getById(args.id);
+        if (installed?.source) {
+            void ui.notify(t("api.gitBoardZipUpdateRefused"), "warning");
+            return false;
+        }
         if (!publishedBoards.isCompatible(args.minAppVersion)) {
             void ui.notify(t("api.boardVersionRequiresApp", { version: args.minAppVersion! }), "warning");
             return false;
@@ -165,6 +197,78 @@ class BoardLifecycle {
             void ui.notify(t("api.boardInstallFailed", { error: errMessage(err) }), "error");
             return false;
         }
+    }
+
+    async switchGitBoard(root: string, ref: BoardCheckoutRef): Promise<boolean> {
+        await boardInstallRegistry.load();
+        const original = boardInstallRegistry.getByRoot(root);
+        if (!original?.source) return false;
+        const entry = await reconcileGitBoard(original);
+        if (!sameInstalledGitEntry(boardInstallRegistry.getByRoot(root), entry)) return false;
+        if (!(await this.release(root, "updating", false))) return false;
+        try {
+            await api.stopModuleService(root);
+            await boardInstallRegistry.load();
+            const current = boardInstallRegistry.getByRoot(root);
+            if (!sameInstalledGitEntry(current, entry)) return false;
+            if (!this.isIdle(root)) return false;
+            const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === entry.id);
+            const displayName = catalogEntry
+                ? publishedBoardDisplayText(catalogEntry, getActiveLocale()).name
+                : entry.id;
+            const installed = await ui.showProgress(
+                switchGitBoardFiles(entry, ref),
+                t("api.installingBoard", { name: displayName,
+                    version: ref.kind === "release" ? ref.version : t("board.unreleasedGitVersion") }),
+            );
+            await this.refreshAfterGitChange(root);
+            void ui.notify(t("api.boardInstalled", { name: displayName, version: installed.version }), "success");
+            return true;
+        } catch (error) {
+            this.notifyGitError(error);
+            return false;
+        }
+    }
+
+    async discardGitBoardChanges(root: string): Promise<boolean> {
+        await boardInstallRegistry.load();
+        const original = boardInstallRegistry.getByRoot(root);
+        if (!original?.source) return false;
+        const entry = await reconcileGitBoard(original);
+        if (!sameInstalledGitEntry(boardInstallRegistry.getByRoot(root), entry)) return false;
+        if (!(await this.release(root, "updating", false))) return false;
+        try {
+            await api.stopModuleService(root);
+            await boardInstallRegistry.load();
+            const current = boardInstallRegistry.getByRoot(root);
+            if (!sameInstalledGitEntry(current, entry)) return false;
+            if (!this.isIdle(root)) return false;
+            await ui.showProgress(api.discardGitBoardChanges({ sourceKey: requireGitString(entry.source), boardId: entry.id,
+                root, commit: requireGitString(entry.commit), treeHash: requireGitString(entry.treeHash) }), t("board.discardGitChangesProgress"));
+            const reconciled = boardInstallRegistry.getByRoot(root);
+            if (reconciled?.source) await reconcileGitBoard(reconciled);
+            await this.refreshAfterGitChange(root);
+            return true;
+        } catch (error) {
+            this.notifyGitError(error);
+            return false;
+        }
+    }
+
+    private async refreshAfterGitChange(root: string): Promise<void> {
+        invalidateBoardDisplayText(root);
+        await boardInstallRegistry.load();
+        await boardRegistry.reload();
+        await customEditorRegistry.refresh();
+    }
+
+    private notifyGitError(error: unknown): void {
+        const code = typeof error === "object" && error !== null && "code" in error
+            ? (error as { code?: unknown }).code : undefined;
+        if (code === BOARD_LOCAL_CHANGES) void ui.notify(t("board.gitTrackedChanges"), "warning");
+        else if (code === BOARD_INCOMPATIBLE) void ui.notify(t("board.gitIncompatibleTarget"), "warning");
+        else if (code === BOARD_TARGET_MOVED) void ui.notify(t("board.gitTargetMoved"), "warning");
+        else void ui.notify(t("api.boardInstallFailed", { error: errMessage(error) }), "error");
     }
 
     /** Guard + page release (steps 1-2). `consented` skips the busy refusal and the page prompt. */

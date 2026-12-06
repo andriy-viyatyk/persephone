@@ -1,3 +1,26 @@
+## EPIC-227 — Install, update and switch boards from git
+
+Completed 2026-12-07. Boards from `persephone-boards` install, update and switch with git: the board's repo folder is
+mapped onto today's install root with its own index file, so trust, storage, origin and window state stay keyed to
+the same root. Zip installs are adopted in place after a refresh (hashing only, no download). Board Info shows the
+status line, local changes with Discard, Versions / Branches / Commits lists, the pinned state and "Back to the latest
+release". A background refresh runs at startup and daily. Epic 3 of the
+[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-227.md).
+
+- [x] [US-2295: Git board checkout engine (main process)](../tasks/US-2295-git-board-checkout/README.md)
+- [x] [US-2296: Install, update and adopt through git](../tasks/US-2296-git-board-install-adopt/README.md)
+- [x] [US-2297: Board Info git lists, status and discard](../tasks/US-2297-board-info-git-lists/README.md)
+- **Decisions:** display data stays from `boards-manifest.json`, versions and installs from git, zip as the
+  per-board fallback; a moved or copied folder is not re-adopted, a missing index is rebuilt from the recorded tree;
+  tracked edits block a switch, Discard keeps untracked files; branch or untagged commit = pinned; stable-only update
+  offers; pin refs keep installed objects reachable and are the truth for what is checked out; no cross-window
+  registry transaction; coded errors from main (`BOARD_LOCAL_CHANGES`, `BOARD_INCOMPATIBLE`, `BOARD_TARGET_MOVED`).
+- **Verified** in dev Persephone: engine install / switch (release, branch, commit) / discard / adoption against the
+  test catalog and `persephone-boards`; all 13 zip installs of the dev profile adopted in place; git install and
+  in-place update through `app.boards`; Board Info Discard, commit switch (pinned) and Back to the latest release.
+- **Not verified:** zip fallback after a failed refresh, two windows, Linux, Azure DevOps.
+- Planned by Codex Terra, implemented and completion skills by Codex Luna, reviewed, fixed and verified by Claude.
+
 ## EPIC-226 — Git catalog engine
 
 Completed 2026-12-06. The engine behind git board catalogs: shared catalog rules (`catalog.json`, strict

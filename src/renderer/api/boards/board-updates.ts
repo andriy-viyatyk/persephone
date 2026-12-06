@@ -11,6 +11,9 @@ import type { PublishedBoardInfo } from "../../../ipc/api-param-types";
 import { publishedBoards } from "./published-boards";
 import { boardInstallRegistry } from "./board-install-registry";
 import { boardLifecycle } from "./board-lifecycle";
+import { boardGitCatalog } from "./board-git-catalog";
+import { BoardRoot } from "../../../shared/board/board-root";
+import type { BoardOfferTarget } from "../../../shared/board/board-offer";
 
 export interface BoardUpdate {
     /** Installed root (the board folder), original case. */
@@ -21,6 +24,7 @@ export interface BoardUpdate {
     latestVersion: string;
     /** The catalog entry for the latest version (fed to `updateBoard`). */
     entry: PublishedBoardInfo;
+    target: BoardOfferTarget;
 }
 
 /**
@@ -32,7 +36,8 @@ export function getBoardUpdate(root: string): BoardUpdate | null {
     const inst = boardInstallRegistry.getByRoot(root);
     if (!inst) return null;
     const cat = publishedBoards.getCatalog().find((board) => board.id === inst.id);
-    return getBoardUpdateForEntry(inst, cat, publishedBoards.isCompatible(cat?.minAppVersion));
+    return getBoardUpdateForEntry(inst, cat, (min) => publishedBoards.isCompatible(min),
+        boardGitCatalog.get(inst.source ?? boardGitCatalog.getDefaultKey() ?? ""));
 }
 
 /**
@@ -46,17 +51,31 @@ export function listBoardUpdates(): BoardUpdate[] {
         boardInstallRegistry.listInstalled(),
         publishedBoards.getCatalog(),
         (minAppVersion) => publishedBoards.isCompatible(minAppVersion),
+        (sourceKey) => boardGitCatalog.get(sourceKey ?? boardGitCatalog.getDefaultKey() ?? ""),
     ).values()];
 }
 
 /** Update to the catalog-latest version through the shared board lifecycle. */
 export async function runBoardUpdate(update: BoardUpdate): Promise<boolean> {
+    await boardInstallRegistry.load();
+    const current = boardInstallRegistry.getById(update.id);
+    if (!current || !BoardRoot.from(current.root).equals(update.root)) return false;
+    await Promise.all([publishedBoards.load(), boardGitCatalog.load()]);
+    const currentCatalogEntry = publishedBoards.getCatalog().find((entry) => entry.id === update.id);
+    const recomputed = getBoardUpdateForEntry(current, currentCatalogEntry,
+        (min) => publishedBoards.isCompatible(min),
+        boardGitCatalog.get(current.source ?? boardGitCatalog.getDefaultKey() ?? ""));
+    if (!recomputed || recomputed.latestVersion !== update.latestVersion
+        || recomputed.target.kind !== update.target.kind
+        || (recomputed.target.kind === "git" && update.target.kind === "git"
+            && recomputed.target.release.commit !== update.target.release.commit)) return false;
+    if (recomputed.target.kind === "git") return boardLifecycle.switchGitBoard(update.root, recomputed.target.ref);
     return boardLifecycle.installVersion({
         root: update.root,
         id: update.id,
-        name: update.entry.name,
-        archive: update.entry.archive,
-        version: update.latestVersion,
-        minAppVersion: update.entry.minAppVersion,
+        name: currentCatalogEntry?.name ?? update.entry.name,
+        archive: currentCatalogEntry?.archive ?? update.entry.archive,
+        version: recomputed.latestVersion,
+        minAppVersion: recomputed.target.minAppVersion,
     });
 }

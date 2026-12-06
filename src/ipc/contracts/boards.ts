@@ -9,6 +9,11 @@ import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../boar
 import type { BoardNotifyMsg } from "../board-bridge/port-protocol";
 import type { NormalizedBoardPermissions } from "../../shared/board/board-permissions";
 import type { EventObject } from "./event-object";
+import type { BoardAdoptionResult, BoardBranchEntry, BoardCatalogSourceEntry, BoardCheckoutRef, BoardCheckoutStatus, BoardCommitEntry, BoardReleaseEntry } from "../../shared/board/board-checkout";
+import type { CatalogRefreshState } from "../../shared/board/catalog-result";
+
+export interface GitBoardRequest { sourceKey: string; boardId: string; root: string; }
+export interface GitBoardRecordedRequest extends GitBoardRequest { commit: string; treeHash: string; }
 
 export interface BoardsApi {
     registerBoard: (
@@ -66,6 +71,18 @@ export interface BoardsApi {
     authorizeBoardFilePath: (boardRoot: string, requestedPath: string, intent?: "read" | "write") => Promise<string>;
     bindBoardSessionSource: (handle: string, boardRoot: string) => Promise<string>;
     setDisabledBundledBoards: (ids: string[]) => Promise<void>;
+    installGitBoard: (request: GitBoardRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string }>;
+    switchGitBoard: (request: GitBoardRecordedRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string }>;
+    getGitBoardStatus: (request: GitBoardRecordedRequest) => Promise<BoardCheckoutStatus>;
+    discardGitBoardChanges: (request: GitBoardRecordedRequest) => Promise<BoardCheckoutStatus>;
+    adoptGitBoard: (request: GitBoardRequest & { version: string }) => Promise<BoardAdoptionResult>;
+    dropGitBoardIndex: (request: GitBoardRequest) => Promise<void>;
+    listGitBoardReleases: (sourceKey: string | undefined, boardId: string) => Promise<BoardReleaseEntry[]>;
+    listGitBoardCommits: (request: GitBoardRequest) => Promise<BoardCommitEntry[]>;
+    listGitBoardBranches: (request: GitBoardRequest) => Promise<BoardBranchEntry[]>;
+    getBoardCatalogLastResult: (sourceKey?: string) => Promise<CatalogRefreshState>;
+    refreshBoardCatalog: (sourceKey?: string) => Promise<CatalogRefreshState>;
+    listBoardCatalogSources: () => Promise<BoardCatalogSourceEntry[]>;
 }
 
 export interface BoardsEvents {
@@ -73,6 +90,7 @@ export interface BoardsEvents {
     ePublishedBoardsUpdated: EventObject<PublishedBoardsCatalog>;
     eBoardInstallProgress: EventObject<{ installId: string; receivedBytes: number; totalBytes: number }>;
     eBoardSnapshotChanged: EventObject<import("../board-snapshot-channels").BoardSnapshot>;
+    eBoardCatalogRefreshed: EventObject<{ sourceKey: string }>;
 }
 
 export type BoardLogLevel = "info" | "warn" | "warning" | "error" | "stdout" | "stderr";
@@ -99,4 +117,13 @@ export const boardTimeoutExemptions = {
     getPublishedBoards: "Remote catalog fetch has no request-level bound.",
     grantBoardSourceReads: "Canonicalization, stats, and per-path checks are not request-bounded.",
     getBoardSnapshot: "Snapshot refresh reads manifests from disk.",
+    installGitBoard: "Git checkout can include repository work and blob materialization.",
+    switchGitBoard: "Queued mapped-folder checkout can materialize Git blobs.",
+    getGitBoardStatus: "Queued index rebuild can fetch a missing commit.",
+    discardGitBoardChanges: "Queued discard can materialize Git blobs.",
+    adoptGitBoard: "Queued adoption builds and installs a private Git index.",
+    dropGitBoardIndex: "Waits for in-flight operations for the board root and source.",
+    listGitBoardBranches: "Branch listing performs an on-demand remote fetch.",
+    listGitBoardCommits: "Reads capped Git history for the selected board path.",
+    refreshBoardCatalog: "Catalog refresh can fetch a remote repository.",
 } satisfies TimeoutExemptions<BoardsApi>;

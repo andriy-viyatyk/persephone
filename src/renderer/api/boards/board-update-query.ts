@@ -1,5 +1,6 @@
 import { BoardRoot } from "../../../shared/board/board-root";
-import { compareVersions } from "../../../shared/version-utils";
+import { selectBoardOffer } from "../../../shared/board/board-offer";
+import type { CatalogRefreshState } from "../../../shared/board/catalog-result";
 import type { PublishedBoardInfo } from "../../../ipc/api-param-types";
 import type { InstalledBoardEntry } from "./board-install-registry";
 import type { BoardUpdate } from "./board-updates";
@@ -8,16 +9,21 @@ import type { BoardUpdate } from "./board-updates";
 export function getBoardUpdateForEntry(
     installed: InstalledBoardEntry | undefined,
     catalogEntry: PublishedBoardInfo | undefined,
-    compatible: boolean,
+    isCompatible: (minAppVersion?: string) => boolean,
+    sourceState?: CatalogRefreshState,
 ): BoardUpdate | null {
-    if (!installed || !catalogEntry || !compatible) return null;
-    if (compareVersions(installed.version, catalogEntry.version) <= 0) return null;
+    if (!installed || !catalogEntry) return null;
+    const offer = selectBoardOffer(catalogEntry, sourceState, installed);
+    if (!offer?.update) return null;
+    const target = offer.update;
+    if (!isCompatible(target.kind === "git" ? target.release.manifest?.minAppVersion : target.minAppVersion)) return null;
     return {
         root: installed.root,
         id: installed.id,
         installedVersion: installed.version,
-        latestVersion: catalogEntry.version,
+        latestVersion: target.kind === "git" ? target.release.version : target.version,
         entry: catalogEntry,
+        target,
     };
 }
 
@@ -26,6 +32,7 @@ export function listBoardUpdatesByRoot(
     installedEntries: InstalledBoardEntry[],
     catalog: PublishedBoardInfo[],
     isCompatible: (minAppVersion?: string) => boolean,
+    getSourceState: (sourceKey: string | undefined) => CatalogRefreshState | undefined = () => undefined,
 ): Map<string, BoardUpdate> {
     const catalogById = new Map(catalog.map((entry) => [entry.id, entry]));
     const updates = new Map<string, BoardUpdate>();
@@ -34,7 +41,8 @@ export function listBoardUpdatesByRoot(
         const update = getBoardUpdateForEntry(
             installed,
             catalogEntry,
-            catalogEntry ? isCompatible(catalogEntry.minAppVersion) : false,
+            (minAppVersion) => catalogEntry ? isCompatible(minAppVersion) : false,
+            getSourceState(installed.source),
         );
         if (update) updates.set(BoardRoot.from(update.root).key, update);
     }

@@ -1,7 +1,6 @@
 import { ipcMain, type IpcMainEvent } from "electron";
 import { ENDPOINT_REPLY_CHANNEL, type Api, type EndpointReply } from "../api-types";
-import { errMessage } from "../../shared/utils";
-import { wireError } from "../../shared/wire-error";
+import { toWireError, wireError } from "../../shared/wire-error";
 import { guardIpcSender, IPC_AUTHORIZATION_ERROR, type SenderPolicy } from "../../main/ipc-sender-guard";
 
 export interface EndpointBindOptions {
@@ -42,7 +41,7 @@ export const bindEndpoint: BindEndpoint = (command, handler, options) => {
                 reply({ id: commandId, ok: true, result: denied });
             } catch (e) {
                 console.error("Api Error:", e);
-                reply({ id: commandId, ok: false, error: wireError(errMessage(e, "Unknown error")) });
+                reply({ id: commandId, ok: false, error: toWireError(e, "Unknown error") });
             }
             return;
         }
@@ -52,7 +51,7 @@ export const bindEndpoint: BindEndpoint = (command, handler, options) => {
             reply({ id: commandId, ok: true, result });
         } catch (e) {
             console.error("Api Error:", e);
-            reply({ id: commandId, ok: false, error: wireError(errMessage(e, "Unknown error")) });
+            reply({ id: commandId, ok: false, error: toWireError(e, "Unknown error") });
         }
     });
 };

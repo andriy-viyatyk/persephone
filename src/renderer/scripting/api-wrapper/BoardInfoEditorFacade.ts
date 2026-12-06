@@ -2,6 +2,8 @@ import { EditorFacadeBase } from "./EditorFacadeBase";
 import type {
     IBoardInfoCatalogMatch,
     IBoardInfoEditor,
+    IBoardInfoGitRef,
+    IBoardInfoGitSource,
     IBoardInfoProperties,
     IBoardInfoVersion,
 } from "../../api/types/board-info-editor";
@@ -18,6 +20,7 @@ import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor 
 import {
     projectBoardManifestFields,
 } from "./board-manifest-projection";
+import { isPinnedBoardRef } from "../../../shared/board/board-checkout";
 
 const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "board-info-browse", purpose: "Install-location folder picker.", where: "install mode, beside the location field" },
@@ -31,6 +34,15 @@ const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "board-info-unregister", purpose: "Unregister a local board.", where: "properties mode, action row" },
     { name: "board-info-versions-retry", purpose: "Retry loading version history.", where: "versions section, after a failure" },
     { name: "board-info-version-install", purpose: "Update/Install buttons per version.", where: "each version row" },
+    { name: "board-info-source-versions", purpose: "Show Git releases.", where: "Git source section tab row" },
+    { name: "board-info-source-branches", purpose: "Fetch and show Git branches on demand.", where: "Git source section tab row" },
+    { name: "board-info-source-commits", purpose: "Show local Git history.", where: "Git source section tab row" },
+    { name: "board-info-source-release-switch", purpose: "Switch to a release after confirmation.", where: "each release row; scope to its list row" },
+    { name: "board-info-source-branch-switch", purpose: "Switch to a fetched branch tip after confirmation.", where: "each branch row; scope to its list row" },
+    { name: "board-info-source-commit-switch", purpose: "Switch to a commit after confirmation.", where: "each commit row; scope to its list row" },
+    { name: "board-info-source-retry", purpose: "Retry status or list loading.", where: "the failed status or list" },
+    { name: "board-info-source-back-latest", purpose: "Return to newest valid stable release after confirmation.", where: "Git source action row" },
+    { name: "board-info-source-discard", purpose: "Restore tracked files after confirmation; untracked files remain.", where: "Git source action row" },
 ];
 
 const BOARD_INFO_MEMBERS: readonly IAiMember[] = [
@@ -45,8 +57,13 @@ const BOARD_INFO_MEMBERS: readonly IAiMember[] = [
         help: "permissions is the granted set; proposedPermissions and permissionChanges describe the current manifest; trusted comes from the trust registry.",
     },
     { name: "reviewPermissionChange", kind: "method", signature: "reviewPermissionChange()", summary: "Open the permission-change dialog; the user decides, not this call.", caution: "waits for the user's answer" },
-    { name: "versions", kind: "property", summary: "Published versions; undefined until history loads, [] when empty." },
+    { name: "versions", kind: "property", summary: "ZIP versions; undefined until history loads, [] when empty." },
     { name: "versionsState", kind: "property", summary: "\"idle\" | \"loading\" | \"error\"; undefined when version history does not apply." },
+    { name: "gitSource", kind: "property", summary: "Copied Git ref, status, selected tab and list snapshots, or undefined." },
+    { name: "loadGitSourceTab", kind: "method", signature: "loadGitSourceTab(tab)", summary: "Load releases or commits; opening Branches fetches current heads.", help: "Branches are fetched on demand and refreshed each time that tab is opened." },
+    { name: "switchGitSource", kind: "method", signature: "switchGitSource(ref)", summary: "Request a confirmed source switch.", caution: "waits for confirmation", help: "A permissions change is reviewed on the next open." },
+    { name: "backToLatestRelease", kind: "method", signature: "backToLatestRelease()", summary: "Request a confirmed switch to the latest stable release.", caution: "waits for confirmation" },
+    { name: "discardGitChanges", kind: "method", signature: "discardGitChanges()", summary: "Request confirmed restoration of tracked edits.", caution: "may overwrite user data", help: "Untracked files remain. A file at a deleted tracked path is overwritten." },
     { name: "changeInstallDir", kind: "method", signature: "changeInstallDir()", summary: "Open the native folder picker for installDir (not a dialogs[0] entry).", caution: "waits for the user" },
     { name: "setInstallDir", kind: "method", signature: "setInstallDir(dir)", summary: "Set installDir to a path without the picker." },
     { name: "cancelDownload", kind: "method", signature: "cancelDownload(catalogId)", summary: "Cancel an active download; throws for an id not in matches." },
@@ -57,7 +74,8 @@ const BOARD_INFO_HELP = `Lifecycle actions are on boards.*, not this facade: boa
 boards.registerBoard(properties.root), boards.openBoard(properties.root),
 boards.checkPublishedUpdates() then boards.installPublished(properties.catalogId, { version }) for update or rollback,
 boards.uninstallBoard(properties.catalogId), boards.unregisterBoard(properties.root).
-A download is inert and untrusted; registering asks the user "Trust this board?" in dialogs[0], and only the user answers it.`;
+A download is inert and untrusted; registering asks the user "Trust this board?" in dialogs[0], and only the user answers it.
+For Git installs, gitSource exposes copied lists and local status. Branches fetch lazily when opened and again on each explicit opening. Git switches ask for confirmation; permissions are reviewed on the next open only if they changed. Discard restores tracked files, keeps separate untracked files, and can overwrite a file at a deleted tracked path. Source row action names repeat and must be scoped to their row.`;
 
 function projectPermissionLines(permissions: NonNullable<IBoardInfoProperties["permissions"]>): string[] {
     return boardPermissionLines(BoardGrant.from(permissions)).flatMap(({ text, detail, fullAccess }) =>
@@ -178,6 +196,63 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
         return this.editor.state.get().versionsState;
     }
 
+    get gitSource(): IBoardInfoGitSource | undefined {
+        const state = this.editor.gitSourceModel?.state.get();
+        const entry = state?.entry;
+        if (!state || !entry?.source || !entry.commit) return undefined;
+        const ref: IBoardInfoGitRef = entry.branch
+            ? { kind: "branch", name: entry.branch }
+            : entry.tag
+                ? { kind: "release", version: entry.version, expectedCommit: entry.commit }
+                : { kind: "commit", commit: entry.commit };
+        return {
+            id: entry.id,
+            root: entry.root,
+            version: entry.version,
+            ref,
+            pinned: isPinnedBoardRef(ref),
+            tab: state.tab,
+            statusState: state.statusState,
+            ...(state.status ? { status: { ...state.status,
+                modified: [...state.status.modified], deleted: [...state.status.deleted], untracked: [...state.status.untracked] } } : {}),
+            releasesState: state.releasesState,
+            ...(state.releases ? { releases: state.releases.map((release) => ({ ...release })) } : {}),
+            branchesState: state.branchesState,
+            ...(state.branches ? { branches: state.branches.map((branch) => ({ ...branch })) } : {}),
+            commitsState: state.commitsState,
+            ...(state.commits ? { commits: state.commits.map((commit) => ({ ...commit })) } : {}),
+            busy: state.busy,
+            ...(state.error !== undefined ? { error: state.error } : {}),
+        };
+    }
+
+    async loadGitSourceTab(tab: "versions" | "branches" | "commits"): Promise<void> {
+        if (tab !== "versions" && tab !== "branches" && tab !== "commits") throw new Error("Invalid Git source tab.");
+        await this.editor.gitSourceModel?.selectTab(tab);
+    }
+
+    switchGitSource(ref: IBoardInfoGitRef): Promise<boolean> {
+        if (!ref || typeof ref !== "object") throw new Error("A Git source ref is required.");
+        if (ref.kind === "release") {
+            if (typeof ref.version !== "string" || !ref.version || typeof ref.expectedCommit !== "string" || !ref.expectedCommit) {
+                throw new Error("A release ref needs a version and expected commit.");
+            }
+        } else if (ref.kind === "branch") {
+            if (typeof ref.name !== "string" || !ref.name) throw new Error("A branch ref needs a name.");
+        } else if (ref.kind === "commit") {
+            if (typeof ref.commit !== "string" || !ref.commit) throw new Error("A commit ref needs a commit id.");
+        } else throw new Error("Invalid Git source ref kind.");
+        return this.editor.gitSourceModel?.switchTo(ref) ?? Promise.resolve(false);
+    }
+
+    backToLatestRelease(): Promise<boolean> {
+        return this.editor.gitSourceModel?.backToLatestRelease() ?? Promise.resolve(false);
+    }
+
+    discardGitChanges(): Promise<boolean> {
+        return this.editor.gitSourceModel?.discard() ?? Promise.resolve(false);
+    }
+
     changeInstallDir(): Promise<void> {
         return this.editor.changeInstallDir();
     }
@@ -262,6 +337,12 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
         };
         if (state.installDir !== undefined) summary.installDir = state.installDir;
         if (state.versionsState !== undefined) summary.versionsState = state.versionsState;
+        const gitSource = this.gitSource;
+        if (gitSource) {
+            summary.gitSource = { ref: gitSource.ref, pinned: gitSource.pinned, tab: gitSource.tab,
+                statusState: gitSource.statusState, releasesState: gitSource.releasesState,
+                branchesState: gitSource.branchesState, commitsState: gitSource.commitsState };
+        }
         return summary;
     }
 }

@@ -10,8 +10,7 @@ import { publishedBoards } from "../../api/boards/published-boards";
 import { publishedBoardDisplayText } from "../../api/boards/published-board-display-text";
 import { getActiveLocale } from "../../../shared/i18n/active-locale";
 import { createLinkData } from "../../../shared/link-data";
-import { compareVersions } from "../../../shared/version-utils";
-import type { PublishedBoardInfo, PublishedBoardVersion } from "../../../ipc/api-param-types";
+import type { PublishedBoardInfo } from "../../../ipc/api-param-types";
 import { formatBytes } from "../../core/utils/format-bytes";
 import { formatDateTime } from "../../core/utils/format";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
@@ -28,6 +27,8 @@ import { createTextElement, type TextStyleProps } from "../../uikit/Text/text-st
 import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
+import { BoardSourceSectionView } from "./components/BoardSourceSectionView";
+import { BoardZipVersionsSectionView } from "./components/BoardZipVersionsSectionView";
 import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/ProgressBar/ProgressBar.css";
@@ -39,6 +40,7 @@ function isHttpUrl(value: string | undefined): boolean {
 
 type TileStatus =
     | { kind: "idle" }
+    | { kind: "installing-git" }
     | { kind: "downloading"; received?: number; total?: number }
     | { kind: "error"; error?: string }
     | { kind: "downloaded"; root: string }
@@ -224,6 +226,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
     }
 
     private renderInstallTile(props: BoardInfoBodyProps, entry: PublishedBoardInfo): void {
+        const offer = publishedBoards.listEntries().find((item) => item.board.id === entry.id);
         const display = publishedBoardDisplayText(entry, getActiveLocale());
         const tile = panel({
             direction: "row",
@@ -238,8 +241,13 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
         const details = panel({ direction: "column", gap: "sm", align: "stretch", flex: 1, minWidth: 0 });
         details.append(panel({ direction: "row", align: "baseline", gap: "sm" },
             text(display.name, { bold: true }),
-            text(`v${entry.version}`, { size: "sm", color: "light" }),
+            text(`v${offer?.selectedVersion ?? entry.version}`, { size: "sm", color: "light" }),
             text(formatBytes(entry.archive.size), { size: "sm", color: "light" })));
+        if (offer?.selectedMinAppVersion) {
+            details.append(text(t("tools.requiresPersephone", {
+                product: untranslated("Persephone"), version: offer.selectedMinAppVersion,
+            }), { size: "sm", color: offer.compatible ? "light" : "warning" }));
+        }
         if (display.description) details.append(text(display.description, { size: "sm" }));
         if ((entry.fileMasks?.length ?? 0) > 0) {
             const masks = panel({ direction: "row", align: "center", gap: "xs", wrap: true },
@@ -268,6 +276,11 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
                 onClick: () => void props.model.download(entry),
             });
             details.append(actions);
+        } else if (status.kind === "installing-git") {
+            this.addChild(details, new ProgressBarView({ name: "board-info-git-progress", value: undefined }));
+            details.append(text(t("board.installingGitBoard", {
+                version: publishedBoards.listEntries().find((item) => item.board.id === entry.id)?.selectedVersion ?? entry.version,
+            }), { size: "sm", color: "light" }));
         } else if (status.kind === "downloading") {
             const downloading = panel({ direction: "column", gap: "xs", align: "stretch" });
             this.addChild(downloading, new ProgressBarView({
@@ -380,6 +393,9 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             metadata.append(this.infoRow(t("board.repositoryLabel"), repository));
         }
         metadata.append(this.infoRow(t("board.locationLabel"), text(info.root, { size: "sm" })));
+        if (info.isGitInstall) {
+            metadata.append(text(t("board.discardGitChangesGuidance"), { size: "sm", color: "light" }));
+        }
         if ((info.fileMasks?.length ?? 0) > 0) {
             const masks = panel({ direction: "row", align: "center", gap: "xs", wrap: true });
             if (info.editorName) masks.append(text(boardDisplayText(info.root, undefined, boardMetadataKeys.editorName, info.editorName), { size: "sm" }));
@@ -576,7 +592,14 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
         }
         this.root.append(metadata);
 
-        if (info.isCatalogInstall) this.renderVersions(props, info);
+        const sourceModel = props.model.gitSourceModel;
+        if (info.isGitInstall && sourceModel) {
+            this.addChild(this.root, new BoardSourceSectionView({ model: sourceModel }));
+        } else if (info.isCatalogInstall) {
+            this.addChild(this.root, new BoardZipVersionsSectionView({
+                model: props.model, info, versions: props.versions, versionsState: props.versionsState,
+            }));
+        }
 
         const actions = panel({ direction: "row", gap: "sm", align: "center" });
         this.addButton(actions, {
@@ -597,87 +620,6 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
                 : () => void props.model.unregister(),
         });
         this.root.append(actions);
-    }
-
-    private renderVersions(props: BoardInfoBodyProps, info: BoardPropsInfo): void {
-        const versions = panel({ direction: "column", gap: "sm", align: "stretch" }, text(t("board.versions"), { bold: true }));
-        if (props.versionsState === "loading") {
-            const loading = panel({ direction: "column", gap: "xs", align: "stretch" });
-            this.addChild(loading, new ProgressBarView({ name: "board-info-versions-loading" }));
-            loading.append(text(t("board.loadingVersions"), { size: "sm", color: "light" }));
-            versions.append(loading);
-        }
-        if (props.versionsState === "error") {
-            const error = panel({ direction: "row", gap: "sm", align: "center" },
-                text(t("board.versionsLoadFailed"), { size: "sm", color: "danger" }));
-            this.addButton(error, {
-                name: "board-info-versions-retry",
-                size: "sm",
-                variant: "link",
-                children: t("menus.retry"),
-                onClick: () => {
-                    const id = props.model.state.get().props?.catalogId;
-                    if (id) void props.model.loadVersions(id);
-                },
-            });
-            versions.append(error);
-        }
-        if (props.versionsState === "idle" && (props.versions?.length ?? 0) === 0) {
-            versions.append(text(t("board.noPublishedVersions"), { size: "sm", color: "light" }));
-        }
-        if (props.versionsState === "idle" && (props.versions?.length ?? 0) > 0) {
-            const rows = panel({ direction: "column", gap: "xs", align: "stretch" });
-            for (const version of props.versions ?? []) {
-                this.renderVersionRow(rows, props.model, version, info.installedVersion);
-            }
-            versions.append(rows);
-        }
-        this.root.append(versions);
-    }
-
-    private renderVersionRow(
-        parent: HTMLElement,
-        model: BoardInfoEditorModel,
-        version: PublishedBoardVersion,
-        installedVersion?: string,
-    ): void {
-        const cmp = installedVersion ? compareVersions(installedVersion, version.version) : 1;
-        const isCurrent = cmp === 0;
-        const isNewer = cmp > 0;
-        const compatible = publishedBoards.isCompatible(version.minAppVersion);
-        const row = panel({
-            direction: "row",
-            align: "center",
-            gap: "sm",
-            border: true,
-            borderColor: isNewer && compatible ? "active" : "default",
-            rounded: "sm",
-            paddingX: "md",
-            paddingY: "sm",
-        });
-        const details = panel({ direction: "column", flex: 1, minWidth: 0, gap: "xs" });
-        const heading = panel({ direction: "row", align: "baseline", gap: "sm", wrap: true },
-            text(`${untranslated("v")}${version.version}`, { bold: true }));
-        if (version.date) heading.append(text(version.date, { size: "sm", color: "light" }));
-        if (isCurrent) heading.append(text(t("board.currentVersion"), { size: "sm", color: "success" }));
-        details.append(heading);
-        if (version.notes) details.append(text(version.notes, { size: "sm" }));
-        if (!compatible) details.append(text(t("api.boardVersionRequiresApp", { version: untranslated(version.minAppVersion) }), {
-            size: "sm",
-            color: "warning",
-        }));
-        row.append(details);
-        if (!isCurrent) {
-            this.addButton(row, {
-                name: "board-info-version-install",
-                size: "sm",
-                variant: "link",
-                disabled: !compatible,
-                children: isNewer ? t("shell.update") : t("board.installVersion"),
-                onClick: () => void model.installBoardVersion(version),
-            });
-        }
-        parent.append(row);
     }
 
     private infoRow(label: string, value: Node): HTMLDivElement {
@@ -702,6 +644,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
 
     private tileStatus(props: BoardInfoBodyProps, entry: PublishedBoardInfo): TileStatus {
         const status = props.model.installStateOf(entry);
+        if (status.installState === "installing-git") return { kind: "installing-git" };
         if (status.installState === "downloading") {
             return { kind: "downloading", received: status.received, total: status.total };
         }

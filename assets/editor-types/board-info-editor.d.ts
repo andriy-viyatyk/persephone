@@ -12,6 +12,7 @@ export type BoardInfoMode = "install" | "properties";
 export type BoardInfoInstallState =
     | "available"
     | "downloading"
+    | "installing-git"
     | "error"
     | "downloaded"
     | "registered";
@@ -109,6 +110,39 @@ export interface IBoardInfoVersion {
     readonly installed: boolean;
 }
 
+export type IBoardInfoGitRef =
+    | { readonly kind: "release"; readonly version: string; readonly expectedCommit: string }
+    | { readonly kind: "branch"; readonly name: string }
+    | { readonly kind: "commit"; readonly commit: string };
+
+export interface IBoardInfoGitSource {
+    readonly id: string;
+    readonly root: string;
+    readonly version: string;
+    readonly ref: IBoardInfoGitRef;
+    readonly pinned: boolean;
+    readonly tab: "versions" | "branches" | "commits";
+    readonly statusState: "idle" | "loading" | "error";
+    readonly status?: {
+        readonly commit: string;
+        readonly treeHash: string;
+        readonly modified: readonly string[];
+        readonly deleted: readonly string[];
+        readonly untracked: readonly string[];
+    };
+    readonly releasesState: "idle" | "loading" | "error";
+    readonly releases?: readonly {
+        readonly version: string; readonly tag: string; readonly commit: string; readonly treeHash?: string;
+        readonly date?: string; readonly subject?: string; readonly body?: string; readonly error?: string; readonly prerelease: boolean;
+    }[];
+    readonly branchesState: "idle" | "loading" | "error";
+    readonly branches?: readonly { readonly name: string; readonly commit: string }[];
+    readonly commitsState: "idle" | "loading" | "error";
+    readonly commits?: readonly { readonly commit: string; readonly date: string; readonly subject: string; readonly author: string }[];
+    readonly busy: boolean;
+    readonly error?: string;
+}
+
 /**
  * Typed Board Info state and its two screen-local actions.
  *
@@ -123,8 +157,14 @@ export interface IBoardInfoEditor {
     readonly matches: readonly IBoardInfoCatalogMatch[];
     readonly installDir: string | undefined;
     readonly properties: IBoardInfoProperties | undefined;
+    /** ZIP versions; undefined until history loads, [] when empty. */
     readonly versions: readonly IBoardInfoVersion[] | undefined;
     readonly versionsState: "idle" | "loading" | "error" | undefined;
+    readonly gitSource: IBoardInfoGitSource | undefined;
+    loadGitSourceTab(tab: "versions" | "branches" | "commits"): Promise<void>;
+    switchGitSource(ref: IBoardInfoGitRef): Promise<boolean>;
+    backToLatestRelease(): Promise<boolean>;
+    discardGitChanges(): Promise<boolean>;
     changeInstallDir(): Promise<void>;
     setInstallDir(dir: string): void;
     cancelDownload(catalogId: string): void;

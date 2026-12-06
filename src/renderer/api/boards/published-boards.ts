@@ -20,6 +20,8 @@ import { boardUsageGroup, type BoardUsageGroup } from "../../../shared/board/boa
 import { getActiveLocale } from "../../../shared/i18n/active-locale";
 import { publishedBoardDisplayText } from "./published-board-display-text";
 import { BoardRoot } from "../../../shared/board/board-root";
+import { boardGitCatalog } from "./board-git-catalog";
+import { selectBoardOffer } from "../../../shared/board/board-offer";
 
 export interface PublishedBoardEntry {
     board: PublishedBoardInfo;
@@ -28,6 +30,9 @@ export interface PublishedBoardEntry {
     installed?: InstalledBoardEntry;
     update?: BoardUpdate;
     compatible: boolean;
+    selectedVersion: string;
+    selectedMinAppVersion?: string;
+    selectedTargetCommit?: string;
     detailsKey: string;
 }
 
@@ -119,13 +124,19 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
             installedEntries,
             catalog,
             (minAppVersion) => this.isCompatible(minAppVersion),
+            (sourceKey) => boardGitCatalog.get(sourceKey ?? boardGitCatalog.getDefaultKey() ?? ""),
         );
         const locale = getActiveLocale();
         return catalog.map((board) => {
             const display = publishedBoardDisplayText(board, locale);
             const installed = installedById.get(board.id);
+            const offer = selectBoardOffer(board,
+                boardGitCatalog.get(installed?.source ?? boardGitCatalog.getDefaultKey() ?? ""), installed);
             const update = installed ? updatesByRoot.get(BoardRoot.from(installed.root).key) : undefined;
-            const compatible = this.isCompatible(board.minAppVersion);
+            const selectedVersion = offer?.selectedVersion ?? board.version;
+            const selectedMinAppVersion = offer ? offer.minAppVersion : board.minAppVersion;
+            const selectedTargetCommit = offer?.target.kind === "git" ? offer.target.release.commit : undefined;
+            const compatible = this.isCompatible(selectedMinAppVersion);
             const usageGroup = boardUsageGroup({
                 fileMasks: normalizeFileMasks(board.fileMasks),
                 standalone: board.standalone,
@@ -133,17 +144,24 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
             const detailsKey = JSON.stringify([
                 board.id,
                 display.name,
-                board.version,
+                selectedVersion,
                 board.archive.size,
                 display.description ?? null,
                 board.fileMasks ? [...board.fileMasks] : null,
-                board.minAppVersion ?? null,
+                selectedMinAppVersion ?? null,
                 installed?.id ?? null,
                 installed?.root ?? null,
                 installed?.version ?? null,
+                installed?.source ?? null,
+                installed?.tag ?? null,
+                installed?.branch ?? null,
+                installed?.commit ?? null,
                 update?.latestVersion ?? null,
+                update?.target.kind === "git" ? update.target.release.commit : null,
+                selectedTargetCommit ?? null,
             ]);
-            return { board, display, usageGroup, installed, update, compatible, detailsKey };
+            return { board, display, usageGroup, installed, update, compatible, selectedVersion,
+                selectedMinAppVersion, selectedTargetCommit, detailsKey };
         });
     }
 
@@ -201,7 +219,7 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
     ): PublishedBoardInfo[] {
         const boards = catalog?.boards ?? [];
         return boards.filter((board) => {
-            if (!this.isCompatible(board.minAppVersion)) return false;
+            if (!this.isBoardCompatible(board)) return false;
             return matchesCatalogMasks(board, fileName);
         });
     }
@@ -212,13 +230,20 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
     ): PublishedBoardInfo[] {
         const boards = catalog?.boards ?? [];
         return boards.filter((board) => {
-            if (!this.isCompatible(board.minAppVersion)) return false;
+            if (!this.isBoardCompatible(board)) return false;
             return matchesFolderEditorMasks(folderPath, board.folderEditorMasks ?? []);
         });
     }
 
     private selectCatalogBoards(catalog: PublishedBoardsCatalog | null): PublishedBoardInfo[] {
         return catalog?.boards ?? [];
+    }
+
+    private isBoardCompatible(board: PublishedBoardInfo): boolean {
+        const installed = boardInstallRegistry.getById(board.id);
+        const offer = selectBoardOffer(board,
+            boardGitCatalog.get(installed?.source ?? boardGitCatalog.getDefaultKey() ?? ""), installed);
+        return this.isCompatible(offer ? offer.minAppVersion : board.minAppVersion);
     }
 }
 

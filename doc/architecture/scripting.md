@@ -719,6 +719,15 @@ registration remain user-mediated through `app.boards`; it does not accept secre
 decisions. Toolset and Mneme facades expose copied state rather than live models; Agent Tool
 credentials remain outside the scripting surface.
 
+On a Board Info page for a Git-installed board, `page.editor.gitSource` returns copied checkout metadata, the current
+release/branch/commit ref, tracked and untracked status, and any loaded release, branch or commit
+lists. `loadGitSourceTab(tab)` loads the selected list (branch heads are fetched when requested).
+`switchGitSource(ref)` requests a confirmed switch to a listed release, branch or commit;
+`backToLatestRelease()` requests the latest stable release, and `discardGitChanges()` requests
+restoration of tracked files. These actions remain confirmation-gated in Board Info. The returned
+boolean reports whether the action completed; it does not bypass the window's busy check or the
+board permission review on its next open.
+
 `page.editor.getManifest()` reads and parses the board's current manifest on each call, then returns
 a defensive projection of the normalized values Persephone applies. Optional fields remain absent
 when they were not authored validly; derived association defaults are not added to the snapshot.
@@ -1443,7 +1452,7 @@ Script API types are defined in `/src/renderer/api/types/`:
 | `boards.d.ts` | `IBoards` — `app.boards` board lifecycle + published-catalog operations |
 | `board-editor.d.ts` | `IBoardEditor` — board metadata, trust/render state, shared automation, secondary views, and reload |
 | `capabilities.d.ts` | `ICapabilities` — built-in content-opening and editing handoffs |
-| `board-info-editor.d.ts` | `IBoardInfoEditor` — Board Info install/properties snapshots and safe screen-local actions |
+| `board-info-editor.d.ts` | `IBoardInfoEditor` — Board Info install/properties snapshots, Git source lists/status, and confirmation-gated checkout actions |
 | `toolset-editor.d.ts` | `IToolsetEditor` — registered toolset state and open/refresh actions |
 | `tools.d.ts` | `ITools`, `IToolsets` — root-only Agent Tools call-tree contract (not an `app.tools` property) |
 | `tools-hub-editor.d.ts` | `IToolsHubEditor` — Tools & Editors hub tab state |

@@ -1,4 +1,5 @@
 import { boardInstallRegistry } from "../../api/boards/board-install-registry";
+import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { t, untranslated } from "../../../shared/i18n/t";
 import { publishedBoards, type PublishedBoardEntry } from "../../api/boards/published-boards";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
@@ -109,6 +110,7 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
         this.own(boardInstallRegistry.subscribeInstalled(() => {
             if (this.alive) this.syncSources();
         }));
+        this.own(boardGitCatalog.subscribe(() => { if (this.alive) this.syncSources(); }));
         this.syncSources();
         void Promise.all([publishedBoards.load(), boardInstallRegistry.load()]).then(() => {
             if (this.alive) this.syncSources();
@@ -361,8 +363,8 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         this.screenshot.update({ url: board.screenshotUrl });
         const details = this.details;
         if (!details) return;
-        const { display, installed, update, compatible } = entry;
-        const { id, version, fileMasks, minAppVersion, archive: { size } } = board;
+        const { display, installed, update, compatible, selectedVersion, selectedMinAppVersion } = entry;
+        const { id, fileMasks, archive: { size } } = board;
         if (this.detailsKey === entry.detailsKey) return;
         this.detailsKey = entry.detailsKey;
         this.clearConditionalChildren();
@@ -370,7 +372,7 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         const header = createPanelElement({ direction: "row", align: "center", gap: "sm" });
         header.append(
             createTextElement(display.name, { bold: true }),
-            createTextElement(untranslated(`v${version}`), { size: "sm", color: "light" }),
+            createTextElement(untranslated(`v${selectedVersion}`), { size: "sm", color: "light" }),
             createTextElement(formatBytes(size), { size: "sm", color: "light" }),
             createPanelElement({ flex: 1, minWidth: 0 }),
         );
@@ -402,10 +404,10 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
             details.append(masks);
         }
 
-        if (!compatible) {
-            details.append(createTextElement(t("tools.requiresPersephone", { product: untranslated("Persephone"), version: minAppVersion }), {
+        if (selectedMinAppVersion) {
+            details.append(createTextElement(t("tools.requiresPersephone", { product: untranslated("Persephone"), version: selectedMinAppVersion }), {
                 size: "sm",
-                color: "warning",
+                color: compatible ? "light" : "warning",
             }));
         }
 

@@ -15,6 +15,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 ### New Features
 
 - **Git works without a separate installation:** Git integration is on by default and Persephone includes Git. Working-copy features use a suitable system Git when available or the bundled Git, with a selector and status in Settings.
+- **Published boards install and update from Git releases.** Board Info lists releases, branches, and commits, shows local changes, and lets you discard tracked edits. Check out a branch or commit to pin a board, then use **Back to the latest release** to resume stable updates.
 
 ---
 
