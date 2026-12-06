@@ -2,9 +2,9 @@
 
 The text an agent reads through `call` is its whole map of Persephone: member lines, `$help` bodies, node summaries,
 the root overview, the `call` tool description and the MCP server instructions. Every character is paid for by every
-agent that reads it. This standard keeps that text short and correct. It came out of
-[EPIC-224](../epics/EPIC-224.md), which halved the text without removing a member; follow it in every change that
-adds or edits descriptor text, so the text does not grow back.
+agent that reads it. This standard keeps that text short and correct. Applied to the whole tree, it halved the text
+without removing a member; follow it in every change that adds or edits descriptor text, so the text does not grow
+back.
 
 Applies to: descriptors under `src/renderer/scripting/ai-vision/`, editor facades (`*Facade.ts`, `EditorFacadeBase.ts`),
 dialog adapters, the main-process nodes (`src/main/mcp/`), `src/main/mcp/manifest.ts` (server instructions) and

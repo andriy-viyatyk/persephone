@@ -14,8 +14,11 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 - **Boards can open from a link:** a trusted board can claim a URL scheme such as `db:`. Clicking `db://...` in Markdown, a grid, another board or a web page (after the usual per-site consent) brings that board forward and hands it the link to validate: the page already open in the clicking window, else the one in the window you used most recently (a minimized window is restored), else a new page. The trust dialog lists the schemes a board claims. Bridge `1.70.0`.
 - **Boards can provide Explorer trees:** browse remote folders, open files in Persephone, transfer items between supported trees by drag and drop or copy/paste, and download board items to a local folder. Remote folders refresh automatically when the board supports folder watches. Writable remote trees offer **New File**, and files opened through a board provider show its source icon in the editor status bar. Read-only trees remain available as copy sources.
+- **AI agents read about half as much text to find their way around.** The member lists and help an agent receives through the MCP `call` tool were rewritten to roughly half their size, without removing anything an agent can do. Longer detail is now one `<member>.$help` away, the automation members shared by browser pages, boards and the app window are sent once per session, and long child lists are capped. ai-vision `1.6.1`.
 
 ### Bug Fixes
+
+- **Boards can read the app documentation through `persephone.call()`.** `guides` paths now return the guide tree, pages and search results instead of failing with "no AiVision descriptor". `windows` and `main` are available only to MCP agents and now say so.
 
 - **A grid that loses focus no longer looks focused.** The selection outline of an unfocused grid now fades toward the background (dim grey in dark themes, light grey in light ones) instead of the muted text colour, which in Persephone's dark theme was brighter than the focused accent. A single click on a file icon in an unselected row also selects it now. av-grid `2.14.1`.
 - **Board Explorer trees recover after restart:** restored remote files load their content, and writable actions return when a board service restarts.

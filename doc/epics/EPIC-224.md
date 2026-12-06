@@ -2,7 +2,7 @@
 
 ## Status
 
-**Status:** Active
+**Status:** Completed (2026-12-06)
 **Created:** 2026-12-06
 
 ## Overview
@@ -145,11 +145,12 @@ to what a member does.
 |------|-------|--------|
 | [US-2281](../tasks/US-2281-descriptor-baseline/README.md) | Descriptor writing standard, size report and baseline | Done |
 | AV-003 (ai-vision) | Member help, shared member groups and a live-children cap; release 1.6.0 | Done (1.6.0 released 2026-12-06) |
-| US-2282 | Automation hosts: one shared member group and one locator grammar for browser, board and `window.screen` | Implemented (unreviewed) |
-| US-2283 | Entry text: tool description, server instructions, root, `pages`, `page` and its sub-nodes; shared `elements` / `highlight` lines | Implemented (unreviewed) |
-| US-2284 | Root namespaces: `boards`, `tools`, `script`, `settings`, `ui`, `fs`, `window`, `events`, the rest of `namespaces/`, and the main-process nodes (`main.*`, `windows`, `guides`) | Implemented (unreviewed) |
-| US-2285 | Editor facades, dialog adapters and menus | Implemented (unreviewed) |
-| US-2286 | Final measurement and gate run; update QA files, integration tests and guides that quote descriptor text | Implemented (unreviewed) |
+| US-2282 | Automation hosts: one shared member group and one locator grammar for browser, board and `window.screen` | Done |
+| US-2283 | Entry text: tool description, server instructions, root, `pages`, `page` and its sub-nodes; shared `elements` / `highlight` lines | Done |
+| US-2284 | Root namespaces: `boards`, `tools`, `script`, `settings`, `ui`, `fs`, `window`, `events`, the rest of `namespaces/`, and the main-process nodes (`main.*`, `windows`, `guides`) | Done |
+| US-2285 | Editor facades, dialog adapters and menus | Done |
+| US-2286 | Final measurement and gate run; update QA files, integration tests and guides that quote descriptor text | Done |
+| US-2287 | Board `persephone.call()` reads `guides` from the main process; `main` and `windows` reject as MCP-only | Done |
 
 Order: US-2281 → AV-003 → US-2282 → US-2283, US-2284, US-2285 (independent of each other) → US-2286.
 
@@ -219,4 +220,6 @@ Scope notes per task:
 - Lesson recorded in the standard: a shared group title must not look like an identifier (models built
   `<host>.automation.<member>` paths), and a `childrenMore` pointer says what the listed entries lack.
 - ai-vision 1.6.1 (shorter `elements`/`highlight` lines) published 2026-12-06 with the user's approval; Persephone depends on
-  `^1.6.1`. Completion skills (/review, /document, /userdoc, translations) not run.
+  `^1.6.1`.
+- Completed: /review (no must-fix findings), /document (board `guides` routing and the package features in the
+  architecture docs) and /userdoc (What's New entries) run by Claude; no catalog messages changed, so no translations.

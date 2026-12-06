@@ -1,3 +1,26 @@
+## EPIC-224 — Laconic ai-vision descriptors
+
+Completed 2026-12-06. The text an agent reads through `call` (member lines, `$help` bodies, root overview, tool
+description, server instructions) went from 215,556 to 89,688 chars (−58%), with no member removed, renamed or hidden.
+[Epic doc](EPIC-224.md); the rules are in [standards/ai-vision-descriptors.md](../standards/ai-vision-descriptors.md).
+
+- [x] [US-2281: Descriptor writing standard, size report and baseline](../tasks/US-2281-descriptor-baseline/README.md)
+- [x] AV-003 (ai-vision): member help, shared member groups and a live-children cap; released 1.6.0 (1.6.1 followed
+  with shorter `elements`/`highlight` lines)
+- [x] US-2282: Automation hosts: one shared member group and one locator grammar
+- [x] US-2283: Entry text: tool description, server instructions, root, `pages`, `page`
+- [x] US-2284: Root namespaces and main-process nodes
+- [x] US-2285: Editor facades, dialog adapters and menus
+- [x] US-2286: Final measurement and gate run; QA files, tests and guides that quote descriptor text
+- [x] US-2287: Board `persephone.call()` reads `guides` from the main process; `main` and `windows` reject as MCP-only
+- **Verification:** a 24-question comprehension bank and the surface QA gate, answered by Haiku and Codex Luna before
+  and after; eight confirmed regressions were all fixed by rewording, none reverted; three accepted call-count
+  exceptions ([qa/runs/2026-12-06-epic-224-final.md](../../qa/runs/2026-12-06-epic-224-final.md)).
+- **Missed goals:** BrowserEditor's first hint is 8,857 chars (goal 6,000); GuideFolder lists 25 children.
+- **Follow-up (not filed):** script `app.call("guides")` has the same gap the board bridge had.
+- Planned and implemented by Claude with Opus subagents (Codex only as the Luna test subject); completion skills run by
+  Claude.
+
 ## EPIC-223 — Kudu board (remote trees phase 5)
 
 Completed 2026-12-04. Phase 5 of the [remote trees roadmap](../reviews/archive/remote-trees-roadmap.md): a Kudu board in

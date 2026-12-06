@@ -1067,6 +1067,16 @@ segment, is side-effect free, and can describe a restricted node without opening
 The local renderer root, remote board/page models, and main-side routing all pass this result through
 the normal call result; `$help` remains the prose-oriented path for agents.
 
+Three package features keep the hint text short. A member's `help` field holds its long-form text:
+`<path>.<member>.$help` and `$describe` return it, member lists never print it. A member `group`
+marks lines shared by several kinds; the browser, board and app-window automation members form one
+group in `browser-automation-members.ts`, printed once per MCP session and named by one line on
+every later kind that carries it (the per-session `seenKinds` set holds the group keys, so no extra
+state crosses the renderer/main boundary). Listed live children are capped in hints and `$help`
+with a "+N more" line, and a node's `childrenMore` text points to its list method; `$describe`
+stays complete. How to write the text itself is in
+[standards/ai-vision-descriptors.md](../standards/ai-vision-descriptors.md).
+
 For a page with a primary content pipe, `pages[pageId].pipe` is an AiVision node. MCP path calls
 and `$describe` expose its read-only `stages` and `summary` properties; stage entries identify the
 provider or transformer and its current status snapshot. The MCP projection is observational only
@@ -1206,13 +1216,17 @@ Board `persephone.call()` bridge keep their plain-value contracts and do not car
 envelope.
 
 For renderer routes, the MCP `call` tool builds a fresh `ScriptContext` and resolves paths through
-`AiRoot`; the main process separately resolves process-owned `windows` and `main` paths before
-forwarding renderer paths. `AppWrapper.call(path, options?)` uses the same resolver and renderer
-descriptors but is rooted in the current script's page context, with hints disabled and JSON-safe
-results; it does not route `main.*` or `windows[i]`.
+`AiRoot`; the main process separately resolves process-owned `windows`, `main` and `guides` paths
+before forwarding renderer paths. The renderer root lists those three names only so the overview
+is complete. `AppWrapper.call(path, options?)` uses the same resolver and renderer descriptors but
+is rooted in the current script's page context, with hints disabled and JSON-safe results; it does
+not route `main.*`, `windows[i]` or `guides`.
 The Board `persephone.call()` surface is similarly page-scoped to the Board's hosting page, checks
-trust for every request, and returns only shaped values. Use the MCP call path for main-process
-diagnostics or the settings-gated `main.script.execute(code)` branch.
+trust for every request, and returns only shaped values. Before forwarding, the main-process board
+RPC routes the path (`src/main/board-host/rpc/main-owned-call.ts`): `guides` paths are answered in
+main against a guides-only root, after the same `appScripting` grant check; `main` and `windows`
+reject as MCP-only. Use the MCP call path for main-process diagnostics or the settings-gated
+`main.script.execute(code)` branch.
 
 The MCP call tool keeps its `seenKinds` hint-deduplication set in the MCP server closure, so it is
 shared by calls in one session while the renderer remains stateless. With automatic hints, a
