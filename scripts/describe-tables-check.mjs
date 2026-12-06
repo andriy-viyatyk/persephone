@@ -106,6 +106,12 @@ function collectMembers(expression, file, label, output, active = new Set()) {
         collectMembers(expression.expression, file, label, output, active);
         return;
     }
+    // `[...].map(member => ({ ...member, group }))` keeps each entry's name and kind.
+    if (ts.isCallExpression(expression) && ts.isPropertyAccessExpression(expression.expression)
+        && expression.expression.name.text === "map") {
+        collectMembers(expression.expression.expression, file, label, output, active);
+        return;
+    }
     if (ts.isArrayLiteralExpression(expression)) {
         for (const element of expression.elements) {
             if (ts.isSpreadElement(element)) {

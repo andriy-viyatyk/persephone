@@ -149,7 +149,7 @@ export default [
         }
     }),
 
-    test("pages.openFolder uses Folder View routing and editorless pages cannot be saved", async (ctx) => {
+    test("pages.openFolder opens a plain folder as an Explorer page and editorless pages cannot be saved", async (ctx) => {
         const fixture = ctx.fixture("us-2124/open-folder");
         const projectPath = path.join(fixture, "project");
         const filePath = path.join(projectPath, "notes.txt");
@@ -163,7 +163,10 @@ export default [
             const page = await ctx.app.pages.openFolder(projectPath);
             folderPageId = page?.id;
             ctx.expect(Boolean(folderPageId)).toBe(true);
-            ctx.expect(await ctx.app.pages[folderPageId].editor.id).toBe("category-view");
+            // US-2266: a folder no editor claims opens as an editorless workspace page with an Explorer panel.
+            const folderPage = await ctx.app.pages[folderPageId];
+            ctx.expect(folderPage.editor).toBe(null);
+            ctx.expect(path.normalize(folderPage.workspaceFolder)).toBe(path.normalize(projectPath));
 
             let fileError = "";
             try {
