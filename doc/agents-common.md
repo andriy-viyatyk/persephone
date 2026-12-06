@@ -147,6 +147,7 @@ complete (`N/N`) with no stale hashes. Work that changed no catalog messages ski
 | Understand state management   | [architecture/state-management.md](architecture/state-management.md) |
 | Work with pages/tabs          | [architecture/pages-architecture.md](architecture/pages-architecture.md) |
 | Address a UI element / add `data-name` | [architecture/ui-element-contract.md](architecture/ui-element-contract.md) |
+| Write agent-facing `call` text (members, `$help`, cautions) | [standards/ai-vision-descriptors.md](standards/ai-vision-descriptors.md) |
 | Add sidebar panels            | [architecture/secondary-views.md](architecture/secondary-views.md) |
 | Work with scripting system    | [architecture/scripting.md](architecture/scripting.md) |
 | Work with capabilities (board/platform/agent) | [architecture/capabilities.md](architecture/capabilities.md) |

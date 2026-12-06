@@ -125,3 +125,7 @@ crash-reports/
 # Python bytecode (skill helper scripts)
 __pycache__/
 *.pyc
+
+# EPIC-224: raw descriptor dumps hold live page titles and local paths; keep them local
+doc/tasks/US-2281-descriptor-baseline/baseline.*
+qa/runs/local/
