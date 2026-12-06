@@ -8,9 +8,9 @@ import { writePngToFile } from "../../editors/shared/image-actions";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 
 const IMAGE_ELEMENTS = [
-    { name: "image-save", purpose: "Open the image save menu.", where: "right side of the image toolbar" },
-    { name: "image-open-draw", purpose: "Open the current image in the Drawing Editor.", where: "right side of the image toolbar, after Save" },
-    { name: "image-copy", purpose: "Copy the rendered image to the clipboard as PNG.", where: "right side of the image toolbar, after Open in Drawing" },
+    { name: "image-save", purpose: "Save menu (shown once loaded).", where: "image toolbar, right" },
+    { name: "image-open-draw", purpose: "Open in Drawing Editor.", where: "image toolbar, after Save" },
+    { name: "image-copy", purpose: "Copy as PNG.", where: "image toolbar, after Open in Drawing" },
 ] as const;
 
 const DEFAULT_READ_MAX_DIMENSION = 2048;
@@ -26,32 +26,22 @@ interface ImageReadResult {
 }
 
 const IMAGE_EDITOR_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "source", kind: "property", summary: "The original image path when available, otherwise its loaded runtime URL; undefined when no image is loaded." },
-    { name: "read", kind: "method", signature: "read(options?: { maxDimension?: number }): Promise<ImageReadResult>", summary: "Read the loaded image as a bounded PNG image result for inline MCP display; reports applied and original dimensions." },
-    { name: "savePngToFile", kind: "method", signature: "savePngToFile(filePath: string): Promise<string>", summary: "Re-encode the displayed image to PNG (1x scale) and write it to filePath. Parent directories are created as needed. Returns the written path.", caution: "writes a PNG and may overwrite the target" },
-    { name: "saveAsPng", kind: "method", signature: "saveAsPng(): Promise<void>", summary: "Open the Save Image dialog and save the displayed image as PNG.", caution: "opens a save dialog and writes a PNG" },
-    { name: "saveOriginal", kind: "method", signature: "saveOriginal(): Promise<void>", summary: "Open the Save Image dialog and save the original image bytes in their source format.", caution: "opens a save dialog and writes the original image bytes" },
-    { name: "openInDrawingEditor", kind: "method", signature: "openInDrawingEditor(): Promise<void>", summary: "Open the current image in a new Drawing Editor page.", caution: "opens a new Drawing Editor page" },
-    { name: "copyImageToClipboard", kind: "method", signature: "copyImageToClipboard(): Promise<void>", summary: "Copy the loaded or rasterised image as a PNG to the clipboard.", caution: "writes rendered image data to the clipboard" },
+    { name: "source", kind: "property", summary: "Image file path, else its URL; undefined while not loaded." },
+    {
+        name: "read", kind: "method", signature: "read(options?: { maxDimension })",
+        summary: "Return the image as an inline PNG image result; raise the call's maxLength for big images.",
+        help: "The longer side is scaled to maxDimension (default 2048); the result reports width/height and originalWidth/originalHeight. "
+            + "Works on inactive pages; fails while the image is not loaded. maxLength applies before conversion: set it to about 1.4x the PNG "
+            + "byte size plus overhead; an empty or partial object means it was too low.",
+    },
+    { name: "savePngToFile", kind: "method", signature: "savePngToFile(filePath): Promise<string>", summary: "Write the image as PNG to filePath (folders are created); returns the path.", caution: "may overwrite the file" },
+    { name: "saveAsPng", kind: "method", signature: "saveAsPng()", summary: "Save as PNG through the Save Image dialog.", caution: "waits for the user's save dialog" },
+    { name: "saveOriginal", kind: "method", signature: "saveOriginal()", summary: "Save the original bytes through the Save Image dialog.", caution: "waits for the user's save dialog" },
+    { name: "openInDrawingEditor", kind: "method", signature: "openInDrawingEditor()", summary: "Open the image in a new Drawing Editor page." },
+    { name: "copyImageToClipboard", kind: "method", signature: "copyImageToClipboard()", summary: "Copy the image as PNG.", caution: "replaces the clipboard" },
 ];
 
-const IMAGE_EDITOR_HELP = `Access via pages[i].editor after narrowing editor.id to "image-view".
-Image viewer facade with source state, PNG/original export, Drawing Editor, and clipboard actions.
-read(options?) returns the loaded image as a { type: "image", data, mimeType: "image/png" } result
-with applied width/height and originalWidth/originalHeight metadata for inline MCP display. It
-re-encodes the pixels as PNG, uses a default maximum longer side of 2048 pixels, accepts a positive
-integer maxDimension, works for inactive pages, and fails while the image is not yet loaded. It
-does not write a file. call.maxLength is applied before image conversion: raise it to roughly 1.4x
-the PNG byte size plus result overhead; an empty or partial object means the bound was too low.
-elements is the page-scoped curated inventory of image-save, image-open-draw, and image-copy.
-image-save is hidden until an image URL is loaded; when opened, its transient image-save-menu
-contains Save as .png and Save original. The save actions use the native Save Image dialog.
-image-open-draw opens the current image in the Drawing Editor, and image-copy copies a PNG to the
-clipboard. The viewport's zoom, pan, fit, and keyboard gestures are not named facade elements.
-Reading elements does not activate a page; highlight activates the owning page and waits for its
-layout before drawing.`;
+const IMAGE_EDITOR_HELP = "";
 
 /**
  * Safe facade around ImageEditor for script access.
@@ -69,9 +59,9 @@ export class ImageEditorFacade extends EditorFacadeBase<ImageEditor> implements 
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "ImageEditor",
-            summary: "Image viewer facade.",
+            summary: "Image viewer: read the image, save or copy it.",
             members: IMAGE_EDITOR_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: image-view.", name: "Editor display name." },
             identityIndex: 0,
             help: IMAGE_EDITOR_HELP,
             elements: IMAGE_ELEMENTS,

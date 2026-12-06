@@ -8,38 +8,42 @@ import { errMessage } from "../../../shared/utils";
 import { activatePageAndWaitForLayout } from "../ai-vision/page-elements";
 
 export const ABOUT_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "about-root", purpose: "The complete About page containing the card and guide browser.", where: "whole About page" },
-    { name: "about-content", purpose: "The About card's product, version, runtime, update, and link content.", where: "inside the left About card" },
-    { name: "about-card", purpose: "The left About pane with Persephone identity, runtime information, update status, and external links.", where: "left pane of About" },
-    { name: "about-check-updates", purpose: "Check whether a newer Persephone release is available.", where: "lower part of the About card" },
-    { name: "about-github", purpose: "Open the Persephone GitHub repository.", where: "bottom of the About card" },
-    { name: "about-report-issue", purpose: "Open the Persephone issue tracker to report a problem.", where: "bottom of the About card, beside GitHub Repository" },
-    { name: "about-update-download", purpose: "Download the available Persephone installer, or open the release page when no matching installer is available.", where: "About update status area" },
-    { name: "about-update-whats-new", purpose: "Open the in-app What's New guide for the available update.", where: "About update status area, beside Download" },
-    { name: "about-splitter", purpose: "Resize the left About card pane and the right guide pane.", where: "between the About card and guide browser" },
-    { name: "about-guide-browser", purpose: "The right side of About containing either guide contents or the selected guide page.", where: "right pane of About" },
-    { name: "about-whats-new", purpose: "In the contents pane, show the inline What's New release-note summary.", where: "guide contents pane, What's New section" },
-    { name: "about-whats-new-open", purpose: "In the contents pane, open the complete What's New guide in the About pane.", where: "guide contents pane, beside What's New" },
-    { name: "about-resources", purpose: "In the contents pane, show the repository, issues, boards, and MCP resources.", where: "guide contents pane, one Resources row between What's New and the guide tree" },
-    { name: "about-resource-repository", purpose: "In the contents pane, open the Persephone repository resource.", where: "Resources row, first button after the label" },
-    { name: "about-resource-issues", purpose: "In the contents pane, open the Persephone issues resource.", where: "Resources row, after Repository" },
-    { name: "about-resource-boards", purpose: "In the contents pane, open the in-app Boards catalogue guide.", where: "Resources row, after Issues" },
-    { name: "about-resource-mcp-setup", purpose: "In the contents pane, open the in-app MCP setup guide.", where: "Resources row, last button" },
-    { name: "about-show-agent-guides", purpose: "In the contents pane, include agent-audience guides in the contents tree.", where: "guide contents pane, above the guide tree" },
-    { name: "about-guide-tree", purpose: "In the contents pane, browse the available guide pages and folders; a page opens from its link-coloured title, not from anywhere on the row.", where: "guide contents pane, below its filters and resources" },
-    { name: "about-guide-page", purpose: "In guide state, host the right-pane view that replaces contents for the selected guide.", where: "right pane of About, replacing guide contents" },
-    { name: "about-guide-breadcrumbs", purpose: "In guide state, show the current guide's navigable folder and page trail.", where: "top of the selected guide pane" },
-    { name: "about-guide-back", purpose: "In guide state, return to the previous About guide location.", where: "top-left of the selected guide pane" },
-    { name: "about-guide-open-in-tab", purpose: "In guide state, open the current guide as a normal Markdown tab without changing About's location.", where: "top-right of the selected guide pane" },
-    { name: "about-guide-body", purpose: "In guide state, display the rendered Markdown body of the selected guide.", where: "below the selected guide header" },
+    { name: "about-root", purpose: "Whole About page.", where: "whole page" },
+    { name: "about-content", purpose: "Card content: version, runtime, links.", where: "left card" },
+    { name: "about-card", purpose: "Left card pane.", where: "left pane" },
+    { name: "about-check-updates", purpose: "Check for updates.", where: "lower card" },
+    { name: "about-github", purpose: "Open the GitHub repository.", where: "card bottom" },
+    { name: "about-report-issue", purpose: "Open the issue tracker.", where: "card bottom, beside GitHub" },
+    { name: "about-update-download", purpose: "Download the available update.", where: "update status area" },
+    { name: "about-update-whats-new", purpose: "What's New for the update.", where: "update status area" },
+    { name: "about-splitter", purpose: "Resize card and guide panes.", where: "between the panes" },
+    { name: "about-guide-browser", purpose: "Guide browser: contents or a guide.", where: "right pane" },
+    { name: "about-whats-new", purpose: "Inline What's New summary.", where: "contents pane" },
+    { name: "about-whats-new-open", purpose: "Open the full What's New guide.", where: "contents pane, beside What's New" },
+    { name: "about-resources", purpose: "Resources row.", where: "contents pane, above the tree" },
+    { name: "about-resource-repository", purpose: "Repository link.", where: "Resources row" },
+    { name: "about-resource-issues", purpose: "Issues link.", where: "Resources row" },
+    { name: "about-resource-boards", purpose: "Boards catalogue guide.", where: "Resources row" },
+    { name: "about-resource-mcp-setup", purpose: "MCP setup guide.", where: "Resources row, last" },
+    { name: "about-show-agent-guides", purpose: "Show agent guides toggle.", where: "contents pane, above the tree" },
+    { name: "about-guide-tree", purpose: "Guide tree; a page opens from its title link, not the row.", where: "contents pane" },
+    { name: "about-guide-page", purpose: "Selected guide view.", where: "right pane, in guide state" },
+    { name: "about-guide-breadcrumbs", purpose: "Guide breadcrumbs.", where: "guide pane top" },
+    { name: "about-guide-back", purpose: "Back to the previous location.", where: "guide pane top-left" },
+    { name: "about-guide-open-in-tab", purpose: "Open the guide as a Markdown tab.", where: "guide pane top-right" },
+    { name: "about-guide-body", purpose: "Rendered guide body.", where: "below the guide header" },
 ];
 
 const ABOUT_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "open", kind: "method", signature: "open(path: string): Promise<void>", summary: "Open a validated guide in About's right pane without creating a tab; a folder path opens its index page.", caution: "activates About and changes its guide-browser location" },
-    { name: "back", kind: "method", signature: "back(): Promise<void>", summary: "Return to the previous About guide-browser location; throws when history is empty.", caution: "activates About and changes its guide-browser location" },
-    { name: "current", kind: "property", summary: "The current About guide-browser location: { kind: \"contents\" } or { kind: \"guide\", path, fragment? }." },
+    {
+        name: "open", kind: "method", signature: "open(path)",
+        summary: "Show a guide to the user here, e.g. open(\"editors/grid\"); no tab is created.",
+        help: "path: \"editors/grid\", \"editors/grid#filtering\" or a persephone-guide:// URL; find paths under guides. "
+            + "A folder path opens its index page (an error lists the folder's pages when it has none). "
+            + "Opening an agent-audience guide turns on the Show agent guides toggle, which stays on.",
+    },
+    { name: "back", kind: "method", signature: "back()", summary: "Go to the previous guide-browser location; throws when history is empty." },
+    { name: "current", kind: "property", summary: "Location: { kind: \"contents\" } or { kind: \"guide\", path, fragment? }." },
 ];
 
 const GUIDE_OPEN_EXAMPLE = 'pages[i].editor.open("editors/grid")';
@@ -47,23 +51,8 @@ const GUIDE_INPUT_FORMS = 'Accepted forms are "editors/grid", "editors/grid#filt
 const GUIDE_DISCOVERY = "Use guides to discover valid guide identities.";
 const GUIDE_EXAMPLE = `Example: ${GUIDE_OPEN_EXAMPLE}.`;
 
-const ABOUT_HELP = `Access via pages[i].editor after narrowing editor.id to "about-view".
-About is a one-page guide browser. ${GUIDE_INPUT_FORMS} ${GUIDE_DISCOVERY} For example, ${GUIDE_OPEN_EXAMPLE}.
-open(path) validates the corpus path against the renderer's all-audience GuideIndex, activates About,
-waits for its page slot layout, and changes the existing right-pane state. It does not create an md-view
-tab or use the ordinary raw-link pipeline. Agent-only guides are accepted and turn on the existing
-Show agent guides toggle so the guide can render; that visible toggle change remains on after open() and
-back() and is not silently reversed. User and both-audience guides leave the toggle unchanged.
-If path names a guide folder, open() shows that folder's index page when it exists; a folder without an
-index page produces an error naming the folder's pages, while a path naming neither a page nor a folder
-is an unknown-guide error. current reports the resolved index page path.
-current is exactly { kind: "contents" } on the contents pane, or { kind: "guide", path: "editors/grid" }
-without a fragment, or { kind: "guide", path: "editors/grid", fragment: "filtering" } when supplied;
-absent keys are omitted, never null or empty strings. back() activates About and consumes one history
-entry; it throws when history is empty, so open a guide before calling it. On contents, guide-only
-elements remain declared but are hidden; call open(path) to reveal the guide page, breadcrumbs, back,
-Open in tab, and body controls. elements reports live visibility, and highlight does not navigate the
-pane.`;
+const ABOUT_HELP = `To show a guide as an ordinary Markdown tab instead, use pages.openUrl("persephone-guide://<path>").
+Guide-state elements (guide page, breadcrumbs, back, open in tab, body) are hidden on the contents pane until open().`;
 
 function displayInput(value: unknown): string {
     if (typeof value === "string") return JSON.stringify(value);
@@ -125,9 +114,9 @@ export class AboutEditorFacade extends EditorFacadeBase<AboutEditor> implements 
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "AboutEditor",
-            summary: "About page guide-browser facade.",
+            summary: "About page: version card and a guide browser for showing guides to the user.",
             members: ABOUT_MEMBERS,
-            identitySummaries: { id: "The concrete About editor id: about-view.", name: "The About editor's registry display name." },
+            identitySummaries: { id: "Editor id: about-view.", name: "Editor display name." },
             identityIndex: 0,
             help: ABOUT_HELP,
             elements: ABOUT_ELEMENTS,

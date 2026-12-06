@@ -6,14 +6,14 @@ import { activatePageAndWaitForLayout, pageScopeSelector } from "./page-elements
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 
 const COMPARE_ELEMENTS = [
-    { name: "compare-root", purpose: "The mounted compare surface containing the side-by-side diff and toolbar.", where: "active page area, replacing the normal editor content" },
-    { name: "compare-exit", purpose: "Leave compare mode for the active page pair.", where: "compare surface toolbar, at the exit end" },
+    { name: "compare-root", purpose: "The compare surface: side-by-side diff and toolbar.", where: "active page area, in place of the editor" },
+    { name: "compare-exit", purpose: "Leave compare mode.", where: "compare toolbar, at the exit end" },
 ] as const;
 
 const COMPARE_MEMBERS: readonly IAiMember[] = [
-    { name: "pairs", kind: "property", summary: "Active compare pairs with explicit left/right page ids, titles, and file paths." },
-    { name: "enter", kind: "method", signature: "enter(pageId: string): void", summary: "Enter compare mode for the grouped pair containing either page id; throws when grouping or comparability is missing.", caution: "changes page layout and compare mode" },
-    { name: "exit", kind: "method", signature: "exit(pageId: string): void", summary: "Leave compare mode for the pair containing either page id; throws when the pair is missing or inactive.", caution: "changes page layout and compare mode" },
+    { name: "pairs", kind: "property", summary: "Active pairs: left/right page ids, titles and file paths." },
+    { name: "enter", kind: "method", signature: "enter(pageId)", summary: "Enter compare mode for the grouped pair holding this page; throws if not grouped or not comparable." },
+    { name: "exit", kind: "method", signature: "exit(pageId)", summary: "Leave compare mode for the pair holding this page; throws if it is not comparing." },
 ];
 
 interface ComparePairIds {
@@ -97,9 +97,9 @@ export class CompareModeNode implements IAiVisible {
         });
         return {
             kind: "CompareMode",
-            summary: "Compare mode for active grouped page pairs.",
+            summary: "Compare mode for grouped page pairs; to open two files compared, use pages.openDiff.",
             members: [...COMPARE_MEMBERS, ...elements.members],
-            help: "pairs lists active compare pairs with explicit left/right page ids, titles, and available file paths. enter(pageId) and exit(pageId) accept either member of a grouped pair; both throw a diagnostic naming the resolved ids when the pair is missing, not comparable, or inactive. elements contains only compare-root and compare-exit, scoped to the active pair's left page slot. Highlighting activates that left slot and waits for layout; the right slot never owns or scopes the compare surface.",
+            help: "elements belong to the active pair; highlighting one activates the pair's left page first.",
             elements: COMPARE_ELEMENTS,
             provide: elements.provide,
             summarize: () => ({ kind: "CompareMode", pairs: this.pairs }),

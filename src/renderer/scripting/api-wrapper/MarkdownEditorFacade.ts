@@ -3,51 +3,34 @@ import type { MarkdownEditor } from "../../editors/markdown";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 
 const MARKDOWN_ELEMENTS = [
-    { name: "text-compare-left", purpose: "Compare this page with the left grouped page.", where: "left side of the Markdown text toolbar, when comparison is available" },
-    { name: "markdown-compact-toggle", purpose: "Toggle compact spacing and typography in the rendered Markdown.", where: "right side of the Markdown toolbar, before the editor switch" },
-    { name: "find-input", purpose: "Enter the text to find in the rendered Markdown.", where: "in the Markdown find bar, left side, when the find bar is open" },
-    { name: "find-prev", purpose: "Move to the previous Markdown match.", where: "in the Markdown find bar, after the find field, when the find bar is open" },
-    { name: "find-next", purpose: "Move to the next Markdown match.", where: "in the Markdown find bar, after Previous, when the find bar is open" },
-    { name: "find-close", purpose: "Close the Markdown find bar.", where: "right edge of the Markdown find bar, when the find bar is open" },
+    { name: "text-compare-left", purpose: "Compare with the left grouped page.", where: "left side of the Markdown text toolbar, when comparison is available" },
+    { name: "markdown-compact-toggle", purpose: "Toggle compact rendering.", where: "right side of the Markdown toolbar, before the editor switch" },
+    { name: "find-input", purpose: "Find text.", where: "in the Markdown find bar, left side, when the find bar is open" },
+    { name: "find-prev", purpose: "Previous match.", where: "in the Markdown find bar, after the find field, when the find bar is open" },
+    { name: "find-next", purpose: "Next match.", where: "in the Markdown find bar, after Previous, when the find bar is open" },
+    { name: "find-close", purpose: "Close the find bar.", where: "right edge of the Markdown find bar, when the find bar is open" },
 ] as const;
 
 const MARKDOWN_EDITOR_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "viewMounted", kind: "property", summary: "True if the markdown preview container is mounted in the DOM." },
-    { name: "html", kind: "property", summary: "The rendered HTML content from the preview container, or undefined when the rendered view is not mounted." },
-    { name: "compactMode", kind: "property", summary: "Whether compact spacing and typography are enabled." },
-    { name: "searchVisible", kind: "property", summary: "Whether the Markdown find bar is open." },
-    { name: "searchText", kind: "property", summary: "The current Markdown find text." },
-    { name: "currentMatchIndex", kind: "property", summary: "Zero-based index of the current Markdown match." },
-    { name: "totalMatches", kind: "property", summary: "Number of matches for the current Markdown find text." },
-    { name: "revealFragment", kind: "method", signature: "revealFragment(fragment: string): void", summary: "Reveal a heading fragment in the rendered Markdown.", caution: "changes the visible preview position" },
-    { name: "navigateBack", kind: "method", signature: "navigateBack(): Promise<void>", summary: "Compatibility alias for this page's Back history; discards the result.", caution: "navigates the current page" },
-    { name: "toggleCompact", kind: "method", signature: "toggleCompact(): void", summary: "Toggle compact Markdown rendering.", caution: "changes the visible preview" },
-    { name: "openSearch", kind: "method", signature: "openSearch(): void", summary: "Open the Markdown find bar.", caution: "changes the visible page UI" },
-    { name: "closeSearch", kind: "method", signature: "closeSearch(): void", summary: "Close the Markdown find bar and clear its state.", caution: "changes the visible page UI" },
-    { name: "setSearchText", kind: "method", signature: "setSearchText(text: string): void", summary: "Set the Markdown find text.", caution: "changes the visible find UI" },
-    { name: "nextMatch", kind: "method", signature: "nextMatch(): void", summary: "Move to the next Markdown match.", caution: "changes the visible preview position" },
-    { name: "prevMatch", kind: "method", signature: "prevMatch(): void", summary: "Move to the previous Markdown match.", caution: "changes the visible preview position" },
+    { name: "viewMounted", kind: "property", summary: "Whether the preview is mounted." },
+    { name: "html", kind: "property", summary: "Rendered preview HTML; undefined when not mounted." },
+    { name: "compactMode", kind: "property", summary: "Whether compact rendering is on." },
+    { name: "searchVisible", kind: "property", summary: "Whether the find bar is open." },
+    { name: "searchText", kind: "property", summary: "Current find text." },
+    { name: "currentMatchIndex", kind: "property", summary: "Zero-based index of the current match." },
+    { name: "totalMatches", kind: "property", summary: "Number of matches." },
+    { name: "revealFragment", kind: "method", signature: "revealFragment(fragment)", summary: "Scroll to a heading fragment." },
+    { name: "navigateBack", kind: "method", signature: "navigateBack()", summary: "Old alias of page.history.back(); prefer that." },
+    { name: "toggleCompact", kind: "method", signature: "toggleCompact()", summary: "Toggle compact spacing and typography." },
+    { name: "openSearch", kind: "method", signature: "openSearch()", summary: "Open the find bar." },
+    { name: "closeSearch", kind: "method", signature: "closeSearch()", summary: "Close the find bar and clear it." },
+    { name: "setSearchText", kind: "method", signature: "setSearchText(text)", summary: "Set the find text." },
+    { name: "nextMatch", kind: "method", signature: "nextMatch()", summary: "Go to the next match." },
+    { name: "prevMatch", kind: "method", signature: "prevMatch()", summary: "Go to the previous match." },
 ];
 
-const MARKDOWN_EDITOR_HELP = `Access via pages[i].editor after narrowing editor.id to "md-view".
-Markdown preview facade with rendered HTML, a compatibility Back alias, compact mode, and find controls.
-There is no manual refresh or re-render control: the preview re-renders automatically whenever the
-page content changes, so "refresh the preview" is not an action a user or an agent performs here.
-Assign pages[i].content to change what is rendered; markdown-compact-toggle only changes spacing and
-typography of the already-rendered document. navigateBack() delegates to this page's general
-history and discards its boolean result; prefer page.history.back(). Its
-persistent controls are text-compare-left, markdown-compact-toggle, find-input,
-find-prev, find-next, and find-close; conditional controls report visible: false when absent.
-The markdown-link context menu appears only after right-clicking a rendered link and offers Open
-in New Tab, Copy Link, and browser-opening variants; inspect it through menus. The page-tab popup
-menu exposes Save, Save As..., Rename, Show in File Explorer, Copy File Path, Decrypt, Encrypt or
-Change Password, and Make Unencrypted. Rename File, Unsaved Changes, and password dialogs are
-transient and are accessed through dialogs. SVG/Drawing and Excalidraw page actions belong to the
-corresponding editor surfaces. elements.visible reports DOM presence and layout, not whether a
-control is enabled; reading elements does not activate a page, while highlight activates its page
-and waits for its retained slot layout.`;
+const MARKDOWN_EDITOR_HELP = `The preview re-renders by itself when the page's content changes; there is no refresh action. To change what is shown, assign the page's content.
+Right-clicking a rendered link opens its menu as menus[0].`;
 
 /**
  * Safe facade around MarkdownEditor for script access.
@@ -65,9 +48,9 @@ export class MarkdownEditorFacade extends EditorFacadeBase<MarkdownEditor> imple
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "MarkdownEditor",
-            summary: "Markdown preview facade.",
+            summary: "Markdown preview: rendered HTML, compact mode and find.",
             members: MARKDOWN_EDITOR_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: MARKDOWN_EDITOR_HELP,
             elements: MARKDOWN_ELEMENTS,

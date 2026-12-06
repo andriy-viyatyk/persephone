@@ -6,15 +6,15 @@ import { DialogButton } from "../../../api/dialogs/dialog-buttons";
 const REGISTER_ANYWAY = "Register Anyway";
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "message", kind: "property", summary: "The namespace collision explanation." },
     { name: "namespace", kind: "property", summary: "The colliding namespace." },
     { name: "collidingRoot", kind: "property", summary: "The already-registered board root." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible response button; returns the boolean close result." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by exact button label; returns the close result." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without registering." },
 ] as const;
-const AI_VISION = descriptor("NamespaceCollisionDialog", "A namespace collision confirmation dialog.", MEMBERS);
+const AI_VISION = descriptor("NamespaceCollisionDialog", "An environment-variables namespace collision question.", MEMBERS);
 
 export class NamespaceCollisionDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}

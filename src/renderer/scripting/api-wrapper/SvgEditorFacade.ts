@@ -5,32 +5,21 @@ import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
 
 const SVG_ELEMENTS = [
-    { name: "text-compare-left", purpose: "Compare this page with the left grouped page.", where: "left side of the SVG text toolbar, when comparison is available" },
-    { name: "svg-open-draw", purpose: "Open the SVG as an image in the Drawing Editor.", where: "right side of the SVG toolbar" },
-    { name: "svg-save", purpose: "Save a rasterised PNG of the SVG.", where: "right side of the SVG toolbar, after Open in Drawing" },
-    { name: "svg-copy", purpose: "Copy a rasterised PNG of the SVG to the clipboard.", where: "right edge of the SVG toolbar" },
+    { name: "text-compare-left", purpose: "Compare with the left grouped page.", where: "left side of the SVG text toolbar, when comparison is available" },
+    { name: "svg-open-draw", purpose: "Open in the Drawing Editor.", where: "right side of the SVG toolbar" },
+    { name: "svg-save", purpose: "Save as PNG (native dialog).", where: "right side of the SVG toolbar, after Open in Drawing" },
+    { name: "svg-copy", purpose: "Copy as PNG.", where: "right edge of the SVG toolbar" },
 ] as const;
 
 const SVG_EDITOR_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "viewMounted", kind: "property", summary: "True if the SVG preview content host is attached." },
-    { name: "svg", kind: "property", summary: "The SVG source content, or undefined when the rendered view is not mounted." },
-    { name: "savePngToFile", kind: "method", signature: "savePngToFile(filePath: string): Promise<string>", summary: "Rasterise the SVG to PNG (1x scale) and write it to filePath. Parent directories are created as needed. Returns the written path.", caution: "writes a PNG and may overwrite the target" },
-    { name: "openInDrawingEditor", kind: "method", signature: "openInDrawingEditor(): Promise<void>", summary: "Open the SVG as an image in a new Drawing Editor page.", caution: "opens a new Drawing Editor page" },
-    { name: "copyImageToClipboard", kind: "method", signature: "copyImageToClipboard(): Promise<void>", summary: "Rasterise the SVG and copy it as a PNG to the clipboard.", caution: "writes rendered image data to the clipboard" },
+    { name: "viewMounted", kind: "property", summary: "Whether the preview host is attached." },
+    { name: "svg", kind: "property", summary: "The SVG source; undefined when not mounted." },
+    { name: "savePngToFile", kind: "method", signature: "savePngToFile(filePath): string", summary: "Rasterize at 1x to a PNG file (creates folders); returns the path.", caution: "may overwrite the file" },
+    { name: "openInDrawingEditor", kind: "method", signature: "openInDrawingEditor()", summary: "Open as an image in a new Drawing Editor page." },
+    { name: "copyImageToClipboard", kind: "method", signature: "copyImageToClipboard()", summary: "Copy as a PNG.", caution: "overwrites the clipboard" },
 ];
 
-const SVG_EDITOR_HELP = `Access via pages[i].editor after narrowing editor.id to "svg-view".
-SVG preview facade with controls text-compare-left, svg-open-draw, svg-save, and svg-copy. The
-Save Image native file dialog is opened by svg-save. The Drawing Editor page is opened by
-svg-open-draw. The page-tab popup menu exposes Save, Save As..., Rename, Show in File Explorer,
-Copy File Path, Decrypt, Encrypt or Change Password, and Make Unencrypted. Rename File, Unsaved
-Changes, and password dialogs are transient and are accessed through dialogs. elements.visible
-reports DOM presence and layout, not whether a control is enabled. Mermaid conversion and other
-Excalidraw page actions are exposed by the Mermaid editor surface; transient menus and dialogs are
-discovered through menus and dialogs. Reading elements does not activate a page, while highlight
-activates its page and waits for its retained slot layout.`;
+const SVG_EDITOR_HELP = "";
 
 /**
  * Safe facade around SvgEditor for script access.
@@ -48,9 +37,9 @@ export class SvgEditorFacade extends EditorFacadeBase<SvgEditor> implements IAiV
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "SvgEditor",
-            summary: "SVG preview facade.",
+            summary: "SVG preview: source and PNG export.",
             members: SVG_EDITOR_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Current editor id.", name: "Editor display name." },
             identityIndex: 0,
             help: SVG_EDITOR_HELP,
             elements: SVG_ELEMENTS,

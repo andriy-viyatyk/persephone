@@ -23,95 +23,89 @@ import { editorCatalog } from "../../editors/base/editor-catalog";
 // AiVision: the kind-level description of this wrapper. Kept next to the members it
 // describes so a new method and its descriptor entry land in the same diff.
 const PAGES_MEMBERS: readonly IAiMember[] = [
-    { name: "all", kind: "property", summary: "Every open page as an array (index by position)." },
-    { name: "activePage", kind: "property", summary: "The page the user works on, or nothing when no page is open. A right-pinned popover does not change it." },
-    { name: "popoverPage", kind: "property", summary: "The right-pinned page currently open in a popover, or undefined." },
-    { name: "groupedPage", kind: "property", summary: "The page grouped beside the active one, if any." },
-    { name: "findPage", kind: "method", signature: "findPage(pageId: string)", summary: "A page by id." },
-    { name: "getGroupedPage", kind: "method", signature: "getGroupedPage(withPageId: string)", summary: "The page grouped with the given page, if any." },
-    { name: "isGrouped", kind: "method", signature: "isGrouped(pageId: string)", summary: "Whether the page is part of a side-by-side group." },
-    { name: "isLastPage", kind: "method", signature: "isLastPage(pageId?: string)", summary: "Whether the page is the only one open." },
-    { name: "openFile", kind: "method", signature: "openFile(filePath: string) -> { kind, id, title, editor, language, filePath, modified, pinSide, pinned, active, workspaceFolder?, note?, profileName?, isIncognito?, isTor?, openedByAgent?, url? }", summary: "Find and open a file path from disk in a new page (or focus it if already open); returns a page summary. Address it afterward as pages[<id>]. workspaceFolder is optional; note applies to workspace or no-editor pages, and profileName, isIncognito, isTor, openedByAgent, and permitted url are conditional browser fields. A FOLDER is valid too and is not an error: it opens an empty page whose Explorer panel is rooted at that folder; that page is Persephone's equivalent of opening a VS Code workspace, for browsing the tree." },
-    { name: "openFolder", kind: "method", signature: "openFolder(folderPath: string) -> { kind, id, title, editor, language, filePath, modified, pinSide, pinned, active, workspaceFolder?, note?, profileName?, isIncognito?, isTor?, openedByAgent?, url? }", summary: "Open a directory through the same Explorer folder routing used for Folder View, Git Tree, Mneme, and trusted board claims; returns the resolved page summary, or throws for a non-directory and points to pages.openFile for opening files." },
-    { name: "closePage", kind: "method", signature: "closePage(pageId: string) -> boolean", summary: "Close a page; returns true when closed and false when closing is refused. A modified editor raises an unsaved-changes dialog; the call returns dialog attention while it is open. Answer through dialogs[index].click(button) or dialogs[index].cancel(); a canceled close returns false.", caution: "unsaved changes prompt the user; a discarded page is gone" },
+    { name: "all", kind: "property", summary: "Every open page, as an array." },
+    { name: "activePage", kind: "property", summary: "The page the user works on, or undefined when no page is open." },
+    { name: "popoverPage", kind: "property", summary: "The right-pinned page open in its popover, or undefined. While it is open, page and activePage stay the active work page." },
+    { name: "groupedPage", kind: "property", summary: "The page grouped beside the active one, or undefined; reading it creates nothing." },
+    { name: "findPage", kind: "method", signature: "findPage(pageId)", summary: "A page by id." },
+    { name: "getGroupedPage", kind: "method", signature: "getGroupedPage(withPageId)", summary: "The page grouped with the given page, if any." },
+    { name: "isGrouped", kind: "method", signature: "isGrouped(pageId)", summary: "Whether the page is in a side-by-side group." },
+    { name: "isLastPage", kind: "method", signature: "isLastPage(pageId?)", summary: "Whether the page is the only one open." },
+    {
+        name: "openFile", kind: "method", signature: "openFile(filePath) -> page summary",
+        summary: "Open a file, or focus it if open. A folder opens a workspace page: an editorless page whose Explorer is rooted there.",
+        help: "A workspace page is Persephone's equivalent of a VS Code workspace; there are no workspace files, workspace settings or multi-root workspaces. Several may be open, one folder each; find them by workspaceFolder across pages. To read a folder's entries yourself, use fs.listDir or fs.listDirWithTypes; to open a folder the way an Explorer row does, use openFolder.",
+    },
+    {
+        name: "openFolder", kind: "method", signature: "openFolder(folderPath) -> page summary",
+        summary: "Open a folder the way an Explorer row does (Folder View, Git Tree, Mneme, trusted board claims).",
+        help: "Throws for a path that is not a directory; use openFile for files.",
+    },
+    {
+        name: "closePage", kind: "method", signature: "closePage(pageId) -> boolean",
+        summary: "Close a page; false when closing is refused or the unsaved-changes dialog is cancelled.",
+        caution: "a discarded page's changes are lost",
+        help: "A modified page raises an unsaved-changes dialog, and the call returns dialog attention while it is open. Answer it with dialogs[i].click(button) or dialogs[i].cancel().",
+    },
     { name: "openFileWithDialog", kind: "method", signature: "openFileWithDialog()", summary: "Show the OS open-file dialog to the user." },
-    { name: "navigatePageTo", kind: "method", signature: "navigatePageTo(pageId, newFilePath, options?: { revealLine?, highlightText?, forceTextEditor? })", summary: "Point an existing page at another file." },
-    { name: "addEmptyPage", kind: "method", signature: "addEmptyPage()", summary: "New empty text page; returns it." },
-    { name: "addEditorPage", kind: "method", signature: "addEditorPage(editor, language, title, content?) -> { kind, id, title, editor, language, filePath, modified, pinSide, pinned, active, workspaceFolder?, note?, profileName?, isIncognito?, isTor?, openedByAgent?, url? }", summary: "Create a page for content, a table/grid using grid-json, or a Mermaid diagram using mermaid-view; optionally initializes its content; returns a page summary. Address it afterward as pages[<id>]. workspaceFolder is optional; note applies to workspace or no-editor pages, and profileName, isIncognito, isTor, openedByAgent, and permitted url are conditional browser fields." },
-    { name: "addDrawPage", kind: "method", signature: "addDrawPage(dataUrl: string, title?)", summary: "New drawing page from an image data URL." },
+    { name: "navigatePageTo", kind: "method", signature: "navigatePageTo(pageId, newFilePath, options?: { revealLine, highlightText, forceTextEditor })", summary: "Point an existing page, editorless ones included, at another file." },
+    { name: "addEmptyPage", kind: "method", signature: "addEmptyPage()", summary: "New empty text page; returns its page summary." },
+    {
+        name: "addEditorPage", kind: "method", signature: "addEditorPage(editor, language, title, content?) -> page summary",
+        summary: "Create a page with an editor, e.g. grid-json for a table or mermaid-view for a diagram; content is a string.",
+        help: "A non-monaco editor needs its language; a structured editor may also need the title suffix its switch button depends on. The editors registry and the pages guide list editor, language and suffix.",
+    },
+    { name: "addDrawPage", kind: "method", signature: "addDrawPage(dataUrl, title?)", summary: "New drawing page from an image data URL." },
     { name: "openLinks", kind: "method", signature: "openLinks(links: (string | ILink)[], title?)", summary: "New links page listing the given URLs/paths." },
-    { name: "openDiff", kind: "method", signature: "openDiff({ firstPath, secondPath })", summary: "Open a file compare page." },
-    { name: "compare", kind: "property", node: true, summary: "Inspect active compare pairs and enter or exit compare mode for a grouped pair." },
-    { name: "logView", kind: "property", node: true, summary: "Show the user output such as a table/grid or Markdown, or ask a question: pages.logView.push(entries) is the agent's output channel. It renders log lines, Mermaid diagrams, grids, code and progress bars into a Log View page, and raises the six interactive dialog types. Use it instead of building a page by hand." },
+    { name: "openDiff", kind: "method", signature: "openDiff({ firstPath, secondPath })", summary: "Open two files side by side in compare mode." },
+    { name: "compare", kind: "property", node: true, summary: "Compare pairs; enter or exit compare mode." },
+    { name: "logView", kind: "property", node: true, summary: "The agent's output channel: show the user text, Markdown, grids, diagrams or progress, or ask a question, with pages.logView.push(...). Use it instead of building a page." },
     { name: "showAboutPage", kind: "method", signature: "showAboutPage()", summary: "Show the About page." },
     { name: "showSettingsPage", kind: "method", signature: "showSettingsPage()", summary: "Show Settings." },
-    { name: "showMcpInspectorPage", kind: "method", signature: "showMcpInspectorPage(options?: { url? })", summary: "Show the MCP inspector page." },
+    { name: "showMcpInspectorPage", kind: "method", signature: "showMcpInspectorPage(options?: { url })", summary: "Show the MCP inspector page." },
     { name: "showMnemeConfigPage", kind: "method", signature: "showMnemeConfigPage()", summary: "Open the Mneme configuration page." },
-    { name: "showToolsHubPage", kind: "method", signature: "showToolsHubPage(options?: { tab?: HubTab })", summary: "Show the Tools & Editors hub, optionally selecting a tab." },
-    { name: "showBrowserPage", kind: "method", signature: "showBrowserPage(options?: { profileName?, incognito?, tor?, url? })", summary: "Show (or open) a browser page. Choose profileName from settings.browserProfiles; an empty profileName selects the built-in default. Incognito/Tor pages you open this way are yours to read and drive; the user's own private pages stay blocked." },
-    { name: "openUrlInBrowserTab", kind: "method", signature: "openUrlInBrowserTab(url, options?: { incognito?, profileName?, external? }) -> string | null", summary: "Open a plain web page or search query in/reusing a browser tab; pages.openUrl(...) is for file-like URLs. Requires a non-empty string and does not reject search text. Returns the page id BEFORE the document loads; act too early and the action lands on a document about to be replaced and still reports success. Await pages[pageId].editor.waitFor({ selector }) (or { text }) for content you expect — waitForNavigation() can return at once because the old document is already complete. Read pages[pageId].title after the wait.", caution: "opens or navigates a browser page" },
-    { name: "openUrl", kind: "method", signature: "openUrl(url, options?: { editor? })", summary: "Route a supported URL naming a file through the content pipeline; pages.openUrlInBrowserTab(...) is for a plain web page or search query. Empty, malformed, unsupported, and non-string hrefs are rejected. Cannot name the opened page; inspect pages afterward.", caution: "opens or navigates a page using the content pipeline" },
-    { name: "showPage", kind: "method", signature: "showPage(pageId: string)", summary: "Show a page; a right-pinned page opens its popover without changing the active work page." },
-    { name: "openPopover", kind: "method", signature: "openPopover(pageId: string)", summary: "Show a right-pinned page in its popover without changing activePage." },
-    { name: "closePopover", kind: "method", signature: "closePopover()", summary: "Close the right-pinned page popover without changing activePage." },
+    { name: "showToolsHubPage", kind: "method", signature: "showToolsHubPage(options?: { tab?: HubTab })", summary: "Show the Tools & Editors hub, optionally on a tab." },
+    {
+        name: "showBrowserPage", kind: "method", signature: "showBrowserPage(options?: { profileName, incognito, tor, url })",
+        summary: "Show or open a browser page.",
+        help: "profileName comes from settings.browserProfiles; an empty one selects the built-in default. Incognito and Tor pages you open this way are yours to read and drive; the user's own private pages stay blocked.",
+    },
+    {
+        name: "openUrlInBrowserTab", kind: "method", signature: "openUrlInBrowserTab(url, options?: { incognito, profileName, external }) -> string | null",
+        summary: "Open a web page or search text in a browser tab; returns the page id BEFORE the document loads.",
+        help: "With a browser page active, the URL opens as a new inner tab of that page. An action taken straight away can land on the old document and still report success: first await pages[pageId].editor.waitFor({ selector }) or ({ text }) for content you expect; waitForNavigation() can return at once because the old document is already complete. Read pages[pageId].title after the wait. For a URL naming a file, use pages.openUrl.",
+    },
+    {
+        name: "openUrl", kind: "method", signature: "openUrl(url, options?: { editor })",
+        summary: "Open a file-like URL through the content pipeline; returns nothing, so find the page in pages afterwards.",
+        help: "Rejects empty, malformed, unsupported and non-string hrefs; the pipeline chooses the editor unless options.editor names one. A plain web page or search text goes to openUrlInBrowserTab.",
+    },
+    { name: "showPage", kind: "method", signature: "showPage(pageId)", summary: "Activate a page; a right-pinned page opens its popover instead." },
+    { name: "openPopover", kind: "method", signature: "openPopover(pageId)", summary: "Show a right-pinned page in its popover." },
+    { name: "closePopover", kind: "method", signature: "closePopover()", summary: "Close the popover." },
     { name: "showNext", kind: "method", signature: "showNext()", summary: "Activate the next tab." },
     { name: "showPrevious", kind: "method", signature: "showPrevious()", summary: "Activate the previous tab." },
-    { name: "moveTab", kind: "method", signature: "moveTab(fromId, toId)", summary: "Reorder tabs; the locked launch-board tab stays first and cannot be moved." },
-    { name: "pinTab", kind: "method", signature: 'pinTab(pageId, side?: "left" | "right")', summary: "Pin a tab on the left by default or on the requested side; the locked launch-board tab cannot be pinned." },
-    { name: "unpinTab", kind: "method", signature: "unpinTab(pageId)", summary: "Unpin a tab; the locked launch-board tab cannot be unpinned." },
+    { name: "moveTab", kind: "method", signature: "moveTab(fromId, toId)", summary: "Reorder tabs; the locked launch-board tab stays first." },
+    { name: "pinTab", kind: "method", signature: 'pinTab(pageId, side?: "left" | "right")', summary: "Pin a tab, on the left by default; not the locked launch-board tab." },
+    { name: "unpinTab", kind: "method", signature: "unpinTab(pageId)", summary: "Unpin a tab; not the locked launch-board tab." },
     { name: "group", kind: "method", signature: "group(leftPageId, rightPageId)", summary: "Show two pages side by side." },
     { name: "ungroup", kind: "method", signature: "ungroup(pageId)", summary: "Dissolve a page's side-by-side group." },
 ];
 
 const PAGES_HELP = `
-The open pages (tabs) of this window. Index by position — pages[0] — or by id — pages["<id>"].
-activePage is the page the user works on. A right-pinned page can display in a popover over it
-without becoming active; inspect popoverPage or use pages[pageId] to work with that page. Use
-openPopover(pageId) and closePopover() to control the popover without changing activePage.
-Ids are stable while the page is open; positions change when tabs move.
-Read a page's text with pages[i].content, replace it by assigning "value" to the same path, switch
-editors with pages[i].editor; narrow its id for editor-specific operations, then use
-pages[i].editorSwitches.switchTo(id) to switch. Create pages with addEmptyPage(), addEditorPage(...)
-or openFile(path). openFile accepts a folder as well as a file: a folder opens an empty page whose
-Explorer panel is rooted there. Use openFolder(path) to navigate a folder through the same routing
-as an Explorer row, including Folder View, Git Tree, Mneme, and trusted board folder claims. It
-returns the resolved page summary; a non-directory throws and points to pages.openFile for opening
-files. To read a folder's entries yourself, use fs.listDir / fs.listDirWithTypes.
-Workspaces: Persephone has no separate workspace feature, workspace files, workspace settings, or
-multi-root workspaces: a workspace is a page whose Explorer is rooted at a project folder
-(Persephone's equivalent of a VS Code workspace); open one with pages.openFile(folderPath). Several
-such workspace pages may be open at once, one per page; find them by reading workspaceFolder across
-pages.
-For a non-monaco editor, pass the editor's required language; structured pages
-also need the documented title suffix when the editor-switch button depends on it. The editor
-registry and the pages resource provide the complete editor/language/suffix table.
+Index by position (pages[0]) or id (pages["<id>"]); ids are stable while a page is open, positions
+change when tabs move.
 
-pages.logView belongs to this window. With multiple windows, address the intended window before
-using its Log View; otherwise output is written to the first/current window selected by the call
-context.
+Page summary, returned by openFile, openFolder and addEditorPage: { kind, id, title, editor,
+language, filePath, modified, pinSide, pinned, active }, plus workspaceFolder on a workspace page,
+note on a workspace or editorless page, and profileName, isIncognito, isTor, openedByAgent and url
+on a browser page. Address the page afterwards as pages["<id>"].
 
-openDiff({ firstPath, secondPath }) remains the path-based entry point that
-opens/groups pages and enters compare mode. Inspect pages.compare.pairs for explicit left/right
-page identity, use pages.compare.enter(pageId) or exit(pageId) for compare mode, and highlight
-compare-root or compare-exit through pages.compare.elements. Compare elements live in the active
-pair's left page slot.
-To SHOW the user something or ASK them a question, use pages.logView — not a hand-built page. One
-pages.logView.push("message"), pages.logView.push({ type: "log.info", text: "message" }), or
-pages.logView.push([...]) call renders log lines, markdown, mermaid diagrams, grids (JSON or CSV),
-code blocks and progress bars, and raises the six input.* dialog types. A plain string is one
-log.info line. push() returns immediately with the ids of any dialogs it created; the user answers
-them in the page and you read the answer with pages.logView.dialogResult(id). Reading pages.logView never opens a page: its state
-reads as undefined until one exists, and push() creates and focuses it. Scripts also have the
-global ui facade for the same channel.
-For opening a plain web page or search query, use pages.openUrlInBrowserTab(url, options); it accepts
-any non-empty string and returns a browser page id before the document necessarily loads. Await
-pages[pageId].editor.waitFor({ selector }) (waitForNavigation() may return at once) before
-page-content actions, then read pages[pageId].title for the loaded title. For a URL naming a file or
-other content source, use pages.openUrl(url, { editor? }); it validates a supported pipeline href,
-returns void, cannot name the opened page, and requires inspecting pages after the await. These two
-openers are distinct: pages.openUrlInBrowserTab always opens a browser tab, while pages.openUrl
-routes a file-like URL through the content pipeline and lets it choose the editor. The ordinary page-object guidance above remains the
-place for opening files by path with openFile(path).
+pages.logView: push("text") adds one log.info line; push([...]) renders Markdown, Mermaid, grids,
+code and progress and raises the six input dialog types. push() returns at once with the ids of any
+dialogs; the user answers in the page and you read pages.logView.dialogResult(id). Reading
+pages.logView never opens a page; push() creates and focuses it. With several windows, use the
+intended window's logView.
 `;
 
 /**
@@ -132,7 +126,7 @@ export class PageCollectionWrapper implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Pages",
-            summary: "The open pages (tabs) of this window.",
+            summary: "The open pages (tabs) of this window. Page openers return a page summary { id, title, editor, active, … }; its fields: pages.$help.",
             members: PAGES_MEMBERS,
             help: PAGES_HELP,
             children: () => this.aiChildren(),
@@ -157,8 +151,8 @@ export class PageCollectionWrapper implements IAiVisible {
         const activeId = this.pages.query.activePage?.id;
         const popoverId = this.pages.popoverPageId;
         const children: IAiChild[] = [
-            { segment: ".compare", kind: this.compare.aiVision.kind, summary: "active compare pairs and compare-mode controls" },
-            { segment: ".logView", kind: "LogViewEditor", summary: "show the user output or ask them a question — the agent's output channel" },
+            { segment: ".compare", kind: this.compare.aiVision.kind, summary: "compare pairs and controls" },
+            { segment: ".logView", kind: "LogViewEditor", summary: "output and questions for the user" },
         ];
         children.push(...this.all.map((page, i) => {
             const restricted = page.aiVision.restricted?.();

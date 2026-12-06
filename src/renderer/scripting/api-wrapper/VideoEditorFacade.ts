@@ -3,54 +3,32 @@ import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { VideoEditor } from "../../editors/video/VideoEditor";
 
 const VIDEO_ELEMENTS = [
-    { name: "video-url-input", purpose: "Enter a video URL, local source, or cURL request.", where: "top of the Video toolbar" },
-    { name: "video-open-vlc", purpose: "Open the current source in VLC when browser playback is unavailable.", where: "below the video player, when VLC fallback is available" },
+    { name: "video-url-input", purpose: "URL, local path or cURL input.", where: "Video toolbar, top" },
+    { name: "video-open-vlc", purpose: "Open in VLC (when playback fails).", where: "below the player" },
 ] as const;
 
 const VIDEO_EDITOR_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "source", kind: "property", summary: "The raw submitted source URL or path, or undefined before a source is submitted." },
-    { name: "format", kind: "property", summary: "The detected source format: mp4, m3u8, or audio." },
-    { name: "playerState", kind: "property", summary: "The current player lifecycle state, including loading, unsupported format, and error." },
-    { name: "pageMuted", kind: "property", summary: "The model's persistent page/session mute state." },
-    { name: "mediaMounted", kind: "property", summary: "Whether this page currently has a mounted active video or audio element." },
-    { name: "duration", kind: "property", summary: "The live media duration in seconds, or undefined before mount, metadata, or for a non-finite duration." },
-    { name: "currentTime", kind: "property", summary: "The live media current time in seconds, or undefined before mount." },
-    { name: "paused", kind: "property", summary: "Whether the live media element is paused, or undefined before mount." },
-    { name: "volume", kind: "property", summary: "The live media volume from 0 to 1, or undefined before mount." },
-    { name: "muted", kind: "property", summary: "Whether the live media element is muted, or undefined before mount." },
-    { name: "playbackRate", kind: "property", summary: "The live media playback rate, or undefined before mount." },
-    { name: "submitUrl", kind: "method", signature: "submitUrl(text: string): Promise<void>", summary: "Submit a URL, local source, or cURL request and load it as the new source.", caution: "replaces the current source and starts loading a new one" },
-    { name: "play", kind: "method", signature: "play(): Promise<void>", summary: "Start playback on the mounted active media element; may start playback from a page that is not on screen.", caution: "changes audible playback and may affect an open page that is not on screen" },
-    { name: "pause", kind: "method", signature: "pause(): void", summary: "Pause playback on the mounted active media element.", caution: "changes audible playback" },
-    { name: "seek", kind: "method", signature: "seek(time: number): void", summary: "Set the current time on the mounted active media element; may affect a page that is not on screen.", caution: "changes audible playback and may affect an open page that is not on screen" },
-    { name: "toggleMute", kind: "method", signature: "toggleMute(): void", summary: "Toggle the page/session mute state for audio playback.", caution: "changes audible playback" },
-    { name: "openInVlc", kind: "method", signature: "openInVlc(): Promise<void>", summary: "Open the current source in the external VLC player.", caution: "launches an external player" },
+    { name: "source", kind: "property", summary: "Submitted URL or path, or undefined." },
+    { name: "format", kind: "property", summary: "\"mp4\" | \"m3u8\" | \"audio\"." },
+    { name: "playerState", kind: "property", summary: "\"stopped\" | \"loading\" | \"playing\" | \"paused\" | \"unsupported format\" | \"error\"." },
+    { name: "pageMuted", kind: "property", summary: "Session mute state (see toggleMute)." },
+    { name: "mediaMounted", kind: "property", summary: "Whether a media element is mounted; the live properties below need it." },
+    { name: "duration", kind: "property", summary: "Duration in seconds; undefined until finite metadata." },
+    { name: "currentTime", kind: "property", summary: "Current time in seconds." },
+    { name: "paused", kind: "property", summary: "Whether the media is paused." },
+    { name: "volume", kind: "property", summary: "Volume 0..1." },
+    { name: "muted", kind: "property", summary: "Whether the media element is muted." },
+    { name: "playbackRate", kind: "property", summary: "Playback rate." },
+    { name: "submitUrl", kind: "method", signature: "submitUrl(text)", summary: "Load a URL, local path or cURL request as the new source." },
+    { name: "play", kind: "method", signature: "play()", summary: "Start playback, even on a page that is not on screen." },
+    { name: "pause", kind: "method", signature: "pause()", summary: "Pause playback." },
+    { name: "seek", kind: "method", signature: "seek(time)", summary: "Jump to time in seconds." },
+    { name: "toggleMute", kind: "method", signature: "toggleMute()", summary: "Toggle the session-wide mute.", caution: "session-wide, not only this page" },
+    { name: "openInVlc", kind: "method", signature: "openInVlc()", summary: "Open the source in the external VLC player.", caution: "launches VLC" },
 ];
 
-const VIDEO_EDITOR_HELP = `Access via pages[i].editor after narrowing editor.id to "video-view".
-Read-mostly video and audio facade with source/model state and live HTMLMediaElement values. source,
-format, playerState, and pageMuted are model values; live duration, currentTime, paused, volume, muted,
-and playbackRate are synchronous browser
-values from the active media element. They return undefined before the view hands off a media element
-and after it is cleared, and duration is undefined before finite metadata is available. mediaMounted
-is the corresponding null check. Model-backed actions do not require a mounted media element;
-play() rejects and pause()/seek() throw "Media action requires a mounted media element" when none is
-available.
-
-elements is the page-scoped curated inventory of video-url-input and video-open-vlc. VLC controls are
-conditional; hidden controls remain in the inventory with visible: false. Native media controls,
-structural roots, status labels, transient
-menus, tracks, and subtitles are not surfaced. The page-tab popup menu owns standard Pin, Close,
-Duplicate, and Open in New Window actions. There is no video-specific onGetMenuItems contribution;
-the base content-host menu remains page-owned. VLC failures open the read-only VLC Error text
-dialog.
-
-The facade never activates or switches pages for commands, so play() and seek() can affect audible
-playback on an open page that is not on screen; their
-caution metadata calls this out. Reading properties and elements does not activate a page, while
-highlight activates the owning page and waits for its layout before drawing.`;
+const VIDEO_EDITOR_HELP = `Live properties (duration through playbackRate) are undefined while mediaMounted is false; play() rejects and
+pause()/seek() throw then. Commands never switch pages.`;
 
 /** Safe read-mostly facade around VideoEditor for script access. */
 export class VideoEditorFacade extends EditorFacadeBase<VideoEditor> implements IAiVisible {
@@ -62,9 +40,9 @@ export class VideoEditorFacade extends EditorFacadeBase<VideoEditor> implements 
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "VideoEditor",
-            summary: "Read-mostly video and audio facade with live playback properties when media is mounted.",
+            summary: "Video and audio player: source, playback state and controls.",
             members: VIDEO_EDITOR_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: video-view.", name: "Editor display name." },
             help: VIDEO_EDITOR_HELP,
             elements: VIDEO_ELEMENTS,
             summarize: () => ({

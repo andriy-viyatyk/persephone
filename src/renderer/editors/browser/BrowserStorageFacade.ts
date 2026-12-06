@@ -5,15 +5,15 @@ import type { IAiMember, IAiVisionDescriptor, IAiVisible } from "ai-vision";
 export type StorageArea = "local" | "session";
 
 const MEMBERS: readonly IAiMember[] = [
-    { name: "clear", kind: "method", signature: "clear(options?: { prefix?: string; area?: 'local' | 'session' }): Promise<void>", summary: "Clear the selected storage area, optionally removing only keys with a matching prefix." },
-    { name: "set", kind: "method", signature: "set(key: string, value: string, options?: { area?: 'local' | 'session' }): Promise<void>", summary: "Set a string key and value in local or session storage." },
+    { name: "clear", kind: "method", signature: "clear(options?: { prefix, area: 'local' | 'session' })", summary: "Clear the area (default local), or only the keys starting with prefix." },
+    { name: "set", kind: "method", signature: "set(key, value: string, options?: { area: 'local' | 'session' })", summary: "Set a string value (area defaults to local)." },
 ];
 
 export class BrowserStorageFacade implements IAiVisible {
     constructor(private readonly model: BrowserEditor) {}
 
     get aiVision(): IAiVisionDescriptor {
-        return { kind: "BrowserStorage", summary: "Page-scoped local and session storage helpers.", members: MEMBERS, help: "Use clear({ prefix?, area? }) or set(key, value, { area? }); area defaults to local. Values are Web Storage strings.", summarize: () => ({ kind: "BrowserStorage" }) };
+        return { kind: "BrowserStorage", summary: "The page's local and session storage.", members: MEMBERS, summarize: () => ({ kind: "BrowserStorage" }) };
     }
 
     async clear(options: { prefix?: string; area?: StorageArea } = {}): Promise<void> {

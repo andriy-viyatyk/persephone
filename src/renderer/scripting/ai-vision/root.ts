@@ -60,46 +60,46 @@ export interface IAiCallContext {
 export const RESERVED_ROOT_NAMES: readonly string[] = ["windows", "main", "guides", "script", "pipe"];
 
 const ROOT_MEMBERS: IAiVisionDescriptor["members"] = [
-    { name: "pages", kind: "property", summary: "All open pages (tabs) in this window; index by position or page id. To show the user a table, grid, or other output, or ask a question, use pages.logView.push; pages.addEditorPage can create a dedicated grid-json table page." },
-    { name: "page", kind: "property", summary: "The active work page (same as the `page` global in scripts); a right-pinned popover does not replace it." },
-    { name: "helpSearch", kind: "method", signature: "helpSearch(query: string, limit = 20)", summary: "Search the live descriptor graph for object-model paths; use guides.search for documentation text." },
-    { name: "version", kind: "property", summary: "Persephone version string." },
-    { name: "settings", kind: "property", node: true, summary: "Application settings (read/write)." },
+    { name: "pages", kind: "property", summary: "Open pages (tabs) of this window, by position or id; output to the user: pages.logView." },
+    { name: "page", kind: "property", summary: "The active work page (the `page` script global)." },
+    { name: "helpSearch", kind: "method", signature: "helpSearch(query, limit = 20)", summary: "Search this live model for paths; guides.search searches documentation text." },
+    { name: "version", kind: "property", summary: "Persephone version." },
+    { name: "settings", kind: "property", node: true, summary: "Application settings." },
     { name: "themes", kind: "property", node: true, summary: "Inspect, derive, preview, and manage themes." },
-    { name: "languages", kind: "property", node: true, summary: "Read, validate, save, and delete language packs, and apply an available interface language." },
-    { name: "fs", kind: "property", node: true, summary: "File system access (read/write files, list folders).", caution: "writes touch the user's disk" },
-    { name: "ui", kind: "property", node: true, summary: "Dialogs, notifications, progress overlays, screen locks — and ui.elements, which names the on-screen shell controls and what each is for. Asked WHERE something is, or to SHOW the user something, start there and point at it with ui.highlight. Asked to WALK the user THROUGH a screen, use ui.guide.step, which points at a control and then waits for them. A writable property that changes the same thing is a different question." },
-    { name: "dialogs", kind: "property", node: true, summary: "Open renderer dialogs in live display order; use dialogs[i] to inspect and answer one." },
-    { name: "menus", kind: "property", node: true, summary: "The open application popup menu; use menus[0] to inspect items, click an action, or close it." },
-    { name: "shell", kind: "property", node: true, summary: "Open URLs, capture screen snippets, encrypt/decrypt text, and inspect runtime/update versions.", caution: "runs processes with the user's privileges" },
-    { name: "window", kind: "property", node: true, summary: "This window: state, sidebar, zoom, and multi-window actions." },
-    { name: "proc", kind: "property", node: true, summary: "Spawn and manage child processes.", caution: "runs processes with the user's privileges" },
-    { name: "boards", kind: "property", node: true, summary: "Boards — sandboxed mini web-apps: create, open, trust, install, update, and remove." },
-    { name: "siteExtensions", kind: "property", node: true, summary: "Inspect, scaffold, reload, and remove HTTPS site extensions; only the user can approve execution in the browser Trust bar." },
-    { name: "tools", kind: "property", node: true, summary: "Agent Tools: search and execute registered tool scripts, inspect or refresh toolsets, and request user registration or remove one.", caution: "execution runs registered scripts with the user's privileges and registration requires user consent" },
-    { name: "boardVars", kind: "property", node: true, summary: "Administer board environment variables and secrets." },
-    { name: "editors", kind: "property", node: true, summary: "The editor registry: which editors exist and which languages they take." },
-    { name: "capabilities", kind: "property", node: true, summary: "Read-only discovery of indexed capability candidates and handlers." },
+    { name: "languages", kind: "property", node: true, summary: "Interface language packs." },
+    { name: "fs", kind: "property", node: true, summary: "Files and folders.", caution: "writes the user's disk" },
+    { name: "ui", kind: "property", node: true, summary: "Shell dialogs, notifications and named controls. Asked WHERE something is, point at it (ui.highlight) rather than changing it; ui.guide.step walks the user through a screen." },
+    { name: "dialogs", kind: "property", node: true, summary: "Open renderer dialogs; dialogs[i] inspects and answers one." },
+    { name: "menus", kind: "property", node: true, summary: "The open application popup menu (menus[0])." },
+    { name: "shell", kind: "property", node: true, summary: "Open URLs, screen snippets, encryption, runtime and update versions.", caution: "runs processes" },
+    { name: "window", kind: "property", node: true, summary: "This window: state, sidebar, zoom, window.screen automation, other windows." },
+    { name: "proc", kind: "property", node: true, summary: "Child processes.", caution: "runs processes" },
+    { name: "boards", kind: "property", node: true, summary: "Boards, sandboxed mini web-apps: create, open, trust, install, update, remove." },
+    { name: "siteExtensions", kind: "property", node: true, summary: "HTTPS site extensions; only the user approves execution, in the browser Trust bar." },
+    { name: "tools", kind: "property", node: true, summary: "Agent Tools: registered tool scripts and toolsets.", caution: "runs registered scripts; registration needs user consent" },
+    { name: "boardVars", kind: "property", node: true, summary: "Board environment variables and secrets." },
+    { name: "editors", kind: "property", node: true, summary: "Editor registry: editors and the languages they take." },
+    { name: "capabilities", kind: "property", node: true, summary: "Read-only discovery of capability candidates and handlers." },
     { name: "recent", kind: "property", node: true, summary: "Recently opened files." },
     { name: "downloads", kind: "property", node: true, summary: "Download manager." },
-    { name: "menuFolders", kind: "property", node: true, summary: "Configured folders shown in the sidebar." },
-    { name: "events", kind: "property", node: true, summary: "What changed in this renderer window; call events.wait(), and call it again when pending." },
+    { name: "menuFolders", kind: "property", node: true, summary: "Folders configured in the sidebar." },
+    { name: "events", kind: "property", node: true, summary: "What changed in this window; events.wait() waits for the next change." },
     // Answered by the main process before the path reaches this window — listed here so the root
     // hint is complete. See RESERVED_ROOT_NAMES.
-    { name: "windows", kind: "property", summary: "All Persephone windows (open and closed). windows[i] is one window; prefix any path with windows[i]. to target it — without the prefix you are talking to the main window." },
-    { name: "main", kind: "property", summary: "Main-process diagnostics and settings-gated scripting; process-wide, never windows[i].main." },
-    { name: "guides", kind: "property", node: true, summary: "Documentation tree and text search for how to do something or where it is; use guides paths before resources." },
-    { name: "script", kind: "property", node: true, summary: "Execute JavaScript or TypeScript in the renderer with the user's privileges." },
+    { name: "windows", kind: "property", summary: "All Persephone windows, open and closed." },
+    { name: "main", kind: "property", summary: "Main-process diagnostics and settings-gated scripting." },
+    { name: "guides", kind: "property", node: true, summary: "Documentation: tree and text search." },
+    { name: "script", kind: "property", node: true, summary: "Run JavaScript or TypeScript in the renderer." },
 ];
 
 const CLIPBOARD_ROOT_MEMBER: IAiMember = {
     name: "clipboard",
     kind: "property",
     node: true,
-    summary: "Stored clipboard history, available on supported platforms only when clipboard.enabled is true.",
+    summary: "Stored clipboard history; present only when clipboard.enabled is true.",
 };
 
-const SCRIPT_EXECUTION_CAUTION = "runs arbitrary renderer code with the user's privileges; it can read and write files, spawn processes, access the network, and affect the app";
+const SCRIPT_EXECUTION_CAUTION = "runs arbitrary code with the user's privileges";
 
 const HELP_SEARCH_ARGUMENTS = [
     stringRule("query", 'helpSearch("grid")'),
@@ -107,51 +107,24 @@ const HELP_SEARCH_ARGUMENTS = [
 ] as const;
 
 const SCRIPT_MEMBERS: readonly IAiMember[] = [
-    { name: "execute", kind: "method", signature: "execute(code, pageId?, language?)", summary: "Execute JavaScript or TypeScript; long runs and dialogs return a runId for script.result().", caution: SCRIPT_EXECUTION_CAUTION },
-    { name: "result", kind: "method", signature: "result(runId: string, options?: { timeoutMs?: number })", summary: "Wait for and consume a pending renderer script result; a timeout returns the same pending runId." },
+    { name: "execute", kind: "method", signature: "execute(code, pageId?, language?)", summary: "Run JavaScript or TypeScript; a long run or a dialog returns a runId for script.result().", caution: SCRIPT_EXECUTION_CAUTION },
+    { name: "result", kind: "method", signature: "result(runId, options?: { timeoutMs })", summary: "Wait for a pending run's result; a timeout returns the same pending runId." },
 ];
 
 const SCRIPT_HELP = `
-script.execute(code, pageId?, language?) runs code in the renderer execution context. The available
-script globals are app, page, and io; app exposes application services, and page is the selected
-page's script global. If pageId is omitted, execution targets the active work page; a right-pinned
-popover does not change that identity. Pass a page id to target another page explicitly. language is
-optional and may be "javascript" or "typescript"; TypeScript
-is transpiled without type checking.
-
-For a completed run, the last expression is returned as text and the result contains text, language,
-isError, and consoleLogs. console.log, console.info, console.warn, and console.error are captured in
-consoleLogs. Pending runs return a runId envelope instead of a completed result.
-The \`code\` argument must be a string: a wrong code-parameter type is an MCP/tool error. A syntax
-or runtime error thrown by a string of code is not an MCP/tool error; the call succeeds with
-isError: true, error text, and any consoleLogs captured before the failure. Renderer failures include
-the error message and submitted-script stack frames after Persephone's internal frames are removed.
-Side effects performed before an error or timeout remain performed.
-
-This is full-privilege renderer/Node.js execution with no sandbox. Code can read and write files,
-spawn processes, access the network, and change the application. require() is context-bound, but
-otherwise has full Node.js access. script.execute waits at most 25 seconds, below the normal
-30-second renderer bridge timeout. Long runs and scripts blocked on a dialog return
-{ pending: true, runId, pendingReason }; dialog results include attention. Answer the dialog, then
-call script.result(runId, { timeoutMs? }). result waits at most 25 seconds and returns the same id
-while execution continues.
-
-The call resolver may cut long result text or a console argument at maxLength (20,000 by default).
-Raise call's maxLength to return the rest. For detailed API operations, use the app and page paths
-and their descendants; use helpSearch when you need to discover another path. This help is the
-execution contract for script.execute. The separate main.script.execute path runs settings-gated
-main-process code.
-
-The script-only io global also exposes registerProvider(type, factory) and
-registerScheme(scheme, hooks). Factories and hooks are structural values; registrations belong
-to the current renderer session and survive script completion and autoload re-execution. Reusing a
-script-owned provider type or scheme replaces the previous entry with an info report, while
-platform-owned duplicates remain first-wins errors. A renderer reload/restart clears registrations;
-restart recovery for persisted script providers is not available in Phase A.
-
-Inside a renderer script, app.call(path, options?) resolves the renderer tree only; it cannot
-resolve the MCP router's main.* or windows[i].* paths. It returns a bounded plain value, accepts
-args or value (not both), and never returns hints or resolver metadata.
+page is the active work page, or the page pageId names. language is "javascript" (default) or
+"typescript", transpiled without type checking. A completed run returns
+{ text, language, isError, consoleLogs }: text is the last expression, consoleLogs the console output.
+A syntax or runtime error in the code is not a tool error: the call succeeds with isError: true, the
+error text and the logs so far. Side effects before an error or timeout stay done.
+No sandbox: full Node.js (require), files, processes and network.
+execute waits at most 25 s. A long run, or one blocked on a dialog, returns
+{ pending: true, runId, pendingReason } (a dialog adds attention); answer the dialog, then call
+script.result(runId), which also waits at most 25 s. Long text is cut at call's maxLength (20,000).
+io.registerProvider(type, factory) and io.registerScheme(scheme, hooks) last until the renderer
+reloads; reusing a script-owned type or scheme replaces it, a platform-owned one cannot be replaced.
+Inside a script, app.call(path, options?) resolves this renderer's tree only (no main.* or
+windows[i].*), takes args or value, and returns a plain value without hints.
 `.trim();
 
 /**
@@ -161,65 +134,20 @@ args or value (not both), and never returns hints or resolver metadata.
  * can do with it.
  */
 const ROOT_OVERVIEW = `
-Optional tips may appear in MCP results as separate, non-blocking suggestions.
-
-Persephone is a developer notepad on the user's desktop: tabbed pages, each with a specialized
-editor (Monaco text, JSON/CSV grids, markdown, compare, browser). Every path here has
-the same name in scripts, so a hint doubles as a scripting tutorial. Paths address this window;
-prefix windows[i]. to target another, and main is process-wide.
-
-What you can do here:
-  SHOW the user something, or ASK them a question - pages.logView.push([...]) renders markdown,
-    grids, mermaid, code and progress into a page and raises dialogs; it is your output channel.
-  Open and edit content - pages.openFile("C:/path"), then page.content or pages[0].content.
-  Drive a real browser - pages.openUrlInBrowserTab(url), then pages[i].editor.click / type /
-    waitFor / snapshot: Playwright-like automation over a tab the user can watch.
-  Build the user a small app - boards are sandboxed offline web-apps you author
-    (boards.createBoard); once open, you drive the board's own model at pages[i].editor.app.
-  Run code - script.execute("1 + 1") in the renderer, with the app, page and io globals.
-  Point at Persephone's own UI - ui.elements names the on-screen controls, ui.highlight points at
-    one, and ui.guide.step(target, message) walks the user through a screen one control at a time.
-  Reach the machine - fs, proc and shell; all cautioned, because they act with the user's rights.
-  Find things - helpSearch("add rows") searches this live model; guides.* is the documentation.
-
-The members below are the full list. Any of them opens up: call "<name>.$help" for its long-form
-help, or just resolve it.
+Areas:
+  Content - pages (tabs; pages.logView for output to the user), page, editors, recent, menuFolders.
+  Web and board pages - pages[i].editor: Playwright-like automation the user can watch; an open
+    board's own model is pages[i].editor.app.
+  Persephone's own UI - ui (named controls, highlight, walk-throughs), window and window.screen,
+    dialogs, menus.
+  Code and the machine - script, fs, proc, shell; main for the main process.
+  Extending - boards, siteExtensions, tools, capabilities, boardVars, settings, themes, languages.
+  Finding things - helpSearch searches this live model; guides holds the documentation.
 `.trim();
 
 const ROOT_HELP = `
-This is Persephone's live object model. Every path here has the same name in scripts
-(script.execute(code)): "pages[0].content" is "app.pages.all[0].content" there.
-
-The root page is the page the user works on. A right-pinned page may display in a popover over it;
-pages.activePage and page remain the active page, while pages.popoverPage identifies the popover page.
-
-Common paths:
-  pages.logView.push([...])   SHOW the user output (markdown, a grid, mermaid, code, progress) or
-                              ASK them a question — the agent's output channel; see its $help
-  pages["<id>"].content       text of a specific page
-  pages[0].editorSwitches.switchTo("grid-json")  switch the page, then use pages[0].editor.addRows(5)
-  pages.showPage("<id>")      show a page; a right-pinned page opens its popover without becoming active
-  tools.execute               execute a registered tool (use args for tool id and JSON arguments)
-  tools.toolsets              inspect current registered toolsets, including invalid and shadowed entries
-  tools.toolsets.refresh()    refresh the whole registered-tool registry
-  tools.createToolset         scaffold a toolset and offer the existing user registration prompt
-  pages[0].tab.highlight("tab-language")  point the user at one page's tab control ("where is …?", "show me …")
-  script.execute(code)        run renderer JavaScript or TypeScript; see script.$help
-  main.script.execute(code)   run the separate settings-gated main-process scripting path
-  events.recent()             read recent changes, or events.wait() and call it again when pending
-  <path>.$help                long-form help for any node
-
-Rules: arguments for the last segment go in "args" (a JSON array); assignments go in "value";
-the path itself takes only short JSON literals. Unknown members return the valid member list.
-
-Agent Tools are a root-only call namespace, not an app/script member. Search exposes environment
-variable names only; credentials remain in the toolset's .env and never in a call result. Execution
-returns the structured result, including advisory argWarnings when inputSchema is not satisfied;
-the schema is descriptive and the tool script remains authoritative. On failure, use toolsetRoot
-and stderr to repair the tool, call tools.toolsets.refresh(), and run it again. Tool output uses
-the last ##PERSEPHONE_RESULT##<json> marker; unmarked stdout becomes logs or resultText and stderr is
-diagnostics. Toolset refresh is whole-registry only, and createToolset never registers without the
-existing user confirmation; a declined registration can be offered again with the same call.
+In scripts the same paths hang off the app global: "pages[0].content" is app.pages.all[0].content.
+Agent Tools (registered tool scripts and toolsets): see tools.$help.
 `;
 
 export class AiRoot implements IAiVisible {
@@ -292,7 +220,7 @@ export class AiRoot implements IAiVisible {
             : ROOT_MEMBERS;
         return {
             kind: "Persephone",
-            summary: "the root of the object model — a developer notepad with tabbed pages, specialized editors and scripting. page is the active work page, even while a right-pinned page is open in a popover.",
+            summary: "the root of Persephone's object model.",
             members,
             overview: ROOT_OVERVIEW,
             help: ROOT_HELP,
@@ -397,7 +325,7 @@ class ScriptNode implements IAiVisible {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Script",
-            summary: "Renderer script execution in the context where app, page, and editor facades live.",
+            summary: "Renderer script execution, with the app, page and io globals.",
             members: SCRIPT_MEMBERS,
             help: SCRIPT_HELP,
         };

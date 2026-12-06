@@ -13,44 +13,32 @@ import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { GitTreeEditorModel } from "../../editors/git-tree/GitTreeEditorModel";
 
 const GIT_TREE_ELEMENTS = [
-    { name: "git-tree-refresh", purpose: "Refresh the Git Tree history, status, and ref projections.", where: "right side of the Git toolbar" },
-    { name: "git-tree-bottom-tab-select", purpose: "Select the visible Commit or Diff detail tab.", where: "top of the bottom Git panel" },
-    { name: "git-tree-pull", purpose: "Locate the Git Pull/Fetch controls; repository mutation remains element-only.", where: "left side of the Git toolbar, after the repository tag" },
-    { name: "git-tree-push", purpose: "Locate the Git Push control; repository mutation remains element-only.", where: "left side of the Git toolbar, after Pull" },
+    { name: "git-tree-refresh", purpose: "Refresh.", where: "Git toolbar, right" },
+    { name: "git-tree-bottom-tab-select", purpose: "Commit / Diff detail tabs.", where: "top of the bottom panel" },
+    { name: "git-tree-pull", purpose: "Pull/Fetch (UI only).", where: "Git toolbar, after the repository tag" },
+    { name: "git-tree-push", purpose: "Push (UI only).", where: "Git toolbar, after Pull" },
 ] as const;
 
 const GIT_TREE_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "repoRoot", kind: "property", summary: "The loaded repository root, or undefined when detached or unloaded." },
-    { name: "currentRef", kind: "property", summary: "The current branch ref, or undefined for detached HEAD or no repository." },
-    { name: "commits", kind: "property", summary: "Copied loaded commits, capped at the model's 200-commit page." },
-    { name: "loadedCommitCount", kind: "property", summary: "The number of loaded commits, or undefined without a loaded repository." },
-    { name: "hasMore", kind: "property", summary: "Whether another bounded commit page is available." },
-    { name: "selectedCommitHash", kind: "property", summary: "The selected commit hash, or undefined when no commit is selected." },
-    { name: "selectedCommit", kind: "property", summary: "A copied selected commit, or undefined when no commit is selected." },
-    { name: "changes", kind: "property", summary: "Copied staged and unstaged changes, or undefined without a loaded repository." },
-    { name: "refs", kind: "property", summary: "Copied branch, remote, and tag refs, or undefined without a loaded repository." },
-    { name: "aheadBehind", kind: "property", summary: "Copied ahead/behind counts; real zero counts are preserved." },
-    { name: "refresh", kind: "method", signature: "refresh(): void", summary: "Refresh the model-backed Git read projections." },
-    { name: "loadMore", kind: "method", signature: "loadMore(): Promise<void>", summary: "Load one additional bounded 200-commit page." },
-    { name: "openChange", kind: "method", signature: "openChange(path: string, list?: \"unstaged\" | \"staged\"): void", summary: "Open a validated changed path in File Diff.", caution: "navigates the current page" },
-    { name: "revealRef", kind: "method", signature: "revealRef(name: string, kind: \"branch\" | \"remote-branch\" | \"tag\"): void", summary: "Reveal a loaded ref in the mounted Git Tree." },
+    { name: "repoRoot", kind: "property", summary: "Repository root folder." },
+    { name: "currentRef", kind: "property", summary: "Current branch; undefined for a detached HEAD." },
+    { name: "commits", kind: "property", summary: "Loaded commits, at most the first 200 even after loadMore." },
+    { name: "loadedCommitCount", kind: "property", summary: "Number of all loaded commits." },
+    { name: "hasMore", kind: "property", summary: "Whether loadMore can load another page." },
+    { name: "selectedCommitHash", kind: "property", summary: "Selected commit hash, or undefined." },
+    { name: "selectedCommit", kind: "property", summary: "Selected commit, or undefined." },
+    { name: "changes", kind: "property", summary: "{ staged, unstaged } changed files." },
+    { name: "refs", kind: "property", summary: "Local branches, remotes, remote branches and tags." },
+    { name: "aheadBehind", kind: "property", summary: "Ahead/behind counts against the upstream." },
+    { name: "refresh", kind: "method", signature: "refresh()", summary: "Reload history, status and refs." },
+    { name: "loadMore", kind: "method", signature: "loadMore()", summary: "Load the next 200 commits." },
+    { name: "openChange", kind: "method", signature: "openChange(path, list?: \"unstaged\" | \"staged\")", summary: "Open a changed file in File Diff; navigates this page." },
+    { name: "revealRef", kind: "method", signature: "revealRef(name, kind: \"branch\" | \"remote-branch\" | \"tag\")", summary: "Reveal a ref in the tree." },
 ];
 
-const GIT_TREE_HELP = `Access via pages[i].editor after narrowing editor.id to "git-tree".
-Git Tree is a page-scoped no-content-host editor. repoRoot, currentRef, commits, changes, refs,
-aheadBehind, and selection are model-backed snapshots. Detached/unloaded state is undefined;
-attached clean repositories and repositories with no refs return genuine empty arrays and zero
-counts. commits is limited to the first 200 loaded records, loadedCommitCount reports the loaded
-count, and loadMore() requests one additional bounded page.
-
-The curated controls are git-tree-refresh and git-tree-bottom-tab-select plus element-only Pull
-and Push locations. createElements uses highlightOptions: { all: true }: count is the total number
-of matching controls and highlighted is the number of rings drawn. Repeated selectors do not
-identify a commit or row. No facade action commits, checks out, switches, stages, unstages,
-fetches, pulls, or pushes. openChange(), refresh(), loadMore(), and revealRef() call model paths
-only; revealRef() fails clearly when the Git Tree or its mounted target is unavailable.`;
+// Kept: agents looked for commit rows in snapshots (feedback log, EPIC-188 / US-2074).
+const GIT_TREE_HELP = `Read-only: no member commits, checks out, stages, pulls or pushes.
+Commit rows are drawn grid cells, absent from interactive snapshots; click one with window.screen.click('text="<subject>"').`;
 
 function copyCommit(commit: { hash: string; shortHash: string; parents: string[]; subject: string; authorName: string; authorEmail: string; authorDate: number; refs: Array<{ name: string; kind: "head" | "branch" | "remote" | "tag" }> }): IGitCommitSnapshot {
     return {
@@ -82,9 +70,9 @@ export class GitTreeEditorFacade extends EditorFacadeBase<GitTreeEditorModel> im
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "GitTreeEditor",
-            summary: "Git Tree read-mostly history, status, refs, and navigation facade.",
+            summary: "Git Tree: commit history, changes and refs of a repository.",
             members: GIT_TREE_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id: git-tree.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: git-tree.", name: "Editor display name." },
             identityIndex: 0,
             help: GIT_TREE_HELP,
             elements: GIT_TREE_ELEMENTS,

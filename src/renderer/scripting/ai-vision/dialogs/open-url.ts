@@ -9,14 +9,14 @@ const OPEN_URL_FILE = "Open File";
 interface OpenUrlModel { submit(): void; openFile(): void; }
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "message", kind: "property", summary: "The URL or file prompt." },
     { name: "value", kind: "property", summary: "The current URL or file input." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible response button." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by exact button label." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without opening anything." },
 ] as const;
-const AI_VISION = descriptor("OpenUrlDialog", "A file or URL dialog awaiting a response.", MEMBERS);
+const AI_VISION = descriptor("OpenUrlDialog", "An open file or URL dialog.", MEMBERS);
 
 export class OpenUrlDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}

@@ -56,7 +56,7 @@ import { boardDialogs, answerBoardDialog } from "../../editors/board/board-dialo
 import { boardRegistry } from "../../api/boards/board-registry";
 import { boardSecondaryPanelId } from "../../editors/board/board-secondary";
 import { projectBoardManifest } from "./board-manifest-projection";
-import { BROWSER_AUTOMATION_MEMBERS } from "../ai-vision/browser-automation-members";
+import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../ai-vision/browser-automation-members";
 import { appCallTimeout } from "../../api/ai-vision-call-timeout";
 import { isPositiveIntegerTimeout, resolveBoardCallTimeout } from "../../../shared/ai-vision-timeout";
 import type { IAiCallContext } from "../ai-vision/root";
@@ -86,9 +86,9 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
     get aiVision(): IAiVisionDescriptor {
         const registration = this.editor.aiVision.getRegistration();
         const app = registration ? this.getAiVisionProxy(registration) : undefined;
-        return this.describeEditor({
+        const descriptor = this.describeEditor({
             kind: "BoardEditor",
-            summary: "Board chrome, trust, metadata, frame automation, panels, and reload facade.",
+            summary: "Board page: frame automation, trust state, metadata, secondary views, reload.",
             members: [
                 ...BROWSER_AUTOMATION_MEMBERS,
                 ...BOARD_AUTOMATION_TAB_MEMBERS,
@@ -96,8 +96,8 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
                 ...(app ? [APP_MEMBER] : []),
             ],
             identitySummaries: {
-                id: `The concrete board editor id: board-view or ${BOARD_EDITOR_ID_PREFIX}<root>.`,
-                name: "The board editor's registry display name.",
+                id: `board-view, or ${BOARD_EDITOR_ID_PREFIX}<root> as a file/folder editor.`,
+                name: "Registry display name.",
             },
             identityIndex: BROWSER_AUTOMATION_MEMBERS.length + BOARD_AUTOMATION_TAB_MEMBERS.length,
             help: BOARD_HELP,
@@ -120,6 +120,7 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
                 ...(this.statusText !== undefined ? { statusText: this.statusText } : {}),
             }),
         });
+        return { ...descriptor, groups: AUTOMATION_MEMBER_GROUPS };
     }
 
     /** List the board's main frame and declared secondary-view frames without attaching to CDP. */
@@ -333,9 +334,8 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
 
     private restricted(): string | undefined {
         return this.renderState === "untrusted"
-            ? "This board's content is restricted until the user answers the Trust-this-Board dialog "
-                + "(shown as \"Trust this board?\"). The facade reports trust state but never grants trust "
-                + "or accepts a trust decision."
+            ? "Board content is restricted until the user answers the \"Trust this board?\" dialog; "
+                + "this facade never grants trust."
             : undefined;
     }
 

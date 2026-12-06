@@ -4,16 +4,16 @@ import { normalizeDialogButton } from "../../../api/dialogs/dialog-buttons";
 import { cancelDialog, closeWithResult, descriptor, dialogState, resolveDialogButton, type DialogAdapter, type DialogEntry } from "./shared";
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "message", kind: "property", summary: "The input prompt." },
     { name: "value", kind: "property", summary: "The current input value." },
-    { name: "buttons", kind: "property", summary: "Visible response buttons." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
     { name: "options", kind: "property", summary: "Visible radio options, if any." },
     { name: "selectedOption", kind: "property", summary: "The selected radio option, if any." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible response button; returns the boolean close result." },
-    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog without selecting a response." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by button id or exact label; returns the close result." },
+    { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss without answering." },
 ] as const;
-const AI_VISION = descriptor("InputDialog", "An input dialog awaiting a response.", MEMBERS);
+const AI_VISION = descriptor("InputDialog", "A text-input question.", MEMBERS);
 
 export class InputDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}

@@ -20,13 +20,13 @@ const WAIT_ARGUMENTS = [
 ] as const;
 
 const EVENTS_MEMBERS: readonly IAiMember[] = [
-    { name: "recent", kind: "method", signature: "recent(limit = 50)", summary: "Read the newest retained events, newest first." },
-    { name: "since", kind: "method", signature: "since(seq)", summary: "Read retained events newer than seq (up to the 200 retained entries; use call maxLength to bound the returned text)." },
-    { name: "count", kind: "property", summary: "How many events are currently retained in this window's event log." },
-    { name: "wait", kind: "method", signature: "wait(timeoutMs?)", summary: "Wait up to timeoutMs (default 50000, max 110000) for an event newer than this call's cursor; if pending is true, call events.wait() again." },
+    { name: "recent", kind: "method", signature: "recent(limit = 50)", summary: "Newest retained events, newest first." },
+    { name: "since", kind: "method", signature: "since(seq)", summary: "Retained events newer than seq.", help: "No limit beyond the 200 retained entries; use the call's maxLength to bound the text." },
+    { name: "count", kind: "property", summary: "Events retained in this window's log (ring of 200)." },
+    { name: "wait", kind: "method", signature: "wait(timeoutMs?)", summary: "Wait for the next event (default 50 s, max 110 s); if it returns pending: true, call it again." },
 ];
 
-const EVENTS_HELP = "Call `events.recent()` to read the newest events or `events.since(seq)` for a precise range. `since(seq)` has no additional limit and can return all 200 retained entries; use the call's `maxLength` when the returned text must be bounded. Call `events.wait()` to wait for a change. If it returns `pending: true`, call `events.wait()` again. `recent()` is newest first, `since(seq)` uses sequence numbers, `count` is the retained ring size, and `wait()` is bounded to 50,000 ms by default or 110,000 ms for an explicit timeout. A `page-activated` event means a page you had been working with is hidden: it has no layout box, so its `elements` report not visible and `window.screen.snapshot()` shows the active page instead. Re-activate it with `pages.showPage(pageId)` before trusting anything geometry-dependent. Switches you asked for yourself are not reported, and neither is moving between two pages grouped side by side, since both stay on screen.";
+const EVENTS_HELP = "If `wait()` returns `pending: true`, call `events.wait()` again. Page switches you asked for yourself are not reported, nor are moves between two grouped pages. After a `page-activated` event the page you were working with is hidden: its `elements` report not visible and `window.screen.snapshot()` shows the active page, so call `pages.showPage(pageId)` before anything geometry-dependent.";
 
 interface EventsWaitResult {
     pending: boolean;
@@ -136,7 +136,7 @@ export class EventsNode {
 
 const EVENTS_DESCRIPTOR: IAiVisionDescriptor = {
     kind: "Events",
-    summary: "Recent changes in this renderer window; read them or wait for the next one.",
+    summary: "Changes and user actions in this window; read them or wait for the next one. Switches you asked for yourself are not reported.",
     members: EVENTS_MEMBERS,
     help: EVENTS_HELP,
 };

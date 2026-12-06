@@ -5,65 +5,48 @@ import type { MnemeRootEditorModel } from "../../editors/mneme-root/MnemeRootEdi
 import type { WikiSearchHit } from "../../api/mneme-types";
 
 const MNEME_ROOT_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "mneme-search-input", purpose: "Locate the Mneme search query input.", where: "left side of the Mneme search toolbar" },
-    { name: "mneme-search-mode", purpose: "Locate the Mneme text/vector/hybrid search-mode selector.", where: "search toolbar, after the query field" },
-    { name: "mneme-filters-toggle", purpose: "Locate the Mneme search filters toggle.", where: "search toolbar, after the search mode" },
-    { name: "mneme-search-run", purpose: "Locate the Mneme search submit control.", where: "right side of the Mneme search toolbar" },
-    { name: "mneme-filter-tags", purpose: "Locate the included-tag filter.", where: "expanded Filters panel, first filter row" },
-    { name: "mneme-filter-exclude-tags", purpose: "Locate the excluded-tag filter.", where: "expanded Filters panel, second filter row" },
-    { name: "mneme-filter-date-from", purpose: "Locate the inclusive lower date filter.", where: "expanded Filters panel, date range left side" },
-    { name: "mneme-filter-date-to", purpose: "Locate the inclusive upper date filter.", where: "expanded Filters panel, date range right side" },
-    { name: "mneme-filters-clear", purpose: "Locate the visible clear-filters control.", where: "expanded Filters panel, bottom-right" },
+    { name: "mneme-search-input", purpose: "Search query.", where: "search toolbar, left" },
+    { name: "mneme-search-mode", purpose: "Search mode selector.", where: "search toolbar, after the query" },
+    { name: "mneme-filters-toggle", purpose: "Show filters.", where: "search toolbar, after the mode" },
+    { name: "mneme-search-run", purpose: "Run search.", where: "search toolbar, right" },
+    { name: "mneme-filter-tags", purpose: "Included tags.", where: "Filters panel, first row" },
+    { name: "mneme-filter-exclude-tags", purpose: "Excluded tags.", where: "Filters panel, second row" },
+    { name: "mneme-filter-date-from", purpose: "Date from.", where: "Filters panel, date range left" },
+    { name: "mneme-filter-date-to", purpose: "Date to.", where: "Filters panel, date range right" },
+    { name: "mneme-filters-clear", purpose: "Clear filters.", where: "Filters panel, bottom right" },
 ];
 
 const MNEME_ROOT_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "rootFolder", kind: "property", summary: "The configured root folder, or undefined when empty." },
-    { name: "rootName", kind: "property", summary: "The resolved Mneme root name, or undefined before resolution." },
-    { name: "resolving", kind: "property", summary: "Whether the model is resolving the root against Mneme." },
-    { name: "error", kind: "property", summary: "The root-resolution error, or undefined when there is none." },
-    { name: "query", kind: "property", summary: "The current search query." },
-    { name: "mode", kind: "property", summary: "The current validated search mode." },
-    { name: "filterTags", kind: "property", summary: "Copied included-tag filters." },
-    { name: "filterExcludeTags", kind: "property", summary: "Copied excluded-tag filters." },
-    { name: "dateFrom", kind: "property", summary: "The inclusive lower date bound, or undefined when cleared." },
-    { name: "dateTo", kind: "property", summary: "The inclusive upper date bound, or undefined when cleared." },
-    { name: "tagVocab", kind: "property", summary: "Copied tag vocabulary after a successful model-backed load." },
-    { name: "selectedDocumentHref", kind: "property", summary: "The selected document's model/tree href, or undefined when none is selected." },
-    { name: "hasSearched", kind: "property", summary: "Whether a search attempt has completed." },
-    { name: "searching", kind: "property", summary: "Whether a search call is in flight." },
-    { name: "results", kind: "property", summary: "Copied search hits after a search attempt, or undefined before one." },
-    { name: "searchNote", kind: "property", summary: "The current search degradation note, or undefined when absent." },
-    { name: "searchError", kind: "property", summary: "The current search error, or undefined when absent." },
-    { name: "setQuery", kind: "method", signature: "setQuery(query: string): void", summary: "Set the query without starting a search." },
-    { name: "setMode", kind: "method", signature: "setMode(mode: MnemeSearchMode): void", summary: "Set text, vector, or hybrid mode without starting a search." },
-    { name: "setFilterTags", kind: "method", signature: "setFilterTags(tags: string[]): void", summary: "Set included-tag filters." },
-    { name: "setExcludeTags", kind: "method", signature: "setExcludeTags(tags: string[]): void", summary: "Set excluded-tag filters." },
-    { name: "setDateFrom", kind: "method", signature: "setDateFrom(date: string): void", summary: "Set or clear the inclusive lower date bound." },
-    { name: "setDateTo", kind: "method", signature: "setDateTo(date: string): void", summary: "Set or clear the inclusive upper date bound." },
-    { name: "clearFilters", kind: "method", signature: "clearFilters(): void", summary: "Clear all tag and date filters." },
-    { name: "runSearch", kind: "method", signature: "runSearch(): Promise<void>", summary: "Run the model-backed search with the current query and filters." },
+    { name: "rootFolder", kind: "property", summary: "Root folder, or undefined." },
+    { name: "rootName", kind: "property", summary: "Mneme root name; undefined until resolved." },
+    { name: "resolving", kind: "property", summary: "Whether the root is being resolved." },
+    { name: "error", kind: "property", summary: "Root-resolution error, or undefined." },
+    { name: "query", kind: "property", summary: "Search query." },
+    { name: "mode", kind: "property", summary: "Search mode: \"text\" | \"vector\" | \"hybrid\"." },
+    { name: "filterTags", kind: "property", summary: "Included tags." },
+    { name: "filterExcludeTags", kind: "property", summary: "Excluded tags." },
+    { name: "dateFrom", kind: "property", summary: "Inclusive lower date bound, or undefined." },
+    { name: "dateTo", kind: "property", summary: "Inclusive upper date bound, or undefined." },
+    { name: "tagVocab", kind: "property", summary: "Tags of the root; undefined until loaded." },
+    { name: "selectedDocumentHref", kind: "property", summary: "Selected document href, or undefined." },
+    { name: "hasSearched", kind: "property", summary: "Whether a search has completed." },
+    { name: "searching", kind: "property", summary: "Whether a search is running." },
+    { name: "results", kind: "property", summary: "{ uri, title, tags, snippet, score }[]; undefined before a search, [] on no hits or failure." },
+    { name: "searchNote", kind: "property", summary: "Note when the search mode degraded, or undefined." },
+    { name: "searchError", kind: "property", summary: "Search error, or undefined." },
+    { name: "setQuery", kind: "method", signature: "setQuery(query)", summary: "Set the query; does not search." },
+    { name: "setMode", kind: "method", signature: "setMode(mode: \"text\" | \"vector\" | \"hybrid\")", summary: "Set the mode; does not search." },
+    { name: "setFilterTags", kind: "method", signature: "setFilterTags(tags: string[])", summary: "Set included tags." },
+    { name: "setExcludeTags", kind: "method", signature: "setExcludeTags(tags: string[])", summary: "Set excluded tags." },
+    { name: "setDateFrom", kind: "method", signature: "setDateFrom(date)", summary: "Set the lower date bound; \"\" clears it." },
+    { name: "setDateTo", kind: "method", signature: "setDateTo(date)", summary: "Set the upper date bound; \"\" clears it." },
+    { name: "clearFilters", kind: "method", signature: "clearFilters()", summary: "Clear tag and date filters." },
+    { name: "runSearch", kind: "method", signature: "runSearch()", summary: "Search with the current query and filters." },
 ];
 
-const MNEME_ROOT_HELP = `Access via pages[i].editor after narrowing editor.id to "mneme-root".
-This page-scoped facade exposes the resolved root, search query/mode, tag/date filters, selected
-document href, tag vocabulary, search status, and copied ranked search hits. It is a configuration
-and browsing surface, not a knowledge-base or filesystem API. It never exposes rendered Markdown,
-the tree provider, tree nodes, document contents, or document mutation operations; document work
-belongs to the Mneme MCP server.
-
-Empty root, date, and message strings are returned as undefined. filterTags and
-filterExcludeTags are always copied arrays, including []. tagVocab is absent until the model has
-successfully loaded the vocabulary, then remains [] when the vocabulary is genuinely empty.
-results is absent before a search has run, and is [] after a completed no-hit or failed/no-client
-attempt. Result records and their tag arrays are copied, and absent optional snapshot fields are
-omitted. selectedDocumentHref is model/tree state only; selection and document opening remain in
-page.panels["mneme-tree"].
-
-setMode validates runtime values against exactly text, vector, and hybrid. runSearch delegates to
-the model; an empty query or unresolved root follows the model's no-search behavior and does not
-manufacture a result array.`;
+// Kept: agents expected this page to survive opening a document (feedback log, EPIC-188 / US-2075).
+const MNEME_ROOT_HELP = `Documents are listed and opened in page.panels["mneme-tree"]; opening one replaces this page with a Markdown page,
+so read results first. Document contents and edits go through the Mneme MCP server.`;
 
 export class MnemeRootEditorFacade extends EditorFacadeBase<MnemeRootEditorModel> implements IAiVisible, IMnemeRootEditor {
     constructor(
@@ -78,9 +61,9 @@ export class MnemeRootEditorFacade extends EditorFacadeBase<MnemeRootEditorModel
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "MnemeRootEditor",
-            summary: "Model-backed Mneme root search and browsing-state facade.",
+            summary: "Mneme root: search one knowledge-base root by text, vector or hybrid.",
             members: MNEME_ROOT_MEMBERS,
-            identitySummaries: { id: "The concrete current editor id: mneme-root.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: mneme-root.", name: "Editor display name." },
             identityIndex: 0,
             help: MNEME_ROOT_HELP,
             elements: MNEME_ROOT_ELEMENTS,

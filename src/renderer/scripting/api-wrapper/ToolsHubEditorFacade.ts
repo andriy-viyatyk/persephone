@@ -6,39 +6,20 @@ import type { ToolsHubEditor } from "../../editors/tools-hub/ToolsHubEditor";
 const VALID_HUB_TABS: readonly HubTab[] = ["editors", "search", "tools", "site-extensions"];
 
 const TOOLS_HUB_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "tools-hub-tabs", purpose: "Locate the hub's Editors, Search, Tools, and Site extensions tab switcher.", where: "top of the Tools & Editors hub" },
-    { name: "search-boards-filter", purpose: "Locate the Search boards query field.", where: "Search boards tab, top of the search body" },
-    { name: "search-boards-refresh", purpose: "Locate the Search boards catalog refresh control.", where: "Search boards tab, beside the query field" },
-    { name: "site-extensions-filter", purpose: "Locate the Site extensions filter field (name, id, or host).", where: "Site extensions tab, top of the list" },
-    { name: "site-extensions-refresh", purpose: "Locate the Site extensions list refresh control.", where: "Site extensions tab, beside the filter field" },
+    { name: "tools-hub-tabs", purpose: "Editors / Search / Tools / Site extensions tabs.", where: "top of the hub" },
+    { name: "search-boards-filter", purpose: "Board search query.", where: "Search tab, top" },
+    { name: "search-boards-refresh", purpose: "Refresh the board catalog.", where: "Search tab, beside the query" },
+    { name: "site-extensions-filter", purpose: "Filter by name, id or host.", where: "Site extensions tab, top" },
+    { name: "site-extensions-refresh", purpose: "Refresh the list.", where: "Site extensions tab, beside the filter" },
 ];
 
 const TOOLS_HUB_MEMBERS: readonly IAiMember[] = [
-
-
-    { name: "activeTab", kind: "property", summary: "The model-backed active tab, or undefined for absent or invalid persisted state." },
-    { name: "setTab", kind: "method", signature: "setTab(tab: HubTab): void", summary: "Select editors, search, tools, or site-extensions." },
+    { name: "activeTab", kind: "property", summary: "\"editors\" | \"search\" | \"tools\" | \"site-extensions\", or undefined." },
+    { name: "setTab", kind: "method", signature: "setTab(tab: \"editors\" | \"search\" | \"tools\" | \"site-extensions\")", summary: "Switch the tab." },
 ];
 
-const TOOLS_HUB_HELP = `Access via pages[i].editor after narrowing editor.id to "tools-hub-view".
-The model-backed activeTab is one of "editors", "search", "tools", or "site-extensions";
-setTab() accepts only those values and rejects guesses. The Tools tab's canonical data path is
-tools.toolsets[...], not a projection of the hub's visual tree. Explorer/sidebar tool trees belong
-to page.panels.
-
-No facade member registers, trusts, or untrusts a toolset, accepts a trust decision, or accepts or
-returns a secret. Values from .env never appear; env is names only in the canonical tools path.
-The existing RegisterToolsetDialog consent path remains the only registration route.
-
-The Site extensions tab lists installed site extensions with their trust state. No facade member
-trusts an extension; trust is answered in the browser page's consent bar (see
-pages[i].editor.trustSiteExtension()).
-
-elements is the curated, page-scoped list of the tab switcher, the Search boards controls, and the
-Site extensions filter and refresh; repeated matches use { all: true }. Tab-specific controls may
-be invisible when another tab is active. Structural
-roots, repeated rows, sidebar trees, pinned rails, menus, and overlays are not part of this editor
-list.`;
+const TOOLS_HUB_HELP = `Data behind the tabs: toolsets are tools.toolsets[...]; list rows are not elements (use text locators).
+A site extension is trusted in the browser page's consent bar (pages[i].editor.trustSiteExtension()), not here.`;
 
 export class ToolsHubEditorFacade extends EditorFacadeBase<ToolsHubEditor> implements IAiVisible, IToolsHubEditor {
     constructor(
@@ -53,9 +34,9 @@ export class ToolsHubEditorFacade extends EditorFacadeBase<ToolsHubEditor> imple
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "ToolsHubEditor",
-            summary: "Model-backed Tools & Editors hub tab state and curated controls.",
+            summary: "Tools & Editors hub: editors, board search, agent tools and site extensions.",
             members: TOOLS_HUB_MEMBERS,
-            identitySummaries: { id: "The concrete editor id: tools-hub-view.", name: "The editor's registry display name." },
+            identitySummaries: { id: "Editor id: tools-hub-view.", name: "Editor display name." },
             identityIndex: 0,
             help: TOOLS_HUB_HELP,
             elements: TOOLS_HUB_ELEMENTS,

@@ -11,42 +11,42 @@ import { invalidUiPushEntryError, normalizeUiPushEntry } from "../../api/mcp/ui-
 import type { NormalizedUiPushEntry } from "../../api/mcp/ui-push-validation";
 
 const LOG_VIEW_ELEMENTS: readonly IAiElementDeclaration[] = [
-    { name: "log-clear", purpose: "Clear all Log View entries after confirmation." },
-    { name: "log-toggle-timestamps", purpose: "Toggle timestamps in Log View entries." },
-    { name: "log-grid-open-in-editor", purpose: "Open a displayed grid output in a dedicated editor." },
-    { name: "log-markdown-open-in-editor", purpose: "Open a displayed Markdown output in a dedicated editor." },
-    { name: "log-mermaid-open-in-editor", purpose: "Open a displayed Mermaid output in a dedicated editor." },
-    { name: "log-mermaid-copy", purpose: "Copy a displayed Mermaid output from the Log View." },
-    { name: "log-text-open-in-editor", purpose: "Open displayed text output in a dedicated editor." },
-    { name: "log-radio-group", purpose: "Locate every mounted radio-button dialog group." },
-    { name: "log-select", purpose: "Locate every mounted select dialog control." },
-    { name: "log-text-input", purpose: "Locate every mounted text-input dialog control." },
-    { name: "log-dialog-button", purpose: "Locate every mounted Log View dialog answer button." , selector: '[data-name^="log-button-"]' },
-    { name: "log-dialog-checkbox", purpose: "Locate every mounted Log View dialog checkbox." , selector: '[data-name^="log-checkbox-"]' },
+    { name: "log-clear", purpose: "Clear all entries." },
+    { name: "log-toggle-timestamps", purpose: "Toggle timestamps." },
+    { name: "log-grid-open-in-editor", purpose: "Open a grid output in an editor." },
+    { name: "log-markdown-open-in-editor", purpose: "Open a Markdown output in an editor." },
+    { name: "log-mermaid-open-in-editor", purpose: "Open a Mermaid output in an editor." },
+    { name: "log-mermaid-copy", purpose: "Copy a Mermaid output." },
+    { name: "log-text-open-in-editor", purpose: "Open a text output in an editor." },
+    { name: "log-radio-group", purpose: "Every radio question group." },
+    { name: "log-select", purpose: "Every select question." },
+    { name: "log-text-input", purpose: "Every text-input question." },
+    { name: "log-dialog-button", purpose: "Every question answer button." , selector: '[data-name^="log-button-"]' },
+    { name: "log-dialog-checkbox", purpose: "Every question checkbox." , selector: '[data-name^="log-checkbox-"]' },
 ];
 
 const LOG_VIEW_MEMBERS: readonly IAiMember[] = [
-    { name: "entries", kind: "property", summary: "Fresh copied Log View entry snapshots, or undefined without an attached host." },
-    { name: "entryCount", kind: "property", summary: "The number of parsed entries, including zero, or undefined when detached." },
-    { name: "error", kind: "property", summary: "The actual JSONL parse error, or undefined for a valid parse or detached editor." },
-    { name: "showTimestamps", kind: "property", summary: "The real timestamp visibility boolean, or undefined when detached." },
-    { name: "push", kind: "method", signature: "push(entries): ILogPushResult", summary: "Show the user a message, table/grid (output.grid), or Markdown (output.markdown), or ask a question: append one string or flat entry object, or an array of them, and return ids immediately.", caution: "writes Log View JSONL content; inline dialogs wait for the user in the Log View page" },
-    { name: "dialogResult", kind: "method", signature: "dialogResult(id: string): ILogDialogResult | undefined", summary: "Read a copied resolved or unresolved inline dialog entry." },
-    { name: "clear", kind: "method", signature: "clear(): void", summary: "Remove all Log View entries; returns null after clearing.", caution: "deletes the page's JSONL content" },
-    { name: "toggleTimestamps", kind: "method", signature: "toggleTimestamps(): void", summary: "Toggle persisted Log View timestamps.", caution: "changes persisted Log View settings" },
+    { name: "entries", kind: "property", summary: "Copied entry snapshots." },
+    { name: "entryCount", kind: "property", summary: "Number of entries." },
+    { name: "error", kind: "property", summary: "JSONL parse error, or undefined." },
+    { name: "showTimestamps", kind: "property", summary: "Whether timestamps are shown." },
+    {
+        name: "push", kind: "method", signature: "push(entries): { entryIds, dialogIds }",
+        summary: "Show the user text, Markdown, a grid or progress, or ask a question; returns ids at once. Grid content is a string.",
+        help: `Accepts a string (one log.info line), one flat entry object, or an array of either; returns { entryIds, dialogIds } immediately ([] for empty input).
+Types: log.log, log.text, log.info, log.warn, log.error, log.success; output.text, output.markdown, output.mermaid, output.grid, output.progress; questions input.confirm, input.text, input.buttons, input.checkboxes, input.radioboxes, input.select. Unknown types are rejected.
+An output.grid's content is always a STRING: a JSON array by default, or CSV text with contentType: "csv" beside it — without it CSV text is parsed as JSON and rejected.
+Exact entry shapes and examples: guides["formats/ui-push"].`,
+    },
+    { name: "dialogResult", kind: "method", signature: "dialogResult(id): ILogDialogResult | undefined", summary: "Poll a question's answer by its dialog id." },
+    { name: "clear", kind: "method", signature: "clear()", summary: "Remove all entries.", caution: "deletes all entries" },
+    { name: "toggleTimestamps", kind: "method", signature: "toggleTimestamps()", summary: "Toggle timestamps.", caution: "persists a setting" },
 ];
 
-const LOG_VIEW_HELP = `Access via pages[i].editor after narrowing editor.id to "log-view", or read pages.logView for the fixed MCP Log View writer.
-The facade is model-backed: entries are fresh deep-copied snapshots, actions do not inspect views, DOM controls, clipboard state, or live model arrays, and pages[i].content remains the raw JSONL content because Log View has a content host.
-When attached, entries is [] for a valid empty Log View, entryCount is its real count including 0, error is the actual parse error or undefined for a valid parse, and showTimestamps is the real boolean including false. Detached host-backed state is undefined; false, 0, "", null, and [] are never used as absence markers.
-push accepts one plain string, one valid flat entry object, or an array of either. A plain string is shorthand for one log.info line. It validates and normalizes the documented flat entries, returns immediately with fresh entryIds and dialogIds arrays (including [] for empty input), and supports string shorthand, log levels, text/Markdown/Mermaid, JSON/CSV grids, progress, and all six input dialog types. A grid's content is always a STRING: JSON by default, or CSV text with contentType: "csv" beside it — without that discriminator CSV text is parsed as JSON and rejected. These exact entry and dialog examples remain in the ui-push resource.
-Log View dialogs are inline entries, not renderer dialogs: they do not appear in dialogs[0], the agent cannot answer them, and the user must answer them in the Log View page. Read dialogResult(id): it is undefined only when that entry no longer exists, { id, status: "unresolved" } while button is undefined, or { id, status: "resolved", entry } once button exists, including falsy button and answer fields.
-pages.logView.push() is non-blocking, including when it creates input dialogs: it returns entryIds
-and dialogIds, and an unresolved dialog raises call attention until the user answers it in Log View.
-There is no automatic user-response timeout; a pending dialog means the user has not answered it.
-The call result omits fields that are absent; it does not replace an absent field with null.
-The curated elements are page-scoped. Prefix selectors log-dialog-button and log-dialog-checkbox locate control families; highlight passes highlightOptions: { all: true }. A highlight result's count is total matches and highlighted is the number actually ringed or capped by the overlay. Output open/copy controls are locations only because their handlers remain view-owned; use entries or push for model-backed data.
-`;
+const LOG_VIEW_HELP = `pages.logView is the agent's Log View (created on first push); a log-view page's editor is the same facade. The page's content is the raw JSONL.
+push never blocks. Its input.* entries are inline questions, not dialogs: they never appear in dialogs, you cannot answer them, and there is no timeout — the user answers in the Log View. Poll dialogResult(id) with the returned dialogIds: { id, status: "unresolved" } until answered, then { id, status: "resolved", entry }; undefined means the entry is gone. An unanswered question raises call attention.
+CSV in a grid: content is the CSV string plus contentType: "csv" (see push.$help).
+log-dialog-button and log-dialog-checkbox match every mounted control of that family. Open/copy controls are locations only; read data through entries.`;
 
 export class LogViewEditorFacade extends EditorFacadeBase<LogViewEditor> implements IAiVisible {
     private readonly resolveEditor: () => LogViewEditor | undefined;
@@ -76,11 +76,11 @@ export class LogViewEditorFacade extends EditorFacadeBase<LogViewEditor> impleme
     get aiVision(): IAiVisionDescriptor {
         return this.describeEditor({
             kind: "LogViewEditor",
-            summary: "Log View entries, inline dialog read-back, and cautious model-backed actions.",
+            summary: "Log View: show the user output and ask questions.",
             members: LOG_VIEW_MEMBERS,
             identitySummaries: {
-                id: "The concrete editor id: log-view.",
-                name: "The editor's registry display name.",
+                id: "Always log-view.",
+                name: "Editor display name.",
             },
             help: LOG_VIEW_HELP,
             elements: LOG_VIEW_ELEMENTS,

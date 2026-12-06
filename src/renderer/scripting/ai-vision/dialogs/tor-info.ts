@@ -5,15 +5,15 @@ import { cancelDialog, closeWithResult, descriptor, dialogState, requireButton, 
 const CLOSE_TOR_INFO = "Close";
 
 const MEMBERS = [
-    { name: "title", kind: "property", summary: "The dialog title." },
+    { name: "title", kind: "property", summary: "Dialog title." },
     { name: "message", kind: "property", summary: "The Tor connection explanation." },
     { name: "partition", kind: "property", summary: "The Tor browser partition." },
     { name: "loading", kind: "property", summary: "Whether the exit address is loading." },
     { name: "reconnecting", kind: "property", summary: "Whether Tor is restarting." },
     { name: "info", kind: "property", summary: "Safe displayed exit-node information." },
     { name: "note", kind: "property", summary: "The latest displayed Tor status note." },
-    { name: "buttons", kind: "property", summary: "Visible closing buttons." },
-    { name: "click", kind: "method", signature: "click(button: string)", summary: "Click an exact visible closing button." },
+    { name: "buttons", kind: "property", summary: "Button labels." },
+    { name: "click", kind: "method", signature: "click(button)", summary: "Click by exact button label." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss the dialog." },
 ] as const;
 const AI_VISION = descriptor("TorInfoDialog", "A Tor connection information dialog.", MEMBERS);

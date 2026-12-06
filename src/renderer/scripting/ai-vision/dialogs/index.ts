@@ -72,9 +72,9 @@ export class DialogsNode {
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "Dialogs",
-            summary: "Open renderer dialogs indexed in live display order.",
+            summary: "Open app dialogs, in display order.",
             members: MEMBERS,
-            help: "dialogs[i] is a live dialog adapter. click(value) prefers a unique exact button id, then accepts a unique exact displayed label; use cancel() to dismiss. Adapters whose action closes with a result expose that boolean; action-specific adapters may return undefined.",
+            help: "dialogs[i].click(value) takes an exact button id, else a unique exact label; cancel() dismisses. A dialog asks the USER: if they have not said which button, never choose one that discards work or data — report the question and its options. With no dialog open, dialogs[0] fails; read dialogs first.",
             children: () => this.children(),
             index: (key) => this.index(key),
         };
