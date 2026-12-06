@@ -1797,3 +1797,10 @@ entry can touch more than one theme.
 - **What actually happened:** A4 scored P in one run of three. N1: the capped children carried no roots, and one run read `boards[0..75]` one by one (80 calls). Later runs called `boards.list()`, which is cut at the default `maxLength` (about 26,000 chars for 76 boards) and needs a second read.
 - **How it was resolved:** A4: one clause in the BrowserEditor body, C 3/3. N1: the `childrenMore` pointer says the entries carry no roots, and `list()` says it is one read-only call that needs a higher `maxLength` for many boards. Now C 3/3 at 6 calls against a baseline of P at 3. The uncapped children were not restored: they cost 9,600 chars on every `boards` read.
 - **Suggested improvement:** Give `list()` a compact shape, or give a concrete `maxLength` figure.
+
+### 2026-12-06 · user report · AiVision Explorer board (persephone.call)
+- **Area:** board `persephone.call()` / root members
+- **What the agent expected:** That every root member the overview lists can be read from a board, as it can from the MCP `call` tool.
+- **What actually happened:** Expanding `guides` failed with "has no AiVision descriptor". The MCP tool answers `guides`, `main` and `windows` in the main process; a board call goes straight to the hosting window, which lists those names but holds no value for them.
+- **How it was resolved:** The board RPC (`src/main/board-host/rpc/main-owned-call.ts`) answers `guides` from the main process under the same `appScripting` grant, and rejects `main` and `windows` with a clear MCP-only error. The root summaries of `windows` and `main` say "(MCP only)". The VS Code extension already serves its own `guides` to boards.
+- **Suggested improvement:** Script `app.call()` in the renderer has the same gap for `guides`.

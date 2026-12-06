@@ -85,9 +85,10 @@ const ROOT_MEMBERS: IAiVisionDescriptor["members"] = [
     { name: "menuFolders", kind: "property", node: true, summary: "Folders configured in the sidebar." },
     { name: "events", kind: "property", node: true, summary: "What changed in this window; events.wait() waits for the next change." },
     // Answered by the main process before the path reaches this window — listed here so the root
-    // hint is complete. See RESERVED_ROOT_NAMES.
-    { name: "windows", kind: "property", summary: "All Persephone windows, open and closed." },
-    { name: "main", kind: "property", summary: "Main-process diagnostics and settings-gated scripting." },
+    // hint is complete. See RESERVED_ROOT_NAMES. A board's persephone.call() also gets `guides`
+    // from the main process, never `windows` or `main` (board-host/rpc/main-owned-call.ts).
+    { name: "windows", kind: "property", summary: "All Persephone windows, open and closed (MCP only)." },
+    { name: "main", kind: "property", summary: "Main-process diagnostics and settings-gated scripting (MCP only)." },
     { name: "guides", kind: "property", node: true, summary: "Documentation: tree and text search." },
     { name: "script", kind: "property", node: true, summary: "Run JavaScript or TypeScript in the renderer." },
 ];

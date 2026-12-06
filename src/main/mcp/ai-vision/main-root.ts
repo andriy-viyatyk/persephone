@@ -245,6 +245,12 @@ export class WindowsNode implements IAiVisible {
     }
 }
 
+/** The `guides` node: the app's own corpus plus one mount per trusted board shipping a `guides` folder. */
+export function createMainGuidesNode(onGuideRead?: (path: string) => void): GuidesNode {
+    const source = createMountedGuideSource(new MainGuideSource(), resolveMainBoardGuideMounts);
+    return new GuidesNode(createGuideIndex(source), source, onGuideRead);
+}
+
 /** The root the main process resolves against: only what the main process owns. */
 export class MainAiRoot implements IAiVisible {
     readonly windows = new WindowsNode();
@@ -252,9 +258,7 @@ export class MainAiRoot implements IAiVisible {
     readonly guides: GuidesNode;
 
     constructor(onGuideRead?: (path: string) => void) {
-        // The app's own corpus plus one mount per trusted board shipping a `guides` folder.
-        const source = createMountedGuideSource(new MainGuideSource(), resolveMainBoardGuideMounts);
-        this.guides = new GuidesNode(createGuideIndex(source), source, onGuideRead);
+        this.guides = createMainGuidesNode(onGuideRead);
     }
 
     get aiVision(): IAiVisionDescriptor {

@@ -20,6 +20,7 @@ import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 import type { BoardJobRetention } from "../BoardJobRetention";
 import type { BoardRpcSlice } from "./types";
 import { refreshBoardTrees } from "./refresh-tree";
+import { answerBoardGuidesCall, routeBoardCallPath } from "./main-owned-call";
 
 const MAX_TS_PROJECTS_PER_FRAME = 8;
 
@@ -41,6 +42,12 @@ async function runBoardCall(entry: BoardBridgeConnection, request: BoardCallRequ
     if (request.args !== undefined && !Array.isArray(request.args)) throw new Error("persephone.call() options.args must be an array.");
     if (request.timeoutMs !== undefined && !isPositiveIntegerTimeout(request.timeoutMs)) {
         throw new Error("Board call timeoutMs must be a positive integer.");
+    }
+    const route = routeBoardCallPath(request.path);
+    if (typeof route === "object") throw new BoardRpcError("not-found", route.error);
+    if (route === "guides") {
+        try { return jsonSafe(await answerBoardGuidesCall(entry.root, request)); }
+        catch (error: unknown) { throw error instanceof BoardRpcError ? error : new BoardRpcError("error", errMessage(error, "Board call failed.")); }
     }
     const boardId = entry.boardId;
     const timeout = resolveBoardCallTimeout(request.timeoutMs, undefined, dependencies.currentTimeout());

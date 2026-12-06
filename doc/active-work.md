@@ -16,6 +16,7 @@ Overview of all active and planned epics and tasks.
   - [ ] US-2284: Root namespaces and main-process nodes
   - [ ] US-2285: Editor facades, dialog adapters and menus
   - [ ] US-2286: Final measurement and gate run; update QA files, tests and guides that quote descriptor text
+  - [ ] US-2287: Board `persephone.call()` reads `guides` from the main process; `main` and `windows` reject as MCP-only (user report from AiVision Explorer)
 
 ## Planned
 
