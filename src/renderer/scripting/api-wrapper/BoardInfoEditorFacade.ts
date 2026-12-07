@@ -26,6 +26,8 @@ import {
     projectBoardManifestFields,
 } from "./board-manifest-projection";
 import { isPinnedBoardRef } from "../../../shared/board/board-checkout";
+import { boardInstallRegistry } from "../../api/boards/board-install-registry";
+import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 
 const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "board-info-browse", purpose: "Install-location folder picker.", where: "install mode, beside the location field" },
@@ -94,15 +96,16 @@ const BOARD_INFO_MEMBERS: readonly IAiMember[] = [
     { name: "release", kind: "method", signature: "release(options)", summary: "Create a strict-SemVer release from reviewed paths.", caution: "remote catalog write and manifest version change", help: "Pass include paths, version, optional notes and pullRequest. A release PR creates no tag; after merge, call release again with the same version to tag the merged commit." },
     { name: "changeInstallDir", kind: "method", signature: "changeInstallDir()", summary: "Open the native folder picker for installDir (not a dialogs[0] entry).", caution: "waits for the user" },
     { name: "setInstallDir", kind: "method", signature: "setInstallDir(dir)", summary: "Set installDir to a path without the picker." },
-    { name: "cancelDownload", kind: "method", signature: "cancelDownload(catalogId)", summary: "Cancel an active download; throws for an id not in matches." },
+    { name: "cancelDownload", kind: "method", signature: "cancelDownload(catalogId, sourceKey?)", summary: "Cancel an active download for a catalog row; sourceKey selects a duplicate id." },
 ];
 
 // The boards.* mapping stays: agents looked for Download/Register as facade members (feedback log, EPIC-192 / US-2096).
 const BOARD_INFO_HELP = `Lifecycle actions are on boards.*, not this facade: boards.downloadPublished(match.id, { dir: installDir }),
 boards.registerBoard(properties.root), boards.openBoard(properties.root),
-boards.checkPublishedUpdates() then boards.installPublished(properties.catalogId, { version }) for update or rollback,
+boards.checkPublishedUpdates() then boards.installPublished(properties.catalogId, { version, sourceKey: properties.sourceKey }) for update or rollback,
 boards.uninstallBoard(properties.catalogId), boards.unregisterBoard(properties.root).
 A download is inert and untrusted; registering asks the user "Trust this board?" in dialogs[0], and only the user answers it.
+Catalog matches carry sourceKey and sourceDisplayName. Pass match.sourceKey to boards.downloadPublished/installPublished to select a duplicate id; without it an uninstalled id uses the first enabled source, while an installed id stays on its own source.
 For Git installs, gitSource exposes copied lists and local status. Branches fetch lazily when opened and again on each explicit opening. Git switches ask for confirmation; permissions are reviewed on the next open only if they changed. Discard restores tracked files, keeps separate untracked files, and can overwrite a file at a deleted tracked path. Publish, Push and Release expose structured outcomes; a pull-request result is not a linked success. Identity configuration is global Git configuration. Source row action names repeat and must be scoped to their row.`;
 
 function projectPermissionLines(permissions: NonNullable<IBoardInfoProperties["permissions"]>): string[] {
@@ -201,7 +204,7 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
             root: properties.root,
             trusted: properties.missing ? false : boardRegistry.isTrusted(properties.root),
             isCatalogInstall: properties.isCatalogInstall,
-            ...copyDefined(properties, ["catalogId", "installedVersion", "missing"]),
+            ...copyDefined(properties, ["catalogId", "sourceKey", "sourceDisplayName", "sourceUrl", "sourceBranch", "installedVersion", "missing"]),
         };
     }
 
@@ -327,21 +330,26 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
         if (root) await requestBoardTrust(root);
     }
 
-    cancelDownload(catalogId: string): void {
+    cancelDownload(catalogId: string, sourceKey?: string): void {
         const matches = this.editor.state.get().matches;
-        const entry = matches.find((match) => match.id === catalogId);
+        const installed = boardInstallRegistry.getById(catalogId);
+        const selectedSource = sourceKey ?? (installed ? installed.source ?? boardGitCatalog.getDefaultKey() : undefined);
+        const entry = matches.find((match) => match.id === catalogId
+            && (selectedSource ? match.sourceKey === selectedSource : true));
         if (!entry) {
-            const validIds = matches.map((match) => match.id).join(", ") || "(none)";
+            const validIds = matches.map((match) => `${match.id}@${match.sourceKey}`).join(", ") || "(none)";
             throw new Error(
                 `Unknown Board Info catalog id ${JSON.stringify(catalogId)}. Valid ids: ${validIds}.`,
             );
         }
-        this.editor.cancelDownload(entry);
+        this.editor.installModel.cancelDownload(entry);
     }
 
     private copyMatch(
         entry: {
             id: string;
+            sourceKey: string;
+            sourceDisplayName: string;
             version: string;
             name: string;
             description?: string;
@@ -354,13 +362,15 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
             standalone?: boolean;
             minAppVersion?: string;
             screenshotUrl?: string;
-            archive: { size: number };
+            archive?: { size: number };
         },
     ): IBoardInfoCatalogMatch {
-        const status = this.editor.installStateOf(entry);
+        const status = this.editor.installModel.installStateOf(entry);
 
         return {
             id: entry.id,
+            sourceKey: entry.sourceKey,
+            sourceDisplayName: entry.sourceDisplayName,
             version: entry.version,
             name: entry.name,
             ...(entry.description !== undefined ? { description: entry.description } : {}),
@@ -377,7 +387,7 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
             ...(entry.standalone !== undefined ? { standalone: entry.standalone } : {}),
             ...(entry.minAppVersion !== undefined ? { minAppVersion: entry.minAppVersion } : {}),
             ...(entry.screenshotUrl !== undefined ? { screenshotUrl: entry.screenshotUrl } : {}),
-            size: entry.archive.size,
+            ...(entry.archive ? { size: entry.archive.size } : {}),
             installState: status.installState,
             ...(status.root !== undefined ? { root: status.root } : {}),
             ...(status.received !== undefined ? { received: status.received } : {}),

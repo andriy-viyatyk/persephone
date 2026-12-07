@@ -1,4 +1,5 @@
 import type { PublishedBoardInfo } from "../../../ipc/api-param-types";
+import type { PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
 import { pseudoText } from "../../../shared/i18n/pseudo-text";
 
 export interface PublishedBoardDisplayText {
@@ -7,7 +8,7 @@ export interface PublishedBoardDisplayText {
 }
 
 function localizedField(
-    board: PublishedBoardInfo,
+    board: PublishedBoardInfo | PublishedCatalogEntry,
     field: "name" | "description",
     locale: string,
 ): string | undefined {
@@ -22,7 +23,7 @@ function localizedField(
 
 /** Resolve catalog metadata for display without changing the catalog's English source fields. */
 export function publishedBoardDisplayText(
-    board: PublishedBoardInfo,
+    board: PublishedBoardInfo | PublishedCatalogEntry,
     locale: string,
 ): PublishedBoardDisplayText {
     if (locale.toLowerCase() === "en-xa") {

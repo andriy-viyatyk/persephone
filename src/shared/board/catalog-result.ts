@@ -1,5 +1,6 @@
 import type { NormalizedBoardManifest } from "./board-manifest-schema";
 import type { CatalogSource } from "./catalog-source";
+import type { CatalogErrorCode } from "./catalog-error";
 
 export interface CatalogRelease {
     id: string;
@@ -36,5 +37,5 @@ export interface CatalogRefreshResult {
 
 export interface CatalogRefreshState {
     result?: CatalogRefreshResult;
-    lastError?: { at: string; message: string };
+    lastError?: { at: string; message: string; code: CatalogErrorCode };
 }

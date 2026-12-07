@@ -9,12 +9,13 @@ import { BOARD_BRANCH_NAMESPACE } from "./board-branch-ref";
 import { errMessage } from "../../shared/utils";
 import { catalogGit } from "../git-binary";
 import { getDataFolder } from "../utils";
+import { CATALOG_FETCH_DEADLINE_MS } from "./catalog-git-runner";
 
 const MAX_CATALOG_BYTES = 1024 * 1024;
 const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const MAX_TAG_OUTPUT_BYTES = 32 * 1024 * 1024;
 const OBJECT_ID = /^[a-f0-9]{40,64}$/i;
-const NETWORK_DEADLINE_MS = 120_000;
+const NETWORK_DEADLINE_MS = CATALOG_FETCH_DEADLINE_MS;
 const EMPTY_TREE_SHA1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const EMPTY_TREE_SHA256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
 
@@ -55,6 +56,10 @@ export class CorruptCatalogRepositoryError extends Error {
     }
 }
 
+export class InvalidCatalogError extends Error {
+    readonly catalogErrorCode = "invalid-catalog" as const;
+}
+
 export function catalogRepositoryDirectory(key: string): string {
     if (!/^[a-f0-9]{16}$/.test(key)) throw new TypeError("Invalid catalog source key.");
     return path.join(getDataFolder(), "board-sources", key, "catalog.git");
@@ -88,9 +93,9 @@ async function runBounded(key: string, args: string[], maxBytes: number): Promis
     }
 }
 
-async function withNetworkGit(directory: string, args: string[]): Promise<string> {
+async function withNetworkGit(directory: string, args: string[], deadlineMs = NETWORK_DEADLINE_MS): Promise<string> {
     const controller = new AbortController();
-    const deadline = setTimeout(() => controller.abort(), NETWORK_DEADLINE_MS);
+    const deadline = setTimeout(() => controller.abort(), deadlineMs);
     try {
         const git = await catalogGit(directory, {
             abort: controller.signal,
@@ -262,7 +267,8 @@ export class CatalogRepository {
         await this.fetchMissingBlobs(key, objectIds, prefix);
     }
 
-    async refresh(key: string, source: CatalogSource): Promise<CatalogRepositoryData> {
+    async refresh(key: string, source: CatalogSource, options: { deadlineMs?: number } = {}): Promise<CatalogRepositoryData> {
+        const deadlineMs = options.deadlineMs ?? NETWORK_DEADLINE_MS;
         const parent = path.dirname(catalogRepositoryDirectory(key));
         await fs.mkdir(parent, { recursive: true });
         const repoPath = catalogRepositoryDirectory(key);
@@ -270,7 +276,7 @@ export class CatalogRepository {
             await withNetworkGit(parent, [
                 "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
                 "--no-tags", "--", source.url, "catalog.git",
-            ]);
+            ], deadlineMs);
         } else {
             await this.assertHealthy(repoPath);
         }
@@ -278,8 +284,8 @@ export class CatalogRepository {
         await withNetworkGit(repoPath, [
             "fetch", "--atomic", "--prune", "--prune-tags", "--filter=blob:none", "origin",
             `+refs/heads/${source.branch}:refs/heads/${source.branch}`, "+refs/tags/*:refs/tags/*",
-        ]);
-        return this.readSnapshot(key, source);
+        ], deadlineMs);
+        return this.readSnapshot(key, source, deadlineMs);
     }
 
     async removeRepository(key: string): Promise<void> {
@@ -322,22 +328,24 @@ export class CatalogRepository {
         }
     }
 
-    private async readSnapshot(key: string, source: CatalogSource): Promise<CatalogRepositoryData> {
+    private async readSnapshot(key: string, source: CatalogSource, deadlineMs = NETWORK_DEADLINE_MS): Promise<CatalogRepositoryData> {
         const git = await catalogGit(catalogRepositoryDirectory(key), { noLazyFetch: true });
         const branchCommit = (await run(git, ["rev-parse", "--verify", `refs/heads/${source.branch}^{commit}`])).trim();
         if (!OBJECT_ID.test(branchCommit)) throw new Error(`Branch "${source.branch}" did not resolve to a commit.`);
 
         const catalogEntry = parseTreeEntry(await run(git, ["ls-tree", "-z", branchCommit, "--", "catalog.json"]));
         if (!catalogEntry || catalogEntry.name !== "catalog.json" || catalogEntry.type !== "blob") {
-            throw new Error(`Branch "${source.branch}" has no catalog.json blob at its tip.`);
+            throw new InvalidCatalogError(`Branch "${source.branch}" has no catalog.json blob at its tip.`);
         }
-        await this.fetchMissingBlobs(key, [catalogEntry.object]);
+        await this.fetchMissingBlobs(key, [catalogEntry.object], [], deadlineMs);
         const catalogCheck = (await this.runWithInput(key, ["cat-file", "--batch-check"], `${catalogEntry.object}\n`)).trim();
         const catalogObject = parseObjectChecks(catalogCheck).get(catalogEntry.object);
         if (catalogObject?.type !== "blob" || catalogObject.size === undefined || catalogObject.size > MAX_CATALOG_BYTES) {
-            throw new Error("catalog.json is missing, is not a blob, or exceeds the 1 MiB size limit.");
+            throw new InvalidCatalogError("catalog.json is missing, is not a blob, or exceeds the 1 MiB size limit.");
         }
-        const catalog = parseCatalog(await run(git, ["cat-file", "blob", catalogEntry.object]));
+        let catalog: Catalog;
+        try { catalog = parseCatalog(await run(git, ["cat-file", "blob", catalogEntry.object])); }
+        catch (error) { throw new InvalidCatalogError(`catalog.json is invalid: ${errMessage(error)}`); }
 
         const tagOutput = await runBounded(key, ["for-each-ref", "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(creatordate:iso-strict)%00%(contents:subject)%00%(contents:body)%00", "refs/tags"], MAX_TAG_OUTPUT_BYTES);
         const rawTags = parseTagOutput(tagOutput);
@@ -365,7 +373,7 @@ export class CatalogRepository {
 
         const manifestLocations = await this.resolveManifestLocations(key, tags, catalog);
         const requested = [...new Set(manifestLocations.flatMap((location) => location.manifestBlobId ? [location.manifestBlobId] : []))];
-        await this.fetchMissingBlobs(key, requested);
+        await this.fetchMissingBlobs(key, requested, [], deadlineMs);
         const { texts: manifestTexts, errors: manifestErrors } = await this.readManifestTexts(key, requested);
         return { branchCommit, catalog, tags, tagCommits, manifestLocations, manifestTexts, manifestErrors };
     }
@@ -375,13 +383,13 @@ export class CatalogRepository {
         return run(git, [...prefix, ...args]);
     }
 
-    private async fetchMissingBlobs(key: string, objectIds: string[], prefix: string[] = []): Promise<void> {
+    private async fetchMissingBlobs(key: string, objectIds: string[], prefix: string[] = [], deadlineMs = NETWORK_DEADLINE_MS): Promise<void> {
         if (objectIds.length === 0) return;
         const checks = parseObjectChecks(await this.runWithInput(key, ["cat-file", "--batch-check"], `${objectIds.join("\n")}\n`, prefix));
         const missing = objectIds.filter((oid) => checks.get(oid)?.type === "missing");
         if (missing.length === 0) return;
         const controller = new AbortController();
-        const deadline = setTimeout(() => controller.abort(), NETWORK_DEADLINE_MS);
+        const deadline = setTimeout(() => controller.abort(), deadlineMs);
         try {
             const networkGit = await catalogGit(catalogRepositoryDirectory(key), {
                 noLazyFetch: true,

@@ -10,7 +10,7 @@ const computerCancellationDescription = computerCancellationFeature.available
     : "reason" in computerCancellationFeature ? computerCancellationFeature.reason : "";
 
 export interface SettingsCatalogRow {
-    readonly key: AppSettingsKey | "site-extensions";
+    readonly key: AppSettingsKey | "site-extensions" | "board-catalogs";
     readonly label: string;
     readonly purpose: string;
     readonly where?: string;
@@ -60,6 +60,7 @@ export const SETTINGS_SECTION_HEADER_METADATA: Readonly<Record<string, SettingsS
     "link-behavior": { titleKey: "settings.groupTitleLinks", helpKey: "settings.linksIntroduction", headerPlacement: "wrapper" },
     mcp: { titleKey: "settings.mcpTitle", helpKey: "settings.mcpDescription", headerPlacement: "section" },
     "git-integration": { titleKey: "settings.groupTitleGitIntegration", helpKey: "settings.gitHelp", headerPlacement: "section" },
+    "board-catalogs": { titleKey: "settings.groupTitleBoardCatalogs", helpKey: "settings.boardCatalogsDescription", headerPlacement: "section" },
     "board-vars": { titleKey: "settings.groupTitleBoardVars", helpKey: "settings.boardVarsDescription", headerPlacement: "section" },
 };
 
@@ -324,6 +325,19 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         rows: [
             { key: "git.enabled", label: "Git integration", purpose: "Git Tree and Git Diff are enabled by default; Persephone ships Git, and disabling integration stops Git activity." },
             { key: "git.binary", label: "Working-copy Git", purpose: "Select automatic system-first Git with bundled fallback, system Git only (minimum 2.23.0), or bundled Git only." },
+        ],
+    },
+    {
+        groupId: "integrations",
+        groupTitleKey: "settings.groupIntegrations",
+        id: "board-catalogs",
+        titleKey: "settings.groupTitleBoardCatalogs",
+        description: "Manage Git board catalog sources and their refresh status.",
+        elementName: "settings-section-board-catalogs",
+        panelName: "settings-panel-board-catalogs",
+        where: "Settings > Integrations > Board Catalogs",
+        rows: [
+            { key: "board-catalogs", label: "Board catalogs", purpose: "Locates the Board catalogs management UI; this is not a setting containing the catalog source list." },
         ],
     },
     {

@@ -38,7 +38,8 @@ import { BoardRoot } from "../../../shared/board/board-root";
 import { api } from "../../../ipc/renderer/api";
 import type { BoardServiceStatus } from "../../../ipc/module-service-channels";
 import type { BoardServiceProvider } from "../../../ipc/board-bridge/port-protocol";
-import type { PublishedBoardInfo, PublishedBoardVersion } from "../../../ipc/api-param-types";
+import type { PublishedBoardVersion } from "../../../ipc/api-param-types";
+import type { PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
 import type { BoardSettingDeclaration } from "../../../shared/board/board-settings-declarations";
 import { BoardColorIcon } from "../../theme/icons";
 import { errMessage } from "../../../shared/utils";
@@ -67,6 +68,7 @@ export interface BoardInfoInstallStatus {
     received?: number;
     total?: number;
     error?: string;
+    conflict?: boolean;
 }
 
 /** Properties-mode info for an installed board (present only when `boardRoot` is set). Derived
@@ -127,6 +129,8 @@ export interface BoardPropsInfo {
     isCatalogInstall: boolean;
     isGitInstall?: boolean;
     catalogId?: string;
+    sourceKey?: string;
+    sourceDisplayName?: string; sourceUrl?: string; sourceBranch?: string;
     /** The actually-installed version (registry), falling back to the manifest version. */
     installedVersion?: string;
     /** `boardRoot` no longer points at a board folder (deleted externally). */
@@ -139,6 +143,7 @@ export interface BoardInfoEditorState extends EditorStateBase {
     /** Explicit openers: hub, update toast, or Properties action. Absent for a plus-button
      *  install, which derives its matches from the adopted host's file name. */
     catalogId?: string;
+    sourceKey?: string;
     boardRoot?: string;
     /** Originating file path when opened from a host-less simple board / `board-view`.
      *  A content-host source carries the file via its adopted host instead, so this stays unset
@@ -147,10 +152,10 @@ export interface BoardInfoEditorState extends EditorStateBase {
     /** Claimed folder when Board Info was opened from a folder editor. */
     folderPath?: string;
     /** Catalog match tiles (install mode), derived from the host file name + catalog. */
-    matches: PublishedBoardInfo[];
+    matches: PublishedCatalogEntry[];
     /** Install-path parent dir (default `<userData>/data/boards`); user-changeable. */
     installDir?: string;
-    /** Transient download UI, keyed by catalog id. */
+    /** Transient download UI, keyed by source-qualified catalog identity. */
     installUi: Record<string, InstallProgress>;
     /** Properties-mode data (only when `boardRoot` is set). Not persisted; loaded in `restore()`. */
     props?: BoardPropsInfo;
@@ -226,7 +231,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     private readonly sourceController: BoardInfoSourceController;
     private propsLoadGeneration = 0;
     readonly zipVersionsModel: BoardZipVersionsModel;
-    private readonly installModel: BoardInfoInstallModel;
+    readonly installModel: BoardInfoInstallModel;
     /** installIds the user cancelled — so the rejected download isn't shown as an error. */
     // Download cancellation state is owned by BoardInfoInstallModel.
 
@@ -383,11 +388,22 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         // Refresh install tiles if the catalog changes while the screen is open (install mode only).
         this._catalogSub?.();
         this._catalogSub = publishedBoards.subscribeCatalog(
-            () => { if (this.mode === "install") void this.reconcile(); },
+            () => { if (this.mode === "install") this.recomputeMatches(); },
         );
         this._gitCatalogSub?.();
         this._gitCatalogSub = boardGitCatalog.subscribe(() => {
-            if (this.mode === "install") void this.reconcile();
+            if (this.mode === "install") this.recomputeMatches();
+            else {
+                const props = this.state.get().props;
+                const key = props?.sourceKey;
+                const source = key ? boardGitCatalog.getSource(key) : undefined;
+                if (props?.isCatalogInstall) this.state.update((state) => {
+                    if (!state.props || state.props.root !== props.root) return;
+                    state.props.sourceDisplayName = source?.displayName ?? key;
+                    state.props.sourceUrl = source?.url ?? key;
+                    state.props.sourceBranch = source?.branch ?? "";
+                });
+            }
         });
     }
 
@@ -399,6 +415,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     async loadProperties(reloadRegistry = true): Promise<void> {
         const root = this.state.get().boardRoot;
         if (!root) return; const generation = ++this.propsLoadGeneration;
+        await boardGitCatalog.load();
         await customEditorRegistry.ensureInitialized();
         await boardRegistry.load(); if (!this.isCurrentPropertiesLoad(root, generation)) return;
         if (!(await isBoardFolder(root))) {
@@ -486,6 +503,10 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             isCatalogInstall: !!reg,
             isGitInstall: !!reg?.source,
             catalogId: reg?.id,
+            sourceKey: reg ? reg.source ?? boardGitCatalog.getDefaultKey() : undefined,
+            sourceDisplayName: reg ? boardGitCatalog.getSource(reg.source ?? boardGitCatalog.getDefaultKey() ?? "")?.displayName ?? reg.source ?? boardGitCatalog.getDefaultKey() : undefined,
+            sourceUrl: reg ? boardGitCatalog.getSource(reg.source ?? boardGitCatalog.getDefaultKey() ?? "")?.url ?? reg.source ?? boardGitCatalog.getDefaultKey() : undefined,
+            sourceBranch: reg ? boardGitCatalog.getSource(reg.source ?? boardGitCatalog.getDefaultKey() ?? "")?.branch ?? "" : undefined,
             installedVersion: reg?.version ?? manifest?.version,
         };
         this.state.update((s) => {
@@ -594,16 +615,9 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
      *  `catalogId` entry when one was set by a direct opener (hub / toast / `installPublished`) —
      *  a standalone install page has no file to match, so the requested board is added directly. */
     recomputeMatches(): void {
-        const source = this.currentSource();
-        const matches = source.kind === "folder"
-            ? publishedBoards.catalogBoardsForFolder(source.path)
-            : publishedBoards.catalogBoardsForFile(this.currentFileName());
-        const catalogId = this.state.get().catalogId;
-        if (catalogId && !matches.some((m) => m.id === catalogId)) {
-            const entry = publishedBoards.getCatalog().find((b) => b.id === catalogId);
-            if (entry) matches.push(entry);
-        }
-        this.state.update((s) => { s.matches = matches; });
+        const selected = this.installModel.recomputeMatches(this.currentSource(), this.currentFileName(),
+            this.state.get().catalogId, this.state.get().sourceKey);
+        this.state.update((state) => { state.matches = selected.matches; state.sourceKey = selected.sourceKey; });
     }
 
     // ── Install actions ──────────────────────────────────────────────────
@@ -621,26 +635,20 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         this.state.update((s) => { s.installDir = dir; });
     }
 
-    installStateOf(entry: Pick<PublishedBoardInfo, "id">): BoardInfoInstallStatus {
-        return this.installModel.installStateOf(entry);
-    }
-
-    download(entry: PublishedBoardInfo): Promise<void> {
-        return this.installModel.download(entry);
-    }
-
-    cancelDownload(entry: PublishedBoardInfo): void {
-        this.installModel.cancelDownload(entry);
-    }
     /** Register (trust) a downloaded board — the ONLY privilege-granting step. Shows the trust
      *  dialog; on accept, trusts, refreshes the custom-editor registry (MUST await before the
      *  switch, else the board is misclassified as "simple" and dispose-rebuilt), then switches
      *  the page to the installed board. */
-    async register(entry: PublishedBoardInfo): Promise<void> {
+    async register(entry: PublishedCatalogEntry): Promise<void> {
         const source = this.currentSource();
-        const root = boardInstallRegistry.getById(entry.id)?.root;
+        const installed = boardInstallRegistry.getById(entry.id);
+        if ((installed?.source ?? boardGitCatalog.getDefaultKey()) !== entry.sourceKey) return;
+        const root = installed?.root;
         if (!root) return;
         if (!(await requestBoardTrust(root))) return;
+        await boardInstallRegistry.load();
+        const current = boardInstallRegistry.getById(entry.id);
+        if (current?.root !== root || (current.source ?? boardGitCatalog.getDefaultKey()) !== entry.sourceKey) return;
         await customEditorRegistry.refresh();
         if (source.kind === "folder") {
             const claim = customEditorRegistry.findFolderClaim(root, source.path);
@@ -663,28 +671,6 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             this.state.update((s) => { s.boardRoot = root; });
             await this.loadProperties();
         }
-    }
-
-    /** Delete a downloaded-but-unregistered board (nothing was ever trusted). Removes the board
-     *  FOLDER recursively (`removeDir`, not `delete` — the root is a directory), then the registry
-     *  entry. If the folder deletion fails, the registry entry is kept so the tile stays truthful
-     *  ("Downloaded — not registered") instead of orphaning a folder that would later block a
-     *  re-download with "Target folder already exists". */
-    async deleteDownload(entry: PublishedBoardInfo): Promise<void> {
-        const root = boardInstallRegistry.getById(entry.id)?.root;
-        if (root && (await fs.exists(root))) {
-            try {
-                await fs.removeDir(root, true);
-            } catch (err) {
-                ui.notify(
-                    errMessage(err, t("api.failedToDeleteBoardFolder")),
-                    "error",
-                );
-                return;
-            }
-        }
-        await boardInstallRegistry.remove(entry.id);
-        this.installModel.clearInstallUi(entry.id);
     }
 
     // ── Auto-switch when no matches remain (Concern 2A) ──────────────────
@@ -738,6 +724,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             state: {
                 title: s.title,
                 catalogId: s.catalogId,
+                sourceKey: s.sourceKey,
                 boardRoot: s.boardRoot,
                 filePath: s.filePath,
                 folderPath: s.folderPath,
@@ -757,6 +744,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             this.state.update((s) => {
                 if (st.title !== undefined) s.title = st.title;
                 if (st.catalogId !== undefined) s.catalogId = st.catalogId;
+                if (st.sourceKey !== undefined) s.sourceKey = st.sourceKey;
                 if (st.boardRoot !== undefined) s.boardRoot = st.boardRoot;
                 if (st.filePath !== undefined) s.filePath = st.filePath;
                 if (st.folderPath !== undefined) s.folderPath = st.folderPath;

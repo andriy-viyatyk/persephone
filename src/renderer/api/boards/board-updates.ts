@@ -7,7 +7,7 @@
  * surfaces agree on what "an update" is and how it is applied.
  */
 import { getBoardUpdateForEntry, listBoardUpdatesByRoot } from "./board-update-query";
-import type { PublishedBoardInfo } from "../../../ipc/api-param-types";
+import type { PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
 import { publishedBoards } from "./published-boards";
 import { boardInstallRegistry } from "./board-install-registry";
 import { boardLifecycle } from "./board-lifecycle";
@@ -23,7 +23,7 @@ export interface BoardUpdate {
     installedVersion: string;
     latestVersion: string;
     /** The catalog entry for the latest version (fed to `updateBoard`). */
-    entry: PublishedBoardInfo;
+    entry: PublishedCatalogEntry;
     target: BoardOfferTarget;
 }
 
@@ -35,9 +35,10 @@ export interface BoardUpdate {
 export function getBoardUpdate(root: string): BoardUpdate | null {
     const inst = boardInstallRegistry.getByRoot(root);
     if (!inst) return null;
-    const cat = publishedBoards.getCatalog().find((board) => board.id === inst.id);
+    const sourceKey = inst.source ?? boardGitCatalog.getDefaultKey();
+    const cat = publishedBoards.getCatalog().find((board) => board.id === inst.id && board.sourceKey === sourceKey);
     return getBoardUpdateForEntry(inst, cat, (min) => publishedBoards.isCompatible(min),
-        boardGitCatalog.get(inst.source ?? boardGitCatalog.getDefaultKey() ?? ""));
+        boardGitCatalog.get(sourceKey ?? ""), !!sourceKey && !!boardGitCatalog.getSource(sourceKey)?.enabled);
 }
 
 /**
@@ -52,6 +53,8 @@ export function listBoardUpdates(): BoardUpdate[] {
         publishedBoards.getCatalog(),
         (minAppVersion) => publishedBoards.isCompatible(minAppVersion),
         (sourceKey) => boardGitCatalog.get(sourceKey ?? boardGitCatalog.getDefaultKey() ?? ""),
+        (sourceKey) => !!sourceKey && !!boardGitCatalog.getSource(sourceKey)?.enabled,
+        (installed) => installed.source ?? boardGitCatalog.getDefaultKey(),
     ).values()];
 }
 
@@ -61,20 +64,24 @@ export async function runBoardUpdate(update: BoardUpdate): Promise<boolean> {
     const current = boardInstallRegistry.getById(update.id);
     if (!current || !BoardRoot.from(current.root).equals(update.root)) return false;
     await Promise.all([publishedBoards.load(), boardGitCatalog.load()]);
-    const currentCatalogEntry = publishedBoards.getCatalog().find((entry) => entry.id === update.id);
+    const sourceKey = current.source ?? boardGitCatalog.getDefaultKey();
+    const currentCatalogEntry = publishedBoards.getCatalog().find((entry) => entry.id === update.id
+        && entry.sourceKey === sourceKey);
     const recomputed = getBoardUpdateForEntry(current, currentCatalogEntry,
         (min) => publishedBoards.isCompatible(min),
-        boardGitCatalog.get(current.source ?? boardGitCatalog.getDefaultKey() ?? ""));
+        boardGitCatalog.get(sourceKey ?? ""), !!sourceKey && !!boardGitCatalog.getSource(sourceKey)?.enabled);
     if (!recomputed || recomputed.latestVersion !== update.latestVersion
         || recomputed.target.kind !== update.target.kind
         || (recomputed.target.kind === "git" && update.target.kind === "git"
             && recomputed.target.release.commit !== update.target.release.commit)) return false;
     if (recomputed.target.kind === "git") return boardLifecycle.switchGitBoard(update.root, recomputed.target.ref);
+    const archive = currentCatalogEntry?.archive ?? update.entry.archive;
+    if (!archive) return false;
     return boardLifecycle.installVersion({
         root: update.root,
         id: update.id,
         name: currentCatalogEntry?.name ?? update.entry.name,
-        archive: currentCatalogEntry?.archive ?? update.entry.archive,
+        archive,
         version: recomputed.latestVersion,
         minAppVersion: recomputed.target.minAppVersion,
     });

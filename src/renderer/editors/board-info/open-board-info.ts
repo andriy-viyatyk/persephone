@@ -21,7 +21,7 @@ import { BoardInfoEditorModel, getDefaultBoardInfoEditorState } from "./BoardInf
  */
 export async function openBoardInfo(
     page: PageModel,
-    opts: { catalogId?: string; boardRoot?: string; title?: string },
+    opts: { catalogId?: string; sourceKey?: string; boardRoot?: string; title?: string },
 ): Promise<void> {
     await transitionPageToBoardInfo(page, opts);
 }
@@ -29,7 +29,7 @@ export async function openBoardInfo(
 /** Replace a page's main editor with Board Info while preserving the source's releasable state. */
 export async function transitionPageToBoardInfo(
     page: PageModel,
-    opts: { catalogId?: string; boardRoot?: string; title?: string } = {},
+    opts: { catalogId?: string; sourceKey?: string; boardRoot?: string; title?: string } = {},
 ): Promise<void> {
     const old = page.mainEditor;
     const hostTrait = old?.traits.get(CONTENT_HOST_TRAIT);
@@ -64,7 +64,7 @@ export interface BoardInfoPageHandle {
 }
 
 export async function openBoardInfoPage(
-    opts: { catalogId?: string; boardRoot?: string; installDir?: string },
+    opts: { catalogId?: string; sourceKey?: string; boardRoot?: string; installDir?: string },
 ): Promise<BoardInfoPageHandle> {
     const { app } = await import("../../api/app");
     const model = new BoardInfoEditorModel(

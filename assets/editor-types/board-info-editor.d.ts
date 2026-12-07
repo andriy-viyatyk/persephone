@@ -19,16 +19,6 @@ export type IBoardInfoMutationResult =
     | { readonly kind: "refused" }
     | { readonly kind: "pull-request"; readonly branch: string; readonly url?: string; readonly reason?: string };
 
-export interface IBoardInfoPublishFile { readonly path: string; readonly kind: "file" | "directory"; readonly included: boolean; }
-export interface IBoardInfoPublishOptions { readonly sourceKey: string; readonly include: readonly string[]; readonly pullRequest?: boolean; }
-export interface IBoardInfoPushOptions { readonly include: readonly string[]; readonly message?: string; readonly pullRequest?: boolean; }
-export interface IBoardInfoReleaseOptions { readonly include: readonly string[]; readonly version: string; readonly notes?: string; readonly pullRequest?: boolean; }
-export type IBoardInfoMutationResult =
-    | { readonly kind: "done"; readonly commit: string; readonly treeHash: string; readonly version: string; readonly branch?: string; readonly tag?: string }
-    | { readonly kind: "conflict"; readonly remote: readonly string[]; readonly local: readonly string[] }
-    | { readonly kind: "refused" }
-    | { readonly kind: "pull-request"; readonly branch: string; readonly url?: string; readonly reason?: string };
-
 export type BoardInfoInstallState =
     | "available"
     | "downloading"
@@ -51,6 +41,8 @@ export interface IBoardInfoRegistrationIssue {
 /** A copied catalog record shown by Board Info. Archive URL and hash are intentionally absent. */
 export interface IBoardInfoCatalogMatch {
     readonly id: string;
+    readonly sourceKey: string;
+    readonly sourceDisplayName: string;
     readonly version: string;
     readonly name: string;
     readonly description?: string;
@@ -65,7 +57,7 @@ export interface IBoardInfoCatalogMatch {
     readonly standalone?: boolean;
     readonly minAppVersion?: string;
     readonly screenshotUrl?: string;
-    readonly size: number;
+    readonly size?: number;
     readonly installState: BoardInfoInstallState;
     readonly root?: string;
     readonly received?: number;
@@ -116,6 +108,10 @@ export interface IBoardInfoProperties {
     readonly trusted: boolean;
     readonly isCatalogInstall: boolean;
     readonly catalogId?: string;
+    readonly sourceKey?: string;
+    readonly sourceDisplayName?: string;
+    readonly sourceUrl?: string;
+    readonly sourceBranch?: string;
     readonly installedVersion?: string;
     readonly missing?: boolean;
 }
@@ -190,14 +186,9 @@ export interface IBoardInfoEditor {
     listPushFiles(): Promise<readonly IBoardInfoPublishFile[]>;
     push(options: IBoardInfoPushOptions): Promise<IBoardInfoMutationResult | undefined>;
     release(options: IBoardInfoReleaseOptions): Promise<IBoardInfoMutationResult | undefined>;
-    listPublishFiles(sourceKey: string): Promise<readonly IBoardInfoPublishFile[]>;
-    publish(options: IBoardInfoPublishOptions): Promise<IBoardInfoMutationResult | undefined>;
-    listPushFiles(): Promise<readonly IBoardInfoPublishFile[]>;
-    push(options: IBoardInfoPushOptions): Promise<IBoardInfoMutationResult | undefined>;
-    release(options: IBoardInfoReleaseOptions): Promise<IBoardInfoMutationResult | undefined>;
     changeInstallDir(): Promise<void>;
     setInstallDir(dir: string): void;
-    cancelDownload(catalogId: string): void;
+    cancelDownload(catalogId: string, sourceKey?: string): void;
     /** Open the permission-change dialog for the current board without choosing its result. */
     reviewPermissionChange(): Promise<void>;
 }

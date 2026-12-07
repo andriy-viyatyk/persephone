@@ -14,7 +14,8 @@ import { fs } from "../fs";
 import { pages } from "../pages";
 import type { PageModel } from "../pages/PageModel";
 import { ui } from "../ui";
-import { boardInstallRegistry } from "./board-install-registry";
+import { boardInstallRegistry, sameInstalledBoardEntry } from "./board-install-registry";
+import { boardGitCatalog } from "./board-git-catalog";
 import { boardRegistry } from "./board-registry";
 import { asBoardHostEditor } from "./board-host-editor";
 import { isBoardRootBusy } from "./busy-boards";
@@ -102,7 +103,9 @@ class BoardLifecycle {
         await boardInstallRegistry.load();
         const installed = boardInstallRegistry.getById(catalogId);
         if (!installed) throw new Error(`Board not installed: "${catalogId}"`);
-        const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === catalogId);
+        const sourceKey = installed.source ?? boardGitCatalog.getDefaultKey();
+        const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === catalogId
+            && board.sourceKey === sourceKey);
         const manifest = await readBoardManifest(installed.root);
         const displayName = catalogEntry
             ? publishedBoardDisplayText(catalogEntry, getActiveLocale()).name
@@ -153,7 +156,7 @@ class BoardLifecycle {
             await boardRegistry.untrust(boardRoot);
             await boardRegistry.trust(newRoot);
         }
-        if (installEntry) await boardInstallRegistry.record({ ...installEntry, root: newRoot });
+        if (installEntry) await boardInstallRegistry.recordUpdate({ ...installEntry, root: newRoot }, installEntry);
         invalidateBoardDisplayText(boardRoot);
         for (const page of matchingPages) {
             const host = asBoardHostEditor(page.mainEditor);
@@ -177,12 +180,19 @@ class BoardLifecycle {
             void ui.notify(t("api.gitBoardZipUpdateRefused"), "warning");
             return false;
         }
+        if (!installed) return false;
+        const sourceKey = installed.source ?? boardGitCatalog.getDefaultKey();
+        if (!sourceKey || !boardGitCatalog.getSource(sourceKey)?.enabled) return false;
         if (!publishedBoards.isCompatible(args.minAppVersion)) {
             void ui.notify(t("api.boardVersionRequiresApp", { version: args.minAppVersion! }), "warning");
             return false;
         }
         if (!(await this.release(args.root, "updating", false))) return false;
-        const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === args.id);
+        await Promise.all([boardInstallRegistry.load(), boardGitCatalog.load()]);
+        if (!sameInstalledBoardEntry(boardInstallRegistry.getById(args.id), installed)
+            || !boardGitCatalog.getSource(sourceKey)?.enabled) return false;
+        const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === args.id
+            && board.sourceKey === sourceKey);
         const displayName = catalogEntry
             ? publishedBoardDisplayText(catalogEntry, getActiveLocale()).name
             : args.name;
@@ -206,13 +216,17 @@ class BoardLifecycle {
         const entry = await reconcileGitBoard(original);
         if (!sameInstalledGitEntry(boardInstallRegistry.getByRoot(root), entry)) return false;
         if (!(await this.release(root, "updating", false))) return false;
+        await Promise.all([boardInstallRegistry.load(), boardGitCatalog.load()]);
+        if (!sameInstalledBoardEntry(boardInstallRegistry.getByRoot(root), entry)
+            || !entry.source || !boardGitCatalog.getSource(entry.source)?.enabled) return false;
         try {
             await api.stopModuleService(root);
             await boardInstallRegistry.load();
             const current = boardInstallRegistry.getByRoot(root);
-            if (!sameInstalledGitEntry(current, entry)) return false;
+            if (!sameInstalledGitEntry(current, entry) || !boardGitCatalog.getSource(entry.source)?.enabled) return false;
             if (!this.isIdle(root)) return false;
-            const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === entry.id);
+            const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === entry.id
+                && board.sourceKey === entry.source);
             const displayName = catalogEntry
                 ? publishedBoardDisplayText(catalogEntry, getActiveLocale()).name
                 : entry.id;

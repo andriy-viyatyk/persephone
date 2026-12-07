@@ -11,8 +11,9 @@ import { fs } from "../fs";
 import { archiveService } from "../archive-service";
 import { fpJoin, fpDirname } from "../../core/utils/file-path";
 import { readBoardManifest } from "./board-manifest-io";
-import { PublishedBoardArchive, PublishedBoardInfo } from "../../../ipc/api-param-types";
-import { boardInstallRegistry } from "./board-install-registry";
+import { PublishedBoardArchive } from "../../../ipc/api-param-types";
+import type { PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
+import { boardInstallRegistry, sameInstalledBoardEntry } from "./board-install-registry";
 import { boardRegistry } from "./board-registry";
 import { invalidateBoardDisplayText } from "./board-display-text";
 import { customEditorRegistry } from "./custom-editor-registry";
@@ -21,8 +22,8 @@ import { boardLifecycle } from "./board-lifecycle";
 import { boardGitCatalog } from "./board-git-catalog";
 import { selectBoardOffer } from "../../../shared/board/board-offer";
 import { installGitBoardRelease } from "./board-git-install";
-import { adoptDefaultSource } from "./board-git-adoption";
 import { t } from "../../../shared/i18n/t";
+import { installedBoardConflictMessage } from "./installed-board-conflict";
 
 function newInstallId(): string {
     return crypto.randomUUID();
@@ -40,7 +41,7 @@ function newInstallId(): string {
  * checksum/network/extract failure, or if the target folder already holds a DIFFERENT board.
  */
 export async function downloadBoard(
-    entry: PublishedBoardInfo,
+    entry: PublishedCatalogEntry,
     targetParentDir: string,
     installId: string = newInstallId(),
     forceZip = false,
@@ -48,33 +49,15 @@ export async function downloadBoard(
     const root = fpJoin(targetParentDir, entry.id);
     assertContained(targetParentDir, root);
 
-    await boardGitCatalog.load();
     await boardInstallRegistry.load();
-    let installed = boardInstallRegistry.getByRoot(root);
-    const sourceKey = installed?.source ?? boardGitCatalog.getDefaultKey();
-    const offer = selectBoardOffer(entry, sourceKey ? boardGitCatalog.get(sourceKey) : undefined, installed);
-    const selectedTarget = installed?.source ? offer?.update : offer?.target;
-    if (!forceZip && installed?.source && !selectedTarget) return root;
+    const conflict = await installedBoardConflictMessage(entry.id);
+    if (conflict) throw new Error(conflict);
+    await boardGitCatalog.load();
+    const source = boardGitCatalog.getSource(entry.sourceKey);
+    const offer = selectBoardOffer({ ...entry, isDefault: source?.isDefault },
+        boardGitCatalog.get(entry.sourceKey), undefined, source?.enabled ?? false);
+    const selectedTarget = offer?.target;
     if (!forceZip && selectedTarget?.kind === "git") {
-        if (installed && !installed.source) {
-            const result = boardGitCatalog.get(selectedTarget.sourceKey)?.result;
-            if (result) {
-                await adoptDefaultSource(result);
-                await boardInstallRegistry.load();
-                installed = boardInstallRegistry.getByRoot(root);
-            }
-        }
-        if (installed?.source) {
-            const ok = await boardLifecycle.switchGitBoard(root, selectedTarget.ref);
-            if (!ok) throw new Error(t("board.gitInstallCancelledOrFailed"));
-            return root;
-        }
-        if (installed) {
-            const ok = await boardLifecycle.installVersion({ root, id: entry.id, name: entry.name,
-                archive: entry.archive, version: entry.version, minAppVersion: entry.minAppVersion });
-            if (!ok) throw new Error(t("board.gitInstallCancelledOrFailed"));
-            return root;
-        }
         if (await fs.exists(root)) throw new Error(t("board.gitTargetFolderExists", { path: root }));
         await installGitBoardRelease({ sourceKey: selectedTarget.sourceKey, boardId: entry.id, root,
             version: selectedTarget.release.version, expectedCommit: selectedTarget.release.commit, tag: selectedTarget.release.tag });
@@ -83,6 +66,7 @@ export async function downloadBoard(
         return root;
     }
 
+    if (!entry.archive) throw new Error(t("board.gitVersionUnavailableInSource"));
     if (await fs.exists(root)) {
         const existing = boardInstallRegistry.getByRoot(root);
         if (!existing || existing.id !== entry.id) {
@@ -105,6 +89,8 @@ export async function downloadBoard(
         size: entry.archive.size,
     });
     try {
+        const finalConflict = await installedBoardConflictMessage(entry.id);
+        if (finalConflict) throw new Error(finalConflict);
         await archiveService.extractTo(tempZip, root);
         const manifest = await readBoardManifest(root);
         if (!manifest) {
@@ -113,6 +99,8 @@ export async function downloadBoard(
             await fs.removeDir(root, true);
             throw new Error("Downloaded archive is not a valid board (no board-manifest.json).");
         }
+        const lateConflict = await installedBoardConflictMessage(entry.id);
+        if (lateConflict) throw new Error(lateConflict);
         await boardInstallRegistry.record({
             id: entry.id,
             root,
@@ -138,9 +126,10 @@ export async function downloadBoard(
  * working board left untouched.
  */
 export async function updateBoard(
-    entry: PublishedBoardInfo,
+    entry: PublishedCatalogEntry,
     opts?: { preSwap?: () => Promise<boolean> },
 ): Promise<string> {
+    if (!entry.archive) throw new Error(t("board.gitVersionUnavailableInSource"));
     return installVersion(entry.id, entry.archive, entry.version, opts);
 }
 
@@ -177,6 +166,7 @@ export async function installVersion(
     version: string,
     opts?: { preSwap?: () => Promise<boolean> },
 ): Promise<string> {
+    await boardInstallRegistry.load();
     const existing = boardInstallRegistry.getById(id);
     if (!existing) throw new Error(`Board not installed: ${id}`);
     const root = existing.root;
@@ -211,6 +201,11 @@ export async function installVersion(
         // A running module service holds the folder as its cwd, which makes Windows refuse the
         // rename (EBUSY). Stop it; the board's next request starts it again from the new files.
         await api.stopModuleService(root);
+        await boardInstallRegistry.load();
+        const current = boardInstallRegistry.getById(id);
+        if (!sameInstalledBoardEntry(current, existing)) {
+            throw new Error(`Installed board changed during update: ${id}`);
+        }
 
         // Swap: move old aside, move staging in; roll back on failure.
         await renameReleasedFolder(root, backupDir);
@@ -224,12 +219,12 @@ export async function installVersion(
         // unlinks a file, which would silently leave `.<id>.old-*` folders piling up).
         await fs.removeDir(backupDir, true);
 
-        await boardInstallRegistry.record({
+        await boardInstallRegistry.recordUpdate({
             id,
             root,
             version,
             installedAt: Date.now(),
-        });
+        }, existing);
         invalidateBoardDisplayText(root);
         await boardRegistry.reload();
         await customEditorRegistry.refresh();

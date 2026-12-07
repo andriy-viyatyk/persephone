@@ -56,6 +56,7 @@ section to scroll to its content; scrolling the panels updates the selected sect
 - Clipboard → `clipboard.enabled`, `clipboard.max-items`
 - MCP Server / Mneme → `agent-tips.enabled`, `mcp.enabled`, `mcp.port`, `main.scripting.enabled`, `mneme.enabled`, `mneme.port`
 - Git Integration → `git.enabled`, `git.binary`
+- Board Catalogs → manage catalog sources and their refresh status
 - Board Environment Variables → `board-vars.file`
 - Script Library → `script-library.path`
 - Video Player → `vlc-path`, `video-stream.port`
@@ -111,6 +112,33 @@ Git is on by default, and Persephone includes Git. **Git for working copies** se
 for Git Tree and Git Diff. **Automatic** prefers system Git 2.23.0 or newer, then falls back to
 bundled Git; **System git** or **Bundled git** force that choice. When enabled, this section shows
 the executable and version, with any fallback or availability reason.
+
+## Board Catalogs
+
+Under **Integrations → Board Catalogs**, manage Git sources for published boards. Each row shows
+the source name, URL, branch, and last refresh time or its latest error. The built-in
+`persephone-boards` source is marked **(default)**; it cannot be removed, but you can disable it.
+
+To add a source, enter its repository URL and branch (default `main`), and optionally give it a
+display name. Choose **Add catalog** and review the confirmation: it names the normalized URL and
+explains that boards from this source can run code on this computer. Confirming contacts the source
+and performs its first refresh. If that refresh fails, the source is removed and the error is shown;
+correct the URL, branch, sign-in, or connection before trying again. A sign-in window may open.
+
+Use **Move up** and **Move down** to change source order. This order is used to prioritize boards
+when their editor priorities are equal. **Enabled** controls whether a source refreshes and appears
+in the published list and Publish picker. Disabling a source does not remove boards already
+installed from it, but they stop receiving updates until it is enabled again.
+
+**Remove** is unavailable for the default source. Before removing another source, Persephone lists
+its installed boards for confirmation. Their folders, trust, permissions, and data stay on this
+computer; the boards become local and no longer receive catalog updates. You can remove a source
+with no installed boards too.
+
+Add and refresh failures show a translated category plus Git's detail: **Sign-in failed**,
+**Repository not found**, **Branch not found**, **The branch has no valid catalog.json**,
+**Network error**, or **Could not refresh the catalog** for other problems. The detail gives more
+context; if sources fail to load, choose **Retry**.
 
 ## Voice Typing
 
@@ -226,6 +254,7 @@ file. Section names are containers for highlighting rather than individual setti
 | Clipboard (Windows) | `[data-name="settings-section-clipboard"]` |
 | MCP Server / Mneme | `[data-name="settings-section-mcp"]` |
 | Git Integration | `[data-name="settings-section-git-integration"]` |
+| Board Catalogs | `[data-name="settings-section-board-catalogs"]` |
 | Board Environment Variables | `[data-name="settings-section-board-vars"]` |
 | Script Library | `[data-name="settings-section-script-library"]` |
 | Video Player | `[data-name="settings-section-video-player"]` |
@@ -253,29 +282,10 @@ the declaration's default. See [Boards](../boards/board-ui.md#board-settings) fo
 example.
 Named profiles and XDG configuration can change the data root.
 
-## Settings worth knowing about
+## Settings keys
 
-| Key | Why it comes up |
-|---|---|
-| `mcp.enabled` | Off by default; enables the MCP server and starts it immediately when saved |
-| `mcp.port` | Defaults to 7865, or 7965 in a named application profile; changing it requires disabling and re-enabling MCP to move a running server |
-| `git.enabled` | On by default; controls whether Git Tree and Git Diff features appear |
-| `git.binary` | Defaults to Automatic: use a system Git version 2.23.0 or newer when available, then fall back to bundled Git. System and Bundled options force that choice. The Git Integration section shows the executable in use and its version. |
-| `clipboard.enabled` | Off by default; records clipboard items for the Clipboard sidebar panel on Windows; saved key is retained on unsupported platforms |
-| `clipboard.max-items` | Defaults to 100; retains between 1 and 1000 clipboard history items |
-| `voice-typing.shortcut` | Defaults to `Alt+V`; starts and stops voice typing, and can be changed under General |
-| `voice-typing.translate-shortcut` | Defaults to `Alt+Shift+V`; starts and stops voice typing with translation to English |
-| `voice-typing.auto-stop-silence-ms` | Defaults to `0` (off); `2000`, `3000`, `5000`, or `10000` stops voice typing and compatible dictation boards after microphone silence |
-| `voice-typing.auto-stop-inactivity-ms` | Defaults to `0` (off); `2000`, `3000`, `4000`, `5000`, `10000`, `15000`, or `30000` stops voice typing when a live provider sends no new text |
-| `microphone.clean` | Enables local DTLN noise suppression for managed microphone capture; on by default. A consumer requesting computer sound cancellation also runs DTLN noise removal when this is off |
-| `microphone.attenuation-db` | Bounds suppression by frame RMS in dB; `0` means unlimited. Applies whenever DTLN runs |
-| `microphone.notches` | Stores optional frequency, Q, and cut settings per microphone; off by default. Frequencies must be from 20 to 7,999 Hz; saved notch profiles outside that range are ignored when settings are loaded or changed |
-| `language` | Defaults to `auto`; chooses a supported language and reloads all open windows when changed |
-| `browser-windows-sso` | Windows only and off by default; allows regular browser profiles to use Windows sign-in proof on supported Microsoft sign-in pages |
-| `mneme.enabled` | Off by default; enables the separate Mneme service, whose port is `mneme.port` |
-| `theme` | Applies when saved; the settings file comments list the accepted theme names |
-| `window.close-to-tray` | On by default; controls whether closing the last window hides to the tray or quits |
-| `editor.word-wrap` | Off by default; selects the initial wrapping state for newly shown Text Editor pages, while existing pages keep their persisted choice |
+The sections above explain settings that affect everyday behavior. For exact keys and saved values,
+open **View Settings File** at the bottom of Settings.
 
 Session restoration is not a Settings option. See [Page Tabs → Session restore](./tabs.md#session-restore)
 for the fact that a valid saved session is always attempted and there is no setting to disable it.

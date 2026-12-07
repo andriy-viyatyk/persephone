@@ -196,7 +196,9 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
         }
         const pinned = !!state.entry && !!state.entry.commit && (state.entry.branch !== undefined || state.entry.tag === undefined);
         const catalog = state.entry?.source ? boardGitCatalog.get(state.entry.source) : undefined;
-        const latestOffer = state.entry ? selectBoardOffer({ id: state.entry.id, version: state.entry.version }, catalog, undefined) : undefined;
+        const source = state.entry?.source ? boardGitCatalog.getSource(state.entry.source) : undefined;
+        const latestOffer = state.entry && source ? selectBoardOffer({ id: state.entry.id, version: state.entry.version,
+            sourceKey: source.key, isDefault: source.isDefault }, catalog, undefined, source.enabled) : undefined;
         const hasLatest = !!state.entry && latestOffer?.target.kind === "git" && latestOffer.target.release.id === state.entry.id;
         if (pinned) this.addButton(actions, { name: "board-info-source-back-latest", size: "sm", variant: "link", disabled: state.busy || !hasLatest,
             title: hasLatest ? t("board.sourceBackLatest") : t("board.sourceNoStableRelease"), children: t("board.sourceBackLatest"),

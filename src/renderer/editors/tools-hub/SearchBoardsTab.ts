@@ -14,19 +14,13 @@ import { openBoardInfoPage } from "../board-info/open-board-info";
 import { BoardScreenshotView } from "../board-info/BoardScreenshotView";
 import type { BoardUsageGroup } from "../../../shared/board/board-manifest-queries";
 import { formatBytes } from "../../core/utils/format-bytes";
+import { publishedBoardIdentity } from "../../../shared/board/published-catalog-projection";
 import "../../uikit/Button/Button.css";
 import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/Input/Input.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Tag/Tag.css";
 import "../../uikit/Text/Text.css";
-
-const GROUP_ORDER: BoardUsageGroup[] = ["file-viewer", "file-editor", "tool"];
-function groupLabel(group: BoardUsageGroup): string {
-    if (group === "file-viewer") return t("tools.boardGroupViewers");
-    if (group === "file-editor") return t("tools.boardGroupEditors");
-    return t("tools.boardGroupTools");
-}
 
 interface BoardCardProps {
     entry: PublishedBoardEntry;
@@ -188,25 +182,11 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
         });
     }
 
-    private groupEntries(entries: PublishedBoardEntry[]): Map<BoardUsageGroup, PublishedBoardEntry[]> {
-        const groups = new Map<BoardUsageGroup, PublishedBoardEntry[]>();
-        for (const entry of entries) {
-            let groupEntries = groups.get(entry.usageGroup);
-            if (!groupEntries) {
-                groupEntries = [];
-                groups.set(entry.usageGroup, groupEntries);
-            }
-            groupEntries.push(entry);
-        }
-        return groups;
-    }
-
     private renderCards(): void {
         const groupsList = this.groups;
         const emptyMessage = this.emptyMessage;
         if (!groupsList || !emptyMessage) return;
         const filtered = this.filteredEntries();
-        const groups = this.groupEntries(filtered);
         if (this.entries.length === 0) {
             groupsList.update([]);
             emptyMessage.textContent = t("tools.noPublishedBoards");
@@ -221,10 +201,7 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
         }
 
         emptyMessage.hidden = true;
-        groupsList.update(GROUP_ORDER.flatMap((group) => {
-            const groupBoards = groups.get(group);
-            return groupBoards ? [{ group, entries: groupBoards }] : [];
-        }));
+        groupsList.update([{ group: "tool", entries: filtered }]);
     }
 
     private createGroup(item: BoardGroupItem): HTMLElement {
@@ -256,7 +233,7 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
 
     private createCard(props: BoardCardProps): BoardCardView {
         const card = this.child(new BoardCardView(props));
-        this.cards.set(props.entry.board.id, card);
+        this.cards.set(publishedBoardIdentity(props.entry.board.sourceKey, props.entry.board.id), card);
         card.mount();
         return card;
     }
@@ -277,11 +254,10 @@ class BoardGroupView extends VanillaView<BoardGroupProps> {
     private readonly cardViews = new Map<HTMLElement, BoardCardView>();
 
     protected onMount(): void {
-        const heading = createTextElement(groupLabel(this.props.group), { size: "sm", color: "light", bold: true });
         const cardsHost = createPanelElement({ direction: "column", gap: "sm" });
-        this.root.append(heading, cardsHost);
+        this.root.append(cardsHost);
         this.cards = new KeyedList<PublishedBoardEntry, string, HTMLElement>(cardsHost, {
-            keyOf: (entry) => entry.board.id,
+            keyOf: (entry) => publishedBoardIdentity(entry.board.sourceKey, entry.board.id),
             create: (entry) => this.createCard(entry),
             update: (element, entry) => this.updateCard(element, entry),
             remove: (element, entry) => this.removeCard(element, entry),
@@ -315,13 +291,13 @@ class BoardGroupView extends VanillaView<BoardGroupProps> {
 
     private removeCard(element: HTMLElement, entry: PublishedBoardEntry): void {
         const view = this.cardViews.get(element);
-        if (view) this.props.releaseCard(entry.board.id, view);
+        if (view) this.props.releaseCard(publishedBoardIdentity(entry.board.sourceKey, entry.board.id), view);
         this.cardViews.delete(element);
     }
 }
 
 export class BoardCardView extends VanillaView<BoardCardProps> {
-    private readonly screenshot: BoardScreenshotView;
+    private screenshot: BoardScreenshotView | undefined;
     private details: HTMLDivElement | undefined;
     private detailsKey: string | undefined;
     private readonly conditionalChildren: IOwnedView[] = [];
@@ -337,14 +313,17 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         });
         root.dataset.type = "board-card";
         super(props, root);
-        this.screenshot = new BoardScreenshotView({ url: props.entry.board.screenshotUrl });
+        if (props.entry.board.screenshotUrl) this.screenshot = new BoardScreenshotView({ url: props.entry.board.screenshotUrl });
     }
 
     protected onMount(): void {
         this.details = createPanelElement({ direction: "column", gap: "sm", flex: 1, minWidth: 0, align: "stretch" });
-        this.child(this.screenshot);
-        this.root.append(this.screenshot.root, this.details);
-        this.screenshot.mount();
+        if (this.screenshot) {
+            this.child(this.screenshot);
+            this.root.append(this.screenshot.root);
+            this.screenshot.mount();
+        }
+        this.root.append(this.details);
         this.sync(this.props);
     }
 
@@ -360,11 +339,11 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
     private sync(props: BoardCardProps): void {
         const { entry } = props;
         const { board } = entry;
-        this.screenshot.update({ url: board.screenshotUrl });
+        this.syncScreenshot(board.screenshotUrl);
         const details = this.details;
         if (!details) return;
         const { display, installed, update, compatible, selectedVersion, selectedMinAppVersion } = entry;
-        const { id, fileMasks, archive: { size } } = board;
+        const { fileMasks } = board;
         if (this.detailsKey === entry.detailsKey) return;
         this.detailsKey = entry.detailsKey;
         this.clearConditionalChildren();
@@ -373,9 +352,12 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         header.append(
             createTextElement(display.name, { bold: true }),
             createTextElement(untranslated(`v${selectedVersion}`), { size: "sm", color: "light" }),
-            createTextElement(formatBytes(size), { size: "sm", color: "light" }),
             createPanelElement({ flex: 1, minWidth: 0 }),
         );
+        if (boardGitCatalog.getEnabledSources().length > 1) {
+            header.insertBefore(createTextElement(entry.board.sourceDisplayName, { size: "sm", color: "light" }), header.lastChild);
+        }
+        if (board.archive) header.insertBefore(createTextElement(formatBytes(board.archive.size), { size: "sm", color: "light" }), header.lastChild);
         if (installed && update) {
             this.addChild(header, new TagView({
                 label: t("tools.updateAvailable"),
@@ -412,11 +394,20 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         }
 
         const actions = createPanelElement({ direction: "row", gap: "sm", align: "center" });
-        if (!installed) {
+        if (entry.installedElsewhere) {
+            details.append(createTextElement(t("tools.boardInstalledFromSource", {
+                source: entry.installedElsewhere.displayName,
+            }), { size: "sm", color: "warning" }));
+            this.addChild(actions, new ButtonView({
+                size: "sm",
+                disabled: true,
+                children: t("tools.install"),
+            }));
+        } else if (!installed) {
             this.addChild(actions, new ButtonView({
                 size: "sm",
                 disabled: !compatible,
-                onClick: () => this.openInstall(id),
+                onClick: () => this.openInstall(board),
                 children: t("tools.install"),
             }));
         } else {
@@ -437,6 +428,24 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         details.append(actions);
     }
 
+    private syncScreenshot(url: string | undefined): void {
+        if (!url) {
+            if (this.screenshot) {
+                this.root.removeChild(this.screenshot.root);
+                this.releaseChild(this.screenshot);
+                this.screenshot = undefined;
+            }
+            return;
+        }
+        if (this.screenshot) {
+            this.screenshot.update({ url });
+            return;
+        }
+        this.screenshot = this.child(new BoardScreenshotView({ url }));
+        this.root.insertBefore(this.screenshot.root, this.root.firstChild);
+        this.screenshot.mount();
+    }
+
     private addChild<T extends IOwnedView & { mount(): HTMLElement }>(parent: HTMLElement, view: T): T {
         const child = this.child(view);
         this.conditionalChildren.push(child);
@@ -449,8 +458,8 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         for (const child of this.conditionalChildren.splice(0)) this.releaseChild(child);
     }
 
-    private openInstall(catalogId: string): void {
-        void openBoardInfoPage({ catalogId });
+    private openInstall(board: PublishedBoardEntry["board"]): void {
+        void openBoardInfoPage({ catalogId: board.id, sourceKey: board.sourceKey });
     }
 
     private openProperties(boardRoot: string): void {

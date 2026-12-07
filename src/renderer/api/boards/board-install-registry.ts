@@ -20,6 +20,7 @@ import { isBoardFolder } from "./board-manifest-io";
 import { api } from "../../../ipc/renderer/api";
 import { isValidCatalogBranch } from "../../../shared/board/catalog-source";
 import { isMatchingBoardRelease } from "../../../shared/board/board-checkout";
+import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
 
 const INSTALLED_BOARDS_FILE = "installedBoards.json";
 
@@ -41,6 +42,19 @@ export interface InstalledBoardEntry {
     branch?: string;
     commit?: string;
     treeHash?: string;
+}
+
+export class BoardInstallRegistryChangedError extends Error {
+    public constructor(public readonly currentIds: string[]) {
+        super("Installed boards changed while confirming catalog removal.");
+        this.name = "BoardInstallRegistryChangedError";
+    }
+}
+
+export interface InstalledBoardConflict {
+    entry: InstalledBoardEntry;
+    sourceKey: string;
+    source?: BoardCatalogSourceEntry;
 }
 
 interface RegistryState {
@@ -94,10 +108,14 @@ class BoardInstallRegistry {
         const alive = await this.liveEntries(parsed);
         const changed = alive.length !== parsed.length;
 
-        this.state.update((s) => {
-            s.entries = alive;
-            s.loaded = true;
-        });
+        // Notify only on a real change: listeners reload the registry, so an unconditional update loops.
+        const current = this.state.get();
+        if (!current.loaded || JSON.stringify(current.entries) !== JSON.stringify(alive)) {
+            this.state.update((s) => {
+                s.entries = alive;
+                s.loaded = true;
+            });
+        }
         if (changed) await this.persist(alive);
     }
 
@@ -120,12 +138,31 @@ class BoardInstallRegistry {
     /** Record (insert or replace-by-id). One entry per id — re-installing to a new dir moves it. */
     async record(entry: InstalledBoardEntry): Promise<void> {
         await this.load();
-        const entries = this.state.get().entries.filter((e) => e.id !== entry.id);
-        entries.push(entry);
+        const entries = this.state.get().entries;
+        if (entries.some((current) => current.id === entry.id)) {
+            throw new Error(`Board id is already installed: ${entry.id}`);
+        }
+        const next = [...entries, entry];
         this.state.update((s) => {
-            s.entries = entries;
+            s.entries = next;
         });
-        await this.persist(entries);
+        await this.persist(next);
+    }
+
+    /** Update an entry only when it still matches the entry the caller inspected. */
+    async recordUpdate(entry: InstalledBoardEntry, expected: InstalledBoardEntry): Promise<void> {
+        await this.load();
+        const entries = this.state.get().entries;
+        const current = entries.find((candidate) => candidate.id === expected.id);
+        if (!sameInstalledBoardEntry(current, expected)) {
+            throw new Error(`Installed board changed before update: ${expected.id}`);
+        }
+        if (entry.id !== expected.id || entry.source !== expected.source) {
+            throw new Error(`Installed board identity changed during update: ${expected.id}`);
+        }
+        const next = entries.map((candidate) => candidate.id === entry.id ? entry : candidate);
+        this.state.update((state) => { state.entries = next; });
+        await this.persist(next);
     }
 
     /** Record the version we last toasted an update for (toast deduplication — once per
@@ -151,6 +188,24 @@ class BoardInstallRegistry {
         await this.persist(entries);
     }
 
+    /** Drop catalog ownership for one source without touching the board folders or data. */
+    async removeBySource(sourceKey: string, expectedIds: readonly string[]): Promise<InstalledBoardEntry[]> {
+        await this.load();
+        const current = this.state.get().entries.filter((entry) => entry.source === sourceKey);
+        const currentIds = current.map((entry) => entry.id).sort();
+        const confirmedIds = [...expectedIds].sort();
+        if (currentIds.length !== confirmedIds.length || currentIds.some((id, index) => id !== confirmedIds[index])) {
+            throw new BoardInstallRegistryChangedError(currentIds);
+        }
+
+        const entries = this.state.get().entries.filter((entry) => entry.source !== sourceKey);
+        // This renderer-owned file has no cross-window read-modify-write transaction. Re-reading
+        // immediately before persistence narrows the race; callers re-confirm if the set changed.
+        await this.persist(entries);
+        this.state.update((state) => { state.entries = entries; });
+        return current;
+    }
+
     getById(id: string): InstalledBoardEntry | undefined {
         return this.state.get().entries.find((e) => e.id === id);
     }
@@ -158,6 +213,14 @@ class BoardInstallRegistry {
     getByRoot(root: string): InstalledBoardEntry | undefined {
         const key = BoardRoot.from(root).key;
         return this.state.get().entries.find((e) => BoardRoot.from(e.root).key === key);
+    }
+
+    getConflict(id: string, defaultKey: string | undefined,
+        sources: readonly BoardCatalogSourceEntry[]): InstalledBoardConflict | undefined {
+        const entry = this.getById(id);
+        if (!entry) return undefined;
+        const sourceKey = entry.source ?? defaultKey;
+        return { entry, sourceKey: sourceKey ?? "default", source: sources.find((source) => source.key === sourceKey) };
     }
 
     listInstalled(): InstalledBoardEntry[] {
@@ -179,3 +242,11 @@ class BoardInstallRegistry {
 }
 
 export const boardInstallRegistry = new BoardInstallRegistry();
+
+export function sameInstalledBoardEntry(left: InstalledBoardEntry | undefined, right: InstalledBoardEntry): boolean {
+    if (!left) return false;
+    return left.id === right.id && BoardRoot.from(left.root).equals(right.root)
+        && left.version === right.version && left.installedAt === right.installedAt
+        && left.source === right.source && left.tag === right.tag && left.branch === right.branch
+        && left.commit === right.commit && left.treeHash === right.treeHash;
+}

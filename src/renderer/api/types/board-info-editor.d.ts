@@ -41,6 +41,8 @@ export interface IBoardInfoRegistrationIssue {
 /** A copied catalog record shown by Board Info. Archive URL and hash are intentionally absent. */
 export interface IBoardInfoCatalogMatch {
     readonly id: string;
+    readonly sourceKey: string;
+    readonly sourceDisplayName: string;
     readonly version: string;
     readonly name: string;
     readonly description?: string;
@@ -55,7 +57,7 @@ export interface IBoardInfoCatalogMatch {
     readonly standalone?: boolean;
     readonly minAppVersion?: string;
     readonly screenshotUrl?: string;
-    readonly size: number;
+    readonly size?: number;
     readonly installState: BoardInfoInstallState;
     readonly root?: string;
     readonly received?: number;
@@ -106,6 +108,10 @@ export interface IBoardInfoProperties {
     readonly trusted: boolean;
     readonly isCatalogInstall: boolean;
     readonly catalogId?: string;
+    readonly sourceKey?: string;
+    readonly sourceDisplayName?: string;
+    readonly sourceUrl?: string;
+    readonly sourceBranch?: string;
     readonly installedVersion?: string;
     readonly missing?: boolean;
 }
@@ -182,7 +188,7 @@ export interface IBoardInfoEditor {
     release(options: IBoardInfoReleaseOptions): Promise<IBoardInfoMutationResult | undefined>;
     changeInstallDir(): Promise<void>;
     setInstallDir(dir: string): void;
-    cancelDownload(catalogId: string): void;
+    cancelDownload(catalogId: string, sourceKey?: string): void;
     /** Open the permission-change dialog for the current board without choosing its result. */
     reviewPermissionChange(): Promise<void>;
 }

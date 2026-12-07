@@ -17,6 +17,9 @@ export interface ZipBoardOffer {
     id: string;
     version: string;
     minAppVersion?: string;
+    sourceKey?: string;
+    isDefault?: boolean;
+    archive?: { url: string; size: number; sha256: string };
 }
 
 export type BoardOfferTarget =
@@ -30,7 +33,7 @@ export interface BoardOffer {
     update?: BoardOfferTarget;
 }
 
-function validRelease(release: CatalogRelease | undefined): release is CatalogRelease & {
+export function isValidCatalogRelease(release: CatalogRelease | undefined): release is CatalogRelease & {
     manifest: NonNullable<CatalogRelease["manifest"]>;
     treeHash: string;
 } {
@@ -44,12 +47,59 @@ export function selectBoardOffer(
     zipEntry: ZipBoardOffer | undefined,
     sourceState: CatalogRefreshState | undefined,
     installed: InstalledBoardOffer | undefined,
+    sourceEnabled = true,
 ): BoardOffer | undefined {
-    if (!installed?.source) {
+    if (installed?.source) {
+        const installedSource = installed.source;
+        const installedTag = installed.tag;
+        const installedCommit = installed.commit;
+        const installedTree = installed.treeHash;
+        if (!installedCommit || !installedTree) return undefined;
+        const state = sourceState;
+        const result = state?.result;
+        const installedRelease = result?.boards.find((item) => item.id === installed.id)?.releases
+            .find((release) => release.version === installed.version && release.commit === installedCommit);
+        const installedMinAppVersion = installedRelease?.manifest?.minAppVersion;
+        const installedRef: BoardCheckoutRef = installed.branch
+            ? { kind: "branch", name: installed.branch }
+            : installedTag
+                ? { kind: "release", version: installed.version, expectedCommit: installedCommit }
+                : { kind: "commit", commit: installedCommit };
+        const currentTarget: BoardOfferTarget = { kind: "git", sourceKey: installedSource, release: {
+            id: installed.id, version: installed.version, tag: installedTag ?? "", commit: installedCommit,
+            treeHash: installedTree,
+        }, ref: { kind: "commit", commit: installedCommit } };
+        if (isPinnedBoardRef(installedRef) || !result || !sourceEnabled) return {
+            selectedVersion: installed.version,
+            minAppVersion: installedMinAppVersion,
+            target: currentTarget,
+        };
+        const board = result.boards.find((item) => item.id === installed.id);
+        const newest = board?.releases.find((item) => item.version === board.newestStable);
+        let targetRelease: CatalogRelease | undefined;
+        if (isValidCatalogRelease(newest) && compareVersions(installed.version, newest.version) > 0) targetRelease = newest;
+        else if (hasMovedBoardTag(installedTag, installedCommit, result.tagCommits)) {
+            targetRelease = board?.releases.find((item) => item.tag === installedTag);
+            const movedCommit = installedTag ? result.tagCommits[installedTag] : undefined;
+            if (!targetRelease && movedCommit && installedTag) targetRelease = { id: installed.id, version: installed.version,
+                tag: installedTag, commit: movedCommit };
+        }
+        if (!targetRelease || targetRelease.commit === installedCommit) return {
+            selectedVersion: installed.version,
+            minAppVersion: installedMinAppVersion,
+            target: currentTarget,
+        };
+        return { selectedVersion: targetRelease.version, minAppVersion: targetRelease.manifest?.minAppVersion,
+            target: currentTarget, update: { kind: "git", sourceKey: installedSource, release: targetRelease,
+                ref: { kind: "release", version: targetRelease.version, expectedCommit: targetRelease.commit } } };
+    }
+
+    if (!installed) {
+        const sourceKey = zipEntry?.sourceKey;
         const result = sourceState?.result;
         const board = result?.boards.find((item) => item.id === zipEntry?.id);
         const release = board?.releases.find((item) => item.version === board.newestStable);
-        if (result && validRelease(release)) {
+        if (sourceKey && result && isValidCatalogRelease(release)) {
             return {
                 selectedVersion: release.version,
                 minAppVersion: release.manifest.minAppVersion,
@@ -58,59 +108,27 @@ export function selectBoardOffer(
                 } },
             };
         }
-        if (!zipEntry) return undefined;
+        if (!zipEntry?.isDefault || !zipEntry.archive) return undefined;
         return { selectedVersion: zipEntry.version, minAppVersion: zipEntry.minAppVersion,
             target: { kind: "zip", version: zipEntry.version, minAppVersion: zipEntry.minAppVersion } };
     }
 
-    const installedSource = installed.source;
-    const installedTag = installed.tag;
-    const installedCommit = installed.commit;
-    const installedTree = installed.treeHash;
-    if (!zipEntry || !installedSource || !installedCommit || !installedTree) return undefined;
-    const state = sourceState;
-    const result = state?.result;
-    const installedRelease = result?.boards.find((item) => item.id === installed.id)?.releases
-        .find((release) => release.version === installed.version && release.commit === installedCommit);
-    const installedMinAppVersion = installedRelease?.manifest?.minAppVersion;
-    const installedRef: BoardCheckoutRef = installed.branch
-        ? { kind: "branch", name: installed.branch }
-        : installedTag
-            ? { kind: "release", version: installed.version, expectedCommit: installedCommit }
-            : { kind: "commit", commit: installedCommit };
-    if (isPinnedBoardRef(installedRef) || !result) return {
-        selectedVersion: installed.version,
-        minAppVersion: installedMinAppVersion,
-        target: { kind: "git", sourceKey: installedSource, release: {
-            id: installed.id, version: installed.version, tag: installedTag ?? "", commit: installedCommit,
-            treeHash: installedTree,
-        }, ref: { kind: "commit", commit: installedCommit } },
-    };
-    const board = result.boards.find((item) => item.id === installed.id);
-    const newest = board?.releases.find((item) => item.version === board.newestStable);
-    let targetRelease: CatalogRelease | undefined;
-    // compareVersions(current, latest) is positive when `latest` is newer.
-    if (validRelease(newest) && compareVersions(installed.version, newest.version) > 0) targetRelease = newest;
-    else if (hasMovedBoardTag(installedTag, installedCommit, result.tagCommits)) {
-        targetRelease = board?.releases.find((item) => item.tag === installedTag);
-        const movedCommit = installedTag ? result.tagCommits[installedTag] : undefined;
-        if (!targetRelease && movedCommit && installedTag) targetRelease = { id: installed.id, version: installed.version,
-            tag: installedTag, commit: movedCommit };
+    const defaultSource = zipEntry?.isDefault === true;
+    if (!defaultSource || !zipEntry?.archive) return undefined;
+    const result = sourceState?.result;
+    const board = result?.boards.find((item) => item.id === installed.id);
+    const release = board?.releases.find((item) => item.version === board.newestStable);
+    if (sourceEnabled && result && isValidCatalogRelease(release)) {
+        const target: BoardOfferTarget = { kind: "git", sourceKey: result.sourceKey, release, ref: {
+            kind: "release", version: release.version, expectedCommit: release.commit,
+        } };
+        if (release.version !== installed.version) return { selectedVersion: installed.version,
+            target: { kind: "zip", version: installed.version }, update: target };
     }
-    if (!targetRelease || targetRelease.commit === installedCommit) return {
-        selectedVersion: installed.version,
-        minAppVersion: installedMinAppVersion,
-        target: { kind: "git", sourceKey: installedSource, release: {
-            id: installed.id, version: installed.version, tag: installedTag ?? "", commit: installedCommit,
-            treeHash: installedTree,
-        }, ref: { kind: "release", version: installed.version, expectedCommit: installedCommit } },
-    };
-    const target: BoardOfferTarget = { kind: "git", sourceKey: installedSource, release: targetRelease,
-        ref: { kind: "release", version: targetRelease.version, expectedCommit: targetRelease.commit } };
-    return { selectedVersion: targetRelease.version, minAppVersion: targetRelease.manifest?.minAppVersion,
-        target: { kind: "git", sourceKey: installedSource, release: {
-            id: installed.id, version: installed.version, tag: installedTag ?? "", commit: installedCommit,
-            treeHash: installedTree,
-        }, ref: { kind: "release", version: installed.version, expectedCommit: installedCommit } }, update: target };
+    const current: BoardOfferTarget = { kind: "zip", version: installed.version };
+    const newerZip = compareVersions(installed.version, zipEntry.version) > 0;
+    return { selectedVersion: installed.version, target: current,
+        ...(sourceEnabled && newerZip ? { update: { kind: "zip", version: zipEntry.version,
+            minAppVersion: zipEntry.minAppVersion } } : {}) };
 }
 

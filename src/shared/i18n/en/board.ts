@@ -79,6 +79,7 @@ export const boardCatalog = {
     registerBoard: { message: "Register board" },
     deleteDownload: { message: "Delete download" },
     installed: { message: "Installed", note: "Status badge showing this board version is installed." },
+    versionLabel: { message: "v{version}" },
     boardMissingOnDisk: { message: "This board is no longer installed (its folder was not found on disk)." },
     trusted: { message: "Trusted", note: "Status badge showing the board has been trusted to run." },
     notTrusted: { message: "Not trusted" },
@@ -288,4 +289,8 @@ export const boardCatalog = {
     gitIdentitySaveRetry: { message: "Save identity and retry" },
     releaseCurrentVersionInvalid: { message: "The current board version is not strict SemVer. Enter a valid new version manually." },
     publishNoSources: { message: "No registered catalog sources are available." },
+    publishSourceDisabled: { message: "This board catalog is disabled. Choose an enabled source before publishing." },
+    trustBoardSource: { message: "Source: {source} — {url} (branch {branch})" },
+    catalogSourceDisabled: { message: "This board catalog is disabled. Enable it in Settings before installing from it." },
+    installedIdConflict: { message: "Board {id} is already installed from {source}. Uninstall it before choosing another catalog copy." },
 } satisfies Record<string, EnglishCatalogEntry>;

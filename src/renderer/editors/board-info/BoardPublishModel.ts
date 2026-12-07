@@ -79,7 +79,9 @@ export class BoardPublishModel {
             if (action === "publish") {
                 const sources = await api.listBoardCatalogSources();
                 if (!this.current(generation)) return;
-                const options = sources.map((source) => ({ ...source, label: `${source.url} (${source.branch})` }));
+                const options = sources.filter((source) => source.enabled).map((source) => ({
+                    ...source, label: `${source.displayName} (${source.url}, ${source.branch})`,
+                }));
                 this.state.update((state) => { state.sources = options; state.sourceKey = options[0]?.key ?? ""; });
                 if (options[0]) await this.loadPublishFiles(options[0].key, generation);
             } else await this.loadPushFiles(generation);
@@ -91,13 +93,14 @@ export class BoardPublishModel {
     async selectSource(sourceKey: string): Promise<void> {
         const generation = ++this.generation;
         this.state.update((state) => { state.sourceKey = sourceKey; state.files = []; state.selected = []; state.error = undefined; state.loading = true; });
-        try { await this.loadPublishFiles(sourceKey, generation); }
+        try { await this.requireEnabledSource(sourceKey); await this.loadPublishFiles(sourceKey, generation); }
         catch (error) { if (this.current(generation)) this.state.update((state) => { state.error = errMessage(error, t("board.publishLoadFailed")); }); }
         finally { if (this.current(generation)) this.state.update((state) => { state.loading = false; }); }
     }
 
     async listPublishFiles(sourceKey: string): Promise<readonly BoardPublishFile[]> {
         if (this.mode !== "local" || !this.boardId || this.busy) throw new Error(t("board.publishUnavailable"));
+        await this.requireEnabledSource(sourceKey);
         const files = await api.listBoardPublishFiles({ sourceKey, root: this.root, boardId: this.boardId });
         this.state.update((state) => { state.sourceKey = sourceKey; state.files = files.map((file) => ({ ...file }));
             state.selected = files.filter((file) => file.included).map((file) => file.path); });
@@ -156,6 +159,7 @@ export class BoardPublishModel {
         if (!id) { release(); this.state.update((s) => { s.error = t("board.publishInvalidId"); }); return undefined; }
         this.state.update((s) => { s.error = undefined; s.outcome = undefined; });
         try {
+            if (state.action === "publish") await this.requireEnabledSource(state.sourceKey);
             let result: PublishGitBoardResult | BoardPushResult | BoardReleaseResult;
             if (state.action === "publish") {
                 const catalogPath = this.catalogPath;
@@ -210,11 +214,19 @@ export class BoardPublishModel {
     dispose(): void { this.disposed = true; this.generation++; this.unsubscribeGuard(); }
 
     private async loadPublishFiles(sourceKey: string, generation: number): Promise<void> {
+        await this.requireEnabledSource(sourceKey);
         const id = this.boardId;
         if (!id) throw new Error(t("board.publishInvalidId"));
         const files = await api.listBoardPublishFiles({ sourceKey, root: this.root, boardId: id });
         if (!this.current(generation)) return;
         this.state.update((state) => { state.files = files.map((file) => ({ ...file })); state.selected = files.filter((file) => file.included).map((file) => file.path); });
+    }
+
+    private async requireEnabledSource(sourceKey: string): Promise<void> {
+        const sources = await api.listBoardCatalogSources();
+        if (!sources.some((source) => source.key === sourceKey && source.enabled)) {
+            throw new Error(t("board.publishSourceDisabled"));
+        }
     }
 
     private async loadPushFiles(generation: number): Promise<void> {

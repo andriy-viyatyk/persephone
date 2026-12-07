@@ -9,8 +9,9 @@ import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../boar
 import type { BoardNotifyMsg } from "../board-bridge/port-protocol";
 import type { NormalizedBoardPermissions } from "../../shared/board/board-permissions";
 import type { EventObject } from "./event-object";
-import type { BoardAdoptionResult, BoardBranchEntry, BoardCatalogSourceEntry, BoardCheckoutRef, BoardCheckoutStatus, BoardCommitEntry, BoardReleaseEntry } from "../../shared/board/board-checkout";
+import type { AddCatalogSourceResult, BoardAdoptionResult, BoardBranchEntry, BoardCatalogSourceEntry, BoardCheckoutRef, BoardCheckoutStatus, BoardCommitEntry, BoardReleaseEntry } from "../../shared/board/board-checkout";
 import type { CatalogRefreshState } from "../../shared/board/catalog-result";
+import type { CatalogSourceInput } from "../../shared/board/catalog-source";
 import type { ListBoardPublishFilesRequest, PublishGitBoardRequest, PublishGitBoardResult, SetGitIdentityRequest, BoardPublishFile,
     ListBoardPushFilesRequest, BoardPushRequest, BoardPushResult, BoardReleaseRequest, BoardReleaseResult } from "../../shared/board/board-publish";
 
@@ -85,6 +86,10 @@ export interface BoardsApi {
     getBoardCatalogLastResult: (sourceKey?: string) => Promise<CatalogRefreshState>;
     refreshBoardCatalog: (sourceKey?: string) => Promise<CatalogRefreshState>;
     listBoardCatalogSources: () => Promise<BoardCatalogSourceEntry[]>;
+    addBoardCatalogSource: (input: CatalogSourceInput) => Promise<AddCatalogSourceResult>;
+    setBoardCatalogSourceEnabled: (key: string, enabled: boolean) => Promise<void>;
+    moveBoardCatalogSource: (key: string, direction: "up" | "down") => Promise<void>;
+    removeBoardCatalogSource: (key: string) => Promise<void>;
     listBoardPublishFiles: (request: ListBoardPublishFilesRequest) => Promise<BoardPublishFile[]>;
     publishGitBoard: (request: PublishGitBoardRequest) => Promise<PublishGitBoardResult>;
     setGitIdentity: (request: SetGitIdentityRequest) => Promise<void>;
@@ -99,6 +104,7 @@ export interface BoardsEvents {
     eBoardInstallProgress: EventObject<{ installId: string; receivedBytes: number; totalBytes: number }>;
     eBoardSnapshotChanged: EventObject<import("../board-snapshot-channels").BoardSnapshot>;
     eBoardCatalogRefreshed: EventObject<{ sourceKey: string }>;
+    eBoardCatalogSourcesChanged: EventObject<{}>;
 }
 
 export type BoardLogLevel = "info" | "warn" | "warning" | "error" | "stdout" | "stderr";
@@ -134,6 +140,8 @@ export const boardTimeoutExemptions = {
     listGitBoardBranches: "Branch listing performs an on-demand remote fetch.",
     listGitBoardCommits: "Reads capped Git history for the selected board path.",
     refreshBoardCatalog: "Catalog refresh can fetch a remote repository.",
+    addBoardCatalogSource: "Initial catalog clone, refresh, or rollback can take several minutes.",
+    removeBoardCatalogSource: "Waits for refresh and removes catalog repository data.",
     listBoardPublishFiles: "Queued file enumeration and ignore checks are not request-bounded.",
     publishGitBoard: "Publishing builds Git objects, pushes and refreshes the remote catalog.",
     setGitIdentity: "Writes the user's global Git identity configuration.",

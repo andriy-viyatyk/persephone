@@ -4,11 +4,13 @@ import { BoardRoot } from "../../../shared/board/board-root";
 import { errMessage } from "../../../shared/utils";
 import { boardInstallRegistry, type InstalledBoardEntry } from "./board-install-registry";
 
-export async function adoptDefaultSource(result: CatalogRefreshResult): Promise<void> {
-    await boardInstallRegistry.load();
+export async function adoptDefaultSource(result: CatalogRefreshResult, loadRegistry = true): Promise<void> {
+    if (!await isEnabledSource(result.sourceKey)) return;
+    if (loadRegistry && !boardInstallRegistry.isLoaded()) await boardInstallRegistry.load();
     const boardIds = new Set(result.boards.map((board) => board.id));
     const candidates = boardInstallRegistry.listInstalled().filter((entry) => !entry.source && boardIds.has(entry.id));
     for (const candidate of candidates) {
+        if (!await isEnabledSource(result.sourceKey)) return;
         let adopted: Awaited<ReturnType<typeof api.adoptGitBoard>>;
         try {
             adopted = await api.adoptGitBoard({ sourceKey: result.sourceKey, boardId: candidate.id,
@@ -25,9 +27,15 @@ export async function adoptDefaultSource(result: CatalogRefreshResult): Promise<
             if (sameAdoptedEntry(current, candidate, result.sourceKey, adopted.tag, adopted.commit, adopted.treeHash)) continue;
             continue;
         }
-        await boardInstallRegistry.record({ ...candidate, source: result.sourceKey, tag: adopted.tag,
-            commit: adopted.commit, treeHash: adopted.treeHash });
+        if (!await isEnabledSource(result.sourceKey)) return;
+        await boardInstallRegistry.recordUpdate({ ...candidate, source: result.sourceKey, tag: adopted.tag,
+            commit: adopted.commit, treeHash: adopted.treeHash }, candidate);
     }
+}
+
+async function isEnabledSource(sourceKey: string): Promise<boolean> {
+    const sources = await api.listBoardCatalogSources();
+    return sources.some((source) => source.key === sourceKey && source.enabled && source.isDefault);
 }
 
 function sameZipEntry(current: InstalledBoardEntry | undefined, expected: InstalledBoardEntry): boolean {

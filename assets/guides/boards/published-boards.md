@@ -8,7 +8,13 @@ summary: "Discover, install, update and roll back published boards, recommended 
 
 ## Published boards catalog — discover, install, update
 
-Persephone maintains a small **catalog of boards published by the project** — ready-made custom editors and tools you can install without building them yourself. The flagship example is the **PDF Viewer** board — it replaced Persephone's former built-in PDF viewer (see [Editors — PDF Viewer](published-boards.md#published-boards-catalog--discover-install-update)), so PDF viewing is now a ~3.5 MB opt-in download instead of ~21 MB of pdf.js shipped to every installation. Other examples include a `.drawio` diagram viewer. The catalog refreshes automatically in the background (roughly once a day) and can also be refreshed on demand. For boards with a matching Git release, Persephone installs and updates the board from that release; ZIP downloads remain the fallback when a release is unavailable.
+Persephone can show boards from the built-in catalog and any additional Git catalog sources you add under
+[Settings → Integrations → Board Catalogs](../screens/settings.md#board-catalogs). These are ready-made
+custom editors and tools you can install without building them yourself. The flagship example is the
+**PDF Viewer** board — an opt-in download instead of shipping the viewer to every installation. The
+list refreshes automatically in the background and can also be refreshed on demand. For boards with
+a matching Git release, Persephone installs and updates the board from that release; ZIP downloads
+remain the fallback when a release is unavailable.
 
 ### Discovering a board
 
@@ -17,6 +23,17 @@ Persephone maintains a small **catalog of boards published by the project** — 
 - **From the hub** — open the **Tools & Editors** panel (App menu) and click **Open in new tab**, or open its **Search boards** tab directly. This full-page **Search boards** tab browses the whole catalog — filter by name, description, or file type — and works without any matching file open. A **Refresh catalog** button forces an immediate check instead of waiting for the next automatic cycle.
 
 Each board's card in the **Search boards** tab shows a **screenshot** of the board alongside its name, version, size, description, and file types, so browsing the catalog looks like a gallery rather than a text list. The **Board Info** screen shows the same screenshot, in both its install and its properties view. A board with no screenshot — or a screenshot that can't be loaded (for example while offline) — shows a neutral placeholder in its place, so cards stay the same size either way. The catalog listing itself is cached and browsable offline, but screenshots are loaded from the internet on demand, so they fall back to the placeholder until you're back online.
+
+When more than one source is enabled, each published board card shows its source name. The list stays
+in source priority order; with only one enabled source, the source label is hidden. Board Info shows
+the installed board's source name, URL, and branch. The Trust board dialog also displays that source
+line so you can check where a catalog-installed board came from before trusting it.
+
+Each board ID can be installed only once at a time, even when several sources publish that ID. If you
+try to install another catalog's copy, Persephone identifies the source of the installed copy and
+asks you to uninstall it before choosing a different one. The published list can still show that ID
+from each source. Uninstalling removes the installed board folder; removing a catalog source in
+Settings instead keeps its installed board folders and makes those boards local.
 
 ### Installing a board — Download, then Register
 
@@ -51,7 +68,8 @@ panel, or the Editors tree. Renaming a board keeps its category pin in the same 
 ## Publishing a board you built
 
 Open the board's **Board Info** page to publish or update your own board. For a local board, choose
-**Publish**, select one of the catalog sources already registered in Persephone, and review the
+**Publish**, select one of the enabled catalog sources already registered in Persephone (the first
+source in Settings order is preselected), and review the
 files. The catalog path is fixed to `boards/<id>`, where `<id>` is the board ID; it cannot be
 changed in the dialog. Publish requires a `version` in the board's `board-manifest.json`. If the
 manifest has no version, add one before publishing. The review starts with common generated,
@@ -69,8 +87,8 @@ version greater than the current board version, updates the manifest, and create
 tag. Either action can use the pull-request option. A Release pull request has no tag yet: after
 it is merged, run Release again with that same version to tag the merged board.
 
-Publish can target only sources already registered in Persephone; adding sources from Settings is
-not available yet. If the catalog branch refuses a direct push, choose the pull-request option and
+Publish can target only enabled sources already registered in Persephone; add or enable sources in
+Settings → Integrations → Board Catalogs. If the catalog branch refuses a direct push, choose the pull-request option and
 retry. A pull request is not complete until its changes are merged.
 
 ### Checking for new boards

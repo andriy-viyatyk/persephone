@@ -123,7 +123,7 @@ export class BoardCheckoutService {
     async adopt(request: RequestBase & { version: string }): Promise<{ kind: "adopted"; tag: string; commit: string; treeHash: string; changes: BoardCheckoutStatus } | { kind: "no-release" }> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.assertSourceAvailable(request.sourceKey);
+            await boardCatalogService.assertSourceEnabled(request.sourceKey);
             await this.assertLocationCurrent(location);
             const release = await boardCatalogService.resolveRelease(request.sourceKey, request.boardId, request.version);
             if (!release?.treeHash) return { kind: "no-release" };

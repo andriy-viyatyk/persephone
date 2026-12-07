@@ -22,12 +22,14 @@ import { publishedBoardDisplayText } from "./published-board-display-text";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { boardGitCatalog } from "./board-git-catalog";
 import { selectBoardOffer } from "../../../shared/board/board-offer";
+import { projectPublishedCatalog, type PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
 
 export interface PublishedBoardEntry {
-    board: PublishedBoardInfo;
+    board: PublishedCatalogEntry;
     display: ReturnType<typeof publishedBoardDisplayText>;
     usageGroup: BoardUsageGroup;
     installed?: InstalledBoardEntry;
+    installedElsewhere?: { sourceKey: string; displayName: string };
     update?: BoardUpdate;
     compatible: boolean;
     selectedVersion: string;
@@ -40,7 +42,7 @@ export interface PublishedBoardEntry {
  *  (`matchesBoardMasks`), but over the catalog entry's raw manifest-copied masks — the catalog
  *  carries them unnormalized, so normalize per call (the lists are tiny and the call sites are
  *  filters over a small catalog). */
-function matchesCatalogMasks(board: PublishedBoardInfo, fileName: string): boolean {
+function matchesCatalogMasks(board: Pick<PublishedBoardInfo, "fileMasks" | "folderMasks">, fileName: string): boolean {
     return matchesBoardMasks(
         fileName,
         normalizeFileMasks(board.fileMasks),
@@ -95,6 +97,7 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
         if (!this.appVersion) {
             this.appVersion = await api.getAppVersion();
         }
+        await Promise.all([boardGitCatalog.load(), boardInstallRegistry.isLoaded() ? undefined : boardInstallRegistry.load()]);
         await this.reload();
     }
 
@@ -106,13 +109,25 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
 
     /** Force a fresh network check (bypasses the 24h gate). */
     async refresh(): Promise<void> {
-        const result = await api.getPublishedBoards(true);
-        this.apply(result.catalog);
+        await boardGitCatalog.refresh();
+        if (boardGitCatalog.getEnabledSources().some((source) => source.isDefault)) {
+            const result = await api.getPublishedBoards(true);
+            this.apply(result.catalog);
+        }
     }
 
     /** All catalog boards (sync, non-reactive). */
-    getCatalog(): PublishedBoardInfo[] {
-        return this.selectCatalogBoards(this.snapshot);
+    getCatalog(): PublishedCatalogEntry[] {
+        return projectPublishedCatalog(boardGitCatalog.getEnabledSources(),
+            (sourceKey) => boardGitCatalog.get(sourceKey), this.snapshot?.boards ?? []);
+    }
+
+    resolveEntry(id: string, sourceKey?: string): PublishedCatalogEntry | undefined {
+        const installed = boardInstallRegistry.getById(id);
+        const selectedSource = installed ? installed.source ?? boardGitCatalog.getDefaultKey() : sourceKey;
+        const entries = this.getCatalog().filter((entry) => entry.id === id);
+        if (selectedSource) return entries.find((entry) => entry.sourceKey === selectedSource);
+        return entries.find((entry) => boardGitCatalog.getSource(entry.sourceKey)?.enabled);
     }
 
     /** Catalog-ordered projection joining display, install, update, and grouping state. */
@@ -125,14 +140,24 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
             catalog,
             (minAppVersion) => this.isCompatible(minAppVersion),
             (sourceKey) => boardGitCatalog.get(sourceKey ?? boardGitCatalog.getDefaultKey() ?? ""),
+            (sourceKey) => !!sourceKey && !!boardGitCatalog.getSource(sourceKey)?.enabled,
+            (installed) => installed.source ?? boardGitCatalog.getDefaultKey(),
         );
         const locale = getActiveLocale();
         return catalog.map((board) => {
             const display = publishedBoardDisplayText(board, locale);
             const installed = installedById.get(board.id);
-            const offer = selectBoardOffer(board,
-                boardGitCatalog.get(installed?.source ?? boardGitCatalog.getDefaultKey() ?? ""), installed);
-            const update = installed ? updatesByRoot.get(BoardRoot.from(installed.root).key) : undefined;
+            const isOwningSource = (installed?.source ?? boardGitCatalog.getDefaultKey()) === board.sourceKey;
+            const installedForSource = isOwningSource ? installed : undefined;
+            const installedSourceKey = installed ? installed.source ?? boardGitCatalog.getDefaultKey() : undefined;
+            const installedSource = installedSourceKey ? boardGitCatalog.getSource(installedSourceKey) : undefined;
+            const installedElsewhere = installed && !isOwningSource
+                ? { sourceKey: installedSourceKey ?? "", displayName: installedSource?.displayName ?? installedSourceKey ?? "" }
+                : undefined;
+            const source = boardGitCatalog.getSource(board.sourceKey);
+            const offer = selectBoardOffer({ ...board, isDefault: source?.isDefault },
+                boardGitCatalog.get(board.sourceKey), installedForSource, source?.enabled ?? false);
+            const update = installedForSource ? updatesByRoot.get(BoardRoot.from(installedForSource.root).key) : undefined;
             const selectedVersion = offer?.selectedVersion ?? board.version;
             const selectedMinAppVersion = offer ? offer.minAppVersion : board.minAppVersion;
             const selectedTargetCommit = offer?.target.kind === "git" ? offer.target.release.commit : undefined;
@@ -145,28 +170,39 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
                 board.id,
                 display.name,
                 selectedVersion,
-                board.archive.size,
+                board.archive?.size ?? null,
                 display.description ?? null,
                 board.fileMasks ? [...board.fileMasks] : null,
                 selectedMinAppVersion ?? null,
-                installed?.id ?? null,
-                installed?.root ?? null,
-                installed?.version ?? null,
-                installed?.source ?? null,
-                installed?.tag ?? null,
-                installed?.branch ?? null,
-                installed?.commit ?? null,
+                installedForSource?.id ?? null,
+                installedForSource?.root ?? null,
+                installedForSource?.version ?? null,
+                installedForSource?.source ?? null,
+                installedForSource?.tag ?? null,
+                installedForSource?.branch ?? null,
+                installedForSource?.commit ?? null,
                 update?.latestVersion ?? null,
                 update?.target.kind === "git" ? update.target.release.commit : null,
                 selectedTargetCommit ?? null,
+                board.sourceKey,
+                board.sourceDisplayName,
+                board.archive?.url ?? null,
+                board.screenshotUrl ?? null,
+                board.archive?.size ?? null,
+                boardGitCatalog.getEnabledSources().length,
+                installedElsewhere?.sourceKey ?? null,
+                installedElsewhere?.displayName ?? null,
             ]);
-            return { board, display, usageGroup, installed, update, compatible, selectedVersion,
+            return { board, display, usageGroup, installed: installedForSource, installedElsewhere, update, compatible, selectedVersion,
                 selectedMinAppVersion, selectedTargetCommit, detailsKey };
         });
     }
 
     subscribeCatalog(listener: () => void): () => void {
-        return this.state.subscribe(listener, (state) => this.selectCatalogBoards(state.snapshot));
+        const unsubscribeSnapshot = this.state.subscribe(listener);
+        const unsubscribeSources = boardGitCatalog.subscribe(listener);
+        const unsubscribeInstalls = boardInstallRegistry.subscribeInstalled(listener);
+        return () => { unsubscribeSnapshot(); unsubscribeSources(); unsubscribeInstalls(); };
     }
 
     /**
@@ -184,65 +220,39 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
 
     /** Compatible catalog boards whose masks match the given file name (sync, non-reactive).
      *  Used by model code (e.g. the Board Info editor) that computes matches directly. */
-    catalogBoardsForFile(fileName: string): PublishedBoardInfo[] {
-        return this.selectCatalogBoardsForFile(this.snapshot, fileName);
+    catalogBoardsForFile(fileName: string): PublishedCatalogEntry[] {
+        return this.getCatalog().filter((board) => {
+            if (!this.isBoardCompatible(board)) return false;
+            return matchesCatalogMasks(board, fileName);
+        });
     }
 
     subscribeCatalogBoardsForFile(
         fileName: string,
         listener: () => void,
     ): () => void {
-        return this.state.subscribe(
-            listener,
-            (state) => this.selectCatalogBoardsForFile(state.snapshot, fileName),
-        );
+        return this.subscribeCatalog(listener);
     }
 
     /** Compatible catalog boards whose direct folder masks match the given absolute folder. */
-    catalogBoardsForFolder(folderPath: string): PublishedBoardInfo[] {
-        return this.selectCatalogBoardsForFolder(this.snapshot, folderPath);
+    catalogBoardsForFolder(folderPath: string): PublishedCatalogEntry[] {
+        return this.getCatalog().filter((board) => this.isBoardCompatible(board)
+            && matchesFolderEditorMasks(folderPath, board.folderEditorMasks ?? []));
     }
 
     subscribeCatalogBoardsForFolder(
         folderPath: string,
         listener: () => void,
     ): () => void {
-        return this.state.subscribe(
-            listener,
-            (state) => this.selectCatalogBoardsForFolder(state.snapshot, folderPath),
-        );
+        return this.subscribeCatalog(listener);
     }
 
-    private selectCatalogBoardsForFile(
-        catalog: PublishedBoardsCatalog | null,
-        fileName: string,
-    ): PublishedBoardInfo[] {
-        const boards = catalog?.boards ?? [];
-        return boards.filter((board) => {
-            if (!this.isBoardCompatible(board)) return false;
-            return matchesCatalogMasks(board, fileName);
-        });
-    }
-
-    private selectCatalogBoardsForFolder(
-        catalog: PublishedBoardsCatalog | null,
-        folderPath: string,
-    ): PublishedBoardInfo[] {
-        const boards = catalog?.boards ?? [];
-        return boards.filter((board) => {
-            if (!this.isBoardCompatible(board)) return false;
-            return matchesFolderEditorMasks(folderPath, board.folderEditorMasks ?? []);
-        });
-    }
-
-    private selectCatalogBoards(catalog: PublishedBoardsCatalog | null): PublishedBoardInfo[] {
-        return catalog?.boards ?? [];
-    }
-
-    private isBoardCompatible(board: PublishedBoardInfo): boolean {
+    private isBoardCompatible(board: PublishedCatalogEntry): boolean {
         const installed = boardInstallRegistry.getById(board.id);
-        const offer = selectBoardOffer(board,
-            boardGitCatalog.get(installed?.source ?? boardGitCatalog.getDefaultKey() ?? ""), installed);
+        const matchingInstalled = (installed?.source ?? boardGitCatalog.getDefaultKey()) === board.sourceKey ? installed : undefined;
+        const source = boardGitCatalog.getSource(board.sourceKey);
+        const offer = selectBoardOffer({ ...board, isDefault: source?.isDefault },
+            boardGitCatalog.get(board.sourceKey), matchingInstalled, source?.enabled ?? false);
         return this.isCompatible(offer ? offer.minAppVersion : board.minAppVersion);
     }
 }

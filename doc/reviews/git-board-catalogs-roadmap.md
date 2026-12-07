@@ -1,6 +1,6 @@
 # Git board catalogs roadmap
 
-**Date:** 2026-12-06 · **Status:** investigated, proposed direction; epic 1 is [EPIC-225](../epics/EPIC-225.md), epic 2 is [EPIC-226](../epics/EPIC-226.md) (completed), epic 3 is [EPIC-227](../epics/EPIC-227.md) (completed), epic 5 is [EPIC-229](../epics/EPIC-229.md) (completed), epic 6 is [EPIC-228](../epics/EPIC-228.md) (completed), epic 4 not yet written. Comes from
+**Date:** 2026-12-06 · **Status:** investigated, proposed direction; epic 1 is [EPIC-225](../epics/EPIC-225.md), epic 2 is [EPIC-226](../epics/EPIC-226.md) (completed), epic 3 is [EPIC-227](../epics/EPIC-227.md) (completed), epic 5 is [EPIC-229](../epics/EPIC-229.md) (completed), epic 6 is [EPIC-228](../epics/EPIC-228.md) (completed), epic 4 is [EPIC-230](../epics/EPIC-230.md) (completed). **All six epics are built.** What remains: the Linux test task and the Azure DevOps test task (see "Testing tasks"; not yet written), removing the zip catalog in a later release (section 8), and open items 1, 7 and 8. Comes from
 [US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md), which holds the original idea and design notes.
 
 ## Goal
@@ -386,7 +386,7 @@ Persephone's annotated tag; a rejected tag push whose tag already points at the 
 | 1 | **Built-in git** ([EPIC-225](../epics/EPIC-225.md)) | Package dugite-native for Windows and Linux; `git-binary.ts` locator; system-or-bundled rule plus setting; `simple-git` binary option; `git.enabled` on by default; settings page shows the git in use; installer size check; Linux credential store setup | — |
 | 2 | **Git catalog engine** ([EPIC-226](../epics/EPIC-226.md)) | Source registry; `catalog.git` clone and refresh (sections 3–4); `catalog.json` reader and tag parsing (semver order, pre-releases); manifest batch fetch; `catalog.json` added to `persephone-boards` with the zip catalog kept | 1 |
 | 3 | **Install, update and switch from git** ([EPIC-227](../epics/EPIC-227.md)) | Mapped-folder install; registry fields; in-place update with rollback; adopting zip installs (5a); Board Info Version, Branch and Commit lists; pinned state; permissions re-check on switch | 2 |
-| 4 | **Several catalogs** | Add, remove and order sources in Settings; Azure DevOps sign-in flow and errors; source shown in the trust dialog and Board Info; editor priority between sources; same-id rule | 2 (UI after 3) |
+| 4 | **Several catalogs** ([EPIC-230](../epics/EPIC-230.md)) | Add, remove and order sources in Settings; Azure DevOps sign-in flow and errors; source shown in the trust dialog and Board Info; editor priority between sources; same-id rule | 2 (UI after 3) |
 | 5 | **Publish and release** ([EPIC-229](../epics/EPIC-229.md)) | Publish flow with review and exclude list; the folder becomes a git board in place; Push and Release; rebuild-and-retry; pull requests for protected branches | 3, 6 |
 | 6 | **`persephone-boards` and the site** ([EPIC-228](../epics/EPIC-228.md)) | Section 8: `catalog.json`; `boards-manifest.json` kept as the site summary; releases for tags Persephone pushed; workflow on tag pushes; site deploy started from the boards workflow; site reads `size` once the ZIPs go | 2 (step 1); before 5 ships (steps 3–4) |
 
@@ -426,7 +426,11 @@ Epic 1 is useful on its own (git features on by default) and can ship first.
    old entry is pruned and the prune drops that root's index. A missing index of a known git board is rebuilt from the
    recorded tree, which covers a recloned or cleaned catalog folder.
 6. **Data id with several catalogs** (epic 4).
+   **Decided (EPIC-230):** the data id stays the folder name; one installed board per id across all sources, so two
+   catalogs listing the same id never share a data folder. A second copy is refused until the first is uninstalled.
 7. **Big catalog repos:** full blob-less history was 1.2 MB here. A repo with tens of thousands of commits needs a
    measurement, and possibly `--shallow-since` for the source clone, so the Commit list only covers recent history.
 8. The remaining questions in US-2288 (install location choice, how a catalog is added, cross-repo boards, branch list
    scope, stash).
+   **Partly decided (EPIC-230):** a catalog is added in Settings (URL, branch, optional name) after a trust
+   confirmation; adding from a link is not built. The other questions stay open.

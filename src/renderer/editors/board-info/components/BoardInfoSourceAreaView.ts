@@ -8,6 +8,7 @@ import { BoardZipVersionsSectionView } from "./BoardZipVersionsSectionView";
 import type { BoardInfoEditorModel, BoardPropsInfo } from "../BoardInfoEditorModel";
 import { showBoardPublishDialog } from "../BoardPublishDialog";
 import { t } from "../../../../shared/i18n/t";
+import { createTextElement } from "../../../uikit/Text/text-style";
 import "../../../uikit/Button/Button.css";
 
 interface Props {
@@ -22,6 +23,11 @@ export class BoardInfoSourceAreaView extends VanillaView<Props> {
 
     protected onMount(): void {
         const { model, info } = this.props;
+        if (info.isCatalogInstall && info.sourceDisplayName && info.sourceUrl && info.sourceBranch !== undefined) {
+            this.root.append(createTextElement(t("board.trustBoardSource", {
+                source: info.sourceDisplayName, url: info.sourceUrl, branch: info.sourceBranch,
+            }), { size: "sm", color: "light" }));
+        }
         const sourceModel = model.gitSourceModel;
         if (info.isGitInstall && sourceModel) {
             this.add(new BoardSourceSectionView({ model: sourceModel }));

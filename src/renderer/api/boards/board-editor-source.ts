@@ -35,16 +35,12 @@ export class BoardEditorSource implements EditorSource {
         const boards = customEditorRegistry.getBoardsForFile(matchPath).filter((board) =>
             local || hostOwnsPipe(board.editorKind) || board.editorSources === "any"
         );
-        const winner = boards[0] ? boards.reduce((best, item) =>
-            item.priority > best.priority ? item : best) : undefined;
+        const winner = boards[0];
         return winner ? { id: winner.editorId, priority: priorityFor(winner) } : undefined;
     }
 
     resolveFolder(folderPath: string): EditorResolution | undefined {
-        const board = customEditorRegistry.getBoardsForFolder(folderPath).reduce<CustomEditorMatch | undefined>(
-            (best, item) => !best || item.folderEditorPriority > best.folderEditorPriority ? item : best,
-            undefined,
-        );
+        const board = customEditorRegistry.getBoardsForFolder(folderPath)[0];
         return board ? { id: board.editorId, priority: board.folderEditorPriority } : undefined;
     }
 
@@ -64,10 +60,8 @@ export class BoardEditorSource implements EditorSource {
         if (folderPath !== undefined) {
             const matches = customEditorRegistry.getBoardsForFolder(folderPath);
             const candidates = matches.map(candidateFor);
-            const trustedRoots = new Set(matches.map(({ boardRoot }) => BoardRoot.from(boardRoot).key));
             const catalogMatches = publishedBoards.catalogBoardsForFolder(folderPath).filter((board) => {
-                const installed = boardInstallRegistry.listInstalled().find(({ id }) => id === board.id);
-                return !installed || !trustedRoots.has(BoardRoot.from(installed.root).key);
+                return !boardInstallRegistry.getById(board.id);
             });
             if (model.editorId === BOARD_INFO_EDITOR_ID || catalogMatches.length > 0) candidates.push(this.installCandidate("folder"));
             return candidates;
@@ -82,11 +76,9 @@ export class BoardEditorSource implements EditorSource {
             if (!matching.some(({ editorId }) => editorId === board.editorId)) matching.push(board);
         }
         const boards = matching.filter((board) => local || hostOwnsPipe(board.editorKind));
-        const trustedRoots = new Set(boards.map(({ boardRoot }) => BoardRoot.from(boardRoot).key));
         const catalogMatches = publishedBoards.catalogBoardsForFile(fileName).filter((board) => {
             if (!local && !hostOwnsPipe(board.editorKind)) return false;
-            const installed = boardInstallRegistry.listInstalled().find(({ id }) => id === board.id);
-            return !installed || !trustedRoots.has(BoardRoot.from(installed.root).key);
+            return !boardInstallRegistry.getById(board.id);
         });
         const candidates = boards.map(candidateFor);
         if (model.editorId === BOARD_INFO_EDITOR_ID || catalogMatches.length > 0) candidates.push(this.installCandidate("file"));

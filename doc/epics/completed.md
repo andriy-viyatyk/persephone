@@ -1,3 +1,23 @@
+## EPIC-230 — Several board catalogs
+
+Completed 2026-12-07. Settings → Integrations → Board Catalogs lists the catalog sources in priority order and adds
+(after a trust confirmation and a first refresh that rolls back on failure), orders, disables and removes them; the
+default `persephone-boards` source can be disabled but not removed. Failures come back as classified errors (sign-in,
+repository not found, branch not found, invalid catalog, network). The published list shows every enabled source,
+labeled; one installed board per id across sources, so the data id stays the folder name (open item 6); editor ties
+go to local boards, then source order; the Trust board dialog, Board Info and Publish name the source. Epic 4, the
+last epic of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-230.md).
+
+- [x] [US-2304](../tasks/US-2304-catalog-sources-engine/README.md): Catalog sources engine: registry v2, add/remove/order/enable, URL cleanup, error codes
+- [x] [US-2305](../tasks/US-2305-settings-board-catalogs/README.md): Settings: Board catalogs section
+- [x] [US-2306](../tasks/US-2306-boards-from-several-sources/README.md): Boards from several sources: published list, install/update, editor priority, source in Trust dialog, Board Info and Publish
+- **Verified** live on the private test repo: every error class on add, username stripping, order/disable/remove in
+  the engine and the Settings UI, the same-id refusal against another test source and against the default source,
+  source labels and the conflict row in Search boards, the source in the Trust board dialog, removing a source with an
+  installed board.
+- **Not verified:** Azure DevOps sign-in (roadmap's Azure DevOps test task), Linux (Linux test task), editor priority
+  between sources, the Publish source picker and Board Info's source line, two windows.
+
 ## EPIC-229 — Publish and release boards from Persephone
 
 Completed 2026-12-07. A local board is published from Board Info (or the Board Info facade) to a registered git

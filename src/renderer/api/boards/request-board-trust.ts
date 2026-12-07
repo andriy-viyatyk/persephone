@@ -10,6 +10,7 @@ import { fpBasename } from "../../core/utils/file-path";
 import { boardDisplayText, boardMetadataKeys, ensureBoardDisplayText } from "./board-display-text";
 import { boardInstallRegistry } from "./board-install-registry";
 import { boardLifecycle } from "./board-lifecycle";
+import { boardGitCatalog } from "./board-git-catalog";
 
 /** In-flight trust requests by board root, so concurrent opens/reloads of the same board share
  *  one dialog instead of stacking a copy per caller. */
@@ -28,6 +29,15 @@ export function requestBoardTrust(boardRoot: string): Promise<boolean> {
 
 async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
     await boardRegistry.load();
+    await Promise.all([boardInstallRegistry.load(), boardGitCatalog.load()]);
+    const install = boardInstallRegistry.getByRoot(boardRoot);
+    const sourceKey = install ? install.source ?? boardGitCatalog.getDefaultKey() : undefined;
+    const sourceEntry = sourceKey ? boardGitCatalog.getSource(sourceKey) : undefined;
+    const source = sourceKey ? {
+        displayName: sourceEntry?.displayName ?? sourceKey,
+        url: sourceEntry?.url ?? sourceKey,
+        branch: sourceEntry?.branch ?? "",
+    } : undefined;
     if (boardRegistry.isBundled(boardRoot)) return boardRegistry.isPermitted(boardRoot);
 
     await boardRegistry.reload();
@@ -50,6 +60,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
         for (;;) {
             const choice = await showBoardPermissionChangeDialog(boardRoot, {
                 boardName,
+                source,
                 permissions: proposed,
                 serviceDeclared: false,
                 capabilities: [],
@@ -85,7 +96,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
         : { permissions: BoardGrant.fromManifest(undefined).toWire(), serviceDeclared: false, capabilities: [] as string[], linkHandlerSchemes: [] as string[], serviceInterfaces: [], uses: [] };
     const englishName = manifest?.name?.trim() || fpBasename(boardRoot);
     const boardName = boardDisplayText(boardRoot, manifest, boardMetadataKeys.name, englishName);
-    const accepted = await showTrustBoardDialog(boardRoot, { ...disclosure, boardName });
+    const accepted = await showTrustBoardDialog(boardRoot, { ...disclosure, boardName, source });
     if (!accepted) return false;
     if (!(await confirmNamespaceNotColliding(boardRoot))) return false;
 

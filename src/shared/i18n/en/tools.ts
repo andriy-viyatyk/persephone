@@ -78,6 +78,7 @@ export const toolsCatalog = {
     install: { message: "Install…" },
     update: { message: "Update…" },
     properties: { message: "Properties" },
+    boardInstalledFromSource: { message: "Already installed from {source}. Uninstall it before choosing another source." },
 
     refresh: { message: "Refresh" },
     openSiteExtensionsFolder: { message: "Open the site extensions folder" },

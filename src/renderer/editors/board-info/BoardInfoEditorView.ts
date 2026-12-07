@@ -1,5 +1,6 @@
 import { app } from "../../api/app";
 import { boardInstallRegistry } from "../../api/boards/board-install-registry";
+import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { requestBoardTrust } from "../../api/boards/request-board-trust";
@@ -7,11 +8,8 @@ import { legacyBoardDeprecationWarningForUi } from "../../api/boards/board-permi
 import { boardDisplayText, boardMetadataKeys } from "../../api/boards/board-display-text";
 import { createBoardPermissionChangeList, createBoardPermissionList, createBoardServiceUsesPermissionList } from "../board/board-permission-list";
 import { publishedBoards } from "../../api/boards/published-boards";
-import { publishedBoardDisplayText } from "../../api/boards/published-board-display-text";
-import { getActiveLocale } from "../../../shared/i18n/active-locale";
 import { createLinkData } from "../../../shared/link-data";
-import type { PublishedBoardInfo } from "../../../ipc/api-param-types";
-import { formatBytes } from "../../core/utils/format-bytes";
+import type { PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
 import { formatDateTime } from "../../core/utils/format";
 import { PageToolbarView, type PageToolbarViewProps } from "../base/PageToolbarView";
 import {
@@ -21,13 +19,13 @@ import {
 } from "./BoardInfoEditorModel";
 import { BoardScreenshotView } from "./BoardScreenshotView";
 import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
-import { ProgressBarView } from "../../uikit/ProgressBar/ProgressBarView";
 import { createPanelElement, type PanelStyleProps } from "../../uikit/Panel/panel-style";
 import { createTextElement, type TextStyleProps } from "../../uikit/Text/text-style";
 import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
 import { BoardInfoSourceAreaView } from "./components/BoardInfoSourceAreaView";
+import { BoardInfoInstallListView } from "./components/BoardInfoInstallListView";
 import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/ProgressBar/ProgressBar.css";
@@ -36,14 +34,6 @@ import "../../uikit/Text/Text.css";
 function isHttpUrl(value: string | undefined): boolean {
     return !!value && /^https?:\/\//i.test(value);
 }
-
-type TileStatus =
-    | { kind: "idle" }
-    | { kind: "installing-git" }
-    | { kind: "downloading"; received?: number; total?: number }
-    | { kind: "error"; error?: string }
-    | { kind: "downloaded"; root: string }
-    | { kind: "registered"; root: string };
 
 const selectSurfaceState = (state: BoardInfoEditorState) => ({
     boardRoot: state.boardRoot,
@@ -65,7 +55,7 @@ type SurfaceState = ReturnType<typeof selectSurfaceState>;
 
 interface BoardInfoBodyProps extends SurfaceState {
     model: BoardInfoEditorModel;
-    catalog: PublishedBoardInfo[];
+    catalog: PublishedCatalogEntry[];
 }
 
 
@@ -221,126 +211,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             return;
         }
 
-        for (const entry of props.matches) this.renderInstallTile(props, entry);
-    }
-
-    private renderInstallTile(props: BoardInfoBodyProps, entry: PublishedBoardInfo): void {
-        const offer = publishedBoards.listEntries().find((item) => item.board.id === entry.id);
-        const display = publishedBoardDisplayText(entry, getActiveLocale());
-        const tile = panel({
-            direction: "row",
-            gap: "md",
-            align: "start",
-            border: true,
-            borderColor: "default",
-            rounded: "sm",
-            padding: "md",
-        });
-        this.addChild(tile, new BoardScreenshotView({ url: entry.screenshotUrl }));
-        const details = panel({ direction: "column", gap: "sm", align: "stretch", flex: 1, minWidth: 0 });
-        details.append(panel({ direction: "row", align: "baseline", gap: "sm" },
-            text(display.name, { bold: true }),
-            text(`v${offer?.selectedVersion ?? entry.version}`, { size: "sm", color: "light" }),
-            text(formatBytes(entry.archive.size), { size: "sm", color: "light" })));
-        if (offer?.selectedMinAppVersion) {
-            details.append(text(t("tools.requiresPersephone", {
-                product: untranslated("Persephone"), version: offer.selectedMinAppVersion,
-            }), { size: "sm", color: offer.compatible ? "light" : "warning" }));
-        }
-        if (display.description) details.append(text(display.description, { size: "sm" }));
-        if ((entry.fileMasks?.length ?? 0) > 0) {
-            const masks = panel({ direction: "row", align: "center", gap: "xs", wrap: true },
-                text(t("board.filesLabel"), { size: "sm", color: "light" }));
-            for (const mask of entry.fileMasks ?? []) masks.append(this.maskChip(mask));
-            if ((entry.folderMasks?.length ?? 0) > 0) {
-                masks.append(text(t("board.inLabel"), { size: "sm", color: "light" }));
-                for (const mask of entry.folderMasks ?? []) masks.append(this.maskChip(mask));
-            }
-            details.append(masks);
-        }
-        if ((entry.folderEditorMasks?.length ?? 0) > 0) {
-            const masks = panel({ direction: "row", align: "center", gap: "xs", wrap: true },
-                text(t("dialogs.createBoardFolderLabel"), { size: "sm", color: "light" }));
-            for (const mask of entry.folderEditorMasks ?? []) masks.append(this.maskChip(mask));
-            details.append(masks);
-        }
-
-        const status = this.tileStatus(props, entry);
-        if (status.kind === "idle") {
-            const actions = panel({ direction: "row", gap: "sm" });
-            this.addButton(actions, {
-                name: "board-info-download",
-                variant: "link",
-                children: t("board.download"),
-                onClick: () => void props.model.download(entry),
-            });
-            details.append(actions);
-        } else if (status.kind === "installing-git") {
-            this.addChild(details, new ProgressBarView({ name: "board-info-git-progress", value: undefined }));
-            details.append(text(t("board.installingGitBoard", {
-                version: publishedBoards.listEntries().find((item) => item.board.id === entry.id)?.selectedVersion ?? entry.version,
-            }), { size: "sm", color: "light" }));
-        } else if (status.kind === "downloading") {
-            const downloading = panel({ direction: "column", gap: "xs", align: "stretch" });
-            this.addChild(downloading, new ProgressBarView({
-                name: "board-info-progress",
-                value: status.received,
-                max: status.total ?? entry.archive.size,
-            }));
-            const progressRow = panel({ direction: "row", align: "center", gap: "sm" },
-                text(`${formatBytes(status.received ?? 0)} / ${formatBytes(status.total ?? entry.archive.size)}`, {
-                    size: "sm",
-                    color: "light",
-                }));
-            this.addButton(progressRow, {
-                name: "board-info-cancel",
-                size: "sm",
-                variant: "link",
-                children: t("common.cancel"),
-                onClick: () => props.model.cancelDownload(entry),
-            });
-            downloading.append(progressRow);
-            details.append(downloading);
-        } else if (status.kind === "error") {
-            const error = panel({ direction: "column", gap: "xs", align: "stretch" },
-                text(status.error ?? t("board.downloadFailed"), { size: "sm", color: "danger" }));
-            const actions = panel({ direction: "row", gap: "sm" });
-            this.addButton(actions, {
-                name: "board-info-retry",
-                variant: "link",
-                children: t("menus.retry"),
-                onClick: () => void props.model.download(entry),
-            });
-            error.append(actions);
-            details.append(error);
-        } else if (status.kind === "downloaded") {
-            const downloaded = panel({ direction: "column", gap: "sm", align: "stretch" },
-                text(t("board.downloadedNotRegistered"), { size: "sm", color: "warning" }),
-                text(status.root, { size: "sm", color: "light" }),
-                text(t("board.askAgentReviewBoard"), {
-                    size: "sm",
-                    color: "light",
-                }));
-            const actions = panel({ direction: "row", gap: "sm" });
-            this.addButton(actions, {
-                name: "board-info-register",
-                variant: "link",
-                children: t("board.registerBoard"),
-                onClick: () => void props.model.register(entry),
-            });
-            this.addButton(actions, {
-                name: "board-info-delete",
-                variant: "danger",
-                children: t("board.deleteDownload"),
-                onClick: () => void props.model.deleteDownload(entry),
-            });
-            downloaded.append(actions);
-            details.append(downloaded);
-        } else {
-            details.append(text(t("board.installed"), { size: "sm", color: "success" }));
-        }
-        tile.append(details);
-        this.root.append(tile);
+        this.addChild(this.root, new BoardInfoInstallListView({ model: props.model, matches: props.matches }));
     }
 
     private renderProperties(props: BoardInfoBodyProps): void {
@@ -357,11 +228,13 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             return;
         }
 
+        const installedEntry = boardInstallRegistry.getByRoot(info.root);
+        const installedSource = installedEntry?.source ?? (installedEntry ? boardGitCatalog.getDefaultKey() : undefined);
         const screenshotUrl = info.catalogId
-            ? props.catalog.find((board) => board.id === info.catalogId)?.screenshotUrl
+            ? props.catalog.find((board) => board.id === info.catalogId && board.sourceKey === installedSource)?.screenshotUrl
             : undefined;
         const heading = panel({ direction: "row", align: "start", gap: "md" });
-        this.addChild(heading, new BoardScreenshotView({ url: screenshotUrl }));
+        if (screenshotUrl) this.addChild(heading, new BoardScreenshotView({ url: screenshotUrl }));
         const displayName = boardDisplayText(info.root, undefined, boardMetadataKeys.name, info.name);
         const headingDetails = panel({ direction: "row", align: "baseline", gap: "sm", wrap: true, flex: 1, minWidth: 0 },
             text(displayName, { size: "lg", bold: true }));
@@ -403,7 +276,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
                 masks.append(text(t("board.inLabel"), { size: "sm", color: "light" }));
                 for (const mask of info.folderMasks ?? []) masks.append(this.maskChip(mask));
             }
-            if (info.editorKind) masks.append(text(`(${untranslated(info.editorKind)})`, { size: "sm", color: "light" }));
+                if (info.editorKind) masks.append(text(`(${untranslated(info.editorKind)})`, { size: "sm", color: "light" }));
             metadata.append(this.infoRow(t("board.fileEditorFor"), masks));
         }
         if ((info.folderEditorMasks?.length ?? 0) > 0) {
@@ -632,19 +505,6 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             paddingX: "sm",
             paddingY: "xs",
         }, text(mask, { size: "sm" }));
-    }
-
-    private tileStatus(props: BoardInfoBodyProps, entry: PublishedBoardInfo): TileStatus {
-        const status = props.model.installStateOf(entry);
-        if (status.installState === "installing-git") return { kind: "installing-git" };
-        if (status.installState === "downloading") {
-            return { kind: "downloading", received: status.received, total: status.total };
-        }
-        if (status.installState === "error") return { kind: "error", error: status.error };
-        if ((status.installState === "registered" || status.installState === "downloaded") && status.root) {
-            return { kind: status.installState, root: status.root };
-        }
-        return { kind: "idle" };
     }
 
     private addButton(parent: HTMLElement, props: ButtonViewProps): ButtonView {

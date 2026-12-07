@@ -33,9 +33,11 @@ export class CatalogScheduler {
         if (this.disposed || this.running) return;
         this.running = true;
         try {
+            await boardCatalogService.initialize();
             const sources = await boardCatalogService.listSources();
             for (const source of sources) {
                 if (this.disposed) break;
+                if (!source.enabled) continue;
                 try { await boardCatalogService.refresh(source.key); }
                 catch (error) { console.warn(`Background catalog refresh failed for ${source.key}: ${errMessage(error)}`); }
             }

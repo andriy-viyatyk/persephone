@@ -3,6 +3,16 @@ export interface CatalogSource {
     readonly branch: string;
 }
 
+export interface CatalogSourceInput extends CatalogSource {
+    readonly name?: string;
+}
+
+export interface CatalogSourceRecord extends CatalogSource {
+    readonly key: string;
+    readonly name?: string;
+    readonly enabled: boolean;
+}
+
 export const DEFAULT_CATALOG_SOURCE: CatalogSource = Object.freeze({
     url: "https://github.com/andriy-viyatyk/persephone-boards",
     branch: "main",
@@ -31,6 +41,29 @@ export function catalogSourceIdentity(value: unknown): string {
     return JSON.stringify([source.url, source.branch]);
 }
 
+/** Return the user label or a readable repository/branch label. */
+export function catalogSourceDisplayName(source: CatalogSource, name?: string): string {
+    if (name !== undefined) return name;
+    const repository = repositoryParts(source.url);
+    const host = hostName(source.url);
+    const label = repository.length >= 2
+        ? repository.slice(-2).join("/")
+        : repository.length === 1 ? `${host}/${repository[0]}` : `${host}/repository`;
+    return source.branch === "main" ? label : `${label} · ${source.branch}`;
+}
+
+/** Validate the optional name used when registering a source. */
+export function normalizeCatalogSourceInput(value: unknown): CatalogSourceInput {
+    const source = normalizeCatalogSource(value);
+    if (!isRecord(value)) throw new TypeError("Catalog source input is invalid.");
+    const rawName = value.name;
+    if (rawName === undefined) return source;
+    if (typeof rawName !== "string" || !rawName.trim() || rawName !== rawName.trim()) {
+        throw new TypeError("Catalog source name must be a nonempty trimmed string.");
+    }
+    return { ...source, name: rawName };
+}
+
 /** Check the restrictions Git applies to a branch ref, including option-like names. */
 export function isValidCatalogBranch(branch: string): boolean {
     if (!branch || branch.startsWith("-") || branch === "@" || branch === "HEAD") return false;
@@ -53,19 +86,52 @@ function normalizeCatalogUrl(value: string): string | undefined {
 function normalizeHttpsUrl(value: string): string | undefined {
     if (/[?#]/.test(value)) return undefined;
     const authority = /^https:\/\/([^/]+)/i.exec(value)?.[1];
-    if (!authority || authority.endsWith(":") || authority.includes("@")) return undefined;
+    if (!authority || authority.endsWith(":")) return undefined;
+    if (authority.includes("@")) {
+        const firstAt = authority.indexOf("@");
+        if (firstAt !== authority.lastIndexOf("@")) return undefined;
+        const userInfo = authority.slice(0, firstAt);
+        if (!userInfo || userInfo.includes(":")) return undefined;
+        let username: string;
+        try { username = decodeURIComponent(userInfo); } catch { return undefined; }
+        if (!/^[A-Za-z0-9._~-]+$/.test(username)) return undefined;
+    }
     let url: URL;
     try {
         url = new URL(value);
     } catch {
         return undefined;
     }
-    if (url.protocol !== "https:" || !url.hostname || url.username || url.password || url.search || url.hash) return undefined;
+    if (url.protocol !== "https:" || !url.hostname || url.password || url.search || url.hash) return undefined;
     if (!isSafeHost(url.hostname)) return undefined;
     if (!isSafeAbsolutePath(url.pathname, true)) return undefined;
     const path = url.pathname.replace(/\/+$/, "");
     const port = url.port && url.port !== "443" ? `:${url.port}` : "";
+    url.username = "";
     return `https://${url.hostname.toLowerCase()}${port}${path}`;
+}
+
+function repositoryParts(value: string): string[] {
+    const scp = value.includes("://") ? null : /^(?:[^@/:]+@)?(?:\[[^\]]+\]|[^:/]+):(.+)$/.exec(value);
+    let pathname = scp?.[1];
+    if (!pathname) {
+        try { pathname = new URL(value).pathname; } catch { pathname = value; }
+    }
+    const parts = pathname.split("/").filter(Boolean).map((part) => decodeURIComponentSafe(part));
+    if (parts.length) parts[parts.length - 1] = parts[parts.length - 1].replace(/\.git$/i, "");
+    return parts.filter(Boolean);
+}
+
+function decodeURIComponentSafe(value: string): string {
+    try { return decodeURIComponent(value); } catch { return value; }
+}
+
+function hostName(value: string): string {
+    try { return new URL(value).hostname; }
+    catch {
+        const scp = /^(?:[^@/:]+@)?(?:\[([^\]]+)\]|([^:/]+)):.+$/.exec(value);
+        return (scp?.[1] ?? scp?.[2] ?? value.split(":")[0] ?? value).toLowerCase();
+    }
 }
 
 function normalizeSshUrl(value: string): string | undefined {

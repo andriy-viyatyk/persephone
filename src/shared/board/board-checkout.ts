@@ -56,7 +56,16 @@ export interface BoardCatalogSourceEntry {
     url: string;
     branch: string;
     isDefault: boolean;
+    name?: string;
+    enabled: boolean;
+    displayName: string;
+    lastRefreshedAt?: string;
+    lastError?: { at: string; code: import("./catalog-error").CatalogErrorCode; message: string };
 }
+
+export type AddCatalogSourceResult =
+    | { ok: true; source: BoardCatalogSourceEntry }
+    | { ok: false; code: import("./catalog-error").CatalogErrorCode; message: string };
 
 export const BOARD_LOCAL_CHANGES = "BOARD_LOCAL_CHANGES" as const;
 export const BOARD_INCOMPATIBLE = "BOARD_INCOMPATIBLE" as const;

@@ -1,6 +1,7 @@
 import { JsonFileStore } from "../json-file-store";
 import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState } from "../../shared/board/catalog-result";
 import { parseCatalogSource } from "../../shared/board/catalog-source";
+import { classifyCatalogError, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/board/catalog-error";
 
 const KEY_PATTERN = /^[a-f0-9]{16}$/;
 const stores = new Map<string, JsonFileStore<CatalogRefreshState>>();
@@ -45,15 +46,28 @@ function validResult(value: unknown, expectedKey: string): value is CatalogRefre
             && typeof entry.tag === "string" && typeof entry.previousCommit === "string");
 }
 
-function validateState(raw: unknown, expectedKey: string): CatalogRefreshState | null {
+function validateState(raw: unknown, expectedKey: string, ctx: { markDirty(): void }): CatalogRefreshState | null {
     if (!isRecord(raw)) return null;
     if (raw.result !== undefined && !validResult(raw.result, expectedKey)) return null;
     if (raw.lastError !== undefined && (!isRecord(raw.lastError) || !isIsoTimestamp(raw.lastError.at)
-        || typeof raw.lastError.message !== "string")) return null;
+        || typeof raw.lastError.message !== "string"
+        || (raw.lastError.code !== undefined && !isCatalogErrorCode(raw.lastError.code)))) return null;
+    let lastError: CatalogRefreshState["lastError"];
+    if (isRecord(raw.lastError)) {
+        const message = redactCatalogErrorDetail(raw.lastError.message as string);
+        const code = raw.lastError.code as CatalogErrorCode | undefined ?? classifyCatalogError(message);
+        lastError = { at: raw.lastError.at as string, message, code };
+        if (raw.lastError.code === undefined || message !== raw.lastError.message) ctx.markDirty();
+    }
     return {
         ...(raw.result ? { result: raw.result as CatalogRefreshResult } : {}),
-        ...(raw.lastError ? { lastError: raw.lastError as CatalogRefreshState["lastError"] } : {}),
+        ...(lastError ? { lastError } : {}),
     };
+}
+
+function isCatalogErrorCode(value: unknown): value is CatalogErrorCode {
+    return value === "sign-in-failed" || value === "repository-not-found" || value === "branch-not-found"
+        || value === "invalid-catalog" || value === "network" || value === "other";
 }
 
 function storeFor(key: string): JsonFileStore<CatalogRefreshState> {
@@ -61,7 +75,7 @@ function storeFor(key: string): JsonFileStore<CatalogRefreshState> {
     let store = stores.get(key);
     if (!store) {
         store = new JsonFileStore<CatalogRefreshState>(`board-sources/${key}/refresh.json`, {
-            validate: (raw) => validateState(raw, key),
+            validate: (raw, ctx) => validateState(raw, key, ctx),
             defaultValue: () => ({}),
         });
         stores.set(key, store);
@@ -71,8 +85,9 @@ function storeFor(key: string): JsonFileStore<CatalogRefreshState> {
 
 export class CatalogResultStore {
     load(key: string): Promise<CatalogRefreshState> {
-        return storeFor(key).load().then((loaded) => {
+        return storeFor(key).load().then(async (loaded) => {
             if (loaded.status === "invalid") throw new Error(`Catalog refresh state for ${key} is invalid.`);
+            if (loaded.dirty) await storeFor(key).save(loaded.value);
             return loaded.value;
         });
     }

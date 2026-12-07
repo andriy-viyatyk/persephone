@@ -49,6 +49,8 @@ import { readBoardManifest } from "./board-manifest-io";
 import { stableBoardIdentity } from "../../../shared/board/board-stable-identity";
 import type { BoardSettingDeclaration } from "../../../shared/board/board-settings-declarations";
 import { validateLegacyCapabilityDeclaration } from "../../../shared/capability-contract";
+import { compareBoardEditorPriority } from "../../../shared/board/board-editor-priority";
+import { boardGitCatalog } from "./board-git-catalog";
 
 /** Resolve a persisted dynamic board id while preserving the real-root id format. */
 export async function resolveBoardEditorId(editorId: string): Promise<string> {
@@ -74,6 +76,8 @@ export interface CustomEditorMatch extends Omit<BoardEditorAssociation, "editorN
     displayNameKey: "manifest.name" | "manifest.editorName";
     /** File resolution priority (>= 0) from the manifest's `editorPriority` field. */
     priority: number;
+    sourceKey?: string;
+    catalogInstalled: boolean;
 
 }
 
@@ -396,6 +400,8 @@ class CustomEditorRegistry extends TModel<CustomEditorRegistryState> {
     private initialized = false;
     private initialization: Promise<void> | undefined;
     private membershipSub: (() => void) | undefined;
+    private installSub: (() => void) | undefined;
+    private sourceSub: (() => void) | undefined;
     /** Generation counter guarding refresh() against stale overwrites: overlapping refreshes
      *  (a rapid untrust+trust pair, e.g. renaming a board folder, fires one per mutation) can
      *  finish out of order, and an earlier refresh landing last would clobber the newer entry
@@ -407,6 +413,8 @@ class CustomEditorRegistry extends TModel<CustomEditorRegistryState> {
         // In-memory reactive subscription (NOT a filesystem watcher): re-enumerate on any
         // trust/untrust — this is what makes an untrust drop the association live (CE3/CE7).
         this.membershipSub = boardRegistry.subscribeMembership(() => { void this.refresh(); });
+        this.installSub = boardInstallRegistry.subscribeInstalled(() => { void this.refresh(); });
+        this.sourceSub = boardGitCatalog.subscribe(() => { void this.refresh(); });
     }
 
     /** Idempotent: load board sources then enumerate. Call before reading state. */
@@ -477,6 +485,8 @@ class CustomEditorRegistry extends TModel<CustomEditorRegistryState> {
                 });
             }
             if (!assoc) continue; // Neither fileMasks nor contentMasks means this is not a custom editor.
+            const installed = boardInstallRegistry.getByRoot(root);
+            const catalogSource = installed?.source ?? (installed ? boardGitCatalog.getDefaultKey() : undefined);
             entries.push({
                 origin,
                 editorId: boardEditorId(root),
@@ -491,6 +501,8 @@ class CustomEditorRegistry extends TModel<CustomEditorRegistryState> {
                 contentMasks: assoc.contentMasks,
                 editorKind: assoc.editorKind,
                 editorSources: assoc.editorSources,
+                sourceKey: catalogSource,
+                catalogInstalled: !!installed,
             });
         }
 
@@ -581,26 +593,25 @@ class CustomEditorRegistry extends TModel<CustomEditorRegistryState> {
      */
     getBoardsForFile(fileName: string): CustomEditorMatch[] {
         if (!fileName) return [];
-        return this.state
+        return this.orderMatches(this.state
             .get()
-            .entries.filter((e) => matchesBoardMasks(fileName, e.fileMasks, e.folderMasks));
+            .entries.filter((e) => matchesBoardMasks(fileName, e.fileMasks, e.folderMasks)), "file");
     }
 
     /** File-mask claims for an explicit file-open choice, independent of folder scope. */
     getBoardsForFileName(filePathOrName: string): CustomEditorMatch[] {
         if (!filePathOrName) return [];
         const fileName = fpBasename(filePathOrName);
-        return this.state.get().entries.filter((entry) =>
-            entry.fileMasks.some((mask) => matchesFileMask(fileName, mask))
-        );
+        return this.orderMatches(this.state.get().entries.filter((entry) =>
+            entry.fileMasks.some((mask) => matchesFileMask(fileName, mask))), "file");
     }
 
     /** Boards whose distinct direct folder claims match `folderPath`, in source order. */
     getBoardsForFolder(folderPath: string): CustomEditorMatch[] {
         if (!folderPath) return [];
-        return this.state
+        return this.orderMatches(this.state
             .get()
-            .entries.filter((e) => matchesFolderEditorMasks(folderPath, e.folderEditorMasks));
+            .entries.filter((e) => matchesFolderEditorMasks(folderPath, e.folderEditorMasks)), "folder");
     }
 
     /**
@@ -622,8 +633,25 @@ class CustomEditorRegistry extends TModel<CustomEditorRegistryState> {
     dispose(): void {
         this.membershipSub?.();
         this.membershipSub = undefined;
+        this.installSub?.();
+        this.installSub = undefined;
+        this.sourceSub?.();
+        this.sourceSub = undefined;
         // Drain the model's DisposableStore after existing teardown.
         super.dispose();
+    }
+
+    private orderMatches(matches: CustomEditorMatch[], kind: "file" | "folder"): CustomEditorMatch[] {
+        const sourceOrder = boardGitCatalog.getSources().map((source) => source.key);
+        return matches.sort((left, right) => compareBoardEditorPriority({
+            priority: kind === "file" ? left.priority : left.folderEditorPriority,
+            local: !left.catalogInstalled,
+            sourceKey: left.sourceKey,
+        }, {
+            priority: kind === "file" ? right.priority : right.folderEditorPriority,
+            local: !right.catalogInstalled,
+            sourceKey: right.sourceKey,
+        }, sourceOrder));
     }
 }
 

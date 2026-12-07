@@ -77,7 +77,7 @@ export class BoardSourceModel {
         else await this.loadBranches(true);
     }
 
-    async refreshStatus(): Promise<void> {
+    async refreshStatus(fromRegistryEvent = false): Promise<void> {
         const entry = this.state.get().entry;
         if (!entry?.source || !entry.commit || !entry.treeHash) return;
         const generation = this.generation;
@@ -87,12 +87,16 @@ export class BoardSourceModel {
             let status = await this.readStatus(current);
             if (!this.isCurrent(generation)) return;
             if (status.commit !== current.commit || status.treeHash !== current.treeHash) {
+                if (fromRegistryEvent) {
+                    this.state.update((state) => { state.status = status; state.statusState = "idle"; });
+                    return;
+                }
                 current = await reconcileGitBoard(current);
                 if (!this.isCurrent(generation)) return;
                 status = await this.readStatus(current);
                 if (!this.isCurrent(generation)) return;
             }
-            const registryEntry = await this.currentRegistryEntry();
+            const registryEntry = await this.currentRegistryEntry(fromRegistryEvent);
             if (!this.isCurrent(generation)) return;
             if (!sameInstalledGitEntry(registryEntry, current)) {
                 await this.refreshEntry(false);
@@ -128,6 +132,10 @@ export class BoardSourceModel {
                 buttons: [dialogButton(DialogButton.yes), dialogButton(DialogButton.cancel)],
             });
             if (choice !== DialogButton.yes || this.disposed) return false;
+            const sources = await api.listBoardCatalogSources();
+            if (!sources.some((source) => source.key === entry.source && source.enabled)) return false;
+            const current = await this.currentRegistryEntry();
+            if (!sameInstalledGitEntry(current, entry)) return false;
             const ok = await boardLifecycle.switchGitBoard(entry.root, ref);
             if (ok) await this.afterMutation();
             return ok;
@@ -140,8 +148,11 @@ export class BoardSourceModel {
     async backToLatestRelease(): Promise<boolean> {
         const entry = this.state.get().entry;
         if (!entry?.source || this.state.get().busy || this.disposed) return false;
+        if (!boardGitCatalog.getSource(entry.source)?.enabled) return false;
         const catalog = boardGitCatalog.get(entry.source);
-        const offer = selectBoardOffer({ id: entry.id, version: entry.version }, catalog, undefined);
+        const offer = selectBoardOffer({ id: entry.id, version: entry.version, sourceKey: entry.source,
+            isDefault: boardGitCatalog.getSource(entry.source)?.isDefault }, catalog, undefined,
+            boardGitCatalog.getSource(entry.source)?.enabled ?? false);
         if (offer?.target.kind !== "git" || offer.target.release.id !== entry.id) return false;
         const release = offer.target.release;
         const target = { kind: "release", version: release.version, expectedCommit: release.commit } as const;
@@ -185,10 +196,10 @@ export class BoardSourceModel {
         await this.refreshEntry(true);
     }
 
-    private async refreshEntry(loadLists: boolean): Promise<void> {
+    private async refreshEntry(loadLists: boolean, fromRegistryEvent = false): Promise<void> {
         if (this.disposed) return;
         const generation = ++this.generation;
-        await boardInstallRegistry.load();
+        if (!fromRegistryEvent) await boardInstallRegistry.load();
         const entry = boardInstallRegistry.getByRoot(this.root);
         if (!this.isCurrent(generation)) return;
         if (!entry?.source) {
@@ -207,7 +218,7 @@ export class BoardSourceModel {
             return;
         }
         this.state.update((state) => { state.entry = entry; });
-        const jobs: Promise<void>[] = [this.refreshStatus()];
+        const jobs: Promise<void>[] = [this.refreshStatus(fromRegistryEvent)];
         // Also retry when a newer refresh discarded an earlier load (generation guard), so the Versions list never stays empty.
         if (loadLists || this.state.get().releasesState !== "idle" || !this.state.get().releases) jobs.push(this.loadReleases(false));
         if (loadLists && this.state.get().tab === "commits") jobs.push(this.loadCommits(false));
@@ -215,8 +226,8 @@ export class BoardSourceModel {
         await Promise.all(jobs);
     }
 
-    private async currentRegistryEntry(): Promise<InstalledBoardEntry | undefined> {
-        await boardInstallRegistry.load();
+    private async currentRegistryEntry(fromRegistryEvent = false): Promise<InstalledBoardEntry | undefined> {
+        if (!fromRegistryEvent) await boardInstallRegistry.load();
         return boardInstallRegistry.getByRoot(this.root);
     }
 
@@ -265,7 +276,7 @@ export class BoardSourceModel {
 
     private scheduleRefresh(): void {
         if (this.disposed || this.refreshing) return;
-        this.refreshing = Promise.resolve().then(() => this.refreshEntry(false)).finally(() => { this.refreshing = undefined; });
+        this.refreshing = Promise.resolve().then(() => this.refreshEntry(false, true)).finally(() => { this.refreshing = undefined; });
     }
 
     private isCurrent(generation: number): boolean { return !this.disposed && generation === this.generation; }

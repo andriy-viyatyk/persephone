@@ -7,6 +7,8 @@ import type { BoardEditorKind } from "./common";
 export interface PublishedBoardResult {
     /** Catalog id (the board's folder name in the catalog; the default install-folder name). */
     id: string;
+    sourceKey: string;
+    sourceDisplayName: string;
     name: string;
     description?: string;
     /** Latest catalog version (semver). */
@@ -26,7 +28,7 @@ export interface PublishedBoardResult {
     /** Minimum Persephone version this latest release requires (semver; absent = no requirement). */
     minAppVersion?: string;
     /** Download size of the latest release archive, in bytes. */
-    size: number;
+    size?: number;
     /** Whether the latest version is compatible with the running app (`minAppVersion`). */
     compatible: boolean;
     /** Whether the board has a local install-registry entry (downloaded, not necessarily trusted). */
@@ -270,9 +272,10 @@ export interface IBoards {
      * `compatible` (vs the running app) and `installed`. **Read-only, no dialog.**
      *
      * @param id - Catalog board id.
+     * @param sourceKey - Optional source selector when an uninstalled id appears in several catalogs; installed ids use their installed source.
      * @returns The version list, or `[]` if the board has no published history / the fetch fails.
      */
-    getPublishedVersions(id: string): Promise<PublishedVersionResult[]>;
+    getPublishedVersions(id: string, sourceKey?: string): Promise<PublishedVersionResult[]>;
 
     /**
      * Download + verify (sha256) + extract a published board to disk and record it in the install
@@ -281,6 +284,7 @@ export interface IBoards {
      * "can I trust this board?" entry point: download, read the files, report, then register.
      *
      * @param id - Catalog board id.
+     * @param opts.sourceKey - Optional source selector for a duplicate id; installed ids stay on their installed source.
      * @param opts.dir - Container folder to install into (default `<userData>/data/boards`);
      *   the board lands in `<dir>/<id>`.
      * @param opts.version - A specific version to download (default: the latest catalog version).
@@ -288,7 +292,7 @@ export interface IBoards {
      * @throws If the id is not in the catalog, the version is unknown, the chosen version is
      *   incompatible with the running app, or the download/verify/extract fails.
      */
-    downloadPublished(id: string, opts?: { dir?: string; version?: string }): Promise<string>;
+    downloadPublished(id: string, opts?: { dir?: string; version?: string; sourceKey?: string }): Promise<string>;
 
     /**
      * Interactive install of a published board.
@@ -305,12 +309,13 @@ export interface IBoards {
      *   board is currently open). Resolves the root, or `undefined` if the user vetoes that dialog.
      *
      * @param id - Catalog board id.
+     * @param opts.sourceKey - Optional source selector for a duplicate id; installed ids stay on their installed source.
      * @param opts.dir - Install location for a fresh install (default `<userData>/data/boards`).
      * @param opts.version - Target version for the already-installed swap path.
      * @returns The installed board's absolute root path, or `undefined` if the user abandoned it.
      * @throws If the id is not in the catalog, or the requested version is unknown.
      */
-    installPublished(id: string, opts?: { dir?: string; version?: string }): Promise<string | undefined>;
+    installPublished(id: string, opts?: { dir?: string; version?: string; sourceKey?: string }): Promise<string | undefined>;
 
     /**
      * Uninstall a catalog-installed board: shows the **delete confirmation** (it removes files),

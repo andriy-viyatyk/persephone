@@ -14,6 +14,7 @@ const MEMBERS = [
     { name: "title", kind: "property", summary: "Dialog title." },
     { name: "message", kind: "property", summary: "The permission explanation shown to the user." },
     { name: "boardPath", kind: "property", summary: "Board root folder." },
+    { name: "source", kind: "property", summary: "Catalog provenance for a catalog-installed board; absent for a local board." },
     { name: "permissions", kind: "property", summary: "Proposed permission set." },
     { name: "permissionLines", kind: "property", summary: "Permission lines as the user sees them; in a change, marked \"✓ \" kept, \"+ \" added, \"- \" removed." },
     { name: "change", kind: "property", summary: "Granted and proposed sets when permissions changed." },
@@ -32,7 +33,7 @@ const MEMBERS = [
 
 const TRUST_BOARD_HELP = `Board trust is the user's decision. Tell the user the dialog is waiting, offer the review checklist guides.agents["board-review"], and leave the answer to them unless they explicitly ask you to click — the one exception is a board you are building at the user's request.
 "Trust this board?" (Cancel / Trust Board) trusts a new board. "Board permissions changed" (Unregister board / Accept) appears when a trusted board widens its permissions: Accept grants the new set, Unregister board untrusts it (and uninstalls a catalog install), cancel() removes it from its pages without deciding.
-For board authors: a denied call fails with permission-denied: "<flag>" is not enabled in board-manifest.json; add only the flag that call needs. Added grants prompt on the next open or reload; reductions apply silently. A declared service and execute/executeNode processes keep the user's file and network access whatever the flags; network: false does not make them offline.`;
+The source property identifies catalog-installed boards by display name, URL and branch; local boards have no source. For board authors: a denied call fails with permission-denied: "<flag>" is not enabled in board-manifest.json; add only the flag that call needs. Added grants prompt on the next open or reload; reductions apply silently. A declared service and execute/executeNode processes keep the user's file and network access whatever the flags; network: false does not make them offline.`;
 
 const AI_VISION: IAiVisionDescriptor = {
     ...descriptor("TrustBoardDialog", "Board trust or permission-change question for the user.", MEMBERS),
@@ -48,6 +49,7 @@ export class TrustBoardDialogAdapter implements DialogAdapter {
         return this.state.change ? permissionChangeMessage(this.state.boardName) : BOARD_PERMISSION_INTRODUCTION;
     }
     get boardPath(): string { return dialogState<TrustBoardDialogProps>(this.entry).boardPath; }
+    get source(): TrustBoardDialogProps["source"] { return this.state.source ? { ...this.state.source } : undefined; }
     get permissions(): TrustBoardDialogProps["permissions"] {
         return dialogState<TrustBoardDialogProps>(this.entry).permissions;
     }

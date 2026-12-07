@@ -24,6 +24,7 @@ import { LanguageSectionView } from "./sections/LanguageSection";
 import { BoardSettingsSectionView } from "./sections/BoardSettingsSection";
 import { MicrophoneAudioSectionView } from "./sections/MicrophoneAudioSection";
 import { GitIntegrationSectionView } from "./sections/GitIntegrationSection";
+import { BoardCatalogsSectionView } from "./sections/BoardCatalogsSection";
 import {
     BoardVarsSectionView,
     EditorBehaviorSectionView,
@@ -89,6 +90,7 @@ const SECTION_VIEW_FACTORIES: Readonly<Record<string, () => SettingsBuiltInView>
     "link-behavior": () => new LinkBehaviorSectionView({}),
     mcp: () => new McpSectionView({}),
     "git-integration": () => new GitIntegrationSectionView({}),
+    "board-catalogs": () => new BoardCatalogsSectionView({}),
     "board-vars": () => new BoardVarsSectionView({}),
     "voice-typing": () => new VoiceTypingSettingsSectionView({}),
     "microphone-audio": () => new MicrophoneAudioSectionView({}),

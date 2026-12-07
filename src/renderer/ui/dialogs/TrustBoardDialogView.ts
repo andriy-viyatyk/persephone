@@ -33,6 +33,9 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
         const state = model.state.get();
         const change = state.change;
         const boardPathElement = createTextElement(state.boardPath, { color: "light" });
+        const sourceElement = state.source
+            ? createTextElement(t("board.trustBoardSource", { source: state.source.displayName, url: state.source.url, branch: state.source.branch }), { color: "light" })
+            : undefined;
         const serviceUsesPermissionList = change
             ? createBoardServiceUsesPermissionList(change.proposedUses.length ? change.proposedUses : change.grantedUses)
             : createBoardServiceUsesPermissionList(state.uses);
@@ -42,6 +45,7 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
                 createTextElement(t("board.permissionChangeMessage", { boardName: state.boardName })),
                 createTextElement(t("dialogs.trustReviewHint"), { color: "warning" }),
                 boardPathElement,
+                ...(sourceElement ? [sourceElement] : []),
                 createBoardPermissionChangeList(BoardGrant.from(change.granted), change.proposed),
                 ...(serviceUsesPermissionList ? [serviceUsesPermissionList] : []),
                 ...(change.useChanges.length ? [createTextElement(t("board.serviceUseChanges", { changes: change.useChanges.map(({ kind, use }) => `${kind}: ${use.id}@${use.version}`).join(", ") }))] : []),
@@ -51,6 +55,7 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
                 createTextElement(t("dialogs.trustOnlyBoards")),
                 createTextElement(t("dialogs.trustReviewHint"), { color: "warning" }),
                 boardPathElement,
+                ...(sourceElement ? [sourceElement] : []),
                 createPanelElement({ direction: "column", gap: "sm" }, [
                     createBoardPermissionList(BoardGrant.from(state.permissions)),
                     ...(BoardGrant.from(state.permissions).isLegacy()

@@ -62,7 +62,7 @@ export async function publishLocalGitBoard(args: Omit<PublishGitBoardRequest, "b
         treeHash: result.treeHash,
     };
     await boardInstallRegistry.record(entry);
-    await boardGitCatalog.load();
+    await boardGitCatalog.sync();
     invalidateBoardDisplayText(root.path);
     await boardRegistry.reload();
     await customEditorRegistry.refresh();
@@ -116,8 +116,8 @@ async function recordUpdatedGitBoard(before: InstalledBoardEntry, update: {
     }
     const next: InstalledBoardEntry = { ...before, version: update.version, commit: update.commit, treeHash: update.treeHash,
         branch: update.branch, tag: update.tag };
-    await boardInstallRegistry.record(next);
-    await boardGitCatalog.load();
+    await boardInstallRegistry.recordUpdate(next, before);
+    await boardGitCatalog.sync();
     invalidateBoardDisplayText(before.root);
     await boardRegistry.reload();
     await customEditorRegistry.refresh();

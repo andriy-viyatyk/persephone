@@ -31,6 +31,8 @@ import { asBoardHostEditor } from "./boards/board-host-editor";
 import { EditorId } from "../../shared/editor-ids";
 import { appCallTimeout } from "./ai-vision-call-timeout";
 import { createBoardShortcutCore } from "../editors/board/board-shortcut";
+import { publishedBoardIdentity } from "../../shared/board/published-catalog-projection";
+import { installGitBoardRelease } from "./boards/board-git-install";
 
 export const BOARDS_ASSETS_BASE_URL =
     "https://raw.githubusercontent.com/andriy-viyatyk/persephone/main/boards-assets/";
@@ -301,7 +303,7 @@ export const boards: IBoards = {
         await ensureCatalog();
         const q = query?.trim().toLowerCase();
         const catalog = publishedBoards.getCatalog();
-        const projections = new Map(publishedBoards.listEntries().map((entry) => [entry.board.id, entry]));
+        const projections = new Map(publishedBoards.listEntries().map((entry) => [publishedBoardIdentity(entry.board.sourceKey, entry.board.id), entry]));
         return catalog
             .filter((b) => {
                 if (!q) return true;
@@ -312,10 +314,14 @@ export const boards: IBoards = {
             })
             .map((b): PublishedBoardResult => {
                 const inst = boardInstallRegistry.getById(b.id);
-                const update = inst ? getBoardUpdate(inst.root) : null;
-                const projection = projections.get(b.id);
+                const ownsSource = !!inst && (inst.source ?? boardGitCatalog.getDefaultKey()) === b.sourceKey;
+                const ownedInstall = ownsSource ? inst : undefined;
+                const update = ownedInstall ? getBoardUpdate(ownedInstall.root) : null;
+                const projection = projections.get(publishedBoardIdentity(b.sourceKey, b.id));
                 return {
                     id: b.id,
+                    sourceKey: b.sourceKey,
+                    sourceDisplayName: b.sourceDisplayName,
                     name: b.name,
                     description: b.description,
                     version: projection?.selectedVersion ?? b.version,
@@ -327,18 +333,29 @@ export const boards: IBoards = {
                     editorKind: b.editorKind,
                     standalone: b.standalone,
                     minAppVersion: projection?.selectedMinAppVersion ?? b.minAppVersion,
-                    size: b.archive.size,
+                    ...(b.archive ? { size: b.archive.size } : {}),
                     compatible: projection?.compatible ?? publishedBoards.isCompatible(b.minAppVersion),
-                    installed: !!inst,
-                    installedRoot: inst?.root,
-                    installedVersion: inst?.version,
+                    installed: !!ownedInstall,
+                    installedRoot: ownedInstall?.root,
+                    installedVersion: ownedInstall?.version,
                     updateAvailable: !!update,
                 };
             });
     },
 
-    getPublishedVersions: async (id: string): Promise<PublishedVersionResult[]> => {
+    getPublishedVersions: async (id: string, sourceKey?: string): Promise<PublishedVersionResult[]> => {
         await ensureCatalog();
+        const entry = publishedBoards.resolveEntry(id, sourceKey);
+        if (!entry) return [];
+        const source = boardGitCatalog.getSource(entry.sourceKey);
+        if (!source?.isDefault) {
+            const releases = await api.listGitBoardReleases(entry.sourceKey, id);
+            const installedVersion = boardInstallRegistry.getById(id)?.version;
+            return releases.filter((release) => !release.prerelease && !release.error).map((release) => ({
+                version: release.version, date: release.date, notes: release.body,
+                compatible: true, installed: release.version === installedVersion,
+            }));
+        }
         const vm = await publishedBoards.getVersions(id);
         if (!vm) return [];
         const installedVersion = boardInstallRegistry.getById(id)?.version;
@@ -354,10 +371,10 @@ export const boards: IBoards = {
 
     downloadPublished: async (
         id: string,
-        opts?: { dir?: string; version?: string },
+        opts?: { dir?: string; version?: string; sourceKey?: string },
     ): Promise<string> => {
         await ensureCatalog();
-        const entry = publishedBoards.getCatalog().find((b) => b.id === id);
+        const entry = publishedBoards.resolveEntry(id, opts?.sourceKey);
         if (!entry) throw new Error(`Board not in catalog: "${id}"`);
 
         // Resolve the archive + version to fetch: the catalog-latest, or a specific version from
@@ -374,6 +391,16 @@ export const boards: IBoards = {
         }
 
         const dir = opts?.dir ?? (await defaultInstallDir());
+        const source = boardGitCatalog.getSource(entry.sourceKey);
+        if (opts?.version && !source?.isDefault) {
+            const release = (await api.listGitBoardReleases(entry.sourceKey, id))
+                .find((candidate) => candidate.version === opts.version && !candidate.prerelease && !candidate.error);
+            if (!release) throw new Error(`Version not found for "${id}" in source ${entry.sourceKey}: ${opts.version}`);
+            const root = fpJoin(dir, id);
+            await fs.mkdir(dir);
+            return (await installGitBoardRelease({ sourceKey: entry.sourceKey, boardId: id, root,
+                version: release.version, expectedCommit: release.commit, tag: release.tag })).root;
+        }
         if (opts?.version) {
             const result = await downloadPublishedVersion(resolved, dir, opts.version);
             if (result.handled) return result.root;
@@ -383,16 +410,25 @@ export const boards: IBoards = {
 
     installPublished: async (
         id: string,
-        opts?: { dir?: string; version?: string },
+        opts?: { dir?: string; version?: string; sourceKey?: string },
     ): Promise<string | undefined> => {
         await ensureCatalog();
-        const entry = publishedBoards.getCatalog().find((b) => b.id === id);
+        const entry = publishedBoards.resolveEntry(id, opts?.sourceKey);
         if (!entry) throw new Error(`Board not in catalog: "${id}"`);
 
         // Already installed + a target version → version change (update/rollback): auto-run the
         // swap (no page, no button — the board is already trusted, the call is the intent).
         const reg = boardInstallRegistry.getById(id);
         if (reg && opts?.version) {
+            if (reg.source) {
+                const release = (await api.listGitBoardReleases(reg.source, id))
+                    .find((candidate) => candidate.version === opts.version && !candidate.prerelease && !candidate.error);
+                if (!release) throw new Error(`Version not found for "${id}" in source ${reg.source}: ${opts.version}`);
+                const ok = await boardLifecycle.switchGitBoard(reg.root, {
+                    kind: "release", version: release.version, expectedCommit: release.commit,
+                });
+                return ok ? reg.root : undefined;
+            }
             const vm = await publishedBoards.getVersions(id);
             const v = vm?.versions.find((x) => x.version === opts.version);
             if (!v) throw new Error(`Version not found for "${id}": ${opts.version}`);
@@ -414,7 +450,7 @@ export const boards: IBoards = {
         // Register. Resolve the root when registration succeeds, or undefined if the page closes
         // first. (A fresh install installs the catalog-latest; opts.version is not honored here.)
         const { openBoardInfoPage } = await import("../editors/board-info/open-board-info");
-        const handle = await openBoardInfoPage({ catalogId: id, installDir: opts?.dir });
+        const handle = await openBoardInfoPage({ catalogId: id, sourceKey: entry.sourceKey, installDir: opts?.dir });
 
         return await new Promise<string | undefined>((resolve) => {
             let settled = false;
