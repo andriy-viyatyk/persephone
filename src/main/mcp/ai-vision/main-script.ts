@@ -9,6 +9,8 @@ import { openWindows } from "../../open-windows";
 import { publishedBoardsService } from "../../published-boards-service";
 import { boardCatalogService } from "../../board-catalog/catalog-service";
 import { boardCheckoutService } from "../../board-catalog/board-checkout";
+import { boardPublishService } from "../../board-catalog/board-publish";
+import { boardReleaseService } from "../../board-catalog/board-release";
 import { torService } from "../../tor-service";
 import { capabilityRouter } from "../../capability-router";
 
@@ -132,6 +134,8 @@ function createScope(consoleLogs: MainConsoleLogEntry[]): Record<string, unknown
         publishedBoardsService,
         boardCatalogService,
         boardCheckoutService,
+        boardPublishService,
+        boardReleaseService,
         boardProtocol,
         networkLogger,
         capabilityRouter,

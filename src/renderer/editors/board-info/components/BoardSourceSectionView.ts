@@ -14,6 +14,7 @@ import "../../../uikit/Button/Button.css";
 import "../../../uikit/Panel/Panel.css";
 import "../../../uikit/ProgressBar/ProgressBar.css";
 import "../../../uikit/Text/Text.css";
+import { showBoardPublishDialog } from "../BoardPublishDialog";
 
 function panel(props: PanelStyleProps, ...children: Node[]): HTMLDivElement {
     return createPanelElement(props, children);
@@ -186,6 +187,13 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
 
     private renderActions(state: BoardSourceState): void {
         const actions = panel({ direction: "row", align: "center", gap: "sm", wrap: true });
+        const publisher = this.props.model.publisher;
+        if (publisher) {
+            this.addButton(actions, { name: "board-info-push", size: "sm", variant: "primary", disabled: state.busy,
+                children: t("board.push"), onClick: () => { void showBoardPublishDialog(publisher, "push"); } });
+            this.addButton(actions, { name: "board-info-release", size: "sm", variant: "primary", disabled: state.busy,
+                children: t("board.release"), onClick: () => { void showBoardPublishDialog(publisher, "release"); } });
+        }
         const pinned = !!state.entry && !!state.entry.commit && (state.entry.branch !== undefined || state.entry.tag === undefined);
         const catalog = state.entry?.source ? boardGitCatalog.get(state.entry.source) : undefined;
         const latestOffer = state.entry ? selectBoardOffer({ id: state.entry.id, version: state.entry.version }, catalog, undefined) : undefined;

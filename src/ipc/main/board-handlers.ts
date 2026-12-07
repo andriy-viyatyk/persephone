@@ -27,6 +27,8 @@ import type { BoardServiceProvider } from "../board-bridge/port-protocol";
 import { bindDomain } from "./endpoint-registry";
 import { boardCheckoutService } from "../../main/board-catalog/board-checkout";
 import { boardCatalogService } from "../../main/board-catalog/catalog-service";
+import { boardPublishService } from "../../main/board-catalog/board-publish";
+import { boardReleaseService } from "../../main/board-catalog/board-release";
 
 export function initBoardHandlers(): void {
     bindDomain<BoardsApi>({
@@ -227,5 +229,11 @@ export function initBoardHandlers(): void {
         getBoardCatalogLastResult: async (_event, sourceKey) => boardCatalogService.getLastResult(sourceKey),
         refreshBoardCatalog: async (_event, sourceKey) => boardCatalogService.refresh(sourceKey),
         listBoardCatalogSources: async () => boardCatalogService.listBoardCatalogSources(),
+        listBoardPublishFiles: async (_event, request) => boardPublishService.listPublishFiles(request),
+        publishGitBoard: async (_event, request) => boardPublishService.publish(request),
+        setGitIdentity: async (_event, request) => boardPublishService.setGitIdentity(request),
+        listBoardPushFiles: async (_event, request) => boardReleaseService.listBoardPushFiles(request),
+        pushGitBoard: async (_event, request) => boardReleaseService.push(request),
+        releaseGitBoard: async (_event, request) => boardReleaseService.release(request),
     });
 }

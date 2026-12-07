@@ -4,6 +4,8 @@ import type { SimpleGit } from "simple-git";
 import { parseCatalog, type Catalog } from "../../shared/board/catalog-format";
 import { parseCatalogReleaseTag } from "../../shared/board/catalog-release";
 import type { CatalogSource } from "../../shared/board/catalog-source";
+import { isValidCatalogBranch } from "../../shared/board/catalog-source";
+import { BOARD_BRANCH_NAMESPACE } from "./board-branch-ref";
 import { errMessage } from "../../shared/utils";
 import { catalogGit } from "../git-binary";
 import { getDataFolder } from "../utils";
@@ -215,6 +217,44 @@ function parseTagOutput(output: string): { tag: string; objectType: string; obje
 }
 
 export class CatalogRepository {
+    /** Prepare the registered source clone and return the freshly fetched branch tip without requiring catalog.json. */
+    async preparePublishTip(key: string, source: CatalogSource): Promise<string> {
+        const parent = path.dirname(catalogRepositoryDirectory(key));
+        await fs.mkdir(parent, { recursive: true });
+        const repoPath = catalogRepositoryDirectory(key);
+        if (!(await this.exists(repoPath))) {
+            await withNetworkGit(parent, [
+                "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
+                "--no-tags", "--", source.url, "catalog.git",
+            ]);
+        } else {
+            await this.assertHealthy(repoPath);
+        }
+        await withNetworkGit(repoPath, [
+            "fetch", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
+            `+refs/heads/${source.branch}:refs/heads/${source.branch}`,
+        ]);
+        const git = await catalogGit(repoPath, { noLazyFetch: true });
+        const tip = (await run(git, ["rev-parse", "--verify", `refs/heads/${source.branch}^{commit}`])).trim();
+        if (!OBJECT_ID.test(tip)) throw new Error(`Branch "${source.branch}" did not resolve to a commit.`);
+        return tip;
+    }
+
+    /** Fetch an installed board's selected branch without changing the registered source branch. */
+    async prepareBoardBranch(key: string, source: CatalogSource, branch: string): Promise<string> {
+        if (!isValidCatalogBranch(branch)) throw new TypeError("Invalid target branch.");
+        const repoPath = catalogRepositoryDirectory(key);
+        await this.preparePublishTip(key, source);
+        await withNetworkGit(repoPath, [
+            "fetch", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
+            `+refs/heads/${branch}:${BOARD_BRANCH_NAMESPACE}${branch}`,
+        ]);
+        const git = await catalogGit(repoPath, { noLazyFetch: true });
+        const tip = (await run(git, ["rev-parse", "--verify", `${BOARD_BRANCH_NAMESPACE}${branch}^{commit}`])).trim();
+        if (!OBJECT_ID.test(tip)) throw new Error(`Branch "${branch}" did not resolve to a commit.`);
+        return tip;
+    }
+
     async fetchObjectBlobs(key: string, objectIds: string[], worktreePath?: string): Promise<void> {
         const prefix = worktreePath === undefined
             ? []

@@ -6,6 +6,11 @@ import type {
     IBoardInfoGitSource,
     IBoardInfoProperties,
     IBoardInfoVersion,
+    IBoardInfoPublishFile,
+    IBoardInfoPublishOptions,
+    IBoardInfoPushOptions,
+    IBoardInfoReleaseOptions,
+    IBoardInfoMutationResult,
 } from "../../api/types/board-info-editor";
 import type { BoardInfoEditorModel } from "../../editors/board-info/BoardInfoEditorModel";
 import { boardRegistry } from "../../api/boards/board-registry";
@@ -43,6 +48,24 @@ const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "board-info-source-retry", purpose: "Retry status or list loading.", where: "the failed status or list" },
     { name: "board-info-source-back-latest", purpose: "Return to newest valid stable release after confirmation.", where: "Git source action row" },
     { name: "board-info-source-discard", purpose: "Restore tracked files after confirmation; untracked files remain.", where: "Git source action row" },
+    { name: "board-info-publish", purpose: "Review and publish a local board.", where: "local Board Info source area" },
+    { name: "board-info-push", purpose: "Review untracked files and push local Git changes.", where: "Git source action row" },
+    { name: "board-info-release", purpose: "Review changes and create a versioned release.", where: "Git source action row" },
+    { name: "board-publish-dialog", purpose: "Review files and configure Publish, Push or Release.", where: "modal dialog" },
+    { name: "board-publish-source", purpose: "Select a registered catalog source for Publish.", where: "Publish dialog" },
+    { name: "board-publish-file", purpose: "Include a reviewed file or directory row; scope repeated names to board-publish-file-row.", where: "Publish, Push or Release dialog" },
+    { name: "board-publish-pull-request", purpose: "Request a pull request instead of updating the catalog branch.", where: "Publish, Push or Release dialog" },
+    { name: "board-release-version", purpose: "Set the release version; strict SemVer is required.", where: "Release dialog" },
+    { name: "board-publish-file-row", purpose: "Repeated review row; scope its board-publish-file checkbox to this row.", where: "Publish, Push or Release dialog" },
+    { name: "board-push-message", purpose: "Optional commit message for Push.", where: "Push dialog" },
+    { name: "board-git-name", purpose: "Global Git identity name, revealed after a missing-identity response.", where: "Publish, Push or Release dialog" },
+    { name: "board-git-email", purpose: "Global Git identity email, revealed after a missing-identity response.", where: "Publish, Push or Release dialog" },
+    { name: "board-release-notes", purpose: "Optional annotated tag notes.", where: "Release dialog" },
+    { name: "board-publish-error", purpose: "Actionable failure or partial-success diagnostic.", where: "Publish, Push or Release dialog" },
+    { name: "board-publish-outcome", purpose: "Structured completion, conflict, refusal or pull-request outcome.", where: "Publish, Push or Release dialog" },
+    { name: "board-publish-progress", purpose: "Visible operation progress status.", where: "Publish, Push or Release dialog while running" },
+    { name: "board-publish-open-pull-request", purpose: "Open the returned external pull-request URL.", where: "pull-request outcome" },
+    { name: "board-publish-retry-pull-request", purpose: "Retry a refused push with pull-request mode enabled.", where: "refused outcome" },
 ];
 
 const BOARD_INFO_MEMBERS: readonly IAiMember[] = [
@@ -64,6 +87,11 @@ const BOARD_INFO_MEMBERS: readonly IAiMember[] = [
     { name: "switchGitSource", kind: "method", signature: "switchGitSource(ref)", summary: "Request a confirmed source switch.", caution: "waits for confirmation", help: "A permissions change is reviewed on the next open." },
     { name: "backToLatestRelease", kind: "method", signature: "backToLatestRelease()", summary: "Request a confirmed switch to the latest stable release.", caution: "waits for confirmation" },
     { name: "discardGitChanges", kind: "method", signature: "discardGitChanges()", summary: "Request confirmed restoration of tracked edits.", caution: "may overwrite user data", help: "Untracked files remain. A file at a deleted tracked path is overwritten." },
+    { name: "listPublishFiles", kind: "method", signature: "listPublishFiles(sourceKey)", summary: "Review engine-selected files for a local board and a registered source.", help: "Returned rows are copies; excluded directories stay collapsed rows. Include only selected paths when calling publish." },
+    { name: "publish", kind: "method", signature: "publish(options)", summary: "Publish reviewed local-board paths through the registry coordinator.", caution: "remote catalog write", help: "Pass sourceKey and reviewed include paths. pullRequest returns a branch/URL/reason and leaves this folder local; after merge, publish the same content again to link it." },
+    { name: "listPushFiles", kind: "method", signature: "listPushFiles()", summary: "Review untracked candidate files; tracked edits always go with Push and Release." },
+    { name: "push", kind: "method", signature: "push(options)", summary: "Push selected untracked paths and tracked edits.", caution: "remote catalog write", help: "Pass reviewed include paths. A result may be done, conflict, refused or pull-request; partial-success errors retain their diagnostics." },
+    { name: "release", kind: "method", signature: "release(options)", summary: "Create a strict-SemVer release from reviewed paths.", caution: "remote catalog write and manifest version change", help: "Pass include paths, version, optional notes and pullRequest. A release PR creates no tag; after merge, call release again with the same version to tag the merged commit." },
     { name: "changeInstallDir", kind: "method", signature: "changeInstallDir()", summary: "Open the native folder picker for installDir (not a dialogs[0] entry).", caution: "waits for the user" },
     { name: "setInstallDir", kind: "method", signature: "setInstallDir(dir)", summary: "Set installDir to a path without the picker." },
     { name: "cancelDownload", kind: "method", signature: "cancelDownload(catalogId)", summary: "Cancel an active download; throws for an id not in matches." },
@@ -75,7 +103,7 @@ boards.registerBoard(properties.root), boards.openBoard(properties.root),
 boards.checkPublishedUpdates() then boards.installPublished(properties.catalogId, { version }) for update or rollback,
 boards.uninstallBoard(properties.catalogId), boards.unregisterBoard(properties.root).
 A download is inert and untrusted; registering asks the user "Trust this board?" in dialogs[0], and only the user answers it.
-For Git installs, gitSource exposes copied lists and local status. Branches fetch lazily when opened and again on each explicit opening. Git switches ask for confirmation; permissions are reviewed on the next open only if they changed. Discard restores tracked files, keeps separate untracked files, and can overwrite a file at a deleted tracked path. Source row action names repeat and must be scoped to their row.`;
+For Git installs, gitSource exposes copied lists and local status. Branches fetch lazily when opened and again on each explicit opening. Git switches ask for confirmation; permissions are reviewed on the next open only if they changed. Discard restores tracked files, keeps separate untracked files, and can overwrite a file at a deleted tracked path. Publish, Push and Release expose structured outcomes; a pull-request result is not a linked success. Identity configuration is global Git configuration. Source row action names repeat and must be scoped to their row.`;
 
 function projectPermissionLines(permissions: NonNullable<IBoardInfoProperties["permissions"]>): string[] {
     return boardPermissionLines(BoardGrant.from(permissions)).flatMap(({ text, detail, fullAccess }) =>
@@ -251,6 +279,39 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
 
     discardGitChanges(): Promise<boolean> {
         return this.editor.gitSourceModel?.discard() ?? Promise.resolve(false);
+    }
+
+    async listPublishFiles(sourceKey: string): Promise<readonly IBoardInfoPublishFile[]> {
+        const publisher = this.editor.boardPublishModel;
+        if (!publisher || publisher.mode !== "local") throw new Error("Publish review is available only for a local board.");
+        return publisher.listPublishFiles(sourceKey);
+    }
+
+    async publish(options: IBoardInfoPublishOptions): Promise<IBoardInfoMutationResult | undefined> {
+        if (!options || typeof options.sourceKey !== "string" || !Array.isArray(options.include)) throw new Error("Publish options need sourceKey and include paths.");
+        const publisher = this.editor.boardPublishModel;
+        if (!publisher) throw new Error("Publish is unavailable for this board.");
+        return await publisher.runFacade("publish", { ...options, include: [...options.include] }) as IBoardInfoMutationResult | undefined;
+    }
+
+    async listPushFiles(): Promise<readonly IBoardInfoPublishFile[]> {
+        const publisher = this.editor.boardPublishModel;
+        if (!publisher || publisher.mode !== "git") throw new Error("Push review is available only for a Git board.");
+        return publisher.listPushFiles();
+    }
+
+    async push(options: IBoardInfoPushOptions): Promise<IBoardInfoMutationResult | undefined> {
+        if (!options || !Array.isArray(options.include)) throw new Error("Push options need reviewed include paths.");
+        const publisher = this.editor.boardPublishModel;
+        if (!publisher) throw new Error("Push is unavailable for this board.");
+        return await publisher.runFacade("push", { ...options, include: [...options.include] }) as IBoardInfoMutationResult | undefined;
+    }
+
+    async release(options: IBoardInfoReleaseOptions): Promise<IBoardInfoMutationResult | undefined> {
+        if (!options || !Array.isArray(options.include) || typeof options.version !== "string") throw new Error("Release options need include paths and a version.");
+        const publisher = this.editor.boardPublishModel;
+        if (!publisher) throw new Error("Release is unavailable for this board.");
+        return await publisher.runFacade("release", { ...options, include: [...options.include] }) as IBoardInfoMutationResult | undefined;
     }
 
     changeInstallDir(): Promise<void> {

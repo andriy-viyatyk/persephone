@@ -11,6 +11,8 @@ import type { NormalizedBoardPermissions } from "../../shared/board/board-permis
 import type { EventObject } from "./event-object";
 import type { BoardAdoptionResult, BoardBranchEntry, BoardCatalogSourceEntry, BoardCheckoutRef, BoardCheckoutStatus, BoardCommitEntry, BoardReleaseEntry } from "../../shared/board/board-checkout";
 import type { CatalogRefreshState } from "../../shared/board/catalog-result";
+import type { ListBoardPublishFilesRequest, PublishGitBoardRequest, PublishGitBoardResult, SetGitIdentityRequest, BoardPublishFile,
+    ListBoardPushFilesRequest, BoardPushRequest, BoardPushResult, BoardReleaseRequest, BoardReleaseResult } from "../../shared/board/board-publish";
 
 export interface GitBoardRequest { sourceKey: string; boardId: string; root: string; }
 export interface GitBoardRecordedRequest extends GitBoardRequest { commit: string; treeHash: string; }
@@ -83,6 +85,12 @@ export interface BoardsApi {
     getBoardCatalogLastResult: (sourceKey?: string) => Promise<CatalogRefreshState>;
     refreshBoardCatalog: (sourceKey?: string) => Promise<CatalogRefreshState>;
     listBoardCatalogSources: () => Promise<BoardCatalogSourceEntry[]>;
+    listBoardPublishFiles: (request: ListBoardPublishFilesRequest) => Promise<BoardPublishFile[]>;
+    publishGitBoard: (request: PublishGitBoardRequest) => Promise<PublishGitBoardResult>;
+    setGitIdentity: (request: SetGitIdentityRequest) => Promise<void>;
+    listBoardPushFiles: (request: ListBoardPushFilesRequest) => Promise<BoardPublishFile[]>;
+    pushGitBoard: (request: BoardPushRequest) => Promise<BoardPushResult>;
+    releaseGitBoard: (request: BoardReleaseRequest) => Promise<BoardReleaseResult>;
 }
 
 export interface BoardsEvents {
@@ -126,4 +134,10 @@ export const boardTimeoutExemptions = {
     listGitBoardBranches: "Branch listing performs an on-demand remote fetch.",
     listGitBoardCommits: "Reads capped Git history for the selected board path.",
     refreshBoardCatalog: "Catalog refresh can fetch a remote repository.",
+    listBoardPublishFiles: "Queued file enumeration and ignore checks are not request-bounded.",
+    publishGitBoard: "Publishing builds Git objects, pushes and refreshes the remote catalog.",
+    setGitIdentity: "Writes the user's global Git identity configuration.",
+    listBoardPushFiles: "Queued push review and tracked-file snapshot are not request-bounded.",
+    pushGitBoard: "Queued Git snapshot, push and catalog refresh can take several minutes.",
+    releaseGitBoard: "Queued atomic Git release push and catalog refresh can take several minutes.",
 } satisfies TimeoutExemptions<BoardsApi>;

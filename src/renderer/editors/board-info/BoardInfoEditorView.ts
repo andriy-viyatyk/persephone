@@ -27,8 +27,7 @@ import { createTextElement, type TextStyleProps } from "../../uikit/Text/text-st
 import { VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
-import { BoardSourceSectionView } from "./components/BoardSourceSectionView";
-import { BoardZipVersionsSectionView } from "./components/BoardZipVersionsSectionView";
+import { BoardInfoSourceAreaView } from "./components/BoardInfoSourceAreaView";
 import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/ProgressBar/ProgressBar.css";
@@ -592,14 +591,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
         }
         this.root.append(metadata);
 
-        const sourceModel = props.model.gitSourceModel;
-        if (info.isGitInstall && sourceModel) {
-            this.addChild(this.root, new BoardSourceSectionView({ model: sourceModel }));
-        } else if (info.isCatalogInstall) {
-            this.addChild(this.root, new BoardZipVersionsSectionView({
-                model: props.model, info, versions: props.versions, versionsState: props.versionsState,
-            }));
-        }
+        this.addChild(this.root, new BoardInfoSourceAreaView({ model: props.model, info, versions: props.versions, versionsState: props.versionsState }));
 
         const actions = panel({ direction: "row", gap: "sm", align: "center" });
         this.addButton(actions, {

@@ -17,13 +17,14 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 +---------------------------------------------------------------------+
 | [page nav] [Board Info toolbar]                            [switch] |  shared toolbar with Board Info content and switch at the right
 +---------------------------------------------------------------------+
-| [Install location] [Browse]                                         |  install-mode location row
+| [Install location] [Browse]                                         |  install mode
 | [catalog tiles: Download / Cancel / Retry / Register]               |  install-mode catalog body
-| [properties: Open / Uninstall / Unregister]                         |  properties-mode action row
+| [Open] [Uninstall / Unregister]                                      |  properties-mode action row
 | [metadata]                                                          |  properties details
 | [ZIP versions: Retry / Update or Install]                            |  ZIP fallback version list
 | [Git status and Versions / Branches / Commits tabs]                  |  Git source and release/branch/commit lists
-| [Git actions: Back to latest release / Discard]                      |  actions when applicable; local change paths below
+| [Publish]                                                           |  local board only; opens a review dialog
+| [Push] [Release] [Back to latest release] [Discard]                 |  Git actions when applicable; local change paths below
 +---------------------------------------------------------------------+
 ```
 
@@ -45,30 +46,9 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 - Retry Git status or list → `board-info-source-retry` (the failed status or list)
 - Back to the latest release → `board-info-source-back-latest` (Git source action row when the board is pinned)
 - Discard local changes → `board-info-source-discard` (Git source action row when tracked changes exist)
-
-### When Board Info is in install mode
-
-```
-+---------------------------------------------------------------------+
-| [Install location] [Browse]                                         |  install mode location row
-+---------------------------------------------------------------------+
-| [available] [downloading] [failed] [downloaded] [registered]        |  catalog board tiles with state-specific actions
-+---------------------------------------------------------------------+
-```
-
-### When Board Info is in properties mode
-
-```
-+---------------------------------------------------------------------+
-| [Open] [Uninstall or Unregister]                                    |  properties mode action row for the selected board
-| [board metadata]                                                    |  properties details
-| [ZIP versions: loading/error/empty/available]                        |  version history for ZIP installs
-| [Git ref/status] [Versions] [Branches] [Commits]                    |  Git source for Git installs; lists appear below the selected tab
-| [source rows and switch actions]                                    |  release, branch or commit list for the selected tab
-| [Back to latest release] [Discard]                                  |  Git actions when pinned or when tracked local changes exist
-| [modified/deleted/untracked paths]                                  |  local change details for Git installs
-+---------------------------------------------------------------------+
-```
+- Publish a local board → `board-info-publish` (local Board Info source area)
+- Push Git changes / Release a version → `board-info-push`, `board-info-release` (Git source action row)
+- Publish/Push/Release dialogs: source → `board-publish-source`; reviewed file rows → `board-publish-file` (scope checkboxes to `board-publish-file-row`); pull-request option → `board-publish-pull-request`; release version → `board-release-version`; message/notes → `board-push-message`, `board-release-notes`; missing identity fields → `board-git-name`, `board-git-email`; outcome, error and progress → `board-publish-outcome`, `board-publish-error`, `board-publish-progress`; pull-request actions → `board-publish-open-pull-request`, `board-publish-retry-pull-request`.
 
 ### When Board Info asks for trust confirmation
 
@@ -80,9 +60,12 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 
 ### Drawn controls without `elements`
 
-- Install progress, dynamic catalog/version/source rows, local-change paths, and the native install-location folder picker — no entry: progress and rows are repeated state; the picker is an OS dialog.
+- Install progress, dynamic catalog/version/source rows, local-change paths, and the native install-location folder picker — no entry: progress and rows are repeated state; the picker is an OS dialog. Publish, Push and Release dialogs are modal surfaces.
 
-Evidence: `BoardInfoEditorView.ts:83-90,188-309,316-429,455-470` and `BoardInfoEditorFacade.ts:18-30`.
+See [Publishing a board you built](published-boards.md#publishing-a-board-you-built) for the
+Publish, Push and Release workflow, catalog path, manifest version and pull requests.
+
+Evidence: `BoardInfoSourceAreaView.ts`, `BoardSourceSectionView.ts`, `BoardPublishDialogView.ts`, and `BoardInfoEditorFacade.ts`.
 
 ---
 

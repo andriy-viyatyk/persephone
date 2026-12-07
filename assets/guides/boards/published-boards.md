@@ -48,6 +48,31 @@ panel, or the Editors tree. Renaming a board keeps its category pin in the same 
 
 > Git switches stop when tracked files have local edits, so review or discard those changes before switching. ZIP fallback updates replace the installed files after the new archive has been verified.
 
+## Publishing a board you built
+
+Open the board's **Board Info** page to publish or update your own board. For a local board, choose
+**Publish**, select one of the catalog sources already registered in Persephone, and review the
+files. The catalog path is fixed to `boards/<id>`, where `<id>` is the board ID; it cannot be
+changed in the dialog. Publish requires a `version` in the board's `board-manifest.json`. If the
+manifest has no version, add one before publishing. The review starts with common generated,
+private and data files excluded; you can choose which eligible files to include.
+
+Publish sends the board and its catalog entry to the source branch. To propose the change for
+review, select **Open a pull request instead**. Persephone pushes a review branch and, when the
+source is on GitHub and credentials are available, opens a pull request. On another host it shows
+the branch to use when opening a pull request there. A pull-request result leaves the local board
+unlinked; after the change is merged, publish the same board again to link it to the catalog.
+
+After a board is linked to a Git source, its Board Info page offers **Push** and **Release**. Push
+includes tracked edits and lets you review untracked files. Release asks for a new strict SemVer
+version greater than the current board version, updates the manifest, and creates a Git release
+tag. Either action can use the pull-request option. A Release pull request has no tag yet: after
+it is merged, run Release again with that same version to tag the merged board.
+
+Publish can target only sources already registered in Persephone; adding sources from Settings is
+not available yet. If the catalog branch refuses a direct push, choose the pull-request option and
+retry. A pull request is not complete until its changes are merged.
+
 ### Checking for new boards
 
 Persephone checks the catalog automatically, but you can force an immediate check from two places:

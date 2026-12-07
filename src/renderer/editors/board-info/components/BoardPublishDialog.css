@@ -1,0 +1,27 @@
+.board-publish-file-row,
+.board-publish-option,
+.board-publish-field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.board-publish-file-row {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.board-publish-option,
+.board-publish-field {
+    align-self: stretch;
+}
+
+.board-publish-field {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.board-publish-file-row input,
+.board-publish-option input {
+    flex: 0 0 auto;
+}

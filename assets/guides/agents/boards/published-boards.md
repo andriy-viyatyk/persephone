@@ -63,6 +63,29 @@ inert on disk; only `registerBoard` (a user trust-dialog click) activates it.
   catalog (`force: true` bypasses the periodic-check gate) and list installed boards with a
   compatible newer version. **No dialog.**
 
+## Publish a board from Board Info
+
+When the user asks to publish a board, use the open **Board Info** page's editor facade (the
+`board-info` page editor), not the `app.boards` install methods above. See the [Board Info editor
+facade reference](../../scripting/api/page-editor-facades.md#board-info-editor-facade) for the
+complete result types and cautions.
+
+- For a local board, call `listPublishFiles(sourceKey)` and then
+  `publish({ sourceKey, include, pullRequest? })`. The source key must identify a catalog already
+  registered in Persephone. Review the returned file rows and pass selected paths; Publish always
+  uses `boards/<id>` and requires `board-manifest.json` with a `version`.
+- For a Git board, call `listPushFiles()` before `push({ include, message?, pullRequest? })` or
+  `release({ include, version, notes?, pullRequest? })`. Tracked edits are included automatically;
+  `include` selects untracked candidates. Release requires a new strict SemVer version.
+- Inspect `result.kind`: `done`, `conflict`, `refused`, and `pull-request` need different handling.
+  A pull-request result leaves Publish unlinked; merge it, then publish the same content again. A
+  Release pull request creates no tag; after merge, release the same version again to tag it.
+
+Pull-request mode pushes a branch. Persephone creates the request when GitHub credentials are
+available; otherwise, use the returned branch on the source host. These calls do not open the
+Board Info dialog, choose files automatically, or turn a pull-request result into a completed
+publish.
+
 ### Reviewing a board before trusting it
 
 When the user asks *"can I trust this board?"* (or you're about to register one they didn't

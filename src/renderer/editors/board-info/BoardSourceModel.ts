@@ -11,6 +11,8 @@ import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 import { TComponentState } from "../../core/state/state";
 import { t } from "../../../shared/i18n/t";
+import type { BoardOperationGuard } from "./BoardInfoSourceController";
+import type { BoardPublishModel } from "./BoardPublishModel";
 
 export type BoardSourceTab = "versions" | "branches" | "commits";
 export type BoardSourceListState = "idle" | "loading" | "error";
@@ -44,8 +46,11 @@ export class BoardSourceModel {
     private registryUnsubscribe: () => void;
     private catalogUnsubscribe: () => void;
     private lastCatalogResult: unknown;
+    private ownGuardSubscription?: () => void;
+    publisher?: BoardPublishModel;
 
-    constructor(private root: string, private readonly onChanged: () => Promise<void>) {
+    constructor(private root: string, private readonly onChanged: () => Promise<void>, private readonly guard?: BoardOperationGuard) {
+        if (guard) this.ownGuardSubscription = guard.state.subscribe((busy: boolean) => this.state.update((state) => { state.busy = busy; }), (state: { busy: boolean }) => state.busy);
         this.registryUnsubscribe = boardInstallRegistry.subscribeInstalled(() => {
             const current = this.state.get().entry;
             if (!current || !sameInstalledGitEntry(boardInstallRegistry.getByRoot(this.root), current)) this.scheduleRefresh();
@@ -110,7 +115,9 @@ export class BoardSourceModel {
     async switchTo(ref: BoardCheckoutRef): Promise<boolean> {
         const entry = this.state.get().entry;
         if (!entry?.source || this.state.get().busy || this.disposed) return false;
-        this.setBusy(true);
+        const release = this.guard?.acquire();
+        if (this.guard && !release) return false;
+        if (!this.guard) this.setBusy(true);
         const target = ref.kind === "release" ? t("board.sourceTargetRelease", { version: ref.version })
             : ref.kind === "branch" ? t("board.sourceTargetBranch", { name: ref.name })
                 : t("board.sourceTargetCommit", { commit: ref.commit.slice(0, 8) });
@@ -127,7 +134,7 @@ export class BoardSourceModel {
         } catch (error) {
             this.reportError(error);
             return false;
-        } finally { this.setBusy(false); }
+        } finally { release?.(); if (!this.guard) this.setBusy(false); }
     }
 
     async backToLatestRelease(): Promise<boolean> {
@@ -146,7 +153,9 @@ export class BoardSourceModel {
         const status = this.state.get().status;
         if (!entry?.source || !status || this.state.get().busy || this.disposed
             || (status.modified.length === 0 && status.deleted.length === 0)) return false;
-        this.setBusy(true);
+        const release = this.guard?.acquire();
+        if (this.guard && !release) return false;
+        if (!this.guard) this.setBusy(true);
         try {
             const choice = await showConfirmationDialog({
                 title: t("board.sourceDiscardTitle"),
@@ -160,7 +169,7 @@ export class BoardSourceModel {
         } catch (error) {
             this.reportError(error);
             return false;
-        } finally { this.setBusy(false); }
+        } finally { release?.(); if (!this.guard) this.setBusy(false); }
     }
 
     dispose(): void {
@@ -168,6 +177,7 @@ export class BoardSourceModel {
         this.generation++;
         this.registryUnsubscribe();
         this.catalogUnsubscribe();
+        this.ownGuardSubscription?.();
     }
 
     private async afterMutation(): Promise<void> {
@@ -192,7 +202,6 @@ export class BoardSourceModel {
                 state.releasesState = "idle";
                 state.branchesState = "idle";
                 state.commitsState = "idle";
-                state.busy = false;
                 state.error = undefined;
             });
             return;

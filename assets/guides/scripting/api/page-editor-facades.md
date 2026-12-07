@@ -195,6 +195,25 @@ if (boardInfoPage?.editor.id === "board-info") {
 `setInstallDir(dir)` selects an explicit download parent; `changeInstallDir()` keeps the native
 folder picker. Board Info and trust UI continue to show the real, copyable filesystem path.
 
+For a local board, `listPublishFiles(sourceKey)` returns copied review rows for a registered
+catalog source. Pass the selected row paths to `publish({ sourceKey, include, pullRequest? })`.
+The catalog path is always `boards/<id>`, and the included files must contain
+`board-manifest.json` with a version. A pull-request result gives the review branch and optional
+URL or reason; it does not link the board. After the change is merged, publish the same content
+again to link it.
+
+For an installed Git board, `listPushFiles()` reviews untracked candidates. Then call
+`push({ include, message?, pullRequest? })` or `release({ include, version, notes?, pullRequest? })`.
+Tracked edits are included automatically by both actions. Release requires a strict SemVer version
+higher than the current version and updates `board-manifest.json`. A Release pull request creates
+no tag; after merge, call `release()` again with the same version to tag the merged commit. A
+pull-request option pushes a branch; Persephone opens the request automatically when GitHub
+credentials are available, and otherwise reports the branch for you to open on the host.
+
+Mutation results are `done`, `conflict`, `refused`, or `pull-request`; inspect `kind` before taking
+the next step. A conflict includes `remote` and `local` changed-path lists. Coded errors and
+partial-success diagnostics propagate to the caller. These methods do not open the UI dialog.
+
 Arrays and capability payload schemas in this snapshot are copied. See [Boards — Inspecting board
 metadata from scripts](../../boards/custom-editors.md#inspecting-board-metadata-from-scripts) for the normalized
 field behavior.

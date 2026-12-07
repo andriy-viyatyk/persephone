@@ -13,6 +13,24 @@ export interface Catalog {
 const MAX_CATALOG_BYTES = 1024 * 1024;
 const MAX_CATALOG_BOARDS = 10_000;
 
+/** Validate a catalog-relative board path with the same rules used by the catalog reader. */
+export function validateCatalogBoardPath(id: string, value: unknown): string {
+    if (typeof value !== "string" || value.length === 0 || value.length > 1024) {
+        throw new TypeError(`Catalog board "${id}" has an invalid path length or type.`);
+    }
+    if (value.startsWith("/") || value.includes("\\") || value.includes(":") || hasControlCharacter(value)) {
+        throw new TypeError(`Catalog board "${id}" path contains a forbidden character or is absolute.`);
+    }
+    const segments = value.split("/");
+    if (segments.some((segment) => segment.length === 0 || segment === "." || segment === "..")) {
+        throw new TypeError(`Catalog board "${id}" path contains an empty or relative segment.`);
+    }
+    if (segments[segments.length - 1] !== id) {
+        throw new TypeError(`Catalog board "${id}" path must end with its exact id.`);
+    }
+    return value;
+}
+
 /** Parse and validate the complete catalog document, throwing on the first invalid value. */
 export function parseCatalog(text: string): Catalog {
     if (new TextEncoder().encode(text).byteLength > MAX_CATALOG_BYTES) {
@@ -41,24 +59,12 @@ export function parseCatalog(text: string): Catalog {
         if (typeof id !== "string" || !isSafeBoardId(id) || id.length > 255) {
             throw new TypeError(`Catalog board at index ${index} has an invalid id.`);
         }
-        if (typeof path !== "string" || path.length === 0 || path.length > 1024) {
-            throw new TypeError(`Catalog board "${id}" has an invalid path length or type.`);
-        }
-        if (path.startsWith("/") || path.includes("\\") || path.includes(":") || hasControlCharacter(path)) {
-            throw new TypeError(`Catalog board "${id}" path contains a forbidden character or is absolute.`);
-        }
-        const segments = path.split("/");
-        if (segments.some((segment) => segment.length === 0 || segment === "." || segment === "..")) {
-            throw new TypeError(`Catalog board "${id}" path has an empty or relative segment.`);
-        }
-        if (segments[segments.length - 1] !== id) {
-            throw new TypeError(`Catalog board "${id}" path must end with its exact id.`);
-        }
+        const validatedPath = validateCatalogBoardPath(id, path);
         if (ids.has(id)) throw new TypeError(`Catalog contains duplicate board id "${id}".`);
-        if (paths.has(path)) throw new TypeError(`Catalog contains duplicate board path "${path}".`);
+        if (paths.has(validatedPath)) throw new TypeError(`Catalog contains duplicate board path "${validatedPath}".`);
         ids.add(id);
-        paths.add(path);
-        return { id, path };
+        paths.add(validatedPath);
+        return { id, path: validatedPath };
     });
 
     return { schemaVersion: 1, boards };

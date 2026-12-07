@@ -97,7 +97,7 @@ const SCRIPT_MEMBERS: readonly IAiMember[] = [
     { name: "execute", kind: "method", signature: "execute(code)", summary: "Evaluate code in the main process; returns the shaped result, isError and consoleLogs.", caution: CAUTION_SCRIPT },
 ];
 
-const SCRIPT_HELP = `Scope: electron, openWindows, torService, downloadService, boardDownloadService, publishedBoardsService, boardCatalogService, boardCheckoutService, boardProtocol, networkLogger; expressions and await work. The ${MAIN_SCRIPT_TIMEOUT_MS / 1000} s timeout cannot cancel a promise (async work keeps running, side effects stay) or interrupt a synchronous loop, which freezes every window until it returns. For versions and memory read main.runtime instead.`;
+const SCRIPT_HELP = `Scope: electron, openWindows, torService, downloadService, boardDownloadService, publishedBoardsService, boardCatalogService, boardCheckoutService, boardPublishService, boardReleaseService, boardProtocol, networkLogger; boardReleaseService.listBoardPushFiles({ sourceKey, root, boardId, commit, treeHash }), push({ sourceKey, root, boardId, commit, treeHash, branch?, include, pullRequest?, message? }), and release({ sourceKey, root, boardId, commit, treeHash, branch?, include, pullRequest?, version, notes? }). Expressions and await work. The ${MAIN_SCRIPT_TIMEOUT_MS / 1000} s timeout cannot cancel a promise (async work keeps running, side effects stay) or interrupt a synchronous loop, which freezes every window until it returns. For versions and memory read main.runtime instead.`;
 
 export class MainMcpNode implements IAiVisible {
     get running() { return isMcpHttpServerRunning(); }

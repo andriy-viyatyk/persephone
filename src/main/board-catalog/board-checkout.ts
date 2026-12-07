@@ -1,25 +1,24 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { createHash } from "node:crypto";
 import { BoardRoot } from "../../shared/board/board-root";
+import { createHash } from "node:crypto";
 import { isSafeBoardId } from "../../shared/board/board-data-id";
 import { isValidCatalogBranch } from "../../shared/board/catalog-source";
-import { BOARD_INCOMPATIBLE, BOARD_LOCAL_CHANGES, BOARD_TARGET_MOVED, boardZipOmissionPaths, parseBoardCheckoutManifest, type BoardBranchEntry, type BoardCheckoutRef, type BoardCheckoutStatus, type BoardCommitEntry, type BoardReleaseEntry } from "../../shared/board/board-checkout";
+import { BOARD_INCOMPATIBLE, BOARD_LOCAL_CHANGES, BOARD_TARGET_MOVED, parseBoardCheckoutManifest, type BoardBranchEntry, type BoardCheckoutRef, type BoardCheckoutStatus, type BoardCommitEntry, type BoardReleaseEntry } from "../../shared/board/board-checkout";
 import { codedError } from "../../shared/coded-error";
 import { getBoardCompatibility, parseStrictSemVer } from "../../shared/version-utils";
 import { errMessage } from "../../shared/utils";
-import { catalogGit } from "../git-binary";
 import { catalogRepository, catalogRepositoryDirectory } from "./catalog-repository";
 import { boardCatalogService } from "./catalog-service";
 import { catalogOperationQueue } from "./catalog-operation-queue";
 import { getAppVersion } from "../version-service";
+import { boardIndexLocation, resolveBoardIndexPin } from "./board-index-location";
+import { CATALOG_FETCH_DEADLINE_MS, runCatalogGit } from "./catalog-git-runner";
+import { BOARD_BRANCH_NAMESPACE } from "./board-branch-ref";
+import { markBoardIndexOmissions } from "./board-index-omissions";
 
 const OBJECT_ID = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/i;
-const BRANCH_NAMESPACE = "refs/persephone/board-branches/";
-const INSTALLED_NAMESPACE = "refs/persephone/installed/";
 const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
-const MAX_GIT_OUTPUT_BYTES = 64 * 1024 * 1024;
-const NETWORK_DEADLINE_MS = 120_000;
 
 interface RequestBase { sourceKey: string; boardId: string; root: string; }
 interface RecordedRequest extends RequestBase { commit: string; treeHash: string; }
@@ -141,7 +140,7 @@ export class BoardCheckoutService {
             try {
                 await fs.mkdir(path.dirname(location.index), { recursive: true });
                 await this.raw(temporary, true, ["read-tree", target.treeHash]);
-                await this.markOmissions(temporary, target.rawManifest ?? "");
+                await markBoardIndexOmissions({ repo: temporary.repo, root: temporary.root.path, index: temporary.index }, target.rawManifest ?? "");
                 await this.refreshIndex(temporary);
                 const changes = await this.readStatus(temporary, target.commit, target.treeHash);
                 await fs.rename(tempIndex, location.index);
@@ -211,13 +210,13 @@ export class BoardCheckoutService {
             await boardCatalogService.assertSourceAvailable(request.sourceKey);
             await this.assertLocationCurrent(location);
             await this.networkRaw(location, ["fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--prune", "--filter=blob:none", "origin", "+refs/heads/*:refs/persephone/board-branches/*"]);
-            const output = await this.raw(location, true, ["for-each-ref", "--format=%(refname)%00%(objectname)%00", BRANCH_NAMESPACE]);
+            const output = await this.raw(location, true, ["for-each-ref", "--format=%(refname)%00%(objectname)%00", BOARD_BRANCH_NAMESPACE]);
             const values = output.split("\0");
             const candidates: BoardBranchEntry[] = [];
             for (let index = 0; index + 1 < values.length; index += 2) {
                 const ref = values[index].replace(/^\r?\n/, "");
                 const commit = values[index + 1].replace(/\r?\n$/, "");
-                if (ref.startsWith(BRANCH_NAMESPACE) && validObjectId(commit)) candidates.push({ name: ref.slice(BRANCH_NAMESPACE.length), commit });
+                if (ref.startsWith(BOARD_BRANCH_NAMESPACE) && validObjectId(commit)) candidates.push({ name: ref.slice(BOARD_BRANCH_NAMESPACE.length), commit });
             }
             if (!candidates.length) return [];
             const checks = await this.rawInput(location, true, ["cat-file", "--batch-check=%(objectname) %(objecttype)"], `${candidates.map(({ commit }) => `${commit}:${location.path}`).join("\n")}\n`);
@@ -233,8 +232,8 @@ export class BoardCheckoutService {
         const board = state.result?.boards.find((entry) => entry.id === request.boardId);
         if (!board) throw new Error("This board is not present in the last successful catalog result.");
         const repo = catalogRepositoryDirectory(request.sourceKey);
-        const digest = createHash("sha256").update(root.key, "utf8").digest("hex");
-        return { repo, root, index: path.join(repo, "board-index", digest), pin: `${INSTALLED_NAMESPACE}${digest}`, path: board.path, sourceKey: request.sourceKey, boardId: request.boardId };
+        const { index, pin } = boardIndexLocation(repo, root);
+        return { repo, root, index, pin, path: board.path, sourceKey: request.sourceKey, boardId: request.boardId };
     }
 
     private async assertLocationCurrent(location: BoardLocation): Promise<void> {
@@ -244,15 +243,7 @@ export class BoardCheckoutService {
     }
 
     private async currentCheckout(location: BoardLocation, fallback: RecordedRequest): Promise<{ commit: string; treeHash: string }> {
-        const pinnedCommit = (await this.raw(location, true, ["for-each-ref", "--format=%(objectname)", location.pin])).trim();
-        const commit = pinnedCommit || fallback.commit;
-        const treeHash = pinnedCommit
-            ? (await this.raw(location, true, ["rev-parse", "--verify", `${commit}:${location.path}`])).trim()
-            : fallback.treeHash;
-        if (!validObjectId(commit) || !validObjectId(treeHash)) throw new Error("The installed board pin or recorded checkout is invalid.");
-        if ((await this.raw(location, true, ["cat-file", "-t", treeHash])).trim() !== "tree") {
-            throw new Error("The installed board pin does not resolve to a tree.");
-        }
+        const { commit, treeHash } = await resolveBoardIndexPin({ repo: location.repo, root: location.root.path, index: location.index, pin: location.pin }, location.path, fallback);
         await this.ensureIndex(location, commit, treeHash);
         return { commit, treeHash };
     }
@@ -266,58 +257,11 @@ export class BoardCheckoutService {
     }
 
     private async runBounded(location: BoardLocation, noLazyFetch: boolean, args: string[], input?: string): Promise<string> {
-        const controller = new AbortController();
-        let outputBytes = 0;
-        let exceeded = false;
-        const git = await catalogGit(location.repo, {
-            indexFile: location.index,
-            noLazyFetch,
-            abort: controller.signal,
-            ...(input === undefined ? {} : { input: () => input }),
-        });
-        git.outputHandler((_command, stdout, stderr) => {
-            const count = (chunk: Buffer | string): void => {
-                outputBytes += Buffer.byteLength(chunk);
-                if (outputBytes > MAX_GIT_OUTPUT_BYTES && !exceeded) {
-                    exceeded = true;
-                    controller.abort();
-                }
-            };
-            stdout.on("data", count);
-            stderr.on("data", count);
-        });
-        try {
-            return await git.raw([`--git-dir=${location.repo}`, `--work-tree=${location.root.path}`, ...args]);
-        } catch (error) {
-            if (exceeded) throw new Error(`Git output exceeded the ${MAX_GIT_OUTPUT_BYTES} byte limit.`, { cause: error });
-            throw error;
-        }
+        return runCatalogGit({ repo: location.repo, root: location.root.path, index: location.index }, args, { noLazyFetch, ...(input === undefined ? {} : { input }) });
     }
 
     private async networkRaw(location: BoardLocation, args: string[]): Promise<string> {
-        const controller = new AbortController();
-        const deadline = setTimeout(() => controller.abort(), NETWORK_DEADLINE_MS);
-        let outputBytes = 0;
-        let exceeded = false;
-        try {
-            const git = await catalogGit(location.repo, { indexFile: location.index, noLazyFetch: true, abort: controller.signal });
-            git.outputHandler((_command, stdout, stderr) => {
-                const count = (chunk: Buffer | string): void => {
-                    outputBytes += Buffer.byteLength(chunk);
-                    if (outputBytes > MAX_GIT_OUTPUT_BYTES && !exceeded) {
-                        exceeded = true;
-                        controller.abort();
-                    }
-                };
-                stdout.on("data", count);
-                stderr.on("data", count);
-            });
-            try { return await git.raw([`--git-dir=${location.repo}`, `--work-tree=${location.root.path}`, ...args]); }
-            catch (error) {
-                if (exceeded) throw new Error(`Git output exceeded the ${MAX_GIT_OUTPUT_BYTES} byte limit.`, { cause: error });
-                throw error;
-            }
-        } finally { clearTimeout(deadline); }
+        return runCatalogGit({ repo: location.repo, root: location.root.path, index: location.index }, args, { noLazyFetch: true, deadlineMs: CATALOG_FETCH_DEADLINE_MS });
     }
 
     private async resolve(location: BoardLocation, ref: BoardCheckoutRef, fetchManifest = true): Promise<Resolved> {
@@ -338,7 +282,7 @@ export class BoardCheckoutService {
             }
         } else if (ref.kind === "branch") {
             if (!isValidCatalogBranch(ref.name)) throw new TypeError("Invalid branch name.");
-            commit = (await this.raw(location, true, ["rev-parse", "--verify", `${BRANCH_NAMESPACE}${ref.name}^{commit}`])).trim();
+            commit = (await this.raw(location, true, ["rev-parse", "--verify", `${BOARD_BRANCH_NAMESPACE}${ref.name}^{commit}`])).trim();
         } else {
             if (!validObjectId(ref.commit)) throw new TypeError("A full Git object id is required.");
             commit = ref.commit;
@@ -406,22 +350,12 @@ export class BoardCheckoutService {
                 await this.raw(temporary, true, ["read-tree", treeHash]);
                 const omissionManifest = resolved.rawManifest
                     ?? await fs.readFile(path.join(location.root.path, "board-manifest.json"), "utf8").catch(() => "");
-                await this.markOmissions(temporary, omissionManifest);
+                await markBoardIndexOmissions({ repo: temporary.repo, root: temporary.root.path, index: temporary.index }, omissionManifest);
                 await this.refreshIndex(temporary);
                 await fs.rename(tempIndex, location.index);
             } catch (error) { await fs.rm(tempIndex, { force: true }).catch((): undefined => undefined); throw error; }
         }
         await this.raw(location, true, ["update-ref", location.pin, commit]);
-    }
-
-    private async markOmissions(location: BoardLocation, rawManifest: string): Promise<void> {
-        const paths = boardZipOmissionPaths(rawManifest);
-        const present = parseNul(await this.raw(location, true, ["ls-files", "-z", "--", ...paths]));
-        const missing: string[] = [];
-        for (const relative of present) {
-            try { await fs.access(path.join(location.root.path, relative)); } catch { missing.push(relative); }
-        }
-        if (missing.length) await this.raw(location, true, ["update-index", "--skip-worktree", "--", ...missing]);
     }
 
     private async cleanupCreatedInstall(location: BoardLocation, removeRoot: boolean): Promise<void> {

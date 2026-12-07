@@ -1,3 +1,27 @@
+## EPIC-229 — Publish and release boards from Persephone
+
+Completed 2026-12-07. A local board is published from Board Info (or the Board Info facade) to a registered git
+catalog: files reviewed with an exclude list, one plumbing commit that adds `boards/<id>` and its `catalog.json` entry
+on the branch tip, and the folder becomes a git board in place (trust, data and origin unchanged). **Push** commits
+later changes; **Release** bumps the manifest version and pushes the commit and an annotated `<id>-v<version>` tag in
+one atomic push. Pull requests on GitHub (token from `git credential fill`) for all three. Epic 5 of the
+[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-229.md).
+
+- [x] [US-2300](../tasks/US-2300-board-publish-engine/README.md): Publish engine: commit build, push and rebuild (main and shared)
+- [x] [US-2301](../tasks/US-2301-board-push-release/README.md): Push, Release and pull requests (main)
+- [x] [US-2302](../tasks/US-2302-board-info-publish-ui/README.md): Board Info: Publish, Push and Release
+- **Decisions:** Board Info is the entry point; Publish targets the source's own branch and the path is always
+  `boards/<id>`; non-overlapping remote changes to the board are brought into the folder before the commit (the
+  `persephone-boards` workflow rewrites `versions-manifest.json` after every release), overlapping ones are a conflict
+  result; results are a union (`done | conflict | refused | pull-request`) because the wire error carries only
+  `code` and `message`; commits in the blob-less clone are built without `read-tree --prefix`.
+- **Verified** live on the private test repo: publish with a competing commit, identical re-link, first
+  `catalog.json`, `[remote rejected]`, push, conflict, release with notes, same-commit tag, a real pull request and a
+  tag-only release after the merge, rebase, and the full chain with the EPIC-228 workflow (annotated tag released with
+  its ZIP); Board Info publish and release through the facade.
+- **Not verified:** a second consecutive rejection, missing git identity (would change the global git config), a
+  non-source branch target, non-GitHub hosts, the Push dialog's outcome presentation, Linux.
+
 ## EPIC-228 — `persephone-boards` and the site
 
 Completed 2026-12-07. The `persephone-boards` publish automation releases a board from a tag Persephone pushed: a tag

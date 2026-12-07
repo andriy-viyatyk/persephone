@@ -9,6 +9,16 @@ import type { BoardEditorKind } from "./common";
 
 export type BoardInfoMode = "install" | "properties";
 
+export interface IBoardInfoPublishFile { readonly path: string; readonly kind: "file" | "directory"; readonly included: boolean; }
+export interface IBoardInfoPublishOptions { readonly sourceKey: string; readonly include: readonly string[]; readonly pullRequest?: boolean; }
+export interface IBoardInfoPushOptions { readonly include: readonly string[]; readonly message?: string; readonly pullRequest?: boolean; }
+export interface IBoardInfoReleaseOptions { readonly include: readonly string[]; readonly version: string; readonly notes?: string; readonly pullRequest?: boolean; }
+export type IBoardInfoMutationResult =
+    | { readonly kind: "done"; readonly commit: string; readonly treeHash: string; readonly version: string; readonly branch?: string; readonly tag?: string }
+    | { readonly kind: "conflict"; readonly remote: readonly string[]; readonly local: readonly string[] }
+    | { readonly kind: "refused" }
+    | { readonly kind: "pull-request"; readonly branch: string; readonly url?: string; readonly reason?: string };
+
 export type BoardInfoInstallState =
     | "available"
     | "downloading"
@@ -165,6 +175,11 @@ export interface IBoardInfoEditor {
     switchGitSource(ref: IBoardInfoGitRef): Promise<boolean>;
     backToLatestRelease(): Promise<boolean>;
     discardGitChanges(): Promise<boolean>;
+    listPublishFiles(sourceKey: string): Promise<readonly IBoardInfoPublishFile[]>;
+    publish(options: IBoardInfoPublishOptions): Promise<IBoardInfoMutationResult | undefined>;
+    listPushFiles(): Promise<readonly IBoardInfoPublishFile[]>;
+    push(options: IBoardInfoPushOptions): Promise<IBoardInfoMutationResult | undefined>;
+    release(options: IBoardInfoReleaseOptions): Promise<IBoardInfoMutationResult | undefined>;
     changeInstallDir(): Promise<void>;
     setInstallDir(dir: string): void;
     cancelDownload(catalogId: string): void;

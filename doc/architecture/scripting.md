@@ -728,6 +728,17 @@ restoration of tracked files. These actions remain confirmation-gated in Board I
 boolean reports whether the action completed; it does not bypass the window's busy check or the
 board permission review on its next open.
 
+The same facade exposes `listPublishFiles(sourceKey)` and `publish(options)` for local boards, plus
+`listPushFiles()`, `push(options)` and `release(options)` for Git boards. Review is separate from
+mutation: pass the selected paths returned by the review methods, and handle the returned
+`done`, `conflict`, `refused` or `pull-request` result. Publish is limited to registered catalog
+sources and the fixed `boards/<id>` path; the board manifest must contain a version. Publish,
+Push and Release can request a pull request instead of writing directly to the source branch. A
+pull-request Release creates no tag; after merge, call Release again with the same version to tag
+the merged commit. These methods share Board Info's busy guard and preserve engine error codes and
+partial-success diagnostics; they do not bypass catalog registration or write the install registry
+directly.
+
 `page.editor.getManifest()` reads and parses the board's current manifest on each call, then returns
 a defensive projection of the normalized values Persephone applies. Optional fields remain absent
 when they were not authored validly; derived association defaults are not added to the snapshot.

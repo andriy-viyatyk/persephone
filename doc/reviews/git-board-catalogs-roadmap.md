@@ -1,6 +1,6 @@
 # Git board catalogs roadmap
 
-**Date:** 2026-12-06 · **Status:** investigated, proposed direction; epic 1 is [EPIC-225](../epics/EPIC-225.md), epic 2 is [EPIC-226](../epics/EPIC-226.md) (completed), epic 3 is [EPIC-227](../epics/EPIC-227.md) (completed), epics 4-6 not yet written. Comes from
+**Date:** 2026-12-06 · **Status:** investigated, proposed direction; epic 1 is [EPIC-225](../epics/EPIC-225.md), epic 2 is [EPIC-226](../epics/EPIC-226.md) (completed), epic 3 is [EPIC-227](../epics/EPIC-227.md) (completed), epic 5 is [EPIC-229](../epics/EPIC-229.md) (completed), epic 6 is [EPIC-228](../epics/EPIC-228.md) (completed), epic 4 not yet written. Comes from
 [US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md), which holds the original idea and design notes.
 
 ## Goal
@@ -302,6 +302,15 @@ script also writes `catalog.json`.
   Persephone pushes a branch and opens a pull request through the host's REST API. The user merges it there. Then they
   run Release on the merged commit.
 
+**Built in [EPIC-229](../epics/EPIC-229.md)** (`src/main/board-catalog/board-publish.ts`, `board-release.ts`,
+`host-pull-request.ts`, Board Info's publish dialog and facade). What changed against the plan above: the catalog path
+is always `boards/<id>`; a rebase first brings the catalog's changes to other files of the board into the folder
+(two-tree `read-tree -u -m`), because the `persephone-boards` workflow rewrites `versions-manifest.json` after every
+release, and only overlapping changes stop as a conflict; the release commit and tag go in one atomic push
+(EPIC-228); Publish also offers a pull request; in the blob-less clone the commit is built with `update-index
+--index-info` under the prefix and `write-tree --missing-ok`, never `read-tree --prefix`. Protected branches are still
+untested on GitHub (open item 1): the refusal path was verified against a locked ref on a local mirror.
+
 ### 7. Several catalogs
 
 - A source registry (sources, branch, priority, last refresh) in `src/shared/board/` plus a main-process catalog service
@@ -378,7 +387,7 @@ Persephone's annotated tag; a rejected tag push whose tag already points at the 
 | 2 | **Git catalog engine** ([EPIC-226](../epics/EPIC-226.md)) | Source registry; `catalog.git` clone and refresh (sections 3–4); `catalog.json` reader and tag parsing (semver order, pre-releases); manifest batch fetch; `catalog.json` added to `persephone-boards` with the zip catalog kept | 1 |
 | 3 | **Install, update and switch from git** ([EPIC-227](../epics/EPIC-227.md)) | Mapped-folder install; registry fields; in-place update with rollback; adopting zip installs (5a); Board Info Version, Branch and Commit lists; pinned state; permissions re-check on switch | 2 |
 | 4 | **Several catalogs** | Add, remove and order sources in Settings; Azure DevOps sign-in flow and errors; source shown in the trust dialog and Board Info; editor priority between sources; same-id rule | 2 (UI after 3) |
-| 5 | **Publish and release** | Publish flow with review and exclude list; the folder becomes a git board in place; Push and Release; rebuild-and-retry; pull requests for protected branches | 3, 6 |
+| 5 | **Publish and release** ([EPIC-229](../epics/EPIC-229.md)) | Publish flow with review and exclude list; the folder becomes a git board in place; Push and Release; rebuild-and-retry; pull requests for protected branches | 3, 6 |
 | 6 | **`persephone-boards` and the site** ([EPIC-228](../epics/EPIC-228.md)) | Section 8: `catalog.json`; `boards-manifest.json` kept as the site summary; releases for tags Persephone pushed; workflow on tag pushes; site deploy started from the boards workflow; site reads `size` once the ZIPs go | 2 (step 1); before 5 ships (steps 3–4) |
 
 Epic 1 is useful on its own (git features on by default) and can ship first.

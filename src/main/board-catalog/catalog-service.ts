@@ -92,15 +92,7 @@ export class CatalogService {
 
         let call = this.refreshCalls.get(key);
         if (!call) {
-            call = coalescePendingCall(() => catalogOperationQueue.runSource(key, async () => {
-                if (this.removing.has(key) || !await this.registry.getSource(key)) throw new Error(`Catalog source ${key} is being removed.`);
-                const state = await this.refreshFlow.refresh(key, source);
-                if (state.result && !state.lastError) {
-                    try { openWindows.send("eBoardCatalogRefreshed", { sourceKey: key }); }
-                    catch (error) { console.warn(`Could not broadcast refreshed board catalog ${key}: ${errMessage(error)}`); }
-                }
-                return state;
-            }));
+            call = coalescePendingCall(() => catalogOperationQueue.runSource(key, () => this.refreshWhileSourceLocked(key, source)));
             this.refreshCalls.set(key, call);
         }
         const promise = call();
@@ -109,6 +101,21 @@ export class CatalogService {
             void promise.then(() => this.clearSettled(key, call, promise), () => this.clearSettled(key, call, promise));
         }
         return promise;
+    }
+
+    /** Refresh a source when the caller already owns its source lock. */
+    async refreshWhileSourceLocked(key: string, source?: CatalogSource): Promise<CatalogRefreshState> {
+        const current = await this.registry.getSource(key);
+        const registered = source ?? current;
+        if (this.removing.has(key) || !registered || !current || registered.url !== current.url || registered.branch !== current.branch) {
+            throw new Error(`Catalog source ${key} is being removed or is not registered.`);
+        }
+        const state = await this.refreshFlow.refresh(key, registered);
+        if (state.result && !state.lastError) {
+            try { openWindows.send("eBoardCatalogRefreshed", { sourceKey: key }); }
+            catch (error) { console.warn(`Could not broadcast refreshed board catalog ${key}: ${errMessage(error)}`); }
+        }
+        return state;
     }
 
     async getLastResult(sourceKey?: string): Promise<CatalogRefreshState> {

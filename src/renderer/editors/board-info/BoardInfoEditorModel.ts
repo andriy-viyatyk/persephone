@@ -45,7 +45,9 @@ import { errMessage } from "../../../shared/utils";
 import { moduleServiceStatus } from "../../api/module-service-status";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 import { englishMessage, t } from "../../../shared/i18n/t";
-import { BoardSourceModel } from "./BoardSourceModel";
+import { BoardInfoSourceController } from "./BoardInfoSourceController";
+import type { BoardSourceModel } from "./BoardSourceModel";
+import type { BoardPublishModel } from "./BoardPublishModel";
 import { BoardZipVersionsModel } from "./BoardZipVersionsModel";
 import { BoardInfoInstallModel } from "./BoardInfoInstallModel";
 
@@ -199,7 +201,8 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         return this.state.get().boardRoot ? "properties" : "install";
     }
 
-    get gitSourceModel(): BoardSourceModel | undefined { return this.sourceModel; }
+    get gitSourceModel(): BoardSourceModel | undefined { return this.sourceController.sourceModel; }
+    get boardPublishModel(): BoardPublishModel | undefined { return this.sourceController.publishModel; }
 
     /** Concrete `PageModel` for this editor's page. `this.page` is the trimmed `IPageHost`, which
      *  omits `setMainEditor` (it is only ever called via the concrete pages model), so resolve it
@@ -220,8 +223,8 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     private _gitCatalogSub: (() => void) | null = null;
     private _serviceStatusSub: (() => void) | null = null;
     /** installId of the in-flight download per catalog id (for Cancel). */
-    private sourceModel?: BoardSourceModel;
-    private sourceRoot?: string;
+    private readonly sourceController: BoardInfoSourceController;
+    private propsLoadGeneration = 0;
     readonly zipVersionsModel: BoardZipVersionsModel;
     private readonly installModel: BoardInfoInstallModel;
     /** installIds the user cancelled — so the rejected download isn't shown as an error. */
@@ -229,6 +232,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
 
     constructor(state: TComponentState<BoardInfoEditorState>) {
         super(state);
+        this.sourceController = new BoardInfoSourceController(() => this.loadProperties());
         this.zipVersionsModel = new BoardZipVersionsModel(state, () => this.loadProperties());
         this.installModel = new BoardInfoInstallModel(state, () => this.ensureInstallDir());
         this.own(state.subscribe((root: string | undefined) => this.replaceSourceModel(root), (s) => s.boardRoot));
@@ -394,11 +398,10 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
      *  manifest renders a "no longer installed" empty state. */
     async loadProperties(reloadRegistry = true): Promise<void> {
         const root = this.state.get().boardRoot;
-        if (!root) return;
+        if (!root) return; const generation = ++this.propsLoadGeneration;
         await customEditorRegistry.ensureInitialized();
-        await boardRegistry.load();
+        await boardRegistry.load(); if (!this.isCurrentPropertiesLoad(root, generation)) return;
         if (!(await isBoardFolder(root))) {
-            this.replaceSourceModel(undefined);
             this.state.update((s) => {
                 s.props = {
                     name: fpBasename(root),
@@ -411,13 +414,14 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
                 s.versions = undefined;
                 s.versionsState = "idle";
             });
+            await this.replaceSourceModel(root);
             return;
         }
-        await boardInstallRegistry.load();
+        await boardInstallRegistry.load(); if (!this.isCurrentPropertiesLoad(root, generation)) return;
         const reg = boardInstallRegistry.getByRoot(root);
-        const manifest = await readBoardManifest(root);
-        if (manifest) await ensureBoardDisplayText(root, manifest);
-        if (reloadRegistry) await boardRegistry.reload();
+        const manifest = await readBoardManifest(root); if (!this.isCurrentPropertiesLoad(root, generation)) return;
+        if (manifest) await ensureBoardDisplayText(root, manifest); if (reloadRegistry) await boardRegistry.reload();
+        if (!this.isCurrentPropertiesLoad(root, generation)) return;
         const permissionSnapshot = boardRegistry.permissionSnapshot(root);
         const fileAccessGrants = boardRegistry.fileAccess(root);
         const assoc = manifest?.association ?? null;
@@ -431,6 +435,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         const requestedUses = manifest?.uses ?? [];
         const currentServiceProviders = (await Promise.all([...new Set([...serviceInterfaces, ...requestedUses].map(({ id }) => id))]
             .map((id) => api.getBoardServiceProviders(id).catch((): BoardServiceProvider[] => [])))).flat();
+        if (!this.isCurrentPropertiesLoad(root, generation)) return;
         const registrationIssues = customEditorRegistry.getRegistrationIssues(root);
         const props: BoardPropsInfo = {
             name: manifest?.name?.trim() || assoc?.editorName || fpBasename(root),
@@ -489,15 +494,14 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         });
         if (reg?.source) {
             this.state.update((state) => { state.versions = undefined; state.versionsState = "idle"; });
-            this.replaceSourceModel(root);
-            if (!this.sourceModel?.state.get().entry) void this.sourceModel?.load();
+            await this.replaceSourceModel(root);
+            if (!this.gitSourceModel?.state.get().entry) void this.gitSourceModel?.load();
         } else {
             this.state.update((state) => { state.versions = undefined; state.versionsState = "idle"; });
             if (reg) void this.zipVersionsModel.loadVersions(reg.id);
-            this.replaceSourceModel(undefined);
+            await this.replaceSourceModel(root);
         }
     }
-
     async revokeFileAccessGrant(kind: "folder" | "file", canonicalPath: string): Promise<void> {
         const root = this.state.get().props?.root;
         if (!root) return;
@@ -514,7 +518,6 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     async loadVersions(id: string): Promise<void> {
         await this.zipVersionsModel.loadVersions(id);
     }
-
     /** Install a specific published version into the board's existing root (update/rollback). No
      *  extra confirmation — the click is the intent; the busy/open-pages guard is the only safety
      *  Incompatible versions are refused. Properties reload on success. */
@@ -768,19 +771,16 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     override async dispose(): Promise<void> {
         this._catalogSub?.();
         this._catalogSub = null;
-        this.sourceModel?.dispose();
-        this.sourceModel = undefined;
+        this.sourceController.dispose();
         await this.contentHostSlot.dispose();
         await super.dispose();
     }
 
     // ── Private helpers ──────────────────────────────────────────────────
 
-    private replaceSourceModel(root: string | undefined): void {
-        if (this.sourceRoot === root) return;
-        this.sourceModel?.dispose();
-        this.sourceModel = undefined;
-        this.sourceRoot = root;
-        if (root) this.sourceModel = new BoardSourceModel(root, () => this.loadProperties());
+    private async replaceSourceModel(root: string | undefined): Promise<void> {
+        const props = this.state.get().props;
+        await this.sourceController.setRoot(root, !!props && props.root === root, props?.missing === true, props?.manifestVersion);
     }
+    private isCurrentPropertiesLoad(root: string, generation: number): boolean { return generation === this.propsLoadGeneration && this.state.get().boardRoot === root; }
 }
