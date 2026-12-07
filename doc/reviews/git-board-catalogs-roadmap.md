@@ -1,7 +1,7 @@
 # Git board catalogs roadmap
 
 **Date:** 2026-12-06 · **Status:** investigated, proposed direction; epic 1 is [EPIC-225](../epics/EPIC-225.md), epic 2 is [EPIC-226](../epics/EPIC-226.md) (completed), epic 3 is [EPIC-227](../epics/EPIC-227.md) (completed), epic 5 is [EPIC-229](../epics/EPIC-229.md) (completed), epic 6 is [EPIC-228](../epics/EPIC-228.md) (completed), epic 4 is [EPIC-230](../epics/EPIC-230.md) (completed). **All six epics are built.** What remains: the Linux test task and the Azure DevOps test task (see "Testing tasks"; not yet written), removing the zip catalog in a later release (section 8), and open items 1, 7 and 8. Comes from
-[US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md), which holds the original idea and design notes.
+US-2288, which holds the original idea and design notes.
 
 ## Goal
 

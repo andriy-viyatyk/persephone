@@ -10,7 +10,7 @@
 Persephone ships its own git (the dugite-native build) for Windows x64 and Linux x64, so the git features work with no
 git installed and are on by default. This is epic 1 of the
 [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (section 1, "Git engine"); the later epics build
-the git board catalogs on top of the bundled git. Origin: [US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md).
+the git board catalogs on top of the bundled git. Origin: US-2288.
 
 ## Goals
 
@@ -68,9 +68,9 @@ Made by the agent running this epic (the user delegates such decisions); the rea
 
 | Task | Title | Status |
 |------|-------|--------|
-| [US-2289](../tasks/US-2289-bundle-dugite-git/README.md) | Download, verify and package dugite-native git | Done |
-| [US-2290](../tasks/US-2290-git-binary-locator/README.md) | `git-binary.ts` locator and the two-role rule | Done |
-| [US-2291](../tasks/US-2291-git-on-by-default/README.md) | Git on by default; the settings page shows the git in use | Done |
+| US-2289 | Download, verify and package dugite-native git | Done |
+| US-2290 | `git-binary.ts` locator and the two-role rule | Done |
+| US-2291 | Git on by default; the settings page shows the git in use | Done |
 
 Order: US-2289 first (US-2290 needs the binary on disk to locate), then US-2290, then US-2291 (the settings page shows
 what the locator reports).

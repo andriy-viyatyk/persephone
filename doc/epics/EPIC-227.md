@@ -12,7 +12,7 @@ where today's installs put it (`<install parent>/<boardId>`); git maps the board
 index file, so trust, storage, the `board://` origin and window state, all keyed by the root, never change. Boards
 installed from the zip catalog become git boards in place, without a download. Board Info gets Version, Branch and
 Commit lists. This is epic 3 of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (sections 3,
-5 and 5a). Origin: [US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md). Builds on the engine from
+5 and 5a). Origin: US-2288. Builds on the engine from
 [EPIC-226](EPIC-226.md) (`boardCatalogService`, `src/main/board-catalog/`) and the catalog git from
 [EPIC-225](EPIC-225.md) (`catalogGit()` in `src/main/git-binary.ts`).
 
@@ -89,9 +89,9 @@ Made by the agent running this epic (the user delegates such decisions); the roa
 
 | Task | Title | Status |
 |------|-------|--------|
-| [US-2295](../tasks/US-2295-git-board-checkout/README.md) | Git board checkout engine (main process) | Done |
-| [US-2296](../tasks/US-2296-git-board-install-adopt/README.md) | Install, update and adopt through git (registry, published list, background refresh) | Done |
-| [US-2297](../tasks/US-2297-board-info-git-lists/README.md) | Board Info: Version, Branch and Commit lists, status, discard | Done |
+| US-2295 | Git board checkout engine (main process) | Done |
+| US-2296 | Install, update and adopt through git (registry, published list, background refresh) | Done |
+| US-2297 | Board Info: Version, Branch and Commit lists, status, discard | Done |
 
 ## Not in this epic
 

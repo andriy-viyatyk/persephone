@@ -9,7 +9,7 @@
 ## Overview
 
 Epic 4, the last epic of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (section 7), from
-[US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md). EPIC-226 built a source registry that only the
+US-2288. EPIC-226 built a source registry that only the
 engine could write; this epic lets the user add, remove, order and disable catalog sources in Settings (for example a
 team catalog in an Azure DevOps repo next to `persephone-boards`), and makes every board surface (published list,
 install and update, editor resolution, Trust board dialog, Board Info, Publish) work with more than one source.
@@ -86,9 +86,9 @@ Made by the agent running this epic (the user delegates such decisions); the roa
 
 | Task | Title | Status |
 |------|-------|--------|
-| [US-2304](../tasks/US-2304-catalog-sources-engine/README.md) | Catalog sources engine: registry v2, add/remove/order/enable, URL cleanup, error codes | Done |
-| [US-2305](../tasks/US-2305-settings-board-catalogs/README.md) | Settings: Board catalogs section (list, add with trust confirmation, order, disable, remove) | Done |
-| [US-2306](../tasks/US-2306-boards-from-several-sources/README.md) | Boards from several sources: published list, install/update, editor priority, source in Trust dialog, Board Info and Publish | Done |
+| US-2304 | Catalog sources engine: registry v2, add/remove/order/enable, URL cleanup, error codes | Done |
+| US-2305 | Settings: Board catalogs section (list, add with trust confirmation, order, disable, remove) | Done |
+| US-2306 | Boards from several sources: published list, install/update, editor priority, source in Trust dialog, Board Info and Publish | Done |
 
 Order: US-2304 first; US-2305 and US-2306 build on its RPCs.
 

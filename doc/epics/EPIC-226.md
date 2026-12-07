@@ -11,7 +11,7 @@ The engine behind git board catalogs: a source registry, one blob-less `catalog.
 that reads `catalog.json`, the `<id>-v<semver>` release tags and each release's `board-manifest.json` in two or three
 round trips. `persephone-boards` is the default source and gets its `catalog.json`. This is epic 2 of the
 [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (sections 2-4, 7 and 8 change 1); epic 3 builds
-install, update and switch on it. Origin: [US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md). Uses the
+install, update and switch on it. Origin: US-2288. Uses the
 catalog-role git from [EPIC-225](EPIC-225.md) (`catalogGit()` in `src/main/git-binary.ts`).
 
 ## Goals
@@ -61,8 +61,8 @@ Made by the agent running this epic (the user delegates such decisions); the roa
 | Task | Title | Status |
 |------|-------|--------|
 | US-2292 | `catalog.json` in `persephone-boards` (script + generated file) | Done (staged in `persephone-boards`, not pushed) |
-| [US-2293](../tasks/US-2293-catalog-format-rules/README.md) | Catalog format rules and source registry | Done |
-| [US-2294](../tasks/US-2294-catalog-git-refresh/README.md) | Catalog service: `catalog.git` clone and refresh | Done |
+| US-2293 | Catalog format rules and source registry | Done |
+| US-2294 | Catalog service: `catalog.git` clone and refresh | Done |
 
 Order: US-2292 first (independent, small); the engine tasks follow.
 

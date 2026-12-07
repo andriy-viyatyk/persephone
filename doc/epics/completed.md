@@ -8,9 +8,9 @@ labeled; one installed board per id across sources, so the data id stays the fol
 go to local boards, then source order; the Trust board dialog, Board Info and Publish name the source. Epic 4, the
 last epic of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-230.md).
 
-- [x] [US-2304](../tasks/US-2304-catalog-sources-engine/README.md): Catalog sources engine: registry v2, add/remove/order/enable, URL cleanup, error codes
-- [x] [US-2305](../tasks/US-2305-settings-board-catalogs/README.md): Settings: Board catalogs section
-- [x] [US-2306](../tasks/US-2306-boards-from-several-sources/README.md): Boards from several sources: published list, install/update, editor priority, source in Trust dialog, Board Info and Publish
+- [x] US-2304: Catalog sources engine: registry v2, add/remove/order/enable, URL cleanup, error codes
+- [x] US-2305: Settings: Board catalogs section
+- [x] US-2306: Boards from several sources: published list, install/update, editor priority, source in Trust dialog, Board Info and Publish
 - **Verified** live on the private test repo: every error class on add, username stripping, order/disable/remove in
   the engine and the Settings UI, the same-id refusal against another test source and against the default source,
   source labels and the conflict row in Search boards, the source in the Trust board dialog, removing a source with an
@@ -27,9 +27,9 @@ later changes; **Release** bumps the manifest version and pushes the commit and 
 one atomic push. Pull requests on GitHub (token from `git credential fill`) for all three. Epic 5 of the
 [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-229.md).
 
-- [x] [US-2300](../tasks/US-2300-board-publish-engine/README.md): Publish engine: commit build, push and rebuild (main and shared)
-- [x] [US-2301](../tasks/US-2301-board-push-release/README.md): Push, Release and pull requests (main)
-- [x] [US-2302](../tasks/US-2302-board-info-publish-ui/README.md): Board Info: Publish, Push and Release
+- [x] US-2300: Publish engine: commit build, push and rebuild (main and shared)
+- [x] US-2301: Push, Release and pull requests (main)
+- [x] US-2302: Board Info: Publish, Push and Release
 - **Decisions:** Board Info is the entry point; Publish targets the source's own branch and the path is always
   `boards/<id>`; non-overlapping remote changes to the board are brought into the folder before the commit (the
   `persephone-boards` workflow rewrites `versions-manifest.json` after every release), overlapping ones are a conflict
@@ -72,9 +72,9 @@ status line, local changes with Discard, Versions / Branches / Commits lists, th
 release". A background refresh runs at startup and daily. Epic 3 of the
 [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-227.md).
 
-- [x] [US-2295: Git board checkout engine (main process)](../tasks/US-2295-git-board-checkout/README.md)
-- [x] [US-2296: Install, update and adopt through git](../tasks/US-2296-git-board-install-adopt/README.md)
-- [x] [US-2297: Board Info git lists, status and discard](../tasks/US-2297-board-info-git-lists/README.md)
+- [x] US-2295: Git board checkout engine (main process)
+- [x] US-2296: Install, update and adopt through git
+- [x] US-2297: Board Info git lists, status and discard
 - **Decisions:** display data stays from `boards-manifest.json`, versions and installs from git, zip as the
   per-board fallback; a moved or copied folder is not re-adopted, a missing index is rebuilt from the recorded tree;
   tracked edits block a switch, Discard keeps untracked files; branch or untagged commit = pinned; stable-only update
@@ -95,8 +95,8 @@ blob-less `catalog.git` per source and refreshes it in a fixed number of git pro
 [Epic doc](EPIC-226.md).
 
 - [x] US-2292: `catalog.json` in `persephone-boards` (script + generated file), in the `persephone-boards` repo
-- [x] [US-2293: Catalog format rules and source registry](../tasks/US-2293-catalog-format-rules/README.md)
-- [x] [US-2294: Catalog service: catalog.git clone and refresh](../tasks/US-2294-catalog-git-refresh/README.md)
+- [x] US-2293: Catalog format rules and source registry
+- [x] US-2294: Catalog service: catalog.git clone and refresh
 - **Decisions:** nothing user-facing yet (the zip catalog stays the install source until epic 3); refresh on demand
   only; every release manifest validated, manifests persisted only for the newest stable and pre-release; moved and
   deleted tags reported against the previous refresh; https and ssh source URLs only; lazy fetch off per command.
@@ -112,9 +112,9 @@ Completed 2026-12-06. Persephone ships dugite-native git 2.56.1 for Windows x64 
 git integration is on by default, and Settings shows the git in use. Epic 1 of the
 [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-225.md).
 
-- [x] [US-2289: Download, verify and package dugite-native git](../tasks/US-2289-bundle-dugite-git/README.md)
-- [x] [US-2290: `git-binary.ts` locator and the two-role rule](../tasks/US-2290-git-binary-locator/README.md)
-- [x] [US-2291: Git on by default; the settings page shows the git in use](../tasks/US-2291-git-on-by-default/README.md)
+- [x] US-2289: Download, verify and package dugite-native git
+- [x] US-2290: `git-binary.ts` locator and the two-role rule
+- [x] US-2291: Git on by default; the settings page shows the git in use
 - **Decisions:** system git floor 2.23.0 and catalog work always bundled; git bundled in the installer (about +30 MB
   Windows, +45 MB .deb); Linux bundled config `credential.helper = manager`, `credentialStore = secretservice`,
   `http.sslCAInfo` = the system CA bundle; a one-time migration turns git on for existing profiles.

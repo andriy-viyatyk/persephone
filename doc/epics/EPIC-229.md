@@ -12,7 +12,7 @@ release versions, without moving the folder and without a git install. The board
 index, a commit is built with plumbing commands that replace only the board's path on the branch tip, and the folder
 becomes a git board in place: trust, grants, storage and the `board://` origin stay as they are. This is epic 5 of the
 [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (section 6, with sections 3 and 5a). Origin:
-[US-2288](../tasks/US-2288-built-in-git-board-catalogs/README.md). Builds on [EPIC-225](EPIC-225.md) (`catalogGit()`),
+US-2288. Builds on [EPIC-225](EPIC-225.md) (`catalogGit()`),
 [EPIC-226](EPIC-226.md) (`boardCatalogService`, catalog rules), [EPIC-227](EPIC-227.md) (`BoardCheckoutService`, the
 per-root index and pin ref, registry git fields, Board Info's source section) and [EPIC-228](EPIC-228.md) (the
 `persephone-boards` workflow releases any `<id>-v<semver>` tag pushed without a GitHub release).
@@ -107,9 +107,9 @@ Made by the agent running this epic (the user delegates such decisions); the roa
 
 | Task | Title | Status |
 |------|-------|--------|
-| [US-2300](../tasks/US-2300-board-publish-engine/README.md) | Publish engine: commit build, push and rebuild (main and shared) | Done |
-| [US-2301](../tasks/US-2301-board-push-release/README.md) | Push, Release and pull requests (main) | Done |
-| [US-2302](../tasks/US-2302-board-info-publish-ui/README.md) | Board Info: Publish, Push and Release | Done |
+| US-2300 | Publish engine: commit build, push and rebuild (main and shared) | Done |
+| US-2301 | Push, Release and pull requests (main) | Done |
+| US-2302 | Board Info: Publish, Push and Release | Done |
 
 ## Not in this epic
 
