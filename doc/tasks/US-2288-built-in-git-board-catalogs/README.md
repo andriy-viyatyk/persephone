@@ -1,6 +1,6 @@
 # US-2288: Built-in git and git-based board catalogs
 
-**Status:** Investigated 2026-12-06. Test results, the proposed design and six proposed epics (the sixth covers `persephone-boards` and the
+**Status:** Completed 2026-12-07 (all six epics built). Investigated 2026-12-06. Test results, the proposed design and six proposed epics (the sixth covers `persephone-boards` and the
 site) are in
 [git-board-catalogs-roadmap.md](../../reviews/git-board-catalogs-roadmap.md). Where the two differ, the roadmap wins.
 Epic 1 (built-in git) is [EPIC-225](../../epics/EPIC-225.md). Epic 2 (git catalog engine) is [EPIC-226](../../epics/EPIC-226.md). Epic 3 (install, update and switch from git) is [EPIC-227](../../epics/EPIC-227.md). Epic 6 (`persephone-boards` and the site) is [EPIC-228](../../epics/EPIC-228.md). Epic 5 (publish and release) is [EPIC-229](../../epics/EPIC-229.md). Epic 4 (several catalogs) is [EPIC-230](../../epics/EPIC-230.md).
