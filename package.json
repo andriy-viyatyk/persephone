@@ -30,6 +30,9 @@
     "mneme:model": "node scripts/dev-mneme-model.mjs",
     "postinstall": "patch-package"
   },
+  "allowScripts": {
+    "node-pty": true
+  },
   "keywords": [],
   "author": {
     "name": "Andriy Viyatyk",
@@ -91,6 +94,7 @@
     "libarchive-wasm": "^1.2.0",
     "mermaid": "^12.3.0",
     "monaco-editor": "^0.57.0",
+    "node-pty": "1.1.0",
     "picomatch": "^4.0.7",
     "property-information": "^7.2.0",
     "rehype-raw": "^7.0.0",

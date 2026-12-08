@@ -79,7 +79,8 @@ first. The desktop entry `com.viyatyk.persephone.desktop` (from `desktopName`, `
 targets, and returns early on Linux if it ever does: VMP signing exists only for Windows and macOS.
 
 - **glibc floor.** The packages need the build machine's glibc: on Ubuntu 26.04 (glibc 2.43) `mneme` links
-  `libm` symbols versioned 2.43 and will not start on Debian 13 (glibc 2.41). Release packages are built on
+  `libm` symbols versioned 2.43 and will not start on Debian 13 (glibc 2.41). `node-pty` is compiled from
+  source on Linux and carries the same build-machine glibc floor. Release packages are built on
   Ubuntu 24.04 (glibc 2.39) in the release workflow. A package built in WSL or the dev VM is for local checks
   on Ubuntu 26.04 only.
 - **Dependencies.** `deb.depends` in `electron-builder.yml` lists electron-builder's defaults plus every
@@ -112,7 +113,7 @@ Install the Electron runtime libraries, build tools, and fonts needed by the dev
 
 ```bash
 sudo apt-get install -y libnss3 libasound2t64 libgbm1 libxss1 libxtst6 libatk-bridge2.0-0t64 libcups2t64 \
-    libdrm2 libsecret-1-0 build-essential curl xz-utils fonts-noto-core
+    libdrm2 libsecret-1-0 build-essential python3 curl xz-utils fonts-noto-core
 ```
 
 Use Node 24 from the official Linux tarball (the validated setup used v24.22.3 under

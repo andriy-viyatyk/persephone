@@ -295,6 +295,7 @@ process.on("SIGTERM", () => shutdown(0));
 rmSync(".vite/build", { recursive: true, force: true });
 rmSync(".vite/module-service-host", { recursive: true, force: true });
 rmSync(".vite/node-script-host", { recursive: true, force: true });
+rmSync(".vite/terminal-host", { recursive: true, force: true });
 rmSync(".vite/test-host", { recursive: true, force: true });
 
 console.log("\x1b[36m[dev]\x1b[0m Starting renderer dev server...");
@@ -331,6 +332,7 @@ await Promise.all([
     // Each new service process reads the current external host entry from disk.
     watchBuild("module-service-host", nodeEsmEntryConfig("module-service-host", "src/module-service-host/index.ts", ".vite/module-service-host"), { restartOnChange: false }),
     watchBuild("node-script-host", nodeEsmEntryConfig("node-script-host", "src/node-script-host/index.ts", ".vite/node-script-host"), { restartOnChange: false }),
+    watchBuild("terminal-host", nodeEsmEntryConfig("terminal-host", "src/terminal-host/index.ts", ".vite/terminal-host"), { restartOnChange: false }),
     watchBuild("test-host", nodeEsmEntryConfig("test-host", "src/test-host/index.ts", ".vite/test-host", { bundleDependencies: true }), { restartOnChange: false }),
 ]);
 

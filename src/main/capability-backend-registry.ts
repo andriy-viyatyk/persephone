@@ -6,6 +6,7 @@ export type ServiceOwnerTracker = (boardRoot: string, onClosed: () => void) => (
 
 export interface CapabilityBackendRegistryStartDependencies {
     audioBackend: CapabilityBackend;
+    terminalBackend: CapabilityBackend;
     boardServiceBackend: CapabilityBackend;
     serviceOwnerTracker: ServiceOwnerTracker;
 }
@@ -21,6 +22,7 @@ class CapabilityBackendRegistry {
 
     start(dependencies: CapabilityBackendRegistryStartDependencies): void {
         this.registerBackend("audio", dependencies.audioBackend);
+        this.registerBackend("terminal", dependencies.terminalBackend);
         this.registerBackend("board-service", dependencies.boardServiceBackend);
         this.serviceOwnerTracker = dependencies.serviceOwnerTracker;
     }

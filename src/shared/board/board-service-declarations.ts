@@ -1,4 +1,4 @@
-import { PLATFORM_AUDIO_CAPABILITY_ID, PLATFORM_SERVICE_INTERFACE_IDS } from "../capability-constants";
+import { PLATFORM_AUDIO_CAPABILITY_ID, PLATFORM_SERVICE_INTERFACE_IDS, PLATFORM_TERMINAL_CAPABILITY_ID } from "../capability-constants";
 import { MAX_CAPABILITY_DECLARATIONS, MAX_CAPABILITY_ID_LENGTH, MAX_CAPABILITY_TITLE_LENGTH } from "../capability-limits";
 import { normalizeBoardRelativePath } from "../guides/mounted-source";
 import { normalizeStringList } from "./normalize-string-list";
@@ -13,6 +13,7 @@ export interface BoardServiceUseDeclaration { id: string; version: number }
 function validServiceInterfaceId(id: string, provider: boolean): boolean {
     if (id.length > MAX_SERVICE_INTERFACE_ID_LENGTH || /\s/.test(id)) return false;
     if (id === PLATFORM_AUDIO_CAPABILITY_ID) return !provider;
+    if (id === PLATFORM_TERMINAL_CAPABILITY_ID) return true;
     if (PLATFORM_SERVICE_INTERFACE_IDS.has(id)) return true;
     if (!provider && /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id)) return true;
     const parts = id.split("/");
@@ -38,8 +39,8 @@ function normalizeServiceDeclarations(raw: unknown, provider: boolean, issue?: (
         const version = candidate.version;
         if (!id || !validServiceInterfaceId(id, provider)) {
             issue?.(id || "service interface", provider
-                ? "id must be a reserved platform id or author/name with two non-empty whitespace-free segments"
-                : "id must be audio, a dot-separated capability id or author/name with two non-empty whitespace-free segments");
+                ? "id must be terminal, a reserved platform id or author/name with two non-empty whitespace-free segments"
+                : "id must be audio, terminal, a dot-separated capability id or author/name with two non-empty whitespace-free segments");
             continue;
         }
         if (typeof version !== "number" || !Number.isSafeInteger(version) || version <= 0) {

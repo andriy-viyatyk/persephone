@@ -49,6 +49,7 @@ import type { IState } from "../../core/state/state";
 import { BoardFrameChrome } from "./model/BoardFrameChrome";
 import { BoardSourceInbox } from "./model/BoardSourceInbox";
 import { BoardPageStateStore } from "./model/BoardPageStateStore";
+import { BoardPageTitle } from "./model/BoardPageTitle";
 import { BoardContentResources } from "./model/BoardContentResources";
 import { boardSecondaryPanelId } from "./board-secondary";
 import type { IContentPipe } from "../../api/types/io.pipe";
@@ -72,6 +73,8 @@ export interface BoardEditorState extends EditorStateBase {
      *  reload retitle the page after the manifest is renamed, without overwriting a title some
      *  other caller set. Persisted with the page. */
     manifestTitle?: string;
+    /** Board-owned page title override, persisted separately from board pageState. */
+    boardPageTitle?: string;
     /** The board's name (folder basename) when it resolves on disk, or undefined
      *  when the board folder/manifest is missing (drives `BoardNotFoundView`).
      *  Re-validated on open/restore by `refreshBoards`. */
@@ -196,6 +199,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
     readonly contentResources: BoardContentResources;
     readonly sourceInbox: BoardSourceInbox;
     readonly pageStateStore: BoardPageStateStore;
+    readonly pageTitle: BoardPageTitle;
     private releaseCancelled = false;
     private releaseError: string | undefined;
     private chromeViewsAvailable = false;
@@ -217,6 +221,12 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         this.pageStateStore = new BoardPageStateStore({
             editorId: this.id,
             boardRoot: () => this.state.get().boardRoot,
+        });
+        this.pageTitle = new BoardPageTitle({
+            state: this.state,
+            currentFilePath: () => this.currentFilePath(),
+            isDisposed: () => this.disposed,
+            setDisplayNameEnglish: (name) => { this.boardDisplayNameEnglish = name; },
         });
         this.contentResources = new BoardContentResources({
             boardRoot: () => this.state.get().boardRoot,
@@ -689,6 +699,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
                 : folderPath
                     ? fpBasename(folderPath)
                     : name;
+            if (filePath || folderPath) delete s.boardPageTitle;
         });
         void boardRegistry.load();
         this.selectBoard(name);
@@ -696,30 +707,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         // A plain board page is titled by the manifest's display name, as a link-opened page
         // already is (custom-editor-registry's scheme hook); the folder name is only the fallback
         // until the manifest is read, or when it declares no name.
-        if (!filePath && !folderPath) void this.applyManifestTitle(boardRoot, name);
-    }
-
-    private async applyManifestTitle(boardRoot: string, fallbackTitle: string): Promise<void> {
-        const manifestName = (await readBoardManifest(boardRoot))?.name?.trim();
-        this.boardDisplayNameEnglish = manifestName || fallbackTitle;
-        if (!manifestName || this.disposed) return;
-        const s = this.state.get();
-        // Only replace a title this method owns — the fallback, or the manifest name it applied
-        // earlier (the manifest may have been renamed since): a caller may have retitled the page.
-        // A page saved before `manifestTitle` existed carries the then-current manifest name, so
-        // it counts as owned too (plain board pages get no title from anywhere else).
-        const owned = s.title === fallbackTitle || s.manifestTitle === undefined || s.title === s.manifestTitle;
-        if (s.boardRoot !== boardRoot || !owned) return;
-        if (s.title === manifestName && s.manifestTitle === manifestName) return;
-        this.state.update((st) => { st.title = manifestName; st.manifestTitle = manifestName; });
-    }
-
-    /** A plain board page (no file, no claimed folder) is titled by its manifest; re-read it so a
-     *  renamed manifest shows after Reload board, as it does after a restart. */
-    private refreshManifestTitle(): void {
-        const s = this.state.get();
-        if (!s.boardRoot || this.currentFilePath() || s.folderPath) return;
-        void this.applyManifestTitle(s.boardRoot, fpBasename(s.boardRoot));
+        if (!filePath && !folderPath) void this.pageTitle.refresh(boardRoot, name);
     }
 
     /** Persistence restore (app restart + cross-window). `boardRoot` rides the
@@ -747,6 +735,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             this.state.update((state) => { state.boardRoot = matchingEntry.boardRoot; });
         }
         const restoredRoot = this.state.get().boardRoot;
+        if (this.currentFilePath() || this.state.get().folderPath) this.pageTitle.discardOverride();
         if (restoredRoot && await isBoardFolder(restoredRoot)) {
             await boardRegistry.reload();
             const snapshot = boardRegistry.permissionSnapshot(restoredRoot);
@@ -757,12 +746,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
                 queueLegacyBoardDeprecationNotice(s.id, restoredRoot, boardName);
             }
         }
-        // A plain board page persisted under its folder name (before pages took the manifest name,
-        // or when the manifest was renamed) is retitled; a page carrying a file or folder is not.
-        if (!this.currentFilePath() && !s.folderPath) {
-            const currentRoot = this.state.get().boardRoot ?? s.boardRoot;
-            void this.applyManifestTitle(currentRoot, fpBasename(currentRoot));
-        }
+        this.pageTitle.refreshCurrent();
     }
 
     /** Re-validate the single board: clear the selection (→ BoardNotFoundView) when
@@ -874,7 +858,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         if (boardRoot) invalidateBoardIcon(boardRoot);
         this.aiVision.beginReload();
         this.state.update((s) => { s.reloadToken++; });
-        this.refreshManifestTitle();
+        this.pageTitle.refreshCurrent();
         return { frameReady: await frameReady };
     }
 

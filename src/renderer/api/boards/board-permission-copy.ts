@@ -3,6 +3,7 @@ import type { MessageKey } from "../../../shared/i18n/en";
 import { BoardGrant, type BoardGrantInput } from "../../../shared/board/board-grant";
 import type { BoardPermissionFlags } from "../../../shared/board/board-permissions";
 import type { BoardBrowserSessionDeclaration } from "../../../shared/board/board-browser-sessions";
+import { PLATFORM_TERMINAL_CAPABILITY_ID } from "../../../shared/capability-constants";
 
 export const BOARD_PERMISSION_INTRODUCTION = englishMessage("board.permissionIntroduction");
 export const LEGACY_PERMISSION_EXPLANATION = englishMessage("board.legacyPermissionExplanation");
@@ -140,13 +141,17 @@ export function boardPermissionLines(grant: BoardGrant): BoardPermissionLine[] {
 export function boardServiceUsesLine(uses: readonly { id: string; version: number }[]): BoardPermissionLine | undefined {
     if (!uses.length) return undefined;
     const textParams = { uses: uses.map(({ id, version }) => `${id}@${version}`).join(", ") };
+    // A terminal grant reaches Persephone's own local shell, not only other boards: say so plainly.
+    const detailKey = uses.some(({ id }) => id === PLATFORM_TERMINAL_CAPABILITY_ID)
+        ? "board.serviceUsesTerminalExplanation"
+        : "board.serviceUsesExplanation";
     return {
         kind: "service-uses",
         textKey: "board.serviceUsesGrant",
         textParams,
         text: englishMessage("board.serviceUsesGrant", textParams),
-        detailKey: "board.serviceUsesExplanation",
-        detail: englishMessage("board.serviceUsesExplanation"),
+        detailKey,
+        detail: englishMessage(detailKey),
         fullAccess: true,
     };
 }

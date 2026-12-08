@@ -55,7 +55,7 @@ jobs:
           cat /etc/os-release
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git xz-utils xvfb xauth \
-            dbus dbus-x11 openbox fonts-noto-core
+            dbus dbus-x11 openbox fonts-noto-core python3 build-essential
 
       - name: Checkout the tested tag
         uses: actions/checkout@v4

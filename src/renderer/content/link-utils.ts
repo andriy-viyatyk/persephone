@@ -1,4 +1,4 @@
-import type { IPipeDescriptor } from "../api/types/io.pipe";
+import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
 import type { ILinkData } from "../../shared/link-data";
 import { isArchivePath, parseArchivePath } from "../core/utils/file-path";
 import { isWindows } from "../../shared/platform";
@@ -110,6 +110,15 @@ export function urlPathFileName(url: string): string {
 /** Placeholder source for virtual URLs that have no file-backed provider. */
 export function virtualPipeDescriptor(url: string): IPipeDescriptor {
     return { provider: { type: "file", config: { path: url } }, transformers: [] };
+}
+
+/**
+ * Whether a pipe is the {@link virtualPipeDescriptor} placeholder: a `file` provider holding an app URL
+ * (`persephone-board://…`, `git-tree://…`) rather than a file. Such a page has no content source to show.
+ * A real file path never contains `://` (`normalizeFileUrl` strips `file://`).
+ */
+export function isVirtualSourcePipe(pipe: IContentPipe): boolean {
+    return pipe.provider.type === "file" && pipe.provider.sourceUrl.includes("://");
 }
 
 // =============================================================================

@@ -15,6 +15,7 @@ import { ChromeBridge } from "./chrome-bridge";
 import { SettingsAndVarsBridge } from "./settings-and-vars-bridge";
 import { SourceBridge } from "./source-bridge";
 import { PageStateBridge } from "./page-state-bridge";
+import { PageTitleBridge } from "./page-title-bridge";
 import { ContentOpenBridge } from "./content-open-bridge";
 import { SharedStateBridge } from "./shared-state-bridge";
 import { ContentHostBridge } from "./content-host-bridge";
@@ -72,6 +73,7 @@ export class BoardFrameComposition {
         const settingsBridge = this.settingsBridge = new SettingsAndVarsBridge(boardRoot, session, endpoint);
         const sourceBridge = this.sourceBridge = new SourceBridge(model, boardRoot, isMain, session, endpoint);
         const pageStateBridge = new PageStateBridge(model);
+        const pageTitleBridge = new PageTitleBridge(model);
         const contentOpenBridge = new ContentOpenBridge(model, boardRoot, session);
         const sharedStateBridge = this.sharedStateBridge = new SharedStateBridge(model, session, endpoint);
         const contentHostBridge = this.contentHostBridge = new ContentHostBridge(model, session, endpoint);
@@ -145,6 +147,7 @@ export class BoardFrameComposition {
                 settingsBridge,
                 sourceBridge,
                 pageStateBridge,
+                pageTitleBridge,
                 contentOpenBridge,
                 sharedStateBridge,
                 contentHostBridge,

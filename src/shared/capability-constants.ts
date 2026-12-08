@@ -6,6 +6,7 @@ export function isCapabilityErrorCode(value: unknown): value is CapabilityErrorC
 }
 
 export const PLATFORM_AUDIO_CAPABILITY_ID = "audio";
+export const PLATFORM_TERMINAL_CAPABILITY_ID = "terminal";
 export const PLATFORM_CAPABILITY_IDS = {
     textOpen: "text.open",
     contentView: "content.view",

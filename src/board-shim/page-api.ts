@@ -74,6 +74,9 @@ export function createPageApi(deps: { hostFrame: HostFrameChannel }) {
                     return pageVisibilityListeners.add(callback);
                 },
             },
+            setPageTitle(title: string | null): Promise<void> {
+                return hostFrame.request("page.setTitle", { title });
+            },
             voiceTyping: {
                 get autoStopSilenceMs(): number { return voiceTypingAutoStopSilenceMs; },
                 onAutoStopSilenceChange(callback: (milliseconds: number) => void): () => void {

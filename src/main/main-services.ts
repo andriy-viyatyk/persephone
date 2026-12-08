@@ -1,8 +1,10 @@
 import { protocol } from "electron";
 import { PROFILE_SRC_SCHEME } from "../ipc/browser-network-ipc";
 import { AudioBackend } from "./audio-backend";
+import { TerminalBackend } from "./terminal-backend";
 import { APP_ASSET_SCHEME_PRIVILEGES, registerAppAssetProtocol } from "./app-asset-protocol";
 import { audioService } from "./audio-service";
+import { terminalService } from "./terminal-service";
 import { browserSessions } from "./browser-session/BrowserSessionService";
 import { boardDownloadService } from "./board-download-service";
 import { boardPipeService } from "./board-pipe-service";
@@ -155,11 +157,18 @@ const mainServiceTable: readonly MainServiceRow[] = [
         disposalPhase: "quit",
     },
     {
+        name: "terminal",
+        service: { start: () => terminalService.initialize(), dispose: () => terminalService.dispose() },
+        startPhase: "setup-before-certificate",
+        disposalPhase: "quit",
+    },
+    {
         name: "capability routing",
         service: {
             start: () => {
                 const dependencies: CapabilityBackendRegistryStartDependencies = {
                     audioBackend: new AudioBackend(audioService),
+                    terminalBackend: new TerminalBackend(terminalService),
                     boardServiceBackend: new BoardServiceBackend(moduleServiceSupervisor, capabilityRouter),
                     serviceOwnerTracker: (boardRoot, onClosed) => moduleServiceSupervisor.trackServiceOwner(boardRoot, onClosed),
                 };

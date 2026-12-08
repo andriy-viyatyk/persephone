@@ -98,6 +98,7 @@ export const boardCatalog = {
     serviceInterfaces: { message: "Service interfaces: {interfaces}", note: "The placeholder is a comma-separated list of interface ids and exact versions declared by this provider board." },
     serviceUsesGrant: { message: "Use services from other boards: {uses}", note: "The placeholder is a comma-separated list of interface ids and exact versions requested or granted to this consumer board." },
     serviceUsesExplanation: { message: "This is a standing messaging grant for currently or later trusted providers. Each provider has its own Full-access service grant; this board does not inherit the provider's permissions. Providers must treat messages as untrusted and apply their own approval policy." },
+    serviceUsesTerminalExplanation: { message: "This includes terminal@1: the board can open command shells on this computer through Persephone's local terminal, and on remote machines through trusted terminal providers. Commands run with your user account's privileges, so trust it like a program you run yourself." },
     serviceUseChanges: { message: "Service-use changes: {changes}", note: "The placeholder lists interface ids and versions being added or removed from the board's service-use grant." },
     serviceProviders: { message: "Currently trusted providers", note: "This is an informational provider list; its contents do not control the Full access warning." },
     contentProviders: { message: "Content providers" },

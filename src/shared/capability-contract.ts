@@ -1,4 +1,4 @@
-import { PLATFORM_AUDIO_CAPABILITY_ID, PLATFORM_CAPABILITY_IDS } from "./capability-constants";
+import { PLATFORM_AUDIO_CAPABILITY_ID, PLATFORM_CAPABILITY_IDS, PLATFORM_TERMINAL_CAPABILITY_ID } from "./capability-constants";
 export type { CapabilityErrorCode } from "./capability-constants";
 import { normalizeBoardServicePath, type BoardServiceInterfaceDeclaration } from "./board/board-service-declarations";
 import { normalizeStringList } from "./board/normalize-string-list";
@@ -99,7 +99,7 @@ export function normalizeCapabilityDeclarations(raw: unknown, reportIssue?: (id:
             continue;
         }
         if (++newCount > MAX_CAPABILITY_DECLARATIONS) { fail("Too many capability declarations."); continue; }
-        if (!id || id.length > MAX_CAPABILITY_ID_LENGTH || !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id) || id.startsWith("system.") || reservedIds.some((reserved) => id.startsWith(`${reserved}.`))) { fail("Invalid or reserved capability id."); continue; }
+        if (!id || id.length > MAX_CAPABILITY_ID_LENGTH || id !== PLATFORM_TERMINAL_CAPABILITY_ID && !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id) || id.startsWith("system.") || reservedIds.some((reserved) => id.startsWith(`${reserved}.`))) { fail("Capability id must be 'terminal' or a dot-separated non-reserved id."); continue; }
         if (entry.version !== undefined && (!Number.isSafeInteger(entry.version) || (entry.version as number) <= 0)) { fail("Version must be a positive safe integer."); continue; }
         if (entry.title !== undefined && (typeof entry.title !== "string" || entry.title.trim().length > MAX_CAPABILITY_TITLE_LENGTH)) { fail("Invalid title."); continue; }
         if (entry.priority !== undefined && (typeof entry.priority !== "number" || !Number.isFinite(entry.priority))) { fail("Invalid priority."); continue; }

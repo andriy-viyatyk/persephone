@@ -1,5 +1,5 @@
 import { EditorId } from "./editor-ids";
-import { PLATFORM_AUDIO_CAPABILITY_ID, PLATFORM_CAPABILITY_IDS } from "./capability-constants";
+import { PLATFORM_AUDIO_CAPABILITY_ID, PLATFORM_CAPABILITY_IDS, PLATFORM_TERMINAL_CAPABILITY_ID } from "./capability-constants";
 import type { CapabilityMethod } from "./capability-contract";
 import { getPlatformFeature } from "./platform-features";
 const computerCaptureFeature = getPlatformFeature("audio.computerCapture");
@@ -18,7 +18,7 @@ export const PLATFORM_CAPABILITIES = [
 ] as const;
 
 /** The main-process component that runs a capability's `call` and `channel` methods. */
-export type CapabilityBackendKind = "board-service" | "audio";
+export type CapabilityBackendKind = "board-service" | "audio" | "terminal";
 
 export interface PlatformBackendCapability {
     id: string;
@@ -43,9 +43,17 @@ export const PLATFORM_AUDIO_METHODS: Record<string, CapabilityMethod> = {
         returns: "CapabilityChannel", timeoutMs: 15000, agent: true },
 };
 
+export const PLATFORM_TERMINAL_METHODS: Record<string, CapabilityMethod> = {
+    open: { kind: "channel", summary: "Open a local pseudo-terminal.", args: [{ name: "open", type: "TerminalOpenOptions" }], returns: "CapabilityChannel", timeoutMs: 15000, agent: false },
+    shells: { kind: "call", summary: "List available local shells.", args: [], returns: "{ shells: { id: string; label: string }[]; defaultId: string }", timeoutMs: 10000, agent: false },
+};
+
 /** Platform capabilities served by a main-process backend rather than the renderer or a board. */
 export const PLATFORM_BACKEND_CAPABILITIES: readonly PlatformBackendCapability[] = [
     { id: PLATFORM_AUDIO_CAPABILITY_ID, version: 1, priority: 50, handlerKey: "audio",
         // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- Protocol metadata requires the stable platform provider title.
         title: "Audio", backend: "audio", methods: PLATFORM_AUDIO_METHODS },
+    { id: PLATFORM_TERMINAL_CAPABILITY_ID, version: 1, priority: 50, handlerKey: "terminal",
+        // eslint-disable-next-line vanilla-view/no-hardcoded-ui-strings -- Protocol metadata requires the stable platform provider title.
+        title: "Terminal", backend: "terminal", methods: PLATFORM_TERMINAL_METHODS },
 ];

@@ -2,6 +2,7 @@ import { boardEditorId } from "../shared/board/board-editor-id";
 import type { CapabilityRegistration as LegacyRegistration } from "../ipc/capability-bus-channels";
 import type { BoardServiceTrustSnapshot } from "../ipc/module-service-channels";
 import type { BoardCapabilityDeclaration, CapabilityMethod } from "../shared/capability-contract";
+import { PLATFORM_TERMINAL_CAPABILITY_ID } from "../shared/capability-constants";
 import { CAPABILITY_DEFAULT_TIMEOUT_MS } from "../shared/capability-limits";
 import { PLATFORM_BACKEND_CAPABILITIES, PLATFORM_CAPABILITIES, type CapabilityBackendKind } from "../shared/platform-capabilities";
 import { BoardRoot } from "../shared/board/board-root";
@@ -25,8 +26,11 @@ export interface CapabilityRegistration extends BoardCapabilityDeclaration {
 }
 
 const backendOwnedIds: ReadonlySet<string> = new Set(PLATFORM_BACKEND_CAPABILITIES.map((entry) => entry.id));
-/** A board may not declare an id that a platform backend serves. */
-const isBoardDeclarable = (id: string): boolean => !backendOwnedIds.has(id);
+/**
+ * A board may not declare an id that a platform backend serves, except the provider-neutral terminal id:
+ * board providers (such as SSH) register `terminal@1` beside the platform's local provider.
+ */
+const isBoardDeclarable = (id: string): boolean => id === PLATFORM_TERMINAL_CAPABILITY_ID || !backendOwnedIds.has(id);
 
 const platform: CapabilityRegistration[] = [
     ...PLATFORM_CAPABILITIES.map((entry): CapabilityRegistration => ({

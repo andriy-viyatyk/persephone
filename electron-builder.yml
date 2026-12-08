@@ -11,6 +11,7 @@ files:
   - .vite/**/*
   - "!.vite/module-service-host/**"
   - "!.vite/node-script-host/**"
+  - "!.vite/terminal-host/**"
   - "!.vite/test-host/**"
   - "!node_modules/**/{CHANGELOG.md,README.md,readme.md,LICENSE,license,LICENCE}"
   # koffi ships prebuilt binaries for every OS plus its C++ sources; the app needs only the build for
@@ -19,6 +20,10 @@ files:
   # a platform-level `files` list makes electron-builder add its default "**/*" and pack the whole repo.
   - "!node_modules/koffi/{src,vendor,doc}/**"
   - "!node_modules/koffi/build/koffi/!(${platform}_${arch})/**"
+  - "!node_modules/node-pty/{src,deps,third_party,scripts,typings}/**"
+  - "!node_modules/node-pty/**/*.pdb"
+  - "!node_modules/node-pty/**/*.test.js"
+  - "!node_modules/node-pty/prebuilds/!(${platform}-${arch})/**"
   - "!node_modules/**/*.{ts,map}"
 
 # Assets go into resources/ (outside asar), matching Forge behavior
@@ -29,6 +34,8 @@ extraResources:
     to: assets/module-service-host.mjs
   - from: .vite/node-script-host/node-script-host.mjs
     to: assets/node-script-host.mjs
+  - from: .vite/terminal-host/terminal-host.mjs
+    to: assets/terminal-host.mjs
   - from: .vite/test-host/test-host.mjs
     to: assets/test-host.mjs
 
@@ -62,8 +69,12 @@ win:
     - target: zip
 
 asar: true
+# node-pty is N-API (no Electron ABI rebuild): Windows ships its prebuilds, and on Linux `npm install` builds it.
+# Rebuilding from source here fails on Windows (winpty's GetCommitHash.bat is not in the npm package).
+npmRebuild: false
 asarUnpack:
   - node_modules/koffi/build/koffi/${platform}_${arch}/koffi.node
+  - "node_modules/node-pty/**"
 
 # Electron fuses, flipped by electron-builder right before signing (EPIC-118 / US-1591).
 # - runAsNode off: persephone.exe is not a Node runtime. Board Node scripts run in a

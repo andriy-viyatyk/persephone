@@ -73,6 +73,10 @@ message `"The board frame was reloaded."`.
 
 ## Page-scoped board UI state: `persephone.pageState`
 
+The page title set with `persephone.setPageTitle()` is host-owned editor metadata, not board UI
+state. It persists with the page and does not use or consume a `persephone.pageState` key. See the
+[bridge integration guide](bridge-integration.md) for its trust, sanitization, and clear behavior.
+
 Use `persephone.state` for small structured values selected to be part of the page descriptor.
 Use `persephone.pageState` for larger or opaque board UI data such as response caches, drafts, or
 serialized layouts. Values are strings (serialize JSON in the board when useful), each capped at

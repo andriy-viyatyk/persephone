@@ -31,7 +31,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libnss3 libasound2t64 libgbm1 libxss1 libxtst6 \
             libatk-bridge2.0-0t64 libcups2t64 libdrm2 libsecret-1-0 \
-            build-essential curl xz-utils fonts-noto-core fonts-noto-color-emoji \
+            build-essential python3 curl xz-utils fonts-noto-core fonts-noto-color-emoji \
             xvfb xauth dbus dbus-x11 git openbox
 
       - name: Install JavaScript dependencies

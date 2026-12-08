@@ -92,13 +92,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libnss3 libasound2t64 libgbm1 libxss1 libxtst6 \
             libatk-bridge2.0-0t64 libcups2t64 libdrm2 libsecret-1-0 \
-            build-essential curl xz-utils fonts-noto-core file binutils
+            build-essential python3 curl xz-utils fonts-noto-core file binutils
         shell: bash
 
       - name: Install JavaScript dependencies
         run: |
           set -euo pipefail
           npm ci
+          test -f node_modules/node-pty/build/Release/pty.node
           node node_modules/electron/install.js
         shell: bash
 

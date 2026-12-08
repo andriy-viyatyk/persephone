@@ -2,6 +2,7 @@ import { codedError } from "../coded-error";
 import { isUrlWithinSessionHosts } from "../browser-session/session-hosts";
 import type { BrowserSessionAttention, BrowserSessionProfile, BrowserSessionState } from "../browser-session/browser-session-types";
 import type { BoardBrowserSessionDeclaration } from "./board-browser-sessions";
+import { cleanBoardDisplayText } from "./board-display-text";
 
 /** What a board passes to persephone.browserSession.open(id, options). */
 export interface BoardBrowserSessionOpenOptions {
@@ -37,9 +38,6 @@ export interface ParsedBoardSessionOpen {
 const MAX_MESSAGE_LENGTH = 120;
 const MAX_PROFILE_LENGTH = 200;
 const OPEN_OPTION_KEYS: ReadonlySet<string> = new Set(["url", "profile", "private", "tor", "visible", "message"]);
-// Same character class as the declaration purpose: controls, bidi marks, exotic spaces, zero-width characters, BOM.
-// eslint-disable-next-line no-control-regex -- the message is shown in a window title, so control characters must be stripped
-const UNSAFE_MESSAGE_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\u00a0\u2000-\u200d\u202f\u205f\u3000\ufeff]/g;
 
 export function toBoardSessionState(state: BrowserSessionState): BoardBrowserSessionState {
     return { visible: state.visible, url: state.url, ...(state.attention ? { attention: { ...state.attention } } : {}) };
@@ -49,7 +47,7 @@ export function toBoardSessionState(state: BrowserSessionState): BoardBrowserSes
 export function cleanBoardSessionMessage(value: unknown): string | undefined {
     if (value === undefined) return undefined;
     if (typeof value !== "string") throw codedError("invalid-argument", "message must be a string.");
-    return value.replace(UNSAFE_MESSAGE_CHARACTERS, " ").replace(/\s+/g, " ").trim().slice(0, MAX_MESSAGE_LENGTH);
+    return cleanBoardDisplayText(value).slice(0, MAX_MESSAGE_LENGTH);
 }
 
 function optionalBoolean(options: Record<string, unknown>, key: string): boolean | undefined {

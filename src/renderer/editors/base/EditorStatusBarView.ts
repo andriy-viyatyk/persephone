@@ -11,6 +11,7 @@ import { fillSlot, type SlotContent } from "../../uikit/shared/fill-slot";
 import { createIconElement } from "../../uikit/shared/slots";
 import { createBoardGlyphElement } from "../../components/icons/board-glyph-element";
 import { providerDeclarationFor } from "../../content/registry";
+import { isVirtualSourcePipe } from "../../content/link-utils";
 import { SpacerView } from "../../uikit/Spacer/SpacerView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
@@ -215,7 +216,8 @@ export class EditorStatusBarView extends VanillaView<EditorStatusBarViewProps> {
         if (pipe === this.currentPipe || !this.badgeHost) return;
         this.currentPipe = pipe;
         this.badgeHost.replaceChildren();
-        if (!pipe) return;
+        // A placeholder pipe (board, Git Tree, toolset pages) has no content source to badge.
+        if (!pipe || isVirtualSourcePipe(pipe)) return;
 
         const meta: BadgeMeta | undefined = PROVIDER_META[pipe.provider.type] ?? boardProviderMeta(pipe.provider.type);
         const isArchive = pipe.transformers.some((transformer) => transformer.type === "archive");

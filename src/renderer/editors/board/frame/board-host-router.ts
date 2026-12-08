@@ -3,6 +3,7 @@ import type { ContentHostBridge } from "./content-host-bridge";
 import type { ContentOpenBridge } from "./content-open-bridge";
 import type { SettingsAndVarsBridge } from "./settings-and-vars-bridge";
 import type { PageStateBridge } from "./page-state-bridge";
+import type { PageTitleBridge } from "./page-title-bridge";
 import type { SourceBridge } from "./source-bridge";
 import type { FetchBridgeHandler } from "./fetch-bridge-handler";
 import type { BoardHostEvents } from "./board-host-events";
@@ -122,6 +123,7 @@ export interface BoardHostFeatures {
     contentOpenBridge: ContentOpenBridge;
     settingsBridge: SettingsAndVarsBridge;
     pageStateBridge: PageStateBridge;
+    pageTitleBridge: PageTitleBridge;
     sourceBridge: SourceBridge;
     fetchHandler: FetchBridgeHandler;
     hostEvents: BoardHostEvents;
@@ -248,6 +250,16 @@ export class BoardHostRouter {
                 },
                 {
                     handle: (params) => this.features.pageStateBridge.remove(params),
+                }
+            ),
+            "page.setTitle": request(
+                "page.setTitle",
+                {
+                    kind: "mainTrusted",
+                    rejectionLog: "Ignored page-title update from a secondary or unavailable board frame.",
+                },
+                {
+                    handle: (params) => this.features.pageTitleBridge.set(params),
                 }
             ),
             "source.navigate": request(

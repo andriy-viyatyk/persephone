@@ -60,6 +60,79 @@ For a streaming coding-agent provider and consumer protocol over this channel, s
 Agent Chat board uses this platform contract for its coding-agent sessions.
 
 `audio`, `agent.session`, `speech.transcribe`, `speech.synthesize`, `speech.wake`, and `text.translate` are reserved platform ids; other ids use exactly `author/name`.
+`terminal` is provider-neutral: the platform and boards may declare `terminal@1` as a service interface and provide
+the same methods and channel messages. A consumer declares `uses: [{ id: "terminal", version: 1 }]`; this grant is
+shown as **Full access** because providers can run commands with their own permissions. Use
+`persephone.capabilities.providers("terminal")` to discover visible platform and board registrations, then select
+the provider when getting the capability. The local provider is named `persephone`; a board provider can coexist
+with it. `open` is a channel method and `shells()` is a call. Agents cannot invoke these methods through the
+terminal capability; the Terminal board exposes its own agent-facing model.
+The normative terminal contract below applies to every provider. A provider may also declare a `connections()` call
+returning `{ connections: [{ id, label }] }` when it uses saved connections. IDs are stable opaque selectors and
+labels are display text; neither may contain credentials. The local provider does not declare `connections()`.
+The default working directory is the user's home. Environment values overlay the inherited environment, with
+`TERM=xterm-256color` and `COLORTERM=truecolor` defaults. Do not log terminal data or environment values. Closing
+the channel ends the session, though a process deliberately detached with `setsid` or `DETACHED_PROCESS` can
+survive. Shell integration uses cooperative OSC 133 markers in the output stream; terminal output can imitate those
+markers, so they are not authenticated.
+
+### Terminal channel
+
+The platform provider is `persephone`. The same method names and message shapes apply to local and future remote
+providers:
+
+```ts
+interface TerminalOpenOptions {
+  shell?: string; connection?: string; args?: string[]; cwd?: string; env?: Record<string, string>;
+  cols: number; rows: number; shellIntegration?: boolean;
+}
+type TerminalProviderMessage =
+  | { type: "opened"; shellId: string | null; label: string; shellIntegration: boolean; dialect?: "posix" | "powershell" | "cmd" }
+  | { type: "output"; data: string }
+  | { type: "exit"; exitCode: number | null; signal: number | null }
+  | { type: "error"; code: "spawn-failed" | "invalid-message" | "invalid-open" | "no-shell"; message: string };
+type TerminalConsumerMessage =
+  | { type: "input"; data: string }
+  | { type: "resize"; cols: number; rows: number }
+  | { type: "pause" }
+  | { type: "resume" };
+interface TerminalShells { shells: { id: string; label: string }[]; defaultId: string }
+interface TerminalConnections { connections: { id: string; label: string }[] }
+```
+
+`shell` selects an ID returned by `shells()` or an absolute executable path. Omission selects `defaultId`. For an
+absolute path, `args` are its launch arguments. For a listed ID, omit `args`; the provider uses its stored launch
+arguments. `opened.shellId` is the selected ID, or `null` for an absolute path. `connection`, when supported, is a
+saved-connection ID for a remote provider; providers that do not support connections reject it with `invalid-open`.
+`connections()` is optional and is declared only by connection-based providers. Its IDs must remain stable and
+opaque, and labels must never expose credentials. The local provider rejects a present `connection` and does not
+declare `connections()`. `opened.dialect` reports the command syntax when known: `powershell`, `cmd`, or `posix`;
+providers omit it for unknown shells. Local pwsh and Windows PowerShell report `powershell`, cmd reports `cmd`, and
+bash, sh, zsh, dash, ksh, WSL distributions, or recognized absolute executable paths report `posix`.
+
+The default `cwd` is the user's home directory. `env` overlays inherited variables; `TERM` and `COLORTERM` default
+to `xterm-256color` and `truecolor` unless overridden. Names and values must be NUL-free strings. Dimensions must
+be positive integers up to 65535. Providers validate documented keys, validate the working directory, and do not
+log environment values or terminal content.
+
+After successful spawn, `opened` precedes output. A startup error may be the first message. Output is UTF-8 text,
+keeps control sequences and ordering, and must be streamed without splitting multibyte characters. Providers batch
+output and honor channel backpressure; bounded overflow closes with `channel-backpressure`. `pause` and `resume` are
+idempotent consumer messages that stop and restart reading the PTY. A provider resumes the PTY only when the
+consumer has not paused it and the channel is writable. Unknown or malformed messages terminate the session with
+`invalid-message`. Every terminal `error` ends the session and is followed by channel close. Setup failures before
+channel delivery use existing capability error mapping. A completed process emits exactly one `exit` after output
+drains; an unavailable exit code or signal is `null`. Closing the channel is the kill operation. Processes
+deliberately detached with `setsid` or `DETACHED_PROCESS` may survive cleanup.
+
+When `opened.shellIntegration` is true, the stream includes OSC 133 markers: `ESC ] 133 ; A BEL` for prompt start,
+`ESC ] 133 ; B BEL` for command start, `ESC ] 133 ; C BEL` for output start, and `ESC ] 133 ; D ; <decimal exit
+code> BEL` for command completion. The initial prompt emits A; each completed command emits D before the next A.
+A and D with the exit code are required; B and C are best-effort. Markers add no newline, are cooperative, and may
+be imitated by literal terminal output. Unsupported shells or failed hooks report `shellIntegration: false`.
+The local bash integration normally sources `~/.bashrc`. A remote provider may set `PERSEPHONE_SHELL_LOGIN=1` to
+source readable `/etc/profile` followed by the first existing `~/.bash_profile`, `~/.bash_login`, or `~/.profile`;
+the integration unsets the variable after loading the login files.
 For shared microphone and computer audio capture or PCM playback, see the normative
 [`audio@1` contract](../agents/audio.md) (`guides.agents["audio"]`). A consumer declares `audio@1`
 in `uses` and requests the matching `microphone` or `computerAudio` permission for capture. Voice

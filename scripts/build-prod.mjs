@@ -228,6 +228,9 @@ await build(nodeEsmEntryConfig("module-service-host", "src/module-service-host/i
 console.log("\nBuilding node-script-host...");
 await build(nodeEsmEntryConfig("node-script-host", "src/node-script-host/index.ts", ".vite/node-script-host"));
 
+console.log("\nBuilding terminal-host...");
+await build(nodeEsmEntryConfig("terminal-host", "src/terminal-host/index.ts", ".vite/terminal-host"));
+
 console.log("\nBuilding test-host...");
 await build(nodeEsmEntryConfig("test-host", "src/test-host/index.ts", ".vite/test-host", { bundleDependencies: true }));
 

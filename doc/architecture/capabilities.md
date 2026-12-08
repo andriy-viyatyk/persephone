@@ -218,6 +218,26 @@ reference is timestamp-aligned with microphone audio before DTLN processing; Chr
 cancellation remains the browser constraint for captures without that request. Absolute physical
 timing has not been measured.
 
+## Provider-neutral `terminal@1` capability
+
+`terminal@1` is a provider-neutral local or remote pseudo-terminal contract. Persephone registers the local provider
+as `persephone`; board services may also provide `terminal@1` and must implement the same methods, messages,
+backpressure behavior and lifecycle. A consumer declares a matching `uses` grant, which the trust dialog classifies
+as Full access. `persephone.capabilities.providers("terminal")` lists visible platform and board providers, so a
+board provider can appear beside the platform registration. The platform `open` method is a channel, not an
+`open`-kind page dispatch; `shells()` is a call. `connections()` is an optional call only for connection-based
+providers; its stable opaque IDs and credential-free labels identify saved connections. The local provider does not
+declare it and rejects `connection` in `open`. `opened.dialect` is optional and reports `posix`, `powershell`, or
+`cmd` when known. Consumers can pause and resume PTY reads; providers combine that state with channel writability
+before resuming. Unknown messages terminate with `invalid-message`. A remote bash provider can set
+`PERSEPHONE_SHELL_LOGIN=1` to use login profiles; local Linux sessions retain `.bashrc` behavior. Agents cannot
+invoke terminal methods directly; they receive terminal access later through the Terminal board. The
+provider-neutral channel contract, validation rules, shell integration markers and process cleanup limits are defined in the
+[services and capabilities guide](../../assets/guides/boards/services-and-capabilities.md#terminal-channel).
+The platform adapter delegates to `TerminalService`, which authorizes only the platform registration, owns channel
+lifetime and a dedicated utility host; the host owns PTYs and sends the provider port directly without relaying
+terminal output through main.
+
 For `open`, main binds the selected registration and sends the request to the renderer selected for
 the caller through the typed renderer RPC. The renderer validates platform-owned payloads where
 required and either invokes a lazily constructed built-in editor handler or passes a transient

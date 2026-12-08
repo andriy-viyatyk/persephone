@@ -74,6 +74,7 @@ export interface BoardToHostRequests {
     "pageState.get": FrameMethod<{ key: string }, string | undefined>;
     "pageState.set": FrameMethod<{ key: string; value: string }, void>;
     "pageState.remove": FrameMethod<{ key: string }, void>;
+    "page.setTitle": FrameMethod<{ title: string | null }, void>;
     "source.navigate": FrameMethod<{ href: string }, void>;
     "navigation.createReturnUrl": FrameMethod<NoPayload, string>;
     "capabilities.invoke": FrameMethod<
