@@ -17,7 +17,7 @@ Overview of all active and planned epics and tasks.
   - [ ] BT-126 (persephone-boards): Terminal board — agent access (AiVision model + `open` capability)
   - [ ] BT-123 (persephone-boards): SSH board `terminal@1` provider
   - [ ] BT-124 (persephone-boards): Verification and release prep
-  - [ ] BT-125 (persephone-boards): Kudu board `terminal@1` provider — investigate first
+  - [ ] BT-125 (persephone-boards): Kudu board `terminal@1` provider — Linux App Service via Kudu WebSSH (long-polling); Windows out of scope
 
 ## Planned
 
