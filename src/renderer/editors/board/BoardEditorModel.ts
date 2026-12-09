@@ -1,5 +1,5 @@
 import { EditorId } from "../../../shared/editor-ids";
-import { EditorModel, type EditorStateBase } from "../base/EditorModel";
+import { EditorModel, type EditorRestoreOptions, type EditorStateBase } from "../base/EditorModel";
 import type { IAudibleEditor } from "../base/audible-editor";
 import { OPEN_CONTEXT_TRAIT, type EditorOpenContext } from "../../api/boards/board-open-context";
 import { editorRegistry } from "../base/editorRegistry";
@@ -715,14 +715,16 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
      *  project-mode state (had `boardsDir`, no `boardRoot`) is no longer supported —
      *  throw so PagesPersistenceModel's catch drops the editor rather than restoring
      * a broken empty board tab. */
-    async restore(): Promise<void> {
+    async restore(options?: EditorRestoreOptions): Promise<void> {
         const s = this.state.get();
         if (!s.boardRoot) throw new Error("legacy project-mode board editor — dropped on restore");
         if (s.modified) this.state.update((state) => { state.modified = false; });
         this.sourceInbox.restore(s.sourceRestoreBlocked === true);
         // Busy is transient: processes never survive an app restart
         // (`will-quit` kills every child), so a persisted flag is always stale.
-        if (s.busy) this.state.update((st) => { st.busy = false; });
+        // A cross-window move is the exception: main retains the owner's jobs, so busy moves with it.
+        const keepBusy = s.busy === true && options?.purpose === "move";
+        if (s.busy && !keepBusy) this.state.update((st) => { st.busy = false; });
         // The tab mute button belongs to a live frame; the board asks for it again after loading.
         if (s.pageMuted !== undefined) this.state.update((st) => { st.pageMuted = undefined; });
         // Same for a materialized content path carried in from a pre-fix persisted blob: the cache
@@ -747,6 +749,8 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             }
         }
         this.pageTitle.refreshCurrent();
+        // setBusy(true) would no-op (state already busy), so register the window-level busy root directly.
+        if (keepBusy) markBoardBusy(s.id, this.state.get().boardRoot, true);
     }
 
     /** Re-validate the single board: clear the selection (→ BoardNotFoundView) when

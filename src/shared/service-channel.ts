@@ -37,6 +37,15 @@ export const SERVICE_CHANNEL_PEER_GONE: Record<ServiceChannelKind, WireError> = 
     capability: { code: "handler-closed", message: "The channel peer disconnected." },
 };
 
+/**
+ * True when the channel ended because its peer's port vanished without a close frame. Identity is used on
+ * purpose: `end(SERVICE_CHANNEL_PEER_GONE[kind])` passes the shared object, while a frame-supplied reason is
+ * always a fresh clone, so a peer cannot forge it.
+ */
+export function isChannelPeerGone(reason: WireError): boolean {
+    return reason === SERVICE_CHANNEL_PEER_GONE.service || reason === SERVICE_CHANNEL_PEER_GONE.capability;
+}
+
 export interface ServiceChannel {
     readonly writable: boolean;
     send(value: unknown): void;

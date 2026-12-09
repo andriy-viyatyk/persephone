@@ -33,6 +33,7 @@ import { ServiceCapabilityClientAdapter } from "./module-service/capability-clie
 import { HOST_SERVICE_CHANNEL_POLICIES } from "../ipc/module-service-channels";
 import { ServiceTrustDirectory } from "./module-service/trust-directory";
 import { ServiceChannelBroker } from "./module-service/channel-broker";
+import { postOwnerReleased } from "./module-service/owner-release";
 import type { ChannelDelivery } from "./channel-delivery";
 import { ModuleServiceProcess } from "./module-service/process";
 import { onWebContentsGone } from "./webcontents-lifetime";
@@ -342,15 +343,21 @@ class ModuleServiceSupervisor {
     }
 
     async openCapabilityChannel(boardRoot: string, consumer: string, consumerServiceRoot: string | undefined, openMessage: unknown,
-        info: { interface: { id: string; version: number }; caller: CapabilityCallerIdentity }, signal: AbortSignal,
-        reauthorize: () => void, delivery?: ChannelDelivery) {
+        info: { interface: { id: string; version: number }; caller: CapabilityCallerIdentity; ownerKey?: string }, signal: AbortSignal,
+        reauthorize: () => void, delivery?: ChannelDelivery, detachable = false) {
         await this.awaitTrustReady();
         if (signal.aborted) throw signal.reason;
         reauthorize();
         const record = this.requireRecord(boardRoot);
         if (consumerServiceRoot) consumer = `service:${BoardRoot.from(consumerServiceRoot).key}`;
         return this.channelBroker.openCapabilityChannel(record, consumer, openMessage, info, signal, reauthorize,
-            async () => { await this.start(boardRoot, "request"); }, delivery);
+            async () => { await this.start(boardRoot, "request"); }, delivery, detachable);
+    }
+
+    /** Tells the running service of `boardRoot` that the page owning `ownerKey` is gone. Never starts a service. */
+    releaseOwner(boardRoot: string, ownerKey: string): void {
+        const record = this.records.get(BoardRoot.from(boardRoot).key);
+        if (record) postOwnerReleased(record, ownerKey);
     }
 
     async transferRendererPort(boardRoot: string, target: WebContents): Promise<void> {

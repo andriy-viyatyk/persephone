@@ -1,3 +1,23 @@
+## EPIC-232 — Board processes and sessions survive a page move
+
+Completed 2026-12-09. Main now owns each board page's lifetime: moving a page to another window hands every board
+owner over (30 s safety timeout) instead of releasing it, so busy execute jobs keep running. Capability channel
+methods can be `resumable`: when a board frame goes away without an explicit close, the provider gets
+`channel-detached` and keeps the session under an opaque per-page `ownerKey`, and `owner-released` arrives when the
+page closes or its move fails. The platform `terminal@1` provider adds `sessions()` and a resumable `attach()` that
+replays the screen and scrollback from a headless xterm mirror. Bridge `1.72.0`. Board work (Terminal board
+re-attach, SSH and Kudu providers) is logged in persephone-boards as BT-127 and BT-128. [Epic doc](EPIC-232.md).
+
+- [x] US-2311: Board owner lifetime in main and the page-move hand-off (execute jobs)
+- [x] US-2312: Resumable capability channels (detach, owner release, re-attach)
+- [x] US-2313: `terminal@1` resume: session list, attach, headless screen mirror
+- [x] BT-127, BT-128 (persephone-boards)
+- **Verified** live on Windows with the platform provider: board reload and a page move to another window keep the
+  shell with its screen; typing works after re-attach (`run()` waits for the next prompt, markers are not replayed).
+- **Not verified:** SSH and Kudu resume in a running Persephone; an execute job surviving a move; the Terminal
+  board's collapsed panel default and remembered width.
+- **Fix after the first live test:** the board shim closed every channel on `pagehide`, resumable ones included.
+
 ## EPIC-231 — Terminal board and `terminal@1` capability
 
 Completed 2026-12-09. A Terminal page shows real terminals (TUIs, colours, resize, paste) with a browser-style left tab

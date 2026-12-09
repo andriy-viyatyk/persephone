@@ -150,7 +150,9 @@ export const boardModule = defineEditorModule(BoardEditorModel, {
     restoreFromDescriptor: async (descriptor, context: EditorRestoreContext) => {
         if (
             (descriptor.editorId === EditorId.boardView || descriptor.editorId === "draw-view") &&
-            descriptor.id !== context.mainEditorId
+            descriptor.id !== context.mainEditorId &&
+            // A move keeps hidden busy handles: they own jobs that main retains for the page.
+            !(context.purpose === "move" && descriptor.state.busy === true)
         ) {
             return null;
         }
@@ -172,7 +174,7 @@ export const boardModule = defineEditorModule(BoardEditorModel, {
         const editor = await createBoardEditor({ kind: "restore", descriptor });
         if (!editor) return null;
         try {
-            await editor.restore();
+            await editor.restore({ purpose: context.purpose });
             return editor;
         } catch (error) {
             await editor.dispose();

@@ -21,11 +21,15 @@ export function createServiceApi(deps: {
     const { mainPort, hostFrame, servicePortInbox } = deps;
     const activeServiceChannels = new Set<ServiceChannel>();
 
-    function waitForServiceChannel(channelId: string, kind: ServiceChannelKind): Promise<ServiceChannel> {
+    /** A `resumable` capability channel is left open on pagehide: the vanished port is a detach, and the provider
+     *  keeps the session for this page to re-attach. Every other channel is closed on pagehide, as before. */
+    function waitForServiceChannel(channelId: string, kind: ServiceChannelKind, options?: { resumable?: boolean }): Promise<ServiceChannel> {
         return servicePortInbox.wait(channelId).then((channelPort) => {
             const channel = createServiceChannel(domPort(channelPort), { kind });
-            activeServiceChannels.add(channel);
-            channel.onClose(() => activeServiceChannels.delete(channel));
+            if (options?.resumable !== true) {
+                activeServiceChannels.add(channel);
+                channel.onClose(() => activeServiceChannels.delete(channel));
+            }
             return channel;
         });
     }

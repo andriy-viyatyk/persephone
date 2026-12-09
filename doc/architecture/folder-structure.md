@@ -1167,6 +1167,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── main-services.ts        # Ordered app-level service startup, phase boundaries, and reverse disposal
 ├── capability-client.ts    # Per-caller-owner capability list/get/invoke client
 ├── capability-router.ts    # Main capability resolution, authorization, limits and dispatch
+├── capability-resume/      # Opaque page-owner keys and release notifications for resumable channels
 ├── capability-backend.ts   # Backend interface for capability method dispatch
 ├── board-service-backend.ts # Board-service capability adapter
 ├── audio-backend.ts        # Audio capability adapter
@@ -1179,6 +1180,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── voice-typing-controller.ts # Per-window voice-typing shortcuts, session state and captured-target text insertion
 ├── open-windows.ts         # Multi-window management and broadcasting
 ├── global-mute-service.ts  # Main-owned mute leases and effective audio state across managed application contents
+├── terminal-resume.ts     # Detach and owner-release policy for the platform terminal provider
 ├── window-states.ts        # Window state persistence
 ├── pipe-server.ts          # Platform-specific instance endpoint (launcher integration)
 ├── mcp-http-server.ts      # Public MCP HTTP policy and listener lifecycle; sessions use the shared MCP host
@@ -1275,6 +1277,8 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   ├── BoardBridgeConnection.ts # Per-port watches, capability client, TypeScript projects, cursors, watchdog and disposal
 │   ├── BoardBridgeConnections.ts # Live connection index, host teardown, watch reservations and load reporting
 │   ├── BoardJobRetention.ts # Busy-owner job retention and per-sink/owner/host reaping
+│   ├── BoardOwnerLifetime.ts # Page owner binding, move hand-off and release notifications
+│   ├── BoardPageMove.ts    # Cross-window page move and restored-owner confirmation
 │   └── rpc/                 # Typed RPC composition, dispatch/errors, and app/files/watch/services/capabilities/storage domains
 ├── native-dialogs.ts       # Shared native open/save/folder dialog implementations used by IPC and board handlers
 ├── board-trust-service.ts # Main owner of trust mutations, refresh, current snapshots and subscriptions

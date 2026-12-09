@@ -34,7 +34,7 @@ type CapabilityMethod = (channel: ServiceChannel) => unknown;
 export function createCapabilityApi(deps: {
     mainPort: MainPortChannel;
     hostFrame: HostFrameChannel;
-    waitForServiceChannel: (channelId: string, kind: ServiceChannelKind) => Promise<ServiceChannel>;
+    waitForServiceChannel: (channelId: string, kind: ServiceChannelKind, options?: { resumable?: boolean }) => Promise<ServiceChannel>;
 }) {
     const { mainPort, hostFrame, waitForServiceChannel } = deps;
     let activeIntent: BoardIntentContext | undefined;
@@ -118,7 +118,10 @@ export function createCapabilityApi(deps: {
             const result = await capabilityRpc("capabilityInvoke", request);
             if (provider.methods[method].kind === "channel") {
                 let channel: ServiceChannel;
-                try { channel = await waitForServiceChannel((result as { channelId: string }).channelId, "capability"); }
+                try {
+                    channel = await waitForServiceChannel((result as { channelId: string }).channelId, "capability",
+                        { resumable: provider.methods[method].resumable === true });
+                }
                 catch (error) { void capabilityRpc("capabilityCancel", request.requestId).catch((): void => undefined); throw error; }
                 const adapter = clientAdapters[id]?.[method];
                 return adapter ? adapter(channel) : channel;

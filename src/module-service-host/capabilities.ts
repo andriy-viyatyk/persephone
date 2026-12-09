@@ -138,7 +138,8 @@ export function createCapabilityHost(dependencies: {
             && ["board-page", "board-service", "platform", "agent"].includes(String(value.caller.kind))
             && typeof value.deadlineAt === "number" && isRecord(value.context)
             && typeof value.context.requestId === "string" && Array.isArray(value.context.chain)
-            && typeof value.context.depth === "number";
+            && typeof value.context.depth === "number"
+            && (value.context.ownerKey === undefined || typeof value.context.ownerKey === "string");
     }
 
     async function runCall(message: Extract<ServiceParentMessage, { kind: "capability-call" }>): Promise<void> {
@@ -160,6 +161,7 @@ export function createCapabilityHost(dependencies: {
                 chain: message.context.chain,
                 depth: message.context.depth,
                 originatingWindowId: message.context.originatingWindowId,
+                ownerKey: message.context.ownerKey,
             }));
             if (requests.get(requestId) === controller) {
                 // Preserve the existing serializable capability result pass-through at this wire boundary.

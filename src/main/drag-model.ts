@@ -1,5 +1,5 @@
 import { PageDragData } from "../shared/types";
-import { openWindows } from "./open-windows";
+import { boardPageMove } from "./board-host/BoardPageMove";
 
 class DragModel {
     dragEvents: PageDragData[] = [];
@@ -21,7 +21,7 @@ class DragModel {
         const targetPageId = this.dragEvents.find(e => e.targetWindowIndex !== undefined)?.page?.id;
 
         if (sourceWindowIndex !== undefined && page) {
-            openWindows.movePageToWindow(
+            boardPageMove.movePageToWindow(
                 sourceWindowIndex,
                 targetWindowIndex,
                 page,

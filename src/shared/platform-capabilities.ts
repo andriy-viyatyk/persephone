@@ -44,8 +44,12 @@ export const PLATFORM_AUDIO_METHODS: Record<string, CapabilityMethod> = {
 };
 
 export const PLATFORM_TERMINAL_METHODS: Record<string, CapabilityMethod> = {
-    open: { kind: "channel", summary: "Open a local pseudo-terminal.", args: [{ name: "open", type: "TerminalOpenOptions" }], returns: "CapabilityChannel", timeoutMs: 15000, agent: false },
+    open: { kind: "channel", summary: "Open a local pseudo-terminal.", args: [{ name: "open", type: "TerminalOpenOptions" }], returns: "CapabilityChannel", timeoutMs: 15000, agent: false, resumable: true },
     shells: { kind: "call", summary: "List available local shells.", args: [], returns: "{ shells: { id: string; label: string }[]; defaultId: string }", timeoutMs: 10000, agent: false },
+    sessions: { kind: "call", summary: "List this page's terminal sessions that are still running or ended while the page was away.", args: [],
+        returns: "{ sessions: TerminalSessionSummary[] }", timeoutMs: 10000, agent: false },
+    attach: { kind: "channel", summary: "Re-attach a kept terminal session; the channel replays the screen, then streams like open.",
+        args: [{ name: "options", type: "{ sessionId: string; cols: number; rows: number }" }], returns: "CapabilityChannel", timeoutMs: 15000, agent: false, resumable: true },
 };
 
 /** Platform capabilities served by a main-process backend rather than the renderer or a board. */

@@ -1,13 +1,13 @@
 import type { MessagePortMain, ParentPort } from "electron";
-import { serviceChannelCloseFrame } from "../shared/service-channel";
 import { toWireError } from "../shared/wire-error";
 import type { TerminalHostRequest, TerminalHostResponse } from "./terminal-messages";
 import { detectShells } from "./shells";
-import { openTerminalSession } from "./session";
+import { rejectAttach, startTerminalSession } from "./session";
+import { SessionRegistry } from "./session-registry";
 
 interface UtilityMessageEvent { data: unknown; ports?: MessagePortMain[] }
 const parentPort: ParentPort | undefined = process.parentPort;
-const sessions = new Map<string, MessagePortMain>();
+const registry = new SessionRegistry();
 let generation = 0;
 
 function post(message: TerminalHostResponse): void {
@@ -18,6 +18,10 @@ function post(message: TerminalHostResponse): void {
 function messagePort(event: UtilityMessageEvent): MessagePortMain | undefined {
     const port = event.ports?.[0];
     return port && typeof port.postMessage === "function" && typeof port.close === "function" ? port : undefined;
+}
+
+function isSize(value: unknown): value is number {
+    return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 65535;
 }
 
 if (!parentPort) {
@@ -42,30 +46,43 @@ parentPort.on("message", (event: UtilityMessageEvent) => {
     if (request.type === "open-session") {
         const port = messagePort(event);
         if (!port) { post({ type: "host-error", generation, error: { code: "invalid-message", message: "Terminal channel port was not transferred." } }); return; }
-        sessions.set(request.channelId, port);
-        void openTerminalSession(request.channelId, port, request.open, request.packageDirectory, request.integrationDirectory, () => {
-            sessions.delete(request.channelId);
-            post({ type: "session-closed", generation, channelId: request.channelId });
+        startTerminalSession({
+            channelId: request.channelId, port, options: request.open, ownerKey: request.ownerKey,
+            packageDirectory: request.packageDirectory, integrationDirectory: request.integrationDirectory, registry,
+            notifyClosed: (channelId) => post({ type: "session-closed", generation, channelId }),
+            notifyDetached: (channelId) => post({ type: "session-detached", generation, channelId }),
         });
         return;
     }
-    if (request.type === "close-session") {
-        const port = sessions.get(request.channelId);
-        if (port) {
-            try { port.postMessage(serviceChannelCloseFrame(request.reason)); } catch { /* Already closed. */ }
-            sessions.delete(request.channelId);
-            try { port.close(); } catch { /* Already closed. */ }
+    if (request.type === "attach-session") {
+        const port = messagePort(event);
+        if (!port) { post({ type: "host-error", generation, error: { code: "invalid-message", message: "Terminal channel port was not transferred." } }); return; }
+        const { sessionId, cols, rows } = request.attach ?? {};
+        if (typeof request.ownerKey !== "string" || !request.ownerKey || typeof sessionId !== "string" || !sessionId || !isSize(cols) || !isSize(rows)) {
+            rejectAttach(port, "invalid-open", "Invalid terminal attach options.");
+            return;
         }
+        const session = registry.find(request.ownerKey, sessionId);
+        if (!session) { rejectAttach(port, "no-session", "The terminal session is not available."); return; }
+        void session.attach(port, request.channelId, { cols, rows }).catch(() => session.closeFromHost({ code: "handler-closed", message: "Terminal attach failed." }));
+        return;
+    }
+    if (request.type === "sessions-request") {
+        post({ type: "sessions-response", generation, requestId: request.requestId, result: { sessions: registry.list(request.ownerKey) } });
+        return;
+    }
+    if (request.type === "release-owner") {
+        registry.releaseOwner(request.ownerKey);
+        return;
+    }
+    if (request.type === "close-session") {
+        const session = registry.byChannel(request.channelId);
+        if (session) session.closeFromHost(request.reason);
         else post({ type: "session-closed", generation, channelId: request.channelId });
         return;
     }
     if (request.type === "shutdown") {
-        for (const [channelId, port] of sessions) {
-            try { port.postMessage(serviceChannelCloseFrame({ code: "handler-closed", message: "Terminal service is shutting down." })); } catch { /* Already closed. */ }
-            try { port.close(); } catch { /* Already closed. */ }
-            post({ type: "session-closed", generation, channelId });
-        }
-        sessions.clear();
+        registry.closeAll({ code: "handler-closed", message: "Terminal service is shutting down." });
         setTimeout(() => process.exit(0), 50);
     }
 });

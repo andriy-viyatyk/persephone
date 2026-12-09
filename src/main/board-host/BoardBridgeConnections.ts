@@ -12,8 +12,8 @@ export interface BoardBridgeConnectionsOptions {
     dispatchMessage: (connection: BoardBridgeConnection, data: BoardToMain) => void;
     disposeSink: (ownerId: string, boardId: string) => void;
     clearBusy: () => void;
-    reapHostOwners: (hostWebContentsId: number) => void;
-    reapAllOwners: () => void;
+    releaseHostOwners: (hostWebContentsId: number) => void;
+    releaseAllOwners: () => void;
 }
 
 /** Owns the live connection index and state shared across all board ports. */
@@ -97,7 +97,7 @@ export class BoardBridgeConnections {
     public disposeAllBoardPorts(): void {
         this.options.clearBusy();
         for (const boardId of [...this.connections.keys()]) this.disposeBoardPort(boardId, "app-quit");
-        this.options.reapAllOwners();
+        this.options.releaseAllOwners();
         this.wiredHosts.clear();
     }
 
@@ -105,7 +105,7 @@ export class BoardBridgeConnections {
         for (const [boardId, connection] of [...this.connections]) {
             if (connection.hostWebContents.id === hostWebContentsId) this.disposeBoardPort(boardId, "host-gone");
         }
-        this.options.reapHostOwners(hostWebContentsId);
+        this.options.releaseHostOwners(hostWebContentsId);
         this.wiredHosts.delete(hostWebContentsId);
     }
 

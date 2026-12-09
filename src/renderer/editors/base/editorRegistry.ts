@@ -55,8 +55,12 @@ type EditorModuleCommon = {
     newEditorModelForFolder?(anchorFolder: string, page?: import("../../api/pages/IPageHost").IPageHost): Promise<EditorModel>;
 };
 
+/** Why a descriptor is restored. Absent means startup or duplicate; `"move"` is a cross-window page move. */
+export type EditorRestorePurpose = "move";
+
 export interface EditorRestoreContext {
     mainEditorId: string | null;
+    purpose?: EditorRestorePurpose;
     /** Ask the page to add a folder view rooted at this path. */
     requestFolderFallback(request: { sourceEditorId: string; folderPath: string }): void;
 }

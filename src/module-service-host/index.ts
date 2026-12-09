@@ -10,6 +10,7 @@ import { createServiceChannels } from "./service-channels";
 import { createHostLifecycle } from "./lifecycle";
 import { createCapabilityHost } from "./capabilities";
 import { createServiceApi } from "./service-api";
+import { createOwnerReleaseListeners } from "./owner-release";
 import { createRendererLeaseManager, type RendererLeaseManager } from "./renderer-lease";
 import { createProviderDispatch } from "./provider-dispatch";
 import { createTreeProviderDispatch } from "./tree-provider-dispatch";
@@ -39,6 +40,7 @@ function createRendererLeaseReference(): { get(): RendererLeaseManager; set(mana
 }
 
 const serviceChannels = createServiceChannels({ post: postMainMessage, serviceError });
+const ownerReleases = createOwnerReleaseListeners();
 
 let requestNumber = 0;
 const lifecycle = createHostLifecycle({
@@ -111,6 +113,7 @@ const serviceApi = createServiceApi({
     capabilities: capabilityHost,
     lifecycle,
     channels: serviceChannels,
+    ownerReleases,
 });
 rawCompat.onInternalMessage((event: unknown): void => {
     const message = eventData(event);
@@ -132,6 +135,10 @@ rawCompat.onInternalMessage((event: unknown): void => {
     }
     if (message.kind === "locale-changed") {
         if (typeof message.locale === "string") process.env.PERSEPHONE_LOCALE = message.locale;
+        return;
+    }
+    if (message.kind === "owner-released" && typeof message.ownerKey === "string") {
+        ownerReleases.notify(message.ownerKey);
         return;
     }
     if (mainRequests.handleResponse(message)) {

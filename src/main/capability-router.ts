@@ -17,6 +17,7 @@ import { requestRenderer, RENDERER_REQUEST_NO_TIMEOUT } from "./renderer-rpc";
 import type { OpenedCapabilityChannel } from "./capability-backend";
 import { capabilityBackendRegistry } from "./capability-backend-registry";
 import { boardLinkWindowRouter } from "./board-link-window-router";
+import type { ResumeOwner } from "./capability-resume/ResumeOwner";
 
 export type CapabilityCaller = { kind: "platform" | "agent" } | { kind: "board-page" | "board-service"; provider: string };
 export interface CapabilityOptions { version?: number; provider?: string; filter?: { mime?: string; representation?: string }; forOpen?: boolean }
@@ -34,6 +35,8 @@ export interface CapabilityCallContext {
     /** Window-selection request from an app window link pipeline; the capability client sets it only for platform callers. */
     linkHandler?: boolean;
     caller?: CapabilityCallerIdentity;
+    /** Page owner for a resume-aware capability; the router only carries it to the backend. */
+    resume?: ResumeOwner;
     invocation?: MainCapabilityInvocationContext;
     channelDelivery?: ChannelDelivery;
 }
@@ -48,6 +51,8 @@ export interface MainCapabilityInvocationContext {
     readonly controller: AbortController;
     readonly requestId?: string;
     readonly parentRequestId?: string;
+    /** Set for a board page calling a resume-aware capability; read by backends. */
+    readonly resume?: ResumeOwner;
     readonly dispose: () => void;
 }
 
@@ -143,7 +148,8 @@ class CapabilityRouter {
         const originatingWindowId = input.originatingWindowId
             ?? (target && BrowserWindow.fromWebContents(target)?.id)
             ?? ("provider" in bound.caller ? undefined : undefined);
-        return { caller, owner, signal: controller.signal, controller, chain: [...ancestry], depth, originatingWindowId, dispose: () => {
+        return { caller, owner, signal: controller.signal, controller, chain: [...ancestry], depth, originatingWindowId,
+            ...(input.resume ? { resume: input.resume } : {}), dispose: () => {
             input.signal?.removeEventListener("abort", abort);
             stopWatchingOwner?.();
         } };

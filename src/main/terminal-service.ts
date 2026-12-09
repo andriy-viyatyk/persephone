@@ -7,13 +7,14 @@ import { fromWireError } from "../shared/wire-error";
 import { MAX_SERVICE_CHANNELS_PER_BOARD, MAX_SERVICE_CHANNELS_PER_SERVICE } from "../shared/capability-limits";
 import { PLATFORM_TERMINAL_CAPABILITY_ID } from "../shared/capability-constants";
 import type { CapabilityCallerIdentity } from "../shared/capability-contract";
-import type { TerminalHostRequest, TerminalHostResponse, TerminalOpenOptions, TerminalShells } from "../terminal-host/terminal-messages";
+import type { TerminalAttachOptions, TerminalHostRequest, TerminalHostResponse, TerminalOpenOptions, TerminalSessionSummary, TerminalShells } from "../terminal-host/terminal-messages";
 import type { CapabilityBackendCall, CapabilityBackendChannelOpen } from "./capability-backend";
 import type { BoundCapability } from "./capability-router";
 import { capabilityRegistry } from "./capability-registry";
 import { deliverConsumerPort, type ChannelDelivery } from "./channel-delivery";
 import { getNodeHostEntryPath } from "./utils";
 import { onWebContentsGone } from "./webcontents-lifetime";
+import { isResumableOpen, registerRelease, shouldDetach } from "./terminal-resume";
 
 interface TerminalChannelRecord {
     id: string;
@@ -28,6 +29,8 @@ interface TerminalChannelRecord {
     bound: BoundCapability;
     caller: CapabilityCallerIdentity;
     reauthorize: () => void;
+    /** The session outlives this channel: a frame loss detaches instead of killing the pty. */
+    resumable: boolean;
 }
 
 function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -69,6 +72,7 @@ class TerminalService {
     async call({ bound, method, args, invocation, reauthorize }: CapabilityBackendCall): Promise<unknown> {
         this.authorize(bound, invocation.caller);
         reauthorize();
+        if (method === "sessions" && !args.length) return this.sessions(invocation);
         if (method !== "shells" || args.length) throw codedError("rejected", "Unknown terminal method.");
         const { generation, process: hostProcess } = await this.ensureHost(invocation.signal);
         reauthorize();
@@ -80,11 +84,14 @@ class TerminalService {
     }
 
     async openChannel({ bound, method, argument, invocation, delivery, reauthorize }: CapabilityBackendChannelOpen): Promise<{ channelId: string; onClose: (listener: () => void) => () => void }> {
-        if (method !== "open" || !delivery) throw codedError("rejected", "Terminal open requires a channel delivery target.");
+        if ((method !== "open" && method !== "attach") || !delivery) throw codedError("rejected", "Terminal open requires a channel delivery target.");
         this.authorize(bound, invocation.caller);
         reauthorize();
         if (invocation.signal.aborted) throw codedError("cancelled");
+        const resume = isResumableOpen(invocation.resume, bound.registration.methods, method) ? invocation.resume : undefined;
+        if (method === "attach" && !resume) throw codedError("rejected", "Terminal attach requires a page that can resume sessions.");
         const open = argument as unknown as TerminalOpenOptions;
+        if (method === "attach") this.validateAttach(argument);
         const boardKey = bound.caller.kind === "board-page" || bound.caller.kind === "board-service" ? bound.caller.provider : "platform";
         const boardCount = [...this.channels.values()].filter((record) => record.boardKey === boardKey).length;
         if (boardCount + (this.pendingByBoard.get(boardKey) ?? 0) >= MAX_SERVICE_CHANNELS_PER_BOARD
@@ -100,12 +107,20 @@ class TerminalService {
             const channelPorts = new MessageChannelMain();
             const record: TerminalChannelRecord = {
                 id, boardKey, delivery, ports: [channelPorts.port2], signal: invocation.signal,
-                abort: () => this.close(record, "cancelled", "Terminal request was cancelled."),
-                removeOwnerListener: () => undefined, closed: false, listeners: new Set(), bound, caller: invocation.caller, reauthorize,
+                abort: () => {
+                    if (shouldDetach(record.resumable, invocation.signal.reason)) {
+                        for (const port of record.ports) { try { port.close(); } catch { /* Port already closed. */ } }
+                        this.finish(record);
+                    } else this.close(record, "cancelled", "Terminal request was cancelled.");
+                },
+                removeOwnerListener: () => undefined, closed: false, listeners: new Set(), bound, caller: invocation.caller, reauthorize, resumable: resume !== undefined,
             };
             record.removeOwnerListener = delivery.kind === "service"
                 ? delivery.process.onExit(() => this.close(record, "handler-closed", "Terminal owner exited."))
-                : onWebContentsGone(delivery.webContents, () => this.close(record, "handler-closed", "Terminal owner was closed."), { events: ["destroyed", "render-process-gone"] });
+                : onWebContentsGone(delivery.webContents, () => {
+                    if (record.resumable) this.finish(record);
+                    else this.close(record, "handler-closed", "Terminal owner was closed.");
+                }, { events: ["destroyed", "render-process-gone"] });
             invocation.signal.addEventListener("abort", record.abort, { once: true });
             this.channels.set(id, record);
             this.pendingOpens--;
@@ -117,7 +132,11 @@ class TerminalService {
             try {
                 reauthorize();
                 deliverConsumerPort(delivery, id, channelPorts.port1);
-                hostProcess.postMessage({ type: "open-session", generation, channelId: id, open, packageDirectory: this.packageDirectory(), integrationDirectory: path.join(app.isPackaged ? global.process.resourcesPath : app.getAppPath(), "assets", "terminal-integration") } satisfies TerminalHostRequest, [channelPorts.port2]);
+                if (resume) registerRelease(resume, (ownerKey) => this.releaseOwner(ownerKey));
+                const request: TerminalHostRequest = method === "attach" && resume
+                    ? { type: "attach-session", generation, channelId: id, attach: argument as unknown as TerminalAttachOptions, ownerKey: resume.key }
+                    : { type: "open-session", generation, channelId: id, open, packageDirectory: this.packageDirectory(), integrationDirectory: path.join(app.isPackaged ? global.process.resourcesPath : app.getAppPath(), "assets", "terminal-integration"), ...(resume ? { ownerKey: resume.key } : {}) };
+                hostProcess.postMessage(request, [channelPorts.port2]);
                 record.ports = [];
             } catch (error) {
                 this.close(record, "handler-closed", "Terminal channel setup failed.");
@@ -132,6 +151,32 @@ class TerminalService {
                 if (remainingBoardOpens) this.pendingByBoard.set(boardKey, remainingBoardOpens);
                 else this.pendingByBoard.delete(boardKey);
             }
+        }
+    }
+
+    /** Lists the calling page's sessions; no key (a service or platform caller) or no host means none. */
+    private async sessions(invocation: CapabilityBackendCall["invocation"]): Promise<{ sessions: TerminalSessionSummary[] }> {
+        const resume = invocation.resume;
+        if (!resume || !this.process) return { sessions: [] };
+        const { generation, process: hostProcess } = await this.ensureHost(invocation.signal);
+        const requestId = randomUUID();
+        const pending = this.calls.create(10000, invocation.signal, { id: requestId, meta: { generation } });
+        try { hostProcess.postMessage({ type: "sessions-request", generation, requestId, ownerKey: resume.key } satisfies TerminalHostRequest); }
+        catch (error) { this.calls.fail(requestId, error); }
+        return pending.promise as Promise<{ sessions: TerminalSessionSummary[] }>;
+    }
+
+    private releaseOwner(ownerKey: string): void {
+        const hostProcess = this.process;
+        if (!hostProcess) return;
+        try { hostProcess.postMessage({ type: "release-owner", generation: this.generation, ownerKey } satisfies TerminalHostRequest); } catch { /* Host may be exiting. */ }
+    }
+
+    private validateAttach(argument: Record<string, unknown>): void {
+        const { sessionId, cols, rows } = argument;
+        const validSize = (value: unknown): boolean => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 65535;
+        if (Object.keys(argument).some((key) => !["sessionId", "cols", "rows"].includes(key)) || typeof sessionId !== "string" || !sessionId || !validSize(cols) || !validSize(rows)) {
+            throw codedError("rejected", "Invalid terminal attach options.");
         }
     }
 
@@ -190,6 +235,17 @@ class TerminalService {
         if (message.type === "shells-response") {
             if (message.error) this.calls.fail(message.requestId, fromWireError(message.error), (meta) => meta.generation === generation);
             else this.calls.settle(message.requestId, message.result as TerminalShells, (meta) => meta.generation === generation);
+            return;
+        }
+        if (message.type === "sessions-response") {
+            if (message.error) this.calls.fail(message.requestId, fromWireError(message.error), (meta) => meta.generation === generation);
+            else this.calls.settle(message.requestId, message.result, (meta) => meta.generation === generation);
+            return;
+        }
+        if (message.type === "session-detached") {
+            // The channel ended (take-over) but the session lives on: finish the record without killing anything.
+            const record = this.channels.get(message.channelId);
+            if (record) this.finish(record);
             return;
         }
         if (message.type === "session-closed") {

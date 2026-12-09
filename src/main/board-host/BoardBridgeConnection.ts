@@ -3,6 +3,9 @@ import type { BoardToMain, BoardFolderEntry } from "../../ipc/board-bridge/port-
 import { BoardRoot } from "../../shared/board/board-root";
 import { boardRootDigest } from "../board-root-hashes";
 import { CapabilityClient } from "../capability-client";
+import type { BoundCapability } from "../capability-router";
+import type { ResumeOwner } from "../capability-resume/ResumeOwner";
+import { detachedError } from "../../shared/channel-resume";
 import { errMessage } from "../../shared/utils";
 
 export interface BoardFolderCursor {
@@ -50,6 +53,7 @@ export interface BoardBridgeConnectionOptions {
     closeServiceChannels: (boardId: string) => void;
     closeBrowserSessions: (boardId: string) => void;
     releaseTsProjects: (connection: BoardBridgeConnection) => Promise<void>;
+    resumeOwner: (connection: BoardBridgeConnection, bound: BoundCapability) => ResumeOwner | undefined;
 }
 
 /** Identity and lifecycle owner for one main-side board port. */
@@ -83,6 +87,7 @@ export class BoardBridgeConnection {
             owner: this.hostWebContents,
             retainChannelRequests: true,
             caller: () => ({ kind: "board-page", provider: boardRootDigest(BoardRoot.from(this.root)) }),
+            resumeOwner: (bound) => this.options.resumeOwner(this, bound),
         });
     }
 
@@ -118,7 +123,9 @@ export class BoardBridgeConnection {
         this.disposed = true;
         this.hostedFilePath = null;
         this.token = "";
-        this.capabilities.dispose();
+        // Every disposal reason (move, reload, close, host loss, quit) is a detach for resumable channels;
+        // the release signal comes separately from BoardOwnerLifetime.
+        this.capabilities.dispose(detachedError());
         this.options.closeServiceChannels(this.boardId);
         this.options.closeBrowserSessions(this.boardId);
         if (this.watchdog) {

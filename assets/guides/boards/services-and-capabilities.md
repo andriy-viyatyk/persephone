@@ -65,7 +65,14 @@ the same methods and channel messages. A consumer declares `uses: [{ id: "termin
 shown as **Full access** because providers can run commands with their own permissions. Use
 `persephone.capabilities.providers("terminal")` to discover visible platform and board registrations, then select
 the provider when getting the capability. The local provider is named `persephone`; a board provider can coexist
-with it. `open` is a channel method and `shells()` is a call. Agents cannot invoke these methods through the
+with it. Bridge `1.72.0` adds resumable terminal channels and the `sessions()` / `attach()` methods; providers using
+these declarations should set `minBridgeVersion: "1.72.0"`. `open` and `attach()` are channel methods; `shells()` and `sessions()` are calls. `sessions()` lists only
+the calling page's kept sessions. An `open` on a board page returns a `sessionId` in `opened`; after a reload or
+page move, call `sessions()` and `attach({ sessionId, cols, rows })` to reconnect the same page to its session.
+Attach sends the serialized screen and scrollback before live output and marks the `opened` message with
+`resumed: true`. `attached` identifies whether a channel is currently connected; `exited` carries the final exit
+code and signal when the process ended while the page was away. The same page can attach again to a detached or
+already-attached session. Another page cannot list or attach it. Agents cannot invoke these methods through the
 terminal capability; the Terminal board exposes its own agent-facing model.
 The normative terminal contract below applies to every provider. A provider may also declare a `connections()` call
 returning `{ connections: [{ id, label }] }` when it uses saved connections. IDs are stable opaque selectors and
@@ -87,10 +94,10 @@ interface TerminalOpenOptions {
   cols: number; rows: number; shellIntegration?: boolean;
 }
 type TerminalProviderMessage =
-  | { type: "opened"; shellId: string | null; label: string; shellIntegration: boolean; dialect?: "posix" | "powershell" | "cmd" }
+  | { type: "opened"; shellId: string | null; label: string; shellIntegration: boolean; dialect?: "posix" | "powershell" | "cmd"; sessionId?: string; resumed?: true }
   | { type: "output"; data: string }
   | { type: "exit"; exitCode: number | null; signal: number | null }
-  | { type: "error"; code: "spawn-failed" | "invalid-message" | "invalid-open" | "no-shell"; message: string };
+  | { type: "error"; code: "spawn-failed" | "invalid-message" | "invalid-open" | "no-shell" | "busy" | "no-session"; message: string };
 type TerminalConsumerMessage =
   | { type: "input"; data: string }
   | { type: "resize"; cols: number; rows: number }
@@ -98,6 +105,11 @@ type TerminalConsumerMessage =
   | { type: "resume" };
 interface TerminalShells { shells: { id: string; label: string }[]; defaultId: string }
 interface TerminalConnections { connections: { id: string; label: string }[] }
+interface TerminalSessionSummary {
+  id: string; label: string; shellId: string | null; cols: number; rows: number; attached: boolean;
+  exited: { exitCode: number | null; signal: number | null } | null;
+}
+interface TerminalAttachOptions { sessionId: string; cols: number; rows: number }
 ```
 
 `shell` selects an ID returned by `shells()` or an absolute executable path. Omission selects `defaultId`. For an
@@ -119,7 +131,14 @@ After successful spawn, `opened` precedes output. A startup error may be the fir
 keeps control sequences and ordering, and must be streamed without splitting multibyte characters. Providers batch
 output and honor channel backpressure; bounded overflow closes with `channel-backpressure`. `pause` and `resume` are
 idempotent consumer messages that stop and restart reading the PTY. A provider resumes the PTY only when the
-consumer has not paused it and the channel is writable. Unknown or malformed messages terminate the session with
+consumer has not paused it and the channel is writable. A resumable terminal channel detaches when its page frame
+disappears without an explicit close; the provider keeps the PTY and a screen/scrollback snapshot for that page.
+`sessions()` returns those page-owned sessions, including a final `exited` result if the process ended while detached.
+`attach()` takes over an existing channel if needed (the old channel closes with `channel-detached`), applies the
+requested terminal size and sends the screen snapshot before continuing live output. Explicit `channel.close()` ends
+the session. Closing the page releases all sessions for that page; providers must also release them if a cross-window
+move fails. A provider may keep at most 16 sessions per page; excess opens fail with `busy`, and an unknown or foreign
+session fails with `no-session`. Unknown or malformed messages terminate the session with
 `invalid-message`. Every terminal `error` ends the session and is followed by channel close. Setup failures before
 channel delivery use existing capability error mapping. A completed process emits exactly one `exit` after output
 drains; an unavailable exit code or signal is `null`. Closing the channel is the kill operation. Processes

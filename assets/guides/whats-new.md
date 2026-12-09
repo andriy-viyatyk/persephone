@@ -18,6 +18,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Published boards install and update from Git releases.** Board Info lists releases, branches, and commits, shows local changes, and lets you discard tracked edits. Check out a branch or commit to pin a board, then use **Back to the latest release** to resume stable updates.
 - **Publish, push and release boards from Board Info.** A local board can be published to a registered Git catalog (folder `boards/<id>`, files reviewed first, data and logs left out by default) and becomes a Git board where it is, keeping its trust and data. **Push** sends later changes and **Release** bumps the manifest version and pushes the commit with its `<id>-v<version>` tag. Changes someone else made to other files of the board are brought in first; a protected branch gets a pull request on GitHub.
 - **Boards can set a clean title for their page.** A board can show a title that reflects its current view; clearing it restores the board name. File and folder pages keep their source title. Placeholder pages no longer show a misleading content-source badge in the footer.
+- **Terminal sessions stay with their page.** Move a Terminal page to another window or reload the board and supported providers reconnect the running session with its screen and scrollback. Closing the tab or page still ends it.
 
 ---
 

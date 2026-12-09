@@ -1,4 +1,5 @@
 import { EditorId } from "../../../shared/editor-ids";
+import { isBoardEditorId } from "../../../shared/board/board-editor-id";
 import type { PagesModel } from "./PagesModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import { EditorView, PageDescriptor } from "../../../shared/types";
@@ -481,17 +482,21 @@ export class PagesLifecycleModel {
         await this.model.pageRecovery.retry(pageId);
     };
 
+    /**
+     * Restores a page moved from another window. Returns the ids of the board owners present in the
+     * restored page, or null when no page was restored (or only a recovery placeholder was).
+     */
     movePageIn = async (data?: {
         page: PageDescriptor;
         targetPageId: string | undefined;
-    }) => {
-        if (!data?.page) return;
+    }): Promise<string[] | null> => {
+        if (!data?.page) return null;
         if (data.page.pinSide === "right") {
             throw new Error("Right-pinned pages cannot be moved between windows.");
         }
 
-        const page = await this.model.persistence.restorePage(data.page);
-        if (!page) return;
+        const page = await this.model.persistence.restorePage(data.page, { purpose: "move" });
+        if (!page) return null;
 
         let targetIndex = data.targetPageId
             ? this.model.state.get().pages.findIndex((p) => p.id === data.targetPageId)
@@ -511,6 +516,8 @@ export class PagesLifecycleModel {
             this.model.layout.fixGrouping();
             this.model.persistence.saveStateDebounced();
         }
+        if (page.recovery) return null;
+        return page.editors.filter((editor) => isBoardEditorId(editor.editorId)).map((editor) => editor.id);
     };
 
     movePageOut = async (pageId?: string) => {

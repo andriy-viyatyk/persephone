@@ -8,6 +8,8 @@ import { getBoardRootForHost } from "./board-protocol-service";
 import { BoardBridgeConnection } from "./board-host/BoardBridgeConnection";
 import { BoardBridgeConnections } from "./board-host/BoardBridgeConnections";
 import { BoardJobRetention } from "./board-host/BoardJobRetention";
+import { boardOwnerLifetime } from "./board-host/BoardOwnerLifetime";
+import { pageChannelOwners } from "./capability-resume/PageChannelOwners";
 import { createBoardEventDispatcher } from "./board-host/rpc/events";
 import { createBoardRpcHandlers } from "./board-host/rpc/table";
 import { handleBoardMessage } from "./board-host/rpc/dispatch";
@@ -27,15 +29,15 @@ const jobRetention = new BoardJobRetention({
             if (record.entry.ownerId === ownerId) boardConnections.removeWatch(record.entry, record, true);
         }
     },
-});
+}, boardOwnerLifetime);
 
 const boardConnections = new BoardBridgeConnections({
     getBoardRootForHost,
     dispatchMessage: dispatchBoardMessage,
     disposeSink: (ownerId, boardId) => jobRetention.disposeSink(ownerId, boardId),
     clearBusy: () => jobRetention.clearBusy(),
-    reapHostOwners: (hostId) => jobRetention.reapHostOwners(hostId),
-    reapAllOwners: () => jobRetention.reapAllOwners(),
+    releaseHostOwners: (hostId) => boardOwnerLifetime.releaseHost(hostId),
+    releaseAllOwners: () => boardOwnerLifetime.releaseAll(),
 });
 
 // The retention callback references the connection collection during teardown.
@@ -53,12 +55,18 @@ export function recheckBrowserSessions(boardRoot: string): Promise<void> {
     return rpcComposition.recheckBrowserSessions(boardRoot);
 }
 
-export function reapBoardOwner(ownerId: string): void {
-    jobRetention.reapBoardOwner(ownerId);
+/** Whole-owner teardown, honored only from the owner's bound host window. */
+export function reapBoardOwner(senderId: number, ownerId: string): void {
+    boardOwnerLifetime.reapFrom(senderId, ownerId);
 }
 
-export function setBoardBusy(ownerId: string, busy: boolean): void {
-    jobRetention.setBoardBusy(ownerId, busy);
+/** Setting busy is always allowed; clearing it (which may release the owner) only from the bound host window. */
+export function setBoardBusy(senderId: number, ownerId: string, busy: boolean): void {
+    if (busy) {
+        jobRetention.setBoardBusy(ownerId, true);
+        return;
+    }
+    boardOwnerLifetime.applyFrom(senderId, ownerId, () => jobRetention.setBoardBusy(ownerId, false));
 }
 
 export function setBoardCallTimeout(timeoutMs: number): void {
@@ -103,9 +111,13 @@ export function createBoardPort(
         }),
         closeBrowserSessions: (id) => rpcComposition.closeBrowserSessions(id),
         releaseTsProjects: (connection) => hostRequest(connection, "releaseTsProjects", { owner: connection.boardId }),
+        resumeOwner: (connection, bound) => "provider" in bound.caller
+            ? pageChannelOwners.ownerFor({ ownerId: connection.ownerId, consumer: bound.caller.provider, registration: bound.registration })
+            : undefined,
     });
     boardConnections.add(entry);
-    jobRetention.indexOwnerSink(ownerId, boardId, hostWebContents.id);
+    boardOwnerLifetime.bind(ownerId, hostWebContents.id);
+    jobRetention.indexOwnerSink(ownerId, boardId);
     entry.start();
     ensureHostWired(hostWebContents);
     entry.startWatchdog(BOARD_HANDSHAKE_TIMEOUT_MS);

@@ -8,6 +8,7 @@ import type { CapabilityHost } from "./capabilities";
 import type { HostLifecycle } from "./lifecycle";
 import type { ProtocolMode } from "./raw-protocol-compat";
 import type { ServiceChannelManager } from "./service-channels";
+import type { OwnerReleaseListeners, OwnerReleasedListener } from "./owner-release";
 import type { ProviderDispatch } from "./provider-dispatch";
 import type { TreeProviderDispatch } from "./tree-provider-dispatch";
 import { isRecord } from "./validation";
@@ -32,6 +33,8 @@ export interface CapabilityHandlerContext {
     chain?: string[];
     depth?: number;
     originatingWindowId?: number;
+    /** Opaque page-owner key; only for a board page calling a resume-aware capability. */
+    ownerKey?: string;
 }
 
 export type CapabilityHandler = (args: unknown[], context: CapabilityHandlerContext) => unknown | Promise<unknown>;
@@ -80,7 +83,7 @@ export interface PersephoneHostApi {
     treeProviders?: { register(type: string, implementation: TreeProviderImplementationDeclaration): void };
     getCapability?: (id: string, options?: CapabilityClientOptions) => Promise<CapabilityProxy | null>;
     capabilities?: { list(): Promise<unknown>; providers(id: string): Promise<unknown>; handle(id: string, method: string, handler: CapabilityHandler): () => void };
-    service?: { onRequest(handler: ServiceRequestHandler): void; onChannel(handler: ServiceChannelHandler): void; onShutdown(handler: ServiceShutdownHandler): void };
+    service?: { onRequest(handler: ServiceRequestHandler): void; onChannel(handler: ServiceChannelHandler): void; onShutdown(handler: ServiceShutdownHandler): void; onOwnerReleased(listener: OwnerReleasedListener): () => void };
     mcp?: { issueSessionEndpoint(): Promise<McpSessionEndpoint> };
     [key: string]: unknown;
 }
@@ -102,6 +105,7 @@ export function createServiceApi(dependencies: {
     capabilities: CapabilityHost;
     lifecycle: HostLifecycle;
     channels: ServiceChannelManager;
+    ownerReleases: OwnerReleaseListeners;
 }): ServiceApi {
     const settingsCallbacks = new Set<(change: { id: string; value: string | boolean | number }) => void>();
     const activeEndpoints = new Set<McpSessionEndpoint>();
@@ -251,6 +255,10 @@ export function createServiceApi(dependencies: {
             onShutdown(handler): void {
                 if (typeof handler !== "function") throw new TypeError("onShutdown(fn) requires a function.");
                 dependencies.lifecycle.registerShutdownHandler(handler);
+            },
+            onOwnerReleased(listener): () => void {
+                if (typeof listener !== "function") throw new TypeError("onOwnerReleased(listener) requires a function.");
+                return dependencies.ownerReleases.add(listener);
             },
         },
         mcp: { issueSessionEndpoint },

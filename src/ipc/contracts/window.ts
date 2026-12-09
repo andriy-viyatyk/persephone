@@ -1,5 +1,5 @@
 import type { TimeoutExemptions } from "../timeout-exemptions";
-import type { PageDragData, PageDescriptor, WindowPages } from "../../shared/types";
+import type { PageDragData, WindowPages } from "../../shared/types";
 import type { IWindowDisplay, IWindowMoveResult, WindowDisplayTarget } from "../api-param-types";
 import type { EventObject } from "./event-object";
 
@@ -41,7 +41,6 @@ export interface WindowEvents {
     eBeforeQuit: EventObject<void>;
     eReloadForLanguage: EventObject<void>;
     eShowPage: EventObject<string>;
-    eMovePageIn: EventObject<{ page: PageDescriptor; targetPageId: string | undefined }>;
     eMovePageOut: EventObject<string>;
     eZoomChanged: EventObject<number>;
 }

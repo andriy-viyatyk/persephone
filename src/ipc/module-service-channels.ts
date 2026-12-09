@@ -32,7 +32,7 @@ export { CAPABILITY_DEFAULT_TIMEOUT_MS as SERVICE_CHANNEL_OPEN_TIMEOUT_MS } from
 
 export type ServiceChannelCloseReason = WireError;
 export type ServiceChannelWireMessage =
-    | { kind: "channel-open"; channelId: string; boardId: string; generation: number; openMessage: unknown; info: { page: { boardId: string }; interface?: { id: string; version: number }; caller?: { id: string; name: string } } }
+    | { kind: "channel-open"; channelId: string; boardId: string; generation: number; openMessage: unknown; info: { page: { boardId: string }; interface?: { id: string; version: number }; caller?: { id: string; name: string }; ownerKey?: string } }
     | { kind: "channel-close"; channelId: string; reason: ServiceChannelCloseReason };
 export type ServiceChannelMainMessage =
     | { kind: "channel-message"; channelId: string; sequence: number; message: unknown }
@@ -82,6 +82,8 @@ export interface CapabilityInvocationWireContext {
     chain: string[];
     depth: number;
     originatingWindowId?: number;
+    /** Opaque page-owner key; present only for a board page calling a resume-aware capability. */
+    ownerKey?: string;
 }
 
 export interface BoardServiceStatus {
@@ -127,6 +129,8 @@ export type ServiceParentMessage =
     | { kind: "init"; nonce: number; config: ServiceHostConfig }
     | { kind: "probe"; nonce: number }
     | { kind: "locale-changed"; locale: string }
+    /** One-way: the page that owned `ownerKey` is gone; the provider ends every session of that key. */
+    | { kind: "owner-released"; ownerKey: string }
     | { kind: "request"; requestId: string; message: unknown }
     | { kind: "capability-call"; requestId: string; id: string; version: number; method: string; args: CapabilityJson[]; caller: CapabilityCallerIdentity; deadlineAt: number; context: CapabilityInvocationWireContext }
     | { kind: "capability-client-result"; requestId: string; result: CapabilityClientResult<CapabilityProvider[] | CapabilityProvider | CapabilityJson | null> }
@@ -140,7 +144,7 @@ export type ServiceParentMessage =
         leaseNonce: string;
     }
     | { kind: "drop-renderer"; generation: number; leaseNonce: string; reason: RendererLeaseLostReason }
-    | { kind: "channel-open"; channelId: string; boardId: string; generation: number; openMessage: unknown; info: { page: { boardId: string }; interface?: { id: string; version: number }; caller?: { id: string; name: string } } }
+    | { kind: "channel-open"; channelId: string; boardId: string; generation: number; openMessage: unknown; info: { page: { boardId: string }; interface?: { id: string; version: number }; caller?: { id: string; name: string }; ownerKey?: string } }
     | { kind: "channel-close"; channelId: string; reason: ServiceChannelCloseReason }
     | { kind: "shutdown"; nonce: number; reason: ServiceStopReason }
     | { kind: "storage-response"; requestId: string; result?: unknown; error?: unknown }

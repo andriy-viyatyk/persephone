@@ -4,7 +4,7 @@ import type { EventPayload } from "../ipc/event-types";
 import { OpenWindow, type BoardHostRootLookup } from "./open-window";
 import { windowStates } from "./window-states";
 import { JsonFileStore } from "./json-file-store";
-import { PageDescriptor, WindowPages } from "../shared/types";
+import { WindowPages } from "../shared/types";
 import type { LaunchInput } from "../shared/launch-input";
 import { BoardRoot } from "../shared/board/board-root";
 import { parseLaunchInputs } from "./launch-inputs";
@@ -466,32 +466,6 @@ class OpenWindows {
             openWindowData.window?.send("eShowPage", pageId);
         }
     };
-
-    movePageToWindow = async (
-        sourceWindowIndex: number,
-        targetWindowIndex: number | undefined,
-        page: PageDescriptor,
-        targetPageId?: string,
-        dropPosition?: { x: number; y: number },
-    ): Promise<void> => {
-        const sourceWindow = this.findWindowDataByIndex(sourceWindowIndex);
-        if (!sourceWindow) { return;}
-
-        sourceWindow.window?.send("eMovePageOut", page.id);
-
-        let targetWindow = targetWindowIndex === undefined ? undefined : this.findWindowDataByIndex(targetWindowIndex);
-
-        if (!targetWindow) {
-            targetWindow = this.createWindow(targetWindowIndex, dropPosition);
-        } else {
-            targetWindow.window.focus();
-        }
-
-        if (targetWindow.whenReady) {
-            await targetWindow.whenReady;
-            targetWindow.window?.send("eMovePageIn", { page, targetPageId });
-        }
-    }
 
     openPathInNewWindow = async (filePath?: string): Promise<number> => {
         if (!filePath) { return; }

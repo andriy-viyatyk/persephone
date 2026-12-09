@@ -61,16 +61,16 @@ export class BoardHostService {
         boardBridge.disposeBoardPort(boardId);
     }
 
-    public setBoardBusy(ownerId: string, busy: boolean): void {
-        boardBridge.setBoardBusy(ownerId, busy);
+    public setBoardBusy(senderId: number, ownerId: string, busy: boolean): void {
+        boardBridge.setBoardBusy(senderId, ownerId, busy);
     }
 
     public setBoardCallTimeout(timeoutMs: number): void {
         boardBridge.setBoardCallTimeout(timeoutMs);
     }
 
-    public reapBoardOwner(ownerId: string): void {
-        boardBridge.reapBoardOwner(ownerId);
+    public reapBoardOwner(senderId: number, ownerId: string): void {
+        boardBridge.reapBoardOwner(senderId, ownerId);
     }
 
     public registerBoardFrame(

@@ -8,7 +8,7 @@ import { openFilesNameTemplate } from "../../../shared/constants";
 import { parseObject } from "../../core/utils/parse-utils";
 import { debounce, errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
-import { editorRegistry } from "../../editors/base/editorRegistry";
+import { editorRegistry, type EditorRestorePurpose } from "../../editors/base/editorRegistry";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import { RestoreFailedEditor } from "../../editors/restore-failed/RestoreFailedEditor";
 import { attachExplorer } from "../../editors/explorer/page-explorer";
@@ -17,6 +17,9 @@ import { fs as appFs } from "../fs";
 import { PageModel } from "./PageModel";
 import { RecoveryPlaceholder } from "./RecoveryPlaceholder";
 import { normalizePageDescriptor, normalizePinSide } from "./descriptor-migrations";
+
+/** `purpose: "move"` marks a cross-window move, which keeps busy board owners instead of clearing the flag. */
+type PageRestoreOptions = { seedSecondaryViewsWidth?: boolean; purpose?: EditorRestorePurpose };
 
 type RestoreAttempt = { kind: "restored"; page: PageModel } | { kind: "invalid" } | { kind: "failed"; error: unknown };
 
@@ -114,7 +117,7 @@ export class PagesPersistenceModel {
         }
     };
 
-    restorePage = async (descriptor: PageDescriptor, options: { seedSecondaryViewsWidth?: boolean } = {}): Promise<PageModel | null> => {
+    restorePage = async (descriptor: PageDescriptor, options: PageRestoreOptions = {}): Promise<PageModel | null> => {
         const ids = descriptor.editors.map((editor) => editor.id);
         appFs.protectCacheIds(ids);
         let transferred = false;
@@ -130,7 +133,7 @@ export class PagesPersistenceModel {
         }
     };
 
-    constructPage = async (descriptor: PageDescriptor, options: { seedSecondaryViewsWidth?: boolean } = {}): Promise<RestoreAttempt> => {
+    constructPage = async (descriptor: PageDescriptor, options: PageRestoreOptions = {}): Promise<RestoreAttempt> => {
         const constructed: EditorModel[] = [];
         let page: PageModel | undefined;
         let failure: unknown;
@@ -157,6 +160,7 @@ export class PagesPersistenceModel {
                 try {
                     const editor = await editorRegistry.restoreFromDescriptor(d, {
                         mainEditorId: desc.mainEditorId,
+                        purpose: options.purpose,
                         requestFolderFallback: (request) => folderFallbacks.push(request),
                     });
                     if (editor) constructed.push(editor);

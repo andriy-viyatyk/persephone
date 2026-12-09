@@ -5,6 +5,8 @@ export interface CapabilityMethod {
     kind: "call" | "channel" | "open"; summary: string;
     args: { name: string; type: string; optional?: boolean; description?: string }[];
     returns?: string; timeoutMs: number; agent: boolean; payloadSchema?: unknown;
+    /** Channel methods only: the provider may keep its session across a page detach. */
+    resumable?: boolean;
 }
 export interface CapabilityProvider {
     id: string; version: number; provider: string; handlerKey: string; name: string;

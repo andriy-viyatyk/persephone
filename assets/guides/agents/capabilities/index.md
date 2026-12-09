@@ -12,7 +12,7 @@ This is the normative contract for the unified capability registry. A capability
 
 ## Manifest
 
-Declare `capabilities` as an array of at most 32 declarations. A board providing `call` or `channel` declares a `service` entry and `permissions.service: true`; `open` is served by its page. Providers using `persephone.capabilities.handle` must set `minBridgeVersion` to `1.50.0`. Board pages and services using `getCapability` must set `minBridgeVersion` to `1.51.0`. A declaration is independently rejected and reported in Board Info when invalid; other valid declarations remain available. Unknown fields are ignored. Limits below apply to new declarations; legacy normalization is specified separately.
+Declare `capabilities` as an array of at most 32 declarations. A board providing `call` or `channel` declares a `service` entry and `permissions.service: true`; `open` is served by its page. Providers using `persephone.capabilities.handle` must set `minBridgeVersion` to `1.50.0`. Board pages and services using `getCapability` must set `minBridgeVersion` to `1.51.0`. A board using resumable channel methods must set `minBridgeVersion` to `1.72.0`. A declaration is independently rejected and reported in Board Info when invalid; other valid declarations remain available. Unknown fields are ignored. Limits below apply to new declarations; legacy normalization is specified separately.
 
 | Field | Contract |
 |---|---|
@@ -35,6 +35,7 @@ Each method is an object with these fields; unknown fields are ignored.
 | `returns` | Optional human-readable string, at most 512 characters; absent means unspecified. For `open`, this describes the method's `result` value only; the agent surface wraps it with the optional `pageId`. |
 | `timeoutMs` | Positive safe integer milliseconds, default 10,000, maximum 600,000. End-to-end deadline for `call` and `open`, and channel establishment only for `channel`. |
 | `agent` | Boolean, default `true`; `false` hides the method from agent discovery and invocation. Channels are never callable by agents. |
+| `resumable` | Optional boolean; valid only for `kind: "channel"`. When true, a board-page frame disappearing without closing the channel detaches it so its provider can retain and reattach the session. The provider receives an opaque owner key and owner-release notification; page close or a failed page move ends sessions for that owner. Explicit channel close remains a close. |
 
 Descriptors describe positional JSON arguments, generate signatures and typed discovery, and are not an executable schema. Providers validate argument values and results; platform-defined payload checks such as `certificate.view` and `theme.edit` remain in force. `call` and `open` arguments/results must be JSON values (no `undefined`, non-finite numbers, functions, cycles or binary values); use `null` for no result. A channel method takes one JSON object argument, default `{}`, whose `type` is supplied by the router; it must not contain `type`. Channel data remains structured-cloneable, including binary data.
 

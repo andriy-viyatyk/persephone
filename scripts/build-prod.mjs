@@ -229,7 +229,8 @@ console.log("\nBuilding node-script-host...");
 await build(nodeEsmEntryConfig("node-script-host", "src/node-script-host/index.ts", ".vite/node-script-host"));
 
 console.log("\nBuilding terminal-host...");
-await build(nodeEsmEntryConfig("terminal-host", "src/terminal-host/index.ts", ".vite/terminal-host"));
+// The host file ships outside the asar with no node_modules, so xterm is bundled in (node-pty is loaded by createRequire).
+await build(nodeEsmEntryConfig("terminal-host", "src/terminal-host/index.ts", ".vite/terminal-host", { bundleDependencies: true }));
 
 console.log("\nBuilding test-host...");
 await build(nodeEsmEntryConfig("test-host", "src/test-host/index.ts", ".vite/test-host", { bundleDependencies: true }));

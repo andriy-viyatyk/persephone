@@ -5,6 +5,8 @@ import { createLinkData } from "../../../shared/link-data";
 import { appWindow, signalReadyToQuit } from "../window";
 import { ui } from "../ui";
 import { guard } from "../../core/utils/guard";
+import { rendererRpc } from "../renderer-rpc";
+import type { RendererRpcMethods } from "../../../ipc/renderer-rpc";
 import { boardEditorId } from "../../../shared/board/board-editor-id";
 import type { EventPayload } from "../../../ipc/event-types";
 import type { LaunchInput } from "../../../shared/launch-input";
@@ -33,7 +35,7 @@ export class RendererEventsService {
             this.queueStartupEvent(() => this.openLaunchInput({ kind: "diff", ...params })),
         );
         rendererEvents.eShowPage.subscribe((pageId) => this.queueStartupEvent(() => this.handleShowPage(pageId)));
-        rendererEvents.eMovePageIn.subscribe((data) => this.queueStartupEvent(() => this.handleMovePageIn(data)));
+        rendererRpc.register("movePageIn", (data) => this.runAfterStartup(() => this.handleMovePageIn(data)));
         rendererEvents.eMovePageOut.subscribe((pageId) => this.queueStartupEvent(() => this.handleMovePageOut(pageId)));
 
         // URL opening
@@ -107,9 +109,18 @@ export class RendererEventsService {
         await guard(t("api.failedToShowPage"), () => pages.navigation.showPage(pageId));
     };
 
-    private handleMovePageIn = async (data: EventPayload<"eMovePageIn">) => {
-        await guard(t("api.failedToMovePage"), () => pages.lifecycle.movePageIn(data));
-    };
+    private handleMovePageIn = async (data: RendererRpcMethods["movePageIn"]["params"]): Promise<string[] | null> =>
+        (await guard(t("api.failedToMovePage"), () => pages.lifecycle.movePageIn(data))) ?? null;
+
+    /** Runs after the startup queue drains, so a move into a fresh window waits for its own restore. */
+    private runAfterStartup<T>(operation: () => Promise<T>): Promise<T> {
+        return new Promise<T>((resolve, reject) => {
+            this.queueStartupEvent(async () => {
+                try { resolve(await operation()); }
+                catch (error: unknown) { reject(error); }
+            });
+        });
+    }
 
     private handleMovePageOut = async (pageId: EventPayload<"eMovePageOut">) => {
         await guard(t("api.failedToMovePage"), () => pages.lifecycle.movePageOut(pageId));

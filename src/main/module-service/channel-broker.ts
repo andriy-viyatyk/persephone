@@ -6,6 +6,8 @@ import { errMessage } from "../../shared/utils";
 import { isServiceChannelClose, serviceChannelCloseFrame, type ServiceChannel } from "../../shared/service-channel";
 import { openElectronServiceChannel } from "../../shared/service-channel-node";
 import { deliverConsumerPort, type ChannelDelivery } from "../channel-delivery";
+import { isDetachedError } from "../../shared/channel-resume";
+import { consumerCloseForProvider, consumerGoneForProvider } from "./relay-ends";
 
 type CloseReason = { code: string; message: string };
 
@@ -38,10 +40,12 @@ interface RelayDeliveryOptions {
     boardId: string;
     consumer: string;
     openMessage: unknown;
-    info: { interface: { id: string; version: number }; caller: CapabilityCallerIdentity };
+    info: { interface: { id: string; version: number }; caller: CapabilityCallerIdentity; ownerKey?: string };
     delivery: ChannelDelivery;
+    /** A resumable channel: a consumer that vanishes without closing is a detach, not a close. */
+    detachable: boolean;
     cleanup(): void;
-    setDeliveredClose(close: (reason: CloseReason) => void): void;
+    setDeliveredClose(close: (reason: CloseReason) => void, detach: () => void): void;
 }
 
 type DeliveryOptions = DirectDeliveryOptions | RelayDeliveryOptions;
@@ -132,19 +136,23 @@ export class ServiceChannelBroker {
 
     async openCapabilityChannel(record: ServiceRecord, consumer: string, openMessage: unknown,
         info: RelayDeliveryOptions["info"], signal: AbortSignal, reauthorize: () => void,
-        ensureStarted: () => Promise<void>, delivery?: ChannelDelivery): Promise<ServiceChannel | CapabilityRelay> {
+        ensureStarted: () => Promise<void>, delivery?: ChannelDelivery, detachable = false): Promise<ServiceChannel | CapabilityRelay> {
         const consumerCount = [...this.capabilityChannels.values()].filter((item) => item.consumer === consumer).length;
         const serviceCount = [...this.capabilityChannels.values()].filter((item) => item.record === record).length;
         if (consumerCount >= MAX_SERVICE_CHANNELS_PER_BOARD || serviceCount + record.channels.size >= MAX_SERVICE_CHANNELS_PER_SERVICE) throw new ServiceError("busy");
         const channelId = this.context.newChannelId();
         let channel: ServiceChannel | undefined;
         let deliveredClose: ((reason: CloseReason) => void) | undefined;
+        let deliveredDetach: (() => void) | undefined;
         let cancelStartup: ((error: unknown) => void) | undefined;
         const abort = () => {
             const error = signal.reason ?? new ServiceError("cancelled");
             const reason = { code: (error as { code?: string }).code ?? "cancelled", message: errMessage(error) };
             if (channel) channel.close(reason);
-            else if (deliveredClose) deliveredClose(reason);
+            else if (deliveredClose) {
+                if (detachable && deliveredDetach && isDetachedError(error)) deliveredDetach();
+                else deliveredClose(reason);
+            }
             else cancelStartup?.(error);
         };
         const cleanup = () => { this.capabilityChannels.delete(channelId); signal.removeEventListener("abort", abort); };
@@ -168,7 +176,7 @@ export class ServiceChannelBroker {
                 return channel;
             }
             return await this.deliver({ kind: "relay", channelId, record, boardId: consumer, consumer, openMessage, info, delivery,
-                cleanup, setDeliveredClose: (close) => { deliveredClose = close; } });
+                detachable, cleanup, setDeliveredClose: (close, detach) => { deliveredClose = close; deliveredDetach = detach; } });
         } catch (error) { cleanup(); throw error; }
     }
 
@@ -202,7 +210,7 @@ export class ServiceChannelBroker {
     }
 
     private deliverRelay(options: RelayDeliveryOptions): CapabilityRelay {
-        const { record, boardId, openMessage, info, delivery, cleanup, channelId } = options;
+        const { record, boardId, openMessage, info, delivery, cleanup, channelId, detachable } = options;
         const { port1, port2 } = this.context.createChannel();
         const relay = this.context.createChannel();
         const listeners = new Set<() => void>();
@@ -219,11 +227,21 @@ export class ServiceChannelBroker {
             try { relay.port1.postMessage(serviceChannelCloseFrame(reason)); } catch { /* Peer exited. */ }
             finish();
         };
-        options.setDeliveredClose(deliveredClose);
+        // The consumer is gone without a close frame: the provider is told by `consumerGoneForProvider`.
+        const consumerGone = () => {
+            const frame = consumerGoneForProvider(detachable);
+            try { port1.postMessage(frame); } catch { /* Peer exited. */ }
+            try { relay.port1.postMessage(frame); } catch { /* Peer exited. */ }
+            finish();
+        };
+        options.setDeliveredClose(deliveredClose, consumerGone);
         port1.on("message", ({ data }) => { try { relay.port1.postMessage(data); } catch { finish(); } if (isServiceChannelClose(data)) finish(); });
-        relay.port1.on("message", ({ data }) => { try { port1.postMessage(data); } catch { finish(); } if (isServiceChannelClose(data)) finish(); });
+        relay.port1.on("message", ({ data }) => {
+            try { port1.postMessage(isServiceChannelClose(data) ? consumerCloseForProvider(data) : data); } catch { finish(); }
+            if (isServiceChannelClose(data)) finish();
+        });
         port1.on("close", () => deliveredClose({ code: "handler-closed", message: "Channel disconnected." }));
-        relay.port1.on("close", () => deliveredClose({ code: "channel-closed", message: "Channel disconnected." }));
+        relay.port1.on("close", consumerGone);
         port1.start(); relay.port1.start();
         try {
             const process = record.current;

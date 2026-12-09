@@ -10,8 +10,9 @@ import type {
     CapabilityInvokeContext,
     CapabilityProvider,
 } from "../ipc/capability-bus-channels";
-import type { CapabilityErrorCode, CapabilityJson } from "../shared/capability-contract";
-import { capabilityRouter, publicCapabilityProvider, type CapabilityCaller } from "./capability-router";
+import { isResumeAwareCapability, type CapabilityErrorCode, type CapabilityJson } from "../shared/capability-contract";
+import { capabilityRouter, publicCapabilityProvider, type BoundCapability, type CapabilityCaller } from "./capability-router";
+import type { ResumeOwner } from "./capability-resume/ResumeOwner";
 import type { ChannelDelivery } from "./channel-delivery";
 import { onWebContentsGone } from "./webcontents-lifetime";
 
@@ -28,6 +29,8 @@ export interface CapabilityClientProfile {
     watchOwnerLifetime?: boolean;
     /** Keep a channel request in the active map until its channel closes (board page only). */
     retainChannelRequests?: boolean;
+    /** The page owner for a bound capability (board page only); asked only for resume-aware capabilities. */
+    resumeOwner?: (bound: BoundCapability) => ResumeOwner | undefined;
 }
 
 export type CapabilityInvokeRoute =
@@ -125,8 +128,10 @@ export class CapabilityClient {
             let channelOpen = false;
             try {
                 const invocationParentRequestId = parent?.requestId ?? parentRequestId;
+                const resume = isResumeAwareCapability(bound.registration.methods) ? this.profile.resumeOwner?.(bound) : undefined;
                 const invocation = capabilityRouter.createInvocationContext(bound, { signal: controller.signal,
                     ...(owner ? { owner, target: owner } : {}),
+                    ...(resume ? { resume } : {}),
                     ...(invocationParentRequestId ? { parentRequestId: invocationParentRequestId } : {}) });
                 try {
                     const value = await capabilityRouter.invoke(bound, request.method, request.args, { invocation,

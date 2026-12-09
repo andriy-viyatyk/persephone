@@ -82,14 +82,14 @@ export function initBoardHandlers(): void {
         disposeBoardPort: async (_event, boardId: string): Promise<void> => {
             boardHostService.disposeBoardPort(boardId);
         },
-        setBoardBusy: async (_event, ownerId: string, busy: boolean): Promise<void> => {
-            boardHostService.setBoardBusy(ownerId, busy);
+        setBoardBusy: async (event, ownerId: string, busy: boolean): Promise<void> => {
+            boardHostService.setBoardBusy(event.sender.id, ownerId, busy);
         },
         setBoardCallTimeout: async (_event, timeoutMs: number): Promise<void> => {
             boardHostService.setBoardCallTimeout(timeoutMs);
         },
-        reapBoardOwner: async (_event, ownerId: string): Promise<void> => {
-            boardHostService.reapBoardOwner(ownerId);
+        reapBoardOwner: async (event, ownerId: string): Promise<void> => {
+            boardHostService.reapBoardOwner(event.sender.id, ownerId);
         },
         registerBoardFrame: async (
             event: IpcMainEvent,

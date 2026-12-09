@@ -8,11 +8,8 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
-*(none)*
-
 ## Planned
 
-- **EPIC-232** — [Terminal sessions survive a page move to another window](epics/EPIC-232.md) — not split into tasks yet
 - *(no epic)*
   - [ ] [US-2269: Promotion follow-ups (tracking)](tasks/US-2269-promotion-follow-ups/README.md) — what US-2265 left open: 3 maintainer waits + Glama rating, Glama Auto-Release and ai-vision npm keywords (user), optional articles/pitches
   - [ ] US-2303: A Board Info page restored after a window restart comes back as an "Empty" tab (seen in EPIC-229; likely the source of the "Empty" tabs EPIC-227 left) — not investigated

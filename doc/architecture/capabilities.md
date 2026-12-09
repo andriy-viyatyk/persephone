@@ -32,6 +32,8 @@ pipeline, but `ILinkData.target` does not name a capability.
 | [`src/ipc/renderer-rpc.ts`](../../src/ipc/renderer-rpc.ts), [`src/main/renderer-rpc.ts`](../../src/main/renderer-rpc.ts) and [`src/renderer/api/renderer-rpc.ts`](../../src/renderer/api/renderer-rpc.ts) | Typed main-to-renderer RPC, including capability-open cancellation and caller-owned no-timeout requests. |
 | [`src/ipc/capability-bus-channels.ts`](../../src/ipc/capability-bus-channels.ts) | Shared capability request, outcome and intent types used at IPC and board-frame boundaries. |
 | [`src/main/audio-service.ts`](../../src/main/audio-service.ts) and [`src/renderer/audio/audio-window.ts`](../../src/renderer/audio/audio-window.ts) | Main-owned `audio@1` channel lifecycle and the isolated hidden renderer that owns shared capture/playback resources. |
+| [`src/main/board-host/BoardOwnerLifetime.ts`](../../src/main/board-host/BoardOwnerLifetime.ts) and [`src/main/capability-resume/PageChannelOwners.ts`](../../src/main/capability-resume/PageChannelOwners.ts) | Page owner lifetime across frame disposal and page moves; opaque per-provider resume keys and owner-release notifications. |
+| [`src/main/terminal-service.ts`](../../src/main/terminal-service.ts), [`src/main/terminal-resume.ts`](../../src/main/terminal-resume.ts) and [`src/terminal-host/session-registry.ts`](../../src/terminal-host/session-registry.ts) | Platform terminal channel/session lifecycle, page-owned session lookup, attach and owner release. |
 | [`src/main/media-grants.ts`](../../src/main/media-grants.ts) and [`src/main/one-shot-frame-grant.ts`](../../src/main/one-shot-frame-grant.ts) | Per-kind one-shot grants for recording, Voice Typing, Transcript, and hidden audio-window capture, with optional frame and target binding. |
 
 Board pages and board services use the bridge `persephone.capabilities` client. They resolve a
@@ -157,6 +159,17 @@ capability channel limits each message to 1 MiB and allows 256 messages in fligh
 channel counts are bounded as specified in
 [`src/shared/capability-limits.ts`](../../src/shared/capability-limits.ts).
 
+Channel methods may opt into page resumption with `resumable: true`. This flag is valid only for
+`kind: "channel"`; it makes the capability resume-aware without changing the channel transport.
+For a board-page caller, main derives an opaque owner key scoped to the page, caller board and
+provider registration and passes it to the provider. When the frame disappears without an
+explicit close, a resumable channel detaches and the provider can keep its session. Providers
+receive owner release when the page closes or a move fails, and should release all sessions for
+that owner. Explicit channel close still closes that session. Channels without the flag and calls
+from callers without a board-page owner retain their existing teardown behavior. The shared
+`BoardOwnerLifetime` coordinates releases with the page-move hand-off so source-window teardown
+does not release a page that the target has restored.
+
 ## Platform-owned `audio@1` methods
 
 Microphone capture accepts `processing: "raw"` as of bridge 1.53.0. Raw and default requests use
@@ -225,9 +238,14 @@ as `persephone`; board services may also provide `terminal@1` and must implement
 backpressure behavior and lifecycle. A consumer declares a matching `uses` grant, which the trust dialog classifies
 as Full access. `persephone.capabilities.providers("terminal")` lists visible platform and board providers, so a
 board provider can appear beside the platform registration. The platform `open` method is a channel, not an
-`open`-kind page dispatch; `shells()` is a call. `connections()` is an optional call only for connection-based
+`open`-kind page dispatch; `shells()` is a call. `sessions()` lists the calling board page's retained sessions and
+`attach()` opens a resumable channel for one of them. `open` and `attach` are resumable channel methods; `sessions()`
+is a call. A page reload or cross-window move detaches the channel while keeping the session and terminal screen, then
+the same page can attach again. Explicit channel close still ends the session; page close releases every session
+owned by that page. `connections()` is an optional call only for connection-based
 providers; its stable opaque IDs and credential-free labels identify saved connections. The local provider does not
-declare it and rejects `connection` in `open`. `opened.dialect` is optional and reports `posix`, `powershell`, or
+declare it and rejects `connection` in `open`. Page-owned `opened` responses include `sessionId`; attach responses
+also set `resumed: true` and send a serialized terminal screen before live output. `opened.dialect` is optional and reports `posix`, `powershell`, or
 `cmd` when known. Consumers can pause and resume PTY reads; providers combine that state with channel writability
 before resuming. Unknown messages terminate with `invalid-message`. A remote bash provider can set
 `PERSEPHONE_SHELL_LOGIN=1` to use login profiles; local Linux sessions retain `.bashrc` behavior. Agents cannot

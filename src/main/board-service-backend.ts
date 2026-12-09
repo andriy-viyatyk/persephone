@@ -10,7 +10,7 @@ interface InvocationTracker { trackInvocation(context: MainCapabilityInvocationC
 
 export class BoardServiceBackend implements CapabilityBackend {
     constructor(
-        private readonly supervisor: Pick<typeof moduleServiceSupervisor, "callCapability" | "openCapabilityChannel">,
+        private readonly supervisor: Pick<typeof moduleServiceSupervisor, "callCapability" | "openCapabilityChannel" | "releaseOwner">,
         private readonly invocations: InvocationTracker,
     ) {}
 
@@ -34,6 +34,7 @@ export class BoardServiceBackend implements CapabilityBackend {
             chain: [...invocation.chain, registration.handlerKey],
             depth: invocation.depth + 1,
             ...(invocation.originatingWindowId !== undefined ? { originatingWindowId: invocation.originatingWindowId } : {}),
+            ...(invocation.resume ? { ownerKey: invocation.resume.key } : {}),
         };
         const untrackInvocation = this.invocations.trackInvocation(callContext);
         try {
@@ -49,9 +50,14 @@ export class BoardServiceBackend implements CapabilityBackend {
         if (!provider) throw codedError("untrusted");
         const consumer = "provider" in bound.caller ? capabilityRegistry.board(bound.caller.provider) : undefined;
         const owner = "provider" in bound.caller ? `${bound.caller.kind}:${bound.caller.provider}` : "platform";
+        const resume = invocation.resume;
+        const detachable = !!resume && registration.methods[method]?.resumable === true;
+        // A page that vanishes while the provider holds a detached session has no channel left to tell the provider with.
+        if (detachable) resume.onReleased(`service:${provider.boardRoot}`, () => this.supervisor.releaseOwner(provider.boardRoot, resume.key));
         return this.supervisor.openCapabilityChannel(provider.boardRoot, owner,
             bound.caller.kind === "board-service" ? consumer?.boardRoot : undefined, { ...argument, type: method },
-            { interface: { id: registration.id, version: registration.version }, caller: invocation.caller }, invocation.signal,
-            reauthorize, delivery);
+            { interface: { id: registration.id, version: registration.version }, caller: invocation.caller,
+                ...(resume ? { ownerKey: resume.key } : {}) }, invocation.signal,
+            reauthorize, delivery, detachable);
     }
 }
