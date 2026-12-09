@@ -21,6 +21,10 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Boards can set a clean title for their page.** A board can show a title that reflects its current view; clearing it restores the board name. File and folder pages keep their source title. Placeholder pages no longer show a misleading content-source badge in the footer.
 - **Terminal sessions stay with their page.** Move a Terminal page to another window or reload the board and supported providers reconnect the running session with its screen and scrollback. Closing the tab or page still ends it.
 
+### Improvements
+
+- **Text and dialogs are easier to read.** Plain text and Markdown pages no longer flag ambiguous or invisible Unicode characters or highlight every copy of the word under the caret; code pages keep those aids. Centered dialogs stand out more clearly with an accent edge and shadow.
+
 ---
 
 ## Version 5.0.24

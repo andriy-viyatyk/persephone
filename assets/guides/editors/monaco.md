@@ -12,6 +12,9 @@ provides syntax highlighting, IntelliSense, find/replace, multi-cursor editing, 
 column selection, and `Ctrl+Y` line deletion. Markdown and HTML text pages also support converted
 clipboard paste with `Ctrl+Shift+V`.
 
+Plain text and Markdown pages do not mark ambiguous or invisible Unicode characters or highlight
+every occurrence of the word under the caret. These code-reading aids remain enabled for code pages.
+
 ## How to Open
 
 Open any text file or choose **Text Editor** from the page toolbar. It is the default for ordinary

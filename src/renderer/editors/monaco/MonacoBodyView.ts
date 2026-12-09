@@ -43,6 +43,24 @@ function projectSliceKey(slice: HostSlice): string {
     return `${slice.language ?? ""}|${slice.filePath ?? ""}`;
 }
 
+/** Languages that hold prose, where Cyrillic and other non-Latin text is normal rather than a homoglyph trick. */
+const PROSE_LANGUAGES = new Set(["plaintext", "markdown"]);
+
+/**
+ * Code-reading aids that get in the way of prose, so prose pages turn them off:
+ * - Unicode highlighting frames characters that look like ASCII (Cyrillic "а", "с", "у", ...) and invisible ones
+ *   such as non-breaking spaces, which boxes ordinary words in non-English text.
+ * - Occurrence highlighting marks every copy of the word under the caret.
+ * Every value is always set, so switching a page from prose to code turns them back on.
+ */
+function codeAidOptions(language: string | undefined): monaco.editor.IEditorOptions {
+    const code = !PROSE_LANGUAGES.has(language ?? "plaintext");
+    return {
+        unicodeHighlight: { ambiguousCharacters: code, invisibleCharacters: code },
+        occurrencesHighlight: code ? "singleFile" : "off",
+    };
+}
+
 export class MonacoBodyView extends VanillaView<{ model: MonacoEditor }> {
     private model: MonacoEditor;
     private host: TextFileModel | null = null;
@@ -267,6 +285,7 @@ export class MonacoBodyView extends VanillaView<{ model: MonacoEditor }> {
                 dropIntoEditor: { enabled: false },
                 wordWrap: this.model.wordWrap ? "on" : "off",
                 wrappingIndent: "same",
+                ...codeAidOptions(slice.language),
             },
         };
     }
