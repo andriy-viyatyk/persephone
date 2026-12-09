@@ -8,16 +8,7 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
-- **EPIC-231** — [Terminal board and `terminal@1` capability](epics/EPIC-231.md)
-  - [ ] US-2307: Spike — node-pty in Persephone (build for Castlabs Electron, utility process, packaging; go/no-go)
-  - [ ] [US-2308: Platform `terminal@1` provider (local PTY)](tasks/US-2308-terminal-local-provider/README.md)
-  - [ ] [US-2309: Board bridge — set the page title](tasks/US-2309-board-page-title/README.md) (needed by BT-122)
-  - [ ] US-2310: Footer source badge only for real content sources (board, Git Tree, toolset pages showed a "Local file" folder icon for their placeholder pipe)
-  - [ ] BT-122 (persephone-boards): Terminal board — pages bound to a provider, left tab panel, sessions
-  - [ ] BT-126 (persephone-boards): Terminal board — agent access (AiVision model + `open` capability)
-  - [ ] BT-123 (persephone-boards): SSH board `terminal@1` provider
-  - [ ] BT-124 (persephone-boards): Verification and release prep
-  - [ ] BT-125 (persephone-boards): Kudu board `terminal@1` provider — Linux App Service via Kudu WebSSH (long-polling); Windows out of scope
+*(none)*
 
 ## Planned
 

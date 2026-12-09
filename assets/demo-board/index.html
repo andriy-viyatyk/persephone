@@ -157,6 +157,17 @@
 
         <!-- ════════════════════════ CAPABILITIES ════════════════════════ -->
         <section class="panel" data-panel="capabilities">
+            <h2><code>persephone.setPageTitle()</code> — set the board page title</h2>
+            <p class="muted">
+                A trusted board's main frame can set the title of its plain-board page. Pass
+                <code>null</code> to restore the manifest or folder title. File and folder editor
+                pages ignore this request. Requires bridge <code>1.71.0</code>.
+            </p>
+            <div class="row">
+                <button class="p-btn primary" data-test="setPageTitle">set title to “Demo — Local”</button>
+                <button class="p-btn" data-test="clearPageTitle">restore default title</button>
+            </div>
+
             <h2><code>persephone.pageState</code> — opaque page-scoped UI data</h2>
             <p class="muted">
                 Store larger values without adding them to the page descriptor or requesting a

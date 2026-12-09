@@ -1,3 +1,26 @@
+## EPIC-231 — Terminal board and `terminal@1` capability
+
+Completed 2026-12-09. A Terminal page shows real terminals (TUIs, colours, resize, paste) with a browser-style left tab
+panel, one session per tab, and is bound for life to one target: local shells through the platform `terminal@1`
+provider (node-pty in its own utility process, PowerShell / cmd / WSL / `$SHELL`, shell-integration markers), or a saved
+SSH or Kudu (Linux App Service, WebSSH) connection through those boards' providers. Agents open sessions through the
+`terminal.session` open capability and drive them through the page's AiVision model (`run`, `screen`, `type`, `keys`,
+`waitFor`), always in a visible tab. Board work (Terminal 1.0.0, SSH 1.1.0, Kudu 1.1.0, unpublished) is logged in
+persephone-boards as BT-122..BT-126. [Epic doc](EPIC-231.md).
+
+- [x] US-2307: Spike — node-pty in Persephone (go: N-API, Windows prebuilds, Linux node-gyp build)
+- [x] US-2308: Platform `terminal@1` provider (local PTY)
+- [x] US-2309: Board bridge — set the page title
+- [x] US-2310: Footer source badge only for real content sources
+- [x] BT-122, BT-123, BT-124, BT-125, BT-126 (persephone-boards)
+- **Verified** live: Windows dev and packaged (`npm run dist`) builds (shells, markers and exit codes, 2.3 MB output in
+  order, process tree ends on close, Full access in the trust dialog); `persephone-vm` over SSH (`vim`, `htop`,
+  resize, two tabs, Linux node-pty build and bash integration); agent exit check over SSH; a Linux App Service over
+  Kudu WebSSH with read-only commands.
+- **Not verified:** the user exit checks (Windows `claude` / `codex` sessions, Persephone running on `persephone-vm`);
+  Kudu publishing (Basic) credentials; slow-consumer backpressure on the remote providers; WebGL context-loss fallback.
+- **Review fix at close:** terminal channels lost their close reason; it now travels in the existing typed close frame.
+
 ## EPIC-230 — Several board catalogs
 
 Completed 2026-12-07. Settings → Integrations → Board Catalogs lists the catalog sources in priority order and adds

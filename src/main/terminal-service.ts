@@ -200,9 +200,8 @@ class TerminalService {
 
     private close(record: TerminalChannelRecord, code: string, message: string): void {
         if (record.closed) return;
-        try { this.process?.postMessage({ type: "close-session", generation: this.generation, channelId: record.id } satisfies TerminalHostRequest); } catch { /* Host may be exiting. */ }
+        try { this.process?.postMessage({ type: "close-session", generation: this.generation, channelId: record.id, reason: { code, message } } satisfies TerminalHostRequest); } catch { /* Host may be exiting. */ }
         for (const port of record.ports) { try { port.close(); } catch { /* Port already closed. */ } }
-        void code; void message;
         this.finish(record);
     }
 

@@ -13,6 +13,7 @@ persephone/
 │   ├── shared/             # Shared types, constants, cross-process helpers, board manifest/value objects and service-channel protocol, plus i18n runtime/catalogs
 │   ├── module-service-host/ # Typed utility-process host, split into lifecycle, request, provider, capability, and service-API modules
 │   ├── node-script-host/    # Typed entry point for Node-style scripts executed in an Electron utility process
+│   ├── terminal-host/       # Utility-process PTY host for local terminal sessions
 │   ├── test-host/           # Web-app and UI test host, context APIs, app proxy, runner, and reports; json-lines-reporter.ts owns JSONL stdout formatting
 │   ├── ipc/                # Cross-process contracts, including test-host startup and test-instance options
 │   ├── renderer.ts          # Locale/NLS and synchronous theme preflight; app bootstrap and mount

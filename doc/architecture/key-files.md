@@ -70,6 +70,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Main capability registry (platform and eligible board provider index) | `/src/main/capability-registry.ts` |
 | Main capability authorization, resolution and routing | `/src/main/capability-router.ts` |
 | Main audio capability channel owner (authorization rechecks, hidden window lifecycle, per-caller channels and capture indicator count) | `/src/main/audio-service.ts`, `/src/main/audio-capture-state.ts` |
+| Platform terminal capability backend adapter and channel/session owner | `/src/main/terminal-backend.ts`, `/src/main/terminal-service.ts` |
+| Local terminal utility-process host (PTY sessions, shell discovery, message protocol and teardown) | `/src/terminal-host/index.ts`, `/src/terminal-host/session.ts`, `/src/terminal-host/session-kill.ts`, `/src/terminal-host/shells.ts`, `/src/terminal-host/terminal-messages.ts` |
 | Global audio mute lease owner (composes board leases with local webContents mute state and applies effective mute across managed application contents) | `/src/main/global-mute-service.ts` |
 | Hidden audio renderer host and capture-source pool, playback, source subscriptions, gate and channel protocol | `/src/renderer/audio/audio-window.ts`, `/src/renderer/audio/CaptureSourcePool.ts`, `/src/renderer/audio/PlaybackChannel.ts`, `/src/renderer/audio/dsp/ComputerAudioGate.ts`, `/src/renderer/audio/dsp/PcmAudioCapture.ts` |
 | DTLN microphone cleaning pipeline, timestamped loopback alignment, and worker | `/src/renderer/audio/dsp/DtlnAudioPipeline.ts`, `/src/renderer/audio/dsp/DtlnEngine.ts`, `/src/renderer/audio/dsp/LoopbackReference.ts`, `/src/renderer/audio/dsp/dtln-cleaning-worker.ts`, `/src/renderer/audio/dsp/echo-tuning.ts`, `/src/renderer/audio/dsp/PcmAudioCapture.ts` |
@@ -233,7 +235,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Shared content-pipe source watching and moved-source rebuilding | `/src/renderer/content/source-watch.ts` |
 | Typed provider-error reporting for source recovery | `/src/renderer/content/source-recovery.ts` |
 | Pipe resolvers (Layer 2; HTTP content extensions and eligible board claims inform browser-vs-content routing; `.pdf` retains its browser fallback) | `/src/renderer/content/resolvers.ts` |
-| Link resolution and URL path/fragment helpers | `/src/renderer/content/link-utils.ts` |
+| Link resolution and URL path/fragment helpers, including virtual-pipe source detection | `/src/renderer/content/link-utils.ts` |
 | Open handler (Layer 3)   | `/src/renderer/content/open-handler.ts`           |
 | HTTP provider (content-only default User-Agent; `nodeFetch` remains header-neutral) | `/src/renderer/content/providers/HttpProvider.ts` |
 | cURL/fetch parser        | `/src/renderer/core/utils/curl-parser.ts`         |
@@ -359,7 +361,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Page toolbar native view and editor catalog switch projection (File Explorer, page-history buttons, catalog subscription, toolbar slots, and toolbar/node option parity) | `/src/renderer/editors/base/PageToolbarView.ts`, `/src/renderer/editors/base/editor-switch-options.ts` |
 | Page Back/Forward toolbar buttons (reactive destination titles, enabled state, and shared user-action routing) | `/src/renderer/editors/base/PageHistoryButtonsView.ts` |
 | Native editor toolbar view | `/src/renderer/editors/base/EditorToolbarView.ts` |
-| Shared editor status bar / footer (`script` toggle · optional board start/end slots · legacy contributions slot · pipe status · provider icon · encoding label; mounted by `TextChromeView`, `BoardEditorView`, Image, Video and Archive) | `/src/renderer/editors/base/EditorStatusBarView.ts` |
+| Shared editor status bar / footer (`script` toggle · optional board start/end slots · legacy contributions slot · pipe status · source-only provider badge · encoding label; mounted by `TextChromeView`, `BoardEditorView`, Image, Video and Archive) | `/src/renderer/editors/base/EditorStatusBarView.ts` |
 | Page-pipe resolution shared by the pipe status and the provider badge (`subscribePagePipe`) | `/src/renderer/components/pipe-status/page-pipe.ts` |
 | Image-export capability (`exportPng`/`suggestedImageName`; Mermaid/SVG/Image/HTML) | `/src/renderer/editors/base/IImageExport.ts` |
 | Shared image actions and toolbar (PNG copy/save, open/edit actions, and editor-specific failure handling) | `/src/renderer/editors/shared/image-actions.ts`, `/src/renderer/editors/shared/ImageActionsToolbarView.ts` |
@@ -824,6 +826,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Board shim shared primitives (`SettledValue`, `Listeners`, and descriptor-preserving API composition) | `/src/board-shim/primitives.ts` |
 | Board main-port channel (queue, typed RPC, calls/events, runner/watch/theme routing, service-port delivery, and disposal) | `/src/board-shim/main-port-channel.ts`, `/src/board-shim/service-port-inbox.ts` |
 | Board page and source APIs (page lifecycle, save/discard, busy, voice typing, source events, file paths, working-folder declaration, and content opening) | `/src/board-shim/page-api.ts`, `/src/board-shim/source-api.ts` |
+| Board page-title bridge (trusted main-frame title requests, host-frame routing and page-title state) | `/src/board-shim/page-api.ts`, `/src/ipc/board-bridge/frame-protocol.ts`, `/src/renderer/editors/board/frame/page-title-bridge.ts`, `/src/renderer/editors/board/model/BoardPageTitle.ts` |
 | Board host-content and shared-state APIs | `/src/board-shim/host-content-api.ts`, `/src/board-shim/shared-state-api.ts` |
 | Board chrome, settings, themes, and localization APIs | `/src/board-shim/chrome-api.ts`, `/src/board-shim/settings-api.ts`, `/src/board-shim/themes-api.ts`, `/src/board-shim/i18n-api.ts` |
 | Board file and service APIs (file access, watches, TypeScript projects, board opening, services, and providers) | `/src/board-shim/files-api.ts`, `/src/board-shim/service-api.ts` |

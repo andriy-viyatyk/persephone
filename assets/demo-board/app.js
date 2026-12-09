@@ -170,6 +170,17 @@
 
     // ── Demo actions (wired to [data-test] buttons) ─────────────────────
     const tests = {
+        async setPageTitle() {
+            header("persephone.setPageTitle");
+            await P.setPageTitle("Demo — Local");
+            print("Set the plain-board page title to Demo — Local.");
+        },
+        async clearPageTitle() {
+            header("persephone.setPageTitle(null)");
+            await P.setPageTitle(null);
+            print("Restored the manifest or folder title.");
+        },
+
         // --- opaque page-scoped UI state -----------------------------------
         async pageStateSave() {
             header("persephone.pageState.set");

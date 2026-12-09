@@ -1,4 +1,5 @@
 import type { MessagePortMain, ParentPort } from "electron";
+import { serviceChannelCloseFrame } from "../shared/service-channel";
 import { toWireError } from "../shared/wire-error";
 import type { TerminalHostRequest, TerminalHostResponse } from "./terminal-messages";
 import { detectShells } from "./shells";
@@ -50,12 +51,17 @@ parentPort.on("message", (event: UtilityMessageEvent) => {
     }
     if (request.type === "close-session") {
         const port = sessions.get(request.channelId);
-        if (port) { sessions.delete(request.channelId); try { port.close(); } catch { /* Already closed. */ } }
+        if (port) {
+            try { port.postMessage(serviceChannelCloseFrame(request.reason)); } catch { /* Already closed. */ }
+            sessions.delete(request.channelId);
+            try { port.close(); } catch { /* Already closed. */ }
+        }
         else post({ type: "session-closed", generation, channelId: request.channelId });
         return;
     }
     if (request.type === "shutdown") {
         for (const [channelId, port] of sessions) {
+            try { port.postMessage(serviceChannelCloseFrame({ code: "handler-closed", message: "Terminal service is shutting down." })); } catch { /* Already closed. */ }
             try { port.close(); } catch { /* Already closed. */ }
             post({ type: "session-closed", generation, channelId });
         }

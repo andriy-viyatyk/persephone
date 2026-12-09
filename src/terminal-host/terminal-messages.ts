@@ -4,7 +4,7 @@ export type TerminalHostRequest =
     | { type: "initialize"; generation: number }
     | { type: "shells-request"; generation: number; requestId: string }
     | { type: "open-session"; generation: number; channelId: string; open: TerminalOpenOptions; packageDirectory: string; integrationDirectory: string }
-    | { type: "close-session"; generation: number; channelId: string }
+    | { type: "close-session"; generation: number; channelId: string; reason: WireError }
     | { type: "shutdown"; generation: number };
 
 export type TerminalHostResponse =

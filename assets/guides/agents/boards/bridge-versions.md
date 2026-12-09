@@ -6,6 +6,11 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.71.0` adds `persephone.setPageTitle(title)` for a trusted board's own plain-board page.
+Pass `null` to restore the manifest or folder title. Boards using it should declare
+`minBridgeVersion: "1.71.0"`; file and folder editor pages ignore the request. See [the bridge
+guide](bridge.md#set-the-board-page-title).
+
 Bridge `1.70.0` adds the manifest field `linkHandlers` (`[{ "schemes": ["db"], "capability": "<id>" }]`): a
 trusted board claims URL schemes and receives each link as an `open` capability intent with payload
 `{ url, source }`. `window.persephone` is unchanged; declare `minBridgeVersion: "1.70.0"` so older builds

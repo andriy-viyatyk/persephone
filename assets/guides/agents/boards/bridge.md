@@ -6,6 +6,19 @@ summary: "persephone.execute and executeNode, the themes bridge, page visibility
 
 # Boards — the execute channel, themes bridge and page state
 
+## Set the board page title
+
+`persephone.setPageTitle(title)` sets the title of the hosting page for a trusted board's main
+frame. Pass a string to set a title, or `null` to return to the title derived from the board
+manifest or folder name. The title is bounded by Persephone and applies only to plain-board pages;
+file and folder editor pages ignore the request. It requires bridge 1.71.0, so boards that depend
+on it should declare `minBridgeVersion: "1.71.0"`.
+
+```js
+await persephone.setPageTitle("Terminal — Local");
+await persephone.setPageTitle(null); // restore the default title
+```
+
 ## The `persephone.execute()` channel
 
 Every `execute()` and `executeNode()` call requires `execute: true`; the blank starter keeps it
