@@ -11,68 +11,12 @@ import { applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Pan
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import "../../../uikit/IconButton/IconButton.css";
+import { ThemePreviewView } from "../../../uikit/ThemePreview/ThemePreviewView";
+import { ContextMenuEvent } from "../../../core/events/context-menu";
+import { settings } from "../../../api/settings";
+import { DEFAULT_THEME_SLOTS, defaultThemeSettingKey, resolveDefaultThemeId, setDefaultTheme, type DefaultThemeSlot } from "../../../api/default-themes";
+import { themePreviewColors } from "../../../api/theme-preview-colors";
 import { createSectionRoot, panel, text } from "./settings-native";
-
-interface ThemePreviewProps {
-    bgDefault: string;
-    bgDark: string;
-    textDefault: string;
-    accentColor: string;
-}
-
-class ThemePreviewView extends VanillaView<ThemePreviewProps> {
-    private header: HTMLDivElement | undefined;
-    private body: HTMLDivElement | undefined;
-    private accentLine: HTMLDivElement | undefined;
-    private textLine: HTMLDivElement | undefined;
-    private shortLine: HTMLDivElement | undefined;
-
-    public constructor(props: ThemePreviewProps) {
-        const root = document.createElement("div");
-        root.dataset.type = "settings-theme-preview";
-        super(props, root);
-    }
-
-    protected onMount(): void {
-        this.header = document.createElement("div");
-        this.header.dataset.part = "header";
-        this.body = document.createElement("div");
-        this.body.dataset.part = "body";
-        this.accentLine = this.createLine("line-accent");
-        this.textLine = this.createLine("line-long");
-        this.shortLine = this.createLine("line-short");
-        this.body.append(this.accentLine, this.textLine, this.shortLine);
-        this.root.append(this.header, this.body);
-        this.applyProps(this.props);
-    }
-
-    protected onUpdate(props: ThemePreviewProps): void {
-        this.applyProps(props);
-    }
-
-    protected onDispose(): void {
-        this.header = undefined;
-        this.body = undefined;
-        this.accentLine = undefined;
-        this.textLine = undefined;
-        this.shortLine = undefined;
-    }
-
-    private createLine(part: string): HTMLDivElement {
-        const line = document.createElement("div");
-        line.dataset.part = "line";
-        line.dataset.kind = part;
-        return line;
-    }
-
-    private applyProps(props: ThemePreviewProps): void {
-        if (this.header) this.header.style.backgroundColor = props.bgDark;
-        if (this.body) this.body.style.backgroundColor = props.bgDefault;
-        if (this.accentLine) this.accentLine.style.backgroundColor = props.accentColor;
-        if (this.textLine) this.textLine.style.backgroundColor = props.textDefault;
-        if (this.shortLine) this.shortLine.style.backgroundColor = props.textDefault;
-    }
-}
 
 interface ThemeOption {
     theme: ThemeDefinition;
@@ -85,8 +29,11 @@ interface ThemeOption {
     editButton: IconButtonView;
     /** The × button on a custom theme's tile. */
     removeButton?: IconButtonView;
+    /** Holds the default-dark / default-light badges. */
+    badges: HTMLDivElement;
     disposeClick: () => void;
     disposeKeydown: () => void;
+    disposeContextMenu: () => void;
 }
 
 export class ThemeSectionView extends VanillaView<Record<string, never>> {
@@ -104,6 +51,9 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
             () => this.renderThemes(),
             (state) => ({ id: state.id, revision: state.revision }),
         ));
+        for (const slot of DEFAULT_THEME_SLOTS) {
+            this.own(settings.watch(defaultThemeSettingKey(slot), () => this.renderThemes()));
+        }
     }
 
     protected onDispose(): void {
@@ -113,6 +63,7 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
             option.removeButton?.dispose();
             option.disposeClick();
             option.disposeKeydown();
+            option.disposeContextMenu();
         }
         this.createThemeButton?.dispose();
         this.createThemeButton = undefined;
@@ -137,6 +88,7 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
             option.removeButton?.dispose();
             option.disposeClick();
             option.disposeKeydown();
+            option.disposeContextMenu();
             option.element.remove();
             this.options.delete(id);
         }
@@ -148,7 +100,8 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
                 let option = this.options.get(theme.id);
                 if (!option) option = this.createOption(theme);
                 option.theme = theme;
-                option.view.update(this.previewProps(theme));
+                option.view.update(themePreviewColors(theme));
+                this.renderBadges(option);
                 option.name.textContent = theme.name;
                 option.element.setAttribute("aria-label", t("settings.themeOptionAria", { name: theme.name }));
                 option.panel.setAttribute("aria-label", t("settings.themeApplyAria", { name: theme.name }));
@@ -179,21 +132,46 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
         });
     }
 
-    private previewProps(theme: ThemeDefinition): ThemePreviewProps {
-        return {
-            bgDefault: theme.colors["--color-bg-default"],
-            bgDark: theme.colors["--color-bg-dark"],
-            textDefault: theme.colors["--color-text-default"],
-            accentColor: theme.colors["--color-misc-blue"],
+    private renderBadges({ theme, badges }: ThemeOption): void {
+        const labels: Record<DefaultThemeSlot, string> = {
+            dark: t("settings.defaultDarkBadge"),
+            light: t("settings.defaultLightBadge"),
         };
+        badges.replaceChildren(...DEFAULT_THEME_SLOTS
+            .filter((slot) => resolveDefaultThemeId(slot) === theme.id)
+            .map((slot) => {
+                const badge = document.createElement("span");
+                badge.dataset.part = "badge";
+                badge.dataset.name = `theme-default-${slot}-badge`;
+                badge.textContent = labels[slot];
+                return badge;
+            }));
     }
+
+    private readonly handleContextMenu = (themeId: string, event: MouseEvent): void => {
+        const menu = ContextMenuEvent.fromNativeEvent(event, "generic");
+        const actions: { slot: DefaultThemeSlot; label: string }[] = [
+            { slot: "dark", label: t("settings.markDefaultDarkTheme") },
+            { slot: "light", label: t("settings.markDefaultLightTheme") },
+        ];
+        actions.forEach(({ slot, label }, index) => {
+            menu.items.push({
+                label,
+                startGroup: index === 0,
+                disabled: resolveDefaultThemeId(slot) === themeId,
+                onClick: () => setDefaultTheme(slot, themeId),
+            });
+        });
+    };
 
     private createOption(theme: ThemeDefinition): ThemeOption {
         const option = document.createElement("div");
         option.dataset.type = "settings-theme-option";
+        option.dataset.name = "settings-theme-option";
+        option.dataset.themeId = theme.id;
         option.setAttribute("role", "group");
         option.setAttribute("aria-label", t("settings.themeOptionAria", { name: theme.name }));
-        const preview = this.child(new ThemePreviewView(this.previewProps(theme)));
+        const preview = this.child(new ThemePreviewView(themePreviewColors(theme)));
         const name = text(theme.name, { size: "sm", align: "center" });
         const themePanel = panel({
                 direction: "column",
@@ -218,6 +196,7 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
             event.preventDefault();
             this.handleThemeChange(theme.id);
         });
+        const disposeContextMenu = this.listen(option, "contextmenu", (event: MouseEvent) => this.handleContextMenu(theme.id, event));
         option.append(themePanel);
         themePanel.append(preview.root, name);
         preview.mount();
@@ -250,9 +229,12 @@ export class ThemeSectionView extends VanillaView<Record<string, never>> {
             removeButton.mount();
         }
         option.append(actions);
-        const result = {
+        const badges = document.createElement("div");
+        badges.dataset.part = "badges";
+        option.append(badges);
+        const result: ThemeOption = {
             theme, element: option, panel: themePanel, view: preview, name, editButton,
-            removeButton, disposeClick, disposeKeydown,
+            removeButton, badges, disposeClick, disposeKeydown, disposeContextMenu,
         };
         this.options.set(theme.id, result);
         return result;

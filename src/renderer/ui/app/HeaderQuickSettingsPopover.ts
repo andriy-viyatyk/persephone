@@ -10,6 +10,7 @@ import color from "../../theme/color";
 import type { IconName } from "../../theme/icon-registry";
 import { MEMORY_ICON_COLOR } from "../../theme/palette-colors";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { HeaderDefaultThemesView } from "./HeaderDefaultThemesView";
 import type { RecordingRegion } from "../../../ipc/api-param-types";
 import "../../uikit/Switch/Switch.css";
 import "./HeaderQuickSettingsPopover.css";
@@ -81,6 +82,9 @@ class HeaderQuickSettingsContentView extends VanillaView<HeaderQuickSettingsCont
             this.own(settings.watch(entry.key, () => this.syncServiceSwitches()));
         }
         this.syncServiceSwitches();
+        const defaultThemes = this.child(new HeaderDefaultThemesView({}));
+        this.root.append(this.createSeparator(), defaultThemes.root);
+        defaultThemes.mount();
         this.firstAction?.focus();
     }
 

@@ -134,6 +134,10 @@ one category, while unassigned editors appear under **Other**.
 |                                          [MCP]                [on]  |
 |                                          [Mneme]              [on]  |
 |                                          [Clipboard listener] [on]  |  Windows only
+|                                          ------------------------   |
+|                                          Theme                      |
+|                                          [Dark preview] [Light preview] |
+|                                          [Dark]          [Light]    |  apply the chosen default theme; active choice is outlined
 +---------------------------------------------------------------------+
 ```
 
@@ -159,7 +163,7 @@ one category, while unassigned editors appear under **Other**.
 
 ### Drawn controls without `elements`
 
-- Quick-settings snip and service rows — no entry: transient popover surface, outside the shell contract.
+- Quick-settings snip, service rows, and Dark/Light theme tiles — no entry: transient popover surface, outside the shell contract.
 - Split primary and split caret — no entry: internal parts of the addressable `page-tabs-add` split control.
 - Editor-menu filter, **Show all…**, category headings, and editor rows — no entry: controls and data in the transient editor-menu popover.
 - Header spacer — no entry: structural spacer, not a user control.
@@ -202,8 +206,11 @@ conditional.
 | MCP indicator | Appears while the MCP server is running; it shows idle status or the connected-client count and opens the MCP request log | `[data-name="mcp-indicator"]` |
 
 The indicators are entry points, not the screen guides for their destinations. Quick settings contains
-the two snip actions, **Record…**, and live switches for MCP, Mneme, and (on Windows) the clipboard
-listener. Expand
+the two snip actions, **Record…**, live switches for MCP, Mneme, and (on Windows) the clipboard
+listener, then a **Theme** block with compact **Dark** and **Light** preview buttons. Choose either
+button to apply its saved default theme; the currently active choice is outlined. The popover stays
+open so you can switch back immediately. Set the two defaults independently by right-clicking a
+theme tile in [Settings](./settings.md#theme). Expand
 **Record…** to choose **Full window**, **Active page**, or **Main editor area**. While the recording is
 being prepared or captured, controls appear immediately before Minimize. They provide Start/Cancel
 before capture begins, then Pause or Resume and Stop with the elapsed time. Click anywhere on a

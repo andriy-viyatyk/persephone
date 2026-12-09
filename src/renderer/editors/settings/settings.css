@@ -45,40 +45,6 @@
         font-weight: 600;
     }
 
-    [data-type="settings-theme-preview"] {
-        width: 80px;
-        height: 48px;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        border: 1px solid var(--color-border-default);
-        border-radius: var(--radius-sm, 3px);
-    }
-
-    [data-type="settings-theme-preview"] [data-part="header"] {
-        height: 12px;
-        flex-shrink: 0;
-    }
-
-    [data-type="settings-theme-preview"] [data-part="body"] {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        gap: var(--gap-xs, 2px);
-        padding: var(--space-xs, 4px) var(--space-sm, 6px);
-    }
-
-    [data-type="settings-theme-preview"] [data-part="line"] {
-        height: 3px;
-        flex-shrink: 0;
-        border-radius: var(--radius-xs, 1px);
-        opacity: 0.6;
-    }
-
-    [data-type="settings-theme-preview"] [data-part="line"][data-kind="line-accent"] { width: 60%; }
-    [data-type="settings-theme-preview"] [data-part="line"][data-kind="line-long"] { width: 80%; }
-    [data-type="settings-theme-preview"] [data-part="line"][data-kind="line-short"] { width: 45%; }
-
     [data-type="settings-theme-option"] {
         position: relative;
         cursor: pointer;
@@ -108,6 +74,28 @@
 
     [data-type="settings-theme-option"] > [data-part="actions"] > [data-type="icon-button"] {
         background-color: var(--color-bg-dark);
+    }
+
+    /* Default-theme badges sit top-left; the edit/delete actions occupy top-right. */
+    [data-type="settings-theme-option"] > [data-part="badges"] {
+        position: absolute;
+        top: 4px;
+        left: 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--gap-xs, 2px);
+        pointer-events: none;
+    }
+
+    [data-type="settings-theme-option"] [data-part="badges"] > [data-part="badge"] {
+        padding: 0 var(--space-sm, 4px);
+        border-radius: var(--radius-sm, 3px);
+        background-color: var(--color-bg-selection);
+        color: var(--color-text-selection);
+        font-size: var(--font-xs, 10px);
+        line-height: 14px;
+        white-space: nowrap;
     }
 
     [data-type="icon-button"][data-part="create"] {

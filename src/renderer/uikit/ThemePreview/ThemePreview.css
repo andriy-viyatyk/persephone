@@ -1,0 +1,59 @@
+@layer uikit {
+    [data-type="theme-preview"] {
+        width: 80px;
+        height: 48px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        overflow: hidden;
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-sm, 3px);
+    }
+
+    [data-type="theme-preview"][hidden] {
+        display: none;
+    }
+
+    [data-type="theme-preview"][data-size="sm"] {
+        width: 40px;
+        height: 24px;
+    }
+
+    [data-type="theme-preview"] [data-part="header"] {
+        height: 12px;
+        flex-shrink: 0;
+    }
+
+    [data-type="theme-preview"][data-size="sm"] [data-part="header"] {
+        height: 6px;
+    }
+
+    [data-type="theme-preview"] [data-part="body"] {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: var(--gap-xs, 2px);
+        padding: var(--space-xs, 4px) var(--space-sm, 6px);
+    }
+
+    [data-type="theme-preview"][data-size="sm"] [data-part="body"] {
+        gap: 1px;
+        padding: 2px 3px;
+    }
+
+    [data-type="theme-preview"] [data-part="line"] {
+        height: 3px;
+        flex-shrink: 0;
+        border-radius: var(--radius-xs, 1px);
+        opacity: 0.6;
+    }
+
+    [data-type="theme-preview"][data-size="sm"] [data-part="line"] {
+        height: 2px;
+    }
+
+    [data-type="theme-preview"] [data-part="line"][data-kind="line-accent"] { width: 60%; }
+    [data-type="theme-preview"] [data-part="line"][data-kind="line-long"] { width: 80%; }
+    [data-type="theme-preview"] [data-part="line"][data-kind="line-short"] { width: 45%; }
+}

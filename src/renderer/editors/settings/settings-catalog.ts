@@ -96,6 +96,8 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         where: "Settings > General > Theme",
         rows: [
             { key: "theme", label: "Theme", purpose: "Application color theme; the available dark and light themes are selected here." },
+            { key: "theme.default-dark", label: "Default dark theme", purpose: "Theme id behind the header Dark quick-switch button. Mark a theme via its tile context menu in the Theme section; a missing id falls back to persephone automatically without being rewritten." },
+            { key: "theme.default-light", label: "Default light theme", purpose: "Theme id behind the header Light quick-switch button. Mark a theme via its tile context menu in the Theme section; a missing id falls back to persephone-light automatically without being rewritten." },
         ],
     },
     {

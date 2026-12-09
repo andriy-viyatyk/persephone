@@ -42,7 +42,7 @@ section to scroll to its content; scrolling the panels updates the selected sect
 - Settings root → no entry: region root; the content anchor is addressable
 - Content tree → `settings-content-tree`
 - Settings content → no entry: two-pane region containing the tree and panel scroll surface
-- Theme → `theme`
+- Theme → `theme`, `theme.default-dark`, `theme.default-light`
 - Language → `language`
 - Window Behavior → `window.close-to-tray`
 - Voice Typing → `voice-typing.shortcut`, `voice-typing.translate-shortcut`, `voice-typing.auto-stop-silence-ms`, `voice-typing.auto-stop-inactivity-ms`
@@ -76,13 +76,18 @@ section to scroll to its content; scrolling the panels updates the selected sect
 ## Theme
 
 The Theme panel groups built-in themes under **Dark** and **Light**, and saved custom themes under
-**Custom**. Select a tile to apply and save that theme as the app's active theme. Each tile has an
-Edit pencil action; Edit first activates the selected theme, then opens it in the Theme Editor board.
-Custom tiles also have a delete action that asks for confirmation. The Custom group ends with a **+**
-tile for creating a theme from the active theme without changing the current appearance. Edit and
-New use the installed Theme Editor board capability. If no handler is available, Persephone opens
-**Tools & Editors → Search boards** and explains how to find and install Theme Editor. If the board
-does not respond, Settings reports a timeout separately.
+**Custom**. Select a tile to apply and save that theme as the app's active theme. Right-click a tile
+to mark it as the default for the header's **Dark** or **Light** quick switch. These choices are
+independent: the same theme can be marked for both, and marking a default does not change the
+active theme. Badges show which defaults each tile represents. If a saved default theme is
+unavailable, its built-in Dark or Light theme is used until it returns.
+
+Each tile has an Edit pencil action; Edit first activates the selected theme, then opens it in the
+Theme Editor board. Custom tiles also have a delete action that asks for confirmation. The Custom
+group ends with a **+** tile for creating a theme from the active theme without changing the current
+appearance. Edit and New use the installed Theme Editor board capability. If no handler is
+available, Persephone opens **Tools & Editors → Search boards** and explains how to find and install
+Theme Editor. If the board does not respond, Settings reports a timeout separately.
 
 ## Language
 

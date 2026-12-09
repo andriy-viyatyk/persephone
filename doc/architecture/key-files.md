@@ -535,6 +535,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Active theme state shared by React and non-React consumers (`themeState`; `{ id, isDark }`, synchronous `get`/`subscribe` path) | `/src/renderer/theme/theme-state.ts` |
 | Theme registry, color resolution, preview and initial token installation | `/src/renderer/theme/themes/index.ts` |
 | Theme setting watcher and application service | `/src/renderer/api/theme-service.ts` |
+| Quick-switch theme slot settings, assignment, and read-only fallback resolution | `/src/renderer/api/default-themes.ts`, `/src/renderer/api/settings-schema.ts` |
+| Shared miniature theme preview and theme-color mapping | `/src/renderer/uikit/ThemePreview/ThemePreviewView.ts`, `/src/renderer/api/theme-preview-colors.ts` |
 | Custom-theme catalog reading and validation (shared sync first-paint and async paths) | `/src/renderer/theme/custom-theme-catalog.ts` |
 | Custom theme file schema, validation, palette derivation, built-in forking, and contrast reports | `/src/renderer/theme/custom-theme-types.ts`, `/src/renderer/theme/custom-theme.ts`, `/src/renderer/theme/custom-theme-palette.ts`, `/src/renderer/theme/color-math.ts`, `/src/renderer/theme/theme-color-vars.ts` |
 | Saved custom theme persistence and change watching (validated theme files, serialized writes, and cross-window reload) | `/src/renderer/api/custom-theme-storage.ts` |
