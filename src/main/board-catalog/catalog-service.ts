@@ -6,7 +6,7 @@ import type { CatalogRefreshState } from "../../shared/board/catalog-result";
 import { coalescePendingCall } from "../coalesce-pending-call";
 import { SerialQueue } from "../../shared/serial-queue";
 import { errMessage } from "../../shared/utils";
-import { classifyCatalogError, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/board/catalog-error";
+import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/board/catalog-error";
 import { getDataFolder } from "../utils";
 import { CatalogSourceRegistry, catalogSourceRegistry, catalogSourceKey, type RegisteredCatalogSource } from "./source-registry";
 import { catalogResultStore } from "./result-store";
@@ -17,15 +17,26 @@ import { openWindows } from "../open-windows";
 import type { AddCatalogSourceResult, BoardCatalogSourceEntry } from "../../shared/board/board-checkout";
 import { GIT_PUSH_DEADLINE_MS } from "../git/git-runner";
 
+const DEFAULT_IDENTITY = catalogSourceIdentity(DEFAULT_CATALOG_SOURCE);
+
+/** A source that is mid-lifecycle. Absent = ready. `adding` keeps the staged object for ownership checks. */
+type SourcePhase =
+    | { readonly phase: "adding"; readonly identity: string; readonly staged: RegisteredCatalogSource }
+    | { phase: "removing"; identity: string | undefined };     // identity is known only after the registry lookup
+
+type SourceMessages = { missing?: string; busy?: string; disabled?: string };
+
+/**
+ * Source lifecycle state lives in `phases`. `refreshCalls` and `inFlight` stay separate: they are refresh-coalescing state
+ * cleared when a refresh settles (`clearSettled`), not by a lifecycle transition.
+ */
 export class CatalogService {
     private readonly refreshFlow = new CatalogRefreshFlow(catalogRepository, catalogResultStore);
     private readonly refreshCalls = new Map<string, () => Promise<CatalogRefreshState>>();
     private readonly inFlight = new Map<string, Promise<CatalogRefreshState>>();
-    private readonly removing = new Map<string, string>();
     private readonly removalQueue = new SerialQueue();
     private readonly lifecycleQueue = new SerialQueue();
-    private readonly stagedSources = new Map<string, RegisteredCatalogSource>();
-    private readonly pendingIdentities = new Set<string>();
+    private readonly phases = new Map<string, SourcePhase>();
     private initialization?: Promise<void>;
 
     constructor(private readonly registry: CatalogSourceRegistry) {}
@@ -40,37 +51,31 @@ export class CatalogService {
     }
 
     async listBoardCatalogSources(): Promise<BoardCatalogSourceEntry[]> {
-        const defaultIdentity = catalogSourceIdentity(DEFAULT_CATALOG_SOURCE);
         const sources = await this.registry.listSources();
-        return Promise.all(sources.map(async (source) => {
-            const state = await this.refreshFlow.getLastResult(source.key);
-            return {
-                key: source.key,
-                url: source.url,
-                branch: source.branch,
-                isDefault: catalogSourceIdentity(source) === defaultIdentity,
-                ...(source.name ? { name: source.name } : {}),
-                enabled: source.enabled,
-                displayName: catalogSourceDisplayName(source, source.name),
-                ...(state.result ? { lastRefreshedAt: state.result.refreshedAt } : {}),
-                ...(state.lastError ? { lastError: state.lastError } : {}),
-            };
-        }));
+        return Promise.all(sources.map(async (source) => this.toSourceEntry(source, await this.refreshFlow.getLastResult(source.key))));
     }
 
-    async requireRegisteredSource(key: string): Promise<RegisteredCatalogSource> {
+    /**
+     * Disabled-source policy (one place):
+     *  - A source being removed is never usable. A source being added is usable by operations that run after its add released
+     *    the source lock (it may still be marked "adding" for an instant after it is registered), and unusable by lifecycle
+     *    operations (`rejectAdding`: refresh, enable, move).
+     *  - Disabling a source stops refreshing it (`refresh`) and adopting a release into an existing install (`adopt`).
+     *    Boards already installed from it keep working, including operations that contact the remote (install, switch,
+     *    listBranches, listCommits, status, discard, dropIndex, Publish, Push, Release and their file reviews).
+     *    Relinking after a push calls `refreshWhileSourceLocked`, which refreshes the catalog, so it needs an enabled source.
+     */
+    async requireSource(key: string, requirement: { enabled: boolean; rejectAdding?: boolean; messages?: SourceMessages }): Promise<RegisteredCatalogSource> {
+        const fallback = requirement.enabled
+            ? `Catalog source ${key} is disabled, not registered, or is being removed.`
+            : `Catalog source ${key} is not registered or is being removed.`;
+        const messages = requirement.messages ?? {};
+        const phase = this.phases.get(key)?.phase;
+        if (phase === "removing" || (phase === "adding" && requirement.rejectAdding)) throw new Error(messages.busy ?? fallback);
         const source = await this.registry.getSource(key);
-        if (this.removing.has(key) || !source) throw new Error(`Catalog source ${key} is not registered or is being removed.`);
+        if (!source) throw new Error(messages.missing ?? fallback);
+        if (requirement.enabled && !source.enabled) throw new Error(messages.disabled ?? fallback);
         return source;
-    }
-
-    async assertSourceAvailable(key: string): Promise<void> {
-        await this.requireRegisteredSource(key);
-    }
-
-    async assertSourceEnabled(key: string): Promise<void> {
-        const source = await this.registry.getSource(key);
-        if (this.removing.has(key) || !source || !source.enabled) throw new Error(`Catalog source ${key} is disabled, not registered, or is being removed.`);
     }
 
     async addSource(input: CatalogSourceInput): Promise<AddCatalogSourceResult> {
@@ -95,8 +100,8 @@ export class CatalogService {
             });
         } finally {
             await this.lifecycleQueue.run(async () => {
-                this.stagedSources.delete(staged.key);
-                this.pendingIdentities.delete(catalogSourceIdentity(staged));
+                const entry = this.phases.get(staged.key);
+                if (entry?.phase === "adding" && entry.staged === staged) this.phases.delete(staged.key);
             });
         }
     }
@@ -105,15 +110,15 @@ export class CatalogService {
         assertCatalogSourceKey(key);
         if (key === catalogSourceKey(DEFAULT_CATALOG_SOURCE)) throw new Error("The default catalog source cannot be removed.");
         await this.lifecycleQueue.run(async () => {
-            if (this.stagedSources.has(key)) throw new Error("This catalog source is being added.");
-            this.removing.set(key, "");
+            if (this.phases.get(key)?.phase === "adding") throw new Error("This catalog source is being added.");
+            this.phases.set(key, { phase: "removing", identity: undefined });
         });
         await this.removalQueue.run(async () => {
             try {
                 const source = await this.registry.getSource(key);
                 if (!source) throw new Error(`Catalog source ${key} is not registered.`);
                 if (catalogSourceIdentity(source) === catalogSourceIdentity(DEFAULT_CATALOG_SOURCE)) throw new Error("The default catalog source cannot be removed.");
-                this.removing.set(key, catalogSourceIdentity(source));
+                this.phases.set(key, { phase: "removing", identity: catalogSourceIdentity(source) });
                 await this.inFlight.get(key)?.catch((): undefined => undefined);
                 await catalogOperationQueue.runSource(key, async () => {
                     await fs.rm(this.sourceDirectory(key), { recursive: true, force: true });
@@ -127,18 +132,16 @@ export class CatalogService {
                 const detail = redactCatalogErrorDetail(errMessage(error));
                 throw new Error(`Could not remove catalog source ${key}: ${detail}`, { cause: error });
             } finally {
-                this.removing.delete(key);
+                this.phases.delete(key);
             }
         });
     }
 
     async setSourceEnabled(key: string, enabled: boolean): Promise<void> {
         if (!isCatalogSourceKey(key) || typeof enabled !== "boolean") throw new TypeError("Invalid catalog enable operation.");
-        await this.lifecycleQueue.run(async () => {
-            if (this.removing.has(key) || this.stagedSources.has(key)) throw new Error("Catalog source is being added or removed.");
-        });
+        await this.lifecycleQueue.run(() => this.requireSource(key, LIFECYCLE_PRE_LOCK(key)));
         await catalogOperationQueue.runSource(key, async () => {
-            if (this.removing.has(key)) throw new Error("Catalog source is being removed.");
+            await this.requireSource(key, LIFECYCLE_IN_LOCK(key));
             await this.registry.setSourceEnabled(key, enabled);
             this.broadcastSourcesChanged();
         });
@@ -146,22 +149,20 @@ export class CatalogService {
 
     async moveSource(key: string, direction: "up" | "down"): Promise<void> {
         if (!isCatalogSourceKey(key) || (direction !== "up" && direction !== "down")) throw new TypeError("Invalid catalog move operation.");
-        await this.lifecycleQueue.run(async () => {
-            if (this.removing.has(key) || this.stagedSources.has(key)) throw new Error("Catalog source is being added or removed.");
-        });
+        await this.lifecycleQueue.run(() => this.requireSource(key, LIFECYCLE_PRE_LOCK(key)));
         await catalogOperationQueue.runSource(key, async () => {
-            if (this.removing.has(key)) throw new Error("Catalog source is being removed.");
+            await this.requireSource(key, LIFECYCLE_IN_LOCK(key));
             await this.registry.moveSource(key, direction);
             this.broadcastSourcesChanged();
         });
     }
 
     async refresh(sourceKey?: string): Promise<CatalogRefreshState> {
-        const sources = await this.registry.listSources();
-        const key = sourceKey ?? sourceKeyForDefault(sources);
-        const source = sources.find((entry) => entry.key === key);
-        if (!source) throw new Error(`Catalog source ${key} is not registered.`);
-        if (this.removing.has(key) || this.stagedSources.has(key)) throw new Error(`Catalog source ${key} is being added or removed.`);
+        const key = sourceKey ?? sourceKeyForDefault(await this.registry.listSources());
+        const source = await this.requireSource(key, {
+            enabled: false, rejectAdding: true,
+            messages: { missing: `Catalog source ${key} is not registered.`, busy: `Catalog source ${key} is being added or removed.` },
+        });
 
         let call = this.refreshCalls.get(key);
         if (!call) {
@@ -178,10 +179,9 @@ export class CatalogService {
 
     /** Refresh a registered source when the caller already owns its source lock. */
     async refreshWhileSourceLocked(key: string, source?: CatalogSource): Promise<CatalogRefreshState> {
-        const current = await this.registry.getSource(key);
-        if (this.removing.has(key) || !current || !current.enabled || (source && !sameSource(source, current))) {
-            throw new Error(`Catalog source ${key} is disabled, being removed, or is not registered.`);
-        }
+        const text = `Catalog source ${key} is disabled, being removed, or is not registered.`;
+        const current = await this.requireSource(key, { enabled: true, messages: { busy: text, missing: text, disabled: text } });
+        if (source && !sameSource(source, current)) throw new Error(text);
         const state = await this.refreshFlow.refresh(key, current);
         this.broadcastRefreshed(key);
         return state;
@@ -194,12 +194,7 @@ export class CatalogService {
         return this.refreshFlow.getLastResult(key);
     }
 
-    resolveRelease(id: string, version: string): Promise<{ tag: string; commit: string; treeHash?: string } | undefined>;
-    resolveRelease(sourceKey: string | undefined, id: string, version: string): Promise<{ tag: string; commit: string; treeHash?: string } | undefined>;
-    async resolveRelease(sourceKeyOrId: string | undefined, idOrVersion: string, maybeVersion?: string): Promise<{ tag: string; commit: string; treeHash?: string } | undefined> {
-        const sourceKey = maybeVersion === undefined ? undefined : sourceKeyOrId;
-        const id = maybeVersion === undefined ? sourceKeyOrId : idOrVersion;
-        const version = maybeVersion === undefined ? idOrVersion : maybeVersion;
+    async resolveRelease(sourceKey: string, id: string, version: string): Promise<{ tag: string; commit: string; treeHash?: string } | undefined> {
         const state = await this.getLastResult(sourceKey);
         for (const board of state.result?.boards ?? []) {
             if (board.id !== id) continue;
@@ -240,22 +235,21 @@ export class CatalogService {
         const identity = catalogSourceIdentity(source);
         const key = catalogSourceKey(source);
         return this.lifecycleQueue.run(async () => {
-            if (this.removing.has(key) || [...this.removing.values()].includes(identity)) throw new Error("This catalog source is being removed.");
+            if (this.isRemoving(key, identity)) throw new Error("This catalog source is being removed.");
             const registered = await this.registry.listSources();
-            if (this.pendingIdentities.has(identity) || registered.some((entry) => catalogSourceIdentity(entry) === identity)) {
+            if (this.isAdding(identity) || registered.some((entry) => catalogSourceIdentity(entry) === identity)) {
                 throw new Error("This catalog source is already registered or being added.");
             }
             if (registered.some((entry) => entry.key === key)) throw new Error(`Catalog source key collision for ${key}.`);
             const staged: RegisteredCatalogSource = { ...source, key, enabled: true };
-            this.pendingIdentities.add(identity);
-            this.stagedSources.set(key, staged);
+            this.phases.set(key, { phase: "adding", identity, staged });
             return staged;
         });
     }
 
     private async refreshStagedSourceWhileLocked(staged: RegisteredCatalogSource): Promise<CatalogRefreshState> {
-        if (this.stagedSources.get(staged.key) !== staged
-            || !this.pendingIdentities.has(catalogSourceIdentity(staged))) {
+        const entry = this.phases.get(staged.key);
+        if (entry?.phase !== "adding" || entry.staged !== staged) {
             throw new Error("The staged catalog source is not owned by this add operation.");
         }
         return this.refreshFlow.refresh(staged.key, staged, { deadlineMs: GIT_PUSH_DEADLINE_MS });
@@ -263,7 +257,7 @@ export class CatalogService {
 
     private async rollbackStagedAdd(staged: RegisteredCatalogSource, originalError: unknown): Promise<AddCatalogSourceResult> {
         const message = redactCatalogErrorDetail(errMessage(originalError));
-        const code: CatalogErrorCode = getCatalogErrorCode(originalError) ?? classifyCatalogError(message);
+        const code = catalogErrorCodeOf(originalError, message);
         let cleanupError: string | undefined;
         try {
             const existing = await this.registry.getSource(staged.key);
@@ -281,18 +275,27 @@ export class CatalogService {
 
     private addFailure(error: unknown): AddCatalogSourceResult {
         const message = redactCatalogErrorDetail(errMessage(error));
-        return { ok: false, code: getCatalogErrorCode(error) ?? classifyCatalogError(message), message };
+        return { ok: false, code: catalogErrorCodeOf(error, message), message };
     }
 
     private toSourceEntry(source: RegisteredCatalogSource, state: CatalogRefreshState): BoardCatalogSourceEntry {
         return {
             key: source.key, url: source.url, branch: source.branch,
-            isDefault: catalogSourceIdentity(source) === catalogSourceIdentity(DEFAULT_CATALOG_SOURCE),
+            isDefault: catalogSourceIdentity(source) === DEFAULT_IDENTITY,
             ...(source.name ? { name: source.name } : {}), enabled: source.enabled,
             displayName: catalogSourceDisplayName(source, source.name),
             ...(state.result ? { lastRefreshedAt: state.result.refreshedAt } : {}),
             ...(state.lastError ? { lastError: state.lastError } : {}),
         };
+    }
+
+    private isRemoving(key: string, identity: string): boolean {
+        return this.phases.get(key)?.phase === "removing"
+            || [...this.phases.values()].some((entry) => entry.phase === "removing" && entry.identity === identity);
+    }
+
+    private isAdding(identity: string): boolean {
+        return [...this.phases.values()].some((entry) => entry.phase === "adding" && entry.identity === identity);
     }
 
     private sourceDirectory(key: string): string {
@@ -319,12 +322,14 @@ function sameSource(left: CatalogSource, right: CatalogSource): boolean {
     return left.url === right.url && left.branch === right.branch;
 }
 
-function getCatalogErrorCode(error: unknown): CatalogErrorCode | undefined {
-    if (typeof error !== "object" || error === null || !("catalogErrorCode" in error)) return undefined;
-    const code = error.catalogErrorCode;
-    return code === "sign-in-failed" || code === "repository-not-found" || code === "branch-not-found"
-        || code === "invalid-catalog" || code === "network" || code === "other" ? code : undefined;
-}
+const LIFECYCLE_PRE_LOCK = (key: string) => ({
+    enabled: false, rejectAdding: true,
+    messages: { busy: "Catalog source is being added or removed.", missing: `Catalog source ${key} is not registered.` },
+});
+const LIFECYCLE_IN_LOCK = (key: string) => ({
+    enabled: false,
+    messages: { busy: "Catalog source is being removed.", missing: `Catalog source ${key} is not registered.` },
+});
 
 function sourceKeyForDefault(sources: Awaited<ReturnType<CatalogSourceRegistry["listSources"]>>): string {
     const identity = catalogSourceIdentity(DEFAULT_CATALOG_SOURCE);

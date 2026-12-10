@@ -1,10 +1,15 @@
-export type CatalogErrorCode =
-    | "sign-in-failed"
-    | "repository-not-found"
-    | "branch-not-found"
-    | "invalid-catalog"
-    | "network"
-    | "other";
+export const CATALOG_ERROR_CODES = ["sign-in-failed", "repository-not-found", "branch-not-found", "invalid-catalog", "network", "other"] as const;
+export type CatalogErrorCode = (typeof CATALOG_ERROR_CODES)[number];
+
+export function isCatalogErrorCode(value: unknown): value is CatalogErrorCode {
+    return typeof value === "string" && (CATALOG_ERROR_CODES as readonly string[]).includes(value);
+}
+
+/** The code an error object carries (`catalogErrorCode`), else the classification of its sanitized detail. */
+export function catalogErrorCodeOf(error: unknown, detail: string): CatalogErrorCode {
+    const carried = typeof error === "object" && error !== null && "catalogErrorCode" in error ? error.catalogErrorCode : undefined;
+    return isCatalogErrorCode(carried) ? carried : classifyCatalogError(detail);
+}
 
 /** Remove URL credentials from diagnostics before they are shown, logged, or persisted. */
 export function redactCatalogErrorDetail(text: string): string {

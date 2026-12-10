@@ -1,22 +1,21 @@
-import { api } from "../../../ipc/renderer/api";
 import { t } from "../../../shared/i18n/t";
-import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
-import { boardInstallRegistry } from "./board-install-registry";
+import { boardInstallRegistry, type InstalledBoardEntry } from "./board-install-registry";
 import { boardGitCatalog } from "./board-git-catalog";
+
+// Today's literal in the conflict text when no default source is known; not translated.
+const DEFAULT_SOURCE_LABEL = "default";
+
+/** Text for "this board id is already installed from another source". One fallback label for a missing default. */
+export function installedIdConflictText(installed: InstalledBoardEntry): string {
+    const key = boardGitCatalog.owningSourceKey(installed);
+    const source = key ? boardGitCatalog.getSource(key)?.displayName ?? key : DEFAULT_SOURCE_LABEL;
+    return t("board.installedIdConflict", { id: installed.id, source });
+}
 
 export async function installedBoardConflictMessage(id: string): Promise<string | undefined> {
     await boardInstallRegistry.load();
-    let sources: BoardCatalogSourceEntry[];
-    try { sources = await api.listBoardCatalogSources(); }
-    catch {
-        const entry = boardInstallRegistry.getById(id);
-        if (!entry) return undefined;
-        const sourceKey = entry.source ?? boardGitCatalog.getDefaultKey() ?? "default";
-        return t("board.installedIdConflict", { id, source: boardGitCatalog.getSource(sourceKey)?.displayName ?? sourceKey });
-    }
-    const defaultKey = sources.find((source) => source.isDefault)?.key;
-    const conflict = boardInstallRegistry.getConflict(id, defaultKey, sources);
-    if (!conflict) return undefined;
-    const sourceName = conflict.source?.displayName ?? conflict.sourceKey;
-    return t("board.installedIdConflict", { id, source: sourceName });
+    // A failed mirror load keeps the last mirrored list, which is what the old IPC-failure branch did.
+    await boardGitCatalog.load().catch((): void => undefined);
+    const entry = boardInstallRegistry.getById(id);
+    return entry ? installedIdConflictText(entry) : undefined;
 }

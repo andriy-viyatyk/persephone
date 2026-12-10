@@ -122,12 +122,19 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
             (sourceKey) => boardGitCatalog.get(sourceKey), this.snapshot?.boards ?? []);
     }
 
+    /** The catalog entry of an installed board's owning source (sync, non-reactive). */
+    entryForInstalled(installed: InstalledBoardEntry | undefined): PublishedCatalogEntry | undefined {
+        const sourceKey = boardGitCatalog.owningSourceKey(installed);
+        if (!installed || !sourceKey) return undefined;
+        return this.getCatalog().find((entry) => entry.id === installed.id && entry.sourceKey === sourceKey);
+    }
+
     resolveEntry(id: string, sourceKey?: string): PublishedCatalogEntry | undefined {
         const installed = boardInstallRegistry.getById(id);
-        const selectedSource = installed ? installed.source ?? boardGitCatalog.getDefaultKey() : sourceKey;
+        const selectedSource = installed ? boardGitCatalog.owningSourceKey(installed) : sourceKey;
         const entries = this.getCatalog().filter((entry) => entry.id === id);
         if (selectedSource) return entries.find((entry) => entry.sourceKey === selectedSource);
-        return entries.find((entry) => boardGitCatalog.getSource(entry.sourceKey)?.enabled);
+        return entries.find((entry) => boardGitCatalog.isSourceEnabled(entry.sourceKey));
     }
 
     /** Catalog-ordered projection joining display, install, update, and grouping state. */
@@ -139,17 +146,14 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
             installedEntries,
             catalog,
             (minAppVersion) => this.isCompatible(minAppVersion),
-            (sourceKey) => boardGitCatalog.get(sourceKey ?? boardGitCatalog.getDefaultKey() ?? ""),
-            (sourceKey) => !!sourceKey && !!boardGitCatalog.getSource(sourceKey)?.enabled,
-            (installed) => installed.source ?? boardGitCatalog.getDefaultKey(),
         );
         const locale = getActiveLocale();
         return catalog.map((board) => {
             const display = publishedBoardDisplayText(board, locale);
             const installed = installedById.get(board.id);
-            const isOwningSource = (installed?.source ?? boardGitCatalog.getDefaultKey()) === board.sourceKey;
+            const installedSourceKey = boardGitCatalog.owningSourceKey(installed);
+            const isOwningSource = installedSourceKey === board.sourceKey;
             const installedForSource = isOwningSource ? installed : undefined;
-            const installedSourceKey = installed ? installed.source ?? boardGitCatalog.getDefaultKey() : undefined;
             const installedSource = installedSourceKey ? boardGitCatalog.getSource(installedSourceKey) : undefined;
             const installedElsewhere = installed && !isOwningSource
                 ? { sourceKey: installedSourceKey ?? "", displayName: installedSource?.displayName ?? installedSourceKey ?? "" }
@@ -249,7 +253,7 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
 
     private isBoardCompatible(board: PublishedCatalogEntry): boolean {
         const installed = boardInstallRegistry.getById(board.id);
-        const matchingInstalled = (installed?.source ?? boardGitCatalog.getDefaultKey()) === board.sourceKey ? installed : undefined;
+        const matchingInstalled = boardGitCatalog.owningSourceKey(installed) === board.sourceKey ? installed : undefined;
         const source = boardGitCatalog.getSource(board.sourceKey);
         const offer = selectBoardOffer({ ...board, isDefault: source?.isDefault },
             boardGitCatalog.get(board.sourceKey), matchingInstalled, source?.enabled ?? false);

@@ -17,7 +17,7 @@ import { isPathInside } from "../utils";
 import { parseBatchCheck, parseNulList, parseTreeEntry, type GitObjectCheck } from "../git/git-output";
 import { GIT_FETCH_DEADLINE_MS, runGit } from "../git/git-runner";
 import { boardIndexLocation, boardIndexTarget, catalogGitTarget, installIndex, refreshIndex, resolveBoardIndexPin } from "./board-index-store";
-import { BOARD_BRANCH_NAMESPACE } from "./board-branch-ref";
+import { BOARD_BRANCH_FETCH_REFSPEC, BOARD_BRANCH_NAMESPACE, boardBranchRef } from "./board-branch-ref";
 
 interface RequestBase { sourceKey: string; boardId: string; root: string; }
 interface RecordedRequest extends RequestBase { commit: string; treeHash: string; }
@@ -28,7 +28,7 @@ export class BoardCheckoutService {
     async install(request: RequestBase & { ref: BoardCheckoutRef }): Promise<{ commit: string; treeHash: string; version: string }> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.assertSourceAvailable(request.sourceKey);
+            await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             const existing = await fs.stat(location.root.path).catch((): undefined => undefined);
             if (existing && (!existing.isDirectory() || (await fs.readdir(location.root.path)).length > 0)) {
                 throw new Error("The board install folder already exists and is not empty.");
@@ -57,7 +57,7 @@ export class BoardCheckoutService {
     async status(request: RecordedRequest): Promise<BoardCheckoutStatus> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.assertSourceAvailable(request.sourceKey);
+            await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocationCurrent(location);
             const installed = await this.currentCheckout(location, request);
             return this.readStatus(location, installed.commit, installed.treeHash);
@@ -67,7 +67,7 @@ export class BoardCheckoutService {
     async switch(request: RecordedRequest & { ref: BoardCheckoutRef }): Promise<{ commit: string; treeHash: string; version: string }> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.assertSourceAvailable(request.sourceKey);
+            await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocationCurrent(location);
             const target = await this.resolve(location, request.ref);
             const installed = await this.currentCheckout(location, request);
@@ -99,7 +99,7 @@ export class BoardCheckoutService {
     async discard(request: RecordedRequest): Promise<BoardCheckoutStatus> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.assertSourceAvailable(request.sourceKey);
+            await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocationCurrent(location);
             const installed = await this.currentCheckout(location, request);
             const skipped = parseNulList(await this.raw(location, true, ["ls-files", "-v", "-z"]))
@@ -113,7 +113,7 @@ export class BoardCheckoutService {
     async adopt(request: RequestBase & { version: string }): Promise<{ kind: "adopted"; tag: string; commit: string; treeHash: string; changes: BoardCheckoutStatus } | { kind: "no-release" }> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.assertSourceEnabled(request.sourceKey);
+            await boardCatalogService.requireSource(request.sourceKey, { enabled: true });
             await this.assertLocationCurrent(location);
             const release = await boardCatalogService.resolveRelease(request.sourceKey, request.boardId, request.version);
             if (!release?.treeHash) return { kind: "no-release" };
@@ -133,7 +133,7 @@ export class BoardCheckoutService {
     async dropIndex(request: RequestBase): Promise<void> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.assertSourceAvailable(request.sourceKey);
+            await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocationCurrent(location);
             await fs.rm(location.index, { force: true });
             try { await fs.access(location.repo); } catch { return; }
@@ -162,7 +162,7 @@ export class BoardCheckoutService {
     async listCommits(request: RequestBase): Promise<BoardCommitEntry[]> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.assertSourceAvailable(request.sourceKey);
+            await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocationCurrent(location);
             const result = await boardCatalogService.getLastResult(request.sourceKey);
             const branchCommit = result.result?.branchCommit;
@@ -182,9 +182,9 @@ export class BoardCheckoutService {
     async listBranches(request: RequestBase): Promise<BoardBranchEntry[]> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.assertSourceAvailable(request.sourceKey);
+            await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocationCurrent(location);
-            await this.networkRaw(location, ["fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--prune", "--filter=blob:none", "origin", "+refs/heads/*:refs/persephone/board-branches/*"]);
+            await this.networkRaw(location, ["fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--prune", "--filter=blob:none", "origin", BOARD_BRANCH_FETCH_REFSPEC]);
             const output = await this.raw(location, true, ["for-each-ref", "--format=%(refname)%00%(objectname)%00", BOARD_BRANCH_NAMESPACE]);
             const values = output.split("\0");
             const candidates: BoardBranchEntry[] = [];
@@ -257,7 +257,7 @@ export class BoardCheckoutService {
             }
         } else if (ref.kind === "branch") {
             if (!isValidCatalogBranch(ref.name)) throw new TypeError("Invalid branch name.");
-            commit = (await this.raw(location, true, ["rev-parse", "--verify", `${BOARD_BRANCH_NAMESPACE}${ref.name}^{commit}`])).trim();
+            commit = (await this.raw(location, true, ["rev-parse", "--verify", `${boardBranchRef(ref.name)}^{commit}`])).trim();
         } else {
             if (!isGitObjectId(ref.commit)) throw new TypeError("A full Git object id is required.");
             commit = ref.commit;

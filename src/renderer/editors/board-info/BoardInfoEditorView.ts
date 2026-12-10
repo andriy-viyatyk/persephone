@@ -1,6 +1,5 @@
 import { app } from "../../api/app";
 import { boardInstallRegistry } from "../../api/boards/board-install-registry";
-import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { requestBoardTrust } from "../../api/boards/request-board-trust";
@@ -228,10 +227,8 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             return;
         }
 
-        const installedEntry = boardInstallRegistry.getByRoot(info.root);
-        const installedSource = installedEntry?.source ?? (installedEntry ? boardGitCatalog.getDefaultKey() : undefined);
-        const screenshotUrl = info.catalogId
-            ? props.catalog.find((board) => board.id === info.catalogId && board.sourceKey === installedSource)?.screenshotUrl
+        const screenshotUrl = info.catalogId && info.sourceKey
+            ? props.catalog.find((board) => board.id === info.catalogId && board.sourceKey === info.sourceKey)?.screenshotUrl
             : undefined;
         const heading = panel({ direction: "row", align: "start", gap: "md" });
         if (screenshotUrl) this.addChild(heading, new BoardScreenshotView({ url: screenshotUrl }));

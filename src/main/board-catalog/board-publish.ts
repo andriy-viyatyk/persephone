@@ -36,7 +36,7 @@ export class BoardPublishService {
     async listPublishFiles(request: ListBoardPublishFilesRequest): Promise<BoardPublishFile[]> {
         const location = catalogBoardLocation(request, { requireCommit: false });
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            const source = await boardCatalogService.requireRegisteredSource(request.sourceKey);
+            const source = await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocalBoard(location);
             await catalogRepository.preparePublishTip(request.sourceKey, source);
             return boardPublishFileReview.list(location);
@@ -52,7 +52,7 @@ export class BoardPublishService {
     async publish(request: PublishGitBoardRequest): Promise<PublishGitBoardResult> {
         const location = catalogBoardLocation(request, { requireCommit: false });
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            const source = await boardCatalogService.requireRegisteredSource(request.sourceKey);
+            const source = await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocalBoard(location);
             const pathInCatalog = this.validatePublishRequest(request, location);
             // A source that was never refreshed has no clone yet; the review below runs git in it.

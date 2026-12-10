@@ -31,7 +31,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
     await boardRegistry.load();
     await Promise.all([boardInstallRegistry.load(), boardGitCatalog.load()]);
     const install = boardInstallRegistry.getByRoot(boardRoot);
-    const sourceKey = install ? install.source ?? boardGitCatalog.getDefaultKey() : undefined;
+    const sourceKey = boardGitCatalog.owningSourceKey(install);
     const sourceEntry = sourceKey ? boardGitCatalog.getSource(sourceKey) : undefined;
     const source = sourceKey ? {
         displayName: sourceEntry?.displayName ?? sourceKey,

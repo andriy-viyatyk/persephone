@@ -25,9 +25,6 @@ import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor 
 import {
     projectBoardManifestFields,
 } from "./board-manifest-projection";
-import { isPinnedBoardRef } from "../../../shared/board/board-checkout";
-import { boardInstallRegistry } from "../../api/boards/board-install-registry";
-import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 
 const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "board-info-browse", purpose: "Install-location folder picker.", where: "install mode, beside the location field" },
@@ -230,18 +227,14 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
     get gitSource(): IBoardInfoGitSource | undefined {
         const state = this.editor.gitSourceModel?.state.get();
         const entry = state?.entry;
-        if (!state || !entry?.source || !entry.commit) return undefined;
-        const ref: IBoardInfoGitRef = entry.branch
-            ? { kind: "branch", name: entry.branch }
-            : entry.tag
-                ? { kind: "release", version: entry.version, expectedCommit: entry.commit }
-                : { kind: "commit", commit: entry.commit };
+        if (!state || !entry?.source || !entry.commit || !state.currentRef) return undefined;
         return {
             id: entry.id,
             root: entry.root,
             version: entry.version,
-            ref,
-            pinned: isPinnedBoardRef(ref),
+            // installedBoardRef always sets expectedCommit on a release ref; the state object is frozen, so copy.
+            ref: { ...state.currentRef } as IBoardInfoGitRef,
+            pinned: state.pinned,
             tab: state.tab,
             statusState: state.statusState,
             ...(state.status ? { status: { ...state.status,
@@ -332,8 +325,7 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
 
     cancelDownload(catalogId: string, sourceKey?: string): void {
         const matches = this.editor.state.get().matches;
-        const installed = boardInstallRegistry.getById(catalogId);
-        const selectedSource = sourceKey ?? (installed ? installed.source ?? boardGitCatalog.getDefaultKey() : undefined);
+        const selectedSource = this.editor.installModel.preferredSourceKey(catalogId, sourceKey);
         const entry = matches.find((match) => match.id === catalogId
             && (selectedSource ? match.sourceKey === selectedSource : true));
         if (!entry) {

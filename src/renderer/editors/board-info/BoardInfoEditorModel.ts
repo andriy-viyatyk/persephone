@@ -22,7 +22,7 @@ import { ensureBoardDisplayText } from "../../api/boards/board-display-text";
 import { boardManifestCompatibility } from "../../../shared/board/board-manifest-queries";
 import { BOARD_INFO_EDITOR_ID } from "./board-info-id";
 import { publishedBoards } from "../../api/boards/published-boards";
-import { boardInstallRegistry } from "../../api/boards/board-install-registry";
+import { boardInstallRegistry, type InstalledBoardEntry } from "../../api/boards/board-install-registry";
 import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { boardLifecycle } from "../../api/boards/board-lifecycle";
@@ -174,6 +174,19 @@ export const getDefaultBoardInfoEditorState = (): BoardInfoEditorState => ({
 });
 
 type BoardInfoSource = { path: string; kind: "file" | "folder" };
+
+/** Owning-source display fields of an installed board (ZIP installs show the default source). */
+function owningSourceProps(installed: InstalledBoardEntry | undefined): Pick<BoardPropsInfo,
+    "sourceKey" | "sourceDisplayName" | "sourceUrl" | "sourceBranch"> {
+    const key = boardGitCatalog.owningSourceKey(installed);
+    const source = key ? boardGitCatalog.getSource(key) : undefined;
+    return {
+        sourceKey: key,
+        sourceDisplayName: installed ? source?.displayName ?? key : undefined,
+        sourceUrl: installed ? source?.url ?? key : undefined,
+        sourceBranch: installed ? source?.branch ?? "" : undefined,
+    };
+}
 
 /**
  * Board Info editor — install mode.
@@ -395,14 +408,13 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             if (this.mode === "install") this.recomputeMatches();
             else {
                 const props = this.state.get().props;
-                const key = props?.sourceKey;
-                const source = key ? boardGitCatalog.getSource(key) : undefined;
-                if (props?.isCatalogInstall) this.state.update((state) => {
-                    if (!state.props || state.props.root !== props.root) return;
-                    state.props.sourceDisplayName = source?.displayName ?? key;
-                    state.props.sourceUrl = source?.url ?? key;
-                    state.props.sourceBranch = source?.branch ?? "";
-                });
+                if (props?.isCatalogInstall) {
+                    const fresh = owningSourceProps(boardInstallRegistry.getByRoot(props.root));
+                    this.state.update((state) => {
+                        if (!state.props || state.props.root !== props.root) return;
+                        Object.assign(state.props, fresh);
+                    });
+                }
             }
         });
     }
@@ -503,10 +515,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             isCatalogInstall: !!reg,
             isGitInstall: !!reg?.source,
             catalogId: reg?.id,
-            sourceKey: reg ? reg.source ?? boardGitCatalog.getDefaultKey() : undefined,
-            sourceDisplayName: reg ? boardGitCatalog.getSource(reg.source ?? boardGitCatalog.getDefaultKey() ?? "")?.displayName ?? reg.source ?? boardGitCatalog.getDefaultKey() : undefined,
-            sourceUrl: reg ? boardGitCatalog.getSource(reg.source ?? boardGitCatalog.getDefaultKey() ?? "")?.url ?? reg.source ?? boardGitCatalog.getDefaultKey() : undefined,
-            sourceBranch: reg ? boardGitCatalog.getSource(reg.source ?? boardGitCatalog.getDefaultKey() ?? "")?.branch ?? "" : undefined,
+            ...owningSourceProps(reg),
             installedVersion: reg?.version ?? manifest?.version,
         };
         this.state.update((s) => {
@@ -642,13 +651,13 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     async register(entry: PublishedCatalogEntry): Promise<void> {
         const source = this.currentSource();
         const installed = boardInstallRegistry.getById(entry.id);
-        if ((installed?.source ?? boardGitCatalog.getDefaultKey()) !== entry.sourceKey) return;
+        if (boardGitCatalog.owningSourceKey(installed) !== entry.sourceKey) return;
         const root = installed?.root;
         if (!root) return;
         if (!(await requestBoardTrust(root))) return;
         await boardInstallRegistry.load();
         const current = boardInstallRegistry.getById(entry.id);
-        if (current?.root !== root || (current.source ?? boardGitCatalog.getDefaultKey()) !== entry.sourceKey) return;
+        if (current?.root !== root || boardGitCatalog.owningSourceKey(current) !== entry.sourceKey) return;
         await customEditorRegistry.refresh();
         if (source.kind === "folder") {
             const claim = customEditorRegistry.findFolderClaim(root, source.path);

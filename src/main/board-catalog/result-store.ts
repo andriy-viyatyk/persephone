@@ -1,7 +1,7 @@
 import { JsonFileStore } from "../json-file-store";
 import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState } from "../../shared/board/catalog-result";
 import { assertCatalogSourceKey, parseCatalogSource } from "../../shared/board/catalog-source";
-import { classifyCatalogError, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/board/catalog-error";
+import { classifyCatalogError, isCatalogErrorCode, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/board/catalog-error";
 
 const stores = new Map<string, JsonFileStore<CatalogRefreshState>>();
 
@@ -62,11 +62,6 @@ function validateState(raw: unknown, expectedKey: string, ctx: { markDirty(): vo
         ...(raw.result ? { result: raw.result as CatalogRefreshResult } : {}),
         ...(lastError ? { lastError } : {}),
     };
-}
-
-function isCatalogErrorCode(value: unknown): value is CatalogErrorCode {
-    return value === "sign-in-failed" || value === "repository-not-found" || value === "branch-not-found"
-        || value === "invalid-catalog" || value === "network" || value === "other";
 }
 
 function storeFor(key: string): JsonFileStore<CatalogRefreshState> {

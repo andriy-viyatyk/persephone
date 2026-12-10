@@ -13,6 +13,7 @@
  * manually) are pruned on `load()`.
  */
 import { BoardRoot } from "../../../shared/board/board-root";
+import { t } from "../../../shared/i18n/t";
 import { TGlobalState } from "../../core/state/state";
 import { tryParseJson } from "../../core/utils/parse-utils";
 import { fs } from "../fs";
@@ -21,7 +22,6 @@ import { api } from "../../../ipc/renderer/api";
 import { isCatalogSourceKey, isValidCatalogBranch } from "../../../shared/board/catalog-source";
 import { isGitObjectId } from "../../../shared/git-object-id";
 import { isMatchingBoardRelease } from "../../../shared/board/board-checkout";
-import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
 
 const INSTALLED_BOARDS_FILE = "installedBoards.json";
 
@@ -50,12 +50,6 @@ export class BoardInstallRegistryChangedError extends Error {
         super("Installed boards changed while confirming catalog removal.");
         this.name = "BoardInstallRegistryChangedError";
     }
-}
-
-export interface InstalledBoardConflict {
-    entry: InstalledBoardEntry;
-    sourceKey: string;
-    source?: BoardCatalogSourceEntry;
 }
 
 interface RegistryState {
@@ -216,14 +210,6 @@ class BoardInstallRegistry {
         return this.state.get().entries.find((e) => BoardRoot.from(e.root).key === key);
     }
 
-    getConflict(id: string, defaultKey: string | undefined,
-        sources: readonly BoardCatalogSourceEntry[]): InstalledBoardConflict | undefined {
-        const entry = this.getById(id);
-        if (!entry) return undefined;
-        const sourceKey = entry.source ?? defaultKey;
-        return { entry, sourceKey: sourceKey ?? "default", source: sources.find((source) => source.key === sourceKey) };
-    }
-
     listInstalled(): InstalledBoardEntry[] {
         return this.selectInstalledEntries(this.state.get());
     }
@@ -244,10 +230,28 @@ class BoardInstallRegistry {
 
 export const boardInstallRegistry = new BoardInstallRegistry();
 
-export function sameInstalledBoardEntry(left: InstalledBoardEntry | undefined, right: InstalledBoardEntry): boolean {
+export interface SameInstalledEntryOptions {
+    /** Skip `installedAt` (compare "the same install", not "the same write"). */
+    ignoreInstalledAt?: boolean;
+    /** Skip `tag` (publish records a branch checkout, never a tag). */
+    ignoreTag?: boolean;
+}
+
+/** Optimistic-concurrency check: is the registry entry still the one the caller read? No options = strict. */
+export function sameInstalledBoardEntry(left: InstalledBoardEntry | undefined, right: InstalledBoardEntry,
+    options: SameInstalledEntryOptions = {}): boolean {
     if (!left) return false;
     return left.id === right.id && BoardRoot.from(left.root).equals(right.root)
-        && left.version === right.version && left.installedAt === right.installedAt
-        && left.source === right.source && left.tag === right.tag && left.branch === right.branch
-        && left.commit === right.commit && left.treeHash === right.treeHash;
+        && left.version === right.version
+        && (options.ignoreInstalledAt || left.installedAt === right.installedAt)
+        && left.source === right.source && (options.ignoreTag || left.tag === right.tag)
+        && left.branch === right.branch && left.commit === right.commit && left.treeHash === right.treeHash;
+}
+
+export interface GitCheckoutFields { source: string; commit: string; treeHash: string }
+
+/** The Git identity of an installed board; throws the translated "incomplete metadata" error when any is missing. */
+export function requireGitCheckout(entry: InstalledBoardEntry | undefined): GitCheckoutFields {
+    if (!entry?.source || !entry.commit || !entry.treeHash) throw new Error(t("board.gitMetadataInvalid"));
+    return { source: entry.source, commit: entry.commit, treeHash: entry.treeHash };
 }

@@ -1,3 +1,27 @@
+## EPIC-238 — Catalog source owner
+
+Completed 2026-12-10. Roadmap item 2.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(CAT-1, CAT-2, CAT-6, CAT-7, CAT-8, CAT-9, CAT-10, open parts of CAT-12): each catalog rule gets one named owner and
+the call sites ask it. Refactor, with the deliberate behavior changes recorded in the task docs; persisted files, IPC
+contracts and `app.boards` signatures are unchanged. Source removal keeps the detach-first order (decision in the epic
+notes). Investigated and implemented by Sonnet agents, plans reviewed and results verified by Claude, completion skills
+by Sonnet agents. [Epic doc](EPIC-238.md).
+
+- [x] US-2340: `boardGitCatalog` owns `owningSourceKey`, `isSourceEnabled`, `confirmSourceEnabled` and
+  `reloadSources`; `publishedBoards.entryForInstalled`; `installedIdConflictText`; no renderer flow reads the source
+  list over IPC besides the mirror.
+- [x] US-2341: `sameInstalledBoardEntry`, `requireGitCheckout`, `afterInstalledBoardChanged`
+  (`installed-board-refresh.ts`) and `board-git-errors.ts`; renderer Git flows throw translated messages (8 new
+  `board.*` keys).
+- [x] US-2342: `CatalogService` keeps one source-phase map and one `requireSource` guard; `catalog-error.ts`,
+  `formatCatalogReleaseTag`, `BOARD_BRANCH_FETCH_REFSPEC`; dead code removed.
+- [x] US-2343: `board-version-install.ts` (`boardVersionInstaller`) is the one Git/ZIP install and version-switch
+  owner, with `selectExplicitRelease` in `board-offer.ts`; `board-published-install.ts` deleted.
+- [x] US-2344: Board Info's source section reads `currentRef`, `pinned` and `latestRelease` from `BoardSourceModel`
+  state; `installedBoardRef` shared.
+- [x] US-2345: `board-catalog-sources.ts` owns source add, remove, enable, move and refresh; the settings section
+  renders the mirror.
+
 ## EPIC-237 — Main-owned capability channel backend
 
 Completed 2026-12-10. Roadmap item 1.4 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

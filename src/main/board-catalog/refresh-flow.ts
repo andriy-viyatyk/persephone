@@ -7,7 +7,7 @@ import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState, Cat
 import type { CatalogSource } from "../../shared/board/catalog-source";
 import { CatalogRepository, type CatalogRepositoryData } from "./catalog-repository";
 import { CatalogResultStore } from "./result-store";
-import { classifyCatalogError, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/board/catalog-error";
+import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/board/catalog-error";
 import { GIT_FETCH_DEADLINE_MS } from "../git/git-runner";
 
 function validateRelease(data: CatalogRepositoryData, location: CatalogRepositoryData["manifestLocations"][number]):
@@ -98,8 +98,7 @@ export class CatalogRefreshFlow {
             return { result };
         } catch (error) {
             const message = redactCatalogErrorDetail(errMessage(error));
-            const code: CatalogErrorCode = typeof error === "object" && error !== null && "catalogErrorCode" in error
-                && error.catalogErrorCode === "invalid-catalog" ? "invalid-catalog" : classifyCatalogError(message);
+            const code = catalogErrorCodeOf(error, message);
             const failure = { at: new Date().toISOString(), message, code };
             const state: CatalogRefreshState = {
                 ...(previous.result ? { result: previous.result } : {}),
@@ -129,5 +128,3 @@ export class CatalogRefreshFlow {
         }
     }
 }
-
-export const catalogRefreshFlow = new CatalogRefreshFlow(new CatalogRepository(), new CatalogResultStore());

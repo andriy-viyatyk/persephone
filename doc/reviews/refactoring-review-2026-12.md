@@ -261,7 +261,13 @@ The order puts shared primitives before the epics that consume them.
 
 ### Phase 2: Owners for re-derived rules
 
-- **2.1 Catalog source owner:** CAT-1, CAT-2, CAT-6, CAT-7, CAT-8, CAT-9, CAT-10, CAT-12.
+- **2.1 Catalog source owner:** CAT-1, CAT-2, CAT-6, CAT-7, CAT-8, CAT-9, CAT-10, CAT-12. **Done** (EPIC-238,
+  2026-12-10): the renderer mirror `boardGitCatalog` owns "owning source of an installed board" and "is this source
+  enabled"; `board-version-install.ts` is the one Git/ZIP install and version-switch owner (`selectExplicitRelease`
+  beside `selectBoardOffer`); `catalog-error.ts` lists the catalog codes once and `board-git-errors.ts` maps checkout
+  and publish codes to messages once; `board-catalog-sources.ts` owns source add, remove, enable, move and refresh;
+  `CatalogService` keeps one source-phase map and one `requireSource` guard. Source removal keeps the detach-first
+  order (no atomic removal; see the epic notes).
 - **2.2 Tree item capabilities:** TREE-1, TREE-2, TREE-3, TREE-5, TREE-6, TREE-9, TREE-11, TREE-12.
 - **2.3 Browser agent gate and test-run owner** (§3.2): BRW-5, AUT-5, AUT-4, SCR-3, SCR-4, SCR-5. After D1 and D2.
 - **2.4 Locator page engine:** AUT-1, AUT-2, AUT-12, plus BUG-7 and BUG-17 (decided by D3).

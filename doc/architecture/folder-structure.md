@@ -162,7 +162,7 @@ dev server.
 The renderer API includes `api/ui-preferences.ts`, a synchronous cache for scalar UI preferences
 owned and persisted by the main process. It is hydrated during service initialization so page
 construction never waits for a preference read. Board domain services and policy now live under
-`src/renderer/api/boards/`; `src/renderer/api/boards.ts` remains the `app.boards` facade. Git catalog operations are split among `board-git-catalog.ts` (renderer mirror), `board-git-install.ts` (install and reconcile), `board-git-adoption.ts`, `board-published-install.ts` (catalog choice), and `board-lifecycle.ts` (idle/page-release coordination). `board-install.ts` and `board-updates.ts` retain the ZIP path. `board-install-registry.ts` stores both ZIP and Git install metadata. Board Info Git state and lists live in `src/renderer/editors/board-info/BoardSourceModel.ts` and `components/BoardSourceSectionView.ts`; ZIP version/install state lives in `BoardZipVersionsModel.ts` and `BoardInfoInstallModel.ts`. The adjacent editor directory
+`src/renderer/api/boards/`; `src/renderer/api/boards.ts` remains the `app.boards` facade. Git catalog operations are split among `board-git-catalog.ts` (renderer mirror), `board-git-install.ts` (install and reconcile), `board-git-adoption.ts`, `board-catalog-sources.ts` (source add/remove/enable/move/refresh), `board-git-errors.ts` (checkout and publish error messages), and `board-lifecycle.ts` (idle/page-release coordination). `board-version-install.ts` is the one owner of installing the latest or an explicit version (Git release or ZIP archive, fresh install or switch); `board-install.ts` keeps the ZIP workers and `board-updates.ts` detects and runs updates through it. `board-install-registry.ts` stores both ZIP and Git install metadata. Board Info Git state and lists live in `src/renderer/editors/board-info/BoardSourceModel.ts` and `components/BoardSourceSectionView.ts`; ZIP version/install state lives in `BoardZipVersionsModel.ts` and `BoardInfoInstallModel.ts`. The adjacent editor directory
 `src/renderer/editors/board/` contains the board editor and its native views. The shared board
 manifest schema, `BoardGrant`, and `BoardRoot` are process-neutral value objects in
 `src/shared/board/`. The `api/boards/` directory groups board-specific collaborators such as
@@ -850,7 +850,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── BoardInfoEditorView.ts     # Download→Register install UI + properties/versions UI (UIKit only)
 │   │   ├── BoardInfoInstallModel.ts   # ZIP install and download state owner
 │   │   ├── BoardZipVersionsModel.ts   # ZIP catalog version-history loading
-│   │   ├── BoardSourceModel.ts       # Git ref lists, checkout status, switching, pinning, and discard state
+│   │   ├── BoardSourceModel.ts       # Git ref lists, checkout status, switching, pinning, and discard state; derives current ref, pinned and latest release
 │   │   ├── components/BoardSourceSectionView.ts # Git status and Versions/Branches/Commits lists
 │   │   ├── BoardScreenshotView.ts      # Catalog screenshot at a fixed 16:10 footprint — remote <img>, placeholder on no-URL/404; also used by the hub's Search boards tab
 │   │   ├── board-info-id.ts          # BOARD_INFO_EDITOR_ID constant (avoids an import cycle with PageToolbarView)
@@ -1254,7 +1254,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   ├── git-temp-index.ts   # Temporary index path and withTempIndex
 │   └── git-push.ts         # Push refspecs (atomic), rejection classification, retry once when moved
 ├── board-catalog/          # Main-process Git catalog refresh, mapped board checkout and publish/release engine
-│   ├── catalog-service.ts  # Source lifecycle, refresh coalescing and last-result/release lookup
+│   ├── catalog-service.ts  # Source lifecycle (one source-phase map, one `requireSource` guard), refresh coalescing and last-result/release lookup
 │   ├── catalog-repository.ts # Catalog Git clone/fetch, tag listing and batched release-manifest reads
 │   ├── refresh-flow.ts     # Validate releases, select stable/prerelease versions and persist refresh state
 │   ├── board-index-store.ts # Private per-root board index: location, pin, omissions, refresh and install

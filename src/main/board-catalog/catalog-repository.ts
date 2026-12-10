@@ -5,10 +5,10 @@ import { parseCatalogReleaseTag } from "../../shared/board/catalog-release";
 import { MAX_BOARD_MANIFEST_BYTES } from "../../shared/board/board-checkout";
 import { assertCatalogSourceKey, isValidCatalogBranch, type CatalogSource } from "../../shared/board/catalog-source";
 import { isGitObjectId } from "../../shared/git-object-id";
-import { BOARD_BRANCH_NAMESPACE } from "./board-branch-ref";
+import { boardBranchRef } from "./board-branch-ref";
 import { errMessage } from "../../shared/utils";
 import { getDataFolder } from "../utils";
-import { emptyTreeIdFor, parseBatchCheck, parseTreeEntry, type GitObjectCheck } from "../git/git-output";
+import { emptyTreeIdFor, parseBatchCheck, parseTreeEntry } from "../git/git-output";
 import { GIT_FETCH_DEADLINE_MS, runGit, runGitCatFileBinary, runGitInDirectory, type GitRunOptions, type GitTarget } from "../git/git-runner";
 
 const MAX_TAG_OUTPUT_BYTES = 32 * 1024 * 1024;
@@ -167,19 +167,24 @@ function parseTagOutput(output: string): { tag: string; objectType: string; obje
 }
 
 export class CatalogRepository {
-    /** Prepare the registered source clone and return the freshly fetched branch tip without requiring catalog.json. */
-    async preparePublishTip(key: string, source: CatalogSource): Promise<string> {
-        const parent = path.dirname(catalogRepositoryDirectory(key));
-        await fs.mkdir(parent, { recursive: true });
+    private async ensureClone(key: string, source: CatalogSource, deadlineMs: number): Promise<string> {
         const repoPath = catalogRepositoryDirectory(key);
+        const parent = path.dirname(repoPath);
+        await fs.mkdir(parent, { recursive: true });
         if (!(await this.exists(repoPath))) {
             await runGitInDirectory(parent, [
                 "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
                 "--no-tags", "--", source.url, "catalog.git",
-            ], { noLazyFetch: true, deadlineMs: GIT_FETCH_DEADLINE_MS });
+            ], { noLazyFetch: true, deadlineMs });
         } else {
             await this.assertHealthy(repoPath);
         }
+        return repoPath;
+    }
+
+    /** Prepare the registered source clone and return the freshly fetched branch tip without requiring catalog.json. */
+    async preparePublishTip(key: string, source: CatalogSource): Promise<string> {
+        const repoPath = await this.ensureClone(key, source, GIT_FETCH_DEADLINE_MS);
         await repoGit({ repo: repoPath }, [
             "fetch", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
             `+refs/heads/${source.branch}:refs/heads/${source.branch}`,
@@ -196,9 +201,9 @@ export class CatalogRepository {
         await this.preparePublishTip(key, source);
         await repoGit({ repo: repoPath }, [
             "fetch", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
-            `+refs/heads/${branch}:${BOARD_BRANCH_NAMESPACE}${branch}`,
+            `+refs/heads/${branch}:${boardBranchRef(branch)}`,
         ], { deadlineMs: GIT_FETCH_DEADLINE_MS });
-        const tip = (await repoGit({ repo: repoPath }, ["rev-parse", "--verify", `${BOARD_BRANCH_NAMESPACE}${branch}^{commit}`])).trim();
+        const tip = (await repoGit({ repo: repoPath }, ["rev-parse", "--verify", `${boardBranchRef(branch)}^{commit}`])).trim();
         if (!isGitObjectId(tip)) throw new Error(`Branch "${branch}" did not resolve to a commit.`);
         return tip;
     }
@@ -212,17 +217,7 @@ export class CatalogRepository {
 
     async refresh(key: string, source: CatalogSource, options: { deadlineMs?: number } = {}): Promise<CatalogRepositoryData> {
         const deadlineMs = options.deadlineMs ?? GIT_FETCH_DEADLINE_MS;
-        const parent = path.dirname(catalogRepositoryDirectory(key));
-        await fs.mkdir(parent, { recursive: true });
-        const repoPath = catalogRepositoryDirectory(key);
-        if (!(await this.exists(repoPath))) {
-            await runGitInDirectory(parent, [
-                "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
-                "--no-tags", "--", source.url, "catalog.git",
-            ], { noLazyFetch: true, deadlineMs });
-        } else {
-            await this.assertHealthy(repoPath);
-        }
+        const repoPath = await this.ensureClone(key, source, deadlineMs);
 
         await repoGit({ repo: repoPath }, [
             "fetch", "--atomic", "--prune", "--prune-tags", "--filter=blob:none", "origin",
@@ -387,9 +382,7 @@ export class CatalogRepository {
         const texts = new Map<string, string>();
         const errors = new Map<string, string>();
         if (uniqueIds.length === 0) return { texts, errors };
-        const checks = uniqueIds.length
-            ? parseBatchCheck(await repoGit(repoTarget(key), ["cat-file", "--batch-check"], { input: `${uniqueIds.join("\n")}\n` }))
-            : new Map<string, GitObjectCheck>();
+        const checks = parseBatchCheck(await repoGit(repoTarget(key), ["cat-file", "--batch-check"], { input: `${uniqueIds.join("\n")}\n` }));
         const availableIds: string[] = [];
         for (const objectId of uniqueIds) {
             const object = checks.get(objectId);

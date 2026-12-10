@@ -1,8 +1,8 @@
 import type { TComponentState } from "../../core/state/state";
 import type { PublishedBoardVersion } from "../../../ipc/api-param-types";
-import { publishedBoards } from "../../api/boards/published-boards";
+import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { boardInstallRegistry } from "../../api/boards/board-install-registry";
-import { boardLifecycle } from "../../api/boards/board-lifecycle";
+import { boardVersionInstaller } from "../../api/boards/board-version-install";
 import type { BoardInfoEditorState, BoardPropsInfo } from "./BoardInfoEditorModel";
 
 export class BoardZipVersionsModel {
@@ -13,9 +13,10 @@ export class BoardZipVersionsModel {
 
     async loadVersions(id: string): Promise<void> {
         this.state.update((state) => { state.versionsState = "loading"; });
-        const result = await publishedBoards.getVersions(id);
+        const installed = boardInstallRegistry.getById(id);
+        const list = await boardVersionInstaller.listVersions({ id, sourceKey: boardGitCatalog.owningSourceKey(installed) });
         this.state.update((state) => {
-            if (result) { state.versions = result.versions; state.versionsState = "idle"; }
+            if (list?.kind === "zip") { state.versions = list.versions; state.versionsState = "idle"; }
             else { state.versions = undefined; state.versionsState = "error"; }
         });
     }
@@ -25,11 +26,8 @@ export class BoardZipVersionsModel {
         if (!props?.isCatalogInstall || !props.catalogId) return;
         await boardInstallRegistry.load();
         const installed = boardInstallRegistry.getById(props.catalogId);
-        if (installed?.source) return;
-        const ok = await boardLifecycle.installVersion({
-            root: props.root, id: props.catalogId, name: props.name, archive: version.archive,
-            version: version.version, minAppVersion: version.minAppVersion,
-        });
+        if (!installed) return;
+        const ok = await boardVersionInstaller.installZipVersion(installed, version, props.name);
         if (ok) await this.reloadProperties();
     }
 }

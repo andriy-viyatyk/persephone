@@ -11,6 +11,7 @@ import {
 import { errMessage } from "../../shared/utils";
 import { retryOnceWhenMoved } from "../git/git-push";
 import { GIT_PUSH_DEADLINE_MS, runGit } from "../git/git-runner";
+import { formatCatalogReleaseTag } from "../../shared/board/catalog-release";
 import { boardCatalogService } from "./catalog-service";
 import { catalogOperationQueue } from "./catalog-operation-queue";
 import { catalogRepository } from "./catalog-repository";
@@ -24,7 +25,6 @@ import { createBoardPullRequest } from "./host-pull-request";
 
 /** How many times one Push or Release may bring remote board changes into the folder before reporting a conflict. */
 const MAX_REBASES = 2;
-const RELEASE_TAG = (id: string, version: string) => `${id}-v${version}`;
 const PUSH_MOVED_AGAIN = "The target branch moved again while pushing. Try again.";
 const RELEASE_MOVED_AGAIN = "The target branch moved again while releasing. Try again.";
 const LINK_ERRORS: LinkErrors = {
@@ -55,7 +55,7 @@ export class BoardReleaseService {
     async listBoardPushFiles(request: ListBoardPushFilesRequest): Promise<BoardPublishFile[]> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            const source = await boardCatalogService.requireRegisteredSource(request.sourceKey);
+            const source = await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await catalogRepository.preparePublishTip(request.sourceKey, source);
             const rows = await boardPublishFileReview.list(location);
             // Tracked files always go into a push; the review offers only the untracked ones.
@@ -100,7 +100,7 @@ export class BoardReleaseService {
             const version = validateBoardReleaseVersion(manifest.version, request.version);
             const updatedText = replaceBoardManifestVersion(originalText, version);
             const state = { base: await this.baseCommit(location, request.commit, request.treeHash, boardPath), rebases: 0 };
-            const tag = RELEASE_TAG(request.boardId, version);
+            const tag = formatCatalogReleaseTag(request.boardId, version);
             return retryOnceWhenMoved<BoardReleaseResult>(async () => {
                 const plan = await this.planFolderUpdate(location, source, branch, boardPath, request.include, state, new Map([["board-manifest.json", updatedText]]));
                 if (plan.kind === "conflict") return plan.result;
@@ -148,7 +148,7 @@ export class BoardReleaseService {
     }
 
     private async target(request: { sourceKey: string; boardId: string; branch?: string }): Promise<{ source: RegisteredCatalogSource; branch: string; boardPath: string }> {
-        const source = await boardCatalogService.requireRegisteredSource(request.sourceKey);
+        const source = await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
         const branch = request.branch ?? source.branch;
         if (!isValidCatalogBranch(branch)) throw new TypeError("Invalid target branch.");
         return { source, branch, boardPath: (await this.requireBoardPath(request.sourceKey, request.boardId)).path };

@@ -68,19 +68,6 @@ export class CatalogSourceRegistry {
         return data.sources.map((source) => ({ ...source }));
     }
 
-    async registerSource(input: unknown): Promise<string> {
-        const source = normalizeCatalogSourceInput(input);
-        const key = catalogSourceKey(source);
-        return this.mutations.run(async () => {
-            const data = await this.load();
-            this.assertUnique(data, source);
-            const updated = { version: 2 as const, sources: [...data.sources, { ...source, key, enabled: true }] };
-            await store.save(updated);
-            this.loaded = Promise.resolve(updated);
-            return key;
-        });
-    }
-
     /** Persist a source staged by CatalogService after its first refresh succeeds. */
     async commitStagedSource(input: RegisteredCatalogSource): Promise<RegisteredCatalogSource> {
         return this.mutations.run(async () => {

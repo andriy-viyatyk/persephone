@@ -1,13 +1,10 @@
-import type { BoardCheckoutRef, BoardReleaseEntry } from "../../../../shared/board/board-checkout";
-import { isPinnedBoardRef } from "../../../../shared/board/board-checkout";
+import type { BoardReleaseEntry } from "../../../../shared/board/board-checkout";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { ProgressBarView } from "../../../uikit/ProgressBar/ProgressBarView";
 import { createPanelElement, type PanelStyleProps } from "../../../uikit/Panel/panel-style";
 import { createTextElement as text } from "../../../uikit/Text/text-style";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { t, untranslated } from "../../../../shared/i18n/t";
-import { boardGitCatalog } from "../../../api/boards/board-git-catalog";
-import { selectBoardOffer } from "../../../../shared/board/board-offer";
 import type { BoardSourceModel, BoardSourceState, BoardSourceTab } from "../BoardSourceModel";
 import "./BoardSourceSection.css";
 import "../../../uikit/Button/Button.css";
@@ -40,21 +37,13 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
         this.root.replaceChildren();
         const header = panel({ direction: "column", gap: "xs", align: "stretch" });
         const entry = state.entry;
-        if (entry) {
-            let refLabel: string;
-            let ref: BoardCheckoutRef;
-            if (entry.branch) {
-                ref = { kind: "branch", name: entry.branch };
-                refLabel = t("board.sourceBranchAt", { name: entry.branch, commit: (entry.commit ?? "").slice(0, 8) });
-            } else if (entry.tag) {
-                ref = { kind: "release", version: entry.version, expectedCommit: entry.commit };
-                refLabel = t("board.sourceReleaseRef", { version: entry.version });
-            } else {
-                ref = { kind: "commit", commit: entry.commit ?? "" };
-                refLabel = t("board.sourceCommitRef", { commit: (entry.commit ?? "").slice(0, 8) });
-            }
+        const ref = state.currentRef;
+        if (entry && ref) {
+            const refLabel = ref.kind === "branch" ? t("board.sourceBranchAt", { name: ref.name, commit: (entry.commit ?? "").slice(0, 8) })
+                : ref.kind === "release" ? t("board.sourceReleaseRef", { version: ref.version })
+                    : t("board.sourceCommitRef", { commit: ref.commit.slice(0, 8) });
             header.append(text(refLabel, { size: "sm", bold: true }));
-            if (isPinnedBoardRef(ref)) header.append(text(t("board.sourceUnreleased"), { size: "sm", color: "warning" }));
+            if (state.pinned) header.append(text(t("board.sourceUnreleased"), { size: "sm", color: "warning" }));
         }
         if (state.statusState === "loading" || (state.statusState === "idle" && !state.status)) {
             this.addProgress(header, "board-info-source-status-loading");
@@ -194,13 +183,8 @@ export class BoardSourceSectionView extends VanillaView<{ model: BoardSourceMode
             this.addButton(actions, { name: "board-info-release", size: "sm", variant: "primary", disabled: state.busy,
                 children: t("board.release"), onClick: () => { void showBoardPublishDialog(publisher, "release"); } });
         }
-        const pinned = !!state.entry && !!state.entry.commit && (state.entry.branch !== undefined || state.entry.tag === undefined);
-        const catalog = state.entry?.source ? boardGitCatalog.get(state.entry.source) : undefined;
-        const source = state.entry?.source ? boardGitCatalog.getSource(state.entry.source) : undefined;
-        const latestOffer = state.entry && source ? selectBoardOffer({ id: state.entry.id, version: state.entry.version,
-            sourceKey: source.key, isDefault: source.isDefault }, catalog, undefined, source.enabled) : undefined;
-        const hasLatest = !!state.entry && latestOffer?.target.kind === "git" && latestOffer.target.release.id === state.entry.id;
-        if (pinned) this.addButton(actions, { name: "board-info-source-back-latest", size: "sm", variant: "link", disabled: state.busy || !hasLatest,
+        const hasLatest = !!state.latestRelease;
+        if (state.pinned) this.addButton(actions, { name: "board-info-source-back-latest", size: "sm", variant: "link", disabled: state.busy || !hasLatest,
             title: hasLatest ? t("board.sourceBackLatest") : t("board.sourceNoStableRelease"), children: t("board.sourceBackLatest"),
             onClick: () => void this.props.model.backToLatestRelease() });
         if (state.statusState === "idle" && state.status

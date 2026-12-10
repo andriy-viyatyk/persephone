@@ -7,7 +7,7 @@ import type {
     PublishedVersionResult,
     BoardUpdateInfo,
 } from "./types/boards";
-import { fpIsAbsolute, fpJoin, fpResolve } from "../core/utils/file-path";
+import { fpDirname, fpIsAbsolute, fpJoin, fpResolve } from "../core/utils/file-path";
 import { isBoardFolder, readBoardManifest } from "./boards/board-manifest-io";
 import { LEGACY_BOARD_AGENT_DEPRECATION_NOTE } from "./boards/board-permission-copy";
 import { boardRegistry } from "./boards/board-registry";
@@ -17,10 +17,10 @@ import { publishedBoards } from "./boards/published-boards";
 import { getBoardUpdate, listBoardUpdates } from "./boards/board-updates";
 import { createBoardFromTemplate } from "./boards/board-scaffold";
 import { requestBoardTrust } from "./boards/request-board-trust";
-import { downloadBoard } from "./boards/board-install";
 import { boardLifecycle } from "./boards/board-lifecycle";
 import { boardGitCatalog } from "./boards/board-git-catalog";
-import { downloadPublishedVersion, installPublishedVersion } from "./boards/board-published-install";
+import { AGENT_VERSION_POLICY, boardVersionInstaller } from "./boards/board-version-install";
+import { t } from "../../shared/i18n/t";
 import { encodePersephoneBoardLink } from "../content/persephone-board-link";
 import { api } from "../../ipc/renderer/api";
 import { type BoardServiceStatus } from "../../ipc/module-service-channels";
@@ -32,7 +32,6 @@ import { EditorId } from "../../shared/editor-ids";
 import { appCallTimeout } from "./ai-vision-call-timeout";
 import { createBoardShortcutCore } from "../editors/board/board-shortcut";
 import { publishedBoardIdentity } from "../../shared/board/published-catalog-projection";
-import { installGitBoardRelease } from "./boards/board-git-install";
 
 export const BOARDS_ASSETS_BASE_URL =
     "https://raw.githubusercontent.com/andriy-viyatyk/persephone/main/boards-assets/";
@@ -314,7 +313,7 @@ export const boards: IBoards = {
             })
             .map((b): PublishedBoardResult => {
                 const inst = boardInstallRegistry.getById(b.id);
-                const ownsSource = !!inst && (inst.source ?? boardGitCatalog.getDefaultKey()) === b.sourceKey;
+                const ownsSource = !!inst && boardGitCatalog.owningSourceKey(inst) === b.sourceKey;
                 const ownedInstall = ownsSource ? inst : undefined;
                 const update = ownedInstall ? getBoardUpdate(ownedInstall.root) : null;
                 const projection = projections.get(publishedBoardIdentity(b.sourceKey, b.id));
@@ -346,27 +345,7 @@ export const boards: IBoards = {
     getPublishedVersions: async (id: string, sourceKey?: string): Promise<PublishedVersionResult[]> => {
         await ensureCatalog();
         const entry = publishedBoards.resolveEntry(id, sourceKey);
-        if (!entry) return [];
-        const source = boardGitCatalog.getSource(entry.sourceKey);
-        if (!source?.isDefault) {
-            const releases = await api.listGitBoardReleases(entry.sourceKey, id);
-            const installedVersion = boardInstallRegistry.getById(id)?.version;
-            return releases.filter((release) => !release.prerelease && !release.error).map((release) => ({
-                version: release.version, date: release.date, notes: release.body,
-                compatible: true, installed: release.version === installedVersion,
-            }));
-        }
-        const vm = await publishedBoards.getVersions(id);
-        if (!vm) return [];
-        const installedVersion = boardInstallRegistry.getById(id)?.version;
-        return vm.versions.map((v): PublishedVersionResult => ({
-            version: v.version,
-            date: v.date,
-            notes: v.notes,
-            minAppVersion: v.minAppVersion,
-            compatible: publishedBoards.isCompatible(v.minAppVersion),
-            installed: v.version === installedVersion,
-        }));
+        return entry ? boardVersionInstaller.publishedVersionResults(entry, AGENT_VERSION_POLICY) : [];
     },
 
     downloadPublished: async (
@@ -378,38 +357,13 @@ export const boards: IBoards = {
         if (!entry) throw new Error(`Board not in catalog: "${id}"`);
 
         const dir = opts?.dir ?? (await defaultInstallDir());
-        const source = boardGitCatalog.getSource(entry.sourceKey);
-
-        // An explicit version from a custom catalog is resolved from that catalog's own Git releases. The ZIP
-        // version history below exists only for the default catalog, so it must not be consulted here. Main
-        // asserts the release's own minAppVersion (board-checkout.ts resolve), so no renderer pre-check is needed.
-        if (opts?.version && !source?.isDefault) {
-            const release = (await api.listGitBoardReleases(entry.sourceKey, id))
-                .find((candidate) => candidate.version === opts.version && !candidate.prerelease && !candidate.error);
-            if (!release) throw new Error(`Version not found for "${id}" in source ${entry.sourceKey}: ${opts.version}`);
-            const root = fpJoin(dir, id);
-            await fs.mkdir(dir);
-            return (await installGitBoardRelease({ sourceKey: entry.sourceKey, boardId: id, root,
-                version: release.version, expectedCommit: release.commit, tag: release.tag })).root;
+        if (!opts?.version) return boardVersionInstaller.installLatest(entry, dir, { refuseIncompatible: true });
+        const result = await boardVersionInstaller.installVersion(entry, opts.version,
+            { dir, policy: AGENT_VERSION_POLICY, refuseIncompatible: true });
+        if ("cancelled" in result) {
+            throw new Error(t(result.cancelled === "zip-install" ? "board.gitInstallCancelledOrFailed" : "board.gitSwitchCancelledOrFailed"));
         }
-
-        // Resolve the archive + version to fetch: the catalog-latest, or a specific version from
-        // the version history.
-        let resolved = entry;
-        if (opts?.version && opts.version !== entry.version) {
-            const vm = await publishedBoards.getVersions(id);
-            const v = vm?.versions.find((x) => x.version === opts.version);
-            if (!v) throw new Error(`Version not found for "${id}": ${opts.version}`);
-            resolved = { ...entry, version: v.version, minAppVersion: v.minAppVersion, archive: v.archive };
-        }
-        if (!publishedBoards.isCompatible(resolved.minAppVersion)) {
-            throw new Error(`This board version requires Persephone ≥ ${resolved.minAppVersion}.`);
-        }
-        if (opts?.version) {
-            const result = await downloadPublishedVersion(resolved, dir, opts.version);
-            if (result.handled) return result.root;
-        }
-        return downloadBoard(resolved, dir, undefined, !!opts?.version);
+        return result.root;
     },
 
     installPublished: async (
@@ -424,22 +378,10 @@ export const boards: IBoards = {
         // swap (no page, no button — the board is already trusted, the call is the intent).
         const reg = boardInstallRegistry.getById(id);
         if (reg && opts?.version) {
-            if (reg.source) {
-                const release = (await api.listGitBoardReleases(reg.source, id))
-                    .find((candidate) => candidate.version === opts.version && !candidate.prerelease && !candidate.error);
-                if (!release) throw new Error(`Version not found for "${id}" in source ${reg.source}: ${opts.version}`);
-                const ok = await boardLifecycle.switchGitBoard(reg.root, {
-                    kind: "release", version: release.version, expectedCommit: release.commit,
-                });
-                return ok ? reg.root : undefined;
-            }
-            const vm = await publishedBoards.getVersions(id);
-            const v = vm?.versions.find((x) => x.version === opts.version);
-            if (!v) throw new Error(`Version not found for "${id}": ${opts.version}`);
-            const ok = await installPublishedVersion({
-                id, name: entry.name, version: v, archive: v.archive, minAppVersion: v.minAppVersion,
-            });
-            return ok ? reg.root : undefined;
+            // `dir` only matters for a fresh install; an installed board is switched in place.
+            const result = await boardVersionInstaller.installVersion(entry, opts.version,
+                { dir: fpDirname(reg.root), policy: AGENT_VERSION_POLICY });
+            return "root" in result ? result.root : undefined;
         }
 
         // Already installed AND trusted, no version → nothing to do; return the root (opening the

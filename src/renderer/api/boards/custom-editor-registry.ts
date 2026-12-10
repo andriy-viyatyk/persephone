@@ -486,7 +486,7 @@ class CustomEditorRegistry extends TModel<CustomEditorRegistryState> {
             }
             if (!assoc) continue; // Neither fileMasks nor contentMasks means this is not a custom editor.
             const installed = boardInstallRegistry.getByRoot(root);
-            const catalogSource = installed?.source ?? (installed ? boardGitCatalog.getDefaultKey() : undefined);
+            const catalogSource = boardGitCatalog.owningSourceKey(installed);
             entries.push({
                 origin,
                 editorId: boardEditorId(root),

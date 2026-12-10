@@ -1,12 +1,11 @@
-import { api } from "../../../../ipc/renderer/api";
-import rendererEvents from "../../../../ipc/renderer/renderer-events";
 import type { BoardCatalogSourceEntry } from "../../../../shared/board/board-checkout";
 import type { CatalogErrorCode } from "../../../../shared/board/catalog-error";
 import { parseCatalogSource } from "../../../../shared/board/catalog-source";
 import { getActiveLocale } from "../../../../shared/i18n/active-locale";
 import { t } from "../../../../shared/i18n/t";
 import { errMessage } from "../../../../shared/utils";
-import { boardInstallRegistry, BoardInstallRegistryChangedError } from "../../../api/boards/board-install-registry";
+import { addSource, moveSource, refreshSource, removeSource, setSourceEnabled } from "../../../api/boards/board-catalog-sources";
+import { boardGitCatalog } from "../../../api/boards/board-git-catalog";
 import { DialogButton, dialogButton } from "../../../api/dialogs/dialog-buttons";
 import { showConfirmationDialog } from "../../../api/dialogs/ConfirmationDialog";
 import { createComponentModelDriver, TComponentModel, type ComponentModelDriver } from "../../../core/state/model";
@@ -40,19 +39,12 @@ function catalogErrorMessage(code: CatalogErrorCode): string {
     }
 }
 
-function sameIds(left: readonly string[], right: readonly string[]): boolean {
-    const a = [...left].sort();
-    const b = [...right].sort();
-    return a.length === b.length && a.every((id, index) => id === b[index]);
-}
-
 class BoardCatalogsModel extends TComponentModel<BoardCatalogsState, BoardCatalogsProps> {
     private generation = 0;
 
     init(): void {
-        this.own(rendererEvents.eBoardCatalogSourcesChanged.subscribe(() => { void this.reload(); }));
-        this.own(rendererEvents.eBoardCatalogRefreshed.subscribe(() => { void this.reload(); }));
-        void this.reload();
+        this.own(boardGitCatalog.subscribe(() => this.syncSources()));
+        void this.load();
     }
 
     dispose(): void {
@@ -64,17 +56,27 @@ class BoardCatalogsModel extends TComponentModel<BoardCatalogsState, BoardCatalo
     setBranch = (branch: string): void => this.state.update((state) => { state.branch = branch; state.status = undefined; });
     setName = (name: string): void => this.state.update((state) => { state.name = name; state.status = undefined; });
 
-    async reload(): Promise<void> {
+    /** The mirror loads once per window; Retry calls this again (a failed load is retried). */
+    async load(): Promise<void> {
         const generation = ++this.generation;
         this.state.update((state) => { state.loading = true; state.loadError = false; });
-        try {
-            const sources = await api.listBoardCatalogSources();
-            if (!this.isLive || generation !== this.generation) return;
-            this.state.update((state) => { state.sources = sources; state.loading = false; state.loadError = false; });
-        } catch {
-            if (!this.isLive || generation !== this.generation) return;
-            this.state.update((state) => { state.loading = false; state.loadError = true; });
+        try { await boardGitCatalog.load(); }
+        catch {
+            if (this.isLive && generation === this.generation) {
+                this.state.update((state) => { state.loading = false; state.loadError = true; });
+            }
+            return;
         }
+        if (!this.isLive || generation !== this.generation) return;
+        this.state.update((state) => {
+            state.sources = boardGitCatalog.getSourceEntries();
+            state.loading = false;
+            state.loadError = false;
+        });
+    }
+
+    private syncSources(): void {
+        this.state.update((state) => { state.sources = boardGitCatalog.getSourceEntries(); });
     }
 
     async add(): Promise<void> {
@@ -89,54 +91,41 @@ class BoardCatalogsModel extends TComponentModel<BoardCatalogsState, BoardCatalo
         this.setBusy(true);
         this.setStatus(t("settings.boardCatalogAddProgress"));
         try {
-            const choice = await showConfirmationDialog({
-                title: t("settings.boardCatalogAddTitle"),
-                message: t("settings.boardCatalogTrustConfirm", { url: source.url }),
-                buttons: [dialogButton(DialogButton.add), dialogButton(DialogButton.cancel)],
-            });
-            if (choice !== DialogButton.add || !this.isLive) {
-                if (this.isLive) this.setStatus(undefined);
-                return;
-            }
-            const result = await api.addBoardCatalogSource({ ...source, ...(name ? { name } : {}) });
+            const outcome = await addSource(source, name || undefined, async (confirmed) =>
+                (await showConfirmationDialog({
+                    title: t("settings.boardCatalogAddTitle"),
+                    message: t("settings.boardCatalogTrustConfirm", { url: confirmed.url }),
+                    buttons: [dialogButton(DialogButton.add), dialogButton(DialogButton.cancel)],
+                })) === DialogButton.add && this.isLive);
             if (!this.isLive) return;
-            if (result.ok === true) {
+            if (outcome.kind === "declined") {
+                this.setStatus(undefined);
+            } else if (outcome.kind === "added") {
                 this.state.update((state) => { state.url = ""; state.branch = "main"; state.name = ""; });
-                this.setStatus(t("settings.boardCatalogAdded", { name: result.source.displayName }));
+                this.setStatus(t("settings.boardCatalogAdded", { name: outcome.source.displayName }));
             } else {
                 this.setStatus(t("settings.boardCatalogErrorWithDetail", {
-                    message: catalogErrorMessage(result.code),
-                    detail: result.message,
+                    message: catalogErrorMessage(outcome.code),
+                    detail: outcome.message,
                 }));
             }
         } catch (error) {
             if (this.isLive) this.setStatus(t("settings.boardCatalogAddFailed", { error: errMessage(error) }));
         } finally {
-            if (this.isLive) {
-                this.setBusy(false);
-                await this.reload();
-            }
+            if (this.isLive) this.setBusy(false);
         }
     }
 
     async setEnabled(key: string, enabled: boolean): Promise<void> {
-        await this.perform(key, async () => {
-            await api.setBoardCatalogSourceEnabled(key, enabled);
-        });
+        await this.perform(() => setSourceEnabled(key, enabled));
     }
 
     async move(key: string, direction: "up" | "down"): Promise<void> {
-        await this.perform(key, async () => {
-            const sources = await api.listBoardCatalogSources();
-            const index = sources.findIndex((source) => source.key === key);
-            const target = index + (direction === "up" ? -1 : 1);
-            if (index < 0 || target < 0 || target >= sources.length) return;
-            await api.moveBoardCatalogSource(key, direction);
-        });
+        await this.perform(() => moveSource(key, direction));
     }
 
     async refresh(key: string): Promise<void> {
-        await this.perform(key, async () => { await api.refreshBoardCatalog(key); });
+        await this.perform(() => refreshSource(key));
     }
 
     async remove(sourceKey: string): Promise<void> {
@@ -144,74 +133,29 @@ class BoardCatalogsModel extends TComponentModel<BoardCatalogsState, BoardCatalo
         this.setBusy(true);
         this.setStatus(t("settings.boardCatalogRemoveProgress"));
         try {
-            await boardInstallRegistry.load();
-            let confirmedIds = boardInstallRegistry.listInstalled()
-                .filter((entry) => entry.source === sourceKey).map((entry) => entry.id);
-            let confirmed = await this.confirmRemoval(sourceKey, confirmedIds);
-            if (!confirmed) {
-                this.setStatus(undefined);
-                return;
-            }
-            while (confirmed && this.isLive) {
-                const sources = await api.listBoardCatalogSources();
-                const source = sources.find((entry) => entry.key === sourceKey && !entry.isDefault);
-                if (!source) {
-                    this.setStatus(t("settings.boardCatalogRemoveSourceMissing"));
-                    return;
-                }
-                await boardInstallRegistry.load();
-                const currentIds = boardInstallRegistry.listInstalled()
-                    .filter((entry) => entry.source === sourceKey).map((entry) => entry.id);
-                if (!sameIds(confirmedIds, currentIds)) {
-                    confirmedIds = currentIds;
-                    confirmed = await this.confirmRemoval(sourceKey, confirmedIds);
-                    if (!confirmed) this.setStatus(undefined);
-                    continue;
-                }
-                try {
-                    await boardInstallRegistry.removeBySource(sourceKey, confirmedIds);
-                } catch (error) {
-                    if (error instanceof BoardInstallRegistryChangedError) {
-                        confirmedIds = error.currentIds;
-                        confirmed = await this.confirmRemoval(sourceKey, confirmedIds);
-                        if (!confirmed) this.setStatus(undefined);
-                        continue;
-                    }
-                    throw error;
-                }
-                try {
-                    await api.removeBoardCatalogSource(sourceKey);
-                    this.setStatus(t("settings.boardCatalogRemoved", { name: source.displayName }));
-                } catch (error) {
-                    this.setStatus(t("settings.boardCatalogRemoveEngineFailed", { error: errMessage(error) }));
-                }
-                return;
+            const outcome = await removeSource(sourceKey, async (ids, source) =>
+                (await showConfirmationDialog({
+                    title: t("settings.boardCatalogRemoveTitle", { name: source.displayName }),
+                    message: ids.length
+                        ? t("settings.boardCatalogRemoveConfirm", { name: source.displayName, boards: ids.join("\n") })
+                        : t("settings.boardCatalogRemoveConfirmEmpty", { name: source.displayName }),
+                    buttons: [dialogButton(DialogButton.remove), dialogButton(DialogButton.cancel)],
+                })) === DialogButton.remove && this.isLive);
+            if (!this.isLive) return;
+            switch (outcome.kind) {
+                case "cancelled": this.setStatus(undefined); break;
+                case "source-missing": this.setStatus(t("settings.boardCatalogRemoveSourceMissing")); break;
+                case "removed": this.setStatus(t("settings.boardCatalogRemoved", { name: outcome.name })); break;
+                case "detached-not-removed": this.setStatus(t("settings.boardCatalogRemoveEngineFailed", { error: outcome.error })); break;
             }
         } catch (error) {
             if (this.isLive) this.setStatus(t("settings.boardCatalogOperationFailed", { error: errMessage(error) }));
         } finally {
-            if (this.isLive) {
-                this.setBusy(false);
-                await this.reload();
-            }
+            if (this.isLive) this.setBusy(false);
         }
     }
 
-    private async confirmRemoval(sourceKey: string, ids: string[]): Promise<boolean> {
-        const sources = await api.listBoardCatalogSources();
-        const source = sources.find((entry) => entry.key === sourceKey && !entry.isDefault);
-        if (!source) return false;
-        const choice = await showConfirmationDialog({
-            title: t("settings.boardCatalogRemoveTitle", { name: source.displayName }),
-            message: ids.length
-                ? t("settings.boardCatalogRemoveConfirm", { name: source.displayName, boards: ids.join("\n") })
-                : t("settings.boardCatalogRemoveConfirmEmpty", { name: source.displayName }),
-            buttons: [dialogButton(DialogButton.remove), dialogButton(DialogButton.cancel)],
-        });
-        return choice === DialogButton.remove;
-    }
-
-    private async perform(key: string, action: () => Promise<void>): Promise<void> {
+    private async perform(action: () => Promise<void>): Promise<void> {
         if (this.state.get().busy) return;
         this.setBusy(true);
         this.setStatus(t("settings.boardCatalogOperationProgress"));
@@ -221,10 +165,7 @@ class BoardCatalogsModel extends TComponentModel<BoardCatalogsState, BoardCatalo
         } catch (error) {
             if (this.isLive) this.setStatus(t("settings.boardCatalogOperationFailed", { error: errMessage(error) }));
         } finally {
-            if (this.isLive) {
-                this.setBusy(false);
-                await this.reload();
-            }
+            if (this.isLive) this.setBusy(false);
         }
     }
 
@@ -391,7 +332,7 @@ export class BoardCatalogsSectionView extends VanillaView<BoardCatalogsProps> {
         });
         this.retryButton.update({
             name: "board-catalog-retry",
-            onClick: () => { void this.model?.reload(); },
+            onClick: () => { void this.model?.load(); },
             children: t("settings.boardCatalogRetry"),
         });
         const driver = createComponentModelDriver(this.props, BoardCatalogsModel, {
@@ -456,7 +397,7 @@ export class BoardCatalogsSectionView extends VanillaView<BoardCatalogsProps> {
         this.retryHolder.hidden = !state.loadError;
         this.retryButton.update({
             name: "board-catalog-retry", disabled: state.busy,
-            onClick: () => { void model.reload(); }, children: t("settings.boardCatalogRetry"),
+            onClick: () => { void model.load(); }, children: t("settings.boardCatalogRetry"),
         });
 
         const currentKeys = new Set(state.sources.map((source) => source.key));

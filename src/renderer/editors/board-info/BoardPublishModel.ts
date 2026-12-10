@@ -1,14 +1,17 @@
 import { api } from "../../../ipc/renderer/api";
 import type { BoardPublishFile, BoardPushRequest, BoardPushResult, BoardReleaseRequest, BoardReleaseResult, PublishGitBoardResult } from "../../../shared/board/board-publish";
-import { BOARD_GIT_IDENTITY_MISSING, BOARD_ID_TAKEN, BOARD_PUBLISH_CONFLICT, BOARD_PUSH_REJECTED, BOARD_PUSH_REFUSED,
+import { BOARD_GIT_IDENTITY_MISSING,
     proposeBoardCatalogPath, validateBoardReleaseVersion } from "../../../shared/board/board-publish";
 import { boardDataIdFromRoot } from "../../../shared/board/board-data-id";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { parseStrictSemVer } from "../../../shared/version-utils";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
+import { isCoded } from "../../../shared/coded-error";
 import { TComponentState } from "../../core/state/state";
-import { boardInstallRegistry } from "../../api/boards/board-install-registry";
+import { boardInstallRegistry, requireGitCheckout, type GitCheckoutFields, type InstalledBoardEntry } from "../../api/boards/board-install-registry";
+import { gitBoardErrorMessage } from "../../api/boards/board-git-errors";
+import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { listInstalledGitBoardPushFiles, publishLocalGitBoard, pushInstalledGitBoard, releaseInstalledGitBoard } from "../../api/boards/board-git-publish";
 import type { BoardOperationGuard } from "./BoardInfoSourceController";
 
@@ -77,14 +80,14 @@ export class BoardPublishModel {
         this.state.update((state) => { state.loading = true; });
         try {
             if (action === "publish") {
-                const sources = await api.listBoardCatalogSources();
+                await boardGitCatalog.load();
                 if (!this.current(generation)) return;
-                const options = sources.filter((source) => source.enabled).map((source) => ({
+                const options = boardGitCatalog.getEnabledSources().map((source) => ({
                     ...source, label: `${source.displayName} (${source.url}, ${source.branch})`,
                 }));
                 this.state.update((state) => { state.sources = options; state.sourceKey = options[0]?.key ?? ""; });
-                if (options[0]) await this.loadPublishFiles(options[0].key, generation);
-            } else await this.loadPushFiles(generation);
+                if (options[0]) await this.loadFiles({ kind: "publish", sourceKey: options[0].key }, generation);
+            } else await this.loadFiles({ kind: "push" }, generation);
         } catch (error) {
             if (this.current(generation)) this.state.update((state) => { state.error = errMessage(error, t("board.publishLoadFailed")); });
         } finally { if (this.current(generation)) this.state.update((state) => { state.loading = false; }); }
@@ -93,30 +96,19 @@ export class BoardPublishModel {
     async selectSource(sourceKey: string): Promise<void> {
         const generation = ++this.generation;
         this.state.update((state) => { state.sourceKey = sourceKey; state.files = []; state.selected = []; state.error = undefined; state.loading = true; });
-        try { await this.requireEnabledSource(sourceKey); await this.loadPublishFiles(sourceKey, generation); }
+        try { await this.loadFiles({ kind: "publish", sourceKey }, generation); }
         catch (error) { if (this.current(generation)) this.state.update((state) => { state.error = errMessage(error, t("board.publishLoadFailed")); }); }
         finally { if (this.current(generation)) this.state.update((state) => { state.loading = false; }); }
     }
 
     async listPublishFiles(sourceKey: string): Promise<readonly BoardPublishFile[]> {
         if (this.mode !== "local" || !this.boardId || this.busy) throw new Error(t("board.publishUnavailable"));
-        await this.requireEnabledSource(sourceKey);
-        const files = await api.listBoardPublishFiles({ sourceKey, root: this.root, boardId: this.boardId });
-        this.state.update((state) => { state.sourceKey = sourceKey; state.files = files.map((file) => ({ ...file }));
-            state.selected = files.filter((file) => file.included).map((file) => file.path); });
-        return files.map((file) => ({ ...file }));
+        return (await this.loadFiles({ kind: "publish", sourceKey })) ?? [];
     }
 
     async listPushFiles(): Promise<readonly BoardPublishFile[]> {
         if (this.mode !== "git" || this.busy) throw new Error(t("board.pushUnavailable"));
-        await boardInstallRegistry.load();
-        const entry = boardInstallRegistry.getByRoot(this.root);
-        if (!entry?.source || !entry.commit || !entry.treeHash) throw new Error("Git source metadata is incomplete.");
-        const files = await listInstalledGitBoardPushFiles({ sourceKey: entry.source, boardId: entry.id, root: entry.root,
-            commit: entry.commit, treeHash: entry.treeHash });
-        this.state.update((state) => { state.files = files.map((file) => ({ ...file }));
-            state.selected = files.filter((file) => file.included).map((file) => file.path); });
-        return files.map((file) => ({ ...file }));
+        return (await this.loadFiles({ kind: "push" })) ?? [];
     }
 
     async runFacade(action: BoardPublishAction, options: { sourceKey?: string; include: string[]; message?: string; pullRequest?: boolean; version?: string; notes?: string }): Promise<PublishGitBoardResult | BoardPushResult | BoardReleaseResult | undefined> {
@@ -166,17 +158,15 @@ export class BoardPublishModel {
                 if (!catalogPath) throw new Error(t("board.publishInvalidId"));
                 result = await publishLocalGitBoard({ sourceKey: state.sourceKey, root: this.root, path: catalogPath, include: [...state.selected], pullRequest: state.pullRequest });
             } else {
-                await boardInstallRegistry.load();
-                const entry = boardInstallRegistry.getByRoot(this.root);
-                if (!entry?.source || !entry.commit || !entry.treeHash) throw new Error("Git source metadata is incomplete.");
+                const { entry, source, commit, treeHash } = await this.requireGitEntry();
                 if (state.action === "push") {
-                    const request: BoardPushRequest = { sourceKey: entry.source, boardId: entry.id, root: entry.root, commit: entry.commit,
-                        treeHash: entry.treeHash, include: [...state.selected], pullRequest: state.pullRequest, message: state.message || undefined, branch: entry.branch };
+                    const request: BoardPushRequest = { sourceKey: source, boardId: entry.id, root: entry.root, commit,
+                        treeHash, include: [...state.selected], pullRequest: state.pullRequest, message: state.message || undefined, branch: entry.branch };
                     result = await pushInstalledGitBoard(request);
                 } else {
                     validateBoardReleaseVersion(this.options.getManifestVersion() ?? "", state.version);
-                    const request: BoardReleaseRequest = { sourceKey: entry.source, boardId: entry.id, root: entry.root, commit: entry.commit,
-                        treeHash: entry.treeHash, include: [...state.selected], pullRequest: state.pullRequest, branch: entry.branch,
+                    const request: BoardReleaseRequest = { sourceKey: source, boardId: entry.id, root: entry.root, commit,
+                        treeHash, include: [...state.selected], pullRequest: state.pullRequest, branch: entry.branch,
                         version: state.version, notes: state.notes || undefined };
                     result = await releaseInstalledGitBoard(request);
                 }
@@ -187,15 +177,9 @@ export class BoardPublishModel {
             return result;
         } catch (error) {
             if (this.disposed) return undefined;
-            const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
             this.state.update((s) => {
-                s.error = code === BOARD_ID_TAKEN ? t("board.publishBoardIdTaken")
-                    : code === BOARD_PUBLISH_CONFLICT ? t("board.publishConflictError")
-                        : code === BOARD_PUSH_REJECTED ? t("board.publishPushRejected")
-                            : code === BOARD_PUSH_REFUSED ? t("board.publishPushRefused")
-                                : code === BOARD_GIT_IDENTITY_MISSING ? t("board.publishIdentityMissing")
-                                    : errMessage(error, t("board.publishActionFailed"));
-                s.identityRequired = code === BOARD_GIT_IDENTITY_MISSING;
+                s.error = gitBoardErrorMessage(error, "board.publishActionFailed");
+                s.identityRequired = isCoded(error) && error.code === BOARD_GIT_IDENTITY_MISSING;
             });
             if (propagateError) throw error;
             return undefined;
@@ -213,30 +197,37 @@ export class BoardPublishModel {
 
     dispose(): void { this.disposed = true; this.generation++; this.unsubscribeGuard(); }
 
-    private async loadPublishFiles(sourceKey: string, generation: number): Promise<void> {
-        await this.requireEnabledSource(sourceKey);
-        const id = this.boardId;
-        if (!id) throw new Error(t("board.publishInvalidId"));
-        const files = await api.listBoardPublishFiles({ sourceKey, root: this.root, boardId: id });
-        if (!this.current(generation)) return;
-        this.state.update((state) => { state.files = files.map((file) => ({ ...file })); state.selected = files.filter((file) => file.included).map((file) => file.path); });
+    /** Read the publish (local board, one source) or push (installed Git board) file list into state. A caller that can be
+     *  superseded passes its generation and the state is left alone when it is stale. Returns copies. */
+    private async loadFiles(request: { kind: "publish"; sourceKey: string } | { kind: "push" }, generation?: number): Promise<BoardPublishFile[] | undefined> {
+        let files: BoardPublishFile[];
+        if (request.kind === "publish") {
+            await this.requireEnabledSource(request.sourceKey);
+            const id = this.boardId;
+            if (!id) throw new Error(t("board.publishInvalidId"));
+            files = await api.listBoardPublishFiles({ sourceKey: request.sourceKey, root: this.root, boardId: id });
+        } else {
+            const { entry, source, commit, treeHash } = await this.requireGitEntry();
+            files = await listInstalledGitBoardPushFiles({ sourceKey: source, boardId: entry.id, root: entry.root, commit, treeHash });
+        }
+        if (generation !== undefined && !this.current(generation)) return undefined;
+        this.state.update((state) => {
+            if (request.kind === "publish") state.sourceKey = request.sourceKey;
+            state.files = files.map((file) => ({ ...file }));
+            state.selected = files.filter((file) => file.included).map((file) => file.path);
+        });
+        return files.map((file) => ({ ...file }));
     }
 
     private async requireEnabledSource(sourceKey: string): Promise<void> {
-        const sources = await api.listBoardCatalogSources();
-        if (!sources.some((source) => source.key === sourceKey && source.enabled)) {
-            throw new Error(t("board.publishSourceDisabled"));
-        }
+        if (!await boardGitCatalog.confirmSourceEnabled(sourceKey)) throw new Error(t("board.publishSourceDisabled"));
     }
 
-    private async loadPushFiles(generation: number): Promise<void> {
+    private async requireGitEntry(): Promise<{ entry: InstalledBoardEntry } & GitCheckoutFields> {
         await boardInstallRegistry.load();
         const entry = boardInstallRegistry.getByRoot(this.root);
-        if (!entry?.source || !entry.commit || !entry.treeHash) throw new Error("Git source metadata is incomplete.");
-        const files = await listInstalledGitBoardPushFiles({ sourceKey: entry.source, boardId: entry.id, root: entry.root,
-            commit: entry.commit, treeHash: entry.treeHash });
-        if (!this.current(generation)) return;
-        this.state.update((state) => { state.files = files.map((file) => ({ ...file })); state.selected = files.filter((file) => file.included).map((file) => file.path); });
+        if (!entry) throw new Error(t("board.gitMetadataInvalid"));
+        return { entry, ...requireGitCheckout(entry) };
     }
 
     private current(generation: number): boolean { return !this.disposed && generation === this.generation; }

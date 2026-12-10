@@ -40,7 +40,9 @@ inert on disk; only `registerBoard` (a user trust-dialog click) activates it.
   **Read-only, no dialog.** Refresh the catalog first with `boards.checkPublishedUpdates(true)`
   when you need current results; the `true` forces a refresh before the search.
 - **`boards.getPublishedVersions(id)`** → `Promise<PublishedVersionResult[]>` — a board's
-  version history, newest first, each flagged `compatible` (vs this app) and `installed`.
+  version history, newest first, each flagged `compatible` (vs this app) and `installed`. For a
+  Git-source board `compatible` and `minAppVersion` come from the release's manifest. Pre-releases
+  are never listed or installed through `app.boards`; use Board Info for those.
   **Read-only, no dialog.**
 - **`boards.downloadPublished(id, { dir?, version?, sourceKey? })`** → `Promise<string>` — download +
   sha256-verify + extract to disk and record it, **no dialog** and **without trusting**. Returns

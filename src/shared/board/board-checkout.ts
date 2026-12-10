@@ -86,6 +86,13 @@ export function isPinnedBoardRef(ref: BoardCheckoutRef): boolean {
     return ref.kind !== "release";
 }
 
+/** The checkout ref an installed Git board is on: its branch, else its release tag, else the bare commit. */
+export function installedBoardRef(entry: { version: string; tag?: string; branch?: string; commit: string }): BoardCheckoutRef {
+    if (entry.branch) return { kind: "branch", name: entry.branch };
+    if (entry.tag) return { kind: "release", version: entry.version, expectedCommit: entry.commit };
+    return { kind: "commit", commit: entry.commit };
+}
+
 export function hasMovedBoardTag(
     installedTag: string | undefined,
     installedCommit: string,

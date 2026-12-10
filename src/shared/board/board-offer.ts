@@ -1,6 +1,8 @@
 import type { CatalogRefreshState, CatalogRelease } from "./catalog-result";
-import { isPinnedBoardRef, hasMovedBoardTag } from "./board-checkout";
-import type { BoardCheckoutRef } from "./board-checkout";
+import { installedBoardRef, isPinnedBoardRef, hasMovedBoardTag } from "./board-checkout";
+import type { BoardCheckoutRef, BoardReleaseEntry } from "./board-checkout";
+import { parseCatalogReleaseTag } from "./catalog-release";
+import { isGitObjectId } from "../git-object-id";
 import { compareVersions, parseStrictSemVer } from "../version-utils";
 
 export interface InstalledBoardOffer {
@@ -42,6 +44,26 @@ export function isValidCatalogRelease(release: CatalogRelease | undefined): rele
         && release.manifest.version === release.version && !!version && version.prerelease.length === 0;
 }
 
+export interface ExplicitReleasePolicy {
+    /** Board Info lets the user switch to a prerelease; `app.boards` refuses. */
+    allowPrerelease: boolean;
+}
+
+/** A release a caller may offer for explicit selection: no error, and a prerelease only when the policy allows. */
+export function isSelectableRelease(release: BoardReleaseEntry, policy: ExplicitReleasePolicy): boolean {
+    return !release.error && (policy.allowPrerelease || !release.prerelease);
+}
+
+/** The release `version` of `boardId`, or undefined when it is missing or not a valid published release. */
+export function selectExplicitRelease(
+    releases: readonly BoardReleaseEntry[], boardId: string, version: string, policy: ExplicitReleasePolicy,
+): BoardReleaseEntry | undefined {
+    const release = releases.find((candidate) => candidate.version === version);
+    if (!release || !isSelectableRelease(release, policy) || !parseStrictSemVer(release.version)) return undefined;
+    if (parseCatalogReleaseTag(release.tag, [boardId])?.version !== version || !isGitObjectId(release.commit)) return undefined;
+    return release;
+}
+
 /** Shared source of truth for selected install versions and update targets. */
 export function selectBoardOffer(
     zipEntry: ZipBoardOffer | undefined,
@@ -60,11 +82,8 @@ export function selectBoardOffer(
         const installedRelease = result?.boards.find((item) => item.id === installed.id)?.releases
             .find((release) => release.version === installed.version && release.commit === installedCommit);
         const installedMinAppVersion = installedRelease?.manifest?.minAppVersion;
-        const installedRef: BoardCheckoutRef = installed.branch
-            ? { kind: "branch", name: installed.branch }
-            : installedTag
-                ? { kind: "release", version: installed.version, expectedCommit: installedCommit }
-                : { kind: "commit", commit: installedCommit };
+        const installedRef = installedBoardRef({ version: installed.version, tag: installedTag,
+            branch: installed.branch, commit: installedCommit });
         const currentTarget: BoardOfferTarget = { kind: "git", sourceKey: installedSource, release: {
             id: installed.id, version: installed.version, tag: installedTag ?? "", commit: installedCommit,
             treeHash: installedTree,

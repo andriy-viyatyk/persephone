@@ -1,0 +1,95 @@
+import { api } from "../../../ipc/renderer/api";
+import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
+import type { CatalogErrorCode } from "../../../shared/board/catalog-error";
+import type { CatalogSource } from "../../../shared/board/catalog-source";
+import { errMessage } from "../../../shared/utils";
+import { boardGitCatalog } from "./board-git-catalog";
+import { boardInstallRegistry, BoardInstallRegistryChangedError } from "./board-install-registry";
+
+export type AddSourceOutcome =
+    | { kind: "declined" }
+    | { kind: "added"; source: BoardCatalogSourceEntry }
+    | { kind: "rejected"; code: CatalogErrorCode; message: string };
+
+export type RemoveSourceOutcome =
+    | { kind: "cancelled" }
+    | { kind: "source-missing" }
+    | { kind: "removed"; name: string }
+    | { kind: "detached-not-removed"; error: string };
+
+/** Installed boards that are tracked against this source. A ZIP install (no `source`) is not detached: it belongs to
+ *  the default source, which cannot be removed (so `owningSourceKey` is deliberately not used here). */
+function installedIdsOf(key: string): string[] {
+    return boardInstallRegistry.listInstalled().filter((entry) => entry.source === key).map((entry) => entry.id);
+}
+
+/** The source if it is still registered and removable (re-read once: other windows can change the list). */
+async function removableSource(key: string): Promise<BoardCatalogSourceEntry | undefined> {
+    await boardGitCatalog.reloadSources();
+    const source = boardGitCatalog.getSource(key);
+    return source && !source.isDefault ? source : undefined;
+}
+
+/** The main-process event refreshes the mirror too; this makes the change visible before the call returns.
+ *  A failed read is not an error of the operation that already succeeded. */
+async function syncMirror(): Promise<void> {
+    try { await boardGitCatalog.reloadSources(); } catch { /* the source-list event is the fallback */ }
+}
+
+/** Add a source after the caller confirms trusting it (the gate for cloning a remote repository). */
+export async function addSource(
+    source: CatalogSource,
+    name: string | undefined,
+    confirm: (source: CatalogSource) => Promise<boolean>,
+): Promise<AddSourceOutcome> {
+    if (!(await confirm(source))) return { kind: "declined" };
+    try {
+        const result = await api.addBoardCatalogSource({ ...source, ...(name ? { name } : {}) });
+        return result.ok === true
+            ? { kind: "added", source: result.source }
+            : { kind: "rejected", code: result.code, message: result.message };
+    } finally { await syncMirror(); }
+}
+
+/** Detach the installed boards of the source, then remove it (order decided in EPIC-238: no rollback). */
+export async function removeSource(
+    key: string,
+    confirm: (boardIds: readonly string[], source: BoardCatalogSourceEntry) => Promise<boolean>,
+): Promise<RemoveSourceOutcome> {
+    try {
+        await boardInstallRegistry.load();
+        let ids = installedIdsOf(key);
+        for (;;) {
+            const asked = await removableSource(key);
+            if (!asked) return { kind: "source-missing" };
+            if (!(await confirm(ids, asked))) return { kind: "cancelled" };
+            const source = await removableSource(key); // the dialog can stay open for a long time
+            if (!source) return { kind: "source-missing" };
+            try { await boardInstallRegistry.removeBySource(key, ids); }
+            catch (error) {
+                if (error instanceof BoardInstallRegistryChangedError) { ids = error.currentIds; continue; }
+                throw error;
+            }
+            try {
+                await api.removeBoardCatalogSource(key);
+                return { kind: "removed", name: source.displayName };
+            } catch (error) {
+                return { kind: "detached-not-removed", error: errMessage(error) };
+            }
+        }
+    } finally { await syncMirror(); }
+}
+
+export async function setSourceEnabled(key: string, enabled: boolean): Promise<void> {
+    try { await api.setBoardCatalogSourceEnabled(key, enabled); }
+    finally { await syncMirror(); }
+}
+
+export async function moveSource(key: string, direction: "up" | "down"): Promise<void> {
+    try { await api.moveBoardCatalogSource(key, direction); }
+    finally { await syncMirror(); }
+}
+
+export function refreshSource(key: string): Promise<void> {
+    return boardGitCatalog.refreshSource(key);
+}

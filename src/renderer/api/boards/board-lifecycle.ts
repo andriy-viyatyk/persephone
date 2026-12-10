@@ -1,7 +1,7 @@
 import { api } from "../../../ipc/renderer/api";
 import type { PublishedBoardArchive } from "../../../ipc/api-param-types";
 import { BoardRoot } from "../../../shared/board/board-root";
-import { BOARD_INCOMPATIBLE, BOARD_LOCAL_CHANGES, BOARD_TARGET_MOVED, type BoardCheckoutRef } from "../../../shared/board/board-checkout";
+import type { BoardCheckoutRef } from "../../../shared/board/board-checkout";
 import { createLinkData } from "../../../shared/link-data";
 import { errMessage } from "../../../shared/utils";
 import { getActiveLocale } from "../../../shared/i18n/active-locale";
@@ -14,7 +14,7 @@ import { fs } from "../fs";
 import { pages } from "../pages";
 import type { PageModel } from "../pages/PageModel";
 import { ui } from "../ui";
-import { boardInstallRegistry, sameInstalledBoardEntry } from "./board-install-registry";
+import { boardInstallRegistry, requireGitCheckout, sameInstalledBoardEntry } from "./board-install-registry";
 import { boardGitCatalog } from "./board-git-catalog";
 import { boardRegistry } from "./board-registry";
 import { asBoardHostEditor } from "./board-host-editor";
@@ -24,8 +24,9 @@ import { installVersion, renameReleasedFolder } from "./board-install";
 import { readBoardManifest } from "./board-manifest-io";
 import { publishedBoardDisplayText } from "./published-board-display-text";
 import { publishedBoards } from "./published-boards";
-import { reconcileGitBoard, requireGitString, switchGitBoardFiles, sameInstalledGitEntry } from "./board-git-install";
-import { customEditorRegistry } from "./custom-editor-registry";
+import { reconcileGitBoard, switchGitBoardFiles } from "./board-git-install";
+import { afterInstalledBoardChanged } from "./installed-board-refresh";
+import { knownGitBoardErrorMessage } from "./board-git-errors";
 
 type IdleAction = "updating" | "deleting" | "removing";
 
@@ -79,7 +80,7 @@ class BoardLifecycle {
                 await boardInstallRegistry.load();
                 const current = boardInstallRegistry.getByRoot(root);
                 if (installedBeforeDelete
-                    ? !sameInstalledGitEntry(current, installedBeforeDelete)
+                    ? !sameInstalledBoardEntry(current, installedBeforeDelete, { ignoreInstalledAt: true })
                     : current !== undefined) return false;
                 await api.stopModuleService(root);
                 if (installedBeforeDelete?.source) await api.dropGitBoardIndex({ sourceKey: installedBeforeDelete.source,
@@ -103,9 +104,7 @@ class BoardLifecycle {
         await boardInstallRegistry.load();
         const installed = boardInstallRegistry.getById(catalogId);
         if (!installed) throw new Error(`Board not installed: "${catalogId}"`);
-        const sourceKey = installed.source ?? boardGitCatalog.getDefaultKey();
-        const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === catalogId
-            && board.sourceKey === sourceKey);
+        const catalogEntry = publishedBoards.entryForInstalled(installed);
         const manifest = await readBoardManifest(installed.root);
         const displayName = catalogEntry
             ? publishedBoardDisplayText(catalogEntry, getActiveLocale()).name
@@ -136,7 +135,7 @@ class BoardLifecycle {
         await api.stopModuleService(boardRoot);
         await boardInstallRegistry.load();
         const currentInstallEntry = boardInstallRegistry.getByRoot(boardRoot);
-        if (installEntry ? !sameInstalledGitEntry(currentInstallEntry, installEntry) : currentInstallEntry !== undefined) {
+        if (installEntry ? !sameInstalledBoardEntry(currentInstallEntry, installEntry, { ignoreInstalledAt: true }) : currentInstallEntry !== undefined) {
             throw new Error(t("board.gitBoardChangedWhileRenaming"));
         }
         await renameReleasedFolder(boardRoot, newRoot);
@@ -181,8 +180,8 @@ class BoardLifecycle {
             return false;
         }
         if (!installed) return false;
-        const sourceKey = installed.source ?? boardGitCatalog.getDefaultKey();
-        if (!sourceKey || !boardGitCatalog.getSource(sourceKey)?.enabled) return false;
+        const sourceKey = boardGitCatalog.owningSourceKey(installed);
+        if (!boardGitCatalog.isSourceEnabled(sourceKey)) return false;
         if (!publishedBoards.isCompatible(args.minAppVersion)) {
             void ui.notify(t("api.boardVersionRequiresApp", { version: args.minAppVersion! }), "warning");
             return false;
@@ -190,9 +189,8 @@ class BoardLifecycle {
         if (!(await this.release(args.root, "updating", false))) return false;
         await Promise.all([boardInstallRegistry.load(), boardGitCatalog.load()]);
         if (!sameInstalledBoardEntry(boardInstallRegistry.getById(args.id), installed)
-            || !boardGitCatalog.getSource(sourceKey)?.enabled) return false;
-        const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === args.id
-            && board.sourceKey === sourceKey);
+            || !boardGitCatalog.isSourceEnabled(sourceKey)) return false;
+        const catalogEntry = publishedBoards.entryForInstalled(installed);
         const displayName = catalogEntry
             ? publishedBoardDisplayText(catalogEntry, getActiveLocale()).name
             : args.name;
@@ -214,16 +212,16 @@ class BoardLifecycle {
         const original = boardInstallRegistry.getByRoot(root);
         if (!original?.source) return false;
         const entry = await reconcileGitBoard(original);
-        if (!sameInstalledGitEntry(boardInstallRegistry.getByRoot(root), entry)) return false;
+        if (!sameInstalledBoardEntry(boardInstallRegistry.getByRoot(root), entry, { ignoreInstalledAt: true })) return false;
         if (!(await this.release(root, "updating", false))) return false;
         await Promise.all([boardInstallRegistry.load(), boardGitCatalog.load()]);
         if (!sameInstalledBoardEntry(boardInstallRegistry.getByRoot(root), entry)
-            || !entry.source || !boardGitCatalog.getSource(entry.source)?.enabled) return false;
+            || !boardGitCatalog.isSourceEnabled(entry.source)) return false;
         try {
             await api.stopModuleService(root);
             await boardInstallRegistry.load();
             const current = boardInstallRegistry.getByRoot(root);
-            if (!sameInstalledGitEntry(current, entry) || !boardGitCatalog.getSource(entry.source)?.enabled) return false;
+            if (!sameInstalledBoardEntry(current, entry, { ignoreInstalledAt: true }) || !boardGitCatalog.isSourceEnabled(entry.source)) return false;
             if (!this.isIdle(root)) return false;
             const catalogEntry = publishedBoards.getCatalog().find((board) => board.id === entry.id
                 && board.sourceKey === entry.source);
@@ -235,7 +233,7 @@ class BoardLifecycle {
                 t("api.installingBoard", { name: displayName,
                     version: ref.kind === "release" ? ref.version : t("board.unreleasedGitVersion") }),
             );
-            await this.refreshAfterGitChange(root);
+            await afterInstalledBoardChanged(root);
             void ui.notify(t("api.boardInstalled", { name: displayName, version: installed.version }), "success");
             return true;
         } catch (error) {
@@ -249,19 +247,20 @@ class BoardLifecycle {
         const original = boardInstallRegistry.getByRoot(root);
         if (!original?.source) return false;
         const entry = await reconcileGitBoard(original);
-        if (!sameInstalledGitEntry(boardInstallRegistry.getByRoot(root), entry)) return false;
+        if (!sameInstalledBoardEntry(boardInstallRegistry.getByRoot(root), entry, { ignoreInstalledAt: true })) return false;
         if (!(await this.release(root, "updating", false))) return false;
         try {
             await api.stopModuleService(root);
             await boardInstallRegistry.load();
             const current = boardInstallRegistry.getByRoot(root);
-            if (!sameInstalledGitEntry(current, entry)) return false;
+            if (!sameInstalledBoardEntry(current, entry, { ignoreInstalledAt: true })) return false;
             if (!this.isIdle(root)) return false;
-            await ui.showProgress(api.discardGitBoardChanges({ sourceKey: requireGitString(entry.source), boardId: entry.id,
-                root, commit: requireGitString(entry.commit), treeHash: requireGitString(entry.treeHash) }), t("board.discardGitChangesProgress"));
+            const checkout = requireGitCheckout(entry);
+            await ui.showProgress(api.discardGitBoardChanges({ sourceKey: checkout.source, boardId: entry.id,
+                root, commit: checkout.commit, treeHash: checkout.treeHash }), t("board.discardGitChangesProgress"));
             const reconciled = boardInstallRegistry.getByRoot(root);
             if (reconciled?.source) await reconcileGitBoard(reconciled);
-            await this.refreshAfterGitChange(root);
+            await afterInstalledBoardChanged(root);
             return true;
         } catch (error) {
             this.notifyGitError(error);
@@ -269,19 +268,9 @@ class BoardLifecycle {
         }
     }
 
-    private async refreshAfterGitChange(root: string): Promise<void> {
-        invalidateBoardDisplayText(root);
-        await boardInstallRegistry.load();
-        await boardRegistry.reload();
-        await customEditorRegistry.refresh();
-    }
-
     private notifyGitError(error: unknown): void {
-        const code = typeof error === "object" && error !== null && "code" in error
-            ? (error as { code?: unknown }).code : undefined;
-        if (code === BOARD_LOCAL_CHANGES) void ui.notify(t("board.gitTrackedChanges"), "warning");
-        else if (code === BOARD_INCOMPATIBLE) void ui.notify(t("board.gitIncompatibleTarget"), "warning");
-        else if (code === BOARD_TARGET_MOVED) void ui.notify(t("board.gitTargetMoved"), "warning");
+        const known = knownGitBoardErrorMessage(error);
+        if (known) void ui.notify(known, "warning");
         else void ui.notify(t("api.boardInstallFailed", { error: errMessage(error) }), "error");
     }
 

@@ -17,7 +17,7 @@ export function parseCatalogReleaseTag(
     catalogIds: readonly string[],
 ): CatalogReleaseTag | undefined {
     for (const id of catalogIds) {
-        const prefix = `${id}-v`;
+        const prefix = formatCatalogReleaseTag(id, "");
         if (!tag.startsWith(prefix)) continue;
         const version = tag.slice(prefix.length);
         const parsed = parseStrictSemVer(version);
@@ -51,4 +51,9 @@ export function selectLatestCatalogReleases(
     }
 
     return selected;
+}
+
+/** The published tag for a board release: `<id>-v<version>`. The inverse of {@link parseCatalogReleaseTag}. */
+export function formatCatalogReleaseTag(id: string, version: string): string {
+    return `${id}-v${version}`;
 }

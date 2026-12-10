@@ -10,7 +10,7 @@ import { getBoardUpdateForEntry, listBoardUpdatesByRoot } from "./board-update-q
 import type { PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
 import { publishedBoards } from "./published-boards";
 import { boardInstallRegistry } from "./board-install-registry";
-import { boardLifecycle } from "./board-lifecycle";
+import { boardVersionInstaller } from "./board-version-install";
 import { boardGitCatalog } from "./board-git-catalog";
 import { BoardRoot } from "../../../shared/board/board-root";
 import type { BoardOfferTarget } from "../../../shared/board/board-offer";
@@ -22,7 +22,7 @@ export interface BoardUpdate {
     id: string;
     installedVersion: string;
     latestVersion: string;
-    /** The catalog entry for the latest version (fed to `updateBoard`). */
+    /** The catalog entry for the latest version (its name and archive feed the ZIP update in `runBoardUpdate`). */
     entry: PublishedCatalogEntry;
     target: BoardOfferTarget;
 }
@@ -35,10 +35,10 @@ export interface BoardUpdate {
 export function getBoardUpdate(root: string): BoardUpdate | null {
     const inst = boardInstallRegistry.getByRoot(root);
     if (!inst) return null;
-    const sourceKey = inst.source ?? boardGitCatalog.getDefaultKey();
-    const cat = publishedBoards.getCatalog().find((board) => board.id === inst.id && board.sourceKey === sourceKey);
+    const sourceKey = boardGitCatalog.owningSourceKey(inst);
+    const cat = publishedBoards.entryForInstalled(inst);
     return getBoardUpdateForEntry(inst, cat, (min) => publishedBoards.isCompatible(min),
-        boardGitCatalog.get(sourceKey ?? ""), !!sourceKey && !!boardGitCatalog.getSource(sourceKey)?.enabled);
+        sourceKey ? boardGitCatalog.get(sourceKey) : undefined, boardGitCatalog.isSourceEnabled(sourceKey));
 }
 
 /**
@@ -52,9 +52,6 @@ export function listBoardUpdates(): BoardUpdate[] {
         boardInstallRegistry.listInstalled(),
         publishedBoards.getCatalog(),
         (minAppVersion) => publishedBoards.isCompatible(minAppVersion),
-        (sourceKey) => boardGitCatalog.get(sourceKey ?? boardGitCatalog.getDefaultKey() ?? ""),
-        (sourceKey) => !!sourceKey && !!boardGitCatalog.getSource(sourceKey)?.enabled,
-        (installed) => installed.source ?? boardGitCatalog.getDefaultKey(),
     ).values()];
 }
 
@@ -64,25 +61,17 @@ export async function runBoardUpdate(update: BoardUpdate): Promise<boolean> {
     const current = boardInstallRegistry.getById(update.id);
     if (!current || !BoardRoot.from(current.root).equals(update.root)) return false;
     await Promise.all([publishedBoards.load(), boardGitCatalog.load()]);
-    const sourceKey = current.source ?? boardGitCatalog.getDefaultKey();
-    const currentCatalogEntry = publishedBoards.getCatalog().find((entry) => entry.id === update.id
-        && entry.sourceKey === sourceKey);
+    const sourceKey = boardGitCatalog.owningSourceKey(current);
+    const currentCatalogEntry = publishedBoards.entryForInstalled(current);
     const recomputed = getBoardUpdateForEntry(current, currentCatalogEntry,
         (min) => publishedBoards.isCompatible(min),
-        boardGitCatalog.get(sourceKey ?? ""), !!sourceKey && !!boardGitCatalog.getSource(sourceKey)?.enabled);
+        sourceKey ? boardGitCatalog.get(sourceKey) : undefined, boardGitCatalog.isSourceEnabled(sourceKey));
     if (!recomputed || recomputed.latestVersion !== update.latestVersion
         || recomputed.target.kind !== update.target.kind
         || (recomputed.target.kind === "git" && update.target.kind === "git"
             && recomputed.target.release.commit !== update.target.release.commit)) return false;
-    if (recomputed.target.kind === "git") return boardLifecycle.switchGitBoard(update.root, recomputed.target.ref);
-    const archive = currentCatalogEntry?.archive ?? update.entry.archive;
-    if (!archive) return false;
-    return boardLifecycle.installVersion({
-        root: update.root,
-        id: update.id,
+    return boardVersionInstaller.installUpdateTarget({ ...current, root: update.root }, recomputed.target, {
         name: currentCatalogEntry?.name ?? update.entry.name,
-        archive,
-        version: recomputed.latestVersion,
-        minAppVersion: recomputed.target.minAppVersion,
+        archive: currentCatalogEntry?.archive ?? update.entry.archive,
     });
 }

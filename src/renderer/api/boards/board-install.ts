@@ -3,7 +3,7 @@
  * installed-but-untrusted board on disk: download (main, streamed + sha256-verified) →
  * extract (single-pass, zip-slip-guarded) → validate it is a real board → record in the
  * install registry. Trusts NOTHING — registration is a separate consent step
- *. `updateBoard` reinstalls an existing board in place via a
+ *. `installVersion` reinstalls an existing board in place via a
  * temp-extract + folder swap so a failed download never destroys a working board.
  */
 import { api } from "../../../ipc/renderer/api";
@@ -14,14 +14,8 @@ import { readBoardManifest } from "./board-manifest-io";
 import { PublishedBoardArchive } from "../../../ipc/api-param-types";
 import type { PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
 import { boardInstallRegistry, sameInstalledBoardEntry } from "./board-install-registry";
-import { boardRegistry } from "./board-registry";
-import { invalidateBoardDisplayText } from "./board-display-text";
-import { customEditorRegistry } from "./custom-editor-registry";
+import { afterInstalledBoardChanged } from "./installed-board-refresh";
 import { assertContained } from "./board-install-path";
-import { boardLifecycle } from "./board-lifecycle";
-import { boardGitCatalog } from "./board-git-catalog";
-import { selectBoardOffer } from "../../../shared/board/board-offer";
-import { installGitBoardRelease } from "./board-git-install";
 import { t } from "../../../shared/i18n/t";
 import { installedBoardConflictMessage } from "./installed-board-conflict";
 
@@ -40,45 +34,16 @@ function newInstallId(): string {
  * Returns the install root. Trusts NOTHING (registration is a separate step). Throws on
  * checksum/network/extract failure, or if the target folder already holds a DIFFERENT board.
  */
-export async function downloadBoard(
+export async function downloadZipBoard(
     entry: PublishedCatalogEntry,
     targetParentDir: string,
     installId: string = newInstallId(),
-    forceZip = false,
 ): Promise<string> {
     const root = fpJoin(targetParentDir, entry.id);
     assertContained(targetParentDir, root);
 
-    await boardInstallRegistry.load();
-    const conflict = await installedBoardConflictMessage(entry.id);
-    if (conflict) throw new Error(conflict);
-    await boardGitCatalog.load();
-    const source = boardGitCatalog.getSource(entry.sourceKey);
-    const offer = selectBoardOffer({ ...entry, isDefault: source?.isDefault },
-        boardGitCatalog.get(entry.sourceKey), undefined, source?.enabled ?? false);
-    const selectedTarget = offer?.target;
-    if (!forceZip && selectedTarget?.kind === "git") {
-        if (await fs.exists(root)) throw new Error(t("board.gitTargetFolderExists", { path: root }));
-        await installGitBoardRelease({ sourceKey: selectedTarget.sourceKey, boardId: entry.id, root,
-            version: selectedTarget.release.version, expectedCommit: selectedTarget.release.commit, tag: selectedTarget.release.tag });
-        await boardRegistry.reload();
-        await customEditorRegistry.refresh();
-        return root;
-    }
-
     if (!entry.archive) throw new Error(t("board.gitVersionUnavailableInSource"));
-    if (await fs.exists(root)) {
-        const existing = boardInstallRegistry.getByRoot(root);
-        if (!existing || existing.id !== entry.id) {
-            throw new Error(`Target folder already exists: ${root}`);
-        }
-        if (existing.source) throw new Error(t("api.gitBoardZipUpdateRefused"));
-        // Same board re-installed into its own root → treat as an update (swap).
-        const ok = await boardLifecycle.installVersion({ root, id: entry.id, name: entry.name,
-            archive: entry.archive, version: entry.version, minAppVersion: entry.minAppVersion });
-        if (!ok) throw new Error(t("board.gitInstallCancelledOrFailed"));
-        return root;
-    }
+    if (await fs.exists(root)) throw new Error(`Target folder already exists: ${root}`);
 
     // `installId` may be supplied by the caller (Board Info editor) so it can correlate
     // `eBoardInstallProgress` events for the progress bar; otherwise minted here.
@@ -113,24 +78,6 @@ export async function downloadBoard(
         // file lingers in <userData>/data/boards-downloads.
         try { await fs.delete(tempZip); } catch { /* cleanup best-effort */ }
     }
-}
-
-/**
- * Update/reinstall an already-installed board in place via a temp-extract + folder swap,
- * so a failed download never destroys the working board. Runs under the board's EXISTING
- * trust (same root). The open-pages / busy precondition + close-pages dialog is 
- * responsibility (wired in the caller); this function performs the swap only.
- *
- * `opts.preSwap` is re-checked immediately before the swap (after the download completes) —
- *  passes an idle re-check so a page reopened mid-download aborts the swap with the
- * working board left untouched.
- */
-export async function updateBoard(
-    entry: PublishedCatalogEntry,
-    opts?: { preSwap?: () => Promise<boolean> },
-): Promise<string> {
-    if (!entry.archive) throw new Error(t("board.gitVersionUnavailableInSource"));
-    return installVersion(entry.id, entry.archive, entry.version, opts);
 }
 
 /**
@@ -225,9 +172,7 @@ export async function installVersion(
             version,
             installedAt: Date.now(),
         }, existing);
-        invalidateBoardDisplayText(root);
-        await boardRegistry.reload();
-        await customEditorRegistry.refresh();
+        await afterInstalledBoardChanged(root);
         return root;
     } finally {
         // Reap any staging dir left behind (failed/aborted swap; a successful swap already

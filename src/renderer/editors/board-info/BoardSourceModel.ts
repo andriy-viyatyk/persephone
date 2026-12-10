@@ -1,11 +1,12 @@
 import { api } from "../../../ipc/renderer/api";
 import type { BoardBranchEntry, BoardCheckoutRef, BoardCheckoutStatus, BoardCommitEntry, BoardReleaseEntry } from "../../../shared/board/board-checkout";
-import { BOARD_INCOMPATIBLE, BOARD_LOCAL_CHANGES, BOARD_TARGET_MOVED } from "../../../shared/board/board-checkout";
+import { installedBoardRef, isPinnedBoardRef } from "../../../shared/board/board-checkout";
 import { selectBoardOffer } from "../../../shared/board/board-offer";
 import { errMessage } from "../../../shared/utils";
 import { boardGitCatalog } from "../../api/boards/board-git-catalog";
-import { boardInstallRegistry, type InstalledBoardEntry } from "../../api/boards/board-install-registry";
-import { reconcileGitBoard, requireGitString, sameInstalledGitEntry } from "../../api/boards/board-git-install";
+import { boardInstallRegistry, requireGitCheckout, sameInstalledBoardEntry, type InstalledBoardEntry } from "../../api/boards/board-install-registry";
+import { reconcileGitBoard } from "../../api/boards/board-git-install";
+import { gitBoardErrorMessage } from "../../api/boards/board-git-errors";
 import { boardLifecycle } from "../../api/boards/board-lifecycle";
 import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
@@ -20,6 +21,13 @@ export type BoardSourceListState = "idle" | "loading" | "error";
 export interface BoardSourceState {
     tab: BoardSourceTab;
     entry?: InstalledBoardEntry;
+    /** The ref the installed entry is on; undefined without an entry. */
+    currentRef?: BoardCheckoutRef;
+    /** The entry is on a branch or a bare commit (not on a release). */
+    pinned: boolean;
+    /** The newest stable release the owning source offers; undefined when the source is unknown or disabled, has no
+     *  result, or offers no valid stable release. */
+    latestRelease?: { version: string; commit: string };
     status?: BoardCheckoutStatus;
     releases?: BoardReleaseEntry[];
     branches?: BoardBranchEntry[];
@@ -33,7 +41,7 @@ export interface BoardSourceState {
 }
 
 const initialState = (): BoardSourceState => ({
-    tab: "versions", statusState: "idle", releasesState: "idle", branchesState: "idle",
+    tab: "versions", pinned: false, statusState: "idle", releasesState: "idle", branchesState: "idle",
     commitsState: "idle", busy: false,
 });
 
@@ -46,16 +54,17 @@ export class BoardSourceModel {
     private registryUnsubscribe: () => void;
     private catalogUnsubscribe: () => void;
     private lastCatalogResult: unknown;
-    private ownGuardSubscription?: () => void;
+    private readonly guardUnsubscribe: () => void;
     publisher?: BoardPublishModel;
 
-    constructor(private root: string, private readonly onChanged: () => Promise<void>, private readonly guard?: BoardOperationGuard) {
-        if (guard) this.ownGuardSubscription = guard.state.subscribe((busy: boolean) => this.state.update((state) => { state.busy = busy; }), (state: { busy: boolean }) => state.busy);
+    constructor(private root: string, private readonly onChanged: () => Promise<void>, private readonly guard: BoardOperationGuard) {
+        this.guardUnsubscribe = guard.state.subscribe((busy: boolean) => this.state.update((state) => { state.busy = busy; }), (state: { busy: boolean }) => state.busy);
         this.registryUnsubscribe = boardInstallRegistry.subscribeInstalled(() => {
             const current = this.state.get().entry;
-            if (!current || !sameInstalledGitEntry(boardInstallRegistry.getByRoot(this.root), current)) this.scheduleRefresh();
+            if (!current || !sameInstalledBoardEntry(boardInstallRegistry.getByRoot(this.root), current, { ignoreInstalledAt: true })) this.scheduleRefresh();
         });
         this.catalogUnsubscribe = boardGitCatalog.subscribe(() => {
+            this.syncDerivedState();
             const source = this.state.get().entry?.source;
             const result = source ? boardGitCatalog.get(source)?.result : undefined;
             if (result !== this.lastCatalogResult) {
@@ -98,12 +107,13 @@ export class BoardSourceModel {
             }
             const registryEntry = await this.currentRegistryEntry(fromRegistryEvent);
             if (!this.isCurrent(generation)) return;
-            if (!sameInstalledGitEntry(registryEntry, current)) {
+            if (!sameInstalledBoardEntry(registryEntry, current, { ignoreInstalledAt: true })) {
                 await this.refreshEntry(false);
                 return;
             }
             this.state.update((state) => {
                 state.entry = current;
+                Object.assign(state, this.deriveEntryState(current));
                 state.status = status;
                 state.statusState = "idle";
             });
@@ -119,9 +129,8 @@ export class BoardSourceModel {
     async switchTo(ref: BoardCheckoutRef): Promise<boolean> {
         const entry = this.state.get().entry;
         if (!entry?.source || this.state.get().busy || this.disposed) return false;
-        const release = this.guard?.acquire();
-        if (this.guard && !release) return false;
-        if (!this.guard) this.setBusy(true);
+        const release = this.guard.acquire();
+        if (!release) return false;
         const target = ref.kind === "release" ? t("board.sourceTargetRelease", { version: ref.version })
             : ref.kind === "branch" ? t("board.sourceTargetBranch", { name: ref.name })
                 : t("board.sourceTargetCommit", { commit: ref.commit.slice(0, 8) });
@@ -132,31 +141,22 @@ export class BoardSourceModel {
                 buttons: [dialogButton(DialogButton.yes), dialogButton(DialogButton.cancel)],
             });
             if (choice !== DialogButton.yes || this.disposed) return false;
-            const sources = await api.listBoardCatalogSources();
-            if (!sources.some((source) => source.key === entry.source && source.enabled)) return false;
+            if (!await boardGitCatalog.confirmSourceEnabled(entry.source)) return false;
             const current = await this.currentRegistryEntry();
-            if (!sameInstalledGitEntry(current, entry)) return false;
+            if (!sameInstalledBoardEntry(current, entry, { ignoreInstalledAt: true })) return false;
             const ok = await boardLifecycle.switchGitBoard(entry.root, ref);
             if (ok) await this.afterMutation();
             return ok;
         } catch (error) {
             this.reportError(error);
             return false;
-        } finally { release?.(); if (!this.guard) this.setBusy(false); }
+        } finally { release(); }
     }
 
     async backToLatestRelease(): Promise<boolean> {
-        const entry = this.state.get().entry;
-        if (!entry?.source || this.state.get().busy || this.disposed) return false;
-        if (!boardGitCatalog.getSource(entry.source)?.enabled) return false;
-        const catalog = boardGitCatalog.get(entry.source);
-        const offer = selectBoardOffer({ id: entry.id, version: entry.version, sourceKey: entry.source,
-            isDefault: boardGitCatalog.getSource(entry.source)?.isDefault }, catalog, undefined,
-            boardGitCatalog.getSource(entry.source)?.enabled ?? false);
-        if (offer?.target.kind !== "git" || offer.target.release.id !== entry.id) return false;
-        const release = offer.target.release;
-        const target = { kind: "release", version: release.version, expectedCommit: release.commit } as const;
-        return this.switchTo({ kind: "release", version: target.version, expectedCommit: target.expectedCommit });
+        const { entry, busy, latestRelease } = this.state.get();
+        if (!entry?.source || busy || this.disposed || !latestRelease) return false;
+        return this.switchTo({ kind: "release", version: latestRelease.version, expectedCommit: latestRelease.commit });
     }
 
     async discard(): Promise<boolean> {
@@ -164,9 +164,8 @@ export class BoardSourceModel {
         const status = this.state.get().status;
         if (!entry?.source || !status || this.state.get().busy || this.disposed
             || (status.modified.length === 0 && status.deleted.length === 0)) return false;
-        const release = this.guard?.acquire();
-        if (this.guard && !release) return false;
-        if (!this.guard) this.setBusy(true);
+        const release = this.guard.acquire();
+        if (!release) return false;
         try {
             const choice = await showConfirmationDialog({
                 title: t("board.sourceDiscardTitle"),
@@ -180,7 +179,7 @@ export class BoardSourceModel {
         } catch (error) {
             this.reportError(error);
             return false;
-        } finally { release?.(); if (!this.guard) this.setBusy(false); }
+        } finally { release(); }
     }
 
     dispose(): void {
@@ -188,7 +187,31 @@ export class BoardSourceModel {
         this.generation++;
         this.registryUnsubscribe();
         this.catalogUnsubscribe();
-        this.ownGuardSubscription?.();
+        this.guardUnsubscribe();
+    }
+
+    private deriveEntryState(entry: InstalledBoardEntry | undefined): Pick<BoardSourceState, "currentRef" | "pinned" | "latestRelease"> {
+        if (!entry?.source || !entry.commit) return { currentRef: undefined, pinned: false, latestRelease: undefined };
+        const currentRef = installedBoardRef({ ...entry, commit: entry.commit });
+        return { currentRef, pinned: isPinnedBoardRef(currentRef), latestRelease: this.latestReleaseOf(entry.source, entry) };
+    }
+
+    private latestReleaseOf(sourceKey: string, entry: InstalledBoardEntry): { version: string; commit: string } | undefined {
+        const source = boardGitCatalog.getSource(sourceKey);
+        if (!source?.enabled) return undefined;
+        const offer = selectBoardOffer({ id: entry.id, version: entry.version, sourceKey, isDefault: source.isDefault },
+            boardGitCatalog.get(sourceKey), undefined, true);
+        if (offer?.target.kind !== "git" || offer.target.release.id !== entry.id) return undefined;
+        const { version, commit } = offer.target.release;
+        return { version, commit };
+    }
+
+    /** Source enabled/disabled or a new result changes the latest release without any registry change. */
+    private syncDerivedState(): void {
+        const state = this.state.get();
+        const latest = this.deriveEntryState(state.entry).latestRelease;
+        if (latest?.version === state.latestRelease?.version && latest?.commit === state.latestRelease?.commit) return;
+        this.state.update((draft) => { draft.latestRelease = latest; });
     }
 
     private async afterMutation(): Promise<void> {
@@ -205,6 +228,7 @@ export class BoardSourceModel {
         if (!entry?.source) {
             this.state.update((state) => {
                 state.entry = undefined;
+                Object.assign(state, this.deriveEntryState(undefined));
                 state.status = undefined;
                 state.releases = undefined;
                 state.branches = undefined;
@@ -217,7 +241,7 @@ export class BoardSourceModel {
             });
             return;
         }
-        this.state.update((state) => { state.entry = entry; });
+        this.state.update((state) => { state.entry = entry; Object.assign(state, this.deriveEntryState(entry)); });
         const jobs: Promise<void>[] = [this.refreshStatus(fromRegistryEvent)];
         // Also retry when a newer refresh discarded an earlier load (generation guard), so the Versions list never stays empty.
         if (loadLists || this.state.get().releasesState !== "idle" || !this.state.get().releases) jobs.push(this.loadReleases(false));
@@ -232,8 +256,8 @@ export class BoardSourceModel {
     }
 
     private async readStatus(entry: InstalledBoardEntry): Promise<BoardCheckoutStatus> {
-        return api.getGitBoardStatus({ sourceKey: requireGitString(entry.source), boardId: entry.id, root: entry.root,
-            commit: requireGitString(entry.commit), treeHash: requireGitString(entry.treeHash) });
+        const { source, commit, treeHash } = requireGitCheckout(entry);
+        return api.getGitBoardStatus({ sourceKey: source, boardId: entry.id, root: entry.root, commit, treeHash });
     }
 
     private async loadReleases(force: boolean): Promise<void> {
@@ -280,14 +304,7 @@ export class BoardSourceModel {
     }
 
     private isCurrent(generation: number): boolean { return !this.disposed && generation === this.generation; }
-    private setBusy(busy: boolean): void { this.state.update((state) => { state.busy = busy; }); }
     private reportError(error: unknown): void {
-        const code = typeof error === "object" && error !== null && "code" in error
-            ? (error as { code?: unknown }).code : undefined;
-        const message = code === BOARD_LOCAL_CHANGES ? t("board.gitTrackedChanges")
-            : code === BOARD_INCOMPATIBLE ? t("board.gitIncompatibleTarget")
-                : code === BOARD_TARGET_MOVED ? t("board.gitTargetMoved")
-                    : errMessage(error, t("board.sourceActionFailed"));
-        this.state.update((state) => { state.error = message; });
+        this.state.update((state) => { state.error = gitBoardErrorMessage(error, "board.sourceActionFailed"); });
     }
 }
