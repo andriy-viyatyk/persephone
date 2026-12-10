@@ -2,6 +2,7 @@ import { boardDataIdFromRoot, isSafeBoardId } from "./board-data-id";
 import { BoardRoot } from "./board-root";
 import { parseCatalog, validateCatalogBoardPath } from "./catalog-format";
 import { codedError } from "../coded-error";
+import { isGitObjectId } from "../git-object-id";
 import { compareVersions, parseStrictSemVer } from "../version-utils";
 import { parseBoardCheckoutManifest } from "./board-checkout";
 
@@ -77,14 +78,6 @@ export function insertBoardCatalogEntry(catalogText: string | undefined, id: str
     const output = `${JSON.stringify({ schemaVersion: 1, boards }, null, 2)}\n`;
     parseCatalog(output);
     return output;
-}
-
-export type PushRejection = "moved" | "refused" | "other";
-
-export function classifyBoardPushRejection(output: string): PushRejection {
-    if (/\[remote rejected\]/i.test(output)) return "refused";
-    if (/\[rejected\].*(?:fetch first|non-fast-forward)|(?:fetch first|non-fast-forward).*\[rejected\]/i.test(output)) return "moved";
-    return "other";
 }
 
 export function validateGitIdentity(name: string, email: string): SetGitIdentityRequest {
@@ -178,7 +171,7 @@ export function parseGitHubRepositoryUrl(value: string): { owner: string; repo: 
 }
 
 export function boardPullRequestBranch(boardId: string, commit: string): string {
-    if (!isSafeBoardId(boardId) || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/i.test(commit)) throw new TypeError("Invalid pull-request branch input.");
+    if (!isSafeBoardId(boardId) || !isGitObjectId(commit)) throw new TypeError("Invalid pull-request branch input.");
     const branch = `persephone/${boardId}-${commit.slice(0, 7).toLowerCase()}`;
     if (!/^[A-Za-z0-9._/-]+$/.test(branch) || branch.includes("..") || branch.endsWith("/")) throw new TypeError("Invalid pull-request branch.");
     return branch;

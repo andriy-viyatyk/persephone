@@ -1245,10 +1245,20 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── browser-network-service.ts # Profile/Incognito proxy state, profile-src:// policy setup, guest WebRTC policy, egress check, session-src hand-off
 ├── tor-src-protocol.ts     # tor-src:// scheme policy setup — fetches through a Tor partition session; guarded by partition shape and live-partition check
 ├── git-binary.ts           # Locate system/bundled Git and create working-copy or catalog simple-git instances
-├── board-catalog/          # Main-process Git catalog refresh and mapped board checkout engine
+├── git/                    # Board-independent Git plumbing (never imports board-catalog or shared/board)
+│   ├── git-runner.ts       # runGit/runGitInDirectory/runGitCatFileBinary, GitTarget, deadlines, error output
+│   ├── git-output.ts       # NUL list, tree entry and batch-check parsers, empty-tree ids
+│   ├── git-temp-index.ts   # Temporary index path and withTempIndex
+│   └── git-push.ts         # Push refspecs (atomic), rejection classification, retry once when moved
+├── board-catalog/          # Main-process Git catalog refresh, mapped board checkout and publish/release engine
 │   ├── catalog-service.ts  # Source lifecycle, refresh coalescing and last-result/release lookup
 │   ├── catalog-repository.ts # Catalog Git clone/fetch, tag listing and batched release-manifest reads
 │   ├── refresh-flow.ts     # Validate releases, select stable/prerelease versions and persist refresh state
+│   ├── board-index-store.ts # Private per-root board index: location, pin, omissions, refresh and install
+│   ├── board-location.ts   # Validated catalog board location for requests
+│   ├── board-tree-builder.ts # Folder tree, replacement commit, snapshot and catalog reads at a tip
+│   ├── board-remote-update.ts # Push with retry marker, remote checks, refresh-and-link
+│   ├── board-publish.ts, board-release.ts # Publish/release IPC flows
 │   ├── source-registry.ts  # Validated catalog sources and deterministic source keys
 │   ├── result-store.ts     # Per-source validated refresh.json persistence
 │   ├── catalog-scheduler.ts # Startup and daily registered-source refresh

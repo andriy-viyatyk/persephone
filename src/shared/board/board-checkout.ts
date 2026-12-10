@@ -1,5 +1,5 @@
 import { parseCatalogReleaseTag } from "./catalog-release";
-import { parseBoardManifest } from "./board-manifest-schema";
+import { parseBoardManifest, type NormalizedBoardManifest } from "./board-manifest-schema";
 import { parseStrictSemVer } from "../version-utils";
 
 export type BoardCheckoutRef =
@@ -111,21 +111,48 @@ export function safeBoardAssetName(value: unknown): string | undefined {
     return value;
 }
 
-export function parseBoardCheckoutManifest(text: string): ParsedBoardCheckoutManifest {
+export interface ReleaseManifestParse {
+    /** The normalized manifest. */
+    manifest: NormalizedBoardManifest;
+    /** The raw top-level JSON object; `version` and `screenshot` are read from it. */
+    record: Record<string, unknown>;
+    /** The raw `version` string (strict SemVer, or equal to `tagVersion` when one was given). */
+    version: string;
+}
+
+/**
+ * Validate the text of a release's board-manifest.json. Without `tagVersion` the manifest version must be strict
+ * SemVer (checkout, publish, release). With `tagVersion` it must be that exact string (catalog refresh).
+ * The error texts are persisted in refresh.json and shown in Board Info; do not reword them.
+ */
+export function parseReleaseManifest(text: string, tagVersion?: string): ReleaseManifestParse | { error: string } {
     let raw: unknown;
-    try { raw = JSON.parse(text) as unknown; } catch { throw new Error("board-manifest.json does not contain valid JSON."); }
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("board-manifest.json must contain a JSON object.");
+    try { raw = JSON.parse(text) as unknown; } catch { return { error: "board-manifest.json does not contain valid JSON." }; }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { error: "board-manifest.json must contain a JSON object." };
     const record = raw as Record<string, unknown>;
-    const normalized = parseBoardManifest(raw);
-    if (!normalized) throw new Error("board-manifest.json could not be normalized.");
-    if (typeof record.version !== "string" || !parseStrictSemVer(record.version)) {
-        throw new Error("board-manifest.json must contain a valid version.");
+    const manifest = parseBoardManifest(raw);
+    if (!manifest) return { error: "board-manifest.json could not be normalized." };
+    const version = record.version;
+    if (tagVersion !== undefined) {
+        if (typeof version !== "string" || version !== tagVersion) {
+            return { error: `Manifest version must exactly match tag version ${tagVersion}.` };
+        }
+    } else if (typeof version !== "string" || !parseStrictSemVer(version)) {
+        return { error: "board-manifest.json must contain a valid version." };
     }
-    const screenshot = safeBoardAssetName(record.screenshot);
+    return { manifest, record, version };
+}
+
+export const MAX_BOARD_MANIFEST_BYTES = 4 * 1024 * 1024;
+
+export function parseBoardCheckoutManifest(text: string): ParsedBoardCheckoutManifest {
+    const parsed = parseReleaseManifest(text);
+    if ("error" in parsed) throw new Error(parsed.error);
+    const screenshot = safeBoardAssetName(parsed.record.screenshot);
     return {
-        version: record.version,
+        version: parsed.version,
         ...(screenshot ? { screenshot } : {}),
-        ...(normalized.minAppVersion ? { minAppVersion: normalized.minAppVersion } : {}),
+        ...(parsed.manifest.minAppVersion ? { minAppVersion: parsed.manifest.minAppVersion } : {}),
     };
 }
 

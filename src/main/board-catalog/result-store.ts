@@ -1,9 +1,8 @@
 import { JsonFileStore } from "../json-file-store";
 import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState } from "../../shared/board/catalog-result";
-import { parseCatalogSource } from "../../shared/board/catalog-source";
+import { assertCatalogSourceKey, parseCatalogSource } from "../../shared/board/catalog-source";
 import { classifyCatalogError, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/board/catalog-error";
 
-const KEY_PATTERN = /^[a-f0-9]{16}$/;
 const stores = new Map<string, JsonFileStore<CatalogRefreshState>>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -71,7 +70,7 @@ function isCatalogErrorCode(value: unknown): value is CatalogErrorCode {
 }
 
 function storeFor(key: string): JsonFileStore<CatalogRefreshState> {
-    if (!KEY_PATTERN.test(key)) throw new TypeError("Invalid catalog source key.");
+    assertCatalogSourceKey(key);
     let store = stores.get(key);
     if (!store) {
         store = new JsonFileStore<CatalogRefreshState>(`board-sources/${key}/refresh.json`, {

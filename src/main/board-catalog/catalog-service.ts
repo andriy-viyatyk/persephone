@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { catalogSourceDisplayName, catalogSourceIdentity, DEFAULT_CATALOG_SOURCE, normalizeCatalogSourceInput,
+import { assertCatalogSourceKey, catalogSourceDisplayName, catalogSourceIdentity, DEFAULT_CATALOG_SOURCE, isCatalogSourceKey, normalizeCatalogSourceInput,
     type CatalogSource, type CatalogSourceInput } from "../../shared/board/catalog-source";
 import type { CatalogRefreshState } from "../../shared/board/catalog-result";
 import { coalescePendingCall } from "../coalesce-pending-call";
@@ -15,7 +15,7 @@ import { CatalogRefreshFlow } from "./refresh-flow";
 import { catalogOperationQueue } from "./catalog-operation-queue";
 import { openWindows } from "../open-windows";
 import type { AddCatalogSourceResult, BoardCatalogSourceEntry } from "../../shared/board/board-checkout";
-import { CATALOG_PUSH_DEADLINE_MS } from "./catalog-git-runner";
+import { GIT_PUSH_DEADLINE_MS } from "../git/git-runner";
 
 export class CatalogService {
     private readonly refreshFlow = new CatalogRefreshFlow(catalogRepository, catalogResultStore);
@@ -58,8 +58,14 @@ export class CatalogService {
         }));
     }
 
+    async requireRegisteredSource(key: string): Promise<RegisteredCatalogSource> {
+        const source = await this.registry.getSource(key);
+        if (this.removing.has(key) || !source) throw new Error(`Catalog source ${key} is not registered or is being removed.`);
+        return source;
+    }
+
     async assertSourceAvailable(key: string): Promise<void> {
-        if (this.removing.has(key) || !await this.registry.getSource(key)) throw new Error(`Catalog source ${key} is not registered or is being removed.`);
+        await this.requireRegisteredSource(key);
     }
 
     async assertSourceEnabled(key: string): Promise<void> {
@@ -96,7 +102,7 @@ export class CatalogService {
     }
 
     async removeSource(key: string): Promise<void> {
-        if (!/^[a-f0-9]{16}$/.test(key)) throw new TypeError("Invalid catalog source key.");
+        assertCatalogSourceKey(key);
         if (key === catalogSourceKey(DEFAULT_CATALOG_SOURCE)) throw new Error("The default catalog source cannot be removed.");
         await this.lifecycleQueue.run(async () => {
             if (this.stagedSources.has(key)) throw new Error("This catalog source is being added.");
@@ -127,7 +133,7 @@ export class CatalogService {
     }
 
     async setSourceEnabled(key: string, enabled: boolean): Promise<void> {
-        if (!/^[a-f0-9]{16}$/.test(key) || typeof enabled !== "boolean") throw new TypeError("Invalid catalog enable operation.");
+        if (!isCatalogSourceKey(key) || typeof enabled !== "boolean") throw new TypeError("Invalid catalog enable operation.");
         await this.lifecycleQueue.run(async () => {
             if (this.removing.has(key) || this.stagedSources.has(key)) throw new Error("Catalog source is being added or removed.");
         });
@@ -139,7 +145,7 @@ export class CatalogService {
     }
 
     async moveSource(key: string, direction: "up" | "down"): Promise<void> {
-        if (!/^[a-f0-9]{16}$/.test(key) || (direction !== "up" && direction !== "down")) throw new TypeError("Invalid catalog move operation.");
+        if (!isCatalogSourceKey(key) || (direction !== "up" && direction !== "down")) throw new TypeError("Invalid catalog move operation.");
         await this.lifecycleQueue.run(async () => {
             if (this.removing.has(key) || this.stagedSources.has(key)) throw new Error("Catalog source is being added or removed.");
         });
@@ -220,7 +226,7 @@ export class CatalogService {
             throw new Error(`Could not enumerate catalog source folders: ${detail}`, { cause: error });
         }
         for (const entry of entries) {
-            if (!entry.isDirectory() || !/^[a-f0-9]{16}$/.test(entry.name) || registered.has(entry.name)) continue;
+            if (!entry.isDirectory() || !isCatalogSourceKey(entry.name) || registered.has(entry.name)) continue;
             const directory = path.resolve(parent, entry.name);
             if (path.dirname(directory) !== path.resolve(parent)) continue;
             await this.removalQueue.run(async () => fs.rm(directory, { recursive: true, force: true }));
@@ -252,7 +258,7 @@ export class CatalogService {
             || !this.pendingIdentities.has(catalogSourceIdentity(staged))) {
             throw new Error("The staged catalog source is not owned by this add operation.");
         }
-        return this.refreshFlow.refresh(staged.key, staged, { deadlineMs: CATALOG_PUSH_DEADLINE_MS });
+        return this.refreshFlow.refresh(staged.key, staged, { deadlineMs: GIT_PUSH_DEADLINE_MS });
     }
 
     private async rollbackStagedAdd(staged: RegisteredCatalogSource, originalError: unknown): Promise<AddCatalogSourceResult> {

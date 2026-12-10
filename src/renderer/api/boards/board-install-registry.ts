@@ -18,7 +18,8 @@ import { tryParseJson } from "../../core/utils/parse-utils";
 import { fs } from "../fs";
 import { isBoardFolder } from "./board-manifest-io";
 import { api } from "../../../ipc/renderer/api";
-import { isValidCatalogBranch } from "../../../shared/board/catalog-source";
+import { isCatalogSourceKey, isValidCatalogBranch } from "../../../shared/board/catalog-source";
+import { isGitObjectId } from "../../../shared/git-object-id";
 import { isMatchingBoardRelease } from "../../../shared/board/board-checkout";
 import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
 
@@ -69,9 +70,9 @@ function isValidEntry(value: unknown): value is InstalledBoardEntry {
         || typeof entry.installedAt !== "number" || !BoardRoot.tryFrom(entry.root)) return false;
     const gitFields = [entry.source, entry.tag, entry.branch, entry.commit, entry.treeHash];
     if (gitFields.every((field) => field === undefined)) return true;
-    if (typeof entry.source !== "string" || !/^[a-f0-9]{16}$/i.test(entry.source)
-        || typeof entry.commit !== "string" || !/^[a-f0-9]{40,64}$/i.test(entry.commit)
-        || typeof entry.treeHash !== "string" || !/^[a-f0-9]{40,64}$/i.test(entry.treeHash)) return false;
+    if (typeof entry.source !== "string" || !isCatalogSourceKey(entry.source)
+        || typeof entry.commit !== "string" || !isGitObjectId(entry.commit)
+        || typeof entry.treeHash !== "string" || !isGitObjectId(entry.treeHash)) return false;
     if (typeof entry.tag === "string" && entry.branch === undefined) {
         return isMatchingBoardRelease(entry.tag, entry.id, entry.version);
     }

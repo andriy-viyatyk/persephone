@@ -41,6 +41,17 @@ export function catalogSourceIdentity(value: unknown): string {
     return JSON.stringify([source.url, source.branch]);
 }
 
+const CATALOG_SOURCE_KEY = /^[a-f0-9]{16}$/;
+
+/** A catalog source key as produced by `catalogSourceKey` (main): 16 lowercase hex characters. */
+export function isCatalogSourceKey(value: unknown): boolean {
+    return typeof value === "string" && CATALOG_SOURCE_KEY.test(value);
+}
+
+export function assertCatalogSourceKey(value: unknown): void {
+    if (!isCatalogSourceKey(value)) throw new TypeError("Invalid catalog source key.");
+}
+
 /** Return the user label or a readable repository/branch label. */
 export function catalogSourceDisplayName(source: CatalogSource, name?: string): string {
     if (name !== undefined) return name;

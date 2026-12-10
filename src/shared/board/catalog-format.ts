@@ -10,7 +10,7 @@ export interface Catalog {
     readonly boards: readonly CatalogBoard[];
 }
 
-const MAX_CATALOG_BYTES = 1024 * 1024;
+export const MAX_CATALOG_BYTES = 1024 * 1024;
 const MAX_CATALOG_BOARDS = 10_000;
 
 /** Validate a catalog-relative board path with the same rules used by the catalog reader. */

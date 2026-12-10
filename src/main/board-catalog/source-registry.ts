@@ -3,6 +3,7 @@ import { SerialQueue } from "../../shared/serial-queue";
 import {
     catalogSourceIdentity,
     DEFAULT_CATALOG_SOURCE,
+    isCatalogSourceKey,
     normalizeCatalogSource,
     normalizeCatalogSourceInput,
     type CatalogSource,
@@ -17,7 +18,6 @@ interface RegistryData {
     sources: RegisteredCatalogSource[];
 }
 
-const KEY_PATTERN = /^[a-f0-9]{16}$/;
 const DEFAULT_IDENTITY = catalogSourceIdentity(DEFAULT_CATALOG_SOURCE);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -35,7 +35,7 @@ function validateRegistry(raw: unknown, ctx: { markDirty(): void }): RegistryDat
     const identities = new Set<string>();
     const keys = new Set<string>();
     for (const entry of raw.sources) {
-        if (!isRecord(entry) || typeof entry.key !== "string" || !KEY_PATTERN.test(entry.key)) return null;
+        if (!isRecord(entry) || typeof entry.key !== "string" || !isCatalogSourceKey(entry.key)) return null;
         let source: CatalogSource;
         try { source = normalizeCatalogSource(entry); } catch { return null; }
         const identity = catalogSourceIdentity(source);
@@ -98,7 +98,7 @@ export class CatalogSourceRegistry {
     }
 
     async getSource(key: string): Promise<RegisteredCatalogSource | undefined> {
-        if (!KEY_PATTERN.test(key)) return undefined;
+        if (!isCatalogSourceKey(key)) return undefined;
         const source = (await this.load()).sources.find((entry) => entry.key === key);
         return source ? { ...source } : undefined;
     }

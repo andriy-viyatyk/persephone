@@ -720,6 +720,9 @@ const automationZone = { target: "./src/renderer/automation", from: ["./src/rend
     "./src/renderer/content", "./src/renderer/editors", "./src/renderer/guides", "./src/renderer/i18n",
     "./src/renderer/scripting", "./src/renderer/theme", "./src/renderer/types", "./src/renderer/uikit"],
     message: "automation/ imports only api/, core/, IPC, and shared contracts." };
+// EPIC-235: the generic Git plumbing never depends on board rules; board code builds on it.
+const mainGitZone = { target: "./src/main/git", from: ["./src/main/board-catalog", "./src/shared/board"],
+    message: "main/git/ is generic Git plumbing; board rules stay in main/board-catalog/ and shared/board/ (EPIC-235)." };
 
 export default tseslint.config(
     // Global ignores (flat-config replacement for ignorePatterns). The *.{js,jsx,mjs,cjs}
@@ -954,6 +957,10 @@ export default tseslint.config(
     {
         files: ["src/renderer/automation/**/*.{ts,tsx}"],
         rules: { "import-x/no-restricted-paths": ["error", { zones: [uiImportZone, automationZone] }] },
+    },
+    {
+        files: ["src/main/git/**/*.ts"],
+        rules: { "import-x/no-restricted-paths": ["error", { zones: [mainGitZone] }] },
     },
     // US-1824: api/ may construct board editors only at its three documented exception sites.
     {

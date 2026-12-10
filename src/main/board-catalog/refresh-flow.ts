@@ -1,5 +1,6 @@
 import { errMessage } from "../../shared/utils";
-import { parseBoardManifest } from "../../shared/board/board-manifest-schema";
+import { parseReleaseManifest } from "../../shared/board/board-checkout";
+import type { NormalizedBoardManifest } from "../../shared/board/board-manifest-schema";
 import { selectLatestCatalogReleases } from "../../shared/board/catalog-release";
 import { compareVersions } from "../../shared/version-utils";
 import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState, CatalogRelease } from "../../shared/board/catalog-result";
@@ -7,34 +8,22 @@ import type { CatalogSource } from "../../shared/board/catalog-source";
 import { CatalogRepository, type CatalogRepositoryData } from "./catalog-repository";
 import { CatalogResultStore } from "./result-store";
 import { classifyCatalogError, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/board/catalog-error";
-import { CATALOG_FETCH_DEADLINE_MS } from "./catalog-git-runner";
+import { GIT_FETCH_DEADLINE_MS } from "../git/git-runner";
 
-function releaseError(data: CatalogRepositoryData, location: CatalogRepositoryData["manifestLocations"][number]): string | undefined {
-    if (location.error) return location.error;
-    if (!location.manifestBlobId) return "board-manifest.json blob was not found.";
+function validateRelease(data: CatalogRepositoryData, location: CatalogRepositoryData["manifestLocations"][number]):
+    { manifest: NormalizedBoardManifest } | { error: string } {
+    if (location.error) return { error: location.error };
+    if (!location.manifestBlobId) return { error: "board-manifest.json blob was not found." };
     const blobError = data.manifestErrors.get(location.manifestBlobId);
-    if (blobError) return blobError;
+    if (blobError) return { error: blobError };
     const text = data.manifestTexts.get(location.manifestBlobId);
-    if (text === undefined) return "board-manifest.json blob is unavailable locally.";
-    let raw: unknown;
-    try { raw = JSON.parse(text) as unknown; } catch { return "board-manifest.json does not contain valid JSON."; }
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "board-manifest.json must contain a JSON object.";
-    const manifest = parseBoardManifest(raw);
-    if (!manifest) return "board-manifest.json could not be normalized.";
-    const rawVersion = (raw as Record<string, unknown>).version;
-    if (typeof rawVersion !== "string" || rawVersion !== location.version) {
-        return `Manifest version must exactly match tag version ${location.version}.`;
-    }
-    return undefined;
+    if (text === undefined) return { error: "board-manifest.json blob is unavailable locally." };
+    const parsed = parseReleaseManifest(text, location.version);
+    return "error" in parsed ? { error: parsed.error } : { manifest: parsed.manifest };
 }
 
 function createRelease(data: CatalogRepositoryData, location: CatalogRepositoryData["manifestLocations"][number], tagInfo: CatalogRepositoryData["tags"][number]): CatalogRelease {
-    const error = releaseError(data, location);
-    const manifestText = location.manifestBlobId ? data.manifestTexts.get(location.manifestBlobId) : undefined;
-    let manifest: ReturnType<typeof parseBoardManifest> = null;
-    if (!error && manifestText) {
-        try { manifest = parseBoardManifest(JSON.parse(manifestText) as unknown); } catch { /* The release error already captures malformed JSON. */ }
-    }
+    const outcome = validateRelease(data, location);
     return {
         id: location.id,
         version: location.version,
@@ -45,8 +34,7 @@ function createRelease(data: CatalogRepositoryData, location: CatalogRepositoryD
         ...(tagInfo.date ? { date: tagInfo.date } : {}),
         ...(tagInfo.subject !== undefined ? { subject: tagInfo.subject } : {}),
         ...(tagInfo.body !== undefined ? { body: tagInfo.body } : {}),
-        ...(error ? { error } : {}),
-        ...(!error && manifest ? { manifest } : {}),
+        ...("error" in outcome ? { error: outcome.error } : { manifest: outcome.manifest }),
     };
 }
 
@@ -79,15 +67,7 @@ export class CatalogRefreshFlow {
                 const newestPrerelease = latest?.prerelease?.version;
                 for (const release of releases) {
                     const selected = release.version === newestStable || release.version === newestPrerelease;
-                    if (selected) {
-                        const text = release.manifestBlobId ? data.manifestTexts.get(release.manifestBlobId) : undefined;
-                        if (text) {
-                            const normalized = parseBoardManifest(JSON.parse(text) as unknown);
-                            if (normalized) release.manifest = normalized;
-                        }
-                    } else {
-                        delete release.manifest;
-                    }
+                    if (!selected) delete release.manifest;
                 }
                 return {
                     id: board.id,
@@ -141,11 +121,11 @@ export class CatalogRefreshFlow {
 
     private async refreshRepository(sourceKey: string, source: CatalogSource, options: { deadlineMs?: number }): Promise<CatalogRepositoryData> {
         try {
-            return await this.repository.refresh(sourceKey, source, { deadlineMs: options.deadlineMs ?? CATALOG_FETCH_DEADLINE_MS });
+            return await this.repository.refresh(sourceKey, source, { deadlineMs: options.deadlineMs ?? GIT_FETCH_DEADLINE_MS });
         } catch (error) {
             if (!(error instanceof Error) || error.name !== "CorruptCatalogRepositoryError") throw error;
             await this.repository.removeRepository(sourceKey);
-            return this.repository.refresh(sourceKey, source, { deadlineMs: options.deadlineMs ?? CATALOG_FETCH_DEADLINE_MS });
+            return this.repository.refresh(sourceKey, source, { deadlineMs: options.deadlineMs ?? GIT_FETCH_DEADLINE_MS });
         }
     }
 }

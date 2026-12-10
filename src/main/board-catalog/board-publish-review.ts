@@ -3,24 +3,19 @@ import os from "node:os";
 import path from "node:path";
 import { BOARD_PUBLISH_EXCLUDES, isDefaultBoardPublishExcluded, type BoardPublishFile } from "../../shared/board/board-publish";
 import { errMessage } from "../../shared/utils";
-import { catalogGit } from "../git-binary";
-import { runCatalogGit } from "./catalog-git-runner";
-import type { PublishLocation } from "./board-publish";
-
-function nulValues(output: string): string[] {
-    const values = output ? output.split("\0") : [];
-    if (values.at(-1) === "") values.pop();
-    return values;
-}
+import { parseNulList } from "../git/git-output";
+import { runGit, runGitInDirectory } from "../git/git-runner";
+import { isPathInside } from "../utils";
+import type { CatalogBoardLocation } from "./board-location";
 
 /** Isolated untracked-file review and safe opt-in expansion shared by Publish and Push. */
 export class BoardPublishFileReview {
-    async list(location: PublishLocation): Promise<BoardPublishFile[]> {
+    async list(location: CatalogBoardLocation): Promise<BoardPublishFile[]> {
         const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "persephone-board-review-"));
         const index = path.join(temporary, "index");
         try {
             const output = await this.readReviewRows(location.repo, location.root.path, index, temporary);
-            return nulValues(output).flatMap((value): BoardPublishFile[] => {
+            return parseNulList(output).flatMap((value): BoardPublishFile[] => {
                 const directory = value.endsWith("/");
                 const relativePath = directory ? value.slice(0, -1) : value;
                 if (!relativePath || relativePath === ".git" || relativePath.startsWith(".git/")) return [];
@@ -50,9 +45,9 @@ export class BoardPublishFileReview {
         const common = ["ls-files", "--others", "--exclude-per-directory=.gitignore", "-z"];
         const excluded = BOARD_PUBLISH_EXCLUDES.flatMap((pattern) => ["--exclude", pattern]);
         const target = { repo, root, index };
-        const visible = await runCatalogGit(target, [...common, ...excluded], { noLazyFetch: true });
-        const ignored = await runCatalogGit(target, [...common, "--ignored", "--directory", ...excluded], { noLazyFetch: true });
-        const candidates = [...new Set([...nulValues(visible), ...nulValues(ignored)])];
+        const visible = await runGit(target, [...common, ...excluded], { noLazyFetch: true });
+        const ignored = await runGit(target, [...common, "--ignored", "--directory", ...excluded], { noLazyFetch: true });
+        const candidates = [...new Set([...parseNulList(visible), ...parseNulList(ignored)])];
         const ignoredByBoard = await this.gitIgnoredPaths(root, candidates.map((entry) => entry.replace(/\/$/, "")), temporary);
         return `${candidates.filter((entry) => !ignoredByBoard.has(entry.replace(/\/$/, ""))).join("\0")}\0`;
     }
@@ -63,22 +58,20 @@ export class BoardPublishFileReview {
         const index = path.join(temporary, "index");
         await fs.mkdir(gitDirectory, { recursive: true });
         await fs.writeFile(path.join(temporary, "empty-excludes"), "", "utf8");
-        const git = await catalogGit(gitDirectory, { indexFile: index, noLazyFetch: true });
-        await git.raw(["init", "--bare", gitDirectory]);
-        const output = await runCatalogGit({ repo: gitDirectory, root, index }, [
+        await runGitInDirectory(gitDirectory, ["init", "--bare", gitDirectory], { noLazyFetch: true });
+        const output = await runGit({ repo: gitDirectory, root, index }, [
             "-c", `core.excludesFile=${path.join(temporary, "empty-excludes")}`,
             "check-ignore", "--no-index", "-z", "--stdin",
         ], { noLazyFetch: true, input: Buffer.from(`${paths.join("\0")}\0`) }).catch((error: unknown) => {
             if (/exit code 1|code 1/i.test(errMessage(error))) return "";
             throw error;
         });
-        return new Set(nulValues(output));
+        return new Set(parseNulList(output));
     }
 
     private async walkSelectedDirectory(root: string, directory: string, selected: Set<string>): Promise<void> {
         const absolute = path.resolve(root, directory);
-        const contained = path.relative(root, absolute);
-        if (!contained || contained === ".." || contained.startsWith(`..${path.sep}`) || path.isAbsolute(contained)) throw new TypeError("Selected path escapes the board root.");
+        if (!isPathInside(root, absolute, { allowSame: false })) throw new TypeError("Selected path escapes the board root.");
         const directoryInfo = await fs.lstat(absolute);
         if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink()) throw new TypeError(`Selected directory "${directory}" is no longer a safe folder.`);
         const entries = await fs.readdir(absolute, { withFileTypes: true });

@@ -1,3 +1,25 @@
+## EPIC-235 — Main Git plumbing
+
+Completed 2026-12-10. Roadmap item 1.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(CAT-3, CAT-4, CAT-5, CAT-11, version compare from CAT-12): the catalog services' private copies of Git runners,
+object-id and source-key regexes, output parsers, board-index builders and push-retry loops become one generic
+`src/main/git/` module plus board-side owners. Refactor only: wire results, coded errors, messages and on-disk layout
+are unchanged. Investigated and implemented by Sonnet agents, plans reviewed and results verified by Claude, completion
+skills by Sonnet agents. [Epic doc](EPIC-235.md).
+
+- [x] US-2329: `src/main/git/git-runner.ts` (one bounded runner, repo-only or mapped) and `git-output.ts` replace
+  `catalog-git-runner.ts` and every local parser; `src/shared/git-object-id.ts` and `isCatalogSourceKey` are the
+  single rules for main and renderer.
+- [x] US-2330: `board-index-store.ts` (`installIndex` with temp index, omissions, backup/restore and pin move;
+  `refreshIndex`) serves install/adopt, index repair, publish link and release link; `git-temp-index.ts`.
+- [x] US-2331: `git-push.ts` (classifier, `pushRefspecs`, `retryOnceWhenMoved`), `board-location.ts`,
+  `board-tree-builder.ts`, `board-remote-update.ts`; `board-publish.ts` 313→144 lines, `board-release.ts` 343→216.
+- [x] US-2332: `parseReleaseManifest` validates release manifests once for checkout and refresh; `git-binary.ts`
+  compares versions with `compareVersions`.
+- **Verified** live on a test-only branch of a private test catalog: refresh, install, switch, status, discard, adopt,
+  index rebuild, Push, Release (commit + tag, and tag-only), Publish and identical re-publish; UI suites 19 passed, 1
+  known failure (US-2324). **Not checked live:** moved/refused pushes, `didLand`, pull-request creation, ZIP omissions.
+
 ## EPIC-234 — Call policy on member descriptors
 
 Completed 2026-12-10. Roadmap item 1.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

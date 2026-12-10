@@ -355,6 +355,7 @@ The following rules are enforced at error level by `import-x/no-restricted-paths
 11. **Automation (`automationZone`):** `automation/` imports only `api/`, `core/`, IPC and shared contracts among the listed layers.
 12. **Guides (`guidesZone`):** `guides/` does not import audio, automation, components, content, editors, i18n, scripting, theme, renderer types or UIKit.
 13. **Internationalization (`i18nZone`):** `i18n/` does not import API, audio, automation, components, content, editors, guides, scripting, theme or renderer types; UIKit remains allowed.
+14. **Main Git plumbing (`mainGitZone`):** `src/main/git/` imports neither `main/board-catalog/` nor `shared/board/`; board code depends on it, never the reverse.
 
 Layer roles, for orientation (the zones above are the enforced part): `core/` is the foundation; `uikit/` is the
 standalone component library (the contract that lets it become a separate package); `components/` holds

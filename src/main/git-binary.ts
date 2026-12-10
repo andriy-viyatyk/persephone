@@ -6,16 +6,16 @@ import { simpleGit, type SimpleGit, type SimpleGitOptions } from "simple-git";
 import { app } from "electron";
 import type { GitBinaryPreference, GitProbeReason, GitProbeResult } from "../ipc/git-ipc";
 import { isLinux, isWindows } from "../shared/platform";
+import { compareVersions } from "../shared/version-utils";
 import { getAppRootPath } from "./utils";
 import { findLinuxExecutable } from "./linux-executable-lookup";
 
 const execFile = promisify(execFileCallback);
-const MINIMUM_GIT_VERSION = [2, 23, 0] as const;
+const MINIMUM_GIT_VERSION = "2.23.0";
 const BASE_ALLOWED_ENV = ["GIT_OPTIONAL_LOCKS", "GIT_TERMINAL_PROMPT"] as const;
 
 interface GitVersion {
     text: string;
-    parts: readonly [number, number, number];
 }
 
 interface BinaryDetection {
@@ -71,17 +71,13 @@ function findWindowsExecutable(): string | undefined {
 function parseVersion(output: string): GitVersion | undefined {
     const match = output.match(/\bgit version\s+(\d+)\.(\d+)\.(\d+)(?:\.[^\s]+)?/i);
     if (!match) return undefined;
-    const parts = [Number(match[1]), Number(match[2]), Number(match[3])] as const;
-    return { text: parts.join("."), parts };
+    // Number() drops leading zeros so `text` is always strict SemVer for compareVersions.
+    return { text: [match[1], match[2], match[3]].map(Number).join(".") };
 }
 
 function isSupportedVersion(version: GitVersion): boolean {
-    for (let index = 0; index < MINIMUM_GIT_VERSION.length; index += 1) {
-        if (version.parts[index] !== MINIMUM_GIT_VERSION[index]) {
-            return version.parts[index] > MINIMUM_GIT_VERSION[index];
-        }
-    }
-    return true;
+    // compareVersions(current, latest) is 1 when `latest` is newer, so 1 means the minimum is newer than this Git.
+    return compareVersions(version.text, MINIMUM_GIT_VERSION) <= 0;
 }
 
 /**

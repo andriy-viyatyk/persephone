@@ -11,6 +11,7 @@ import { boardLifecycle } from "./board-lifecycle";
 import { t } from "../../../shared/i18n/t";
 import type { PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
 import { parseCatalogReleaseTag } from "../../../shared/board/catalog-release";
+import { isGitObjectId } from "../../../shared/git-object-id";
 import { parseStrictSemVer } from "../../../shared/version-utils";
 import type { BoardReleaseEntry } from "../../../shared/board/board-checkout";
 import { installedBoardConflictMessage } from "./installed-board-conflict";
@@ -135,5 +136,5 @@ function isValidExplicitRelease(
     return !!release && release.version === version && !release.error
         && !!parseStrictSemVer(release.version)
         && parseCatalogReleaseTag(release.tag, [boardId])?.version === version
-        && /^[a-f0-9]{40,64}$/i.test(release.commit);
+        && isGitObjectId(release.commit);
 }

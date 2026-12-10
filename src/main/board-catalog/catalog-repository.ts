@@ -1,23 +1,17 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { SimpleGit } from "simple-git";
-import { parseCatalog, type Catalog } from "../../shared/board/catalog-format";
+import { MAX_CATALOG_BYTES, parseCatalog, type Catalog } from "../../shared/board/catalog-format";
 import { parseCatalogReleaseTag } from "../../shared/board/catalog-release";
-import type { CatalogSource } from "../../shared/board/catalog-source";
-import { isValidCatalogBranch } from "../../shared/board/catalog-source";
+import { MAX_BOARD_MANIFEST_BYTES } from "../../shared/board/board-checkout";
+import { assertCatalogSourceKey, isValidCatalogBranch, type CatalogSource } from "../../shared/board/catalog-source";
+import { isGitObjectId } from "../../shared/git-object-id";
 import { BOARD_BRANCH_NAMESPACE } from "./board-branch-ref";
 import { errMessage } from "../../shared/utils";
-import { catalogGit } from "../git-binary";
 import { getDataFolder } from "../utils";
-import { CATALOG_FETCH_DEADLINE_MS } from "./catalog-git-runner";
+import { emptyTreeIdFor, parseBatchCheck, parseTreeEntry, type GitObjectCheck } from "../git/git-output";
+import { GIT_FETCH_DEADLINE_MS, runGit, runGitCatFileBinary, runGitInDirectory, type GitRunOptions, type GitTarget } from "../git/git-runner";
 
-const MAX_CATALOG_BYTES = 1024 * 1024;
-const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const MAX_TAG_OUTPUT_BYTES = 32 * 1024 * 1024;
-const OBJECT_ID = /^[a-f0-9]{40,64}$/i;
-const NETWORK_DEADLINE_MS = CATALOG_FETCH_DEADLINE_MS;
-const EMPTY_TREE_SHA1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-const EMPTY_TREE_SHA256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
 
 export interface CatalogTag {
     tag: string;
@@ -60,70 +54,15 @@ export class InvalidCatalogError extends Error {
     readonly catalogErrorCode = "invalid-catalog" as const;
 }
 
+function repoGit(target: GitTarget, args: string[], options: Omit<GitRunOptions, "noLazyFetch"> = {}): Promise<string> {
+    return runGit(target, args, { noLazyFetch: true, ...options });
+}
+
+const repoTarget = (key: string): GitTarget => ({ repo: catalogRepositoryDirectory(key) });
+
 export function catalogRepositoryDirectory(key: string): string {
-    if (!/^[a-f0-9]{16}$/.test(key)) throw new TypeError("Invalid catalog source key.");
+    assertCatalogSourceKey(key);
     return path.join(getDataFolder(), "board-sources", key, "catalog.git");
-}
-
-async function run(git: SimpleGit, args: string[]): Promise<string> {
-    return git.raw(args);
-}
-
-async function runBounded(key: string, args: string[], maxBytes: number): Promise<string> {
-    const controller = new AbortController();
-    let outputBytes = 0;
-    let exceeded = false;
-    const git = await catalogGit(catalogRepositoryDirectory(key), { abort: controller.signal, noLazyFetch: true });
-    git.outputHandler((_command, stdout, stderr) => {
-        const count = (chunk: Buffer | string): void => {
-            outputBytes += Buffer.byteLength(chunk);
-            if (outputBytes > maxBytes && !exceeded) {
-                exceeded = true;
-                controller.abort();
-            }
-        };
-        stdout.on("data", count);
-        stderr.on("data", count);
-    });
-    try {
-        return await run(git, args);
-    } catch (error) {
-        if (exceeded) throw new Error(`Git output exceeded the ${maxBytes} byte limit.`, { cause: error });
-        throw error;
-    }
-}
-
-async function withNetworkGit(directory: string, args: string[], deadlineMs = NETWORK_DEADLINE_MS): Promise<string> {
-    const controller = new AbortController();
-    const deadline = setTimeout(() => controller.abort(), deadlineMs);
-    try {
-        const git = await catalogGit(directory, {
-            abort: controller.signal,
-            noLazyFetch: true,
-        });
-        return await run(git, args);
-    } finally {
-        clearTimeout(deadline);
-    }
-}
-
-function parseTreeEntry(output: string): { mode: string; type: string; object: string; name: string } | undefined {
-    if (!output) return undefined;
-    const line = output.replace(/\0$/, "");
-    const tab = line.indexOf("\t");
-    if (tab < 0) throw new Error("Git returned a malformed tree entry.");
-    const [mode, type, object] = line.slice(0, tab).split(" ");
-    return { mode, type, object, name: line.slice(tab + 1) };
-}
-
-function parseObjectChecks(output: string): Map<string, { type: string; size?: number }> {
-    const objects = new Map<string, { type: string; size?: number }>();
-    for (const line of output.trim().split(/\r?\n/)) {
-        if (!line) continue;
-        const [oid, type, size] = line.split(" ");
-        objects.set(oid, { type, ...(size && /^\d+$/.test(size) ? { size: Number(size) } : {}) });
-    }
-    return objects;
 }
 
 function parseBoardTreeChecks(output: string, requests: string[]): ({ treeHash: string } | { error: string })[] {
@@ -136,7 +75,7 @@ function parseBoardTreeChecks(output: string, requests: string[]): ({ treeHash: 
             return { error: "Board path is missing." };
         }
         const [objectId, type, ...extra] = normalized.split(" ");
-        if (extra.length || !OBJECT_ID.test(objectId) || !type) throw new Error("Git returned a malformed board tree lookup.");
+        if (extra.length || !isGitObjectId(objectId) || !type) throw new Error("Git returned a malformed board tree lookup.");
         if (type !== "tree") return { error: "Board path does not resolve to a tree." };
         return { treeHash: objectId };
     });
@@ -163,9 +102,12 @@ function parseTreeDiffOutput(output: string, emptyTree: string, expectedTrees: s
             const pathEnd = metadataEnd < 0 ? -1 : output.indexOf("\0", metadataEnd + 1);
             if (metadataEnd < 0 || pathEnd < 0) throw new Error("Git returned a malformed NUL-framed tree diff.");
             const metadata = output.slice(offset, metadataEnd);
-            const match = /^:([0-7]{6}) ([0-7]{6}) ([a-f0-9]{40,64}) ([a-f0-9]{40,64}) ([A-Z][0-9]*)$/i.exec(metadata);
-            if (!match) throw new Error("Git returned a malformed tree diff entry.");
-            entries.push({ mode: match[2], objectId: match[4], name: output.slice(metadataEnd + 1, pathEnd) });
+            const fields = metadata.split(" "); // :<old mode> <new mode> <old oid> <new oid> <status>
+            if (fields.length !== 5 || !/^:[0-7]{6}$/.test(fields[0]) || !/^[0-7]{6}$/.test(fields[1])
+                || !isGitObjectId(fields[2]) || !isGitObjectId(fields[3]) || !/^[A-Z][0-9]*$/i.test(fields[4])) {
+                throw new Error("Git returned a malformed tree diff entry.");
+            }
+            entries.push({ mode: fields[1], objectId: fields[3], name: output.slice(metadataEnd + 1, pathEnd) });
             offset = pathEnd + 1;
         }
         entriesByTree.set(expectedTree, entries);
@@ -231,20 +173,19 @@ export class CatalogRepository {
         await fs.mkdir(parent, { recursive: true });
         const repoPath = catalogRepositoryDirectory(key);
         if (!(await this.exists(repoPath))) {
-            await withNetworkGit(parent, [
+            await runGitInDirectory(parent, [
                 "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
                 "--no-tags", "--", source.url, "catalog.git",
-            ]);
+            ], { noLazyFetch: true, deadlineMs: GIT_FETCH_DEADLINE_MS });
         } else {
             await this.assertHealthy(repoPath);
         }
-        await withNetworkGit(repoPath, [
+        await repoGit({ repo: repoPath }, [
             "fetch", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
             `+refs/heads/${source.branch}:refs/heads/${source.branch}`,
-        ]);
-        const git = await catalogGit(repoPath, { noLazyFetch: true });
-        const tip = (await run(git, ["rev-parse", "--verify", `refs/heads/${source.branch}^{commit}`])).trim();
-        if (!OBJECT_ID.test(tip)) throw new Error(`Branch "${source.branch}" did not resolve to a commit.`);
+        ], { deadlineMs: GIT_FETCH_DEADLINE_MS });
+        const tip = (await repoGit({ repo: repoPath }, ["rev-parse", "--verify", `refs/heads/${source.branch}^{commit}`])).trim();
+        if (!isGitObjectId(tip)) throw new Error(`Branch "${source.branch}" did not resolve to a commit.`);
         return tip;
     }
 
@@ -253,41 +194,40 @@ export class CatalogRepository {
         if (!isValidCatalogBranch(branch)) throw new TypeError("Invalid target branch.");
         const repoPath = catalogRepositoryDirectory(key);
         await this.preparePublishTip(key, source);
-        await withNetworkGit(repoPath, [
+        await repoGit({ repo: repoPath }, [
             "fetch", "--atomic", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin",
             `+refs/heads/${branch}:${BOARD_BRANCH_NAMESPACE}${branch}`,
-        ]);
-        const git = await catalogGit(repoPath, { noLazyFetch: true });
-        const tip = (await run(git, ["rev-parse", "--verify", `${BOARD_BRANCH_NAMESPACE}${branch}^{commit}`])).trim();
-        if (!OBJECT_ID.test(tip)) throw new Error(`Branch "${branch}" did not resolve to a commit.`);
+        ], { deadlineMs: GIT_FETCH_DEADLINE_MS });
+        const tip = (await repoGit({ repo: repoPath }, ["rev-parse", "--verify", `${BOARD_BRANCH_NAMESPACE}${branch}^{commit}`])).trim();
+        if (!isGitObjectId(tip)) throw new Error(`Branch "${branch}" did not resolve to a commit.`);
         return tip;
     }
 
     async fetchObjectBlobs(key: string, objectIds: string[], worktreePath?: string): Promise<void> {
-        const prefix = worktreePath === undefined
-            ? []
-            : [`--git-dir=${catalogRepositoryDirectory(key)}`, `--work-tree=${worktreePath}`];
-        await this.fetchMissingBlobs(key, objectIds, prefix);
+        await this.fetchMissingBlobs(
+            { repo: catalogRepositoryDirectory(key), ...(worktreePath === undefined ? {} : { root: worktreePath }) },
+            objectIds,
+        );
     }
 
     async refresh(key: string, source: CatalogSource, options: { deadlineMs?: number } = {}): Promise<CatalogRepositoryData> {
-        const deadlineMs = options.deadlineMs ?? NETWORK_DEADLINE_MS;
+        const deadlineMs = options.deadlineMs ?? GIT_FETCH_DEADLINE_MS;
         const parent = path.dirname(catalogRepositoryDirectory(key));
         await fs.mkdir(parent, { recursive: true });
         const repoPath = catalogRepositoryDirectory(key);
         if (!(await this.exists(repoPath))) {
-            await withNetworkGit(parent, [
+            await runGitInDirectory(parent, [
                 "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
                 "--no-tags", "--", source.url, "catalog.git",
-            ], deadlineMs);
+            ], { noLazyFetch: true, deadlineMs });
         } else {
             await this.assertHealthy(repoPath);
         }
 
-        await withNetworkGit(repoPath, [
+        await repoGit({ repo: repoPath }, [
             "fetch", "--atomic", "--prune", "--prune-tags", "--filter=blob:none", "origin",
             `+refs/heads/${source.branch}:refs/heads/${source.branch}`, "+refs/tags/*:refs/tags/*",
-        ], deadlineMs);
+        ], { deadlineMs });
         return this.readSnapshot(key, source, deadlineMs);
     }
 
@@ -300,10 +240,10 @@ export class CatalogRepository {
     }
 
     private async assertHealthy(repoPath: string): Promise<void> {
-        const git = await catalogGit(repoPath, { noLazyFetch: true });
+        const target: GitTarget = { repo: repoPath };
         let bare: string;
         try {
-            bare = (await run(git, ["rev-parse", "--is-bare-repository"])).trim();
+            bare = (await repoGit(target, ["rev-parse", "--is-bare-repository"])).trim();
         } catch (error) {
             if (/not a git repository|bad config|unable to read config/i.test(errMessage(error))) {
                 throw new CorruptCatalogRepositoryError(`Catalog Git repository is structurally invalid: ${errMessage(error)}`, { cause: error });
@@ -312,8 +252,8 @@ export class CatalogRepository {
         }
         if (bare !== "true") throw new CorruptCatalogRepositoryError("Catalog Git repository is not bare.");
         try {
-            const head = (await run(git, ["rev-parse", "--verify", "HEAD^{commit}"])).trim();
-            if (!OBJECT_ID.test(head)) throw new CorruptCatalogRepositoryError("Catalog Git repository has no valid HEAD commit.");
+            const head = (await repoGit(target, ["rev-parse", "--verify", "HEAD^{commit}"])).trim();
+            if (!isGitObjectId(head)) throw new CorruptCatalogRepositoryError("Catalog Git repository has no valid HEAD commit.");
         } catch (error) {
             if (error instanceof CorruptCatalogRepositoryError) throw error;
             if (/needed a single revision|bad object|invalid object|not a valid object|could not read|does not exist|is corrupt/i.test(errMessage(error))) {
@@ -322,7 +262,7 @@ export class CatalogRepository {
             throw error;
         }
         try {
-            await run(git, ["fsck", "--connectivity-only", "--no-reflogs"]);
+            await repoGit(target, ["fsck", "--connectivity-only", "--no-reflogs"]);
         } catch (error) {
             if (/missing|corrupt|bad object|invalid object|broken link/i.test(errMessage(error))) {
                 throw new CorruptCatalogRepositoryError(`Catalog Git repository contains invalid objects: ${errMessage(error)}`, { cause: error });
@@ -331,26 +271,26 @@ export class CatalogRepository {
         }
     }
 
-    private async readSnapshot(key: string, source: CatalogSource, deadlineMs = NETWORK_DEADLINE_MS): Promise<CatalogRepositoryData> {
-        const git = await catalogGit(catalogRepositoryDirectory(key), { noLazyFetch: true });
-        const branchCommit = (await run(git, ["rev-parse", "--verify", `refs/heads/${source.branch}^{commit}`])).trim();
-        if (!OBJECT_ID.test(branchCommit)) throw new Error(`Branch "${source.branch}" did not resolve to a commit.`);
+    private async readSnapshot(key: string, source: CatalogSource, deadlineMs = GIT_FETCH_DEADLINE_MS): Promise<CatalogRepositoryData> {
+        const repo = repoTarget(key);
+        const branchCommit = (await repoGit(repo, ["rev-parse", "--verify", `refs/heads/${source.branch}^{commit}`])).trim();
+        if (!isGitObjectId(branchCommit)) throw new Error(`Branch "${source.branch}" did not resolve to a commit.`);
 
-        const catalogEntry = parseTreeEntry(await run(git, ["ls-tree", "-z", branchCommit, "--", "catalog.json"]));
+        const catalogEntry = parseTreeEntry(await repoGit(repo, ["ls-tree", "-z", branchCommit, "--", "catalog.json"]));
         if (!catalogEntry || catalogEntry.name !== "catalog.json" || catalogEntry.type !== "blob") {
             throw new InvalidCatalogError(`Branch "${source.branch}" has no catalog.json blob at its tip.`);
         }
-        await this.fetchMissingBlobs(key, [catalogEntry.object], [], deadlineMs);
-        const catalogCheck = (await this.runWithInput(key, ["cat-file", "--batch-check"], `${catalogEntry.object}\n`)).trim();
-        const catalogObject = parseObjectChecks(catalogCheck).get(catalogEntry.object);
+        await this.fetchMissingBlobs(repo, [catalogEntry.object], deadlineMs);
+        const catalogCheck = (await repoGit(repo, ["cat-file", "--batch-check"], { input: `${catalogEntry.object}\n` })).trim();
+        const catalogObject = parseBatchCheck(catalogCheck).get(catalogEntry.object);
         if (catalogObject?.type !== "blob" || catalogObject.size === undefined || catalogObject.size > MAX_CATALOG_BYTES) {
             throw new InvalidCatalogError("catalog.json is missing, is not a blob, or exceeds the 1 MiB size limit.");
         }
         let catalog: Catalog;
-        try { catalog = parseCatalog(await run(git, ["cat-file", "blob", catalogEntry.object])); }
+        try { catalog = parseCatalog(await repoGit(repo, ["cat-file", "blob", catalogEntry.object])); }
         catch (error) { throw new InvalidCatalogError(`catalog.json is invalid: ${errMessage(error)}`); }
 
-        const tagOutput = await runBounded(key, ["for-each-ref", "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(creatordate:iso-strict)%00%(contents:subject)%00%(contents:body)%00", "refs/tags"], MAX_TAG_OUTPUT_BYTES);
+        const tagOutput = await repoGit(repo, ["for-each-ref", "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(creatordate:iso-strict)%00%(contents:subject)%00%(contents:body)%00", "refs/tags"], { maxOutputBytes: MAX_TAG_OUTPUT_BYTES });
         const rawTags = parseTagOutput(tagOutput);
         const tagCommits = Object.create(null) as Record<string, string>;
         const tags: CatalogTag[] = [];
@@ -358,8 +298,8 @@ export class CatalogRepository {
         for (const item of rawTags) {
             const target = item.objectType === "tag" ? item.peeled : item.object;
             const targetType = item.objectType === "tag" ? item.peeledType : item.objectType;
-            if (targetType === "commit" && OBJECT_ID.test(target)) tagCommits[item.tag] = target;
-            if (targetType !== "commit" || !OBJECT_ID.test(target)) continue;
+            if (targetType === "commit" && isGitObjectId(target)) tagCommits[item.tag] = target;
+            if (targetType !== "commit" || !isGitObjectId(target)) continue;
             const parsed = parseCatalogReleaseTag(item.tag, catalogIds);
             if (!parsed) continue;
             tags.push({
@@ -376,38 +316,18 @@ export class CatalogRepository {
 
         const manifestLocations = await this.resolveManifestLocations(key, tags, catalog);
         const requested = [...new Set(manifestLocations.flatMap((location) => location.manifestBlobId ? [location.manifestBlobId] : []))];
-        await this.fetchMissingBlobs(key, requested, [], deadlineMs);
+        await this.fetchMissingBlobs(repo, requested, deadlineMs);
         const { texts: manifestTexts, errors: manifestErrors } = await this.readManifestTexts(key, requested);
         return { branchCommit, catalog, tags, tagCommits, manifestLocations, manifestTexts, manifestErrors };
     }
 
-    private async runWithInput(key: string, args: string[], input: string, prefix: string[] = []): Promise<string> {
-        const git = await catalogGit(catalogRepositoryDirectory(key), { noLazyFetch: true, input: () => input });
-        return run(git, [...prefix, ...args]);
-    }
-
-    private async binaryWithInput(key: string, args: string[], input: string): Promise<Buffer> {
-        const git = await catalogGit(catalogRepositoryDirectory(key), { noLazyFetch: true, input: () => input });
-        return Buffer.from(await git.binaryCatFile(args) as Buffer);
-    }
-
-    private async fetchMissingBlobs(key: string, objectIds: string[], prefix: string[] = [], deadlineMs = NETWORK_DEADLINE_MS): Promise<void> {
+    private async fetchMissingBlobs(target: GitTarget, objectIds: string[], deadlineMs = GIT_FETCH_DEADLINE_MS): Promise<void> {
         if (objectIds.length === 0) return;
-        const checks = parseObjectChecks(await this.runWithInput(key, ["cat-file", "--batch-check"], `${objectIds.join("\n")}\n`, prefix));
+        const checks = parseBatchCheck(await repoGit(target, ["cat-file", "--batch-check"], { input: `${objectIds.join("\n")}\n` }));
         const missing = objectIds.filter((oid) => checks.get(oid)?.type === "missing");
         if (missing.length === 0) return;
-        const controller = new AbortController();
-        const deadline = setTimeout(() => controller.abort(), deadlineMs);
-        try {
-            const networkGit = await catalogGit(catalogRepositoryDirectory(key), {
-                noLazyFetch: true,
-                abort: controller.signal,
-                input: (args) => args.includes("--stdin") ? `${missing.join("\n")}\n` : undefined,
-            });
-            await run(networkGit, [...prefix, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "origin", "--stdin"]);
-        } finally {
-            clearTimeout(deadline);
-        }
+        await repoGit(target, ["-c", "fetch.negotiationAlgorithm=noop", "fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "origin", "--stdin"],
+            { deadlineMs, input: `${missing.join("\n")}\n` });
     }
 
     private async resolveManifestLocations(key: string, tags: CatalogTag[], catalog: Catalog): Promise<CatalogManifestLocation[]> {
@@ -422,7 +342,7 @@ export class CatalogRepository {
         if (requests.length === 0) return locations;
 
         const treeResults = parseBoardTreeChecks(
-            await this.runWithInput(key, ["cat-file", "--batch-check=%(objectname) %(objecttype)"], `${requests.join("\n")}\n`),
+            await repoGit(repoTarget(key), ["cat-file", "--batch-check=%(objectname) %(objecttype)"], { input: `${requests.join("\n")}\n` }),
             requests,
         );
         const uniqueTrees = new Set<string>();
@@ -440,11 +360,11 @@ export class CatalogRepository {
         }
         if (uniqueTrees.size === 0) return locations;
 
-        const emptyTree = catalogFormatForObjectId(tags[0].commit);
+        const emptyTree = emptyTreeIdFor(tags[0].commit);
         const treeIds = [...uniqueTrees];
         const diffInput = treeIds.map((treeId) => `${emptyTree} ${treeId}`).join("\n") + "\n";
         const entriesByTree = parseTreeDiffOutput(
-            await this.runWithInput(key, ["diff-tree", "--stdin", "-z"], diffInput),
+            await repoGit(repoTarget(key), ["diff-tree", "--stdin", "-z"], { input: diffInput }),
             emptyTree,
             treeIds,
         );
@@ -468,29 +388,29 @@ export class CatalogRepository {
         const errors = new Map<string, string>();
         if (uniqueIds.length === 0) return { texts, errors };
         const checks = uniqueIds.length
-            ? parseObjectChecks(await this.runWithInput(key, ["cat-file", "--batch-check"], `${uniqueIds.join("\n")}\n`))
-            : new Map<string, { type: string; size?: number }>();
+            ? parseBatchCheck(await repoGit(repoTarget(key), ["cat-file", "--batch-check"], { input: `${uniqueIds.join("\n")}\n` }))
+            : new Map<string, GitObjectCheck>();
         const availableIds: string[] = [];
         for (const objectId of uniqueIds) {
             const object = checks.get(objectId);
             if (object?.type !== "blob" || object.size === undefined) {
                 errors.set(objectId, "board-manifest.json blob is unavailable locally.");
-            } else if (object.size > MAX_MANIFEST_BYTES) {
-                errors.set(objectId, `board-manifest.json exceeds the ${MAX_MANIFEST_BYTES / (1024 * 1024)} MiB size limit.`);
+            } else if (object.size > MAX_BOARD_MANIFEST_BYTES) {
+                errors.set(objectId, `board-manifest.json exceeds the ${MAX_BOARD_MANIFEST_BYTES / (1024 * 1024)} MiB size limit.`);
             } else {
                 availableIds.push(objectId);
             }
         }
         if (availableIds.length === 0) return { texts, errors };
 
-        const git = await catalogGit(catalogRepositoryDirectory(key), { noLazyFetch: true });
+        const repository = catalogRepositoryDirectory(key);
         let contents: Map<string, Buffer>;
         try {
-            contents = parseManifestBatch(await this.binaryWithInput(key, ["--batch"], `${availableIds.join("\n")}\n`), availableIds);
+            contents = parseManifestBatch(await runGitCatFileBinary(repository, ["--batch"], { noLazyFetch: true, input: `${availableIds.join("\n")}\n` }), availableIds);
         } catch {
             contents = new Map();
             for (const objectId of availableIds) {
-                contents.set(objectId, Buffer.from(await git.binaryCatFile(["blob", objectId]) as Buffer));
+                contents.set(objectId, await runGitCatFileBinary(repository, ["blob", objectId], { noLazyFetch: true }));
             }
         }
         for (const [objectId, content] of contents) {
@@ -500,10 +420,6 @@ export class CatalogRepository {
         }
         return { texts, errors };
     }
-}
-
-function catalogFormatForObjectId(objectId: string): string {
-    return objectId.length === 64 ? EMPTY_TREE_SHA256 : EMPTY_TREE_SHA1;
 }
 
 export const catalogRepository = new CatalogRepository();
