@@ -5,24 +5,20 @@
 // Every function here takes a target *descriptor* rather than a tree node — the callers'
 // only tree-specific job is resolving "where did this land" into a `DropTarget`. None of
 // these functions refresh anything; each returns whether the caller should re-list.
-//
-// Not moved: `importLinksTo`. It is the fourth drop branch and catalog-provider-only
-// (`provider.importLinks`), which the file provider never implements — so the
-// folder-content view can never reach it and it stays in TreeProviderViewModel. The drop
-// dispatch is therefore split across two places on purpose.
+// The drop dispatch (`executeTraitDropAction` in drop-dispatch.ts) is the one caller of these.
 
 import type { IFileLink, ILink, ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
 import { ui } from "../../api/ui";
 import { copyPathsInto } from "../../api/copy-files";
-import { fpDirname, fpNormalizeForCompare } from "../../core/utils/file-path";
-import { hrefCompareKey, isKeyInside } from "../../../shared/path-containment";
+import { fpDirname, fpIsInside } from "../../core/utils/file-path";
+import { hrefCompareKey } from "../../../shared/path-containment";
 import { pruneNestedItems } from "./plural-actions";
-import { isLocalFileProvider, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treePathSemantics, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
 import { TreeTransfer, type TreeConflictAction, type TreeTransferResult } from "../../content/tree-providers/TreeTransfer";
-import { treeItemListPath, treePathBasename } from "./tree-provider-path";
+import { joinTreeItemPath, treeItemListPath, treePathBasename } from "./tree-provider-path";
 import { showTreeTransferConflictDialog } from "../../api/dialogs/TreeTransferConflictDialog";
 import { showTextDialog } from "../../api/dialogs/TextDialog";
 import { createProgress } from "../../uikit/Progress/progressModel";
@@ -33,11 +29,9 @@ import { createOsTreeDropProvider, osTreeDropRoot, resolveOsTreeDropItem } from 
  * Where a drop lands.
  *
  * `path` is what gets passed to `provider.list` and `copyPathsInto`, and its exact flavor
- * differs by action — which is why the two are not unified:
- *   • `moveItemsInto` wants the provider's **list path** (the tree's `getListPath`: the
- *     archive provider's inner path, not its `archive.zip!inner` href).
- *   • `dropOsFilesInto` wants the target folder's **category href**, which for the file
- *     provider — the only provider that reaches it — is the same absolute path.
+ * is the provider's **list path** (the archive provider's inner path, not its
+ * `archive.zip!inner` href). Every action here, including `dropOsFilesInto`, receives it. The
+ * category-href flavour used by `importFilesInto` / `importLinksInto` lives in `TreeDropTarget`.
  *
  * `title` is the folder name shown in the confirm dialogs ("Move 3 items to "src/"?").
  */
@@ -96,7 +90,7 @@ export async function moveTreeItemsWithResults(
                 const inside = capability.isInside(sourcePath, target.path);
                 if (inside !== false) throw new Error(t("dialogs.treeTransferFailed"));
             }
-            const newPath = capability?.joinChild(target.path, item.title) ?? `${target.path}/${item.title}`;
+            const newPath = joinTreeItemPath(provider, target.path, item.title);
             await provider.rename(sourcePath, newPath);
             outcomes.push({ source: item, destinationPath: newPath, status: "moved", failures: [] });
         } catch (error: unknown) {
@@ -108,7 +102,7 @@ export async function moveTreeItemsWithResults(
 }
 
 export async function copyLocalItemsInto(provider: ITreeProvider, items: ILink[], target: DropTarget): Promise<boolean> {
-    if (!isLocalFileProvider(provider) || !items.length) return false;
+    if (!treeActionPolicy(provider).localFilesystem || !items.length) return false;
     const button = await ui.confirm(t("dialogs.treeTransferLocalCopyConfirm", {
         countLabel: t("dialogs.treeTransferItemCount", { count: items.length }), target: target.title,
     }), { title: t("dialogs.treeTransferTitle"), buttons: [DialogButton.copy, DialogButton.cancel] });
@@ -312,12 +306,12 @@ async function showTransferSummary(items: TreeTransferResult["items"]): Promise<
 /**
  * Move `sourceItems` into `target`. Branch order is load-bearing:
  *   1. `moveToCategory` — link/catalog providers, batch, no confirm.
- *   2. `isLocalFileProvider` — the file provider (hrefs are absolute paths): batch move via
+ *   2. `treeActionPolicy(provider).localFilesystem` — the file provider (hrefs are absolute paths): batch move via
  *      `copyPathsInto`, i.e. the same machinery the clipboard paste and the OS-file drop use,
  *      so N items move with one confirm, one progress overlay and collected per-item failures.
  *   3. `provider.rename` with exactly one item — Mneme's provider-level single-item move.
  *
- * Testing `rename` before `isLocalFileProvider` would be a bug: `MnemeTreeProvider` implements
+ * Testing `rename` before `localFilesystem` would be a bug: `MnemeTreeProvider` implements
  * `rename`, but its hrefs are not local absolute paths, so `copyPathsInto` would be handed
  * something it cannot resolve.
  *
@@ -348,13 +342,11 @@ export async function moveItemsInto(
 
     if (provider.moveToCategory && remaining.length) {
         await provider.moveToCategory(remaining.map((i) => i.href), targetPath);
-    } else if (isLocalFileProvider(provider) && remaining.length) {
+    } else if (treeActionPolicy(provider).localFilesystem && remaining.length) {
         if (!(await moveFilesInto(provider, remaining, target))) return false;
     } else if (provider.rename && remaining.length === 1) {
         const source = remaining[0];
-        const newPath = targetPath
-            ? targetPath + "/" + source.title
-            : source.title;
+        const newPath = joinTreeItemPath(provider, targetPath, source.title);
 
         const bt = await ui.confirm(
             t("menus.moveOneConfirmation", { name: source.title, target: target.title }),
@@ -375,6 +367,30 @@ export async function moveItemsInto(
     return true;
 }
 
+/** Batch "overwrite N existing items?" prompt. Lists `targetPath`, compares names with `hrefCompareKey`
+ *  (case-insensitive on Windows), and asks once. `wording` picks the text pair: "items" = menus.overwriteItems /
+ *  menus.overwrite, "files" = menus.overwriteFiles / menus.overwriteFilesTitle. Returns false only when the user
+ *  cancels. Per-item conflict handling (overwrite / keep both / skip) stays in TreeTransfer. */
+export async function confirmOverwriteClashes(
+    provider: ITreeProvider,
+    targetPath: string,
+    names: string[],
+    wording: "items" | "files",
+): Promise<boolean> {
+    const existing = new Set((await provider.list(targetPath)).map((l) => hrefCompareKey(l.title)));
+    const clashing = names.filter((name) => existing.has(hrefCompareKey(name)));
+    if (!clashing.length) return true;
+    const values = { count: clashing.length, names: clashing.join(", ") } as never;
+    const bt = await ui.confirm(
+        wording === "files" ? t("menus.overwriteFiles", values) : t("menus.overwriteItems", values),
+        {
+            title: wording === "files" ? t("menus.overwriteFilesTitle") : t("menus.overwrite"),
+            buttons: [DialogButton.overwrite, DialogButton.cancel],
+        },
+    );
+    return bt === DialogButton.overwrite;
+}
+
 /**
  * Move N absolute-path items into `target` (file providers only). Returns false when the
  * caller should skip its refresh — nothing was attempted (all no-ops, an illegal
@@ -390,22 +406,16 @@ async function moveFilesInto(
     // Prune again rather than trusting the sender: a drag from a tree arrives pruned
     // (dragItemsFor), but a cross-window drop is a raw payload.
     const targets = pruneNestedItems(items);
-    const targetCmp = fpNormalizeForCompare(targetPath);
+    const sem = treePathSemantics(provider);
 
     // Sources already sitting in the target folder are pure no-ops — skip them silently
     // (copyPathsInto does the same, but filtering here keeps them out of the confirm count).
-    const moving = targets.filter(
-        (i) => fpNormalizeForCompare(fpDirname(i.href)) !== targetCmp,
-    );
+    const moving = targets.filter((i) => !sem.same(sem.parent(i.href), targetPath));
     if (!moving.length) return false;
 
     // A folder can't move into itself or one of its own descendants — copyPathsInto throws
     // on this, but catching it after the confirm would be a worse experience.
-    const illegal = moving.find((i) => {
-        if (!i.isDirectory) return false;
-        const srcCmp = fpNormalizeForCompare(i.href);
-        return isKeyInside(srcCmp, targetCmp);
-    });
+    const illegal = moving.find((i) => i.isDirectory && fpIsInside(i.href, targetPath));
     if (illegal) {
         ui.notify(t("menus.cannotMoveFolderIntoItself", { name: illegal.title }), "warning");
         return false;
@@ -419,20 +429,7 @@ async function moveFilesInto(
     );
     if (bt !== DialogButton.move) return false;
 
-    // Overwrite-collision confirm (same wording/pattern as importFilesInto / dropOsFilesInto).
-    const existing = new Set(
-        (await provider.list(targetPath)).map((l) => hrefCompareKey(l.title)),
-    );
-    const clashing = moving
-        .filter((i) => existing.has(hrefCompareKey(i.title)))
-        .map((i) => i.title);
-    if (clashing.length) {
-        const ob = await ui.confirm(
-            t("menus.overwriteItems", { count: clashing.length, names: clashing.join(", ") } as never),
-            { title: t("menus.overwrite"), buttons: [DialogButton.overwrite, DialogButton.cancel] },
-        );
-        if (ob !== DialogButton.overwrite) return false;
-    }
+    if (!await confirmOverwriteClashes(provider, targetPath, moving.map((i) => i.title), "items")) return false;
 
     const progress = await ui.createProgress(t("menus.movingProgressTitle"));
     try {
@@ -466,21 +463,10 @@ export async function importFilesInto(
 ): Promise<boolean> {
     if (!provider.writable || !provider.importFiles || !items.length) return false;
 
-    // Collision check via the provider's existing list(); confirm overwrite.
-    // Only meaningful for file-backed providers (those with fs rename) where a
-    // same-named file would be overwritten. Catalog providers (link collections)
-    // dedupe by href inside importFiles, so skip the title-based overwrite prompt.
-    if (provider.rename) {
-        const existing = new Set((await provider.list(targetCategory)).map((l) => hrefCompareKey(l.title)));
-        const clashing = items.filter((i) => existing.has(hrefCompareKey(i.name))).map((i) => i.name);
-        if (clashing.length) {
-            const bt = await ui.confirm(
-                t("menus.overwriteFiles", { count: clashing.length, names: clashing.join(", ") } as never),
-                { title: t("menus.overwriteFilesTitle"), buttons: [DialogButton.overwrite, DialogButton.cancel] },
-            );
-            if (bt !== DialogButton.overwrite) return false;
-        }
-    }
+    // Only file-backed providers (those with fs rename) overwrite a same-named file. Catalog providers
+    // (link collections) dedupe by href inside importFiles, so skip the title-based overwrite prompt.
+    if (provider.rename
+        && !await confirmOverwriteClashes(provider, targetCategory, items.map((i) => i.name), "files")) return false;
 
     try {
         await provider.importFiles(items, targetCategory);
@@ -500,7 +486,7 @@ export async function dropOsFilesInto(
     items: IFileLink[],
     target: DropTarget,
 ): Promise<boolean> {
-    if (!provider.writable || !isLocalFileProvider(provider)) return false;
+    if (!provider.writable || !treeActionPolicy(provider).localFilesystem) return false;
     if (!items.length) return false;
 
     const targetDir = target.path;
@@ -521,20 +507,7 @@ export async function dropOsFilesInto(
     if (bt !== DialogButton.move && bt !== DialogButton.copy) return false;
     const move = bt === DialogButton.move;
 
-    // Overwrite-collision confirm (same wording/pattern as importFilesInto).
-    const existing = new Set(
-        (await provider.list(targetDir)).map((l) => hrefCompareKey(l.title)),
-    );
-    const clashing = items
-        .filter((i) => existing.has(hrefCompareKey(i.name)))
-        .map((i) => i.name);
-    if (clashing.length) {
-        const ob = await ui.confirm(
-            t("menus.overwriteFiles", { count: clashing.length, names: clashing.join(", ") } as never),
-            { title: t("menus.overwriteFilesTitle"), buttons: [DialogButton.overwrite, DialogButton.cancel] },
-        );
-        if (ob !== DialogButton.overwrite) return false;
-    }
+    if (!await confirmOverwriteClashes(provider, targetDir, items.map((i) => i.name), "files")) return false;
 
     const progress = await ui.createProgress(move
         ? t("menus.movingProgressTitle")
@@ -563,6 +536,18 @@ export async function dropOsFilesInto(
         }
     } catch (err) {
         ui.notify(errMessage(err, move ? t("menus.failedToMove") : t("menus.failedToCopy")), "warning");
+    }
+    return true;
+}
+
+/** Import dragged links into `targetCategory` (catalog providers). True when the caller should re-list. */
+export async function importLinksInto(provider: ITreeProvider, items: ILink[], targetCategory: string): Promise<boolean> {
+    if (!provider.importLinks || !items.length) return false;
+    try {
+        await provider.importLinks(items, targetCategory);
+    } catch (err) {
+        ui.notify(errMessage(err, t("menus.failedToImportLinks")), "warning");
+        return false;
     }
     return true;
 }

@@ -2,8 +2,7 @@ import { hrefKey, sameHref } from "./href-utils";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import { TraitSet, traited, type Traited } from "../../core/traits/traits";
 import { isTraitTypeId, TraitTypeId, type TraitDragPayload } from "../../core/traits";
-import { isLocalFileProvider, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
-import { getTraitDropAction } from "./drop-dispatch";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import {
     TreeProviderViewModel,
     type TreeProviderViewProps,
@@ -13,7 +12,6 @@ import {
 import type { TreeProviderNode } from "./tree-provider-node";
 import { createTreeProviderItemIconElement, subscribeFileIconElements } from "../icons/icon-elements";
 import { t } from "../../../shared/i18n/t";
-import { ui } from "../../api/ui";
 import { TREE_ITEM_KEY } from "../../uikit/Tree/types";
 import type { TreeProps } from "../../uikit/Tree/types";
 import type { SlotContent } from "../../uikit/shared/fill-slot";
@@ -33,9 +31,6 @@ import "./TreeProviderView.css";
 import { isProviderResolutionError, ProviderUnavailableError } from "../../content/registry";
 import { errMessage } from "../../../shared/utils";
 import { clearTreeDragSource, registerTreeDragSource } from "./tree-drag-source";
-import { treeDropMode } from "./tree-drop-mode";
-import { LINK, resolveTraits } from "../../core/traits";
-import { copyLocalItemsInto, dropOsFilesInto, moveTreeItemsInto, resolveDropTarget, transferTreeFiles, transferTreeItems } from "./tree-drop-actions";
 
 type ViewProps = TreeProviderViewProps;
 
@@ -352,7 +347,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
     ): TreeProps<TreeProviderNode> {
         const provider = this.props.provider;
         const writable = provider.writable;
-        const osDragEnabled = isLocalFileProvider(provider);
+        const policy = treeActionPolicy(provider);
 
         return {
             name: "tree-provider",
@@ -387,10 +382,10 @@ export class TreeProviderView extends VanillaView<ViewProps> {
             dragEffectAllowed: "copyMove",
             traitDropDefaultEffect: "copy",
             acceptsDrop: writable,
-            acceptsFileDrop: writable && (!!provider.importFiles || !!treeTransferCapability(provider)),
+            acceptsFileDrop: policy.acceptsFileDrop,
             canTraitDrop: writable ? this.canTraitDrop : undefined,
             onTraitDrop: writable ? this.onTraitDrop : undefined,
-            onDragStartOverride: osDragEnabled ? this.onOsDragStart : undefined,
+            onDragStartOverride: policy.osDrag ? this.onOsDragStart : undefined,
         };
     }
 
@@ -546,47 +541,10 @@ export class TreeProviderView extends VanillaView<ViewProps> {
         node: TreeProviderNode,
         payload: TraitDragPayload,
         _level: number,
-    ): boolean => this.props.provider.writable
-        && (!!getTraitDropAction(this.props.provider, node.data.href, payload, true, false,
-            resolveDropTarget(this.props.provider, node.data).path)
-            || !!getTraitDropAction(this.props.provider, node.data.href, payload, true, true,
-                resolveDropTarget(this.props.provider, node.data).path));
+    ): boolean => this.model.canDrop(node, payload);
 
     private readonly onTraitDrop = (node: TreeProviderNode, payload: TraitDragPayload, _level: number, event: DragEvent): void => {
-        const link = resolveTraits(payload.typeId)?.get(LINK);
-        const sameTree = link?.getSourceId?.(payload.data) === this.props.provider.sourceUrl;
-        const mode = treeDropMode(sameTree, event);
-        const action = getTraitDropAction(this.props.provider, node.data.href, payload, true, mode === "copy",
-            resolveDropTarget(this.props.provider, node.data).path);
-        if (!action) return;
-        if (action.kind === "move") {
-            void this.model.moveItems(action.items, node);
-        } else if (action.kind === "copy-local") {
-            void copyLocalItemsInto(this.props.provider, action.items, resolveDropTarget(this.props.provider, node.data))
-                .finally(() => { if (!this.inert) void this.model.buildTree(); });
-        } else if (action.kind === "move-tree") {
-            void moveTreeItemsInto(action.provider, action.items, action.sourcePaths,
-                resolveDropTarget(this.props.provider, node.data)).finally(() => {
-                if (!this.inert) void this.model.buildTree();
-            });
-        } else if (action.kind === "import-links") {
-            void this.model.importLinksTo(action.items, node);
-        } else if (action.kind === "transfer") {
-            void transferTreeItems(action.sourceProvider, this.props.provider, action.items,
-                resolveDropTarget(this.props.provider, node.data), mode).finally(() => {
-                if (!this.inert) void this.model.buildTree();
-            });
-        } else if (action.kind === "transfer-files") {
-            void transferTreeFiles(action.files, this.props.provider, resolveDropTarget(this.props.provider, node.data), mode).finally(() => {
-                if (!this.inert) void this.model.buildTree();
-            });
-        } else if (action.kind === "transfer-source-unavailable") {
-            ui.notify(t("dialogs.treeTransferLiveSourceUnavailable"), "warning");
-        } else if (isLocalFileProvider(this.props.provider)) {
-            void dropOsFilesInto(this.props.provider, action.files, resolveDropTarget(this.props.provider, node.data));
-        } else {
-            void this.model.importFiles(action.files, node);
-        }
+        void this.model.drop(node, payload, event);
     };
 
     private readonly onItemContextMenu = (

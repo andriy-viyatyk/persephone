@@ -1,3 +1,24 @@
+## EPIC-239 — Tree item capabilities
+
+Completed 2026-12-10. Roadmap item 2.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(TREE-1, TREE-2, TREE-3, TREE-5, TREE-6, TREE-9, TREE-11, TREE-12) and BUG-18 (decision D4): each tree rule gets one
+owner. Refactor: menus, shortcuts, dialogs, drop behaviour and the board tree provider contract are unchanged; a
+board tree's folder page now updates live. Investigated and implemented by Sonnet agents, plans reviewed and results
+verified by Claude, completion skills by Sonnet agents. [Epic doc](EPIC-239.md).
+
+- [x] US-2346: `acceptedBoardTreeProvider`, `isOwnedBoardHref` and the `board-tree-path.ts` rules shared by host and
+  renderer; one `AcceptedTreeProviderTracker` for `ProxyTreeProvider`, `BoardTreeWatches` and
+  `ExplorerProviderRecovery`.
+- [x] US-2347: `watchTreeFolder` gives the folder page the board's per-folder watch (BUG-18).
+- [x] US-2348: `treeActionPolicy(provider)` and `tree-path-semantics.ts`; `isLocalFileProvider` and the dead
+  `dialogs.treeTransferArchiveUnsupported` key removed.
+- [x] US-2349: `hrefKey` / `treeItemKey` identity forms and `joinTreeItemPath`; private copies removed.
+- [x] US-2350: `tree-live-source.ts` and `confirmOverwriteClashes` replace three freshness checks and four clash
+  prompts.
+- [x] US-2351: `resolveTraitDrop` + `executeTraitDropAction` behind `ProviderItemController.canDrop` / `drop`; the view
+  copy of the executor removed.
+- [x] US-2352: TREE-12 duplicates removed; `board-tree-page.ts` moved to `editors/explorer/board-tree-pages.ts`.
+
 ## EPIC-238 — Catalog source owner
 
 Completed 2026-12-10. Roadmap item 2.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

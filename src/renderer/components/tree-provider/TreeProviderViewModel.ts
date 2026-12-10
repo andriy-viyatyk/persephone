@@ -2,25 +2,16 @@ import type { SlotContent } from "../../uikit/shared/fill-slot";
 import { TComponentModel } from "../../core/state/model";
 import type { ITreeProvider, ITreeProviderItem, ILink } from "../../api/types/io.tree";
 import type { ContextMenuEvent } from "../../api/events/events";
-import { ui } from "../../api/ui";
-import { t } from "../../../shared/i18n/t";
-import { errMessage } from "../../../shared/utils";
-import { fpIsAbsolute, fpNormalizeForCompare, fpResolve } from "../../core/utils/file-path";
-import type { IFileLink } from "../../core/traits/fileLinkTraits";
+import type { TraitDragPayload } from "../../core/traits";
 import { pruneNestedItems } from "./plural-actions";
-import {
-    importFilesInto,
-    moveItemsInto,
-    type DropTarget,
-} from "./tree-drop-actions";
+import { resolveDropTarget } from "./tree-drop-actions";
+import type { TreeDropTarget } from "./drop-dispatch";
 import { ProviderItemController } from "./provider-item-controller";
-import { hrefKey, sameHref, sameHrefs } from "./href-utils";
+import { hrefKey, sameHref, sameHrefs, treeItemKey } from "./href-utils";
 import type { SlotText } from "../../uikit/shared/slots";
-import { findNode, findParent, updateNodeChildren, type TreeProviderNode } from "./tree-provider-node";
+import { findNode, updateNodeChildren, type TreeProviderNode } from "./tree-provider-node";
 import { computeDisplayTree, getExpandedPaths } from "./tree-search-filter";
-import {
-    isLocalFileProvider,
-} from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import { ProviderTreeExpansion } from "./provider-tree-expansion";
 import { ProviderTreeStore } from "./provider-tree-store";
 import { ProviderTreeWatchController } from "./provider-tree-watch-controller";
@@ -147,6 +138,7 @@ export class TreeProviderViewModel extends TComponentModel<
         onLoaded: tree => this.publishLoadedChildren(tree),
         onStale: () => this.treeWatch.queue(),
     });
+    private disposed = false;
     private previousProvider: ITreeProvider | undefined;
     private previousShowLinks: boolean | undefined;
     private previousSelectedHref: string | undefined;
@@ -170,6 +162,8 @@ export class TreeProviderViewModel extends TComponentModel<
         isRoot: (item) => sameHref(item.href, this.props.provider.rootPath),
         canStartOsDrag: (item) => !!item.href && !sameHref(item.href, this.props.provider.rootPath),
         excludeRootFromDrag: true,
+        allowLinkImport: true,
+        resolveDropTarget: (item) => this.resolveDropTarget(item),
         onContextMenu: (event, selection) => this.props.onContextMenu?.(event, selection),
     });
 
@@ -269,6 +263,7 @@ export class TreeProviderViewModel extends TComponentModel<
     };
 
     dispose = () => {
+        this.disposed = true;
         this.invalidateFolderLoads();
         this.store.dispose();
         this.treeWatch.dispose();
@@ -281,17 +276,15 @@ export class TreeProviderViewModel extends TComponentModel<
         displayTree: TreeProviderNode,
         expandedValues: Readonly<Record<string | number, boolean>>,
     ): void => {
-        const provider = this.props.provider;
+        const { provider } = this.props;
         this.state.update(state => {
             state.tree = tree;
             state.displayTree = displayTree;
             state.expandedValues = expandedValues;
             state.selectedValues = state.selectedValues.filter(href => !!findNode(
                 tree,
-                isLocalFileProvider(provider) ? fpNormalizeForCompare(href) : href,
-                (nodeHref, target) => (isLocalFileProvider(provider)
-                    ? fpNormalizeForCompare(nodeHref)
-                    : nodeHref) === target,
+                treeItemKey(provider, href),
+                (nodeHref, target) => treeItemKey(provider, nodeHref) === target,
             ));
         });
         this.reconcileFolderWatches(tree);
@@ -344,6 +337,8 @@ export class TreeProviderViewModel extends TComponentModel<
     // ── Tree building ────────────────────────────────────────────────────
 
     buildTree = async () => {
+        // A drop that outlives the Explorer re-lists through here; a disposed model must not.
+        if (this.disposed) return;
         this.invalidateFolderLoads();
         const operation = this.store.beginBuild();
         const { provider } = operation;
@@ -560,7 +555,7 @@ export class TreeProviderViewModel extends TComponentModel<
         const { tree } = this.state.get();
         if (!tree) return;
 
-        if (!isLocalFileProvider(provider)) {
+        if (treeActionPolicy(provider).reveal === "loaded-only") {
             if (!findNode(tree, href)) throw new Error(`Explorer item is not loaded: ${href}`);
             await this.revealRequest?.(href);
             return;
@@ -580,9 +575,9 @@ export class TreeProviderViewModel extends TComponentModel<
     };
 
     /** Tree items are keyed by the provider's href, so an agent's "C:/a/b" must become "C:\a\b". */
-    private toItemHref = (path: string): string => isLocalFileProvider(this.props.provider)
-        ? (fpIsAbsolute(path) ? fpResolve(path) : path)
-        : treePathHref(this.props.provider, path);
+    private toItemHref = (path: string): string =>
+        treeActionPolicy(this.props.provider).pathSemantics.inputToHref(path)
+        ?? treePathHref(this.props.provider, path);
 
     expandPath = async (path: string): Promise<void> => {
         const href = this.toItemHref(path);
@@ -640,6 +635,7 @@ export class TreeProviderViewModel extends TComponentModel<
         if (ProviderItemController.isEditableTarget(e)) return false;
 
         const { provider } = this.props;
+        const policy = treeActionPolicy(provider);
         const nodes = this.selectedNodes;
         const node = this.primaryNode();
         const hasRoot = nodes.some((n) => sameHref(n.data.href, provider.rootPath));
@@ -653,7 +649,7 @@ export class TreeProviderViewModel extends TComponentModel<
         // stays singular. Same gating as the context-menu items: writable provider capability,
         // never on the root.
         if (!e.ctrlKey && !e.altKey && !e.shiftKey && nodes.length && !hasRoot) {
-            if (e.key === "Delete" && provider.writable && provider.deleteItem) {
+            if (e.key === "Delete" && policy.canDelete) {
                 void this.itemController.deleteItems(nodes.map((selectedNode) => selectedNode.data));
                 return consume();
             }
@@ -661,22 +657,21 @@ export class TreeProviderViewModel extends TComponentModel<
                 e.key === "F2"
                 && nodes.length === 1
                 && node
-                && provider.writable
-                && provider.rename
+                && policy.canRename
             ) {
                 void this.itemController.renameItem(node.data);
                 return consume();
             }
         }
 
-        return handleTreeClipboardKeyDown(
-            e,
+        return handleTreeClipboardKeyDown({
+            event: e,
             provider,
-            nodes.map((selectedNode) => selectedNode.data),
-            node?.data,
-            (items, cut) => this.itemController.copyItemsToClipboard(items, cut),
-            (directory) => this.itemController.paste(directory),
-        );
+            selected: nodes.map((selectedNode) => selectedNode.data),
+            primary: node?.data,
+            copyItems: (items, cut) => this.itemController.copyItemsToClipboard(items, cut),
+            paste: (directory) => this.itemController.paste(directory),
+        });
     };
 
     // ── Context menus ────────────────────────────────────────────────────
@@ -693,61 +688,29 @@ export class TreeProviderViewModel extends TComponentModel<
 
     handleOsDragStart = (node: TreeProviderNode, event: DragEvent): boolean =>
         this.itemController.handleOsDragStart(node.data, event);
-    // ── Drop targets ─────────────────────────────────────────────────────
-    //
-    // The tree's only tree-specific job in a drop is turning "where did this land" into a
-    // target the shared actions understand. Two flavors, deliberately not unified — see
-    // `DropTarget.path`:
 
-    /** Move target: the provider's list path for the folder, plus its name for the confirm.
-     *  Drop on a folder → into it; drop on a file → its parent folder. */
-    private moveTargetFor = (node: TreeProviderNode): DropTarget | null => {
-        const dir = node.data.isDirectory
-            ? node
-            : findParent(this.state.get().tree, node.data.href);
-        if (!dir) return null;
-        return { path: treeItemListPath(this.props.provider, dir.data), title: dir.data.title };
-    };
+    canDrop = (node: TreeProviderNode, payload: TraitDragPayload): boolean =>
+        this.itemController.canDrop(node.data, payload);
 
-    /** Import target: the category href written into. Drop on a folder → the folder itself;
-     *  drop on a file → its parent category. */
-    private importCategoryFor = (node: TreeProviderNode): string =>
-        node.data.isDirectory
-            ? node.data.href
-            : (node.data.category || this.props.provider.rootPath);
+    drop = (node: TreeProviderNode, payload: TraitDragPayload, event: DragEvent): Promise<void> =>
+        this.itemController.drop(node.data, payload, event);
 
-    moveItems = async (sourceItems: ILink[], targetNode: TreeProviderNode) => {
-        const target = this.moveTargetFor(targetNode);
-        if (!target) return;
-        if (await moveItemsInto(this.props.provider, sourceItems, target)) {
-            await this.buildTree();
-        }
-    };
-
-    /** Import dropped file-like items (IFileLink) into the drop target's folder. */
-    importFiles = async (items: IFileLink[], dropNode: TreeProviderNode) => {
-        const target = this.importCategoryFor(dropNode);
-        if (await importFilesInto(this.props.provider, items, target)) {
-            await this.buildTree();
-        }
-    };
-
-    /** Import links dragged from another collection into the drop target's category.
-     *  Catalog providers only (those implementing `importLinks`). */
-    importLinksTo = async (items: ILink[], dropNode: TreeProviderNode) => {
+    /** The tree's drop target rule. Two flavours, deliberately not unified: the provider list path
+     *  (move, copy, transfer, local import; a file row lands in its own category) and the category
+     *  href (catalog import: a folder is itself, anything else its parent category). */
+    private resolveDropTarget = (item: ITreeProviderItem | null): TreeDropTarget => {
         const { provider } = this.props;
-        if (!provider.importLinks || !items.length) return;
-
-        const targetCategory = dropNode.data.isDirectory
-            ? dropNode.data.href
-            : (dropNode.data.category || provider.rootPath);
-
-        try {
-            await provider.importLinks(items, targetCategory);
-        } catch (err) {
-            ui.notify(errMessage(err, t("menus.failedToImportLinks")), "warning");
-            return;
+        if (!item) {
+            return {
+                guardHref: provider.rootPath,
+                target: { path: provider.rootPath, title: provider.displayName },
+                importCategory: provider.rootPath,
+            };
         }
-        await this.buildTree();
+        return {
+            guardHref: item.href,
+            target: resolveDropTarget(provider, item),
+            importCategory: item.isDirectory ? item.href : (item.category || provider.rootPath),
+        };
     };
 }

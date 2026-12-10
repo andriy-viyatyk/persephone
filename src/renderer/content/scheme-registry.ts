@@ -155,6 +155,14 @@ export function isAcceptedBoardSchemeForRoot(value: string, boardRoot: string): 
     return owner !== undefined && BoardRoot.tryFrom(owner)?.equals(boardRoot) === true;
 }
 
+/** Whether `href` uses a scheme that `declaredSchemes` lists and that `boardRoot` currently owns. */
+export function isOwnedBoardHref(href: string, boardRoot: string, declaredSchemes: readonly string[]): boolean {
+    const scheme = schemeOf(href);
+    return scheme !== undefined
+        && declaredSchemes.some((declared) => normalizeScheme(declared) === scheme)
+        && BoardRoot.tryFrom(boardSchemeOwner(scheme))?.equals(boardRoot) === true;
+}
+
 /** The board link-handler claim on this scheme (owner root plus bound capability), or undefined. */
 export function boardLinkHandlerClaim(scheme: string): { owner: string; binding: SchemeLinkBinding } | undefined {
     const registration = schemeOwnership.get(normalizeScheme(scheme))?.value;

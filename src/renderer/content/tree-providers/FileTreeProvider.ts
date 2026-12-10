@@ -14,9 +14,11 @@ import { editorCatalog } from "../../editors/base/editor-catalog";
 import type { PathWatchBatch } from "../../../ipc/api-types";
 import { subscribe } from "../../api/path-watch";
 import { fs } from "../../api/fs";
-import { fpBasename, fpDirname, fpJoin, fpNormalizeForCompare, isArchivePath, isAsarPath } from "../../core/utils/file-path";
+import { fpBasename, fpDirname, fpIsInside, fpJoin, fpNormalizeForCompare, isArchivePath, isAsarPath } from "../../core/utils/file-path";
 import { isKeyInside } from "../../../shared/path-containment";
 import { isWindows } from "../../../shared/platform";
+import { isValidTreeEntryName } from "../../../shared/board/board-tree-path";
+import { LOCAL_PATH_SEMANTICS } from "./tree-path-semantics";
 import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTransferCapability } from "./tree-provider-capabilities";
 
 // Direct Node.js imports — FileTreeProvider is a low-level filesystem provider
@@ -72,6 +74,9 @@ export class FileTreeProvider implements ITreeProvider {
 
     readonly rootPath: string;
 
+    /** Hrefs are absolute OS paths. */
+    readonly pathSemantics = LOCAL_PATH_SEMANTICS;
+
     readonly transfer: TreeTransferCapability = {
         sourceKind: "local",
         sourceIdentity: "local-filesystem",
@@ -81,7 +86,7 @@ export class FileTreeProvider implements ITreeProvider {
             if (!item.href || !path.isAbsolute(item.href)
                 || fpBasename(item.href) !== item.title
                 || fpNormalizeForCompare(fpDirname(item.href)) !== fpNormalizeForCompare(item.category)
-                || !isKeyInside(fpNormalizeForCompare(this.rootPath), fpNormalizeForCompare(item.href), { allowSame: false })) {
+                || !fpIsInside(this.rootPath, item.href, { allowSame: false })) {
                 throw new Error("The selected item is not a local filesystem link.");
             }
             return item.href;
@@ -94,9 +99,7 @@ export class FileTreeProvider implements ITreeProvider {
         listChildren: async (folderPath) => this.listTransferChildren(folderPath),
         stat: async (itemPath) => this.statTransferPath(itemPath),
         resolveContentHref: async (itemPath) => itemPath,
-        isInside: (parentPath, childPath) => isKeyInside(
-            fpNormalizeForCompare(parentPath), fpNormalizeForCompare(childPath),
-        ),
+        isInside: (parentPath, childPath) => fpIsInside(parentPath, childPath),
         deletionMode: () => "recursive",
         deleteEntry: async (entry) => this.deleteItem(entry.path),
     };
@@ -199,7 +202,7 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     private validateTransferName(name: string): void {
-        if (!name || name === "." || name === ".." || /[\\/\0]/.test(name)) {
+        if (!isValidTreeEntryName(name)) {
             throw new Error(`Invalid target name: ${name}`);
         }
         // eslint-disable-next-line no-control-regex -- Windows forbids ASCII control characters in file names.

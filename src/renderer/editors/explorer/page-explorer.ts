@@ -64,10 +64,16 @@ export function attachExplorerSync(
     return explorer;
 }
 
+/** The page's Explorer as its concrete type (`PageModel.findExplorer()` is generic). */
+export function pageExplorer(page: PageModel): ExplorerEditor | undefined {
+    const explorer = page.findExplorer();
+    return explorer instanceof ExplorerEditor ? explorer : undefined;
+}
+
 /** Select a display title for a page without changing local folder or main-editor titles. */
 export function pageDisplayTitle(page: PageModel): string {
     if (page.mainEditor) return page.mainEditor.displayTitle;
-    const explorer = page.findExplorer() as ExplorerEditor | undefined;
+    const explorer = pageExplorer(page);
     const tree = explorer?.state.get().tree;
     if (tree && tree.type.includes("/")) return explorer.displayTitle;
     return "Empty";

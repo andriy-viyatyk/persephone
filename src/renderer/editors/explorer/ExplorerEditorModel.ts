@@ -12,11 +12,12 @@ import type { TreeProviderViewModel, TreeProviderViewSavedState } from "../../co
 import type { FileSearchState } from "../../components/file-search";
 import { createTreeProvider } from "../../content/tree-providers/tree-provider-factory";
 import type { TreeProviderDescriptor } from "../../content/tree-providers/tree-provider-factory";
+import { stableJson } from "../../content/tree-providers/tree-provider-identity";
 import { TREE_PROVIDER_HOST_TRAIT, TreeProviderHost } from "../base/tree-provider-host";
 import type { IPageHost } from "../../api/pages/IPageHost";
 import { fpIsInside, fpNormalizeForCompare } from "../../core/utils/file-path";
 import { treeParentPath, sameTreePath } from "../../components/tree-provider/tree-provider-path";
-import { isLocalFileProvider } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import { createFolderIconElement } from "../../components/icons/icon-elements";
 import { createLinkData } from "../../../shared/link-data";
 import { hrefKey } from "../../components/tree-provider/href-utils";
@@ -35,17 +36,6 @@ export interface ExplorerEditorState extends EditorStateBase {
     treeState?: TreeProviderViewSavedState;
     selectedHref?: string | null;
     searchState?: FileSearchState;
-}
-
-function stableValue(value: unknown): unknown {
-    if (Array.isArray(value)) return value.map(stableValue);
-    if (value !== null && typeof value === "object") {
-        return Object.fromEntries(Object.keys(value).sort().map(key => [
-            key,
-            stableValue((value as Record<string, unknown>)[key]),
-        ]));
-    }
-    return value;
 }
 
 export function getDefaultExplorerEditorState(): ExplorerEditorState {
@@ -114,10 +104,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
 
     private providerIdentity(tree: TreeProviderDescriptor | undefined, rootPath: string): string {
         const descriptor = tree ?? (rootPath ? { type: "file", rootPath } : null);
-        if (descriptor && typeof descriptor === "object") {
-            return JSON.stringify(stableValue({ ...descriptor, config: descriptor.config ?? null }));
-        }
-        return JSON.stringify(descriptor);
+        return stableJson(descriptor && { ...descriptor, config: descriptor.config ?? null });
     }
 
     private ensureTreeProvider(): void {
@@ -141,7 +128,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
             this.providerRecovery = undefined;
         }
         this.providerRecovery?.setDescriptor(descriptor);
-        if (provider && !isLocalFileProvider(provider) && this.searchState) {
+        if (provider && !treeActionPolicy(provider).localFilesystem && this.searchState) {
             this.searchState = undefined;
             this.state.update(current => { current.searchState = undefined; });
             this.secondaryView = this.composeSecondaryView();
@@ -178,7 +165,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
         if (!this.secondaryView?.includes("explorer")) throw new Error("Explorer reveal unavailable: the Explorer panel is not present.");
         if (this.page.activePanelId !== "explorer") throw new Error("Explorer reveal unavailable: the Explorer panel is not active.");
         if (!this.treeProvider) throw new Error("Explorer reveal unavailable: no provider is attached.");
-        if (!isLocalFileProvider(this.treeProvider)) {
+        if (treeActionPolicy(this.treeProvider).reveal === "loaded-only") {
             if (!this.treeProviderViewModel) throw new Error("Explorer tree is not mounted.");
             if (!this.treeProviderViewModel.hasLoadedHref(href)) {
                 throw new Error(`Explorer item is not loaded: ${href}`);
@@ -213,14 +200,14 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
     /** Explorer contributes Search after its tree when search state exists. */
     private composeSecondaryView(): string[] {
         const ids = ["explorer"];
-        if (this.treeProvider && isLocalFileProvider(this.treeProvider) && this.searchState) ids.push("search");
+        if (this.treeProvider && treeActionPolicy(this.treeProvider).localFilesystem && this.searchState) ids.push("search");
         return ids;
     }
 
     // ── Search ───────────────────────────────────────────────────────
 
     openSearch(folder?: string): void {
-        if (!this.treeProvider || !isLocalFileProvider(this.treeProvider)) {
+        if (!this.treeProvider || !treeActionPolicy(this.treeProvider).localFilesystem) {
             this.searchState = undefined;
             this.state.update(state => { state.searchState = undefined; });
             this.secondaryView = this.composeSecondaryView();
@@ -253,7 +240,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
     }
 
     setSearchState = (state: FileSearchState): void => {
-        if (!this.treeProvider || !isLocalFileProvider(this.treeProvider)) {
+        if (!this.treeProvider || !treeActionPolicy(this.treeProvider).localFilesystem) {
             this.searchState = undefined;
             this.state.update(current => { current.searchState = undefined; });
             return;
@@ -263,7 +250,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
     };
 
     async openSearchResult(path: string, lineNumber?: number): Promise<void> {
-        if (!this.treeProvider || !isLocalFileProvider(this.treeProvider)) {
+        if (!this.treeProvider || !treeActionPolicy(this.treeProvider).localFilesystem) {
             throw new Error("Search is unavailable for this Explorer provider.");
         }
         if (!this.page) throw new Error("Search action unavailable: no page host attached.");
@@ -333,14 +320,14 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
             this._selectAndReveal(null);
             return;
         }
-        if (this.treeProvider && !isLocalFileProvider(this.treeProvider)) {
+        if (this.treeProvider && treeActionPolicy(this.treeProvider).reveal === "loaded-only") {
             // A file opened from a board tree keeps its item href as the source link. Select it
             // without a reveal: a non-local tree can reveal only items it has already loaded.
             this.treeProviderHost.setSelected(newMainEditor.sourceLink?.href ?? null);
             return;
         }
         const filePath = newMainEditor.filePath;
-        if (filePath && this.treeProvider && isLocalFileProvider(this.treeProvider)
+        if (filePath && this.treeProvider && treeActionPolicy(this.treeProvider).reveal === "by-path"
             && fpIsInside(this.rootPath, filePath)) {
             this._selectAndReveal(filePath);
         } else {

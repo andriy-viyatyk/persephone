@@ -60,7 +60,7 @@ Tree providers may optionally register
 The method is
 called synchronously for the root and folders that are effectively expanded through visible
 ancestors in each Explorer. `onChange(event)` is a signal; the host ignores its payload and lists
-that folder again. Return a disposer function synchronously to stop detection when the folder is
+that folder again; a folder page opened from the tree refreshes the same way. Return a disposer function synchronously to stop detection when the folder is
 collapsed, removed, the page closes, or the provider loses ownership. Desired subscriptions replay
 after service restart. A tree without `watch` continues to browse normally. The board owns change
 detection, polling if needed, and cleanup; Persephone does not poll tree providers. Set

@@ -46,7 +46,6 @@ export const dialogsCatalog = {
     treeTransferContainmentUnknown: { message: "The source tree cannot safely verify whether the destination is inside the selected folder." },
     treeTransferUnsupported: { message: "Transfers are supported only between compatible local and board trees." },
     treeTransferReadOnly: { message: "The destination tree is read-only." },
-    treeTransferArchiveUnsupported: { message: "Archive trees cannot participate in transfers." },
     treeTransferInvalidDestination: { message: "The destination folder does not exist or is not a safe directory." },
     treeTransferRedundantSelection: { message: "Skipped because an ancestor item is already selected." },
     treeTransferSourceMissing: { message: "The source item no longer exists: {path}" },

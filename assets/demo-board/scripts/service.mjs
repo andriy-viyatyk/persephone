@@ -25,7 +25,7 @@ globalThis.persephone.treeProviders.register("demo/mem", {
             ? [
                 { name: "demo.txt", path: "/demo.txt", href: "mem://demo", isDirectory: false, size: providerBytes.byteLength },
                 ...(Math.floor(Date.now() / 5_000) % 2 === 0
-                    ? [{ name: "pulse.txt", path: "/pulse.txt", href: "mem://demo", isDirectory: false }]
+                    ? [{ name: "pulse.txt", path: "/pulse.txt", href: "mem://pulse", isDirectory: false }]
                     : []),
             ]
             : [];

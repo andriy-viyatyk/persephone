@@ -18,7 +18,7 @@ import { PageHistoryNode } from "../ai-vision/page-history";
 import { PagePanelsNode } from "../ai-vision/page-panels";
 import { PageTabNode } from "../ai-vision/page-tab";
 import { isArchiveFile, isArchivePath, isPlainLocalPath } from "../../core/utils/file-path";
-import { isLocalFileProvider } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import type { ExplorerEditor } from "../../editors/explorer/ExplorerEditorModel";
 
 const PAGE_MEMBERS: readonly IAiMember[] = [
@@ -127,7 +127,7 @@ export class PageWrapper implements IAiVisible {
      * workspace folder; undefined when the page has no Explorer or is browsing an archive. */
     get workspaceFolder(): string | undefined {
         const explorer = (this.page as PageModel | null)?.findExplorer?.() as ExplorerEditor | undefined;
-        if (!explorer?.treeProvider || !isLocalFileProvider(explorer.treeProvider)) return undefined;
+        if (!explorer?.treeProvider || !treeActionPolicy(explorer.treeProvider).localFilesystem) return undefined;
         const state = explorer.state.get() as { rootPath?: string; tree?: { rootPath?: string } };
         const rootPath = state.tree?.rootPath ?? state.rootPath;
         // Archive pages use the raw archive file as the Explorer root, so reject both archive

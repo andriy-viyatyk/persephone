@@ -3,7 +3,7 @@ import { app } from "../../api/app";
 import { ContextMenuEvent } from "../../api/events/events";
 import { api } from "../../../ipc/renderer/api";
 import { getPlatformFeature } from "../../../shared/platform-features";
-import { isLocalFileProvider, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { schemeOf } from "../../content/scheme-registry";
 import type { MenuItem } from "../../uikit/Menu";
 import { copyPathsToOsClipboard } from "./os-clipboard";
@@ -26,6 +26,14 @@ import { buildMultiItemMenuItems, deleteItemsBatch, pruneNestedItems, pruneProvi
 import { writeBoardTreeClipboard } from "./tree-clipboard";
 import { downloadBoardTreeItems } from "./tree-download-actions";
 import { errMessage } from "../../../shared/utils";
+import type { TraitDragPayload } from "../../core/traits";
+import {
+    executeTraitDropAction,
+    resolveTraitDrop,
+    type TraitDropRequest,
+    type TreeDropTarget,
+} from "./drop-dispatch";
+import { treeDropMode } from "./tree-drop-mode";
 import { ui } from "../../api/ui";
 import { t } from "../../../shared/i18n/t";
 
@@ -48,6 +56,9 @@ export interface ProviderItemControllerOptions {
     ): void;
     canStartOsDrag(item: ITreeProviderItem): boolean;
     excludeRootFromDrag: boolean;
+    /** Where a drop on `item` lands (the host's target rule). */
+    resolveDropTarget(item: ITreeProviderItem | null): TreeDropTarget;
+    allowLinkImport: boolean;
 }
 
 /** Composes provider-item actions while leaving selection and targeting policy to each host. */
@@ -82,11 +93,7 @@ export class ProviderItemController {
     };
 
     paste = async (directory = this.options.resolvePasteTarget()): Promise<void> => {
-        const provider = this.options.provider();
-        if (!isLocalFileProvider(provider)) {
-            const capability = treeTransferCapability(provider);
-            if (!provider.writable || capability?.sourceKind !== "board") return;
-        }
+        if (!treeActionPolicy(this.options.provider()).canPaste) return;
         await pasteIntoDir(this.crudContext, directory);
     };
 
@@ -118,16 +125,17 @@ export class ProviderItemController {
         }
         const hasRoot = targets.some((item) => sameHref(item.href, provider.rootPath));
         if (cut && hasRoot) return;
-        if (isLocalFileProvider(provider)) {
+        const policy = treeActionPolicy(provider);
+        if (policy.clipboard === "os-paths") {
             await copyPathsToOsClipboard(targets.map((item) => item.href), cut);
             return;
         }
-        if (treeTransferCapability(provider)?.sourceKind !== "board") return;
+        if (policy.clipboard !== "snapshot") return;
         if (hasRoot) {
             ui.notify(t("menus.treeClipboardRootUnsupported"), "warning");
             return;
         }
-        if (cut && (!provider.writable || !provider.deleteItem)) {
+        if (cut && !policy.canCut) {
             ui.notify(t("menus.treeClipboardCutUnavailable"), "warning");
             return;
         }
@@ -149,7 +157,7 @@ export class ProviderItemController {
      *  (Show in File Explorer, Open in New Tab). Hand them the tree's own scheme-qualified identity. */
     private linkMenuTarget(item: ITreeProviderItem): ITreeProviderItem {
         const provider = this.options.provider();
-        if (!this.options.isRoot(item) || isLocalFileProvider(provider)) return item;
+        if (!this.options.isRoot(item) || treeActionPolicy(provider).localFilesystem) return item;
         const scheme = schemeOf(provider.sourceUrl);
         return scheme && scheme.length > 1 ? { ...item, href: provider.sourceUrl } : item;
     }
@@ -219,12 +227,43 @@ export class ProviderItemController {
         if (event.defaultPrevented) return false;
         const provider = this.options.provider();
         if (!getPlatformFeature("desktop.fileDragOut").available ||
-            !isLocalFileProvider(provider) || !this.options.canStartOsDrag(item)) return false;
+            !treeActionPolicy(provider).osDrag || !this.options.canStartOsDrag(item)) return false;
         const paths = this.dragItemsFor(item).map((target) => target.href);
         if (!paths.length) return false;
         event.preventDefault();
         void api.startOsFileDrag(paths);
         return true;
+    };
+
+    private dropRequest(target: TreeDropTarget): TraitDropRequest {
+        return {
+            targetHref: target.guardHref,
+            targetListPath: target.target.path,
+            allowLinkImport: this.options.allowLinkImport,
+        };
+    }
+
+    canDrop = (item: ITreeProviderItem | null, payload: TraitDragPayload): boolean => {
+        const provider = this.options.provider();
+        if (!provider.writable) return false;
+        const { move, copy } = resolveTraitDrop(provider, payload, this.dropRequest(this.options.resolveDropTarget(item)));
+        return !!move || !!copy;
+    };
+
+    drop = async (item: ITreeProviderItem | null, payload: TraitDragPayload, event: DragEvent): Promise<void> => {
+        const provider = this.options.provider();
+        const target = this.options.resolveDropTarget(item);
+        const resolution = resolveTraitDrop(provider, payload, this.dropRequest(target));
+        const mode = treeDropMode(resolution.sameSource, event);
+        const action = mode === "copy" ? resolution.copy : resolution.move;
+        if (!action) return;
+        // One rule for both hosts: an executed action always re-lists, whatever it returned or
+        // threw (a cancelled or partly failed transfer may already have changed the target).
+        try {
+            await executeTraitDropAction(action, { provider, target, mode });
+        } finally {
+            if (action.kind !== "transfer-source-unavailable") await this.options.refresh();
+        }
     };
 
     private multiTargets(item: ITreeProviderItem): ITreeProviderItem[] | null {

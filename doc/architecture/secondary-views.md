@@ -686,10 +686,10 @@ The UIKit `Breadcrumb` is used with its opt-in `clipStart` prop: on overflow it 
 ### Selection, Drag-and-Drop and Live Refresh
 
 The folder page is a peer of the Explorer tree, not a read-only preview: where the provider allows
-it, the same gestures work in both. `CategoryEditor` gates this with the shared internal
-`isLocalFileProvider(provider)` capability, currently true only for file providers. Archive and
-Mneme folder pages therefore stay single-select, because the plural actions are the file-move /
-file-import pair and a catalog provider would need the `importLinks` branch the tree has.
+it, the same gestures work in both. `CategoryEditor` gates this with the shared
+`treeActionPolicy(provider)` (in `content/tree-providers/tree-provider-capabilities.ts`), the same
+policy the Explorer tree reads. Folder pages whose provider does not allow the plural actions, such
+as Archive and Mneme, stay single-select.
 
 What the gate turns on:
 

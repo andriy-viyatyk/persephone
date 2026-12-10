@@ -7,15 +7,12 @@ import { createLinkData } from "../../../shared/link-data";
 import { app } from "../../api/app";
 import { afterPaint } from "../../core/utils/scheduling";
 import { isBoardContextSourceId } from "../base/editor-ids";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
+import { sameHref } from "../../components/tree-provider/href-utils";
 
 const MAX_SOURCE_CONTEXT_ITEMS = 5_000;
 const MAX_SOURCE_CONTEXT_BYTES = 1024 * 1024;
 const MAX_SOURCE_CONTEXT_LABEL_LENGTH = 256;
-
-/** Compare hrefs the way Windows paths compare: case-insensitive, either slash direction. */
-function sameHref(a: string, b: string): boolean {
-    return a.replace(/\//g, "\\").toLowerCase() === b.replace(/\//g, "\\").toLowerCase();
-}
 
 export interface GetSiblingItemsOptions {
     page: Pick<IPageHost, "panelEditors">;
@@ -31,7 +28,7 @@ export function findSourceProvider(page: Pick<IPageHost, "panelEditors">, source
     for (const editor of page.panelEditors) {
         if (!("treeProvider" in editor)) continue;
         const provider = (editor as { treeProvider?: ITreeProvider | null }).treeProvider;
-        if (sourceId === "explorer" && provider?.type === "file") return provider;
+        if (sourceId === "explorer" && provider && treeActionPolicy(provider).localFilesystem) return provider;
         if ((sourceId === "link-category" || sourceId === "link-tag") && provider?.type === "link") {
             return provider;
         }
@@ -53,7 +50,7 @@ export async function navigateToSourceItem(
         for (const editor of page.panelEditors) {
             if (!("treeProvider" in editor)) continue;
             const treeProvider = (editor as { treeProvider?: ITreeProvider | null }).treeProvider;
-            if (treeProvider?.type === "file" && "selectionState" in editor) {
+            if (treeProvider && treeActionPolicy(treeProvider).localFilesystem && "selectionState" in editor) {
                 (editor as { selectionState: { set(value: { selectedHref: string }): void } })
                     .selectionState.set({ selectedHref: item.href });
             }
@@ -102,10 +99,11 @@ export async function getSiblingItems(
     if (sourceLink?.sourceId === "link-tag" && provider.getTagItems) {
         allItems = provider.getTagItems(sourceLink.selectedTag ?? "");
     } else {
-        const parentPath = provider.type === "file"
+        const localFilesystem = treeActionPolicy(provider).localFilesystem;
+        const parentPath = localFilesystem
             ? fpDirname(currentHref || sourceLink?.href || "")
             : sourceLink?.category ?? provider.rootPath;
-        if (!parentPath && provider.type === "file") return null;
+        if (!parentPath && localFilesystem) return null;
         allItems = await provider.list(parentPath);
     }
 

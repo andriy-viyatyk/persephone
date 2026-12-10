@@ -38,23 +38,46 @@ import type { ChannelDelivery } from "./channel-delivery";
 import { ModuleServiceProcess } from "./module-service/process";
 import { onWebContentsGone } from "./webcontents-lifetime";
 
-async function waitForBoardSettingsReady(ready: Promise<unknown>, contents: WebContents, signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted) throw signal.reason ?? new ServiceError("window-unavailable");
-    await new Promise<void>((resolve, reject) => {
+type WebContentsWaitOutcome = "resolve" | "reject";
+
+/** Waits for `arm`'s settle callback, the renderer going away, or an abort. Cleanup lives here once. */
+function waitOnWebContents(
+    contents: WebContents,
+    signal: AbortSignal | undefined,
+    onGone: WebContentsWaitOutcome,
+    arm: (settle: (error?: unknown) => void) => () => void,
+): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
         let settled = false;
-        const disposeGone = onWebContentsGone(contents, () => finish(new ServiceError("window-unavailable", "The renderer became unavailable.")), { events: ["destroyed", "render-process-gone"] });
-        const cleanup = (): void => { signal?.removeEventListener("abort", onAbort); disposeGone(); };
+        let disarm = (): void => {};
+        const disposeGone = onWebContentsGone(
+            contents,
+            () => finish(onGone === "reject" ? new ServiceError("window-unavailable", "The renderer became unavailable.") : undefined),
+            { events: ["destroyed", "render-process-gone"] },
+        );
         const finish = (error?: unknown): void => {
             if (settled) return;
             settled = true;
-            cleanup();
+            signal?.removeEventListener("abort", onAbort);
+            disposeGone();
+            disarm();
             if (error !== undefined) reject(error);
             else resolve();
         };
-        const onAbort = (): void => finish(signal.reason ?? new ServiceError("window-unavailable"));
+        const onAbort = (): void => finish(signal?.reason ?? new ServiceError("window-unavailable"));
         signal?.addEventListener("abort", onAbort, { once: true });
-        ready.then(() => finish(), (error: unknown) => finish(error));
+        disarm = arm(finish);
+        // `arm` may settle synchronously, before `disarm` was assigned.
+        if (settled) disarm();
         if (signal?.aborted) onAbort();
+    });
+}
+
+async function waitForBoardSettingsReady(ready: Promise<unknown>, contents: WebContents, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) throw signal.reason ?? new ServiceError("window-unavailable");
+    await waitOnWebContents(contents, signal, "reject", (settle) => {
+        ready.then(() => settle(), (error: unknown) => settle(error));
+        return () => {};
     });
 }
 
@@ -317,24 +340,14 @@ class ModuleServiceSupervisor {
         if (data.whenReady) await waitForBoardSettingsReady(data.whenReady, contents, signal);
         if (data.window.window.isDestroyed() || data.window.window.webContents.isDestroyed()) return undefined;
         if (contents.isLoadingMainFrame()) {
-            await new Promise<void>((resolve, reject) => {
-                const cleanup = (): void => {
-                    contents.removeListener("did-finish-load", onReady);
-                    contents.removeListener("did-fail-load", onLoadFailed);
-                    contents.removeListener("destroyed", onGone);
-                    contents.removeListener("render-process-gone", onGone);
-                    signal?.removeEventListener("abort", onAbort);
+            await waitOnWebContents(contents, signal, "resolve", (settle) => {
+                const onLoaded = (): void => settle();
+                contents.once("did-finish-load", onLoaded);
+                contents.once("did-fail-load", onLoaded);
+                return () => {
+                    contents.removeListener("did-finish-load", onLoaded);
+                    contents.removeListener("did-fail-load", onLoaded);
                 };
-                const onReady = (): void => { cleanup(); resolve(); };
-                const onLoadFailed = (): void => { cleanup(); resolve(); };
-                const onGone = (): void => { cleanup(); resolve(); };
-                const onAbort = (): void => { cleanup(); reject(signal?.reason ?? new ServiceError("window-unavailable")); };
-                contents.once("did-finish-load", onReady);
-                contents.once("did-fail-load", onLoadFailed);
-                contents.once("destroyed", onGone);
-                contents.once("render-process-gone", onGone);
-                signal?.addEventListener("abort", onAbort, { once: true });
-                if (signal?.aborted) onAbort();
             });
             if (data.window.window.isDestroyed() || data.window.window.webContents.isDestroyed()) return undefined;
         }

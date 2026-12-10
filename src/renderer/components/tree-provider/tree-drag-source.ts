@@ -7,7 +7,7 @@ let activeToken: string | undefined;
 registerHostDragCleanup(() => clearTreeDragSource());
 
 export function registerTreeDragSource(provider: ITreeProvider): string | undefined {
-    if (!treeTransferCapability(provider) || provider.type === "archive") return undefined;
+    if (!treeTransferCapability(provider)) return undefined;
     clearTreeDragSource(activeToken);
     const token = crypto.randomUUID();
     activeToken = token;

@@ -268,7 +268,15 @@ The order puts shared primitives before the epics that consume them.
   and publish codes to messages once; `board-catalog-sources.ts` owns source add, remove, enable, move and refresh;
   `CatalogService` keeps one source-phase map and one `requireSource` guard. Source removal keeps the detach-first
   order (no atomic removal; see the epic notes).
-- **2.2 Tree item capabilities:** TREE-1, TREE-2, TREE-3, TREE-5, TREE-6, TREE-9, TREE-11, TREE-12.
+- **2.2 Tree item capabilities:** TREE-1, TREE-2, TREE-3, TREE-5, TREE-6, TREE-9, TREE-11, TREE-12. **Done**
+  (EPIC-239, 2026-12-10): `acceptedBoardTreeProvider` (registry) and `isOwnedBoardHref` (scheme registry) own board
+  tree acceptance, and `board-tree-path.ts` the entry-name, path-join and credential-free href rules for both the host
+  and the renderer; one `AcceptedTreeProviderTracker` with one settle rule; `treeActionPolicy(provider)` declares the
+  item capabilities and path semantics once (`isLocalFileProvider` removed); `hrefKey` / `treeItemKey` are the two
+  identity forms and `joinTreeItemPath` the one join; `tree-live-source.ts` owns the freshness checks and
+  `confirmOverwriteClashes` the clash prompt; `ProviderItemController.canDrop` / `drop` run the one executor
+  `executeTraitDropAction`; `board-tree-pages.ts` moved to `editors/explorer`. BUG-18 fixed (D4): `watchTreeFolder`
+  gives folder pages the board's per-folder watch. TREE-8 stays with 5.2.
 - **2.3 Browser agent gate and test-run owner** (§3.2): BRW-5, AUT-5, AUT-4, SCR-3, SCR-4, SCR-5. After D1 and D2.
 - **2.4 Locator page engine:** AUT-1, AUT-2, AUT-12, plus BUG-7 and BUG-17 (decided by D3).
 - **2.5 Automation surface owner:** SCR-2 (one declaration of the automation method set, `AutomationSurface` moves

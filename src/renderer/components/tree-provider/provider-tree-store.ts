@@ -1,9 +1,7 @@
 import { SerialQueue } from "../../../shared/serial-queue";
 import type { ITreeProvider } from "../../api/types/io.tree";
-import { fpNormalizeForCompare } from "../../core/utils/file-path";
 import {
     isIncremental,
-    isLocalFileProvider,
     type ClassifiedTreeWatchBatch,
 } from "../../content/tree-providers/tree-provider-capabilities";
 import {
@@ -13,7 +11,7 @@ import {
     updateNodeChildren,
     type TreeProviderNode,
 } from "./tree-provider-node";
-import { sameHref } from "./href-utils";
+import { treeItemKey } from "./href-utils";
 
 export type TreeLoadMode = "load-unloaded" | "relist-loaded";
 
@@ -26,10 +24,6 @@ export interface TreeOperation {
 export interface WatchRefreshResult {
     tree: TreeProviderNode;
     shouldPublish: boolean;
-}
-
-function identityForProvider(provider: ITreeProvider, href: string): string {
-    return isLocalFileProvider(provider) ? fpNormalizeForCompare(href) : href;
 }
 
 export class ProviderTreeStore {
@@ -175,7 +169,7 @@ export class ProviderTreeStore {
     ): Promise<WatchRefreshResult | null> {
         if (!batch || "rebuild" in batch || !isIncremental(this.provider)) return null;
 
-        const identity = (href: string): string => identityForProvider(this.provider, href);
+        const identity = (href: string): string => treeItemKey(this.provider, href);
         const findByWatchPath = (tree: TreeProviderNode, path: string): TreeProviderNode | null =>
             findNode(tree, path, (href, target) => identity(href) === target);
         const parents = new Map<string, TreeProviderNode>();
@@ -228,10 +222,7 @@ export class ProviderTreeStore {
                 const children = filteredItems.map(item => {
                     const old = mode === "relist-loaded" || force
                         ? node.items?.find(child =>
-                            force
-                                ? sameHref(child.data.href, item.href)
-                                : identityForProvider(provider, child.data.href) === identityForProvider(provider, item.href),
-                        )
+                            treeItemKey(provider, child.data.href) === treeItemKey(provider, item.href))
                         : undefined;
                     if ((mode === "relist-loaded" || force) && old && old.data.isDirectory !== item.isDirectory) {
                         throw new Error("Directory type changed");

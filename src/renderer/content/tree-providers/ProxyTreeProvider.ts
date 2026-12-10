@@ -8,38 +8,30 @@ import type {
 } from "../../../ipc/module-service-channels";
 import type { ProviderSuccess } from "../../../ipc/provider-wire";
 import { BoardRoot } from "../../../shared/board/board-root";
-import { isValidBoardTreePath } from "../../../shared/board/board-tree-path";
-import { t } from "../../../shared/i18n/t";
-import { boardSchemeOwner, schemeOf } from "../scheme-registry";
 import {
-    acceptedBoardProviderOwner,
-    MissingProviderError,
+    boardTreePathContains, isCredentialFreeHref, isValidBoardTreePath, isValidTreeEntryName, joinBoardTreePath,
+} from "../../../shared/board/board-tree-path";
+import { t } from "../../../shared/i18n/t";
+import { isOwnedBoardHref } from "../scheme-registry";
+import {
     ProviderUnavailableError,
     providerDeclarationFor,
-    subscribeProviderAvailability,
-    whenProviderDeclarationsReady,
+    type AcceptedBoardTreeProvider,
 } from "../registry";
 import { encodeCategoryLink } from "./tree-provider-link";
 import { pipeFromLink } from "../rebuild-pipe";
 import { boardTreeBackingStoreIdentity, boardTreeSourceIdentity } from "./tree-provider-identity";
 import type { TransferEntry, TreeTransferCapability } from "./tree-provider-capabilities";
 import { BoardTreeWatches } from "./board-tree-watches";
+import { AcceptedTreeProviderTracker } from "./accepted-tree-provider-tracker";
+import { DisposableStore } from "../../core/utils/DisposableStore";
 import { providerRequest } from "../providers/provider-client";
 import { invalidProviderResult, providerUnavailableError } from "../providers/proxy-provider-errors";
-
-interface AcceptedProvider {
-    boardRoot: string;
-    schemes: readonly string[];
-}
 
 function validateRootPath(rootPath: string): void {
     if (!isValidBoardTreePath(rootPath) || !BoardRoot.tryFrom(rootPath)) {
         throw new TypeError("A board tree root must be an absolute path.");
     }
-}
-
-function hrefKey(href: string): string {
-    return href;
 }
 
 /** Tree view over a trusted board's accepted tree provider. */
@@ -56,9 +48,9 @@ export class ProxyTreeProvider implements ITreeProvider {
     private readonly truncatedPaths = new Set<string>();
     private readonly deleteModes = new Map<string, "recursive" | "empty-only">();
     private readonly requests = new Set<AbortController>();
-    private readonly unsubscribeAvailability: () => void;
+    private readonly lifetime = new DisposableStore();
+    private readonly tracker: AcceptedTreeProviderTracker;
     private readonly folderWatches: BoardTreeWatches;
-    private lastAcceptedRoot: string | undefined;
     private rootListSequence = 0;
     private rootReadOnly = false;
     private disposed = false;
@@ -69,26 +61,26 @@ export class ProxyTreeProvider implements ITreeProvider {
             sourceKind: "board",
             sourceIdentity: this.sourceUrl,
             backingStoreKey: boardTreeBackingStoreIdentity({ type: this.type, config: this.config }),
-            assertAvailable: async () => { await this.requireAcceptedProvider(); },
+            assertAvailable: async () => { await this.tracker.require(); },
             createClipboardSource: () => {
-                if (!this.currentAcceptedProvider()) throw new ProviderUnavailableError(this.type);
+                if (!this.tracker.current) throw new ProviderUnavailableError(this.type);
                 if (!this.clipboardSourceFactory) throw new Error(t("menus.treeClipboardSourceUnavailable"));
                 return this.clipboardSourceFactory();
             },
             pathForLink: (link) => {
-                const path = this.hrefToPath.get(hrefKey(link.href));
+                const path = this.hrefToPath.get(link.href);
                 if (!path) throw new Error(`The board item has not been listed by this provider: ${link.href}`);
                 return path;
             },
             joinChild: (folderPath, name) => {
                 this.validateTransferName(name);
-                return this.joinItemPath(folderPath, name);
+                return joinBoardTreePath(folderPath, name);
             },
             validateName: (name) => this.validateTransferName(name),
             listChildren: (folderPath) => this.listTransferChildren(folderPath),
             stat: (path) => this.statTransferPath(path),
             resolveContentHref: (path) => this.resolveTransferHref(path),
-            isInside: (parentPath, childPath) => this.pathInside(parentPath, childPath),
+            isInside: (parentPath, childPath) => boardTreePathContains(parentPath, childPath),
             deletionMode: (entry) => this.deletionModeFor(entry),
             deleteEntry: (entry) => this.deleteByHref(entry.link.href),
         };
@@ -102,15 +94,11 @@ export class ProxyTreeProvider implements ITreeProvider {
         validateRootPath(rootPath);
         this.rootPath = rootPath;
         this.sourceUrl = boardTreeSourceIdentity({ type, config, rootPath });
-        this.lastAcceptedRoot = this.currentAcceptedProvider()?.boardRoot;
-        this.unsubscribeAvailability = this.subscribeForOwnerChanges();
-        this.folderWatches = new BoardTreeWatches(
-            this.type,
-            this.config as Record<string, unknown>,
-            () => this.currentAcceptedProvider(),
-            () => this.requireAcceptedProvider(),
-            subscribeProviderAvailability,
-        );
+        this.tracker = new AcceptedTreeProviderTracker(type);
+        this.lifetime.add(this.tracker);
+        this.lifetime.add(this.tracker.onOwnerChanged(() => this.abortInFlight()));
+        this.folderWatches = new BoardTreeWatches(type, config as Record<string, unknown>, this.tracker);
+        this.lifetime.add(this.folderWatches);
     }
 
     /** Installed by the factory so clipboard clones use the same accepted-provider boundary. */
@@ -119,13 +107,13 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     get displayName(): string {
-        return this.currentAcceptedProvider()
+        return this.tracker.current
             ? providerDeclarationFor(this.type)?.boardName ?? this.type
             : this.type;
     }
 
     get writable(): boolean {
-        const accepted = this.currentAcceptedProvider();
+        const accepted = this.tracker.current;
         if (!accepted) return false;
         if (this.rootReadOnly) return false;
         const capabilities = moduleService.providerTreeCapabilities(accepted.boardRoot, this.type);
@@ -153,23 +141,11 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     async list(path: string): Promise<ILink[]> {
-        const accepted = await this.requireAcceptedProvider();
+        const accepted = await this.tracker.require();
         const rootListSequence = this.beginRootList(path);
         const result = await this.request(accepted, "treeList", path);
-        const active = this.currentAcceptedProvider();
-        if (!active || !BoardRoot.tryFrom(active.boardRoot)?.equals(accepted.boardRoot)) {
-            throw new ProviderUnavailableError(this.type, providerDeclarationFor(this.type));
-        }
         const items = result.items;
-        for (const item of items) {
-            const scheme = schemeOf(item.href);
-            const owner = BoardRoot.tryFrom(boardSchemeOwner(scheme ?? ""));
-            const declared = active.schemes.some((value) =>
-                value.trim().toLowerCase().replace(/:$/, "") === scheme);
-            if (!scheme || !declared || !owner?.equals(active.boardRoot)) {
-                throw invalidProviderResult("treeList");
-            }
-        }
+        this.recordListedItems(accepted, items);
         this.recordRootReadOnly(path, result.readOnly, rootListSequence);
 
         const folders: ILink[] = [];
@@ -189,10 +165,6 @@ export class ProxyTreeProvider implements ITreeProvider {
         folders.sort((a, b) => a.title.localeCompare(b.title));
         files.sort((a, b) => a.title.localeCompare(b.title));
 
-        for (const item of items) {
-            this.hrefToPath.set(hrefKey(item.href), item.path);
-            this.pathToHref.set(item.path, item.href);
-        }
         const pathKey = path;
         if (result.truncated) {
             if (!this.truncatedPaths.has(pathKey)) {
@@ -206,7 +178,7 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     async listIncremental(href: string): Promise<ILink[]> {
-        const path = href === this.rootPath ? this.rootPath : this.hrefToPath.get(hrefKey(href));
+        const path = href === this.rootPath ? this.rootPath : this.hrefToPath.get(href);
         if (!path) throw new Error(`No listed board tree item is known for href "${href}".`);
         return this.list(path);
     }
@@ -216,19 +188,17 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     private validateTransferName(name: string): void {
-        if (!name || name === "." || name === ".." || /[\\/\0]/.test(name)) {
-            throw new Error(`Invalid board target name: ${name}`);
-        }
+        if (!isValidTreeEntryName(name)) throw new Error(`Invalid board target name: ${name}`);
     }
 
     private async listTransferChildren(path: string): Promise<TransferEntry[]> {
-        const accepted = await this.requireAcceptedProvider();
+        const accepted = await this.tracker.require();
         const rootListSequence = this.beginRootList(path);
         const result = await this.request(accepted, "treeList", path);
         if (result.truncated) {
             throw new Error(`Board tree listing is incomplete at "${path}".`);
         }
-        this.rememberListedItems(accepted, result.items);
+        this.recordListedItems(accepted, result.items);
         this.recordRootReadOnly(path, result.readOnly, rootListSequence);
         return result.items.map((item) => ({
             link: {
@@ -242,21 +212,21 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     private async statTransferPath(path: string): Promise<{ stat: ITreeStat; kind: TransferEntry["kind"] }> {
-        const accepted = await this.requireAcceptedProvider();
+        const accepted = await this.tracker.require();
         const result = await this.request(accepted, "treeStat", path);
         this.deleteModes.delete(path);
         if (!result.stat.exists) {
             const oldHref = this.pathToHref.get(path);
-            if (oldHref) this.hrefToPath.delete(hrefKey(oldHref));
+            if (oldHref) this.hrefToPath.delete(oldHref);
             this.pathToHref.delete(path);
             return { stat: result.stat, kind: "file" };
         }
         if (!result.stat.linkKind) {
             throw new Error(`Board tree link metadata is missing for "${path}".`);
         }
-        if (result.stat.href) this.validateOwnedHref(accepted, result.stat.href, "treeStat");
+        if (result.stat.href) this.assertOwnedHref(accepted, result.stat.href, "treeStat");
         if (result.stat.href) {
-            this.hrefToPath.set(hrefKey(result.stat.href), path);
+            this.hrefToPath.set(result.stat.href, path);
             this.pathToHref.set(path, result.stat.href);
         }
         if (result.stat.deleteMode) this.deleteModes.set(path, result.stat.deleteMode);
@@ -264,13 +234,13 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     private async resolveTransferHref(path: string): Promise<string> {
-        const accepted = await this.requireAcceptedProvider();
+        const accepted = await this.tracker.require();
         const result = await this.request(accepted, "treeStat", path);
         if (!result.stat.href) {
             throw new Error(`Board tree provider cannot resolve a destination href for "${path}".`);
         }
-        this.validateOwnedHref(accepted, result.stat.href, "treeStat");
-        this.hrefToPath.set(hrefKey(result.stat.href), path);
+        this.assertOwnedHref(accepted, result.stat.href, "treeStat");
+        this.hrefToPath.set(result.stat.href, path);
         this.pathToHref.set(path, result.stat.href);
         return result.stat.href;
     }
@@ -282,39 +252,24 @@ export class ProxyTreeProvider implements ITreeProvider {
         return this.deleteModes.get(entry.path);
     }
 
-    private pathInside(parent: string, child: string): boolean | undefined {
-        if (!isValidBoardTreePath(parent) || !isValidBoardTreePath(child)) return undefined;
-        const prefix = parent.endsWith("/") ? parent : `${parent}/`;
-        if (child === parent || child.startsWith(prefix)) return true;
-        if (child.toLowerCase() === parent.toLowerCase()
-            || child.toLowerCase().startsWith(prefix.toLowerCase())) return undefined;
-        return false;
-    }
-
-    private validateOwnedHref(accepted: AcceptedProvider, href: string, operation: TreeProviderOperation): void {
-        const scheme = schemeOf(href);
-        const owner = BoardRoot.tryFrom(boardSchemeOwner(scheme ?? ""));
-        const declared = accepted.schemes.some((value) => value.trim().toLowerCase().replace(/:$/, "") === scheme);
-        let parsed: URL;
-        try { parsed = new URL(href); } catch { throw invalidProviderResult(operation); }
-        const authority = /^[a-z][a-z\d+.-]*:\/\/([^/?#]*)/i.exec(href)?.[1];
-        if (!scheme || !declared || !owner?.equals(accepted.boardRoot) || parsed.username || parsed.password || authority?.includes("@")) {
+    private assertOwnedHref(accepted: AcceptedBoardTreeProvider, href: string, operation: TreeProviderOperation): void {
+        if (!isOwnedBoardHref(href, accepted.boardRoot, accepted.schemes) || !isCredentialFreeHref(href)) {
             throw invalidProviderResult(operation);
         }
     }
 
-    private rememberListedItems(accepted: AcceptedProvider, items: ProviderTreeItem[]): void {
-        const active = this.currentAcceptedProvider();
-        if (!active || !BoardRoot.tryFrom(active.boardRoot)?.equals(accepted.boardRoot)) throw new ProviderUnavailableError(this.type);
+    /** Rejects the whole result when any item is not an owned, credential-free href; records nothing in that case. */
+    private recordListedItems(accepted: AcceptedBoardTreeProvider, items: readonly ProviderTreeItem[]): void {
+        this.tracker.assertCurrent(accepted);
+        for (const item of items) this.assertOwnedHref(accepted, item.href, "treeList");
         for (const item of items) {
-            this.validateOwnedHref(accepted, item.href, "treeList");
-            this.hrefToPath.set(hrefKey(item.href), item.path);
+            this.hrefToPath.set(item.href, item.path);
             this.pathToHref.set(item.path, item.href);
         }
     }
 
     async stat(path: string): Promise<ITreeStat> {
-        const accepted = await this.requireAcceptedProvider();
+        const accepted = await this.tracker.require();
         const result = await this.request(accepted, "treeStat", path);
         return result.stat;
     }
@@ -329,7 +284,7 @@ export class ProxyTreeProvider implements ITreeProvider {
         if (!item.isDirectory) return item.href;
         const path = item.href === this.rootPath
             ? this.rootPath
-            : this.joinItemPath(item.category, item.title);
+            : joinBoardTreePath(item.category, item.title);
         if (path !== this.rootPath && this.pathToHref.get(path) !== item.href) {
             throw new Error(`No listed board tree item is known at path "${path}".`);
         }
@@ -337,7 +292,7 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     async getNavigationUrlByHref(href: string): Promise<string> {
-        const path = href === this.rootPath ? this.rootPath : this.hrefToPath.get(hrefKey(href));
+        const path = href === this.rootPath ? this.rootPath : this.hrefToPath.get(href);
         if (!path) throw new Error(`No listed board tree item is known for href "${href}".`);
         const stat = await this.stat(path);
         return stat.isDirectory
@@ -354,14 +309,14 @@ export class ProxyTreeProvider implements ITreeProvider {
         return parts.map((label, index) => ({
             label,
             category: parts.slice(0, index + 1).reduce(
-                (current, segment) => this.joinItemPath(current, segment),
+                (current, segment) => joinBoardTreePath(current, segment),
                 this.rootPath,
             ),
         }));
     }
 
     describeRoot(): Pick<ILink, "icon" | "boardIconRoot"> {
-        const accepted = this.currentAcceptedProvider();
+        const accepted = this.tracker.current;
         return accepted ? { icon: "board", boardIconRoot: accepted.boardRoot } : {};
     }
 
@@ -370,43 +325,13 @@ export class ProxyTreeProvider implements ITreeProvider {
         return extension ? [extension] : [];
     }
 
-    private joinItemPath(category: string, name: string): string {
-        if (!category) return name;
-        return /[\\/]$/.test(category) ? category + name : `${category}/${name}`;
-    }
-
-    private currentAcceptedProvider(): AcceptedProvider | undefined {
-        const declaration = providerDeclarationFor(this.type);
-        if (!declaration?.trusted || !declaration.tree || !declaration.boardRoot) return undefined;
-        const acceptedOwner = acceptedBoardProviderOwner(this.type);
-        const acceptedRoot = BoardRoot.tryFrom(acceptedOwner);
-        if (!acceptedRoot || !acceptedRoot.equals(declaration.boardRoot)) return undefined;
-        return { boardRoot: declaration.boardRoot, schemes: declaration.schemes };
-    }
-
-    private async requireAcceptedProvider(): Promise<AcceptedProvider> {
-        await whenProviderDeclarationsReady();
-        const declaration = providerDeclarationFor(this.type);
-        if (!declaration || !declaration.trusted || !declaration.boardRoot) {
-            throw new MissingProviderError(this.type, declaration);
-        }
-        if (declaration.tree !== true) throw new ProviderUnavailableError(this.type, declaration);
-        const accepted = this.currentAcceptedProvider();
-        if (!accepted) throw new ProviderUnavailableError(this.type, declaration);
-        this.lastAcceptedRoot = accepted.boardRoot;
-        return accepted;
-    }
-
     private async request<Op extends TreeProviderOperation>(
-        accepted: AcceptedProvider,
+        accepted: AcceptedBoardTreeProvider,
         operation: Op,
         path: string,
         newPath?: string,
     ): Promise<ProviderSuccess<Op>> {
-        const current = this.currentAcceptedProvider();
-        if (!current || !BoardRoot.tryFrom(current.boardRoot)?.equals(accepted.boardRoot)) {
-            throw new ProviderUnavailableError(this.type, providerDeclarationFor(this.type));
-        }
+        this.tracker.assertCurrent(accepted);
         const controller = operation === "treeList" || operation === "treeStat"
             ? new AbortController()
             : undefined;
@@ -431,7 +356,7 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     private hasCapability(capability: "mkdir" | "rename" | "delete"): boolean {
-        const accepted = this.currentAcceptedProvider();
+        const accepted = this.tracker.current;
         return this.writable && accepted !== undefined
             && moduleService.providerTreeCapabilities(accepted.boardRoot, this.type)?.[capability] === true;
     }
@@ -453,7 +378,7 @@ export class ProxyTreeProvider implements ITreeProvider {
         newPath?: string,
     ): Promise<void> {
         const capability = operation === "treeMkdir" ? "mkdir" : "rename";
-        const accepted = await this.requireAcceptedProvider();
+        const accepted = await this.tracker.require();
         if (!this.writable || moduleService.providerTreeCapabilities(accepted.boardRoot, this.type)?.[capability] !== true) {
             throw new ProviderUnavailableError(this.type, providerDeclarationFor(this.type));
         }
@@ -461,7 +386,7 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     private async createEmptyFile(item: Partial<ILink> & { href: string }): Promise<ILink> {
-        const path = this.hrefToPath.get(hrefKey(item.href));
+        const path = this.hrefToPath.get(item.href);
         if (!path) throw new Error(`Cannot create unknown board tree href "${item.href}".`);
         if (!this.writable) throw new ProviderUnavailableError(this.type, providerDeclarationFor(this.type));
         if ((await this.stat(path)).exists) throw new Error(t("editors.fileOrFolderAlreadyExists"));
@@ -485,27 +410,19 @@ export class ProxyTreeProvider implements ITreeProvider {
     }
 
     private async deleteByHref(href: string): Promise<void> {
-        const path = this.hrefToPath.get(hrefKey(href));
+        const path = this.hrefToPath.get(href);
         if (!path) throw new Error(`Cannot delete unknown board tree href "${href}".`);
-        const accepted = await this.requireAcceptedProvider();
+        const accepted = await this.tracker.require();
         if (!this.writable || moduleService.providerTreeCapabilities(accepted.boardRoot, this.type)?.delete !== true) {
             throw new ProviderUnavailableError(this.type, providerDeclarationFor(this.type));
         }
         await this.request(accepted, "treeDelete", path);
     }
 
-    private subscribeForOwnerChanges(): () => void {
-        // Board refresh signals availability before synchronously rebuilding ownership.
-        const listener = () => queueMicrotask(() => {
-            if (this.disposed) return;
-            const currentRoot = this.currentAcceptedProvider()?.boardRoot;
-            if (currentRoot !== this.lastAcceptedRoot) {
-                this.rootListSequence++;
-                for (const request of this.requests) request.abort();
-                this.lastAcceptedRoot = currentRoot;
-            }
-        });
-        return subscribeProviderAvailability(listener);
+    private abortInFlight(): void {
+        if (this.disposed) return;
+        this.rootListSequence++;
+        for (const request of this.requests) request.abort();
     }
 
     dispose(): void {
@@ -518,7 +435,6 @@ export class ProxyTreeProvider implements ITreeProvider {
         this.pathToHref.clear();
         this.truncatedPaths.clear();
         this.deleteModes.clear();
-        this.unsubscribeAvailability();
-        this.folderWatches.dispose();
+        this.lifetime.dispose();
     }
 }

@@ -7,7 +7,9 @@ import {
     type TreeProviderRequest,
 } from "../ipc/module-service-channels";
 import { providerFailure } from "../ipc/provider-wire";
-import { isValidBoardTreePath } from "../shared/board/board-tree-path";
+import {
+    isCredentialFreeHref, isValidBoardTreePath, isValidTreeEntryName, joinBoardTreePath, parseCredentialFreeHref,
+} from "../shared/board/board-tree-path";
 import { isNamespacedProviderType, isRecord } from "./validation";
 
 const MAX_TREE_ITEMS = 5000;
@@ -75,23 +77,18 @@ function copyTreeItems(value: unknown, requestedPath: string): ProviderTreeItem[
     if (!Array.isArray(value) || value.length > MAX_TREE_ITEMS) return undefined;
     const names = new Set<string>();
     const paths = new Set<string>();
-        const hrefs = new Set<string>();
+    const hrefs = new Set<string>();
     const items: ProviderTreeItem[] = [];
     for (const item of value) {
         if (!isRecord(item)
-            || typeof item.name !== "string" || item.name.length < 1 || item.name.length > 255
-            || item.name === "." || item.name === ".." || /[\\/\0]/.test(item.name)
+            || !isValidTreeEntryName(item.name) || item.name.length > 255
             || !isValidBoardTreePath(item.path)
             || typeof item.href !== "string" || item.href.length === 0 || item.href.length > MAX_TREE_HREF_LENGTH
             || typeof item.isDirectory !== "boolean" || !validMetadata(item)) return undefined;
-        const expectedPath = requestedPath === "/" ? `/${item.name}` : `${requestedPath}/${item.name}`;
+        const expectedPath = joinBoardTreePath(requestedPath, item.name);
         if (item.path !== expectedPath || names.has(item.name) || paths.has(item.path)) return undefined;
-        let href: URL;
-        try { href = new URL(item.href); }
-        catch { return undefined; }
-        const authority = /^[a-z][a-z\d+.-]*:\/\/([^/?#]*)/i.exec(item.href)?.[1];
-        if (!/^[a-z][a-z\d+.-]*:/i.test(item.href)
-            || href.username || href.password || authority?.includes("@") || hrefs.has(href.href)) return undefined;
+        const href = parseCredentialFreeHref(item.href);
+        if (!href || hrefs.has(href.href)) return undefined;
         names.add(item.name);
         paths.add(item.path);
         hrefs.add(href.href);
@@ -125,12 +122,7 @@ function copyTreeStat(value: unknown): ProviderTreeStat | undefined {
 }
 
 function validTreeHref(value: string): boolean {
-    if (value.length === 0 || value.length > MAX_TREE_HREF_LENGTH) return false;
-    try {
-        const href = new URL(value);
-        const authority = /^[a-z][a-z\d+.-]*:\/\/([^/?#]*)/i.exec(value)?.[1];
-        return /^[a-z][a-z\d+.-]*:/i.test(value) && !href.username && !href.password && !authority?.includes("@");
-    } catch { return false; }
+    return value.length > 0 && value.length <= MAX_TREE_HREF_LENGTH && isCredentialFreeHref(value);
 }
 
 function resultFailure(message: string): Extract<ProviderResult, { ok: false }> {

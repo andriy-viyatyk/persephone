@@ -1,9 +1,6 @@
 import { moduleService } from "../../api/module-service";
 import type { ClassifiedTreeWatchBatch } from "./tree-provider-capabilities";
-
-interface AcceptedProvider {
-    boardRoot: string;
-}
+import type { AcceptedTreeProviderTracker } from "./accepted-tree-provider-tracker";
 
 interface FolderIntent {
     href: string;
@@ -19,8 +16,7 @@ let nextExplorerId = 1;
 export class BoardTreeWatches {
     private readonly explorerId = nextExplorerId++;
     private readonly intents = new Map<number, FolderIntent>();
-    private readonly unsubscribeAvailability: () => void;
-    private lastOwner: string | undefined;
+    private readonly unsubscribeOwner: () => void;
     private disposed = false;
     private nextSubscriptionId = 1;
     private nextIntentId = 1;
@@ -28,12 +24,9 @@ export class BoardTreeWatches {
     constructor(
         private readonly type: string,
         private readonly config: Record<string, unknown>,
-        private readonly getAccepted: () => AcceptedProvider | undefined,
-        private readonly requireAccepted: () => Promise<AcceptedProvider>,
-        subscribeAvailability: (callback: () => void) => () => void,
+        private readonly tracker: AcceptedTreeProviderTracker,
     ) {
-        this.lastOwner = getAccepted()?.boardRoot;
-        this.unsubscribeAvailability = subscribeAvailability(() => queueMicrotask(this.onAvailability));
+        this.unsubscribeOwner = tracker.onOwnerChanged(({ current }) => this.restartIntents(current !== undefined));
     }
 
     watch(href: string, path: string, notify: (batch: ClassifiedTreeWatchBatch) => void): () => void {
@@ -55,7 +48,7 @@ export class BoardTreeWatches {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        this.unsubscribeAvailability();
+        this.unsubscribeOwner();
         for (const intent of this.intents.values()) {
             intent.generation++;
             intent.unsubscribe?.();
@@ -66,10 +59,9 @@ export class BoardTreeWatches {
     private start = async (intent: FolderIntent, key: number): Promise<void> => {
         const generation = intent.generation;
         try {
-            const accepted = await this.requireAccepted();
+            const accepted = await this.tracker.require();
             if (this.disposed || this.intents.get(key) !== intent || intent.generation !== generation) return;
-            const current = this.getAccepted();
-            if (!current || current.boardRoot !== accepted.boardRoot) return;
+            if (!this.tracker.isCurrent(accepted.boardRoot)) return;
             const subscriptionId = `tree-folder:${this.explorerId}:${this.nextSubscriptionId++}`;
             intent.unsubscribe = moduleService.subscribeProvider(
                 accepted.boardRoot,
@@ -97,16 +89,13 @@ export class BoardTreeWatches {
         }
     };
 
-    private onAvailability = (): void => {
+    private restartIntents(hasOwner: boolean): void {
         if (this.disposed) return;
-        const owner = this.getAccepted()?.boardRoot;
-        if (owner === this.lastOwner) return;
-        this.lastOwner = owner;
         for (const [key, intent] of this.intents) {
             intent.generation++;
             intent.unsubscribe?.();
             intent.unsubscribe = undefined;
-            if (owner) void this.start(intent, key);
+            if (hasOwner) void this.start(intent, key);
         }
-    };
+    }
 }

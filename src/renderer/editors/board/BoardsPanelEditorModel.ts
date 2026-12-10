@@ -15,7 +15,7 @@ import { createLinkData } from "../../../shared/link-data";
 import { encodePersephoneBoardLink } from "../../content/persephone-board-link";
 import { openToolset as openToolsetLink } from "../../content/persephone-toolset-link";
 import type { ExplorerEditor, ExplorerEditorState } from "../explorer/ExplorerEditorModel";
-import { isLocalFileProvider } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import { untranslated } from "../../../shared/i18n/t";
 
 export type BoardsPanelTab = "boards" | "tools";
@@ -64,7 +64,7 @@ export class BoardsPanelEditor extends EditorModel<BoardsPanelEditorState> {
 
     get rootPath(): string {
         const explorer = this.page?.findExplorer?.() as ExplorerEditor | undefined;
-        if (!explorer || !explorer.treeProvider || !isLocalFileProvider(explorer.treeProvider)) return "";
+        if (!explorer || !explorer.treeProvider || !treeActionPolicy(explorer.treeProvider).localFilesystem) return "";
         const state = explorer.state.get() as ExplorerEditorState;
         return state.tree?.rootPath ?? state.rootPath;
     }

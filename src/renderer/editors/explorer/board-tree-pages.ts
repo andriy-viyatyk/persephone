@@ -1,11 +1,11 @@
 import type { BoardOpenTreeRequest, BoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
 import { isBoardOpenTreeRequest } from "../../../shared/board/board-tree-request";
 import { isValidBoardTreePath } from "../../../shared/board/board-tree-path";
-import type { PagesModel } from "../pages/PagesModel";
-import { PageModel } from "../pages/PageModel";
-import { attachExplorerSync } from "../../editors/explorer/page-explorer";
-import type { ExplorerEditor } from "../../editors/explorer/ExplorerEditorModel";
-import { refreshExplorerTree } from "../../editors/explorer/explorer-tree-refresh";
+import type { PagesModel } from "../../api/pages/PagesModel";
+import { PageModel } from "../../api/pages/PageModel";
+import { attachExplorerSync, pageExplorer } from "./page-explorer";
+import type { ExplorerEditor } from "./ExplorerEditorModel";
+import { refreshExplorerTree } from "./explorer-tree-refresh";
 import {
     acceptedBoardTreeProviderForRoot,
     whenProviderDeclarationsReady,
@@ -15,7 +15,7 @@ import { boardTreeBackingStoreIdentity, boardTreeSourceIdentity } from "../../co
 function matchingExplorerPage(pages: PagesModel, descriptor: BoardOpenTreeRequest): PageModel | undefined {
     const requestedIdentity = boardTreeSourceIdentity(descriptor);
     return pages.query.pages.find((page) => {
-        const explorer = page.findExplorer() as ExplorerEditor | undefined;
+        const explorer = pageExplorer(page);
         const tree = explorer?.state.get().tree;
         return tree !== undefined && boardTreeSourceIdentity(tree) === requestedIdentity;
     });
@@ -37,7 +37,7 @@ export async function refreshBoardTreePages(
         : boardTreeSourceIdentity({ ...request, rootPath: request.rootPath });
     let count = 0;
     for (const page of pages.query.pages) {
-        const explorer = page.findExplorer() as ExplorerEditor | undefined;
+        const explorer = pageExplorer(page);
         const tree = explorer?.state.get().tree;
         if (!explorer || !tree || boardTreeBackingStoreIdentity(tree) !== backingIdentity
             || (sourceIdentity !== undefined && boardTreeSourceIdentity(tree) !== sourceIdentity)) continue;

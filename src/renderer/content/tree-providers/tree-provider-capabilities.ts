@@ -1,5 +1,6 @@
 import type { ProviderTreeLinkKind } from "../../../ipc/module-service-channels";
 import type { ILink, ITreeProvider, ITreeProviderItem, ITreeStat } from "../../api/types/io.tree";
+import { POSIX_PATH_SEMANTICS, type TreePathSemantics } from "./tree-path-semantics";
 
 export type TransferNodeKind = ProviderTreeLinkKind;
 export type TreeDeletionMode = "recursive" | "empty-only";
@@ -64,10 +65,79 @@ export function isWatchable(provider: ITreeProvider): provider is WatchableTreeP
     return "watch" in provider && typeof provider.watch === "function";
 }
 
+/** Subscribe to changes of one folder. A per-folder watch wins over a whole-tree watch so a provider that offers both is
+ *  never subscribed twice; `path` doubles as the batch's href key (only the Explorer tree interprets batches). */
+export function watchTreeFolder(provider: ITreeProvider, path: string, callback: () => void): (() => void) | undefined {
+    if (isFolderWatchable(provider)) return provider.watchFolder(path, path, callback);
+    if (isWatchable(provider)) return provider.watch(callback);
+    return undefined;
+}
+
 export function isIncremental(provider: ITreeProvider): provider is IncrementalTreeProvider {
     return "listIncremental" in provider && typeof provider.listIncremental === "function";
 }
 
-export function isLocalFileProvider(provider: ITreeProvider): boolean {
-    return provider.type === "file";
+/** Path semantics a provider declares (`pathSemantics`); providers without one use `/` paths and opaque hrefs. */
+export function treePathSemantics(provider: ITreeProvider): TreePathSemantics {
+    return (provider as ITreeProvider & { pathSemantics?: TreePathSemantics }).pathSemantics ?? POSIX_PATH_SEMANTICS;
+}
+
+/** Every "can this tree copy / cut / paste / delete / ...?" answer, computed from the provider's declared members. */
+export interface TreeActionPolicy {
+    readonly pathSemantics: TreePathSemantics;
+    /** Hrefs are absolute OS paths: OS clipboard / drag-out / local fast paths / search / open-with / terminal. */
+    readonly localFilesystem: boolean;
+    readonly clipboard: "os-paths" | "snapshot" | "none";
+    readonly canCopy: boolean;
+    /** A snapshot clipboard refuses the root. */
+    readonly canCopyRoot: boolean;
+    /** Non-root cut; never offered on the root. */
+    readonly canCut: boolean;
+    readonly canPaste: boolean;
+    /** The provider supplies a live clipboard source (`transfer.createClipboardSource`). */
+    readonly canDownload: boolean;
+    readonly canDelete: boolean;
+    readonly canRename: boolean;
+    readonly canCreateFile: boolean;
+    readonly canCreateFolder: boolean;
+    /** The `desktop.fileDragOut` platform feature stays at the call site. */
+    readonly osDrag: boolean;
+    readonly multiSelect: boolean;
+    readonly acceptsFileDrop: boolean;
+    readonly acceptsFolderPageDrop: boolean;
+    readonly reveal: "by-path" | "loaded-only";
+}
+
+/**
+ * Computed per call, never cached: `writable` and `transfer` are dynamic on board providers.
+ * Callers compute it once at the top of one user action and use the local value.
+ */
+export function treeActionPolicy(provider: ITreeProvider): TreeActionPolicy {
+    const pathSemantics = treePathSemantics(provider);
+    const transfer = treeTransferCapability(provider);
+    const localFilesystem = pathSemantics.kind === "local";
+    const clipboard: TreeActionPolicy["clipboard"] = localFilesystem
+        ? "os-paths"
+        : transfer?.createClipboardSource ? "snapshot" : "none";
+    const writable = !!provider.writable;
+    const canDelete = writable && !!provider.deleteItem;
+    return {
+        pathSemantics,
+        localFilesystem,
+        clipboard,
+        canCopy: clipboard !== "none",
+        canCopyRoot: localFilesystem,
+        canCut: localFilesystem || (clipboard === "snapshot" && canDelete),
+        canPaste: localFilesystem || (clipboard === "snapshot" && writable),
+        canDownload: !!transfer?.createClipboardSource,
+        canDelete,
+        canRename: writable && !!provider.rename,
+        canCreateFile: writable && !!provider.addItem,
+        canCreateFolder: writable && !!provider.mkdir,
+        osDrag: localFilesystem,
+        multiSelect: clipboard !== "none",
+        acceptsFileDrop: writable && (!!provider.importFiles || !!transfer),
+        acceptsFolderPageDrop: writable && (localFilesystem || !!transfer),
+        reveal: localFilesystem ? "by-path" : "loaded-only",
+    };
 }

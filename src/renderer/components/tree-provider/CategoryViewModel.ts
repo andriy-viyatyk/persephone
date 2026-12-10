@@ -1,27 +1,15 @@
 import { TComponentModel } from "../../core/state/model";
-import { ui } from "../../api/ui";
 import type { ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
-import { isLocalFileProvider, isWatchable, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
-import {
-    dropOsFilesInto,
-    copyLocalItemsInto,
-    moveItemsInto,
-    moveTreeItemsInto,
-    transferTreeFiles,
-    transferTreeItems,
-    type DropTarget,
-} from "./tree-drop-actions";
+import { treeActionPolicy, watchTreeFolder } from "../../content/tree-providers/tree-provider-capabilities";
+import type { DropTarget } from "./tree-drop-actions";
 import { treeItemListPath, treePathBasename } from "./tree-provider-path";
 import {
     getTraitDragDataFromEvent,
     hasTraitDragData,
     isFileDrag,
-    LINK,
-    resolveTraits,
 } from "../../core/traits";
 import { ProviderItemController } from "./provider-item-controller";
-import { getTraitDropAction } from "./drop-dispatch";
-import { treeDropMode } from "./tree-drop-mode";
+import { handleTreeClipboardKeyDown } from "./tree-keyboard-actions";
 import { DropTargetTracker } from "../../uikit/shared/drop-target-tracker";
 import type { IMountableView } from "../../uikit/shared/vanilla-view";
 import { sameHref, sameHrefs } from "./href-utils";
@@ -93,7 +81,7 @@ export interface CategoryViewProps {
      *  detaches its controls here; it does not own or remove the host element. */
     toolbarHost?: HTMLElement | null;
     /** Allow Ctrl/Shift-click multi-selection and plural actions. Passed only where a plural
-     *  file operation is meaningful (`isLocalFileProvider`) — every other provider's folder
+     *  file operation is meaningful (`treeActionPolicy(provider).multiSelect`) — every other provider's folder
      *  page stays single-select. */
     multiSelect?: boolean;
     /** Caller-owned factory for the Link-style folder item view. */
@@ -165,6 +153,11 @@ export class CategoryViewModel extends TComponentModel<
         onOpenFolder: (item) => this.props.onFolderClick?.(item),
         canStartOsDrag: () => !!this.props.provider.writable,
         excludeRootFromDrag: false,
+        allowLinkImport: false,
+        resolveDropTarget: (item) => {
+            const target = this.dropTargetFor(item);
+            return { guardHref: this.dropDirHref(item), target, importCategory: target.path };
+        },
     });
 
     /** Shift+click / Shift-range anchor, held as an href rather than an index — the visible
@@ -172,7 +165,7 @@ export class CategoryViewModel extends TComponentModel<
      *  Transient on purpose: it must not trigger a render. */
     private anchorHref: string | null = null;
 
-    /** Live-refresh subscription on the provider's optional `watch`. See `subscribeWatch`. */
+    /** Live-refresh subscription for the current folder. See `subscribeWatch`. */
     private watchSubscription?: () => void;
     private watchOwnerRegistered = false;
 
@@ -183,7 +176,6 @@ export class CategoryViewModel extends TComponentModel<
         const previousSelectedHref = this.previousSelectedHref;
         const { selectedHref, multiSelect } = props;
         const first = previousProvider === undefined;
-        const providerChanged = first || previousProvider !== props.provider;
         const navigated = !first && (
             previousCategory !== props.category
             || previousProvider !== props.provider
@@ -204,7 +196,7 @@ export class CategoryViewModel extends TComponentModel<
         if (!first && !navigated && !seed) return;
 
         // Prop pumping is explicit and synchronous; apply prop-derived model changes at this boundary.
-        if (providerChanged) this.subscribeWatch();
+        if (first || navigated) this.subscribeWatch();
         if (navigated) this.resetSelection();
         if (seed
             && selectedHref
@@ -219,16 +211,15 @@ export class CategoryViewModel extends TComponentModel<
     // ── Data loading ─────────────────────────────────────────────────────
 
     /**
-     * Subscribe to the provider's optional `watch` so the listing tracks changes made
+     * Subscribe to changes of the current folder so the listing tracks changes made
      * anywhere else — the Explorer tree, another window, Windows Explorer, or an agent.
      * Without it the folder page keeps showing whatever `list` returned when it opened,
      * even though the tree beside it refreshes.
      *
-     * `watch` is an opt-in provider capability rather than part of `ITreeProvider`, hence
-     * the duck-typed check (same as the tree's). Providers that implement it: file (a
-     * recursive `fs.watch`, debounced 500ms), mneme (`resources/list_changed`) and link
-     * collections (the editor's `links` array identity). Archive providers have none, so
-     * their folder pages behave exactly as before.
+     * The subscription is per folder (re-run on every category change). Board tree
+     * providers watch through `watchFolder`, the others through `watch`;
+     * `watchTreeFolder` owns the choice. Archive providers have neither, so their folder
+     * pages behave exactly as before.
      *
      * Re-listing is cheap and never flashes: `loadItems` keeps the old items on screen
      * (the loading placeholder is gated on an empty listing) and re-validates the
@@ -241,14 +232,10 @@ export class CategoryViewModel extends TComponentModel<
         }
         this.watchSubscription?.();
         this.watchSubscription = undefined;
-        const provider = this.props.provider;
-        if (isWatchable(provider)) {
-            const unsubscribe = provider.watch(() => {
-                // A debounced callback can still arrive after the page closed.
-                if (this.isLive) void this.loadItems();
-            });
-            this.watchSubscription = unsubscribe;
-        }
+        this.watchSubscription = watchTreeFolder(this.props.provider, this.props.category, () => {
+            // A debounced callback can still arrive after the page closed.
+            if (this.isLive) void this.loadItems();
+        });
     };
 
     dispose = () => {
@@ -392,28 +379,15 @@ export class CategoryViewModel extends TComponentModel<
         if (ProviderItemController.isEditableTarget(e)) return;
 
         const { provider } = this.props;
-        const capability = treeTransferCapability(provider);
-        const clipboardSupported = isLocalFileProvider(provider) || capability?.sourceKind === "board";
-        if (!clipboardSupported) return;
-
-        if (e.ctrlKey && !e.altKey && !e.shiftKey) {
-            const key = e.key.toLowerCase();
-            if (key === "c" || key === "x") {
-                const items = this.selectionItems();
-                if (!items.length) return;
-                if (key === "x" && !isLocalFileProvider(provider)
-                    && (!provider.writable || !provider.deleteItem)) return;
-                e.preventDefault();
-                void this.itemController.copyItemsToClipboard(items, key === "x");
-                return;
-            }
-            if (key === "v") {
-                if (!isLocalFileProvider(provider) && (!provider.writable || !capability)) return;
-                e.preventDefault();
-                void this.itemController.paste(this.props.category);
-                return;
-            }
-        }
+        if (handleTreeClipboardKeyDown({
+            event: e,
+            provider,
+            selected: this.selectionItems(),
+            copyItems: this.itemController.copyItemsToClipboard,
+            paste: this.itemController.paste,
+            pasteDirectory: this.props.category,
+            stopPropagation: false,
+        })) return;
 
         if (!this.props.multiSelect) return;
         if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a") {
@@ -423,7 +397,7 @@ export class CategoryViewModel extends TComponentModel<
         }
         if (e.ctrlKey || e.altKey || e.shiftKey) return;
 
-        if (e.key === "Delete" && provider.writable && provider.deleteItem) {
+        if (e.key === "Delete" && treeActionPolicy(provider).canDelete) {
             const items = this.selectionItems();
             if (!items.length) return;
             e.preventDefault();
@@ -453,7 +427,7 @@ export class CategoryViewModel extends TComponentModel<
      *  native OS file drag, which needs hrefs that are absolute local paths. */
     get allowsDrag(): boolean {
         const { provider } = this.props;
-        return !!provider.writable && isLocalFileProvider(provider);
+        return !!provider.writable && treeActionPolicy(provider).osDrag;
     }
 
     /**
@@ -499,7 +473,7 @@ export class CategoryViewModel extends TComponentModel<
      *  the `importLinks` branch the Explorer tree has. */
     get acceptsDrops(): boolean {
         const { provider } = this.props;
-        return !!provider.writable && (isLocalFileProvider(provider) || !!treeTransferCapability(provider));
+        return treeActionPolicy(provider).acceptsFolderPageDrop;
     }
 
     /**
@@ -511,7 +485,7 @@ export class CategoryViewModel extends TComponentModel<
     private acceptsDrag = (dataTransfer: DataTransfer): boolean => {
         if (!this.acceptsDrops) return false;
         if (hasTraitDragData(dataTransfer)) return true;
-        return (!!this.props.provider.importFiles || !!treeTransferCapability(this.props.provider)) && isFileDrag(dataTransfer);
+        return treeActionPolicy(this.props.provider).acceptsFileDrop && isFileDrag(dataTransfer);
     };
 
     /** The drag target's key: a folder row's href, or `null` for the view itself (whitespace,
@@ -585,8 +559,8 @@ export class CategoryViewModel extends TComponentModel<
 
         const payload = getTraitDragDataFromEvent(e);
         if (!payload) return;
-        if (!this.canDropOn(item, payload)) return;
-        void this.performDrop(item, payload, e);
+        if (!this.itemController.canDrop(item, payload)) return;
+        void this.itemController.drop(item, payload, e);
     };
 
     /** The directory a drop on `item` writes into, as an href — for the self-drop guards. */
@@ -602,59 +576,6 @@ export class CategoryViewModel extends TComponentModel<
         }
         const { category, provider } = this.props;
         return { path: category, title: treePathBasename(provider, category) || provider.displayName };
-    };
-
-    /** Drop-time acceptance, with the payload in hand. Ported from
-     *  `TreeProviderView.canTraitDrop` with the tree node swapped for a drop target. */
-    private canDropOn = (
-        item: ITreeProviderItem | null,
-        payload: import("../../core/traits").TraitDragPayload,
-    ): boolean => {
-        return !!getTraitDropAction(this.props.provider, this.dropDirHref(item), payload, false, false,
-            this.dropTargetFor(item).path)
-            || !!getTraitDropAction(this.props.provider, this.dropDirHref(item), payload, false, true,
-                this.dropTargetFor(item).path);
-
-    };
-
-    private performDrop = async (
-        item: ITreeProviderItem | null,
-        payload: import("../../core/traits").TraitDragPayload,
-        event: DragEvent,
-    ) => {
-        const target = this.dropTargetFor(item);
-        const action = getTraitDropAction(
-            this.props.provider,
-            this.dropDirHref(item),
-            payload,
-            false,
-            treeDropMode(
-                resolveTraits(payload.typeId)?.get(LINK)?.getSourceId?.(payload.data) === this.props.provider.sourceUrl,
-                event,
-            ) === "copy",
-            target.path,
-        );
-        if (!action) return;
-
-        let changed = false;
-        if (action.kind === "move") {
-            changed = await moveItemsInto(this.props.provider, action.items, target);
-        } else if (action.kind === "copy-local") {
-            changed = await copyLocalItemsInto(this.props.provider, action.items, target);
-        } else if (action.kind === "move-tree") {
-            changed = await moveTreeItemsInto(action.provider, action.items, action.sourcePaths, target);
-        } else if (action.kind === "transfer") {
-            changed = await transferTreeItems(action.sourceProvider, this.props.provider, action.items, target,
-                treeDropMode(action.sourceProvider.sourceUrl === this.props.provider.sourceUrl, event));
-        } else if (action.kind === "transfer-files") {
-            changed = await transferTreeFiles(action.files, this.props.provider, target, treeDropMode(false, event));
-        } else if (action.kind === "transfer-source-unavailable") {
-            ui.notify(t("dialogs.treeTransferLiveSourceUnavailable"), "warning");
-            changed = true;
-        } else if (action.kind === "import-files") {
-            changed = await dropOsFilesInto(this.props.provider, action.files, target);
-        }
-        if (changed) await this.loadItems();
     };
 
     // ── Context menus ────────────────────────────────────────────────────

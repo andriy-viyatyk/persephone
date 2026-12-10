@@ -1,7 +1,8 @@
 import type { ILink, ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
 import { api } from "../../../ipc/renderer/api";
-import { treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { sameHref } from "./href-utils";
+import { openOwnedTreeSource, toTreeLink, verifyLiveSelection } from "./tree-live-source";
 import { t } from "../../../shared/i18n/t";
 
 export interface TreeClipboardRecord {
@@ -58,18 +59,6 @@ async function readClipboardSnapshot(): Promise<{ paths: string[]; dropEffect: s
     };
 }
 
-function selectedLink(item: ITreeProviderItem): ILink {
-    return {
-        title: item.title,
-        href: item.href,
-        category: item.category,
-        tags: [...item.tags],
-        isDirectory: item.isDirectory,
-        size: item.size,
-        mtime: item.mtime,
-    };
-}
-
 /** Store board items in memory and put only their hrefs on the OS text clipboard. */
 export async function writeBoardTreeClipboard(
     source: ITreeProvider,
@@ -78,55 +67,28 @@ export async function writeBoardTreeClipboard(
     sourceRefresh?: TreeClipboardSourceRefresh,
 ): Promise<void> {
     const sourceCapability = treeTransferCapability(source);
-    if (!sourceCapability || sourceCapability.sourceKind !== "board") {
+    const policy = treeActionPolicy(source);
+    if (!sourceCapability || policy.clipboard !== "snapshot") {
         throw new Error(t("menus.treeClipboardSourceUnavailable"));
     }
     if (!selected.length || selected.some((item) => sameHref(item.href, source.rootPath))) {
         throw new Error(t("menus.treeClipboardRootUnsupported"));
     }
-    if (cut && (!source.writable || !source.deleteItem)) {
+    if (cut && !policy.canCut) {
         throw new Error(t("menus.treeClipboardCutUnavailable"));
     }
 
     const writeGeneration = nextGeneration();
     replaceRecord();
-    const items = selected.map(selectedLink);
+    const items = selected.map(toTreeLink);
     const text = items.map((item) => item.href).join("\n");
-    const owned = sourceCapability.createClipboardSource?.();
-    if (!owned) throw new Error(t("menus.treeClipboardSourceUnavailable"));
-    const ownedCapability = treeTransferCapability(owned);
-    if (!ownedCapability || ownedCapability.sourceKind !== "board") {
-        owned.dispose?.();
-        throw new Error(t("menus.treeClipboardSourceUnavailable"));
-    }
+    const { source: owned } = await openOwnedTreeSource(source, "menus.treeClipboardSourceUnavailable");
 
     try {
-        await ownedCapability.assertAvailable();
-        const parents = [...new Set(items.map((item) => item.category))];
-        const listed = new Map<string, ILink>();
-        for (const parent of parents) {
-            for (const item of await owned.list(parent)) listed.set(item.href, item);
-        }
-        const verified = items.map((item) => {
-            const fresh = listed.get(item.href);
-            if (!fresh || fresh.title !== item.title || fresh.category !== item.category
-                || fresh.isDirectory !== item.isDirectory) {
-                throw new Error(t("menus.treeClipboardItemUnavailable", { name: item.title }));
-            }
-            return fresh;
+        const verified = await verifyLiveSelection(owned, items, {
+            cut,
+            missingMessage: (name) => t("menus.treeClipboardItemUnavailable", { name }),
         });
-        if (cut) {
-            await ownedCapability.assertAvailable();
-            for (const item of verified) {
-                const path = ownedCapability.pathForLink(item);
-                const { stat, kind } = await ownedCapability.stat(path);
-                if (!stat.exists || !ownedCapability.deletionMode({
-                    link: item, path, name: item.title, kind,
-                })) {
-                    throw new Error(t("menus.treeClipboardCutUnavailable"));
-                }
-            }
-        }
         const candidate: TreeClipboardRecord = {
             generation: writeGeneration,
             text,

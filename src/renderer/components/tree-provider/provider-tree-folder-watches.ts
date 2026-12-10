@@ -1,5 +1,5 @@
 import type { ITreeProvider } from "../../api/types/io.tree";
-import type { ClassifiedTreeWatchBatch, FolderWatchableTreeProvider } from "../../content/tree-providers/tree-provider-capabilities";
+import { isFolderWatchable, type ClassifiedTreeWatchBatch } from "../../content/tree-providers/tree-provider-capabilities";
 import { ProviderTreeExpansion } from "./provider-tree-expansion";
 import type { TreeProviderNode } from "./tree-provider-node";
 import { treeItemListPath } from "./tree-provider-path";
@@ -102,8 +102,4 @@ export class ProviderTreeFolderWatches {
         }
         this.active.clear();
     }
-}
-
-function isFolderWatchable(provider: ITreeProvider): provider is FolderWatchableTreeProvider {
-    return "watchFolder" in provider && typeof provider.watchFolder === "function";
 }

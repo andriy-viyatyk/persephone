@@ -243,6 +243,18 @@ export function acceptedBoardTreeProviderForRoot(type: string, callerRoot: strin
     return declaration;
 }
 
+export interface AcceptedBoardTreeProvider {
+    readonly boardRoot: string;
+    readonly schemes: readonly string[];
+}
+
+/** The board that currently owns tree provider `type` (trusted, tree-capable, accepted owner), or undefined. */
+export function acceptedBoardTreeProvider(type: string): AcceptedBoardTreeProvider | undefined {
+    const boardRoot = providerDeclarations.get(type)?.boardRoot;
+    const declaration = boardRoot ? acceptedBoardTreeProviderForRoot(type, boardRoot) : undefined;
+    return declaration?.boardRoot ? { boardRoot: declaration.boardRoot, schemes: declaration.schemes } : undefined;
+}
+
 /** The manifest name of the trusted board at `boardRoot`, from its provider declarations (a board that
  *  claims a scheme always declares the provider behind it). */
 export function trustedProviderBoardName(boardRoot: string): string | undefined {

@@ -18,7 +18,7 @@ import { createLinkData } from "../../../shared/link-data";
 import { t } from "../../../shared/i18n/t";
 import { ui } from "../ui";
 import type { RendererRpcServer } from "../renderer-rpc";
-import { openBoardTreePage, refreshBoardTreePages } from "./board-tree-page";
+import { openBoardTreePage, refreshBoardTreePages } from "../../editors/explorer/board-tree-pages";
 import { isBoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
 import { isAcceptedBoardLinkHandler, isAcceptedBoardSchemeForRoot, schemeOf } from "../../content/scheme-registry";
 import { fpIsAbsolute } from "../../core/utils/file-path";

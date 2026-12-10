@@ -11,7 +11,7 @@ import { ui } from "../../api/ui";
 import { isUrlOrCurl } from "../../content/link-utils";
 import { toClipboard } from "../../api/clipboard";
 import { CopyIcon, CutIcon, DeleteIcon, DownloadIcon } from "../../theme/icons";
-import { isLocalFileProvider, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { hrefCompareKey } from "../../../shared/path-containment";
@@ -45,7 +45,7 @@ export function pruneNestedItems<T extends Pick<ILink, "href" | "isDirectory">>(
 /** Use verified provider paths for board hrefs, which are opaque and not path-shaped. */
 export function pruneProviderItems<T extends ILink>(provider: ITreeProvider, items: T[]): T[] {
     const capability = treeTransferCapability(provider);
-    if (capability?.sourceKind !== "board") return pruneNestedItems(items);
+    if (treeActionPolicy(provider).clipboard !== "snapshot" || !capability) return pruneNestedItems(items);
     const paths = items.map((item) => sameHref(item.href, provider.rootPath)
         ? provider.rootPath
         : capability.pathForLink(item));
@@ -70,7 +70,8 @@ export function buildMultiItemMenuItems(
     const hasRoot = hrefs.includes(provider.rootPath);
     const n = items.length;
     const menuItems: MenuItem[] = [];
-    const copyHrefs = !isLocalFileProvider(provider) || items.every(item => isUrlOrCurl(item.href));
+    const policy = treeActionPolicy(provider);
+    const copyHrefs = !policy.localFilesystem || items.every(item => isUrlOrCurl(item.href));
 
     menuItems.push({
         id: copyHrefs ? "copy-hrefs" : "copy-paths",
@@ -84,8 +85,7 @@ export function buildMultiItemMenuItems(
     // OS file clipboard — Windows Explorer interop, file provider only. No Cut when the
     // tree root is in the set (mirrors the single-row gating). A folder's listed children
     // never include the provider root, so the guard is inert for the folder-content view.
-    const transfer = treeTransferCapability(provider);
-    if (!hasRoot && transfer?.sourceKind === "board") menuItems.push({
+    if (!hasRoot && policy.canDownload) menuItems.push({
         startGroup: true,
         id: "download-to",
         label: t("menus.downloadTo"),
@@ -93,9 +93,8 @@ export function buildMultiItemMenuItems(
         onClick: () => onDownload(items),
     });
 
-    if (isLocalFileProvider(provider) || transfer?.sourceKind === "board") {
-        if (!hasRoot && (isLocalFileProvider(provider)
-            || (!!provider.writable && !!provider.deleteItem && transfer?.sourceKind === "board"))) {
+    if (policy.canCopy) {
+        if (!hasRoot && policy.canCut) {
             menuItems.push({
                 startGroup: true,
                 id: "cut",
@@ -104,7 +103,7 @@ export function buildMultiItemMenuItems(
                 onClick: () => onClipboard(items, true),
             });
         }
-        if (!hasRoot || isLocalFileProvider(provider)) menuItems.push({
+        if (!hasRoot || policy.canCopyRoot) menuItems.push({
             startGroup: hasRoot,
             id: "copy",
             label: t("menus.copyCount", { count: n }),
@@ -113,7 +112,7 @@ export function buildMultiItemMenuItems(
         });
     }
 
-    if (provider.writable && provider.deleteItem && !hasRoot) {
+    if (policy.canDelete && !hasRoot) {
         menuItems.push({
             startGroup: true,
             id: "delete",
@@ -148,7 +147,7 @@ export async function deleteItemsBatch(
     items: ILink[],
     onSingle: (item: ILink) => Promise<void>,
 ): Promise<BatchDeleteOutcome> {
-    if (!provider.writable || !provider.deleteItem || !items.length) return "none";
+    if (!treeActionPolicy(provider).canDelete || !items.length) return "none";
 
     const targets = pruneNestedItems(items);
     if (!targets.length) return "none";

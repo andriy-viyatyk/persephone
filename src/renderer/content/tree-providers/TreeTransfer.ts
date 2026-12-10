@@ -69,7 +69,6 @@ export class TreeTransfer {
         const targetCapability = treeTransferCapability(target.provider);
         if (!sourceCapability || !targetCapability) throw new Error(t("dialogs.treeTransferUnsupported"));
         if (!target.provider.writable) throw new Error(t("dialogs.treeTransferReadOnly"));
-        if (source.provider.type === "archive" || target.provider.type === "archive") throw new Error(t("dialogs.treeTransferArchiveUnsupported"));
         const targetFolder = await targetCapability.stat(target.folderPath);
         if (!targetFolder.stat.exists || !isDirectory(targetFolder.kind) || targetFolder.kind === "directory-symlink") {
             throw new Error(t("dialogs.treeTransferInvalidDestination"));

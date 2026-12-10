@@ -14,7 +14,7 @@ import {
     TerminalIcon,
     DownloadIcon,
 } from "../../theme/icons";
-import { isLocalFileProvider, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import { t } from "../../../shared/i18n/t";
 import { getPlatformFeature } from "../../../shared/platform-features";
 
@@ -26,20 +26,6 @@ export interface ItemMenuActions {
     deleteItem(item: ITreeProviderItem): void;
     copyItems(items: ITreeProviderItem[], cut: boolean): void;
     downloadItems(items: ITreeProviderItem[]): void;
-}
-
-function canClipboardCopy(provider: ITreeProvider): boolean {
-    return isLocalFileProvider(provider) || treeTransferCapability(provider)?.sourceKind === "board";
-}
-
-function canClipboardCut(provider: ITreeProvider, isRoot: boolean): boolean {
-    return !isRoot && (isLocalFileProvider(provider)
-        || (!!provider.writable && !!provider.deleteItem && treeTransferCapability(provider)?.sourceKind === "board"));
-}
-
-function canPaste(provider: ITreeProvider): boolean {
-    return isLocalFileProvider(provider)
-        || (!!provider.writable && treeTransferCapability(provider)?.sourceKind === "board");
 }
 
 /**
@@ -63,9 +49,10 @@ function pushEditGroup(
     },
 ): void {
     const { provider, item, directory, actions, allowRenameDelete } = options;
+    const policy = treeActionPolicy(provider);
     const startIndex = items.length;
 
-    if (allowRenameDelete && provider.writable && provider.rename) {
+    if (allowRenameDelete && policy.canRename) {
         items.push({
             id: "rename",
             label: t("menus.renameAction"),
@@ -73,7 +60,7 @@ function pushEditGroup(
             onClick: () => actions.rename(item),
         });
     }
-    if (allowRenameDelete && provider.writable && provider.deleteItem) {
+    if (allowRenameDelete && policy.canDelete) {
         items.push({
             id: "delete",
             label: t("menus.delete"),
@@ -81,11 +68,11 @@ function pushEditGroup(
             onClick: () => actions.deleteItem(item),
         });
     }
-    if (provider.writable && provider.addItem) items.push({
+    if (policy.canCreateFile) items.push({
         id: "new-file", label: t("menus.newFileAction"), icon: NewFileIcon.createElement(),
         onClick: () => actions.createFile(directory),
     });
-    if (provider.writable && provider.mkdir) items.push({
+    if (policy.canCreateFolder) items.push({
         id: "new-folder", label: t("menus.newFolderAction"), icon: NewFolderIcon.createElement(),
         onClick: () => actions.createFolder(directory),
     });
@@ -102,7 +89,8 @@ export function getFileMenuItems(
     /** The file's parent — what Paste and New File / New Folder target, as Ctrl+V does. */
     directory: string,
 ): MenuItem[] {
-    const isUrl = !isLocalFileProvider(provider) || isUrlOrCurl(item.href);
+    const policy = treeActionPolicy(provider);
+    const isUrl = !policy.localFilesystem || isUrlOrCurl(item.href);
     const items: MenuItem[] = [{
         id: isUrl ? "copy-href" : "copy-path",
         label: isUrl ? t("menus.copyHref") : t("menus.copyPath"),
@@ -110,9 +98,9 @@ export function getFileMenuItems(
         onClick: () => toClipboard(item.href),
     }];
 
-    if (canClipboardCopy(provider)) {
+    if (policy.canCopy) {
         const isRoot = false;
-        if (canClipboardCut(provider, isRoot)) items.push({
+        if (!isRoot && policy.canCut) items.push({
             startGroup: true,
             id: "cut",
             label: t("menus.cut"),
@@ -131,7 +119,7 @@ export function getFileMenuItems(
         // Paste belongs with Cut/Copy, as it already does on a folder row. The background
         // handler that used to contribute it appends after every other layer, which stranded
         // it at the bottom of the menu next to Inspect.
-        if (canPaste(provider)) items.push({
+        if (policy.canPaste) items.push({
             id: "paste",
             label: t("menus.paste"),
             icon: PasteIcon.createElement(),
@@ -139,7 +127,7 @@ export function getFileMenuItems(
         });
     }
 
-    if (treeTransferCapability(provider)?.sourceKind === "board") items.push({
+    if (policy.canDownload) items.push({
         startGroup: true,
         id: "download-to",
         label: t("menus.downloadTo"),
@@ -169,8 +157,9 @@ export function getFolderMenuItems(options: FolderMenuOptions): MenuItem[] {
         items.push({ id: "open", label: t("common.open"), icon: FolderOpenIcon.createElement(), onClick: onOpen });
     }
 
-    const isUrl = !isLocalFileProvider(provider) || isUrlOrCurl(item.href);
-    if (!(!isLocalFileProvider(provider) && isRoot && !isUrl)) items.push({
+    const policy = treeActionPolicy(provider);
+    const isUrl = !policy.localFilesystem || isUrlOrCurl(item.href);
+    if (!(!policy.localFilesystem && isRoot && !isUrl)) items.push({
         startGroup: items.length > 0,
         id: isUrl ? "copy-href" : "copy-path",
         label: isUrl ? t("menus.copyHref") : t("menus.copyPath"),
@@ -178,8 +167,8 @@ export function getFolderMenuItems(options: FolderMenuOptions): MenuItem[] {
         onClick: () => toClipboard(item.href),
     });
 
-    if (canClipboardCopy(provider)) {
-        if (canClipboardCut(provider, isRoot)) {
+    if (policy.canCopy) {
+        if (!isRoot && policy.canCut) {
             items.push({
                 startGroup: true,
                 id: "cut",
@@ -188,7 +177,7 @@ export function getFolderMenuItems(options: FolderMenuOptions): MenuItem[] {
                 onClick: () => actions.copyItems([item], true),
             });
         }
-        if (canClipboardCopy(provider) && (!isRoot || isLocalFileProvider(provider))) items.push(
+        if (policy.canCopy && (!isRoot || policy.canCopyRoot)) items.push(
             {
                 startGroup: isRoot,
                 id: "copy",
@@ -197,9 +186,9 @@ export function getFolderMenuItems(options: FolderMenuOptions): MenuItem[] {
                 onClick: () => actions.copyItems([item], false),
             },
         );
-        if (canPaste(provider)) items.push(
+        if (policy.canPaste) items.push(
             {
-                startGroup: !canClipboardCut(provider, isRoot),
+                startGroup: isRoot || !policy.canCut,
                 id: "paste",
                 label: t("menus.paste"),
                 icon: PasteIcon.createElement(),
@@ -208,7 +197,7 @@ export function getFolderMenuItems(options: FolderMenuOptions): MenuItem[] {
         );
     }
 
-    if (!isRoot && treeTransferCapability(provider)?.sourceKind === "board") items.push({
+    if (!isRoot && policy.canDownload) items.push({
         startGroup: true,
         id: "download-to",
         label: t("menus.downloadTo"),
@@ -218,7 +207,7 @@ export function getFolderMenuItems(options: FolderMenuOptions): MenuItem[] {
 
     pushEditGroup(items, { provider, item, directory, actions, allowRenameDelete: !isRoot });
 
-    if (isLocalFileProvider(provider) && getPlatformFeature("terminal.launch").available) {
+    if (policy.localFilesystem && getPlatformFeature("terminal.launch").available) {
         items.push({
             startGroup: true,
             id: "open-terminal-here",
@@ -238,18 +227,19 @@ export function getBackgroundMenuItems(
     directory: string,
     actions: Pick<ItemMenuActions, "createFile" | "createFolder" | "paste">,
 ): MenuItem[] {
+    const policy = treeActionPolicy(provider);
     const items: MenuItem[] = [];
-    if (provider.writable && (provider.addItem || provider.mkdir)) {
-        if (provider.addItem) items.push({
+    if (policy.canCreateFile || policy.canCreateFolder) {
+        if (policy.canCreateFile) items.push({
             id: "new-file", label: t("menus.newFileAction"), icon: NewFileIcon.createElement(),
             onClick: () => actions.createFile(directory),
         });
-        if (provider.mkdir) items.push({
+        if (policy.canCreateFolder) items.push({
             id: "new-folder", label: t("menus.newFolderAction"), icon: NewFolderIcon.createElement(),
             onClick: () => actions.createFolder(directory),
         });
     }
-    if (canPaste(provider)) {
+    if (policy.canPaste) {
         items.push({
             startGroup: items.length > 0,
             id: "paste",

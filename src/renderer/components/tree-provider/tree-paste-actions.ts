@@ -3,44 +3,22 @@ import { ui } from "../../api/ui";
 import { fpBasename } from "../../core/utils/file-path";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
-import { isLocalFileProvider, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { moveTreeItemsWithResults, transferTreeFiles, transferTreeItemsWithResults } from "./tree-drop-actions";
 import { pasteOsClipboardInto } from "./os-clipboard";
+import { verifyLiveSelection } from "./tree-live-source";
 import { treePathBasename } from "./tree-provider-path";
 import { assertBoardClipboardCurrent, consumeBoardCut, readTreeClipboard, type TreeClipboardRecord } from "./tree-clipboard";
 import type { DropTarget } from "./tree-drop-actions";
 
 async function verifyClipboardSource(record: TreeClipboardRecord, provider = record.provider): Promise<ILink[]> {
-    const capability = treeTransferCapability(provider);
-    if (!capability || capability.sourceKind !== "board") throw new Error(t("menus.treeClipboardSourceUnavailable"));
-    await capability.assertAvailable();
-    const parents = [...new Set(record.items.map((item) => item.category))];
-    const listed = new Map<string, ILink>();
-    for (const parent of parents) {
-        for (const item of await provider.list(parent)) listed.set(item.href, item);
+    if (record.cut && !treeActionPolicy(record.provider).canDelete) {
+        throw new Error(t("menus.treeClipboardCutUnavailable"));
     }
-    const items = record.items.map((item) => {
-        const fresh = listed.get(item.href);
-        if (!fresh || fresh.title !== item.title || fresh.category !== item.category
-            || fresh.isDirectory !== item.isDirectory) {
-            throw new Error(t("menus.treeClipboardItemUnavailable", { name: item.title }));
-        }
-        return fresh;
+    return verifyLiveSelection(provider, record.items, {
+        cut: record.cut,
+        missingMessage: (name) => t("menus.treeClipboardItemUnavailable", { name }),
     });
-    if (record.cut) {
-        if (!record.provider.writable || !record.provider.deleteItem) {
-            throw new Error(t("menus.treeClipboardCutUnavailable"));
-        }
-        for (const item of items) {
-            const path = capability.pathForLink(item);
-        const { stat, kind } = await capability.stat(path);
-            const entry = { link: item, path, name: item.title, kind };
-            if (!stat.exists || !capability.deletionMode(entry)) {
-                throw new Error(t("menus.treeClipboardCutUnavailable"));
-            }
-        }
-    }
-    return items;
 }
 
 function osFileLinks(paths: string[]): IFileLink[] {
@@ -67,7 +45,7 @@ export async function pasteTreeClipboardInto(
 ): Promise<boolean> {
     const clipboard = await readTreeClipboard();
     if (clipboard.kind === "os") {
-        if (isLocalFileProvider(targetProvider)) {
+        if (treeActionPolicy(targetProvider).clipboard === "os-paths") {
             return pasteOsClipboardInto(targetProvider, targetPath, {
                 paths: clipboard.paths,
                 dropEffect: clipboard.dropEffect === "cut" ? "cut" : clipboard.paths.length ? "copy" : "none",

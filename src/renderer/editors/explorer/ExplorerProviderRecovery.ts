@@ -1,14 +1,11 @@
 import { moduleServiceStatus } from "../../api/module-service-status";
 import { subscribeModuleServiceTreeAvailability } from "../../api/module-service-tree-availability";
 import { BoardRoot } from "../../../shared/board/board-root";
-import {
-    acceptedBoardTreeProviderForRoot,
-    providerDeclarationFor,
-    subscribeProviderAvailability,
-} from "../../content/registry";
+import { acceptedBoardTreeProvider } from "../../content/registry";
+import { onAcceptedTreeOwnersSettled } from "../../content/tree-providers/accepted-tree-provider-tracker";
 import type { TreeProviderDescriptor } from "../../content/tree-providers/tree-provider-factory";
 
-/** Coalesces provider-registry refresh notifications until synchronous claims settle. */
+/** Coalesces provider-registry refresh notifications until board ownership settles. */
 export class ExplorerProviderRecovery {
     private queued = false;
     private disposed = false;
@@ -20,7 +17,7 @@ export class ExplorerProviderRecovery {
     private serviceWasNotRunning = false;
 
     constructor(private readonly refresh: () => void) {
-        this.unsubscribeRegistry = subscribeProviderAvailability(this.onRegistryChange);
+        this.unsubscribeRegistry = onAcceptedTreeOwnersSettled(this.onOwnersSettled);
     }
 
     setDescriptor(descriptor: TreeProviderDescriptor | undefined): void {
@@ -40,7 +37,7 @@ export class ExplorerProviderRecovery {
         this.unsubscribeTreeAvailability = undefined;
     }
 
-    private readonly onRegistryChange = (): void => {
+    private readonly onOwnersSettled = (): void => {
         if (this.disposed) return;
         this.bindCurrentBoard();
         this.scheduleRefresh();
@@ -56,10 +53,8 @@ export class ExplorerProviderRecovery {
 
         const descriptor = this.descriptor;
         if (!descriptor) return;
-        const declaration = providerDeclarationFor(descriptor.type);
-        const boardRoot = declaration?.boardRoot;
-        const root = BoardRoot.tryFrom(boardRoot);
-        if (!root || !acceptedBoardTreeProviderForRoot(descriptor.type, root.path)) return;
+        const root = BoardRoot.tryFrom(acceptedBoardTreeProvider(descriptor.type)?.boardRoot);
+        if (!root) return;
 
         const initialStatus = moduleServiceStatus.getStatus(root.path);
         this.serviceWasNotRunning = initialStatus !== undefined && initialStatus.state !== "running";
@@ -81,19 +76,12 @@ export class ExplorerProviderRecovery {
     }
 
     private isCurrentAcceptedBoard(type: string, root: BoardRoot): boolean {
-        const current = providerDeclarationFor(type)?.boardRoot;
-        return BoardRoot.tryFrom(current)?.equals(root) === true
-            && acceptedBoardTreeProviderForRoot(type, root.path) !== undefined;
+        return BoardRoot.tryFrom(acceptedBoardTreeProvider(type)?.boardRoot)?.equals(root) === true;
     }
 
     private readonly scheduleRefresh = (): void => {
         if (this.queued || this.disposed) return;
         this.queued = true;
-        queueMicrotask(() => {
-            queueMicrotask(() => {
-                this.queued = false;
-                if (!this.disposed) this.refresh();
-            });
-        });
+        queueMicrotask(() => { this.queued = false; if (!this.disposed) this.refresh(); });
     };
 }

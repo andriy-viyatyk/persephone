@@ -21,7 +21,7 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { Cleanup } from "../../core/utils/DisposableStore";
 import { createIconElement } from "../../uikit/shared/slots";
 import { fpBasename, fpDirname } from "../../core/utils/file-path";
-import { isLocalFileProvider } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import { treeParentPath, treeItemListPath, treePathBasename, sameTreePath } from "../../components/tree-provider/tree-provider-path";
 import { BOARD_MANIFEST_FILE } from "../../../shared/board/board-manifest-schema";
 import type { ExplorerEditor } from "./ExplorerEditorModel";
@@ -304,7 +304,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
     };
 
     private readonly handleItemDoubleClick = (item: ITreeProviderItem): void => {
-        if (this.provider && isLocalFileProvider(this.provider)) void openWithDefaultApp(item.href);
+        if (this.provider && treeActionPolicy(this.provider).localFilesystem) void openWithDefaultApp(item.href);
     };
 
     private readonly renderTrailingAction = (item: ITreeProviderItem): Node | undefined => {
@@ -312,7 +312,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         let name = "";
         let title = "";
         let onClick: IconButtonProps["onClick"] | undefined;
-        if (this.provider && isLocalFileProvider(this.provider) && !item.isDirectory) {
+        if (this.provider && treeActionPolicy(this.provider).localFilesystem && !item.isDirectory) {
             const base = fpBasename(item.href).toLowerCase();
             if (base === BOARD_MANIFEST_FILE) {
                 icon = "board";
@@ -375,7 +375,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
                 onClick: () => this.model.makeRoot(targetPath),
             });
         }
-        if (isLocalFileProvider(provider)) event.items.push({
+        if (treeActionPolicy(provider).localFilesystem) event.items.push({
             id: "search-in-folder",
             label: t("explorer.searchInFolder"),
             icon: createIconElement("search", { width: 14, height: 14 }),
@@ -403,7 +403,7 @@ export default class ExplorerSecondaryView extends VanillaView<SecondaryViewProp
         });
         this.headerActions?.replaceChildren(
             ...(provider?.navigable && this.upButton ? [this.upButton.root] : []),
-            ...(provider && isLocalFileProvider(provider) && this.searchButton ? [this.searchButton.root] : []),
+            ...(provider && treeActionPolicy(provider).localFilesystem && this.searchButton ? [this.searchButton.root] : []),
             ...(this.boardsButton ? [this.boardsButton.root] : []),
             ...(this.clipboardButton ? [this.clipboardButton.root] : []),
             ...(this.collapseButton ? [this.collapseButton.root] : []),

@@ -1,13 +1,22 @@
 import { hrefCompareKey } from "../../../shared/path-containment";
-import { pathsAreCaseInsensitive } from "../../../shared/platform";
+import type { ITreeProvider } from "../../api/types/io.tree";
 import { boardSchemeOwner, schemeOf } from "../../content/scheme-registry";
+import { treePathSemantics } from "../../content/tree-providers/tree-provider-capabilities";
 
-/** Href equality follows the platform's case rule; separators are compared as written. */
+/**
+ * Identity of an opaque href when no provider is at hand (selection, expansion, loading, row ids, root checks).
+ * Windows: case- and separator-insensitive (`C:/a` equals `C:\a`); board hrefs are compared as written.
+ * Compare, never store: persisted hrefs stay as written.
+ */
 export function hrefKey(href: string): string {
     const scheme = schemeOf(href);
-    return pathsAreCaseInsensitive && !(scheme && boardSchemeOwner(scheme))
-        ? href.toLowerCase()
-        : href;
+    return scheme && boardSchemeOwner(scheme) ? href : hrefCompareKey(href);
+}
+
+/** Identity of an item href inside one tree, for paths that arrive from outside its listing (watch events,
+ *  selection after a refresh): the provider's own path semantics (local: resolved, no trailing separator). */
+export function treeItemKey(provider: ITreeProvider, href: string): string {
+    return treePathSemantics(provider).key(href);
 }
 
 export function sameHref(a: string, b: string): boolean {
@@ -19,11 +28,7 @@ export function sameHrefs(a: string[], b: string[]): boolean {
     return a.length === b.length && a.every((href, index) => sameHref(href, b[index]));
 }
 
-/** Platform-aware href form for self/descendant drop guards. */
+/** `hrefKey` without trailing separators: self/descendant guards. */
 export function normalizeHref(href: string): string {
-    const scheme = schemeOf(href);
-    const normalized = pathsAreCaseInsensitive && !(scheme && boardSchemeOwner(scheme))
-        ? hrefCompareKey(href)
-        : href;
-    return normalized.replace(/\/+$/, "");
+    return hrefKey(href).replace(/\/+$/, "");
 }

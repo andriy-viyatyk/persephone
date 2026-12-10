@@ -435,7 +435,9 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── board-tree-watches.ts # Explorer folder-watch intents and replay when the service registers again
 │   │   ├── tree-provider-factory.ts # Type-to-provider construction shared by tree hosts
 │   │   ├── tree-provider-identity.ts # Stable identity for persisted board tree sources
-│   │   ├── tree-provider-capabilities.ts # Classified watch batches and internal provider capability predicates
+│   │   ├── tree-provider-capabilities.ts # Classified watch batches, capability predicates, and treeActionPolicy
+│   │   ├── accepted-tree-provider-tracker.ts # Follows the board that owns a tree provider type
+│   │   ├── tree-path-semantics.ts # Provider-declared href/path rules (parent, basename, equality, item key)
 │   │   ├── tree-provider-link.ts # tree-category:// link format (encode/decode)
 │   │   ├── MnemeTreeProvider.ts  # ITreeProvider over a Mneme root — browse like a filesystem; create/rename/delete; drag-drop import
 │   │   └── mnemeLinkTraits.ts    # MnemeLink TraitSet (LINK + FILE_LINK) for tree drag-drop (move within / copy across roots)
@@ -802,6 +804,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── explorer/           # File explorer (non-text, sidebar-only)
 │   │   ├── ExplorerEditorModel.ts    # EditorModel — tree provider, selection, search, root navigation
 │   │   ├── page-explorer.ts          # Explorer provisioning for a page — toggleNavigator, explicit root, auto-init
+│   │   ├── board-tree-pages.ts       # Board tree page opening: caller-ownership check, Explorer page reuse, root restore
 │   │   ├── ExplorerSecondaryView.ts   # "explorer" panel — tree view with native header
 │   │   ├── SearchSecondaryView.ts  # "search" panel — file search with native header
 │   │   ├── index.ts
@@ -1059,7 +1062,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── plural-actions.ts # Set-shaped actions shared by the tree + folder page: the multi-select gate, nested-item pruning, the plural menu, batch delete
 │   │   ├── item-crud-actions.ts # Shared create/rename/delete/paste operations and refresh handling
 │   │   ├── item-menus.ts # Shared single-item and background menu construction
-│   │   ├── drop-dispatch.ts # Trait payload to provider-level move/import action resolution
+│   │   ├── drop-dispatch.ts # Trait payload to provider-level move/import action resolution, plus the one drop executor
+│   │   ├── tree-live-source.ts # Owned page-independent source and transfer capability for clipboard and drop actions
 │   │   ├── href-utils.ts # Case-insensitive selection and normalized href helpers
 │   │   └── tree-drop-actions.ts # Move/import drop actions, taking a { path, title } target rather than a tree node so both views can call them
 │   ├── file-search/        # FileSearch native view and prop/state types; virtualized results
