@@ -432,6 +432,9 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | File-diff editor page composition (toolbar, revisions, and diff body) | `/src/renderer/editors/file-diff/FileDiffEditorView.ts` |
 | Browser editor coordinator (restore, navigation, active-tab state, page creation and sub-model lifecycle) | `/src/renderer/editors/browser/BrowserEditor.ts` |
 | Browser test-power access and adoption state (agent-opened or test-adopted page gate) | `/src/renderer/editors/browser/agent-access.ts`, `/src/renderer/editors/browser/BrowserTestPowerAdoption.ts` |
+| Once-per-run user consent memory for adopting a user-opened page for tests (per run id and page, last 8 runs) | `/src/renderer/editors/browser/BrowserTestAdoptionConsent.ts` |
+| Windows the test runner created (no consent prompt for adoption in them) | `/src/main/test-mode/runner-windows.ts` |
+| The one "private page session" rule in main (Tor, or in-memory and not the app session); used by downloads, client certificates and process metrics | `/src/main/browser/private-session.ts` |
 | Browser init scripts and storage state (document-start scripts, cookie/Web Storage capture and apply, redacted test logging) | `/src/main/cdp/cdp-init-scripts.ts`, `/src/main/cdp/cdp-storage-state.ts`, `/src/renderer/editors/browser/BrowserStorageState.ts`, `/src/renderer/editors/browser/BrowserStorageFacade.ts`, `/src/test-host/storage-state-redaction.ts` |
 | Browser request routing (page-scoped Fetch interception and routed-request log metadata) | `/src/main/cdp/cdp-request-routes.ts`, `/src/main/network-logger.ts`, `/src/renderer/editors/browser/BrowserRequestRoutes.ts` |
 | Browser captured downloads (test-page capture, MIME/URL metadata and run-folder attachment) | `/src/main/download-capture.ts`, `/src/renderer/editors/browser/BrowserDownloadCapture.ts`, `/src/test-host/captured-downloads.ts`, `/src/test-host/url-redaction.ts` |

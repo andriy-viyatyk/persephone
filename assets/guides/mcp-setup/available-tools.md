@@ -45,7 +45,7 @@ Useful paths include:
   resource paths, and `boards.assetsBaseUrl` / `boards.manifestUrl` for the published-board catalog.
 - `main.runtime.processes` for a point-in-time snapshot of Electron process memory, CPU use, uptime,
   and hosted window, webview, or frame URLs. Processes are sorted by private memory (working set
-  where private memory is unavailable); URL query strings and fragments are omitted.
+  where private memory is unavailable); URL query strings and fragments are omitted, and Incognito and Tor pages show as `[private page]`.
 - `main.unseenMode.enabled`, `main.unseenMode.managedCount`, `main.unseenMode.enable()`, and
   `main.unseenMode.disable()` to control process-wide animation and timer throttling while unseen.
 - `main.session.locked` for the current desktop session state and `windows[i].desktopVisible` for

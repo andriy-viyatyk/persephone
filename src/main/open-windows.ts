@@ -7,6 +7,7 @@ import { JsonFileStore } from "./json-file-store";
 import { WindowPages } from "../shared/types";
 import type { LaunchInput } from "../shared/launch-input";
 import { BoardRoot } from "../shared/board/board-root";
+import { BOARD_MANIFEST_FILE } from "../shared/board/board-manifest-schema";
 import { parseLaunchInputs } from "./launch-inputs";
 import { isTestInstance } from "./test-mode/instance-options";
 import fs from "node:fs";
@@ -208,7 +209,7 @@ class OpenWindows {
         if (typeof boardRoot !== "string" || !boardRoot.trim()) throw new Error("Invalid board root.");
         const resolvedRoot = path.resolve(boardRoot);
         const identity = BoardRoot.from(resolvedRoot);
-        if (!fs.existsSync(path.join(identity.path, "board-manifest.json"))) throw new Error(`Not a board folder: "${resolvedRoot}" is missing or has no board-manifest.json.`);
+        if (!fs.existsSync(path.join(identity.path, BOARD_MANIFEST_FILE))) throw new Error(`Not a board folder: "${resolvedRoot}" is missing or has no board-manifest.json.`);
         this.openBoardWindow(identity.path);
     };
 

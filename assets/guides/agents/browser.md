@@ -138,7 +138,8 @@ disposable session or a dedicated profile when persistence is needed. Test-runne
 one-navigation application are documented in [web-app regression tests](./web-app-tests/index.md).
 State files contain sign-in tokens and belong only in an existing git-ignored local folder.
 `storageState()` is available only on pages opened with `ctx.openBrowser()` or adopted with
-`ctx.usePage()`; user-opened incognito/Tor pages cannot be adopted.
+`ctx.usePage()`; user-opened incognito/Tor pages cannot be adopted, and adopting another page the user
+opened asks the user once per test run.
 
 ### Page-scoped test clipboard
 

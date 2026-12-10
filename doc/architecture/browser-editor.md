@@ -156,8 +156,10 @@ in Chrome), and then passes the **global app-wide rate limiter** (`globalPopupRa
 `src/ipc/popup-rate-limiter.ts`, keys `"tabs"` and `"popups"`, max 3 per 2 s), which stops cascades
 where each new tab opens more tabs. A denied open sends `"popups-blocked"` to the renderer, which counts
 it in `BrowserPromptsModel` (`blockedPopupCount`, `blockedPopupTabId`). Nested popups (opened from a
-popup window) keep their own rule in `guardPopupWindow`: the window must have been focused, and the
-same limiter applies to their tabs and windows. The renderer no longer rate-limits page-opened tabs
+popup window) use the same rule: `guardPopupWindow` gives each popup window its own `UserActivation` and
+`BrowserPopupGate`, fed by real mouse and key input in that window (`trackUserActivation`). Gaining
+focus is not a gesture, so a popup cannot open further windows or tabs without a fresh click or key press
+inside it. The popup's activation is kept in its `PopupEntry`. The renderer no longer rate-limits page-opened tabs
 itself; `BrowserPageLinkOpener.openLink(..., "page")` opens what main relayed.
 
 A notification bar appears below the loading indicator showing the blocked count. **Allow** sends
@@ -498,7 +500,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/automation/types.ts` | Renderer | Narrow automation, synthetic-input, navigation, and tab target interfaces |
 | `src/main/browser-service.ts` | Main | Browser service composition and IPC-facing methods |
 | `src/main/browser/BrowserGuest.ts`, `BrowserGuestRegistry.ts` | Main | Per-registration guest listeners, state, disposal, and lookup |
-| `src/main/browser/popup-gate.ts`, `user-activation.ts`, `unload-guard.ts`, `page-dialog-guard.ts`, `download-request-limiter.ts`, `browser-page-guard-service.ts` | Main | Page guards: gesture-gated tabs/popups and the per-tab Allow grant, async `beforeunload` confirm, one JS dialog at a time, automatic-download limit |
+| `src/main/browser/popup-gate.ts`, `user-activation.ts`, `unload-guard.ts`, `page-dialog-guard.ts`, `download-request-limiter.ts`, `browser-page-guard-service.ts` | Main | Page guards: gesture-gated tabs/popups (popup windows included) and the per-tab Allow grant, async `beforeunload` confirm, one JS dialog at a time, automatic-download limit |
 | `src/main/browser/popup-policy.ts` | Main | Popup window size clamp, origin title, nested-popup admission |
 | `src/main/browser-dom-snapshot.ts` | Main | DOM and loaded-resource collection, including iframe content |
 | `src/main/host-fullscreen-controller.ts` | Main | Per-window host fullscreen intent and registered-guest coordination |
@@ -511,7 +513,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/download-capture.ts` | Main | Captures armed test-page downloads outside the normal Save dialog flow |
 | `src/main/network-logger.ts` | Main | Per-page HTTP request/response logging via `session.webRequest`, circular buffer, IPC access |
 | `src/main/network-logger.ts` `recordRoutedRequest()` | Main | Records metadata for requests fulfilled or aborted before `session.webRequest` sees them |
-| `src/renderer/editors/browser/BrowserTestPowerAdoption.ts`, `agent-access.ts` | Renderer | Ephemeral `ctx.usePage()` adoption and shared test-power access predicate |
+| `src/renderer/editors/browser/BrowserTestPowerAdoption.ts`, `agent-access.ts` | Renderer | Ephemeral `ctx.usePage()` adoption (with `BrowserTestAdoptionConsent.ts`, the once-per-run user consent) and shared test-power access predicate |
 | `src/renderer/editors/browser/BrowserStorageState.ts`, `BrowserStorageFacade.ts` | Renderer | Storage-state workflow and current-page storage clear/set facade |
 | `src/renderer/editors/browser/BrowserRequestRoutes.ts` | Renderer | Browser facade adapter for page-scoped declarative routes |
 | `src/renderer/editors/browser/BrowserDownloadCapture.ts` | Renderer | Browser facade adapter for armed test-page download capture |
@@ -704,8 +706,13 @@ nothing in the app data folder, matching Chrome:
 - **Search history.** `searchHistoryManager.forSession(state)` returns no storage for a private page,
   so its queries and visited hostnames are not recorded and the profile's history is not suggested
   in its URL bar.
-- **Downloads.** `download-service.ts` tags a download from a browser guest on a non-persistent
-  session with `DownloadEntry.privateOwnerId` (the BrowserEditor id). Such an entry is never written
+- **Downloads.** `download-service.ts` finds the owning page of a download with `resolveBrowserPage`
+  (a registered guest first, then a popup window through `BrowserPopupRegistry.getOwner`). It tags a
+  download from a private session (`isPrivatePageSession`, `src/main/browser/private-session.ts`: Tor, or
+  any in-memory session except the app window's own) with `DownloadEntry.privateOwnerId` (the
+  BrowserEditor id). If a private download has no resolvable owner, it fails closed: the download is
+  cancelled with a notice and is never recorded, broadcast or listed. Popup downloads pass the same
+  download limiter and board URL claims as tab downloads. Such an entry is never written
   to `recentDownloads.json`, does not update the Save dialog's folder memory, and its events go only
   to the window hosting the page; `getDownloads()` without a viewer (agents, persistence) leaves it
   out. In the renderer, `downloadsInScope()` (`api/downloads.ts`) gives each toolbar's Downloads
@@ -1469,7 +1476,11 @@ Browser test powers are exposed as focused `BrowserEditorFacade` collaborators. 
 tracks ephemeral pages adopted by the web-app test runner; `agentMayUseBrowserTestPower` in
 `agent-access.ts` permits a page opened by the agent or adopted with `ctx.usePage()` in the current
 run. Adoption is removed at cleanup and is not persisted. Existing private-page restrictions still
-apply.
+apply. Adopting a page the user opened needs consent: `adoptForTestRun(runId?)` asks the main process
+(`AppApi.getTestAdoptionPolicy`: no consent in a test instance or a runner-created window, see
+`src/main/test-mode/runner-windows.ts`), then opens a confirmation dialog once per `(runId, pageId)`
+(`BrowserTestAdoptionConsent`, last 8 runs kept) and answers `"waiting-for-user"` until the user decides;
+the runner (`usePage` in `src/test-host/browser-helpers.ts`) polls until `"adopted"` or a 120 s timeout.
 
 `addInitScript()` stores source per browser tab through the CDP init-script owner and runs it on
 future documents before page-authored scripts. It covers the main frame and same-process child frames;

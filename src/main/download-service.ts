@@ -15,6 +15,9 @@ import { JsonFileStore } from "./json-file-store";
 import { rememberDirFromPick, resolveDefaultPath } from "./dialog-folder-memory";
 import { withNativeDialog } from "./native-dialog-tracker";
 import { browserGuests } from "./browser/BrowserGuestRegistry";
+import { browserPopups } from "./browser/BrowserPopupRegistry";
+import { isPrivatePageSession } from "./browser/private-session";
+import type { UserActivation } from "./browser/user-activation";
 import { registerSessionSource } from "./session-src-protocol";
 import { browserNetworkService } from "./browser-network-service";
 import { torService } from "./tor-service";
@@ -60,6 +63,13 @@ const recentStore = new JsonFileStore<DownloadEntry[]>("recentDownloads.json", {
     defaultValue: () => [],
     onSaveError: "warn",
 });
+/** The browser page a download belongs to: its editor id, the renderer hosting it, and its gesture state. */
+interface BrowserPageOwner {
+    ownerId: string;
+    host: WebContents;
+    activation: UserActivation;
+}
+
 /** The app renderer hosting a webview guest. */
 function browserHostOf(webContents: WebContents): WebContents | undefined {
     return (webContents as WebContents & { hostWebContents?: WebContents }).hostWebContents;
@@ -196,11 +206,12 @@ class DownloadService {
         else sendToRenderer(record.privateHost, endpoint, data);
     }
 
-    /** A download from a browser page on an in-memory session (incognito or Tor) belongs to that page. */
-    private privateOwner(webContents: WebContents): { ownerId: string; host: WebContents | undefined } | undefined {
-        if (webContents.session.isPersistent()) return undefined;
+    /** Whose browser page a webContents is: a registered tab guest or a popup window of one. The single
+     *  place downloads ask "which page is this", for the owner of a private download and the gesture state. */
+    private resolveBrowserPage(webContents: WebContents): BrowserPageOwner | undefined {
         const guest = browserGuests.getByWebContents(webContents);
-        return guest ? { ownerId: guest.tabId, host: browserHostOf(webContents) } : undefined;
+        if (guest) return { ownerId: guest.tabId, host: guest.senderWebContents, activation: guest.activation };
+        return browserPopups.getOwner(webContents.id);
     }
 
     private generateId(): string {
@@ -217,14 +228,21 @@ class DownloadService {
     }
 
     private handleWillDownload(item: DownloadItem, webContents: WebContents): void {
-        const guest = browserGuests.getByWebContents(webContents);
-        if (!guest) {
+        const page = this.resolveBrowserPage(webContents);
+        const isPrivate = isPrivatePageSession(webContents.session);
+        if (!page && isPrivate) {
+            // Fail closed: a private download with no known owner must never be recorded as a normal one.
+            item.cancel();
+            sendToBrowserHost(webContents, "eBoardNotify", { message: t("main.downloadPrivateOwnerUnknown"), type: "warning" } satisfies BoardNotifyMsg);
+            return;
+        }
+        if (!page) {
             return this.handleOrdinaryDownload(item, webContents);
         }
-        if (!downloadRequestLimiter.allow(webContents, guest.activation)) {
+        if (!downloadRequestLimiter.allow(webContents, page.activation)) {
             item.cancel();
             if (downloadRequestLimiter.shouldNotify(webContents)) {
-                sendToBrowserHost(webContents, "eBoardNotify", { message: t("main.downloadsBlocked"), type: "warning" } satisfies BoardNotifyMsg);
+                sendToRenderer(page.host, "eBoardNotify", { message: t("main.downloadsBlocked"), type: "warning" } satisfies BoardNotifyMsg);
             }
             return;
         }
@@ -241,12 +259,12 @@ class DownloadService {
                 || routed
                 ? registerSessionSource(webContents.session, url, torPartition, routed)
                 : undefined;
-            sendToBrowserHost(webContents, "eOpenClaimedBrowserDownload", {
+            sendToRenderer(page.host, "eOpenClaimedBrowserDownload", {
                 url,
                 boardRoot: claim.boardRoot,
                 ...(sessionHandle ? { sessionHandle } : {}),
             });
-            sendToBrowserHost(webContents, "eBoardNotify", {
+            sendToRenderer(page.host, "eBoardNotify", {
                 message: `${claim.boardName} claimed this download and opened its source URL.`,
                 type: "info",
             } satisfies BoardNotifyMsg);
@@ -255,7 +273,7 @@ class DownloadService {
 
         if (downloadCapture.capture(item, webContents)) return;
 
-        return this.handleOrdinaryDownload(item, webContents);
+        return this.handleOrdinaryDownload(item, webContents, isPrivate ? page : undefined);
     }
 
     private findBrowserUrlClaim(url: string): BrowserUrlMaskClaim | undefined {
@@ -265,7 +283,7 @@ class DownloadService {
         return undefined;
     }
 
-    private handleOrdinaryDownload(item: DownloadItem, webContents: WebContents): void {
+    private handleOrdinaryDownload(item: DownloadItem, webContents: WebContents, privateOwner?: BrowserPageOwner): void {
         // One Save dialog at a time per page; a page that already has a full queue loses the download.
         if (!this.savePaths.hasRoom(webContents.id)) { item.cancel(); return; }
         const id = this.generateId();
@@ -277,7 +295,6 @@ class DownloadService {
         const tempPath = path.join(tempDirectory, id + ".part");
         if (!preparePath(tempDirectory)) { item.cancel(); return; }
         item.setSavePath(tempPath);
-        const privateOwner = this.privateOwner(webContents);
         const entry: DownloadEntry = {
             id, filename: item.getFilename(), url: item.getURL(), totalBytes: item.getTotalBytes(),
             receivedBytes: 0, status: "downloading", startTime: Date.now(),

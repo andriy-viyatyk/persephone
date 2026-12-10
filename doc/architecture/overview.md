@@ -91,7 +91,8 @@ The instance endpoint is a Windows named pipe on Windows and a Unix-domain socke
 start and profile probing fails closed. On Linux, startup probes an existing socket before reclaiming
 a stale socket path, and shutdown removes the socket owned by that process. Linux launches hand off
 through Electron's single-instance lock and `second-instance` event; the Rust named-pipe launcher
-remains Windows-only.
+remains Windows-only. A `BOARD <path>` message goes through `openWindows.openBoardWindowFromRequest`,
+which requires a folder with a board manifest, so the pipe cannot open a window for any other path.
 
 Main passes the profile name to renderer windows at creation. Unconfigured named profiles use
 ports 7965 (MCP), 7800 (Mneme), 7966 (video streaming), and 9052 (Tor); explicit settings
@@ -417,7 +418,7 @@ See [scripting.md](./scripting.md).
   them, and `tools.unregisterToolset` revokes a registered root without deleting its folder. There
   is no manifest-trimming flag, because there is nothing left to trim.
 - The `call` MCP tool is routed in main: `main` and `windows[i]` are resolved against main-process descriptors, while the remainder is forwarded to the selected renderer and resolved against its AiVision root. Main-process script evaluation is a separately settings-gated branch (`Settings → MCP Server → Allow main-process scripts`); `AppWrapper.call()` does not provide that branch.
-- The main-process `runtime.processes` property provides a point-in-time snapshot of Electron process memory, CPU, uptime, and hosted window/webview/frame URLs, sorted by private memory where available and working set otherwise. URL query strings and fragments are omitted; private memory is available on Windows.
+- The main-process `runtime.processes` property provides a point-in-time snapshot of Electron process memory, CPU, uptime, and hosted window/webview/frame URLs, sorted by private memory where available and working set otherwise. URL query strings and fragments are omitted, and processes hosting Incognito or Tor pages report `[private page]` instead of a URL (`isPrivatePageSession`, `src/main/browser/private-session.ts`); private memory is available on Windows.
 - MCP `call` result shaping is general-purpose: when any resolved member returns `{ type: "image", data, mimeType }` or `{ image: { data, mimeType }, ...metadata }`, the main-process adapter emits metadata as text plus a native MCP image content block. The capability is not specific to browser screenshots.
 - Renderer `call` results can carry a leading attention block for open renderer dialogs, popup menus, and unanswered inline Log View dialogs. Each inline dialog is reported once per renderer while unresolved. If the action itself opens a blocking renderer dialog, the call returns a pending result while the action continues; a subsequent `call` can inspect `dialogs[i]` and use its adapter's `click(button)` or `cancel()` path. Popup menus are exposed as `menus[0]` with read-only item snapshots and `click(label)` / `close()` actions.
 - The renderer AiVision root also exposes curated `ui.elements` declarations with live visibility and resolved selectors, plus `ui.highlight(name, message?)`, which delegates to the app highlight overlay and resolves once the overlay is drawn. The element list is intentionally curated rather than an exhaustive DOM inventory.

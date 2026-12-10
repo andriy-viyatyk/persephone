@@ -24,6 +24,8 @@ export interface AppApi {
     unregisterAsDefaultBrowser: () => Promise<void>;
     isRegisteredAsDefaultBrowser: () => Promise<boolean>;
     openDefaultAppsSettings: () => Promise<void>;
+    /** Whether adopting a page of the calling window for a test run needs the user's consent. */
+    getTestAdoptionPolicy: () => Promise<{ consentRequired: boolean }>;
 }
 
 export interface AppEvents {

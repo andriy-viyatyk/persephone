@@ -104,6 +104,9 @@
     "api.removeSiteExtensionTitle": "サイト拡張機能の削除",
     "api.scriptErrorTitle": "スクリプト エラー",
     "api.toolsetTemplateCopyFailed": "ツールセットを作成しましたが、テンプレートをコピーできませんでした: {error}",
+    "api.testAccessConfirmation": "テスト実行がページ「{title}」（{host}）へのテストアクセスを要求しています。ページのCookie（ログイン用Cookieを含む）の読み取り、リクエストの傍受、ストレージの変更が可能になります。このテスト実行を自分で開始した場合にのみ許可してください。",
+    "api.testAccessTitle": "テストアクセスを許可",
+    "main.downloadPrivateOwnerUnknown": "このプライベートページのダウンロードをページに関連付けられなかったため、キャンセルされました。ページの読み込みが完了してから、もう一度お試しください。",
     "api.triggerSuggestion": "トリガー",
     "api.tsProjectTruncated": {
       "other": "TypeScript プロジェクトの IntelliSense は {count} 個のファイルを読み込みました。大きいファイルと上限を超えたファイルはスキップされました。"
@@ -2174,6 +2177,9 @@
     "api.removeSiteExtensionTitle": "dc40bf29",
     "api.scriptErrorTitle": "6626d7a8",
     "api.toolsetTemplateCopyFailed": "4e07bc12",
+    "api.testAccessConfirmation": "b42259bf",
+    "api.testAccessTitle": "86b001fc",
+    "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",
     "api.unhandledPromiseRejection": "fde6a91c",

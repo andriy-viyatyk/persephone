@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { formatPath, parsePath, type PathSegment } from "ai-vision";
 import type { McpClient, McpImage } from "./client.js";
 import { errMessage } from "../shared/utils.js";
@@ -12,6 +13,8 @@ export { EnvironmentStopError } from "./attention-policy.js";
 
 /** Owns test-window selection, identity checks, and every path scoped by the runner. */
 export class TestWindowOwner {
+    /** One id per run (this owner lives for one run); the app remembers the user's test-access answers by it. */
+    readonly runId = randomUUID();
     private constructor(readonly mode: TestWindowMode, private readonly identity?: WindowIdentity) {}
     get index(): number | undefined { return this.identity?.index; }
     get identityInfo(): Readonly<WindowIdentity> | undefined { return this.identity; }

@@ -103,7 +103,8 @@ App** to hand it to the system default. When Persephone has a matching built-in 
 Monaco language for the file type, **Open in Persephone** also opens the file in a Persephone tab.
 **Show in Folder** opens its location in File Explorer. Use **Clear** in the popup header to remove
 completed, failed, and cancelled entries from the list. Incognito and Tor pages list only their own
-downloads.
+downloads, including downloads started from their pop-up windows. If a private download cannot be tied to its
+page, it is cancelled with a notice instead of being listed; try again once the page has loaded.
 
 Linux keyring, Widevine DRM, downloads and unavailable Windows single sign-on are covered in [Network and agent API](network-and-agent.md#linux-browser-security-and-drm).
 

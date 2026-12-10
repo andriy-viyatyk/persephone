@@ -90,7 +90,7 @@ const RUNTIME_MEMBERS: readonly IAiMember[] = [
     { name: "paths", kind: "property", summary: "userData, appData, exe, temp, documents, downloads." },
     { name: "uptimeSeconds", kind: "property", summary: "Main-process uptime." },
     { name: "memoryUsage", kind: "property", summary: "Main-process memory usage." },
-    { name: "processes", kind: "property", summary: "Memory and CPU of every Electron process, largest first, with the URLs each hosts." },
+    { name: "processes", kind: "property", summary: "Memory and CPU of every Electron process, largest first, with the URLs each hosts; Incognito and Tor pages show as [private page]." },
 ];
 
 const SCRIPT_MEMBERS: readonly IAiMember[] = [

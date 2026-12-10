@@ -115,7 +115,7 @@ Storage is seeded at document start only for matching origins. The temporary scr
 the initial navigation settles; a redirect or early reload can reseed a matching origin before
 then. Store state files only in an existing git-ignored local folder: they contain sign-in tokens.
 `ctx.usePage()` adopts normal browser pages for storage-state capture and releases adoption at
-cleanup; user-opened incognito/Tor pages cannot be adopted. See the [save/load example](./call-boundary-and-examples.md#storage-state).
+cleanup; user-opened incognito/Tor pages cannot be adopted, and a page the user opened asks the user once per run. See the [save/load example](./call-boundary-and-examples.md#storage-state).
 
 ### Route page requests
 

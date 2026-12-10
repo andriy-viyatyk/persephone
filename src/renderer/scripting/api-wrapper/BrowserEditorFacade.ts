@@ -67,7 +67,7 @@ const BROWSER_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "storage", kind: "property", node: true, summary: "The page's local and session storage." },
     { name: "clock", kind: "property", node: true, summary: "Fake page time and timers." },
     { name: "clipboard", kind: "property", node: true, summary: "The page's clipboard, isolated for tests." },
-    { name: "adoptForTestRun", kind: "method", signature: "adoptForTestRun(): void", summary: "Web-app test runner: allow test powers on this selected page for the current run.", hidden: true },
+    { name: "adoptForTestRun", kind: "method", signature: "adoptForTestRun(runId?): Promise<'adopted' | 'waiting-for-user'>", summary: "Web-app test runner: allow test powers on this selected page for the current run; a page the user opened asks the user once per run and answers 'waiting-for-user' until they decide.", hidden: true },
     { name: "releaseFromTestRun", kind: "method", signature: "releaseFromTestRun(): void", summary: "Web-app test runner: release test powers from this selected page.", hidden: true },
     { name: "applyStorageStateForTestRun", kind: "method", signature: "applyStorageStateForTestRun(state: IBrowserStorageState): Promise<string>", summary: "Web-app test runner: apply cookies and register one-navigation storage seeding.", hidden: true },
     { name: "clearClipboardForTestRun", kind: "method", signature: "clearClipboardForTestRun(): Promise<void>", summary: "Web-app test runner: reset page clipboard state and remove its recorder registration.", hidden: true },
@@ -650,7 +650,11 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
     get clipboard(): IBrowserClipboard { return this.clipboardFacade; }
     get clock(): IBrowserClock { return this.clockFacade; }
 
-    adoptForTestRun(): void { this.model.testPowerAdoption.adopt(); }
+    /** Runner call: "adopted", or "waiting-for-user" while the user's consent prompt for a page they opened is open. */
+    adoptForTestRun(runId?: string): Promise<"adopted" | "waiting-for-user"> {
+        if (runId !== undefined && typeof runId !== "string") throw new Error("Invalid test run id");
+        return this.model.testPowerAdoption.adopt(runId);
+    }
     async releaseFromTestRun(): Promise<void> {
         const registrationKeys = [
             ...this.model.state.get().tabs.map(tab => this.model.guest.key(tab.id)),

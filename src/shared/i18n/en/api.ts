@@ -53,6 +53,8 @@ export const apiCatalog = {
     triggerSuggestion: { message: "Trigger", note: "Inline completion item category label for a script library trigger." },
     removeSiteExtensionTitle: { message: "Remove site extension" },
     removeSiteExtensionConfirmation: { message: "Remove site extension \"{name}\" and its folder?", note: "Removal confirmation; `{name}` is the site's extension name." },
+    testAccessTitle: { message: "Allow test access" },
+    testAccessConfirmation: { message: "A test run is asking for test access to the page \"{title}\" ({host}). It can read the page's cookies, including sign-in cookies, intercept its requests and change its storage. Allow only if you started this test run.", note: "Consent prompt; `{title}` is the page title and `{host}` its host name." },
     toolsetTemplateCopyFailed: { message: "Toolset created, but the template could not be copied: {error}" },
     recordingCouldNotStart: { message: "Could not start recording: {error}" },
     recordingFailed: { message: "Recording failed: {error}" },

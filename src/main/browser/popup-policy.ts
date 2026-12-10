@@ -1,6 +1,7 @@
 import { BrowserWindow, screen, WebContents } from "electron";
 import { globalMuteService } from "../global-mute-service";
-import { globalPopupRateLimiter } from "../../ipc/popup-rate-limiter";
+import { BrowserPopupGate } from "./popup-gate";
+import { trackUserActivation, UserActivation } from "./user-activation";
 import type { BrowserEvent } from "../../ipc/browser-ipc";
 import { getPageOpenAction } from "../../shared/browser-navigation-policy";
 import { attachNavigationSchemeGuards } from "./navigation-scheme-guards";
@@ -76,14 +77,15 @@ export function guardPopupWindow(
     childWindow: BrowserWindow,
     sender: WebContents,
     sendEvent: SendEvent,
-    registerPopup: (window: BrowserWindow, openerId: string, opener: WebContents) => string | undefined,
+    registerPopup: (window: BrowserWindow, openerId: string, opener: WebContents, activation: UserActivation) => string | undefined,
     openerId: string,
     opener: WebContents,
 ): void {
-    let userActivated = false;
-    childWindow.once("focus", () => { userActivated = true; });
-
     const childContents = childWindow.webContents;
+    // Opening a window from a popup needs a gesture inside it, as in a tab; gaining focus is not a gesture.
+    const activation = new UserActivation();
+    const gate = new BrowserPopupGate(childContents, activation);
+    trackUserActivation(childContents, activation);
     globalMuteService.register(childContents, "popup");
     attachNavigationSchemeGuards(childContents);
     guardPageDialogs(childContents);
@@ -91,8 +93,7 @@ export function guardPopupWindow(
     childContents.setWindowOpenHandler(({ url, disposition, features }) => {
         if (getPageOpenAction(url) !== "open") return { action: "deny" };
         const tab = disposition === "foreground-tab" || disposition === "background-tab";
-        const activated = userActivated || desktopPlacement.hasFocusRequest(childWindow);
-        if (!activated || !globalPopupRateLimiter.check(tab ? "tabs" : "popups")) {
+        if (!gate.allowOpen(tab ? "tabs" : "popups")) {
             sendEvent("popups-blocked", { url });
             return { action: "deny" };
         }
@@ -102,7 +103,7 @@ export function guardPopupWindow(
         }
         return { action: "allow", overrideBrowserWindowOptions: popupWindowOptions(childWindow.getBounds(), features) };
     });
-    const popupId = registerPopup(childWindow, openerId, opener);
+    const popupId = registerPopup(childWindow, openerId, opener, activation);
     if (!popupId) return;
     childContents.on("did-create-window", (grandchild, details) => {
         if (destroyPopupWithNodeIntegration(grandchild, details)) return;

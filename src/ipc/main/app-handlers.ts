@@ -6,6 +6,8 @@ import { versionService } from "../../main/version-service";
 import * as browserRegistration from "../../main/browser-registration";
 import { setMainLocale } from "../../main/i18n-locale";
 import { getSiteExtensionRuntime } from "../../main/site-extension-runtime";
+import { isTestInstance } from "../../main/test-mode/instance-options";
+import { isRunnerWindow } from "../../main/test-mode/runner-windows";
 import type { AppApi } from "../contracts/app";
 import { bindDomain } from "./endpoint-registry";
 
@@ -31,7 +33,11 @@ export function initAppHandlers(): void {
         registerAsDefaultBrowser: async () => browserRegistration.registerAsDefaultBrowser(),
         unregisterAsDefaultBrowser: async () => browserRegistration.unregisterAsDefaultBrowser(),
         isRegisteredAsDefaultBrowser: async () => browserRegistration.isRegisteredAsDefaultBrowser(),
-        openDefaultAppsSettings: async () => browserRegistration.openDefaultAppsSettings()
+        openDefaultAppsSettings: async () => browserRegistration.openDefaultAppsSettings(),
+        // A throwaway test instance and a runner-created window are the run's own; any other window is the user's.
+        getTestAdoptionPolicy: async (event: IpcMainEvent) => ({
+            consentRequired: !isTestInstance() && !isRunnerWindow(BrowserWindow.fromWebContents(event.sender)),
+        }),
     });
 }
 

@@ -11,4 +11,5 @@ export const mainCatalog = {
     unsavedChangesCancel: { message: "Cancel" },
     preventMoreDialogs: { message: "Prevent this page from creating additional dialogs" },
     downloadsBlocked: { message: "This page tried to download several files automatically. The extra downloads were blocked; click a download link to download a file." },
+    downloadPrivateOwnerUnknown: { message: "This private page's download could not be attributed to the page and was cancelled. Try again once the page has loaded." },
 } satisfies Record<string, EnglishCatalogEntry>;

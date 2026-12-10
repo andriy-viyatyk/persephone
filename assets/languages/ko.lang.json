@@ -104,6 +104,9 @@
     "api.removeSiteExtensionTitle": "사이트 확장 제거",
     "api.scriptErrorTitle": "스크립트 오류",
     "api.toolsetTemplateCopyFailed": "도구 모음을 만들었지만 템플릿을 복사하지 못했습니다: {error}",
+    "api.testAccessConfirmation": "테스트 실행에서 “{title}” 페이지({host})에 대한 테스트 액세스를 요청하고 있습니다. 로그인 쿠키를 포함한 페이지의 쿠키를 읽고, 요청을 가로채고, 저장소를 변경할 수 있습니다. 직접 이 테스트 실행을 시작한 경우에만 허용하세요.",
+    "api.testAccessTitle": "테스트 액세스 허용",
+    "main.downloadPrivateOwnerUnknown": "이 비공개 페이지의 다운로드를 페이지와 연결할 수 없어 취소되었습니다. 페이지 로드가 끝난 후 다시 시도하세요.",
     "api.triggerSuggestion": "트리거",
     "api.tsProjectTruncated": {
       "other": "TypeScript 프로젝트 IntelliSense에서 파일 {count}개를 로드했습니다. 크기가 큰 파일과 제한을 초과한 파일은 건너뛰었습니다."
@@ -2174,6 +2177,9 @@
     "api.removeSiteExtensionTitle": "dc40bf29",
     "api.scriptErrorTitle": "6626d7a8",
     "api.toolsetTemplateCopyFailed": "4e07bc12",
+    "api.testAccessConfirmation": "b42259bf",
+    "api.testAccessTitle": "86b001fc",
+    "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",
     "api.unhandledPromiseRejection": "fde6a91c",

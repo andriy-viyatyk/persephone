@@ -85,7 +85,11 @@ per-test cleanup. A session page adopted in an owned run or a runner-created att
 protected during per-test cleanup, but its containing window is disposed at run end.
 `ctx.openBrowser` remains the choice when the test should create a fresh page and automate sign-in.
 `ctx.usePage()` adopts the matched page for test-only storage-state access. User-opened incognito or
-Tor pages are refused; ordinary pages remain open and are not navigated. Cleanup clears init-script
+Tor pages are refused; ordinary pages remain open and are not navigated. The first `usePage` of a page
+the user opened (for example in a `--window` you selected) asks the user once per run to allow test
+access, and the answer is remembered for that run; a denial fails `usePage`, and no answer within
+120 seconds fails the test. Pages in a runner-created window, in an owned test instance, or opened by
+the run do not ask. Cleanup clears init-script
 registrations and releases adoption even if its later page snapshot fails. A captured state reads
 cookies from that page's profile/partition for its current URL, so treat it as a secret. See the
 [storage-state example](./call-boundary-and-examples.md#storage-state).

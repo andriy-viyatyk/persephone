@@ -10,19 +10,15 @@
  * machines relies on — an origin-named picker for them is a recorded follow-up
  * (US-2142, Deferred).
  */
-import { app, session, type WebContents } from "electron";
-import { appPartition } from "./constants";
+import { app, type WebContents } from "electron";
 import { browserNetworkService } from "./browser-network-service";
-import { torService } from "./tor-service";
+import { isPrivatePageSession } from "./browser/private-session";
 
 /** True when `contents` may use Electron's default certificate selection. */
 function allowsDefaultSelection(contents: WebContents | null): boolean {
     if (!contents || contents.isDestroyed()) return false;
     const ses = contents.session;
-    if (torService.isTorSession(ses) || browserNetworkService.isProxiedSession(ses)) return false;
-    // In-memory sessions are Incognito and Tor pages (and their popups). The app
-    // window's own session is in-memory too, but is not a web page.
-    return ses.isPersistent() || ses === session.fromPartition(appPartition);
+    return !isPrivatePageSession(ses) && !browserNetworkService.isProxiedSession(ses);
 }
 
 /** Register the policy. Call once during main-process setup, before `ready`. */

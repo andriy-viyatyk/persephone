@@ -10,7 +10,6 @@ export class DesktopPlacementService {
     private target: ResolvedVirtualDesktop | undefined;
     private started = false;
     private readonly placedWindows = new WeakSet<BrowserWindow>();
-    private readonly focusRequested = new WeakSet<BrowserWindow>();
 
     private readonly onBrowserWindowCreated = (_event: Electron.Event, window: BrowserWindow): void => {
         if (!this.target) return;
@@ -85,15 +84,6 @@ export class DesktopPlacementService {
         return this.target !== undefined;
     }
 
-    /**
-     * True once code asked to focus this placed window. The guard swallows `focus()`, so the
-     * window never gets a real `focus` event; callers that treat focus as user attention (the
-     * pop-up policy's nested-pop-up gate) use this instead.
-     */
-    hasFocusRequest(window: BrowserWindow): boolean {
-        return this.focusRequested.has(window);
-    }
-
     private installGuards(window: BrowserWindow): void {
         const showInactive = window.showInactive.bind(window);
         let placed = false;
@@ -104,7 +94,7 @@ export class DesktopPlacementService {
             }
             showInactive();
         };
-        window.focus = (): void => { this.focusRequested.add(window); };
+        window.focus = (): void => {};
         // Win32 restore (SW_RESTORE) activates the window, which switches the user to its desktop.
         // showInactive() (SW_SHOWNOACTIVATE) restores a minimized window without activating it.
         window.restore = (): void => { if (window.isMinimized()) showInactive(); };

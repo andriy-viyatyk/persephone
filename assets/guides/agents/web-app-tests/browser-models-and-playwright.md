@@ -57,7 +57,8 @@ first navigation; Web Storage is seeded at document start for matching origins. 
 as credentials and keep them in an ignored local directory. `storageState()` returns the whole
 state by default; with an explicit `maxLength` that is too small it fails and asks you to raise the
 cap, instead of returning partial state. `usePage` accepts normal-profile pages;
-user-opened Incognito and Tor pages are refused.
+user-opened Incognito and Tor pages are refused. A page the user opened asks the user once per run
+before it is adopted; pages in a runner-created window do not.
 For setup examples, see [attached runs and results](./attached-runs-and-results.md).
 
 Cleanup releases adopted-page test access and resets test-owned clipboard recording, routes, fake

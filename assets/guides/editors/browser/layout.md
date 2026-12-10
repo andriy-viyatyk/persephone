@@ -202,7 +202,8 @@ or when the page leaves full screen → `browser-exclusive-access-notice`.
 
 The bar counts tabs and windows the page tried to open without a click in it. **Allow** lets the tab
 that was blocked open them from its current site until that tab moves to another site; other tabs and
-sites are not affected.
+sites are not affected. A pop-up window follows the same rule: it needs a fresh click or key press inside
+it for each tab or window it opens, and just gaining focus does not count.
 
 ### When the Tor overlay is open
 

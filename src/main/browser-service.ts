@@ -132,7 +132,7 @@ function registerWebview(event: IpcMainEvent, request: BrowserRegisterRequest): 
             removeFromRegistry: (current) => browserGuests.removeIfCurrent(current),
             unregisterFromRegistry: (current) => browserGuests.unregister(current.key),
             isCurrent: (current) => browserGuests.get(current.key) === current,
-            registerPopup: (window, rootKey, openerId, opener, popupSender) => browserPopups.register({ window, rootKey, openerId, immediateOpener: opener, sender: popupSender }),
+            registerPopup: (window, rootKey, openerId, opener, popupSender, activation) => browserPopups.register({ window, rootKey, openerId, immediateOpener: opener, sender: popupSender, activation }),
             sendPopupEvent: (rootKey, popupSender, type, data) => browserPopups.sendEvent(rootKey, popupSender, type, data),
         },
     });

@@ -5,6 +5,7 @@ import path from "node:path";
 import { isWindows } from "../shared/platform";
 import { profileSocketName } from "../shared/profile-socket";
 import { applicationProfileName } from "./application-profile";
+import { errMessage } from "../shared/utils";
 import { openWindows } from "./open-windows";
 import { parseLaunchArguments } from "./utils";
 
@@ -28,7 +29,8 @@ function handleMessage(message: string): void {
         dispatchInputs(parseLaunchArguments([argument], process.cwd()));
     } else if (trimmed.startsWith("BOARD ")) {
         const root = trimmed.substring(6).trim();
-        if (root) dispatchInputs([{ kind: "board", path: root }]);
+        // The pipe is reachable by any process of this user: only a real board folder opens a window.
+        if (root) void openWindows.openBoardWindowFromRequest(root).catch((error: unknown) => console.warn("Pipe BOARD request refused: " + errMessage(error)));
     } else if (trimmed === "SHOW") {
         openWindows.bringToFront();
     } else if (trimmed.startsWith("DIFF ")) {

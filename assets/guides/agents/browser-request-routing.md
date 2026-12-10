@@ -8,7 +8,7 @@ summary: "Configure declarative, page-scoped browser request routes in web-app t
 
 The browser editor exposes `route(urlOrRegex, response, options?)`, `unroute(urlOrRegex?)`, and
 `unrouteAll()`. Routing is available only on an agent-opened page (`ctx.openBrowser()`) or a page
-adopted for the current run with `ctx.usePage()`. An ordinary user page is refused, including a
+adopted for the current run with `ctx.usePage()` (a user-opened page asks the user once per run). An ordinary user page is otherwise refused, including a
 user-opened Incognito or Tor page. The declarations belong to one browser guest and remain active
 through navigation; they are not shared by tabs that use the same profile.
 

@@ -2,6 +2,7 @@ import { openWindows } from "../../open-windows";
 import type { OpenWindowData } from "../../open-windows";
 import { errMessage } from "../../../shared/utils";
 import { normalizeWindowName } from "../../window-names";
+import { markRunnerWindow } from "../../test-mode/runner-windows";
 
 const WINDOW_READY_TIMEOUT = 30_000;
 
@@ -17,6 +18,7 @@ export class TestWindowOperations {
         const record = this.windows.createWindow();
         const identity = this.identityOf(record);
         this.created.set(this.key(identity), identity);
+        markRunnerWindow(record.window?.window);
         try {
             await waitForWindow(record, WINDOW_READY_TIMEOUT);
             this.assertLive(identity);
@@ -75,6 +77,7 @@ export class TestWindowOperations {
         const record = this.windows.createWindow();
         const identity = this.identityOf(record);
         this.created.set(this.key(identity), identity);
+        markRunnerWindow(record.window?.window);
         try {
             this.windows.setWindowName(identity.index, name);
             await waitForWindow(record, WINDOW_READY_TIMEOUT);

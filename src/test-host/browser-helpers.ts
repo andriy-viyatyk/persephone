@@ -7,6 +7,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { BrowserCookie } from "../ipc/browser-ipc.js";
 
+// Adopting a page the user opened waits for their answer to a consent prompt in the app.
+/** How often the runner asks again while the user has not answered. */
+const ADOPTION_POLL_INTERVAL_MS = 500;
+/** How long the runner waits for the user's answer before the test fails. */
+const ADOPTION_PROMPT_TIMEOUT_MS = 120_000;
+
 type LogHostEvent = (event: string, details: Record<string, unknown>) => void;
 export interface BrowserPage { id: string; editor: string; title?: string; url?: string; }
 export interface UsePageOptions { url?: string | RegExp; title?: string | RegExp; }
@@ -88,10 +94,34 @@ export async function usePage(
     if (matches.length !== 1) throw new Error(`ctx.usePage matched ${matches.length} pages.`);
     const match = matches[0];
     assertActive();
-    await testWindow.call(getClient(), `pages[${JSON.stringify(match.id)}].editor.adoptForTestRun`, [], requestTimeout);
+    await adoptPage(match.id, testWindow, getClient, requestTimeout, assertActive);
     assertActive();
     sessionPages.add(match.id);
     return editorHandle(context, match.id);
+}
+
+/**
+ * Ask the app to adopt a page for this run. A page the user opened makes the app ask the user once per run;
+ * until they answer, the call returns "waiting-for-user" and is repeated. `dialog` is set because the
+ * consent dialog the call opens is expected, not an unexpected attention error.
+ */
+async function adoptPage(
+    pageId: string,
+    testWindow: TestWindowOwner,
+    getClient: () => McpClient,
+    requestTimeout: number,
+    assertActive: () => void,
+): Promise<void> {
+    const deadline = Date.now() + ADOPTION_PROMPT_TIMEOUT_MS;
+    for (;;) {
+        const result = await testWindow.call(getClient(), `pages[${JSON.stringify(pageId)}].editor.adoptForTestRun`, [testWindow.runId], requestTimeout, undefined, true);
+        assertActive();
+        if (result === "adopted") return;
+        if (result !== "waiting-for-user") throw new Error("The browser page returned an unexpected test access answer.");
+        if (Date.now() >= deadline) throw new Error("The user did not answer the test access prompt in time.");
+        await new Promise((resolve) => setTimeout(resolve, ADOPTION_POLL_INTERVAL_MS));
+        assertActive();
+    }
 }
 
 export async function beginPageOwnership(client: McpClient, log: LogHostEvent, testWindow: TestWindowOwner): Promise<OwnershipSnapshot> {

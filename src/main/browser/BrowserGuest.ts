@@ -31,7 +31,7 @@ export interface BrowserGuestHooks {
     removeFromRegistry(guest: BrowserGuest): void;
     unregisterFromRegistry(guest: BrowserGuest): void;
     isCurrent(guest: BrowserGuest): boolean;
-    registerPopup(window: BrowserWindow, rootKey: string, openerId: string, opener: WebContents, sender: WebContents): string | undefined;
+    registerPopup(window: BrowserWindow, rootKey: string, openerId: string, opener: WebContents, sender: WebContents, activation: UserActivation): string | undefined;
     sendPopupEvent(rootKey: string, sender: WebContents, type: BrowserEvent["type"], data: BrowserEvent["data"]): void;
 }
 
@@ -186,8 +186,8 @@ export class BrowserGuest {
             this.releaseLostPress("a popup window");
             const sendPopupEvent = (type: BrowserEvent["type"], data: BrowserEvent["data"]): void =>
                 hooks.sendPopupEvent(rootKey, rootSender, type, data);
-            const registerPopup = (window: BrowserWindow, openerId: string, opener: WebContents): string | undefined =>
-                hooks.registerPopup(window, rootKey, openerId, opener, rootSender);
+            const registerPopup = (window: BrowserWindow, openerId: string, opener: WebContents, activation: UserActivation): string | undefined =>
+                hooks.registerPopup(window, rootKey, openerId, opener, rootSender, activation);
             guardPopupWindow(childWindow, rootSender, sendPopupEvent, registerPopup, rootTabId, rootContents);
             desktopPlacement.showPlacedWindow(childWindow);
         });
@@ -201,11 +201,10 @@ export class BrowserGuest {
     }
 
     private trackPress(mouse: Electron.MouseInputEvent): void {
+        this.activation.noteMouse(mouse);
         if (mouse.type === "mouseDown") {
-            this.activation.note();
             this.pressed = { x: mouse.x, y: mouse.y, button: mouse.button ?? "left" };
         } else if (mouse.type === "mouseUp") {
-            this.activation.note();
             this.pressed = null;
         } else if (mouse.type === "mouseMove" && this.pressed) {
             this.pressed.x = mouse.x;
@@ -236,7 +235,7 @@ export class BrowserGuest {
         const parentWindow = BrowserWindow.fromWebContents(this.senderWebContents);
         if (parentWindow) this.hooks.forwardVoiceTypingInput(parentWindow, event, input, this.webContents);
         if (input.type !== "keyDown" || event.defaultPrevented) return;
-        this.activation.note();
+        this.activation.noteKey(event, input);
         if (input.key === "Escape" && this.htmlFullscreen) {
             event.preventDefault();
             void this.exitFullscreen().catch((): void => undefined);

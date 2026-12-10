@@ -1,12 +1,15 @@
 import { app, webContents } from "electron";
+import { isPrivatePageSession } from "../../browser/private-session";
 
 /** Longest owner URL reported per process; query strings are dropped before this cut. */
 const OWNER_URL_MAX_LENGTH = 160;
+/** Reported instead of the URL for a process that hosts an Incognito or Tor page. */
+const PRIVATE_PAGE_URL = "[private page]";
 
 export interface ProcessOwnerSnapshot {
     /** Electron WebContents type (window, webview, …), or "frame" for an out-of-process iframe. */
     kind: string;
-    /** Origin and path of the loaded URL; the query and fragment are dropped. */
+    /** Origin and path of the loaded URL (query and fragment dropped), or `[private page]` for Incognito and Tor pages. */
     url: string;
 }
 
@@ -47,8 +50,21 @@ function ownerUrl(rawUrl: string): string {
         : withoutQuery;
 }
 
+/** OS process ids that host a frame of an Incognito or Tor page (or popup); their URLs are never reported. */
+function collectPrivateProcessIds(): Set<number> {
+    const ids = new Set<number>();
+    for (const contents of webContents.getAllWebContents()) {
+        if (contents.isDestroyed() || !isPrivatePageSession(contents.session)) continue;
+        for (const frame of contents.mainFrame.framesInSubtree) {
+            if (!frame.isDestroyed()) ids.add(frame.osProcessId);
+        }
+    }
+    return ids;
+}
+
 function collectOwners(): Map<number, ProcessOwnerSnapshot[]> {
     const owners = new Map<number, ProcessOwnerSnapshot[]>();
+    const privateProcessIds = collectPrivateProcessIds();
     for (const contents of webContents.getAllWebContents()) {
         if (contents.isDestroyed()) continue;
         // Walk the frames, not just the WebContents: a board runs in an out-of-process iframe of
@@ -59,7 +75,7 @@ function collectOwners(): Map<number, ProcessOwnerSnapshot[]> {
             const list = owners.get(frame.osProcessId) ?? [];
             // Same-process subframes add nothing; one entry per document that owns a process.
             if (!isMainFrame && frame.parent?.osProcessId === frame.osProcessId) continue;
-            const url = ownerUrl(frame.url);
+            const url = privateProcessIds.has(frame.osProcessId) ? PRIVATE_PAGE_URL : ownerUrl(frame.url);
             // A webview guest is listed both as its own WebContents and as a frame of its embedder.
             if (list.some((owner) => owner.url === url)) continue;
             list.push({ kind: isMainFrame ? contents.getType() : "frame", url });

@@ -39,7 +39,8 @@ registrations. `waitForDownload()` is limited to agent-opened or test-adopted pa
 are declarative, page-scoped, and limited to test-power pages; the newest matching route wins. See
 [Browser automation](../browser.md) for lifecycle details.
 The browser editor also exposes `storageState()` and page-scoped `storage.clear()` / `storage.set()`.
-Hidden `adoptForTestRun()`, `releaseFromTestRun()`, and `applyStorageStateForTestRun(state)` members
+Hidden `adoptForTestRun(runId?)` (answers `"adopted"` or `"waiting-for-user"` while the user decides),
+`releaseFromTestRun()`, and `applyStorageStateForTestRun(state)` members
 support the web-app test runner through the same call tree. Storage state contains sensitive cookie
 and origin data; see the browser and web-app test guides for access and persistence behavior.
 The browser editor also exposes `clipboard.arm()`, `clipboard.readText()`, and
