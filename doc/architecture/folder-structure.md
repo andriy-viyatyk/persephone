@@ -1170,9 +1170,10 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── main-services.ts        # Ordered app-level service startup, phase boundaries, and reverse disposal
 ├── capability-client.ts    # Per-caller-owner capability list/get/invoke client
 ├── capability-router.ts    # Main capability resolution, authorization, limits and dispatch
-├── capability-resume/      # Opaque page-owner keys and release notifications for resumable channels
+├── capability-resume/      # Opaque page-owner keys, release notifications and the resumable-open rule
 ├── capability-backend.ts   # Backend interface for capability method dispatch
 ├── board-service-backend.ts # Board-service capability adapter
+├── main-channel-table.ts   # Live channel records of a main-owned backend: quota, finish-once, owner watch, re-authorization
 ├── audio-backend.ts        # Audio capability adapter
 ├── json-file-store.ts       # Validated JSON persistence with serialized atomic writes
 ├── renderer-rpc.ts          # Typed main-to-renderer RPC client, cancellation and request lifecycle
@@ -1183,7 +1184,6 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── voice-typing-controller.ts # Per-window voice-typing shortcuts, session state and captured-target text insertion
 ├── open-windows.ts         # Multi-window management and broadcasting
 ├── global-mute-service.ts  # Main-owned mute leases and effective audio state across managed application contents
-├── terminal-resume.ts     # Detach and owner-release policy for the platform terminal provider
 ├── window-states.ts        # Window state persistence
 ├── pipe-server.ts          # Platform-specific instance endpoint (launcher integration)
 ├── mcp-http-server.ts      # Public MCP HTTP policy and listener lifecycle; sessions use the shared MCP host

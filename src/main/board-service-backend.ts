@@ -3,6 +3,7 @@ import type { CapabilityInvocationWireContext, ServiceParentMessage } from "../i
 import { codedError } from "../shared/coded-error";
 import { capabilityRegistry } from "./capability-registry";
 import type { CapabilityBackend, CapabilityBackendCall, CapabilityBackendChannelOpen, OpenedCapabilityChannel } from "./capability-backend";
+import { isResumableOpen, registerOwnerRelease } from "./capability-resume/resumable-open";
 import type { MainCapabilityInvocationContext } from "./capability-router";
 import type { moduleServiceSupervisor } from "./module-service-supervisor";
 
@@ -51,9 +52,9 @@ export class BoardServiceBackend implements CapabilityBackend {
         const consumer = "provider" in bound.caller ? capabilityRegistry.board(bound.caller.provider) : undefined;
         const owner = "provider" in bound.caller ? `${bound.caller.kind}:${bound.caller.provider}` : "platform";
         const resume = invocation.resume;
-        const detachable = !!resume && registration.methods[method]?.resumable === true;
+        const detachable = isResumableOpen(resume, registration.methods, method);
         // A page that vanishes while the provider holds a detached session has no channel left to tell the provider with.
-        if (detachable) resume.onReleased(`service:${provider.boardRoot}`, () => this.supervisor.releaseOwner(provider.boardRoot, resume.key));
+        if (detachable) registerOwnerRelease(resume, `service:${provider.boardRoot}`, (ownerKey) => this.supervisor.releaseOwner(provider.boardRoot, ownerKey));
         return this.supervisor.openCapabilityChannel(provider.boardRoot, owner,
             bound.caller.kind === "board-service" ? consumer?.boardRoot : undefined, { ...argument, type: method },
             { interface: { id: registration.id, version: registration.version }, caller: invocation.caller,

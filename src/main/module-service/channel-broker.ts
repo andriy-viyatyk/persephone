@@ -6,7 +6,7 @@ import { errMessage } from "../../shared/utils";
 import { isServiceChannelClose, serviceChannelCloseFrame, type ServiceChannel } from "../../shared/service-channel";
 import { openElectronServiceChannel } from "../../shared/service-channel-node";
 import { deliverConsumerPort, type ChannelDelivery } from "../channel-delivery";
-import { isDetachedError } from "../../shared/channel-resume";
+import { shouldDetach } from "../capability-resume/resumable-open";
 import { consumerCloseForProvider, consumerGoneForProvider } from "./relay-ends";
 
 type CloseReason = { code: string; message: string };
@@ -150,7 +150,7 @@ export class ServiceChannelBroker {
             const reason = { code: (error as { code?: string }).code ?? "cancelled", message: errMessage(error) };
             if (channel) channel.close(reason);
             else if (deliveredClose) {
-                if (detachable && deliveredDetach && isDetachedError(error)) deliveredDetach();
+                if (deliveredDetach && shouldDetach(detachable, error)) deliveredDetach();
                 else deliveredClose(reason);
             }
             else cancelStartup?.(error);

@@ -1,44 +1,26 @@
-import path from "node:path";
-import * as fs from "node:fs/promises";
-import { createRequire } from "node:module";
-import { randomUUID } from "node:crypto";
 import type { MessagePortMain } from "electron";
+import { randomUUID } from "node:crypto";
 import { openElectronServiceChannel } from "../shared/service-channel-node";
 import { isChannelPeerGone, type ServiceChannel } from "../shared/service-channel";
 import { CHANNEL_DETACHED_CODE } from "../shared/channel-resume";
 import type { WireError } from "../shared/wire-error";
-import type { TerminalErrorCode, TerminalOpenOptions, TerminalSessionSummary } from "./terminal-messages";
-import { detectShells, homeDirectory } from "./shells";
+import { errMessage } from "../shared/utils";
+import { isTerminalSize, type TerminalErrorCode, type TerminalOpenOptions, type TerminalSessionSummary } from "./terminal-messages";
 import { killPty } from "./session-kill";
 import type { IPty } from "./session-types";
 import { OutputPump } from "./session-output";
 import { ScreenMirror } from "./screen-mirror";
+import { resolveLaunch, spawnPty, type ShellDialect } from "./session-launch";
 import type { HostSession, SessionRegistry } from "./session-registry";
-import { errMessage } from "../shared/utils";
-import { isWindows } from "../shared/platform";
 
-interface NodePty { spawn(file: string, args: string[], options: Record<string, unknown>): IPty }
 interface SessionMessage { type?: unknown; data?: unknown; cols?: unknown; rows?: unknown }
 
-function shellDialect(entry: { id: string; executable: string }): "posix" | "powershell" | "cmd" | undefined {
-    if (entry.id.startsWith("wsl:")) return "posix";
-    const name = path.basename(entry.executable).toLowerCase().replace(/\.(?:exe|cmd|bat)$/, "");
-    if (name === "pwsh" || name === "powershell") return "powershell";
-    if (name === "cmd") return "cmd";
-    if (["bash", "sh", "zsh", "dash", "ksh"].includes(name)) return "posix";
-    return undefined;
-}
-
-function validateOpen(value: TerminalOpenOptions): void {
-    if (!value || typeof value !== "object" || Object.keys(value).some((key) => !["shell", "connection", "args", "cwd", "env", "cols", "rows", "shellIntegration"].includes(key))) throw new Error("Invalid terminal options.");
-    if (Object.prototype.hasOwnProperty.call(value, "connection")) throw new Error("The local terminal provider does not support saved connections.");
-    if (!Number.isInteger(value.cols) || value.cols < 1 || value.cols > 65535 || !Number.isInteger(value.rows) || value.rows < 1 || value.rows > 65535) throw new Error("Terminal dimensions must be positive integers up to 65535.");
-    if (value.shell !== undefined && (typeof value.shell !== "string" || !value.shell.trim() || value.shell.includes("\0"))) throw new Error("Invalid shell selector.");
-    if (value.args !== undefined && (!Array.isArray(value.args) || !value.args.every((argument) => typeof argument === "string" && !argument.includes("\0")))) throw new Error("Invalid shell arguments.");
-    if (value.cwd !== undefined && (typeof value.cwd !== "string" || value.cwd.includes("\0"))) throw new Error("Invalid working directory.");
-    if (value.env !== undefined && (!value.env || typeof value.env !== "object" || Array.isArray(value.env) || Object.entries(value.env).some(([key, entry]) => !key || key.includes("\0") || key.includes("=") || typeof entry !== "string" || entry.includes("\0")))) throw new Error("Invalid environment overlay.");
-    if (value.shellIntegration !== undefined && typeof value.shellIntegration !== "boolean") throw new Error("shellIntegration must be a boolean.");
-}
+/** The shell-integration prompt marker; the first one means the shell is ready and `opened` can go out. */
+const STARTUP_PROMPT_MARKER = "\u001b]133;A\u0007";
+/** Startup output held for the consumer; past this `opened` is sent without waiting for the marker. */
+const STARTUP_BUFFER_LIMIT_BYTES = 64 * 1024;
+/** How long an integrated shell may take to print the prompt marker before `opened` is sent anyway. */
+const STARTUP_OPEN_TIMEOUT_MS = 2000;
 
 export interface TerminalSessionStart {
     channelId: string;
@@ -55,6 +37,18 @@ export interface TerminalSessionStart {
     notifyDetached(channelId: string): void;
 }
 
+/**
+ * Lifecycle of one session. `exitInfo` (the shell ended) is independent of it: a detached session can already be
+ * exited, and a live one is exited between the shell's end and the flush of its `exit` message.
+ */
+type SessionState =
+    | "starting"   // a channel is bound, `opened` not sent yet (validate, spawn, waiting for the prompt marker)
+    | "live"       // a channel is bound and `opened` was sent (or the attach is replaying)
+    | "detached"   // no channel; the pty and screen mirror survive until attach or owner release
+    | "closed";    // ended; every resource released
+
+interface ChannelBinding { readonly channel: ServiceChannel; readonly channelId: string }
+
 /** Answers an attach that cannot proceed on the transferred port: the in-band error, then close. */
 export function rejectAttach(port: MessagePortMain, code: TerminalErrorCode, message: string): void {
     const channel = openElectronServiceChannel(port, "capability");
@@ -64,225 +58,222 @@ export function rejectAttach(port: MessagePortMain, code: TerminalErrorCode, mes
 
 /** Starts one pty session and registers it. Detach (channel port vanished) keeps a resumable session; every other end kills it. */
 export function startTerminalSession(start: TerminalSessionStart): HostSession {
-    const { options, ownerKey, registry } = start;
-    const resumable = ownerKey !== undefined;
-    const sessionId = randomUUID();
-    let channelId: string | undefined = start.channelId;
-    let channel: ServiceChannel | undefined;
-    let pty: IPty | undefined;
-    let mirror: ScreenMirror | undefined = resumable ? new ScreenMirror(options.cols, options.rows) : undefined;
-    let closed = false;
-    let closingByHost = false;
-    let exited = false;
-    let exitInfo: TerminalSessionSummary["exited"] = null;
-    let openTimer: ReturnType<typeof setTimeout> | undefined;
-    let startupOutput = "";
-    let openedSent = false;
-    let shellId: string | null = null;
-    let label = "";
-    let dialect: ReturnType<typeof shellDialect>;
-    let integrationReady = false;
-    let cols = options.cols;
-    let rows = options.rows;
-    const pump = new OutputPump({
-        pty: () => pty,
-        isClosed: () => closed,
-        onFatal: (reason) => { channel?.close(reason); void close(); },
-    });
-    const cleanup = (): void => {
-        pump.clearTimer();
-        if (openTimer) clearTimeout(openTimer);
-        openTimer = undefined;
-    };
-    const releaseResources = (): void => {
-        mirror?.dispose();
-        mirror = undefined;
-        registry.remove(session);
-    };
-    const notifyEnded = (): void => { if (channelId) start.notifyClosed(channelId); };
-    const finish = (reason?: WireError): void => {
-        if (closed) return;
-        closed = true;
-        cleanup();
-        channel?.close(reason);
-        if (pty && !exited) void killPty(pty);
-        releaseResources();
-        notifyEnded();
-    };
-    const close = async (): Promise<void> => {
-        if (closed) return;
-        closed = true; cleanup(); channel?.close();
-        releaseResources();
-        if (pty && !exited) await killPty(pty);
-        notifyEnded();
-    };
-    const sendError = (code: TerminalErrorCode, message: string): void => {
-        try { channel?.send({ type: "error", code, message }); } catch { /* Consumer disconnected. */ }
-        finish({ code, message });
-    };
-    /** The channel's page went away with no close frame: keep the pty and mirror, drop the channel. */
-    const detach = (): void => {
-        if (closed || !channel) return;
-        const endedChannelId = channelId;
-        channel = undefined;
-        channelId = undefined;
-        pump.unbind();
-        cleanup();
-        openedSent = true;
-        startupOutput = "";
-        if (endedChannelId) start.notifyDetached(endedChannelId);
-    };
-    const openedMessage = (resumed: boolean): Record<string, unknown> => ({
-        type: "opened", shellId, label, shellIntegration: integrationReady,
-        ...(dialect ? { dialect } : {}), ...(resumable ? { sessionId } : {}), ...(resumed ? { resumed: true } : {}),
-    });
-    const resizeTo = (nextCols: number, nextRows: number): void => {
-        cols = nextCols; rows = nextRows;
-        mirror?.resize(nextCols, nextRows);
-        if (!exited) pty?.resize(nextCols, nextRows);
-    };
-    /** Attaches the message and close handlers of one channel; events of a channel that is no longer current are ignored. */
-    const wire = (current: ServiceChannel): void => {
-        current.onMessage((raw) => {
-            if (channel !== current) return;
-            const message = raw as SessionMessage;
-            if (message?.type === "input" && typeof message.data === "string") pty?.write(message.data);
-            else if (message?.type === "resize" && Number.isInteger(message.cols) && Number(message.cols) > 0 && Number(message.cols) <= 65535 && Number.isInteger(message.rows) && Number(message.rows) > 0 && Number(message.rows) <= 65535) resizeTo(Number(message.cols), Number(message.rows));
-            else if (message?.type === "pause") { pump.setConsumerPaused(true); pty?.pause(); }
-            else if (message?.type === "resume") { pump.setConsumerPaused(false); pump.resumeIfWritable(); }
-            else sendError("invalid-message", "Invalid terminal input or resize message.");
-        });
-        current.onClose((reason) => {
-            if (channel !== current) return;
-            if (closingByHost || !resumable || !isChannelPeerGone(reason)) void close();
-            else detach();
-        });
-    };
-    const attach = async (port: MessagePortMain, newChannelId: string, size: { cols: number; rows: number }): Promise<void> => {
-        const activeMirror = mirror;
-        if (closed || !activeMirror) { try { port.close(); } catch { /* Already closed. */ } return; }
-        if (channel) {
-            // Take-over: the old frame's channel ends with channel-detached and the session lives on.
-            const old = channel;
-            const oldChannelId = channelId;
-            channel = undefined;
-            channelId = undefined;
-            pump.unbind();
-            old.close({ code: CHANNEL_DETACHED_CODE, message: "The terminal was attached by another page." });
-            if (oldChannelId) start.notifyDetached(oldChannelId);
-        }
-        const next = openElectronServiceChannel(port, "capability");
-        channel = next;
-        channelId = newChannelId;
-        wire(next);
-        if (size.cols !== cols || size.rows !== rows) resizeTo(size.cols, size.rows);
-        // Boundary: output from here on is held for the consumer and also queued in the mirror after the marker.
-        pump.bind(next, true);
-        const screen = await activeMirror.snapshot();
-        if (channel !== next || closed) return;
-        try { next.send(openedMessage(true)); } catch { void close(); return; }
-        await pump.sendScreen(screen);
-        if (channel !== next || closed) return;
-        if (exited) {
-            try { next.send({ type: "exit", exitCode: exitInfo?.exitCode ?? null, signal: exitInfo?.signal ?? null }); } catch { /* Consumer disconnected. */ }
-            finish();
-        }
-    };
-    const session: HostSession = {
-        sessionId, ownerKey,
-        get channelId() { return channelId; },
-        summary: () => ({ id: sessionId, label, shellId, cols, rows, attached: channel !== undefined, exited: exitInfo }),
-        attach,
-        closeFromHost: (reason) => { closingByHost = true; channel?.close(reason); void close(); },
-    };
-
-    const run = async (): Promise<void> => {
-        try {
-            try { validateOpen(options); }
-            catch (error) { sendError("invalid-open", errMessage(error, "Invalid terminal options.")); return; }
-            let detected: Awaited<ReturnType<typeof detectShells>>;
-            try { detected = await detectShells(); }
-            catch (error) { sendError("no-shell", errMessage(error, "No local shell is available.")); return; }
-            const { result, entries } = detected;
-            const selected = options.shell ?? result.defaultId;
-            const listedEntry = entries.find((item) => item.id === selected);
-            const pathShell = !listedEntry && (isWindows ? path.win32.isAbsolute(selected) : path.isAbsolute(selected));
-            const entry = listedEntry ?? (pathShell ? { id: selected, label: path.basename(selected), executable: selected, args: options.args ?? [] } : undefined);
-            if (!entry) { sendError("no-shell", `Shell "${selected}" is not available.`); return; }
-            if (listedEntry && options.args !== undefined) { sendError("invalid-open", "args may only be used with an absolute shell path."); return; }
-            try {
-                const executableStat = await fs.stat(entry.executable);
-                if (!executableStat.isFile()) { sendError("no-shell", "The selected shell executable is unavailable."); return; }
-                if (!isWindows && !(executableStat.mode & 0o111)) { sendError("no-shell", "The selected shell is not executable."); return; }
-            } catch (error) { sendError("no-shell", errMessage(error, "The selected shell executable is unavailable.")); return; }
-            if (options.cwd) {
-                let cwdStat: Awaited<ReturnType<typeof fs.stat>>;
-                try { cwdStat = await fs.stat(options.cwd); }
-                catch (error) { sendError("invalid-open", errMessage(error, "The working directory is unavailable.")); return; }
-                if (!cwdStat.isDirectory()) { sendError("invalid-open", "The working directory must be an existing directory."); return; }
-            }
-            if (closed) return;
-            const integration = options.shellIntegration !== false && !pathShell && options.args === undefined
-                && (entry.id === "bash" || entry.id.endsWith("/bash") || entry.id === "pwsh" || entry.id === "powershell");
-            let args = [...entry.args, ...(pathShell ? options.args ?? [] : [])];
-            if (integration && entry.id.endsWith("bash")) args = ["--rcfile", path.join(start.integrationDirectory, "bash.sh")];
-            if (integration && (entry.id === "pwsh" || entry.id === "powershell")) args = ["-NoLogo", "-NoProfile", "-NoExit", "-File", path.join(start.integrationDirectory, "powershell.ps1")];
-            const env = { ...process.env, TERM: "xterm-256color", COLORTERM: "truecolor", ...options.env };
-            const ptyModule = createRequire(path.join(start.packageDirectory, "package.json"))(start.packageDirectory) as NodePty;
-            pty = ptyModule.spawn(entry.executable, args, { name: "xterm-256color", cols: options.cols, rows: options.rows, cwd: options.cwd ?? homeDirectory(), env });
-            shellId = pathShell ? null : entry.id;
-            label = entry.label;
-            dialect = shellDialect(entry);
-            const sendOpened = (ready: boolean): void => {
-                if (openedSent || closed || !channel) return;
-                openedSent = true;
-                integrationReady = ready;
-                if (openTimer) clearTimeout(openTimer);
-                openTimer = undefined;
-                try { channel.send(openedMessage(false)); }
-                catch { void close(); return; }
-                pump.push(startupOutput);
-                startupOutput = "";
-            };
-            if (integration) openTimer = setTimeout(() => sendOpened(false), 2000);
-            else sendOpened(false);
-            pty.onData((data) => {
-                if (closed) return;
-                mirror?.write(data);
-                if (!openedSent) {
-                    startupOutput += data;
-                    if (startupOutput.includes("\u001b]133;A\u0007")) sendOpened(true);
-                    else if (Buffer.byteLength(startupOutput, "utf8") > 64 * 1024) sendOpened(false);
-                    return;
-                }
-                pump.push(data);
-            });
-            pty.onExit((event) => {
-                if (closed || exited) return;
-                exited = true;
-                exitInfo = { exitCode: Number.isFinite(event.exitCode) ? event.exitCode : null, signal: event.signal ?? null };
-                // Detached: keep the session with its final screen until a page attaches or the owner is released.
-                if (!channel) { cleanup(); return; }
-                void (async () => {
-                    if (!openedSent) sendOpened(false);
-                    await pump.flush();
-                    if (closed || !channel) return;
-                    try { channel.send({ type: "exit", exitCode: exitInfo?.exitCode ?? null, signal: exitInfo?.signal ?? null }); } catch { /* Consumer disconnected. */ }
-                    finish();
-                })();
-            });
-        } catch (error) {
-            if (!closed) sendError("spawn-failed", errMessage(error, "The shell could not be started."));
-        }
-    };
-
-    channel = openElectronServiceChannel(start.port, "capability");
-    pump.bind(channel);
-    wire(channel);
-    if (!registry.add(session)) {
-        sendError("busy", "Too many terminal sessions are open for this page.");
-        return session;
-    }
-    void run();
+    const session = new TerminalSession(start);
+    session.begin();
     return session;
+}
+
+/**
+ * One terminal host session. Invariant (kept by `bindChannel`, `unbindChannel` and `end`, the only writers of
+ * `binding`): `binding` is defined exactly when `state` is `starting` or `live`, so "is this channel still current"
+ * is the one test `this.binding?.channel === channel`.
+ */
+class TerminalSession implements HostSession {
+    readonly sessionId = randomUUID();
+    readonly ownerKey: string | undefined;
+    private state: SessionState = "starting";
+    private binding: ChannelBinding | undefined;
+    private pty: IPty | undefined;
+    /** Resumable sessions only. */
+    private mirror: ScreenMirror | undefined;
+    private exitInfo: TerminalSessionSummary["exited"] = null;
+    private identity: { shellId: string | null; label: string; dialect: ShellDialect | undefined; integrationReady: boolean } =
+        { shellId: null, label: "", dialect: undefined, integrationReady: false };
+    private cols: number;
+    private rows: number;
+    private openTimer: ReturnType<typeof setTimeout> | undefined;
+    private startupOutput = "";
+    private readonly pump: OutputPump;
+
+    constructor(private readonly start: TerminalSessionStart) {
+        this.ownerKey = start.ownerKey;
+        this.cols = start.options.cols;
+        this.rows = start.options.rows;
+        if (this.ownerKey !== undefined) this.mirror = new ScreenMirror(start.options.cols, start.options.rows);
+        this.pump = new OutputPump({
+            pty: () => this.pty,
+            isClosed: () => this.state === "closed",
+            onFatal: (reason) => this.end(reason),
+        });
+        const channel = openElectronServiceChannel(start.port, "capability");
+        this.pump.bind(channel);
+        this.bindChannel(channel, start.channelId);
+    }
+
+    get channelId(): string | undefined { return this.binding?.channelId; }
+
+    summary(): TerminalSessionSummary {
+        return {
+            id: this.sessionId, label: this.identity.label, shellId: this.identity.shellId,
+            cols: this.cols, rows: this.rows, attached: this.binding !== undefined, exited: this.exitInfo,
+        };
+    }
+
+    begin(): void {
+        if (!this.start.registry.add(this)) { this.sendError("busy", "Too many terminal sessions are open for this page."); return; }
+        void this.run();
+    }
+
+    closeFromHost(reason: WireError): void { this.end(reason); }
+
+    async attach(port: MessagePortMain, channelId: string, size: { cols: number; rows: number }): Promise<void> {
+        const mirror = this.mirror;
+        if (this.state === "closed" || !mirror) { try { port.close(); } catch { /* Already closed. */ } return; }
+        // Take-over: the old frame's channel ends with channel-detached and the session lives on.
+        if (this.binding) this.unbindChannel({ code: CHANNEL_DETACHED_CODE, message: "The terminal was attached by another page." });
+        const next = openElectronServiceChannel(port, "capability");
+        this.bindChannel(next, channelId);
+        this.state = "live";
+        if (size.cols !== this.cols || size.rows !== this.rows) this.resizeTo(size.cols, size.rows);
+        // Boundary: output from here on is held for the consumer and also queued in the mirror after the marker.
+        this.pump.bind(next, true);
+        const screen = await mirror.snapshot();
+        if (this.binding?.channel !== next) return;
+        try { next.send(this.openedMessage(true)); } catch { this.end(); return; }
+        await this.pump.sendScreen(screen);
+        if (this.binding?.channel !== next) return;
+        if (this.exitInfo) {
+            try { next.send({ type: "exit", exitCode: this.exitInfo.exitCode ?? null, signal: this.exitInfo.signal ?? null }); } catch { /* Consumer disconnected. */ }
+            this.end();
+        }
+    }
+
+    private async run(): Promise<void> {
+        try {
+            const launched = await resolveLaunch(this.start.options, this.start.integrationDirectory);
+            if (!("launch" in launched)) { this.sendError(launched.code, launched.message); return; }
+            if (this.state === "closed") return;
+            const launch = launched.launch;
+            const pty = spawnPty(launch, this.start.packageDirectory);
+            this.pty = pty;
+            this.identity.shellId = launch.shellId;
+            this.identity.label = launch.label;
+            this.identity.dialect = launch.dialect;
+            if (launch.integration) this.openTimer = setTimeout(() => this.sendOpened(false), STARTUP_OPEN_TIMEOUT_MS);
+            else this.sendOpened(false);
+            pty.onData((data) => this.onPtyData(data));
+            pty.onExit((event) => this.onPtyExit(event));
+        } catch (error) {
+            if (this.state !== "closed") this.sendError("spawn-failed", errMessage(error, "The shell could not be started."));
+        }
+    }
+
+    private onPtyData(data: string): void {
+        if (this.state === "closed") return;
+        this.mirror?.write(data);
+        if (this.state === "starting") {
+            this.startupOutput += data;
+            if (this.startupOutput.includes(STARTUP_PROMPT_MARKER)) this.sendOpened(true);
+            else if (Buffer.byteLength(this.startupOutput, "utf8") > STARTUP_BUFFER_LIMIT_BYTES) this.sendOpened(false);
+            return;
+        }
+        this.pump.push(data);
+    }
+
+    private onPtyExit(event: { exitCode: number; signal?: number }): void {
+        if (this.state === "closed" || this.exitInfo) return;
+        this.exitInfo = { exitCode: Number.isFinite(event.exitCode) ? event.exitCode : null, signal: event.signal ?? null };
+        // Detached: keep the session with its final screen until a page attaches or the owner is released.
+        if (!this.binding) { this.clearTimers(); return; }
+        void this.reportExit();
+    }
+
+    private async reportExit(): Promise<void> {
+        if (this.state === "starting") this.sendOpened(false);
+        await this.pump.flush();
+        const binding = this.binding;
+        if (!binding) return;
+        try { binding.channel.send({ type: "exit", exitCode: this.exitInfo?.exitCode ?? null, signal: this.exitInfo?.signal ?? null }); } catch { /* Consumer disconnected. */ }
+        this.end();
+    }
+
+    private sendOpened(integrationReady: boolean): void {
+        const binding = this.binding;
+        if (this.state !== "starting" || !binding) return;
+        this.state = "live";
+        this.identity.integrationReady = integrationReady;
+        if (this.openTimer) clearTimeout(this.openTimer);
+        this.openTimer = undefined;
+        try { binding.channel.send(this.openedMessage(false)); }
+        catch { this.end(); return; }
+        this.pump.push(this.startupOutput);
+        this.startupOutput = "";
+    }
+
+    private openedMessage(resumed: boolean): Record<string, unknown> {
+        const { shellId, label, dialect, integrationReady } = this.identity;
+        return {
+            type: "opened", shellId, label, shellIntegration: integrationReady,
+            ...(dialect ? { dialect } : {}), ...(this.ownerKey !== undefined ? { sessionId: this.sessionId } : {}), ...(resumed ? { resumed: true } : {}),
+        };
+    }
+
+    private resizeTo(cols: number, rows: number): void {
+        this.cols = cols;
+        this.rows = rows;
+        this.mirror?.resize(cols, rows);
+        if (!this.exitInfo) this.pty?.resize(cols, rows);
+    }
+
+    /** Binds one consumer channel and attaches its message and close handlers; events of a channel that is no longer current are ignored. */
+    private bindChannel(channel: ServiceChannel, channelId: string): void {
+        this.binding = { channel, channelId };
+        channel.onMessage((raw) => this.onChannelMessage(channel, raw));
+        channel.onClose((reason) => this.onChannelClose(channel, reason));
+    }
+
+    private onChannelMessage(channel: ServiceChannel, raw: unknown): void {
+        if (this.binding?.channel !== channel) return;
+        const message = raw as SessionMessage;
+        if (message?.type === "input" && typeof message.data === "string") this.pty?.write(message.data);
+        else if (message?.type === "resize" && isTerminalSize(message.cols) && isTerminalSize(message.rows)) this.resizeTo(message.cols, message.rows);
+        else if (message?.type === "pause") { this.pump.setConsumerPaused(true); this.pty?.pause(); }
+        else if (message?.type === "resume") { this.pump.setConsumerPaused(false); this.pump.resumeIfWritable(); }
+        else this.sendError("invalid-message", "Invalid terminal input or resize message.");
+    }
+
+    private onChannelClose(channel: ServiceChannel, reason: WireError): void {
+        if (this.binding?.channel !== channel) return;
+        if (this.ownerKey === undefined || !isChannelPeerGone(reason)) this.end();
+        else this.unbindChannel();
+    }
+
+    private sendError(code: TerminalErrorCode, message: string): void {
+        try { this.binding?.channel.send({ type: "error", code, message }); } catch { /* Consumer disconnected. */ }
+        this.end({ code, message });
+    }
+
+    /** The bound channel ends but the session lives on: unbind the pump, close the channel if still open, tell main. */
+    private unbindChannel(closeReason?: WireError): void {
+        const binding = this.binding;
+        if (!binding) return;
+        this.binding = undefined;
+        this.state = "detached";
+        this.pump.unbind();
+        this.clearTimers();
+        this.startupOutput = "";
+        binding.channel.close(closeReason);
+        this.start.notifyDetached(binding.channelId);
+    }
+
+    /** The only way a session ends: closes the channel (with `reason` when given), stops the pty, releases, tells main. */
+    private end(reason?: WireError): void {
+        if (this.state === "closed") return;
+        const binding = this.binding;
+        this.state = "closed"; // first: the channel's own close handler below must find the session ended
+        this.binding = undefined;
+        this.clearTimers();
+        binding?.channel.close(reason);
+        if (this.pty && !this.exitInfo) void killPty(this.pty);
+        this.mirror?.dispose();
+        this.mirror = undefined;
+        this.start.registry.remove(this);
+        if (binding) this.start.notifyClosed(binding.channelId);
+    }
+
+    private clearTimers(): void {
+        this.pump.clearTimer();
+        if (this.openTimer) clearTimeout(this.openTimer);
+        this.openTimer = undefined;
+    }
 }

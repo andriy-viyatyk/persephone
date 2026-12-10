@@ -25,6 +25,14 @@ export type TerminalHostResponse =
 /** In-band `error` codes a session can send on its channel before closing it. */
 export type TerminalErrorCode = "spawn-failed" | "invalid-message" | "invalid-open" | "no-shell" | "busy" | "no-session";
 
+/** Largest terminal width or height a pty accepts (a 16-bit field). */
+export const MAX_TERMINAL_DIMENSION = 65535;
+
+/** A column or row count: an integer from 1 to 65535. The one size rule of open, attach and resize. */
+export function isTerminalSize(value: unknown): value is number {
+    return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_TERMINAL_DIMENSION;
+}
+
 export interface TerminalOpenOptions {
     shell?: string;
     connection?: string;

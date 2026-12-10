@@ -252,7 +252,12 @@ The order puts shared primitives before the epics that consume them.
   renderer client; `src/shared/write-session-lifecycle.ts` drives the file, proxy and host write sessions (abort awaits
   the running operation); status subscriptions and an operation handler table moved out of `provider-dispatch.ts`
   (499 → 188 lines).
-- **1.4 Main-owned capability channel backend** (§3.4): BRT-3, BRT-8, BRT-9.
+- **1.4 Main-owned capability channel backend** (§3.4): BRT-3, BRT-8, BRT-9. **Done** (EPIC-237, 2026-12-10):
+  `src/main/main-channel-table.ts` owns the live channel records of a main-owned backend (quota, finish once,
+  owner-gone watch, re-authorization) and `AudioService` / `TerminalService` configure it; `src/shared/abortable.ts`
+  is the one abort race; `assertCallerUses` is the one "caller declared this use" check; the resumable-open rule
+  lives in `src/main/capability-resume/resumable-open.ts`; the terminal host session is a `TerminalSession` class with
+  one teardown path.
 
 ### Phase 2: Owners for re-derived rules
 

@@ -90,6 +90,23 @@ function toOpenError(error: unknown): Error {
     return codedError("rejected", errMessage(error, "rejected"));
 }
 
+type CallerBoard = NonNullable<ReturnType<typeof capabilityRegistry.board>>;
+
+/**
+ * Throws `permission-denied` unless a board caller declared `uses` for this registration's id and version, and a
+ * board-service caller may start services. Returns the caller's board, or `undefined` for a platform or agent caller
+ * (nothing to check). Backends pass their own `message`; they keep their extra checks (registration, agent, grants).
+ */
+export function assertCallerUses(bound: BoundCapability, message = "Capability permission denied."): CallerBoard | undefined {
+    if (!("provider" in bound.caller)) return undefined;
+    const board = capabilityRegistry.board(bound.caller.provider);
+    if (!board?.uses?.some((use) => use.id === bound.registration.id && use.version === bound.registration.version)
+        || (bound.caller.kind === "board-service" && !board.canStartService)) {
+        throw codedError("permission-denied", message);
+    }
+    return board;
+}
+
 class CapabilityRouter {
     private preferences: Record<string, string> = {};
     private readonly handlerCounts = new Map<string, number>();
@@ -214,13 +231,7 @@ class CapabilityRouter {
             || ("provider" in bound.caller && !capabilityRegistry.board(bound.caller.provider))) {
             throw codedError("untrusted", "Board trust was revoked.");
         }
-        if ("provider" in bound.caller) {
-            const board = capabilityRegistry.board(bound.caller.provider);
-            if (!board?.uses?.some((use) => use.id === bound.registration.id && use.version === bound.registration.version)
-                || (bound.caller.kind === "board-service" && !board.canStartService)) {
-                throw codedError("permission-denied", "Capability permission denied.");
-            }
-        }
+        assertCallerUses(bound);
         if (bound.caller.kind === "agent" && !bound.registration.methods[method]?.agent) {
             throw codedError("permission-denied", "Capability permission denied.");
         }

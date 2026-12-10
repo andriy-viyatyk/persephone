@@ -1,6 +1,6 @@
 import type { MessagePortMain, ParentPort } from "electron";
 import { toWireError } from "../shared/wire-error";
-import type { TerminalHostRequest, TerminalHostResponse } from "./terminal-messages";
+import { isTerminalSize, type TerminalHostRequest, type TerminalHostResponse } from "./terminal-messages";
 import { detectShells } from "./shells";
 import { rejectAttach, startTerminalSession } from "./session";
 import { SessionRegistry } from "./session-registry";
@@ -18,10 +18,6 @@ function post(message: TerminalHostResponse): void {
 function messagePort(event: UtilityMessageEvent): MessagePortMain | undefined {
     const port = event.ports?.[0];
     return port && typeof port.postMessage === "function" && typeof port.close === "function" ? port : undefined;
-}
-
-function isSize(value: unknown): value is number {
-    return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 65535;
 }
 
 if (!parentPort) {
@@ -58,7 +54,7 @@ parentPort.on("message", (event: UtilityMessageEvent) => {
         const port = messagePort(event);
         if (!port) { post({ type: "host-error", generation, channelId: request.channelId, error: { code: "invalid-message", message: "Terminal channel port was not transferred." } }); return; }
         const { sessionId, cols, rows } = request.attach ?? {};
-        if (typeof request.ownerKey !== "string" || !request.ownerKey || typeof sessionId !== "string" || !sessionId || !isSize(cols) || !isSize(rows)) {
+        if (typeof request.ownerKey !== "string" || !request.ownerKey || typeof sessionId !== "string" || !sessionId || !isTerminalSize(cols) || !isTerminalSize(rows)) {
             rejectAttach(port, "invalid-open", "Invalid terminal attach options.");
             return;
         }

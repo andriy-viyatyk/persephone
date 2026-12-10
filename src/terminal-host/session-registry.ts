@@ -16,7 +16,7 @@ export interface HostSession {
     readonly channelId: string | undefined;
     summary(): TerminalSessionSummary;
     attach(port: MessagePortMain, channelId: string, size: { cols: number; rows: number }): Promise<void>;
-    /** Sets closingByHost, closes the channel with the frame, kills the pty and disposes the mirror. */
+    /** Ends the session: closes the channel with the frame, kills the pty and disposes the mirror. */
     closeFromHost(reason: WireError): void;
 }
 

@@ -10,16 +10,17 @@ import { MAX_SERVICE_CHANNELS_PER_BOARD } from "../shared/capability-limits";
 import { BoardGrant } from "../shared/board/board-grant";
 import { errMessage } from "../shared/utils";
 import { codedError } from "../shared/coded-error";
+import { abortable } from "../shared/abortable";
 import { getPlatformFeature } from "../shared/platform-features";
 import { openElectronServiceChannel } from "../shared/service-channel-node";
 import { PendingRequests } from "../shared/pending-requests";
-import { onWebContentsGone } from "./webcontents-lifetime";
 import { appPartition } from "./constants";
 import { capabilityRegistry } from "./capability-registry";
-import type { BoundCapability, MainCapabilityInvocationContext } from "./capability-router";
+import { assertCallerUses, type BoundCapability, type MainCapabilityInvocationContext } from "./capability-router";
+import { MainChannelTable } from "./main-channel-table";
 import { armAudioMicrophoneGrant, armAudioLoopbackGrant, clearAudioCaptureGrants } from "./media-grants";
 import { setAudioCaptureCount } from "./audio-capture-state";
-import { deliverConsumerPort, deliveryOwner, type ChannelDelivery, type ServiceProcessPort } from "./channel-delivery";
+import { deliverConsumerPort, deliveryOwner, type ChannelDelivery } from "./channel-delivery";
 
 // Vite replaces this identifier in development and production builds.
 declare const AUDIO_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
@@ -29,36 +30,15 @@ interface ChannelRecord {
     bound: BoundCapability;
     source?: "microphone" | "computer";
     method: "capture" | "play";
-    owner: WebContents | ServiceProcessPort;
-    invocation: MainCapabilityInvocationContext;
     controller: AbortController;
     readyResolve: () => void;
     readyReject: (error: unknown) => void;
     ready: Promise<void>;
     readyTimer: ReturnType<typeof setTimeout>;
-    closed: boolean;
-    listeners: Set<() => void>;
     ports: MessagePortMain[];
-    cancelOwner: () => void;
-    removeOwnerListener: () => void;
 }
 
-
-function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-        let settled = false;
-        const finish = (error?: unknown, value?: T): void => {
-            if (settled) return;
-            settled = true;
-            signal.removeEventListener("abort", abort);
-            if (error !== undefined) reject(error); else resolve(value as T);
-        };
-        const abort = (): void => finish(signal.reason ?? codedError("cancelled"));
-        if (signal.aborted) { abort(); return; }
-        signal.addEventListener("abort", abort, { once: true });
-        promise.then((value) => finish(undefined, value), (error: unknown) => finish(error));
-    });
-}
+interface MuteRecord { id: string; port: MessagePortMain; release: () => void }
 
 class AudioService {
     private window: BrowserWindow | undefined;
@@ -67,8 +47,14 @@ class AudioService {
     private readyPromise: Promise<void> | undefined;
     private readyResolve: (() => void) | undefined;
     private startupReject: ((error: unknown) => void) | undefined;
-    private readonly channels = new Map<string, ChannelRecord>();
-    private readonly muteChannels = new Set<() => void>();
+    private readonly channels = new MainChannelTable<ChannelRecord>({
+        quota: { perCaller: MAX_SERVICE_CHANNELS_PER_BOARD, countPending: false, busyMessage: "The audio consumer has reached its channel limit." },
+        authorization: {
+            check: (record) => this.authorize(record.bound, record.source),
+            onDenied: (record, error) => this.finishChannel(record, "permission-denied", errMessage(error, "Audio permission was revoked."), true),
+        },
+    });
+    private readonly muteChannels = new MainChannelTable<MuteRecord>();
     private readonly deviceRequests = new PendingRequests<AudioDevice[], { generation: number }, string>({
         nextId: () => crypto.randomUUID(),
         abortError: (reason) => reason ?? codedError("cancelled"),
@@ -85,12 +71,7 @@ class AudioService {
     initialize(): void {
         if (this.initialized) return;
         this.initialized = true;
-        capabilityRegistry.onChange(() => {
-            for (const record of this.channels.values()) {
-                try { this.authorize(record.bound, record.source); }
-                catch (error) { this.finishChannel(record, "permission-denied", errMessage(error, "Audio permission was revoked."), true); }
-            }
-        });
+        this.channels.start();
     }
 
     updateSettings(snapshot: unknown): void {
@@ -150,7 +131,7 @@ class AudioService {
         }
         if (message?.type === "channel-ready" && typeof message.channelId === "string") {
             const record = this.channels.get(message.channelId);
-            if (!record || record.closed) return;
+            if (!record) return;
             clearTimeout(record.readyTimer);
             record.readyResolve();
             return;
@@ -224,15 +205,8 @@ class AudioService {
         this.authorize(bound, captureSource);
         reauthorize();
         if (invocation.signal.aborted) throw codedError("cancelled");
-        const owner = deliveryOwner(delivery);
         const callerKey = "provider" in bound.caller ? `${bound.caller.kind}:${bound.caller.provider}` : bound.caller.kind;
-        if ([...this.channels.values()].filter((item) => {
-            const itemCallerKey = "provider" in item.bound.caller ? `${item.bound.caller.kind}:${item.bound.caller.provider}` : item.bound.caller.kind;
-            return item.owner === owner || itemCallerKey === callerKey;
-        }).length >= MAX_SERVICE_CHANNELS_PER_BOARD) {
-            throw codedError("busy", "The audio consumer has reached its channel limit.");
-        }
-
+        const reservation = this.channels.reserve({ key: callerKey, owner: deliveryOwner(delivery) });
         this.pendingOpens++;
         let openedWindow: { window: BrowserWindow; generation: number };
         try {
@@ -241,6 +215,7 @@ class AudioService {
             this.authorize(bound, captureSource);
             reauthorize();
         } catch (error) {
+            reservation.release();
             this.pendingOpens--;
             this.destroyIdleWindow();
             throw error;
@@ -253,39 +228,27 @@ class AudioService {
         let readyReject: (error: unknown) => void = () => undefined;
         const ready = new Promise<void>((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
         const record: ChannelRecord = {
-            id: channelId, bound, source: captureSource, method, owner, invocation, controller: invocation.controller,
+            id: channelId, bound, source: captureSource, method, controller: invocation.controller,
             readyResolve, readyReject, ready, readyTimer: setTimeout(() => readyReject(codedError("handler-closed", "The audio window did not accept the channel.")), 12000),
-            closed: false, listeners: new Set(), ports: [consumerPort, audioPort], cancelOwner: () => undefined, removeOwnerListener: () => undefined,
+            ports: [consumerPort, audioPort],
         };
-        this.channels.set(channelId, record);
+        const channel = this.channels.add(record, {
+            reservation, signal: invocation.signal, delivery,
+            onAbort: () => this.finishChannel(record, "cancelled", "Audio capture was cancelled.", true),
+            onOwnerGone: () => this.finishChannel(record, "cancelled", "Audio capture was cancelled.", true),
+        });
         this.pendingOpens--;
-        const cancel = (): void => this.finishChannel(record, "cancelled", "Audio capture was cancelled.", true);
-        record.cancelOwner = cancel;
-        invocation.signal.addEventListener("abort", cancel, { once: true });
-        if ("mainFrame" in owner) {
-            const contents = owner as WebContents;
-            record.removeOwnerListener = onWebContentsGone(contents, cancel);
-        } else {
-            record.removeOwnerListener = owner.onExit(cancel);
-        }
-        let established = false;
         try {
             reauthorize();
             deliverConsumerPort(delivery, channelId, consumerPort);
             window.webContents.postMessage(OPEN_CHANNEL, { channelId, kind: method, open: request, epoch: this.epoch }, [audioPort]);
-            await withAbort(ready, invocation.signal);
+            await abortable(ready, invocation.signal);
             reauthorize();
-            established = true;
-            return { channelId, onClose: (listener) => {
-                if (record.closed) listener(); else record.listeners.add(listener);
-                return () => record.listeners.delete(listener);
-            } };
+            return { channelId, onClose: channel.onClose };
         } catch (error) {
             this.finishChannel(record, (error as { code?: string })?.code ?? "handler-closed", errMessage(error, "Audio channel failed to start."), true);
             throw error;
         } finally {
-            if (!established) invocation.signal.removeEventListener("abort", cancel);
-            if (!established) record.removeOwnerListener();
             clearTimeout(record.readyTimer);
             record.ports = [];
         }
@@ -304,43 +267,35 @@ class AudioService {
         if (invocation.signal.aborted) throw codedError("cancelled");
         const channelId = crypto.randomUUID();
         const { port1: consumer, port2: port } = new MessageChannelMain();
-        const listeners = new Set<() => void>();
-        let closed = false;
-        let release = (): void => undefined;
-        const finish = (): void => {
-            if (closed) return;
-            closed = true;
-            this.muteChannels.delete(finish);
-            release();
-            invocation.signal.removeEventListener("abort", finish);
-            try { port.close(); } catch { /* Already closed. */ }
-            for (const listener of listeners) listener();
-            listeners.clear();
-        };
+        const record: MuteRecord = { id: channelId, port, release: () => undefined };
+        const finish = (): void => this.finishMute(record);
         const channel = openElectronServiceChannel(port, "capability", finish);
         channel.onMessage((value) => {
             if ((value as { type?: unknown } | null)?.type !== "release") return;
-            release();
+            record.release();
             try { channel.send({ type: "released" }); } catch { /* Disconnected. */ }
             channel.close();
         });
         const board = "provider" in bound.caller ? capabilityRegistry.board(bound.caller.provider) : undefined;
         const label = (board?.boardName?.trim() || (board ? path.basename(board.boardRoot) : "Persephone")).slice(0, 100);
-        this.muteChannels.add(finish);
-        release = globalMuteService.acquire(label, () => {
+        const handle = this.muteChannels.add(record, { signal: invocation.signal, onAbort: finish });
+        record.release = globalMuteService.acquire(label, () => {
             channel.close({ code: "overridden", message: "Mute was released." });
         });
-        invocation.signal.addEventListener("abort", finish, { once: true });
         try {
             reauthorize();
             if (invocation.signal.aborted) throw codedError("cancelled");
             deliverConsumerPort(delivery, channelId, consumer);
             if (invocation.signal.aborted) throw codedError("cancelled");
-            return { channelId, onClose: (listener) => {
-                if (closed) listener(); else listeners.add(listener);
-                return () => listeners.delete(listener);
-            } };
+            return { channelId, onClose: handle.onClose };
         } catch (error) { finish(); try { consumer.close(); } catch { /* Transferred. */ } throw error; }
+    }
+
+    private finishMute(record: MuteRecord): void {
+        this.muteChannels.finish(record, () => {
+            record.release();
+            try { record.port.close(); } catch { /* Already closed. */ }
+        });
     }
 
     private validateCapture(argument: Record<string, unknown>): { source: "microphone" | "computer"; deviceId?: string; echoCancel?: boolean; processing?: "default" | "raw"; cancelComputerAudio?: boolean } {
@@ -381,17 +336,15 @@ class AudioService {
         if (bound.registration.id !== PLATFORM_AUDIO_CAPABILITY_ID || bound.registration.version !== 1 || bound.registration.origin !== "platform") throw codedError("permission-denied");
         if (bound.caller.kind === "agent") throw codedError("permission-denied");
         if (bound.caller.kind === "platform") return;
-        if (!("provider" in bound.caller)) throw codedError("permission-denied");
-        const board = capabilityRegistry.board(bound.caller.provider);
-        if (!board || !board.uses?.some((use) => use.id === PLATFORM_AUDIO_CAPABILITY_ID && use.version === 1)
-            || (bound.caller.kind === "board-service" && !board.canStartService)) throw codedError("permission-denied", "The board is not trusted for audio.");
+        const board = assertCallerUses(bound, "The board is not trusted for audio.");
+        if (!board) throw codedError("permission-denied");
         if (source === "microphone" && !BoardGrant.from(board.permissions).allows("microphone")) throw codedError("permission-denied", "Microphone permission is required.");
         if (source === "computer" && !BoardGrant.from(board.permissions).allows("computerAudio")) throw codedError("permission-denied", "Computer audio permission is required.");
     }
 
     private async ensureWindow(signal: AbortSignal): Promise<{ window: BrowserWindow; generation: number }> {
         if (this.window && !this.window.isDestroyed() && this.readyPromise) {
-            await withAbort(this.readyPromise, signal);
+            await abortable(this.readyPromise, signal);
             return { window: this.window, generation: this.generation };
         }
         const generation = ++this.generation;
@@ -423,7 +376,7 @@ class AudioService {
             }, 12000);
         });
         try {
-            await withAbort(Promise.race([this.readyPromise, timeout]), signal);
+            await abortable(Promise.race([this.readyPromise, timeout]), signal);
         } finally { if (startupTimer) clearTimeout(startupTimer); }
         if (generation !== this.generation || window.isDestroyed()) throw codedError("cancelled");
         return { window, generation };
@@ -434,7 +387,7 @@ class AudioService {
         this.deviceRequests.failAll(error);
         this.startupReject?.(error);
         this.startupReject = undefined;
-        for (const record of [...this.channels.values()]) this.finishChannel(record, "crashed", errMessage(error, "Audio window failed."), false);
+        for (const record of this.channels.records()) this.finishChannel(record, "crashed", errMessage(error, "Audio window failed."), false);
         if (this.window && !this.window.isDestroyed()) this.window.destroy();
         this.window = undefined;
         this.readyPromise = undefined;
@@ -443,19 +396,15 @@ class AudioService {
     }
 
     private finishChannel(record: ChannelRecord, code: string, message: string, notifyWindow: boolean): void {
-        if (record.closed) return;
-        record.closed = true;
-        record.invocation.signal.removeEventListener("abort", record.cancelOwner);
-        record.removeOwnerListener();
-        clearTimeout(record.readyTimer);
-        if (notifyWindow && this.window && !this.window.isDestroyed()) {
-            try { this.window.webContents.send(CLOSE_CHANNEL, { channelId: record.id, code, message }); }
-            catch { /* The window may be closing; its port will close with it. */ }
-        }
-        for (const port of record.ports) { try { port.close(); } catch { /* port may already be transferred */ } }
-        this.channels.delete(record.id);
-        for (const listener of record.listeners) listener();
-        record.listeners.clear();
+        const finished = this.channels.finish(record, () => {
+            clearTimeout(record.readyTimer);
+            if (notifyWindow && this.window && !this.window.isDestroyed()) {
+                try { this.window.webContents.send(CLOSE_CHANNEL, { channelId: record.id, code, message }); }
+                catch { /* The window may be closing; its port will close with it. */ }
+            }
+            for (const port of record.ports) { try { port.close(); } catch { /* port may already be transferred */ } }
+        });
+        if (!finished) return;
         record.readyReject(codedError(code, message));
         this.destroyIdleWindow();
     }
@@ -474,9 +423,9 @@ class AudioService {
     }
 
     dispose(): void {
-        for (const close of [...this.muteChannels]) close();
+        for (const record of this.muteChannels.records()) this.finishMute(record);
         this.deviceRequests.failAll(codedError("handler-closed", "Audio service is shutting down."));
-        for (const record of [...this.channels.values()]) this.finishChannel(record, "handler-closed", "Audio service is shutting down.", true);
+        for (const record of this.channels.records()) this.finishChannel(record, "handler-closed", "Audio service is shutting down.", true);
         this.startupReject?.(codedError("handler-closed", "Audio service is shutting down."));
         this.generation++;
         const window = this.window;

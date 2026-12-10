@@ -1,3 +1,21 @@
+## EPIC-237 — Main-owned capability channel backend
+
+Completed 2026-12-10. Roadmap item 1.4 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(BRT-3, BRT-8, BRT-9): the channel machinery `TerminalService` copied from `AudioService` becomes one generic
+main-owned channel table that both configure, the resumable-open rule lives once in `capability-resume/`, and the
+terminal host session is a class with one teardown path. Refactor only: `terminal@1` / `audio@1` contracts, error codes
+and texts, channel limits and resume semantics are unchanged. Investigated and implemented by Sonnet agents, plans
+reviewed and results verified by Claude, completion skills by Sonnet agents. [Epic doc](EPIC-237.md).
+
+- [x] US-2336: `src/main/capability-resume/resumable-open.ts` (`isResumableOpen`, `shouldDetach`,
+  `registerOwnerRelease`) used by the board-service backend, the channel broker and the terminal service;
+  `terminal-resume.ts` deleted.
+- [x] US-2337: `src/shared/abortable.ts` and `src/main/main-channel-table.ts` (quota reservation, finish once with
+  `onClose`, owner-gone watch, re-authorize loop) replace both services' copies; `assertCallerUses` exported from
+  `capability-router.ts`; `muteApp` on a second, quota-free table.
+- [x] US-2338: `TerminalSession` class (one state, `end`, `unbindChannel`) in `src/terminal-host/session.ts`; shell
+  resolution and spawn in `session-launch.ts`; one `isTerminalSize`.
+
 ## EPIC-236 — Typed provider wire and one write session
 
 Completed 2026-12-10. Roadmap item 1.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
