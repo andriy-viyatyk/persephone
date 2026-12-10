@@ -206,6 +206,11 @@ export interface TreeProviderRequest {
     newPath?: string;
 }
 
+export const PROVIDER_TREE_LINK_KINDS = ["file", "directory", "file-symlink", "directory-symlink"] as const;
+export type ProviderTreeLinkKind = (typeof PROVIDER_TREE_LINK_KINDS)[number];
+/** Which optional mutations a tree provider implements; announced in `ProviderCapabilities.tree`. */
+export interface ProviderTreeCapabilities { mkdir: boolean; rename: boolean; delete: boolean }
+
 export interface ProviderTreeItem {
     name: string;
     path: string;
@@ -218,7 +223,7 @@ export interface ProviderTreeItem {
 export interface ProviderTreeStat {
     exists: boolean;
     isDirectory: boolean;
-    linkKind?: "file" | "directory" | "file-symlink" | "directory-symlink";
+    linkKind?: ProviderTreeLinkKind;
     href?: string;
     deleteMode?: "recursive" | "empty-only";
     size?: number;
@@ -231,13 +236,11 @@ export interface ProviderWireStat {
     mtime?: string;
 }
 
-export type ProviderWireErrorCode =
-    | "provider-not-registered"
-    | "provider-read-only"
-    | "provider-range-unsupported"
-    | "provider-invalid-result"
-    | "provider-failed"
-    | "provider-payload-too-large";
+export const PROVIDER_WIRE_ERROR_CODES = [
+    "provider-not-registered", "provider-read-only", "provider-range-unsupported",
+    "provider-invalid-result", "provider-failed", "provider-payload-too-large",
+] as const;
+export type ProviderWireErrorCode = (typeof PROVIDER_WIRE_ERROR_CODES)[number];
 
 export interface ProviderWireStatus {
     state: "idle" | "connecting" | "active" | "done" | "error";
@@ -285,7 +288,7 @@ export interface ProviderCapabilities {
     rangeReadable: boolean;
     chunkWritable: boolean;
     treeRegistered: boolean;
-    tree: { mkdir: boolean; rename: boolean; delete: boolean };
+    tree: ProviderTreeCapabilities;
 }
 
 /** Pushed by the host whenever the number of in-flight content-read-class requests for a

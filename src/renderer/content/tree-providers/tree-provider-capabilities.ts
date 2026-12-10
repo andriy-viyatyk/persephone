@@ -1,6 +1,7 @@
+import type { ProviderTreeLinkKind } from "../../../ipc/module-service-channels";
 import type { ILink, ITreeProvider, ITreeProviderItem, ITreeStat } from "../../api/types/io.tree";
 
-export type TransferNodeKind = "file" | "directory" | "file-symlink" | "directory-symlink";
+export type TransferNodeKind = ProviderTreeLinkKind;
 export type TreeDeletionMode = "recursive" | "empty-only";
 
 export interface TransferEntry {

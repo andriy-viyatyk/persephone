@@ -123,7 +123,8 @@ that fallback is bounded to 256 MiB. Chunked writes use the shared provider-oper
 An implementation may also supply `status(config, emit)` to report transient provider status.
 Call `emit(snapshot)` with `{ state, text?, detail?, progress?, rate? }`, where `state` is
 `idle`, `connecting`, `active`, `done`, or `error`; progress is `{ loaded, total? }` in bytes and
-rate is bytes per second. Return a disposer that stops status production. Status is observed while
+rate is bytes per second. `text` over 120 characters and `detail` over 512 are truncated, not
+rejected. Return a disposer that stops status production. Status is observed while
 the provider is in use and is not persisted with the page's pipe descriptor.
 
 Provider types must contain `/` because un-namespaced types are reserved for the platform. The

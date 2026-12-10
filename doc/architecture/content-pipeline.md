@@ -238,7 +238,9 @@ implementing `writeBegin(config, { signal })`, `writeChunk(handle, bytes, { sign
 `IProvider.beginWrite()`; each chunk is at most 1 MiB and a service may hold up to 16 open write
 sessions. Operations use the shared provider deadline and cancellation aborts the session. A
 provider that does not implement the complete chunked-write contract keeps the bounded
-`writeBinary()` path (up to 256 MiB).
+`writeBinary()` path (up to 256 MiB). All three write sessions (file, proxy, host) share
+`WriteSessionLifecycle` (`src/shared/write-session-lifecycle.ts`); abort waits for the running
+operation to finish before cleanup.
 
 Cross-tree file copy and move are owned by `TreeTransfer` in
 `content/tree-providers/TreeTransfer.ts`. It walks and validates source trees, creates destination

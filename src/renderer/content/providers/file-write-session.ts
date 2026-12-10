@@ -1,6 +1,7 @@
 import type { IProviderWrite } from "../../api/types/io.provider";
 import { fpBasename, fpDirname, fpJoin } from "../../core/utils/file-path";
-import { MAX_BOARD_PIPE_CHUNK_BYTES } from "../../../shared/board-pipe-constants";
+import { WriteSessionLifecycle } from "../../../shared/write-session-lifecycle";
+import { assertProviderWriteChunk } from "./provider-write-chunk";
 
 const nodefs = require("fs");
 const { randomUUID } = require("crypto") as typeof import("crypto");
@@ -21,103 +22,64 @@ export async function createFileWriteSession(
 }
 
 class FileWriteSession implements IProviderWrite {
-    private state: "open" | "committed" | "aborted" = "open";
-    private busy = false;
     private position = 0;
-    private abortPromise?: Promise<void>;
-    private readonly onSignalAbort: () => void;
+    private readonly lifecycle: WriteSessionLifecycle;
 
     constructor(
         private readonly target: string,
         private readonly temporary: string,
         private readonly handle: { write(buffer: Buffer, offset: number, length: number, position: number): Promise<{ bytesWritten: number }>; close(): Promise<void> },
         private readonly signal: AbortSignal | undefined,
-        private readonly onSettled: (session: IProviderWrite) => void,
+        onSettled: (session: IProviderWrite) => void,
     ) {
-        this.onSignalAbort = () => { void this.abort().catch((): undefined => undefined); };
-        signal?.addEventListener("abort", this.onSignalAbort, { once: true });
+        this.lifecycle = new WriteSessionLifecycle({
+            signal,
+            cleanup: () => this.removeStagedFile(),
+            onSettled: () => onSettled(this),
+        });
     }
 
     async write(chunk: Buffer): Promise<void> {
-        this.assertOperation("write");
-        if (!Buffer.isBuffer(chunk) || chunk.byteLength > MAX_BOARD_PIPE_CHUNK_BYTES) {
-            throw new Error("Provider write chunk must be a Buffer of at most 1 MiB.");
-        }
-        this.busy = true;
-        try {
-            this.assertOpen();
+        this.assertIdle("write");
+        assertProviderWriteChunk(chunk);
+        await this.lifecycle.run(async () => {
             let offset = 0;
             while (offset < chunk.byteLength) {
-                this.assertOpen();
+                this.assertNotCancelled();
                 const result = await this.handle.write(chunk, offset, chunk.byteLength - offset, this.position);
                 if (result.bytesWritten <= 0) throw new Error("Provider write made no progress.");
                 offset += result.bytesWritten;
                 this.position += result.bytesWritten;
             }
-        } catch (error: unknown) {
-            this.busy = false;
-            await this.abort();
-            throw error;
-        } finally {
-            this.busy = false;
-        }
+        });
     }
 
     async commit(): Promise<void> {
-        this.assertOperation("commit");
-        this.busy = true;
-        try {
-            this.assertOpen();
+        this.assertIdle("commit");
+        await this.lifecycle.commit(async () => {
+            this.assertNotCancelled();
             await this.handle.close();
-            this.assertOpen();
+            this.assertNotCancelled();
             await nodefs.promises.rename(this.temporary, this.target);
-            this.state = "committed";
-            this.finish();
-        } catch (error: unknown) {
-            await this.cleanup();
-            throw error;
-        } finally {
-            this.busy = false;
-        }
+        });
     }
 
-    abort(): Promise<void> {
-        if (this.state !== "open") return this.abortPromise ?? Promise.resolve();
-        if (this.busy) {
-            if (!this.abortPromise) {
-                this.abortPromise = Promise.resolve().then(async () => {
-                    while (this.busy) await new Promise<void>(resolve => setTimeout(resolve, 0));
-                    if (this.state === "open") await this.cleanup();
-                });
-            }
-            return this.abortPromise;
-        }
-        this.abortPromise = this.cleanup();
-        return this.abortPromise;
+    abort(): Promise<void> { return this.lifecycle.abort(); }
+
+    private assertIdle(name: string): void {
+        if (this.lifecycle.isBusy) throw new Error(`Concurrent provider write ${name} is not allowed.`);
+        this.assertNotCancelled();
+        if (!this.lifecycle.isOpen) throw new Error("Provider write session has terminated.");
     }
 
-    private assertOperation(name: string): void {
-        if (this.busy) throw new Error(`Concurrent provider write ${name} is not allowed.`);
-        this.assertOpen();
-    }
-
-    private assertOpen(): void {
+    private assertNotCancelled(): void {
         if (this.signal?.aborted) throw new Error("Provider write was cancelled.");
-        if (this.state !== "open") throw new Error("Provider write session has terminated.");
     }
 
-    private async cleanup(): Promise<void> {
-        if (this.state !== "open") return;
-        this.state = "aborted";
+    private async removeStagedFile(): Promise<void> {
         try { await this.handle.close(); } catch { /* A failed write may already close it. */ }
         await nodefs.promises.unlink(this.temporary).catch((error: unknown) => {
             if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         });
-        this.finish();
-    }
-
-    private finish(): void {
-        this.signal?.removeEventListener("abort", this.onSignalAbort);
-        this.onSettled(this);
     }
 }

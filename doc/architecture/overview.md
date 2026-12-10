@@ -467,8 +467,9 @@ service is still starting uses the pending state and lazy module-service acquisi
 
 A provider declaration may also set `tree: true`. Its module service registers `list` and `stat`
 handlers through `persephone.treeProviders.register`; optional `mkdir`, `rename`, and `delete`
-handlers define the supported mutations. The renderer's `ProxyTreeProvider` validates returned
-items and requires each file link to use a scheme owned by that board. `persephone.openTree()`
+handlers define the supported mutations. The renderer's `ProxyTreeProvider` sends requests through the
+shared provider client, which parses every result once (`parseProviderResult` in `src/ipc/provider-wire.ts`),
+and requires each file link to use a scheme owned by that board. `persephone.openTree()`
 opens an Explorer page for one of the caller's declared tree types. The `{ type, config,
 rootPath }` descriptor is persisted and `config` remains opaque to core; boards should store
 connection references there rather than credentials. These operations use the existing

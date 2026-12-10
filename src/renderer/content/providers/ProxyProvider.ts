@@ -3,16 +3,13 @@ import type { IPipeStageStatus, IProvider, IProviderDescriptor, IProviderStat } 
 import {
     type ProviderOperation,
     type ProviderRequest,
-    type ProviderResult,
 } from "../../../ipc/module-service-channels";
+import type { ProviderSuccess } from "../../../ipc/provider-wire";
 import { MAX_BUFFERED_PIPE_BYTES } from "../../../shared/board-pipe-constants";
+import { copyProviderStatus } from "../../../shared/provider-status";
 import { errMessage } from "../../../shared/utils";
-import {
-    ProviderOperationError,
-    invalidProviderResult,
-    mapProviderRequestError,
-    providerResultError,
-} from "./proxy-provider-errors";
+import { providerRequest } from "./provider-client";
+import { ProviderOperationError } from "./provider-operation-error";
 import { beginProxyWriteSession } from "./proxy-write-session";
 
 // Node's `stream` module for `Readable.from`. `require` rather than `import` because Vite
@@ -23,52 +20,7 @@ const { Readable } = require("stream") as typeof import("stream");
 let watchNumber = 0;
 let statusNumber = 0;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function isUint8Array(value: unknown): value is Uint8Array {
-    return value instanceof Uint8Array
-        && Number.isInteger(value.byteLength)
-        && value.byteLength === value.length;
-}
-
-function copyProviderStatus(value: unknown): IPipeStageStatus | undefined {
-    if (!isRecord(value)
-        || !["idle", "connecting", "active", "done", "error"].includes(String(value.state))) return undefined;
-    const status: {
-        state: IPipeStageStatus["state"];
-        text?: string;
-        detail?: string;
-        progress?: { loaded: number; total?: number };
-        rate?: number;
-    } = { state: value.state as IPipeStageStatus["state"] };
-    if (value.text !== undefined) {
-        if (typeof value.text !== "string" || value.text.length > 120) return undefined;
-        status.text = value.text;
-    }
-    if (value.detail !== undefined) {
-        if (typeof value.detail !== "string" || value.detail.length > 512) return undefined;
-        status.detail = value.detail;
-    }
-    if (value.progress !== undefined) {
-        if (!isRecord(value.progress)
-            || typeof value.progress.loaded !== "number"
-            || !Number.isFinite(value.progress.loaded) || value.progress.loaded < 0
-            || (value.progress.total !== undefined
-                && (typeof value.progress.total !== "number"
-                    || !Number.isFinite(value.progress.total) || value.progress.total < 0))) return undefined;
-        status.progress = { loaded: value.progress.loaded as number };
-        if (value.progress.total !== undefined) status.progress.total = value.progress.total as number;
-    }
-    if (value.rate !== undefined) {
-        if (typeof value.rate !== "number" || !Number.isFinite(value.rate) || value.rate < 0) return undefined;
-        status.rate = value.rate;
-    }
-    return status;
-}
-
-export { ProviderOperationError } from "./proxy-provider-errors";
+export { ProviderOperationError } from "./provider-operation-error";
 
 export class ProxyProvider implements IProvider {
     readonly restorable = true;
@@ -108,10 +60,10 @@ export class ProxyProvider implements IProvider {
         return typeof value === "string" ? value : undefined;
     }
 
-    private requestMessage(
-        operation: ProviderOperation,
+    private requestMessage<Op extends ProviderOperation>(
+        operation: Op,
         extras: Partial<Pick<ProviderRequest, "subscriptionId" | "data" | "range">> = {},
-    ): ProviderRequest {
+    ): ProviderRequest & { operation: Op } {
         return {
             kind: "provider",
             operation,
@@ -121,35 +73,16 @@ export class ProxyProvider implements IProvider {
         };
     }
 
-    private async request(
-        operation: ProviderOperation,
+    private request<Op extends ProviderOperation>(
+        operation: Op,
         extras: Partial<Pick<ProviderRequest, "subscriptionId" | "data" | "range">> = {},
         signal?: AbortSignal,
-    ): Promise<Extract<ProviderResult, { ok: true }>> {
-        try {
-            const result: unknown = await moduleService.request(
-                this.boardRoot,
-                this.requestMessage(operation, extras),
-                signal,
-            );
-            if (!isRecord(result) || result.kind !== "provider-result" || typeof result.ok !== "boolean") {
-                throw invalidProviderResult(operation);
-            }
-            const providerResult = result as ProviderResult;
-            const error = providerResultError(providerResult);
-            if (error) throw error;
-            return providerResult as Extract<ProviderResult, { ok: true }>;
-        } catch (error: unknown) {
-            if (error instanceof ProviderOperationError) throw error;
-            throw mapProviderRequestError(this.type, error);
-        }
+    ): Promise<ProviderSuccess<Op>> {
+        return providerRequest(this.boardRoot, this.requestMessage(operation, extras), signal);
     }
 
     async readBinary(options?: { signal?: AbortSignal }): Promise<Buffer> {
         const result = await this.request("readBinary", {}, options?.signal);
-        if (result.operation !== "readBinary" || !isUint8Array(result.data)) {
-            throw invalidProviderResult("readBinary");
-        }
         if (result.data.byteLength > MAX_BUFFERED_PIPE_BYTES) {
             throw new ProviderOperationError(
                 "provider-payload-too-large",
@@ -172,10 +105,7 @@ export class ProxyProvider implements IProvider {
                 "writeBinary() exceeded the buffered payload limit.",
             );
         }
-        const result = await this.request("writeBinary", {
-            data: new Uint8Array(data),
-        });
-        if (result.operation !== "writeBinary") throw invalidProviderResult("writeBinary");
+        await this.request("writeBinary", { data: new Uint8Array(data) });
     }
 
     get beginWrite(): IProvider["beginWrite"] {
@@ -244,9 +174,6 @@ export class ProxyProvider implements IProvider {
 
     private async fetchRange(range: { start: number; end: number }, signal?: AbortSignal): Promise<Buffer> {
         const result = await this.request("readRange", { range }, signal);
-        if (result.operation !== "readRange" || !isUint8Array(result.data)) {
-            throw invalidProviderResult("readRange");
-        }
         const requestedLength = range.end - range.start + 1;
         if (result.data.byteLength > requestedLength) {
             throw new ProviderOperationError(
@@ -259,15 +186,6 @@ export class ProxyProvider implements IProvider {
 
     async stat(options?: { signal?: AbortSignal }): Promise<IProviderStat> {
         const result = await this.request("stat", {}, options?.signal);
-        if (result.operation !== "stat" || !isRecord(result.stat)
-            || typeof result.stat.exists !== "boolean"
-            || (result.stat.size !== undefined
-                && (typeof result.stat.size !== "number"
-                    || !Number.isFinite(result.stat.size)
-                    || result.stat.size < 0))
-            || (result.stat.mtime !== undefined && typeof result.stat.mtime !== "string")) {
-            throw invalidProviderResult("stat");
-        }
         return result.stat;
     }
 

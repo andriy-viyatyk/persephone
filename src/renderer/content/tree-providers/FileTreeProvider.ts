@@ -17,7 +17,7 @@ import { fs } from "../../api/fs";
 import { fpBasename, fpDirname, fpJoin, fpNormalizeForCompare, isArchivePath, isAsarPath } from "../../core/utils/file-path";
 import { isKeyInside } from "../../../shared/path-containment";
 import { isWindows } from "../../../shared/platform";
-import type { ClassifiedTreeWatchBatch, TransferEntry, TreeTransferCapability } from "./tree-provider-capabilities";
+import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTransferCapability } from "./tree-provider-capabilities";
 
 // Direct Node.js imports — FileTreeProvider is a low-level filesystem provider
 // that intentionally bypasses app.fs archive transparency. Listed in
@@ -221,7 +221,7 @@ export class FileTreeProvider implements ITreeProvider {
         return entries;
     }
 
-    private async statTransferPath(itemPath: string): Promise<{ stat: ITreeStat; kind: "file" | "directory" | "file-symlink" | "directory-symlink" }> {
+    private async statTransferPath(itemPath: string): Promise<{ stat: ITreeStat; kind: TransferNodeKind }> {
         let linkStat: import("fs").Stats;
         try {
             linkStat = await nodefs.promises.lstat(itemPath);

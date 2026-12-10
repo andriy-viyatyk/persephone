@@ -1,3 +1,20 @@
+## EPIC-236 — Typed provider wire and one write session
+
+Completed 2026-12-10. Roadmap item 1.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(TREE-4, TREE-7, TREE-10): one renderer client and one result parser for the provider wire, one write-session state
+machine for file, proxy and host chunked writes (abort awaits the running operation instead of polling), and a
+smaller host `provider-dispatch.ts`. Refactor only: board-facing registration, wire error codes, `IProviderWrite` and
+status throttling are unchanged. Investigated and implemented by Sonnet agents, plans reviewed and results verified by
+Claude, completion skills by Sonnet agents. [Epic doc](EPIC-236.md).
+
+- [x] US-2333: `src/ipc/provider-wire.ts` (`parseProviderResult`, `providerFailure`) and `provider-client.ts`
+  (`providerRequest`) replace `moduleService.requestTree` and three hand-written request/validate/map blocks; wire
+  types and `copyProviderStatus` (`src/shared/provider-status.ts`) declared once.
+- [x] US-2334: `src/shared/write-session-lifecycle.ts` (`WriteSessionLifecycle`) drives `FileWriteSession`,
+  `ProxyWriteSession` and the host `ProviderWriteSessions`; one oversized-chunk error.
+- [x] US-2335: `provider-status-subscriptions.ts` and the `provider-operations.ts` handler table; `provider-dispatch.ts`
+  499 → 188 lines; one `isNamespacedProviderType`.
+
 ## EPIC-235 — Main Git plumbing
 
 Completed 2026-12-10. Roadmap item 1.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

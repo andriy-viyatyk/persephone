@@ -1,8 +1,12 @@
 import type { MessagePortMain, ParentPort } from "electron";
 import type { ServiceHostConfig, ServiceParentMessage } from "../ipc/module-service-channels";
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
+import { isPlainRecord as isRecord } from "../shared/utils";
+export { isRecord };
+
+/** Provider and tree-provider types are "namespace/name"; no surrounding whitespace. Empty fails the "/" test. */
+export function isNamespacedProviderType(type: unknown): type is string {
+    return typeof type === "string" && type.trim() === type && type.includes("/");
 }
 
 export function eventData(event: unknown): unknown {

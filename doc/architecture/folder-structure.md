@@ -421,6 +421,9 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── DataUrlProvider.ts  # IProvider for data: URLs (inline content, read-only)
 │   │   ├── MnemeProvider.ts    # IProvider over the shared Mneme connection — read/write/edit a document, live-refresh on resource updates
 │   │   ├── ProxyProvider.ts     # IProvider delegate to a trusted board module service over its window's renderer lease
+│   │   ├── provider-client.ts   # providerRequest: the one renderer request, result parsing and error mapping for board providers
+│   │   ├── provider-operation-error.ts # ProviderOperationError (coded provider failure)
+│   │   ├── provider-write-chunk.ts # The shared 1 MiB write-chunk check
 │   │   └── GuideProvider.ts     # IProvider for packaged Markdown guides (read-only)
 │   ├── transformers/
 │   │   ├── ArchiveTransformer.ts # ITransformer for archive entry extraction/replacement
@@ -1372,6 +1375,7 @@ unguarded `ipcMain` listener or handler.
 ├── browser-guest-messages.ts # Typed guest-to-host browser messages
 ├── runner-channels.ts      # Streaming command-runner channels and wire types
 ├── module-service-channels.ts # Main/utility-process service protocol and lifecycle wire types
+├── provider-wire.ts        # parseProviderResult (typed provider result parser) and providerFailure
 ├── ...                     # Other standalone protocols and domain channels
 ├── main/                   # Main-process IPC composition and domain registrars
 │   ├── controller.ts       # Composition root that initializes the registrars and renderer events

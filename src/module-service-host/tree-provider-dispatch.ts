@@ -1,11 +1,14 @@
-import type {
-    ProviderResult,
-    ProviderTreeItem,
-    ProviderTreeStat,
-    TreeProviderRequest,
+import {
+    PROVIDER_TREE_LINK_KINDS,
+    type ProviderResult,
+    type ProviderTreeCapabilities,
+    type ProviderTreeItem,
+    type ProviderTreeStat,
+    type TreeProviderRequest,
 } from "../ipc/module-service-channels";
+import { providerFailure } from "../ipc/provider-wire";
 import { isValidBoardTreePath } from "../shared/board/board-tree-path";
-import { isRecord } from "./validation";
+import { isNamespacedProviderType, isRecord } from "./validation";
 
 const MAX_TREE_ITEMS = 5000;
 const MAX_TREE_HREF_LENGTH = 8192;
@@ -23,16 +26,12 @@ export interface TreeProviderDispatch {
     register(type: string, implementation: unknown): void;
     has(type: string): boolean;
     types(): string[];
-    capabilities(type: string): { mkdir: boolean; rename: boolean; delete: boolean } | undefined;
+    capabilities(type: string): ProviderTreeCapabilities | undefined;
     watch(type: string, config: Record<string, unknown>, path: string, onChange: (event: unknown) => void): (() => void) | undefined;
     execute(
         request: TreeProviderRequest,
         signal: AbortSignal,
     ): Promise<ProviderResult>;
-}
-
-function isNamespacedType(type: string): boolean {
-    return type.includes("/");
 }
 
 function isTreeProviderImplementation(value: unknown): value is TreeProviderImplementation {
@@ -110,7 +109,7 @@ function copyTreeItems(value: unknown, requestedPath: string): ProviderTreeItem[
 function copyTreeStat(value: unknown): ProviderTreeStat | undefined {
     if (!isRecord(value) || typeof value.exists !== "boolean" || typeof value.isDirectory !== "boolean"
         || !validMetadata(value) || (!value.exists && value.isDirectory)
-        || (value.linkKind !== undefined && !["file", "directory", "file-symlink", "directory-symlink"].includes(String(value.linkKind)))
+        || (value.linkKind !== undefined && !(PROVIDER_TREE_LINK_KINDS as readonly unknown[]).includes(value.linkKind))
         || (value.href !== undefined && (typeof value.href !== "string" || !validTreeHref(value.href)))
         || (value.deleteMode !== undefined && value.deleteMode !== "recursive" && value.deleteMode !== "empty-only")
         || (value.deleteMode !== undefined && (!value.exists || !String(value.linkKind).startsWith("directory")))
@@ -135,7 +134,7 @@ function validTreeHref(value: string): boolean {
 }
 
 function resultFailure(message: string): Extract<ProviderResult, { ok: false }> {
-    return { kind: "provider-result", ok: false, error: { kind: "provider-error", code: "provider-invalid-result", message } };
+    return providerFailure("provider-invalid-result", message);
 }
 
 export function createTreeProviderDispatch(dependencies: {
@@ -144,7 +143,7 @@ export function createTreeProviderDispatch(dependencies: {
     const providers = new Map<string, TreeProviderImplementation>();
 
     function register(type: string, implementation: unknown): void {
-        if (typeof type !== "string" || type.trim() !== type || !isNamespacedType(type)) {
+        if (!isNamespacedProviderType(type)) {
             throw new Error("provider-registration-invalid-type");
         }
         if (!isTreeProviderImplementation(implementation)) {
@@ -158,7 +157,7 @@ export function createTreeProviderDispatch(dependencies: {
     async function execute(request: TreeProviderRequest, signal: AbortSignal): Promise<ProviderResult> {
         const implementation = providers.get(request.type);
         if (!implementation) {
-            return { kind: "provider-result", ok: false, error: { kind: "provider-error", code: "provider-not-registered", message: `Tree provider "${request.type}" is not registered.` } };
+            return providerFailure("provider-not-registered", `Tree provider "${request.type}" is not registered.`);
         }
         if (request.operation === "treeList") {
             const value = await Promise.resolve(implementation.list(request.config, request.path, { signal }));
@@ -182,17 +181,17 @@ export function createTreeProviderDispatch(dependencies: {
             return { kind: "provider-result", operation: "treeStat", ok: true, stat };
         }
         if (request.operation === "treeMkdir") {
-            if (!implementation.mkdir) return { kind: "provider-result", ok: false, error: { kind: "provider-error", code: "provider-read-only", message: `Tree provider "${request.type}" does not support mkdir().` } };
+            if (!implementation.mkdir) return providerFailure("provider-read-only", `Tree provider "${request.type}" does not support mkdir().`);
             await Promise.resolve(implementation.mkdir(request.config, request.path));
             return { kind: "provider-result", operation: "treeMkdir", ok: true };
         }
         if (request.operation === "treeRename") {
-            if (!implementation.rename) return { kind: "provider-result", ok: false, error: { kind: "provider-error", code: "provider-read-only", message: `Tree provider "${request.type}" does not support rename().` } };
+            if (!implementation.rename) return providerFailure("provider-read-only", `Tree provider "${request.type}" does not support rename().`);
             if (typeof request.newPath !== "string") return resultFailure("treeRename request is missing newPath.");
             await Promise.resolve(implementation.rename(request.config, request.path, request.newPath));
             return { kind: "provider-result", operation: "treeRename", ok: true };
         }
-        if (!implementation.delete) return { kind: "provider-result", ok: false, error: { kind: "provider-error", code: "provider-read-only", message: `Tree provider "${request.type}" does not support delete().` } };
+        if (!implementation.delete) return providerFailure("provider-read-only", `Tree provider "${request.type}" does not support delete().`);
         await Promise.resolve(implementation.delete(request.config, request.path));
         return { kind: "provider-result", operation: "treeDelete", ok: true };
     }
@@ -201,7 +200,7 @@ export function createTreeProviderDispatch(dependencies: {
         register,
         has: (type): boolean => providers.has(type),
         types: (): string[] => [...providers.keys()],
-        capabilities(type): { mkdir: boolean; rename: boolean; delete: boolean } | undefined {
+        capabilities(type): ProviderTreeCapabilities | undefined {
             const provider = providers.get(type);
             return provider ? {
                 mkdir: typeof provider.mkdir === "function",

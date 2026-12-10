@@ -22,6 +22,16 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === "object";
 }
 
+/** A non-array object record (the wire and host-input shape check; `isRecord` above also accepts arrays). */
+export function isPlainRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** A real `Uint8Array` (not a Buffer-like impostor with a mismatched length). */
+export function isUint8Array(value: unknown): value is Uint8Array {
+    return value instanceof Uint8Array && Number.isInteger(value.byteLength) && value.byteLength === value.length;
+}
+
 /** Join binary chunks (stdout/stderr from a spawned process) into one buffer. */
 export function concatChunks(chunks: Uint8Array[]): Uint8Array {
     let total = 0;

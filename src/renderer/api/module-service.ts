@@ -8,12 +8,11 @@ import {
     STOP_REASON_CODE,
     type BoardServiceStatus,
     type ProviderRequest,
-    type ProviderResult,
     type ProviderWireStatus,
-    type TreeProviderRequest,
-    type TreeProviderOperation,
+    type ProviderTreeCapabilities,
     type RendererServiceMessage,
 } from "../../ipc/module-service-channels";
+import { parseProviderResult } from "../../ipc/provider-wire";
 import { api } from "../../ipc/renderer/api";
 import { errMessage } from "../../shared/utils";
 import { codedError, toCodedError } from "../../shared/coded-error";
@@ -61,7 +60,7 @@ interface ServiceLeaseClient {
     capabilities: Map<string, boolean>;
     rangeCapabilities: Map<string, boolean>;
     chunkCapabilities: Map<string, boolean>;
-    treeCapabilities: Map<string, { registered: boolean; capabilities: { mkdir: boolean; rename: boolean; delete: boolean } }>;
+    treeCapabilities: Map<string, { registered: boolean; capabilities: ProviderTreeCapabilities }>;
     watchIntents: Map<string, ProviderWatchIntent>;
     statusIntents: Map<string, ProviderStatusIntent>;
     requestNumber: number;
@@ -396,67 +395,8 @@ function request(
     });
 }
 
-type TreeProviderSuccess = Extract<ProviderResult, { operation: TreeProviderOperation; ok: true }>;
-type TreeProviderFailure = Extract<ProviderResult, { ok: false }>;
-
-function requestTree(
-    boardRoot: string,
-    message: TreeProviderRequest,
-    signal?: AbortSignal,
-): Promise<TreeProviderSuccess | TreeProviderFailure> {
-    return request(boardRoot, message, signal).then((value: unknown): TreeProviderSuccess | TreeProviderFailure => {
-        if (!value || typeof value !== "object") throw codedError("provider-invalid-result", "Tree provider response was malformed.");
-        const result = value as { kind?: unknown; ok?: unknown; operation?: unknown; error?: unknown };
-        if (result.kind !== "provider-result" || typeof result.ok !== "boolean") {
-            throw codedError("provider-invalid-result", "Tree provider response was malformed.");
-        }
-        if (result.ok === false) {
-            const error = result.error as { kind?: unknown; code?: unknown; message?: unknown } | undefined;
-            if (!error || error.kind !== "provider-error"
-                || typeof error.code !== "string" || typeof error.message !== "string") {
-                throw codedError("provider-invalid-result", "Tree provider error response was malformed.");
-            }
-            return result as TreeProviderFailure;
-        }
-        if (result.operation !== message.operation) {
-            throw codedError("provider-invalid-result", "Tree provider response operation did not match the request.");
-        }
-        if (message.operation === "treeList"
-            && (!Array.isArray((value as { items?: unknown }).items)
-                || typeof (value as { truncated?: unknown }).truncated !== "boolean"
-                || ((value as { readOnly?: unknown }).readOnly !== undefined
-                    && typeof (value as { readOnly?: unknown }).readOnly !== "boolean"))) {
-            throw codedError("provider-invalid-result", "Tree list response was malformed.");
-        }
-        if (message.operation === "treeStat") {
-            const stat = (value as { stat?: { exists?: unknown; isDirectory?: unknown; linkKind?: unknown; href?: unknown; deleteMode?: unknown; size?: unknown; mtime?: unknown } }).stat;
-            if (!stat || typeof stat.exists !== "boolean" || typeof stat.isDirectory !== "boolean") {
-                throw codedError("provider-invalid-result", "Tree stat response was malformed.");
-            }
-            if ((stat.linkKind !== undefined && !["file", "directory", "file-symlink", "directory-symlink"].includes(String(stat.linkKind)))
-                || (stat.href !== undefined && typeof stat.href !== "string")
-                || (stat.deleteMode !== undefined && stat.deleteMode !== "recursive" && stat.deleteMode !== "empty-only")
-                || (stat.size !== undefined && (typeof stat.size !== "number" || !Number.isSafeInteger(stat.size) || stat.size < 0))
-                || (stat.mtime !== undefined && typeof stat.mtime !== "string")) {
-                throw codedError("provider-invalid-result", "Tree stat response was malformed.");
-            }
-        }
-        return result as TreeProviderSuccess;
-    });
-}
-
-function isWatchAcknowledgement(result: unknown): boolean {
-    if (!result || typeof result !== "object") return false;
-    const candidate = result as { kind?: unknown; operation?: unknown; ok?: unknown };
-    return candidate.kind === "provider-result"
-        && candidate.operation === "watchSubscribe"
-        && candidate.ok === true;
-}
-
-function isStatusAcknowledgement(result: unknown, operation: "statusSubscribe" | "statusUnsubscribe"): boolean {
-    if (!result || typeof result !== "object") return false;
-    const candidate = result as { kind?: unknown; operation?: unknown; ok?: unknown };
-    return candidate.kind === "provider-result" && candidate.operation === operation && candidate.ok === true;
+function isAcknowledged(message: ProviderRequest, result: unknown): boolean {
+    return parseProviderResult(message, result)?.ok === true;
 }
 
 function replayWatchIntents(client: ServiceLeaseClient): void {
@@ -466,7 +406,7 @@ function replayWatchIntents(client: ServiceLeaseClient): void {
             (result) => {
                 const current = client.watchIntents.get(subscriptionId);
                 if (current !== intent) {
-                    if (isWatchAcknowledgement(result)) {
+                    if (isAcknowledged(intent.request, result)) {
                         void request(client.boardRoot, {
                             ...intent.request,
                             operation: "watchUnsubscribe",
@@ -474,7 +414,7 @@ function replayWatchIntents(client: ServiceLeaseClient): void {
                     }
                     return;
                 }
-                current.acknowledged = isWatchAcknowledgement(result);
+                current.acknowledged = isAcknowledged(intent.request, result);
                 if (current.acknowledged) current.onAcknowledged?.();
             },
             () => {
@@ -488,13 +428,13 @@ function replayWatchIntents(client: ServiceLeaseClient): void {
             (result) => {
                 const current = client.statusIntents.get(subscriptionId);
                 if (!current) {
-                    if (isStatusAcknowledgement(result, "statusSubscribe")) {
+                    if (isAcknowledged(intent.request, result)) {
                         void request(client.boardRoot, { ...intent.request, operation: "statusUnsubscribe" })
                             .catch((): undefined => undefined);
                     }
                     return;
                 }
-                current.acknowledged = isStatusAcknowledgement(result, "statusSubscribe");
+                current.acknowledged = isAcknowledged(intent.request, result);
             },
             (): undefined => undefined,
         );
@@ -523,7 +463,7 @@ function subscribeProvider(
         (result) => {
             const current = client.watchIntents.get(key);
             if (current !== intent) {
-                if (isWatchAcknowledgement(result)) {
+                if (isAcknowledged(requestMessage, result)) {
                     void request(boardRoot, {
                         ...requestMessage,
                         operation: "watchUnsubscribe",
@@ -531,7 +471,7 @@ function subscribeProvider(
                 }
                 return;
             }
-            current.acknowledged = isWatchAcknowledgement(result);
+            current.acknowledged = isAcknowledged(requestMessage, result);
             if (current.acknowledged) current.onAcknowledged?.();
         },
         () => {
@@ -576,13 +516,13 @@ function subscribeProviderStatus(
             (result) => {
                 const current = client.statusIntents.get(subscriptionId);
                 if (!current) {
-                    if (isStatusAcknowledgement(result, "statusSubscribe")) {
+                    if (isAcknowledged(requestMessage, result)) {
                         void request(boardRoot, { ...requestMessage, operation: "statusUnsubscribe" })
                             .catch((): undefined => undefined);
                     }
                     return;
                 }
-                current.acknowledged = isStatusAcknowledgement(result, "statusSubscribe");
+                current.acknowledged = isAcknowledged(requestMessage, result);
             },
             (): undefined => undefined,
         );
@@ -619,7 +559,7 @@ function providerChunkWritable(boardRoot: string, type: string): boolean | undef
 function providerTreeCapabilities(
     boardRoot: string,
     type: string,
-): { mkdir: boolean; rename: boolean; delete: boolean } | undefined {
+): ProviderTreeCapabilities | undefined {
     const entry = clients.get(BoardRoot.from(boardRoot).key)?.treeCapabilities.get(type);
     return entry?.registered ? { ...entry.capabilities } : undefined;
 }
@@ -634,7 +574,6 @@ function activeContentReads(boardRoot: string): number {
 export const moduleService = {
     acquire,
     request,
-    requestTree,
     subscribeProvider,
     subscribeProviderStatus,
     providerWritable,

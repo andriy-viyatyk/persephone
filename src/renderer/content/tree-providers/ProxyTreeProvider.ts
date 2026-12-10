@@ -4,10 +4,9 @@ import { ui } from "../../api/ui";
 import { fpExtname } from "../../core/utils/file-path";
 import type {
     ProviderTreeItem,
-    ProviderResult,
     TreeProviderOperation,
-    TreeProviderRequest,
 } from "../../../ipc/module-service-channels";
+import type { ProviderSuccess } from "../../../ipc/provider-wire";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { isValidBoardTreePath } from "../../../shared/board/board-tree-path";
 import { t } from "../../../shared/i18n/t";
@@ -25,12 +24,8 @@ import { pipeFromLink } from "../rebuild-pipe";
 import { boardTreeBackingStoreIdentity, boardTreeSourceIdentity } from "./tree-provider-identity";
 import type { TransferEntry, TreeTransferCapability } from "./tree-provider-capabilities";
 import { BoardTreeWatches } from "./board-tree-watches";
-import {
-    invalidProviderResult,
-    mapProviderRequestError,
-    ProviderOperationError,
-    providerResultError,
-} from "../providers/proxy-provider-errors";
+import { providerRequest } from "../providers/provider-client";
+import { invalidProviderResult, providerUnavailableError } from "../providers/proxy-provider-errors";
 
 interface AcceptedProvider {
     boardRoot: string;
@@ -41,10 +36,6 @@ function validateRootPath(rootPath: string): void {
     if (!isValidBoardTreePath(rootPath) || !BoardRoot.tryFrom(rootPath)) {
         throw new TypeError("A board tree root must be an absolute path.");
     }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function hrefKey(href: string): string {
@@ -165,9 +156,6 @@ export class ProxyTreeProvider implements ITreeProvider {
         const accepted = await this.requireAcceptedProvider();
         const rootListSequence = this.beginRootList(path);
         const result = await this.request(accepted, "treeList", path);
-        if (!result.ok || result.operation !== "treeList") {
-            throw invalidProviderResult("treeList");
-        }
         const active = this.currentAcceptedProvider();
         if (!active || !BoardRoot.tryFrom(active.boardRoot)?.equals(accepted.boardRoot)) {
             throw new ProviderUnavailableError(this.type, providerDeclarationFor(this.type));
@@ -237,7 +225,7 @@ export class ProxyTreeProvider implements ITreeProvider {
         const accepted = await this.requireAcceptedProvider();
         const rootListSequence = this.beginRootList(path);
         const result = await this.request(accepted, "treeList", path);
-        if (!result.ok || result.operation !== "treeList" || result.truncated) {
+        if (result.truncated) {
             throw new Error(`Board tree listing is incomplete at "${path}".`);
         }
         this.rememberListedItems(accepted, result.items);
@@ -256,9 +244,6 @@ export class ProxyTreeProvider implements ITreeProvider {
     private async statTransferPath(path: string): Promise<{ stat: ITreeStat; kind: TransferEntry["kind"] }> {
         const accepted = await this.requireAcceptedProvider();
         const result = await this.request(accepted, "treeStat", path);
-        if (!result.ok || result.operation !== "treeStat") {
-            throw invalidProviderResult("treeStat");
-        }
         this.deleteModes.delete(path);
         if (!result.stat.exists) {
             const oldHref = this.pathToHref.get(path);
@@ -281,7 +266,7 @@ export class ProxyTreeProvider implements ITreeProvider {
     private async resolveTransferHref(path: string): Promise<string> {
         const accepted = await this.requireAcceptedProvider();
         const result = await this.request(accepted, "treeStat", path);
-        if (!result.ok || result.operation !== "treeStat" || !result.stat.href) {
+        if (!result.stat.href) {
             throw new Error(`Board tree provider cannot resolve a destination href for "${path}".`);
         }
         this.validateOwnedHref(accepted, result.stat.href, "treeStat");
@@ -331,9 +316,6 @@ export class ProxyTreeProvider implements ITreeProvider {
     async stat(path: string): Promise<ITreeStat> {
         const accepted = await this.requireAcceptedProvider();
         const result = await this.request(accepted, "treeStat", path);
-        if (!result.ok || result.operation !== "treeStat") {
-            throw invalidProviderResult("treeStat");
-        }
         return result.stat;
     }
 
@@ -415,12 +397,12 @@ export class ProxyTreeProvider implements ITreeProvider {
         return accepted;
     }
 
-    private async request(
+    private async request<Op extends TreeProviderOperation>(
         accepted: AcceptedProvider,
-        operation: TreeProviderOperation,
+        operation: Op,
         path: string,
         newPath?: string,
-    ): Promise<Extract<ProviderResult, { operation: TreeProviderOperation }> | Extract<ProviderResult, { ok: false }>> {
+    ): Promise<ProviderSuccess<Op>> {
         const current = this.currentAcceptedProvider();
         if (!current || !BoardRoot.tryFrom(current.boardRoot)?.equals(accepted.boardRoot)) {
             throw new ProviderUnavailableError(this.type, providerDeclarationFor(this.type));
@@ -429,8 +411,8 @@ export class ProxyTreeProvider implements ITreeProvider {
             ? new AbortController()
             : undefined;
         if (controller) this.requests.add(controller);
-        const message: TreeProviderRequest = {
-            kind: "provider",
+        const message = {
+            kind: "provider" as const,
             operation,
             type: this.type,
             config: this.config as Record<string, unknown>,
@@ -438,24 +420,11 @@ export class ProxyTreeProvider implements ITreeProvider {
             newPath,
         };
         try {
-            const result: unknown = await moduleService.requestTree(accepted.boardRoot, message, controller?.signal);
-            if (controller?.signal.aborted) throw new Error("Board tree request was cancelled.");
-            if (!isRecord(result) || result.kind !== "provider-result" || typeof result.ok !== "boolean") {
-                throw invalidProviderResult(operation);
+            const result = await providerRequest(accepted.boardRoot, message, controller?.signal);
+            if (controller?.signal.aborted) {
+                throw providerUnavailableError(this.type, new Error("Board tree request was cancelled."));
             }
-            if (result.ok === false) {
-                const error = providerResultError(result as ProviderResult);
-                if (error) throw error;
-                throw invalidProviderResult(operation);
-            }
-            if (result.operation !== operation) throw invalidProviderResult(operation);
-            return result as Extract<ProviderResult, { operation: TreeProviderOperation }>;
-        } catch (error: unknown) {
-            if (error instanceof ProviderOperationError) throw error;
-            if (isRecord(error) && error.code === "provider-invalid-result") {
-                throw invalidProviderResult(operation);
-            }
-            throw mapProviderRequestError(this.type, error);
+            return result;
         } finally {
             if (controller) this.requests.delete(controller);
         }

@@ -1,8 +1,7 @@
 import type { MessageEvent as ElectronMessageEvent, MessagePortMain } from "electron";
-import type { ProviderOperation, RendererLeaseLostReason, RendererServiceMessage, ServiceMainMessage, ServiceParentMessage } from "../ipc/module-service-channels";
+import type { ProviderOperation, ProviderWireStatus, RendererLeaseLostReason, RendererServiceMessage, ServiceMainMessage, ServiceParentMessage } from "../ipc/module-service-channels";
 import { CAPABILITY_DEFAULT_TIMEOUT_MS } from "../shared/capability-limits";
 import { eventData, isRecord } from "./validation";
-import type { ProviderStatusSnapshot } from "./provider-dispatch";
 
 export interface RendererRequestState {
     controller?: AbortController;
@@ -14,7 +13,7 @@ export interface ProviderSubscription {
     dispose(): void;
     clear(): void;
     timer?: ReturnType<typeof setTimeout>;
-    pending?: ProviderStatusSnapshot;
+    pending?: ProviderWireStatus;
     lastSentAt: number;
     settingUp?: boolean;
 }

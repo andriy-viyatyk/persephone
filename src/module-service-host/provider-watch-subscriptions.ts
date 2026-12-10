@@ -1,4 +1,5 @@
-import type { ProviderResult, ProviderWireErrorCode } from "../ipc/module-service-channels";
+import type { ProviderResult } from "../ipc/module-service-channels";
+import { providerFailure as failure } from "../ipc/provider-wire";
 import type { RendererLease, ProviderSubscription } from "./renderer-lease";
 import { errMessage } from "../shared/utils";
 
@@ -8,17 +9,25 @@ export function providerWatchKey(type: string, subscriptionId: string, treePath?
         : `tree-watch\u0000${type}\u0000${subscriptionId}`;
 }
 
-export function unsubscribeProviderWatch(lease: RendererLease, key: string): ProviderResult {
+export type ProviderUnsubscribeOperation = "watchUnsubscribe" | "statusUnsubscribe";
+
+/** Shared by watch and status subscriptions; `operation` names the result, `label` the error text. */
+export function unsubscribeProviderSubscription(
+    lease: RendererLease,
+    key: string,
+    operation: ProviderUnsubscribeOperation,
+    label: "watch" | "status",
+): ProviderResult {
     const subscription = lease.subscriptions.get(key);
     if (subscription) {
         lease.subscriptions.delete(key);
         try {
             subscription.dispose();
         } catch (error: unknown) {
-            return failure("provider-failed", errMessage(error, "watch disposer failed."));
+            return failure("provider-failed", errMessage(error, `${label} disposer failed.`));
         }
     }
-    return { kind: "provider-result", operation: "watchUnsubscribe", ok: true };
+    return { kind: "provider-result", operation, ok: true };
 }
 
 export function subscribeProviderWatch(
@@ -58,8 +67,4 @@ export function subscribeProviderWatch(
         try { disposer(); } catch { /* Lease teardown is best effort. */ }
     };
     return { kind: "provider-result", operation: "watchSubscribe", ok: true };
-}
-
-function failure(code: ProviderWireErrorCode, message: string): Extract<ProviderResult, { ok: false }> {
-    return { kind: "provider-result", ok: false, error: { kind: "provider-error", code, message } };
 }

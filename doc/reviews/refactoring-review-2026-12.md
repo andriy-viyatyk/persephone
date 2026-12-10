@@ -247,7 +247,11 @@ The order puts shared primitives before the epics that consume them.
   `src/shared/git-object-id.ts` and `isCatalogSourceKey` are the single id and key rules; `board-index-store.ts` is
   the one private-index owner; Publish, Push and Release run over `board-tree-builder.ts` and
   `board-remote-update.ts`; one release-manifest validator; Git version compare through `compareVersions`.
-- **1.3 Typed provider wire and one write session** (§3.4): TREE-4, TREE-7, TREE-10.
+- **1.3 Typed provider wire and one write session** (§3.4): TREE-4, TREE-7, TREE-10. **Done** (EPIC-236,
+  2026-12-10): `src/ipc/provider-wire.ts` parses every provider result once and `provider-client.ts` is the one
+  renderer client; `src/shared/write-session-lifecycle.ts` drives the file, proxy and host write sessions (abort awaits
+  the running operation); status subscriptions and an operation handler table moved out of `provider-dispatch.ts`
+  (499 → 188 lines).
 - **1.4 Main-owned capability channel backend** (§3.4): BRT-3, BRT-8, BRT-9.
 
 ### Phase 2: Owners for re-derived rules
