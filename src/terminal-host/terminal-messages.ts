@@ -19,7 +19,8 @@ export type TerminalHostResponse =
     | { type: "session-closed"; generation: number; channelId: string }
     /** The channel ended but the session lives on (detach or take-over). */
     | { type: "session-detached"; generation: number; channelId: string }
-    | { type: "host-error"; generation: number; error: WireError };
+    /** The host could not act on a request for this channel (for example the session port was not transferred). */
+    | { type: "host-error"; generation: number; channelId: string; error: WireError };
 
 /** In-band `error` codes a session can send on its channel before closing it. */
 export type TerminalErrorCode = "spawn-failed" | "invalid-message" | "invalid-open" | "no-shell" | "busy" | "no-session";

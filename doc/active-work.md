@@ -8,10 +8,12 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
+
 ## Planned
 
 - *(no epic)*
   - [ ] [US-2269: Promotion follow-ups (tracking)](tasks/US-2269-promotion-follow-ups/README.md) — what US-2265 left open: 3 maintainer waits + Glama rating, Glama Auto-Release and ai-vision npm keywords (user), optional articles/pitches
+  - [ ] US-2324: Two UI tests fail on the baseline (found by EPIC-233, also failing with its changes stashed): `boards/catalog` "rolls back then updates an open installed board…" (`updateAvailable` false after `installPublished` 1.0.0, catalog.test.mjs:240) and `capabilities/terminal` "Open terminal here warns when the folder disappears" (no "Not a folder" warning, terminal.test.mjs:112) — not investigated
   - [ ] US-2303: A Board Info page restored after a window restart comes back as an "Empty" tab (seen in EPIC-229; likely the source of the "Empty" tabs EPIC-227 left) — not investigated
   - [ ] [US-2139: Board hotkeys](tasks/US-2139-board-hotkeys/README.md) — recorded idea, not investigated: a board declares an action with a default hotkey, the user can rebind it, and it works with no board page open
 

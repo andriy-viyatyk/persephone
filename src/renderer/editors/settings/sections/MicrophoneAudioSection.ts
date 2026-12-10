@@ -13,7 +13,7 @@ import { t } from "../../../../shared/i18n/t";
 import type { AudioProcessingStatus } from "../../../../ipc/audio-channels";
 import { MICROPHONE_TUNING, type MicrophoneNotch } from "../../../../shared/microphone-cleaning-types";
 import { microphoneSettings } from "../../../api/speech/microphone-settings";
-import { getPlatformFeature } from "../../../../shared/platform-features";
+import { getPlatformFeature, translatedUnavailableReason } from "../../../../shared/platform-features";
 import { NumberField } from "../fields/NumberField";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
@@ -46,8 +46,8 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
         this.root.append(cleanRow);
 
         const cancellation = getPlatformFeature("audio.computerCancellation");
-        if (!cancellation.available) {
-            const reason = "reason" in cancellation ? cancellation.reason : "";
+        if ("reasonMessage" in cancellation) {
+            const reason = translatedUnavailableReason(cancellation);
             this.root.append(panel({ paddingBottom: "md" }, text(t("settings.microphoneCancellationUnavailable", { reason }), { color: "light", size: "xs" })));
         }
 

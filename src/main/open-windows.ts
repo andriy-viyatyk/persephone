@@ -15,6 +15,7 @@ import path from "node:path";
 import { WindowNames, normalizePersistedWindowNames } from "./window-names";
 import { isLinux } from "../shared/platform";
 import { getPlatformFeature } from "../shared/platform-features";
+import { errMessage } from "../shared/utils";
 import type { TrayAvailabilityLinux, TrayAvailabilitySnapshot } from "./tray-availability-linux";
 
 export interface OpenWindowData {
@@ -72,8 +73,14 @@ class OpenWindows {
         this.trayAvailability = availability;
     }
 
-    getTrayAvailabilitySnapshot = (): TrayAvailabilitySnapshot =>
-        this.trayAvailability?.snapshot() ?? { trayAvailable: false, closeToTrayAvailable: false };
+    /** The resolved answer: the feature table on every platform, plus the live probe on Linux. */
+    getTrayAvailabilitySnapshot = (): TrayAvailabilitySnapshot => {
+        const probe = this.trayAvailability?.snapshot() ?? { trayAvailable: false, closeToTrayAvailable: false };
+        return {
+            trayAvailable: getPlatformFeature("desktop.tray", { "desktop.tray": probe.trayAvailable }).available,
+            closeToTrayAvailable: getPlatformFeature("desktop.closeToTray", { "desktop.closeToTray": probe.closeToTrayAvailable }).available,
+        };
+    };
 
     private refreshTrayAvailabilityForClose = (window: OpenWindow): void => {
         if (!isLinux || isTestInstance() || !this.trayAvailability) return;
@@ -221,10 +228,16 @@ class OpenWindows {
 
     handleSecondInstance = (commandLine: string[], workingDirectory: string): void => {
         const inputs = parseLaunchInputs(commandLine, workingDirectory);
-        if (inputs.length === 0 || inputs.some((input) => input.kind !== "board")) this.bringToFront();
+        if (inputs.length === 0) this.bringToFront();
+        this.dispatchLaunchInputs(inputs);
+    };
+
+    /** Open launch inputs from a second instance or the launcher pipe: boards at once, the rest once the window's renderer is ready. */
+    dispatchLaunchInputs = (inputs: LaunchInput[]): void => {
+        if (inputs.some((input) => input.kind !== "board")) this.bringToFront();
         inputs.filter((input) => input.kind === "board").forEach((input) => this.handleLaunchInput(input));
         // A launch that arrives while the window is still loading waits for its renderer, or the file is lost.
-        void this.dispatchNormalInputs(inputs);
+        void this.dispatchNormalInputs(inputs).catch((error: unknown) => console.warn("Launch input failed: " + errMessage(error)));
     };
 
     windowAction = (window: BrowserWindow | null, action: "maximize" | "minimize" | "restore" | "close"): void => {
@@ -350,9 +363,7 @@ class OpenWindows {
         const openWindow = openWindowData?.window;
         if (openWindowData?.boardRoot) { openWindow?.close(); return; }
         const isLastWindow = !this.windows.some(w => w !== openWindowData && !w.boardRoot && w.window);
-        const trayAvailable = getPlatformFeature("desktop.closeToTray", {
-            "desktop.closeToTray": this.getTrayAvailabilitySnapshot().closeToTrayAvailable,
-        }).available;
+        const trayAvailable = this.getTrayAvailabilitySnapshot().closeToTrayAvailable;
         const effectiveCanQuit = canQuit || (isLinux && !trayAvailable);
         if (isLastWindow && effectiveCanQuit && process.platform !== "darwin") this.doQuit = true;
         if (isLastWindow && !this.doQuit && !effectiveCanQuit) {

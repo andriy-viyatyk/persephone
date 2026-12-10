@@ -7,6 +7,7 @@ import { EventsNode } from "./namespaces/events";
 import { toolsNode } from "./namespaces/tools";
 import { ClipboardHistoryNode } from "./namespaces/clipboard";
 import { getPlatformFeature } from "../../../shared/platform-features";
+import type { IPendingScriptResult } from "../../../shared/ai-vision-script-result";
 
 import type { AppWrapper } from "../api-wrapper/AppWrapper";
 import type { PageCollectionWrapper } from "../api-wrapper/PageCollectionWrapper";
@@ -293,8 +294,8 @@ class ScriptNode implements IAiVisible {
             ]);
             if (raced.kind === "result") { pendingScriptRuns.delete(runId); return raced.result; }
             this.tipCollector?.discard();
-            if (raced.kind === "dialog") return { pending: true, runId, pendingReason: "dialog", attention: raced.attention };
-            return { pending: true, runId, pendingReason: "running", message: `Script is still running; await script.result(${JSON.stringify(runId)}).` };
+            if (raced.kind === "dialog") return { pending: true, runId, pendingReason: "dialog", attention: raced.attention } satisfies IPendingScriptResult;
+            return { pending: true, runId, pendingReason: "running", message: `Script is still running; await script.result(${JSON.stringify(runId)}).` } satisfies IPendingScriptResult;
         } finally {
             watcher.dispose();
             if (timeout) clearTimeout(timeout);
@@ -314,7 +315,7 @@ class ScriptNode implements IAiVisible {
                 new Promise<undefined>(resolve => { timeout = setTimeout(() => resolve(undefined), timeoutMs); }),
             ]);
             if (result) { pendingScriptRuns.delete(runId); return result; }
-            return { pending: true, runId, pendingReason: "running", message: `Script is still running; await script.result(${JSON.stringify(runId)}).` };
+            return { pending: true, runId, pendingReason: "running", message: `Script is still running; await script.result(${JSON.stringify(runId)}).` } satisfies IPendingScriptResult;
         } finally { if (timeout) clearTimeout(timeout); }
     }
 

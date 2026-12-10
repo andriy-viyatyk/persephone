@@ -45,7 +45,7 @@ parentPort.on("message", (event: UtilityMessageEvent) => {
     }
     if (request.type === "open-session") {
         const port = messagePort(event);
-        if (!port) { post({ type: "host-error", generation, error: { code: "invalid-message", message: "Terminal channel port was not transferred." } }); return; }
+        if (!port) { post({ type: "host-error", generation, channelId: request.channelId, error: { code: "invalid-message", message: "Terminal channel port was not transferred." } }); return; }
         startTerminalSession({
             channelId: request.channelId, port, options: request.open, ownerKey: request.ownerKey,
             packageDirectory: request.packageDirectory, integrationDirectory: request.integrationDirectory, registry,
@@ -56,7 +56,7 @@ parentPort.on("message", (event: UtilityMessageEvent) => {
     }
     if (request.type === "attach-session") {
         const port = messagePort(event);
-        if (!port) { post({ type: "host-error", generation, error: { code: "invalid-message", message: "Terminal channel port was not transferred." } }); return; }
+        if (!port) { post({ type: "host-error", generation, channelId: request.channelId, error: { code: "invalid-message", message: "Terminal channel port was not transferred." } }); return; }
         const { sessionId, cols, rows } = request.attach ?? {};
         if (typeof request.ownerKey !== "string" || !request.ownerKey || typeof sessionId !== "string" || !sessionId || !isSize(cols) || !isSize(rows)) {
             rejectAttach(port, "invalid-open", "Invalid terminal attach options.");

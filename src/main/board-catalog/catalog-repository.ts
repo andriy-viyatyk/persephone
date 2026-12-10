@@ -174,9 +174,15 @@ function parseTreeDiffOutput(output: string, emptyTree: string, expectedTrees: s
     return entriesByTree;
 }
 
-function parseManifestBatch(output: string, objectIds: string[]): Map<string, string> {
-    const bytes = Buffer.from(output, "utf8");
-    const texts = new Map<string, string>();
+// ignoreBOM: true keeps a leading BOM in the text, exactly as Buffer#toString did, so JSON.parse still rejects it.
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+function decodeManifest(content: Uint8Array): string | undefined {
+    try { return STRICT_UTF8.decode(content); } catch { return undefined; }
+}
+
+function parseManifestBatch(bytes: Buffer, objectIds: string[]): Map<string, Buffer> {
+    const contents = new Map<string, Buffer>();
     let offset = 0;
     for (const objectId of objectIds) {
         const headerEnd = bytes.indexOf(0x0a, offset);
@@ -190,14 +196,11 @@ function parseManifestBatch(output: string, objectIds: string[]): Map<string, st
         const contentStart = headerEnd + 1;
         const contentEnd = contentStart + size;
         if (contentEnd >= bytes.length || bytes[contentEnd] !== 0x0a) throw new Error("Git returned a cat-file batch with inconsistent object sizes.");
-        const content = bytes.subarray(contentStart, contentEnd);
-        const text = content.toString("utf8");
-        if (!Buffer.from(text, "utf8").equals(content)) throw new Error("Git returned a manifest that is not valid UTF-8.");
-        texts.set(objectId, text);
+        contents.set(objectId, bytes.subarray(contentStart, contentEnd));
         offset = contentEnd + 1;
     }
     if (offset !== bytes.length) throw new Error("Git returned trailing data after the cat-file batch.");
-    return texts;
+    return contents;
 }
 
 const TAG_FIELD_COUNT = 8;
@@ -383,6 +386,11 @@ export class CatalogRepository {
         return run(git, [...prefix, ...args]);
     }
 
+    private async binaryWithInput(key: string, args: string[], input: string): Promise<Buffer> {
+        const git = await catalogGit(catalogRepositoryDirectory(key), { noLazyFetch: true, input: () => input });
+        return Buffer.from(await git.binaryCatFile(args) as Buffer);
+    }
+
     private async fetchMissingBlobs(key: string, objectIds: string[], prefix: string[] = [], deadlineMs = NETWORK_DEADLINE_MS): Promise<void> {
         if (objectIds.length === 0) return;
         const checks = parseObjectChecks(await this.runWithInput(key, ["cat-file", "--batch-check"], `${objectIds.join("\n")}\n`, prefix));
@@ -476,14 +484,19 @@ export class CatalogRepository {
         if (availableIds.length === 0) return { texts, errors };
 
         const git = await catalogGit(catalogRepositoryDirectory(key), { noLazyFetch: true });
-        const batch = await this.runWithInput(key, ["cat-file", "--batch"], `${availableIds.join("\n")}\n`);
+        let contents: Map<string, Buffer>;
         try {
-            const parsed = parseManifestBatch(batch, availableIds);
-            for (const [objectId, text] of parsed) texts.set(objectId, text);
+            contents = parseManifestBatch(await this.binaryWithInput(key, ["--batch"], `${availableIds.join("\n")}\n`), availableIds);
         } catch {
+            contents = new Map();
             for (const objectId of availableIds) {
-                texts.set(objectId, await run(git, ["cat-file", "blob", objectId]));
+                contents.set(objectId, Buffer.from(await git.binaryCatFile(["blob", objectId]) as Buffer));
             }
+        }
+        for (const [objectId, content] of contents) {
+            const text = decodeManifest(content);
+            if (text === undefined) errors.set(objectId, "board-manifest.json is not valid UTF-8.");
+            else texts.set(objectId, text);
         }
         return { texts, errors };
     }

@@ -233,7 +233,9 @@ The order puts shared primitives before the epics that consume them.
 
 - **0.1 Privacy and security:** BUG-1 to BUG-5. **Done** (US-2317, 2026-12-10).
 - **0.2 Functional:** BUG-7 to BUG-21, grouped by area. BUG-6 can wait for epic 1.1, or get a stopgap that adds the
-  missing members to `AUTOMATION_WAITS` now.
+  missing members to `AUTOMATION_WAITS` now. **Done** (EPIC-233, 2026-12-10): BUG-8..BUG-13, BUG-15, BUG-16 and
+  BUG-19..BUG-21 fixed; BUG-14 is deliberate (not a bug); BUG-6, BUG-7, BUG-17 and BUG-18 stay with epics 1.1, 2.4
+  and 2.2.
 
 ### Phase 1: Shared primitives and declarations
 

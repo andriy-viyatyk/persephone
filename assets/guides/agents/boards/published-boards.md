@@ -42,7 +42,7 @@ inert on disk; only `registerBoard` (a user trust-dialog click) activates it.
 - **`boards.getPublishedVersions(id)`** → `Promise<PublishedVersionResult[]>` — a board's
   version history, newest first, each flagged `compatible` (vs this app) and `installed`.
   **Read-only, no dialog.**
-- **`boards.downloadPublished(id, { dir?, version? })`** → `Promise<string>` — download +
+- **`boards.downloadPublished(id, { dir?, version?, sourceKey? })`** → `Promise<string>` — download +
   sha256-verify + extract to disk and record it, **no dialog** and **without trusting**. Returns
   the local root. This is your **"can I trust this board?" entry point** — download, read the
   files, report, then let the user decide at `registerBoard`. Throws on an unknown id/version or

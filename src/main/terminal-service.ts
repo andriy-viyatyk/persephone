@@ -251,6 +251,12 @@ class TerminalService {
         if (message.type === "session-closed") {
             const record = this.channels.get(message.channelId);
             if (record) this.finish(record);
+            return;
+        }
+        if (message.type === "host-error") {
+            // The host could not act on this channel's request: end the record the same way a failed setup does.
+            const record = this.channels.get(message.channelId);
+            if (record) this.close(record, message.error.code, message.error.message);
         }
     }
 

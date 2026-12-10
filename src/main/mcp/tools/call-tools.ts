@@ -12,6 +12,7 @@ import { errMessage } from "../../../shared/utils";
 import { getNativeDialogAttention } from "../../native-dialog-tracker";
 import { capabilityRouter } from "../../capability-router";
 import { CAPABILITY_AGENT_BRIDGE_ALLOWANCE_MS } from "../../../shared/capability-limits";
+import { isPendingScriptResult } from "../../../shared/ai-vision-script-result";
 import { PERSEPHONE_CALL_RESULT_TYPE_META_KEY } from "../../../shared/mcp-result-type";
 
 /**
@@ -327,8 +328,8 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                 if (envelope) {
                     const observations = envelope._tipObservations;
                     delete envelope._tipObservations;
-                    const script = envelope.result as { pending?: boolean; isError?: boolean } | undefined;
-                    if (!response.error && !envelope.error && !envelope.pending && !script?.pending && !script?.isError && observations) {
+                    const script = envelope.result as { isError?: boolean } | undefined;
+                    if (!response.error && !envelope.error && !envelope.pending && !isPendingScriptResult(envelope.result) && !script?.isError && observations) {
                         envelope.tip = tips.observe(observations);
                     }
                 }
@@ -406,14 +407,12 @@ function toCallResult(response: McpResponse): IMcpToolResult {
     const { hint, attention, events, warning, tip, _tipObservations, ...rest } = envelope;
     const content: IMcpToolResult["content"] = [];
     // Only script.execute's own marker ({ pending: true, runId, pendingReason }, root.ts) means "still running";
-    // any other value may carry a `pending` field of its own (e.g. a board model's previewStatus).
-    const candidate = rest.result && typeof rest.result === "object" ? rest.result as { pending?: unknown; pendingReason?: unknown; runId?: unknown; attention?: { text?: unknown }; message?: unknown } : undefined;
-    const scriptResult = candidate && typeof candidate.runId === "string"
-        && (candidate.pendingReason === "running" || candidate.pendingReason === "dialog") ? candidate : undefined;
+    // any other value may carry a `pending` field of its own (e.g. a board model's previewStatus); see isPendingScriptResult.
+    const scriptResult = isPendingScriptResult(rest.result) ? rest.result : undefined;
     if (rest.pending) {
         content.push({ type: "text", text: "Pending: the action is waiting on a dialog. Answer it, then re-read state." });
     }
-    if (scriptResult?.pending === true) {
+    if (scriptResult) {
         const reason = scriptResult.pendingReason === "dialog" ? "a dialog" : "script execution";
         content.push({ type: "text", text: `Pending: ${reason} is still in progress. ${typeof scriptResult.message === "string" ? scriptResult.message : ""}`.trim() });
         if (scriptResult.pendingReason === "dialog" && scriptResult.attention && typeof scriptResult.attention.text === "string") {
@@ -432,7 +431,7 @@ function toCallResult(response: McpResponse): IMcpToolResult {
         const code = typeof rest.code === "string" && rest.code.trim() ? ` [${rest.code}]` : "";
         content.push({ type: "text", text: `Error${code}: ${message}${where}` });
         if (rest.result !== undefined) content.push({ type: "text", text: JSON.stringify(rest.result, null, 2) });
-    } else if (!rest.pending && scriptResult?.pending !== true) {
+    } else if (!rest.pending && !scriptResult) {
         const imageResult = callImageResult(rest.result);
         if (imageResult) {
             content.push({ type: "text", text: JSON.stringify(imageResult.metadata, null, 2) });
@@ -452,7 +451,7 @@ function toCallResult(response: McpResponse): IMcpToolResult {
     if (warning) content.push({ type: "text", text: `Warning: ${warning}` });
     if (hint) content.push({ type: "text", text: `--- hint (${hint.kind}) ---\n${hint.text}` });
     if (content.length === 0) content.push({ type: "text", text: "null" });
-    const resultType = !rest.pending && rest.error === undefined && scriptResult?.pending !== true
+    const resultType = !rest.pending && rest.error === undefined && !scriptResult
         ? typeof rest.result === "string" ? "string" : "json"
         : undefined;
     return {

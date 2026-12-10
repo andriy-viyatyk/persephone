@@ -377,6 +377,22 @@ export const boards: IBoards = {
         const entry = publishedBoards.resolveEntry(id, opts?.sourceKey);
         if (!entry) throw new Error(`Board not in catalog: "${id}"`);
 
+        const dir = opts?.dir ?? (await defaultInstallDir());
+        const source = boardGitCatalog.getSource(entry.sourceKey);
+
+        // An explicit version from a custom catalog is resolved from that catalog's own Git releases. The ZIP
+        // version history below exists only for the default catalog, so it must not be consulted here. Main
+        // asserts the release's own minAppVersion (board-checkout.ts resolve), so no renderer pre-check is needed.
+        if (opts?.version && !source?.isDefault) {
+            const release = (await api.listGitBoardReleases(entry.sourceKey, id))
+                .find((candidate) => candidate.version === opts.version && !candidate.prerelease && !candidate.error);
+            if (!release) throw new Error(`Version not found for "${id}" in source ${entry.sourceKey}: ${opts.version}`);
+            const root = fpJoin(dir, id);
+            await fs.mkdir(dir);
+            return (await installGitBoardRelease({ sourceKey: entry.sourceKey, boardId: id, root,
+                version: release.version, expectedCommit: release.commit, tag: release.tag })).root;
+        }
+
         // Resolve the archive + version to fetch: the catalog-latest, or a specific version from
         // the version history.
         let resolved = entry;
@@ -388,18 +404,6 @@ export const boards: IBoards = {
         }
         if (!publishedBoards.isCompatible(resolved.minAppVersion)) {
             throw new Error(`This board version requires Persephone ≥ ${resolved.minAppVersion}.`);
-        }
-
-        const dir = opts?.dir ?? (await defaultInstallDir());
-        const source = boardGitCatalog.getSource(entry.sourceKey);
-        if (opts?.version && !source?.isDefault) {
-            const release = (await api.listGitBoardReleases(entry.sourceKey, id))
-                .find((candidate) => candidate.version === opts.version && !candidate.prerelease && !candidate.error);
-            if (!release) throw new Error(`Version not found for "${id}" in source ${entry.sourceKey}: ${opts.version}`);
-            const root = fpJoin(dir, id);
-            await fs.mkdir(dir);
-            return (await installGitBoardRelease({ sourceKey: entry.sourceKey, boardId: id, root,
-                version: release.version, expectedCommit: release.commit, tag: release.tag })).root;
         }
         if (opts?.version) {
             const result = await downloadPublishedVersion(resolved, dir, opts.version);

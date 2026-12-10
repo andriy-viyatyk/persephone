@@ -1,3 +1,28 @@
+## EPIC-233 — Functional bug fixes from the 2026-12 refactoring review
+
+Completed 2026-12-10. Roadmap item 0.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md):
+small local fixes for BUG-8..BUG-16 and BUG-19..BUG-21, grouped by area; the structural follow-ups stay with the later
+roadmap epics each task names. BUG-14 (catalog source removal order) was found to be deliberate and messaged, so it
+was left as is. Planned and implemented by Sonnet agents, plans reviewed and results verified by Claude, completion
+skills by Sonnet agents, translations by Claude. [Epic doc](EPIC-233.md).
+
+- [x] US-2320: Platform shell bugs — the launcher pipe waits for a loading window (`openWindows.dispatchLaunchInputs`,
+  shared with the second-instance path); the tray IPC answers from the feature table plus the Linux probe; platform
+  reasons in the microphone settings and Transcript menu are translated (`reasonMessage`,
+  `translatedUnavailableReason`; two new messages in all 17 packs); terminal-host `host-error` carries the channel id
+  and closes the channel.
+- [x] US-2321: Board catalog bugs — `downloadPublished(id, { version, sourceKey })` resolves a custom catalog's older
+  release from its Git releases; catalog refresh reads manifest blobs as bytes and marks a non-UTF-8 manifest's release
+  invalid; BUG-14 not a bug.
+- [x] US-2322: Tree drop bugs — byte-only drops compare names with `hrefCompareKey` (case-insensitive on Windows); the
+  dead `TreeProviderViewModel.dropOsFilesInto` is gone.
+- [x] US-2323: Scripting and browser bugs — `isPendingScriptResult` (`src/shared/ai-vision-script-result.ts`) is the
+  one rule, so agent tips survive non-script `pending` results; `releaseAutomationInputs` clears forced `:hover`;
+  `BrowserPageRemote` prunes a closed tab's generation entries.
+- **Verified** live on Windows: pipe `OPEN` during window load, tray IPC, pending-script output, hover release, tab
+  close. **Not checked live:** custom-catalog install and non-UTF-8 manifest in the app, byte-only drop, the Linux
+  reason text, terminal `host-error`. Two UI test failures predate the epic (US-2324).
+
 ## EPIC-232 — Board processes and sessions survive a page move
 
 Completed 2026-12-09. Main now owns each board page's lifetime: moving a page to another window hands every board

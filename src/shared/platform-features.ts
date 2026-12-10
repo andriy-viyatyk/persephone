@@ -1,4 +1,5 @@
 import { platform as rawPlatform, supportedPlatform } from "./platform";
+import { englishMessage, t } from "./i18n/t";
 
 export type PlatformFeatureId =
     | "terminal.launch"
@@ -18,7 +19,12 @@ export type PlatformFeatureId =
     | "audio.computerCapture"
     | "audio.computerCancellation"
     | "speech.windowsVoiceTyping";
-export type FeatureAvailability = { available: true } | { available: false; reason: string };
+export type PlatformReasonMessage =
+    | { key: "common.notAvailableOnPlatform"; params: { platform: string } }
+    | { key: "settings.cancellationUnverifiedLinux"; params?: undefined };
+export type FeatureAvailability =
+    | { available: true }
+    | { available: false; reason: string; reasonMessage: PlatformReasonMessage };
 type PlatformSlot = "win32" | "linux" | "darwin" | "unsupported";
 export type PlatformFeatureRuntimeAvailability = Partial<Record<"desktop.tray" | "desktop.closeToTray", boolean>>;
 
@@ -48,9 +54,25 @@ const platformNames: Record<Exclude<PlatformSlot, "unsupported">, string> = {
     darwin: "macOS",
 };
 
-function unavailableReason(platform: PlatformSlot): string {
+function unavailable(reasonMessage: PlatformReasonMessage): FeatureAvailability {
+    return { available: false, reason: englishReason(reasonMessage), reasonMessage };
+}
+
+function englishReason(message: PlatformReasonMessage): string {
+    return message.key === "common.notAvailableOnPlatform"
+        ? englishMessage(message.key, message.params)
+        : englishMessage(message.key);
+}
+
+/** The reason as UI copy in the active language; `reason` stays English for agents and logs. */
+export function translatedUnavailableReason(feature: { reasonMessage: PlatformReasonMessage }): string {
+    const message = feature.reasonMessage;
+    return message.key === "common.notAvailableOnPlatform" ? t(message.key, message.params) : t(message.key);
+}
+
+function unavailableReason(platform: PlatformSlot): FeatureAvailability {
     const name = platform === "unsupported" ? rawPlatform : platformNames[platform];
-    return `Not available on ${name}.`;
+    return unavailable({ key: "common.notAvailableOnPlatform", params: { platform: name } });
 }
 
 /** Read platform availability, with optional runtime discovery for tray features. */
@@ -63,7 +85,7 @@ export function getPlatformFeature(
         && runtimeAvailability?.[id] === true) return { available: true };
     if (featureAvailability[id][currentPlatform]) return { available: true };
     if (id === "audio.computerCancellation" && currentPlatform === "linux") {
-        return { available: false, reason: "Computer-audio cancellation is unavailable on Linux because its echo tuning has not been verified." };
+        return unavailable({ key: "settings.cancellationUnverifiedLinux" });
     }
-    return { available: false, reason: unavailableReason(currentPlatform) };
+    return unavailableReason(currentPlatform);
 }

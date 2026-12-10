@@ -5,11 +5,10 @@ import type { ContextMenuEvent } from "../../api/events/events";
 import { ui } from "../../api/ui";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
-import { fpBasename, fpIsAbsolute, fpNormalizeForCompare, fpResolve } from "../../core/utils/file-path";
+import { fpIsAbsolute, fpNormalizeForCompare, fpResolve } from "../../core/utils/file-path";
 import type { IFileLink } from "../../core/traits/fileLinkTraits";
 import { pruneNestedItems } from "./plural-actions";
 import {
-    dropOsFilesInto as dropOsFilesIntoTarget,
     importFilesInto,
     moveItemsInto,
     type DropTarget,
@@ -729,19 +728,6 @@ export class TreeProviderViewModel extends TComponentModel<
     importFiles = async (items: IFileLink[], dropNode: TreeProviderNode) => {
         const target = this.importCategoryFor(dropNode);
         if (await importFilesInto(this.props.provider, items, target)) {
-            await this.buildTree();
-        }
-    };
-
-    /** OS-file drop into a file-tree folder — Move / Copy choice, then a batch copy. File
-     *  providers only; non-file providers route to `importFiles` (see TreeProviderView). */
-    dropOsFilesInto = async (items: IFileLink[], dropNode: TreeProviderNode) => {
-        const path = this.importCategoryFor(dropNode);
-        const target: DropTarget = {
-            path,
-            title: dropNode.data.isDirectory ? dropNode.data.title : fpBasename(path),
-        };
-        if (await dropOsFilesIntoTarget(this.props.provider, items, target)) {
             await this.buildTree();
         }
     };

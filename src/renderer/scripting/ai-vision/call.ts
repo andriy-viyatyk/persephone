@@ -4,6 +4,7 @@ import { DEFAULT_MAX_LENGTH, ICallRequest, ICallResult, resolveCall, SeenKinds }
 import { AiRoot } from "./root";
 import type { AiRootOptions, IAiCallContext } from "./root";
 import { resolveWithAttention } from "./attention";
+import { isPendingScriptResult } from "../../../shared/ai-vision-script-result";
 
 /**
  * Renderer entry point for the `call` MCP tool: build the tree root inside a fresh script context
@@ -31,8 +32,8 @@ export async function aiCall(
             eventCursor,
         );
         if (tipCollector) {
-            const script = result.result as { pending?: boolean; isError?: boolean } | undefined;
-            if (result.error || result.pending || script?.pending || script?.isError) tipCollector.discard();
+            const script = result.result as { isError?: boolean } | undefined;
+            if (result.error || result.pending || isPendingScriptResult(result.result) || script?.isError) tipCollector.discard();
             else Object.assign(result, { _tipObservations: await tipCollector.finish() });
         }
         return result;

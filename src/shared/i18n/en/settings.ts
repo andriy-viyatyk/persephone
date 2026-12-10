@@ -5,6 +5,7 @@ export const settingsCatalog = {
     microphoneTitle: { message: "Microphone Audio" },
     microphoneDescription: { message: "DTLN cleans managed microphone audio. Computer sound cancellation also enables noise removal even when cleaning is off. The attenuation limit bounds suppression by frame RMS; 0 is unlimited. Resonance cuts at 8,000 Hz or above are retained but bypassed." },
     microphoneCancellationUnavailable: { message: "Computer-audio cancellation unavailable: {reason}" },
+    cancellationUnverifiedLinux: { message: "Computer-audio cancellation is unavailable on Linux because its echo tuning has not been verified.", note: "Platform reason shown after \"Computer-audio cancellation unavailable:\" when the app runs on Linux." },
     microphoneClean: { message: "Clean microphone audio" },
     microphoneAttenuation: { message: "Attenuation limit (dB; 0 is unlimited)" },
     microphoneDevice: { message: "Resonance settings for" },

@@ -46,9 +46,7 @@ function handleMessage(message: string): void {
 }
 
 function dispatchInputs(inputs: ReturnType<typeof parseLaunchArguments>): void {
-    if (inputs.length === 0) return;
-    if (inputs.some((input) => input.kind !== "board")) openWindows.bringToFront();
-    inputs.forEach((input) => openWindows.handleLaunchInput(input));
+    if (inputs.length) openWindows.dispatchLaunchInputs(inputs);
 }
 
 function handleConnection(socket: net.Socket): void {

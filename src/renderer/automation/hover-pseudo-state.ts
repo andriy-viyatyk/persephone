@@ -92,6 +92,21 @@ export async function clearForcedHover(cdp: CdpSession, sessionId?: string): Pro
     }
 }
 
+/** Clear every forced pseudo state this module holds for one browser registration (all CDP sessions of it). */
+export async function clearForcedHoverForRegistration(cdp: CdpSession): Promise<void> {
+    const prefix = `${cdp.registrationKey}|`;
+    let failure: unknown;
+    for (const key of [...forcedHoverSessions]) {
+        if (!key.startsWith(prefix)) continue;
+        try {
+            await clearForcedHover(cdp, key.slice(prefix.length) || undefined);
+        } catch (error: unknown) {
+            if (failure === undefined) failure = error;
+        }
+    }
+    if (failure !== undefined) throw failure;
+}
+
 function sessionKey(cdp: CdpSession, sessionId?: string): string {
     return `${cdp.registrationKey}|${sessionId ?? ""}`;
 }

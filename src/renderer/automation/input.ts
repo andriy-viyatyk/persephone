@@ -7,6 +7,7 @@
 import { CdpSession } from "./CdpSession";
 import type { BrowserKeyboardInputEvent } from "../../ipc/browser-ipc";
 import { isAutomationContextLoss } from "./context-loss";
+import { clearForcedHoverForRegistration } from "./hover-pseudo-state";
 
 export type PointerButton = "left" | "middle" | "right";
 export interface PointerRouteState {
@@ -52,7 +53,7 @@ export function clearTargetInputState(cdp: CdpSession, sessionId?: string): void
     clearPointerRoute(cdp, sessionId);
 }
 
-/** Release held keys and pointer buttons for each browser registration owned by a page. */
+/** Release held keys, pointer buttons and forced :hover for each browser registration owned by a page. */
 export async function releaseAutomationInputs(registrationKeys: readonly string[]): Promise<void> {
     let failure: unknown;
     for (const registrationKey of registrationKeys) {
@@ -81,6 +82,11 @@ export async function releaseAutomationInputs(registrationKeys: readonly string[
                 if (isAutomationContextLoss(error)) clearTargetInputState(cdp, sessionId);
                 else if (failure === undefined) failure = error;
             }
+        }
+        try {
+            await clearForcedHoverForRegistration(cdp);
+        } catch (error: unknown) {
+            if (!isAutomationContextLoss(error) && failure === undefined) failure = error;
         }
     }
     if (failure !== undefined) throw failure;

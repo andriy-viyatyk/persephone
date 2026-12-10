@@ -56,7 +56,7 @@ persephone is an **Electron desktop application** — a Windows Notepad replacem
 `isWindows`, `isLinux`, and `isMac` predicates. It has no Electron dependency, so main and
 renderer code can use the same identity helpers. `src/shared/platform-features.ts` owns the
 static availability matrix for platform-specific features; callers use
-`getPlatformFeature(id)` for an `{ available, reason? }` result. UI surfaces hide unavailable
+`getPlatformFeature(id)` for an `{ available, reason? }` result. An unavailable result also carries a `reasonMessage` catalog key, and `translatedUnavailableReason(feature)` renders it in the UI language (`reason` stays English for MCP and scripting). UI surfaces hide unavailable
 features, while MCP and scripting entry points return the shared reason. This matrix describes
 implemented availability, not runtime helper discovery.
 

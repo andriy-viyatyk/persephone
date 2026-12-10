@@ -1,4 +1,4 @@
-// Drop-shaped tree-provider actions shared by TreeProviderViewModel (the Explorer tree)
+// Drop-shaped tree-provider actions shared by the Explorer tree (TreeProviderView/TreeProviderViewModel)
 // and CategoryViewModel (the folder-content page): move a set of items into a folder,
 // import dropped files, handle an OS-file drop.
 //
@@ -471,8 +471,8 @@ export async function importFilesInto(
     // same-named file would be overwritten. Catalog providers (link collections)
     // dedupe by href inside importFiles, so skip the title-based overwrite prompt.
     if (provider.rename) {
-        const existing = new Set((await provider.list(targetCategory)).map((l) => l.title));
-        const clashing = items.filter((i) => existing.has(i.name)).map((i) => i.name);
+        const existing = new Set((await provider.list(targetCategory)).map((l) => hrefCompareKey(l.title)));
+        const clashing = items.filter((i) => existing.has(hrefCompareKey(i.name))).map((i) => i.name);
         if (clashing.length) {
             const bt = await ui.confirm(
                 t("menus.overwriteFiles", { count: clashing.length, names: clashing.join(", ") } as never),

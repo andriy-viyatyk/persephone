@@ -15,5 +15,6 @@ export const commonCatalog = {
     apply: { message: "Apply", note: "Button applying the currently edited settings or options." },
     loading: { message: "Loading…", note: "Shown while content is being loaded." },
     todayAt: { message: "Today at {time}", note: "Date and time label; `{time}` is the formatted local time." },
+    notAvailableOnPlatform: { message: "Not available on {platform}.", note: "Why a feature is unavailable. {platform} is an operating system name such as Windows, Linux or macOS; keep it as is." },
     items: { message: { one: "{count} item", other: "{count} items" } },
 } satisfies Record<string, EnglishCatalogEntry>;

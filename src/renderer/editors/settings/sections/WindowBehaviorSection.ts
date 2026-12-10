@@ -40,9 +40,7 @@ export class WindowBehaviorSectionView extends VanillaView<Record<string, never>
             if (this.isDisposed || generation !== this.availabilityGeneration) return;
             const currentRow = this.row;
             if (!currentRow) return;
-            currentRow.hidden = !getPlatformFeature("desktop.closeToTray", {
-                "desktop.closeToTray": snapshot.closeToTrayAvailable,
-            }).available;
+            currentRow.hidden = !snapshot.closeToTrayAvailable;
         }).catch(() => {
             if (this.isDisposed || generation !== this.availabilityGeneration) return;
             if (this.row) this.row.hidden = !getPlatformFeature("desktop.closeToTray").available;

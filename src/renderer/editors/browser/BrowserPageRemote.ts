@@ -219,6 +219,11 @@ export class BrowserPageRemote {
         const timer = this.lateProbeTimers.get(tabId);
         if (timer) clearTimeout(timer);
         this.lateProbeTimers.delete(tabId);
+        // The tab is leaving state.tabs in the same tick (BrowserTabsModel), so documentGeneration() answers undefined
+        // for any late probe; ids are never reused, so nothing can compare against a deleted generation.
+        this.generations.delete(tabId);
+        this.registeredTabs.delete(tabId);
+        for (const key of this.probedGenerations) if (key.startsWith(`${tabId}:`)) this.probedGenerations.delete(key);
     }
 
     clearViewLifecycle(): void {
