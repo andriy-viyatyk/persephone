@@ -6,6 +6,27 @@ summary: "persephone.execute and executeNode, the themes bridge, page visibility
 
 # Boards — the execute channel, themes bridge and page state
 
+## Open a terminal with argv
+
+`persephone.openTerminal({ cwd, argv?, shell? })` opens the configured terminal at a folder. Use a
+separate string for every argument; the API does not accept shell command text:
+
+```js
+await persephone.openTerminal({ cwd, argv: ["claude", "--resume", sessionId] });
+await persephone.openTerminal({ cwd }); // plain configured terminal
+```
+
+It requires a current trusted `execute` or `service` grant. Call it directly from a user action.
+`shell` accepts `"default"`, `"pwsh"`, `"powershell"`, or `"cmd"`; omitted or `"default"` uses
+`terminal.command`. Windows runs an explicit shell in configured `wt` or a new console. With `wt`
+and default shell plus `argv`, Persephone picks installed PowerShell then cmd; explicit unavailable
+shells fail instead of falling back. Linux supports only default and uses its configured terminal
+program independently of the user's interactive shell. For supported Linux terminals, startup argv
+works with ptyxis, gnome-terminal, kgx, konsole, xfce4-terminal, xterm and recognized
+`x-terminal-emulator` targets. The promise acknowledges OS launch acceptance, not CLI success.
+Errors include `invalid-argument`, `permission-denied`, `not-found`, `not-directory`, and
+`unsupported-platform`.
+
 ## Set the board page title
 
 `persephone.setPageTitle(title)` sets the title of the hosting page for a trusted board's main

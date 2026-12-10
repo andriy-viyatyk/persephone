@@ -30,6 +30,7 @@ import { createStorageApi } from "./board-shim/storage-api";
 import { createExecuteApi } from "./board-shim/execute-api";
 import { createBrowserSessionApi } from "./board-shim/browser-session-api";
 import { createBridgeActionsApi } from "./board-shim/bridge-actions-api";
+import { createTerminalApi } from "./board-shim/terminal-api";
 
 const boot: BoardBootContext =
     (window as unknown as { __persephoneBoot?: BoardBootContext }).__persephoneBoot ?? {
@@ -82,6 +83,7 @@ const storage = createStorageApi({ mainPort, hostFrame });
 const execute = createExecuteApi({ mainPort });
 const actions = createBridgeActionsApi({ mainPort, hostFrame });
 const browserSession = createBrowserSessionApi({ mainPort });
+const terminal = createTerminalApi({ mainPort });
 
 const coreFragment = { version: BOARD_BRIDGE_VERSION };
 
@@ -124,5 +126,6 @@ installFrameBehaviours({ hostFrame, mainPort, hostText: i18n.hostText, openRawLi
     icons.api,
     actions.api,
     browserSession.api,
+    terminal.api,
 );
 hostFrame.listen();

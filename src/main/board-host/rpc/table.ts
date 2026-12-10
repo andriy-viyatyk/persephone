@@ -9,6 +9,7 @@ import { createBrowserSessionHandlers } from "./browser-session";
 import type { BoardBridgeConnections } from "../BoardBridgeConnections";
 import type { BoardJobRetention } from "../BoardJobRetention";
 import { hostRequest } from "./context";
+import { createTerminalHandlers } from "./terminal";
 
 type Disjoint<A, B> = Extract<keyof A, keyof B> extends never ? B : never;
 
@@ -40,8 +41,9 @@ export function createBoardRpcHandlers(dependencies: {
         fileHandlers,
         watchDomain.handlers,
     ), serviceHandlers), capabilityHandlers), storageHandlers), appHandlers), sessionDomain.handlers);
+    const allHandlers = merge(handlers, createTerminalHandlers());
     return {
-        handlers: handlers satisfies BoardRpcHandlerTable,
+        handlers: allHandlers satisfies BoardRpcHandlerTable,
         recheckBoardWatches: watchDomain.recheckBoardWatches,
         closeBrowserSessions: sessionDomain.closeBrowserSessions,
         recheckBrowserSessions: sessionDomain.recheckBrowserSessions,

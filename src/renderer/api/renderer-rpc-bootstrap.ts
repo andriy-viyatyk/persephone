@@ -4,6 +4,7 @@ import { registerBoardServiceSettingsRpc } from "./board-service-settings";
 import { registerBoardServiceVarsRpc } from "./board-service-vars";
 import { registerMcpCallRpc } from "./mcp/mcp-call-rpc";
 import { rendererRpc } from "./renderer-rpc";
+import { registerTerminalRpc } from "./terminal-rpc";
 import { registerCapabilityOpenRpc } from "./capabilities/open-dispatch-server";
 
 let initialized = false;
@@ -17,6 +18,7 @@ export function initRendererRpc(): void {
     registerBoardServiceVarsRpc(rendererRpc);
     registerCapabilityOpenRpc(rendererRpc);
     registerBrowserSessionRpc(rendererRpc);
+    registerTerminalRpc(rendererRpc);
     rendererRpc.init();
 }
 

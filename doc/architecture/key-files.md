@@ -630,8 +630,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Video playback view (native media controls; hls.js for HLS; stable media nodes) | `/src/renderer/editors/video/VPlayer.ts` |
 | Video streaming server (main-side HTTP range sessions for local, HTTP, and renderer-pipe sources; shares range response handling with faststart and plain-file paths) | `/src/main/video-stream-server.ts` |
 | VLC launcher             | `/src/main/vlc-launcher.ts`                       |
-| Terminal launcher (main; platform dispatch, Windows console launch and Linux terminal detection/command execution) | `/src/main/terminal-launcher.ts`, `/src/main/linux-terminal-launcher.ts` |
-| Terminal open helper (renderer; reads `terminal.command`, auto-detects pwsh→powershell→cmd on first use and saves it, then launches — drives the "Open Terminal here" folder menu item) | `/src/renderer/api/terminal.ts` |
+| Terminal launcher (main; platform dispatch, Windows console launch and Linux terminal detection/command execution) | `/src/main/terminal-launcher.ts`, `/src/main/linux-terminal-launcher.ts`, `/src/main/terminal-startup-command.ts` |
+| Terminal open helper (renderer; reads and persists `terminal.command`, then launches — drives the "Open Terminal here" folder menu item and supplies the configured terminal to the board bridge) | `/src/renderer/api/terminal.ts`, `/src/renderer/api/terminal-rpc.ts` |
 | Guide AiVision node (guide tree, page reads, layout extraction, and text search) | `/src/main/mcp/ai-vision/guides.ts` |
 | Main-process board guide mounts (trusted-board discovery and isolated guide roots for MCP) | `/src/main/mcp/ai-vision/board-guide-mounts.ts` |
 | Renderer board guide mounts (trusted-board discovery and isolated guide roots for About/F1) | `/src/renderer/guides/board-guide-mounts.ts` |
@@ -839,6 +839,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Board capability and fetch APIs (intent, capability clients, fetch requests, and stream lifecycle) | `/src/board-shim/capability-api.ts`, `/src/board-shim/fetch-api.ts` |
 | Board AiVision API (exposure, element registry, remote requests, and disposal) | `/src/board-shim/ai-vision-api.ts` |
 | Board storage, execution, icon, dialog, and bridge-action APIs (including tree refresh) | `/src/board-shim/storage-api.ts`, `/src/board-shim/execute-api.ts`, `/src/board-shim/icons-api.ts`, `/src/board-shim/dialogs.ts`, `/src/board-shim/bridge-actions-api.ts` |
+| Board shim terminal API (`persephone.openTerminal` request routing) | `/src/board-shim/terminal-api.ts` |
 | Board frame behavior installers (keyboard forwarding, external-link routing, overlay dismissal, context menu, and diagnostics) | `/src/board-shim/frame-behaviours.ts`, `/src/board-shim/board-context-menu.ts`, `/src/board-shim/board-console-mirror.ts` |
 | Board host lifecycle orchestration (mount/unregister board, theme propagation, port and frame lifecycle endpoints) | `/src/main/board-host/BoardHostService.ts`, `/src/ipc/main/board-handlers.ts` |
 | Mounted board-frame identity registry (sender, board host, frame nonce, page/title metadata; frame lookups for dialogs, CDP and board pipes; registration changes let automation retry against a loading replacement frame) | `/src/main/board-host/BoardFrameRegistry.ts`, `/src/main/cdp-service.ts`, `/src/main/board-pipe-service.ts`, `/src/main/board-protocol-service.ts` |
@@ -847,6 +848,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Board page owner lifetime and cross-window hand-off (owner release, transit deadline and restored-owner confirmation) | `/src/main/board-host/BoardOwnerLifetime.ts`, `/src/main/board-host/BoardPageMove.ts` |
 | Board main-side port composition root (creates the port pair and composes connection, retention and RPC domains) | `/src/main/board-bridge.ts` |
 | Board RPC domains and dispatch (typed handler table assembled from app, file, watch, service, capability and storage domains; central permission and live-frame enforcement) | `/src/main/board-host/rpc/table.ts`, `/src/main/board-host/rpc/` |
+| Board terminal RPC (execute-or-service grant, live-frame and grant rechecks, renderer terminal-setting lookup and launch validation) | `/src/main/board-host/rpc/terminal.ts`, `/src/main/board-host/rpc/dispatch.ts`, `/src/renderer/api/terminal-rpc.ts` |
 | Board TypeScript project bridge lifetime (authorizes registered project roots and releases each registration when its board port is disposed) | `/src/main/board-host/rpc/app.ts`, `/src/renderer/api/ts-project-registry.ts` |
 | Board file-access policy (canonical path validation and permission-scoped board/picked/full reads and writes, plus the exact hosted-document read exception) | `/src/main/board-file-access.ts` |
 | Node-script host (runs `persephone.executeNode()` scripts in an Electron utility process because packaged builds disable RunAsNode; supplies Node-style argv and fed stdin, and exits when work is idle) | `/src/node-script-host/index.ts` |
@@ -958,7 +960,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Renderer site-extension trust mirror | `/src/renderer/api/site-extension-trust.ts` |
 | Session call-timeout setting owner | `/src/renderer/api/ai-vision-call-timeout.ts` |
 | Shared board identity and manifest-compatibility helpers | `/src/shared/board/board-stable-identity.ts`, `/src/shared/board/board-manifest-queries.ts` |
-| Shared board bridge-version source of truth (`1.70.0` adds manifest link handlers that deliver URL intents to a board's open capability; `1.69.0` adds board browser sessions; `1.68.0` adds tree-folder watches; `1.67.0` adds host-managed board vars and `refreshTree`; `1.66.0` adds transactional chunk writes; `1.65.0` adds `openTree`; `1.64.0` adds board tree providers; `1.56.0` unifies service-channel rules (`payload-too-large`, `rejected`, `channel-closed`, early-message delivery)) | `/src/shared/board-bridge-version.ts` |
+| Shared board bridge-version source of truth (`1.73.0` adds `persephone.openTerminal` for execute- or service-granted boards; earlier entries cover manifest link handlers, browser sessions, tree watches, host-managed vars, transactional writes, tree providers and service-channel rules) | `/src/shared/board-bridge-version.ts` |
 | Board TypeScript project file selection (tsconfig include/exclude/files matching, recursive enumeration and bounded source/JSON reads) | `/src/renderer/api/ts-project-files.ts` |
 | Renderer TypeScript project registry (board-owned roots, authorization results, lazy project file metadata and file-to-project lookup) | `/src/renderer/api/ts-project-registry.ts`, `/src/renderer/api/mcp/board-ts-project.ts` |
 | Monaco project IntelliSense (file-backed model URIs, shared extra-library loading, change watching and page bindings) | `/src/renderer/editors/shared/monaco-project-intellisense.ts` |

@@ -6,6 +6,11 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.73.0` adds `persephone.openTerminal({ cwd, argv?, shell? })`. It requires the current
+trusted board grant to include `execute` or `service`; `argv` is an optional array of strings and
+`shell` is an optional selector (`default`, `pwsh`, `powershell`, or `cmd`). Windows supports the
+three explicit shells; Linux accepts only default. See [open a terminal with argv](bridge.md#open-a-terminal-with-argv).
+
 Bridge `1.71.0` adds `persephone.setPageTitle(title)` for a trusted board's own plain-board page.
 Pass `null` to restore the manifest or folder title. Boards using it should declare
 `minBridgeVersion: "1.71.0"`; file and folder editor pages ignore the request. See [the bridge

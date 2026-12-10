@@ -59,6 +59,7 @@ export interface RendererRpcMethods {
     browserSessionAttachScript: { params: { hosts: string[]; name: string }; result: null };                     // session renderer
     browserSessionCallApp: { params: { method: string; args: unknown[] }; result: unknown };                     // session renderer
     browserSessionOpenBrowserTab: { params: { url: string; profile: BrowserSessionProfile }; result: { pageId?: string; sameProfile: boolean } }; // normal renderer
+    boardTerminalCommand: { params: Record<string, never>; result: string };
 }
 
 export type RendererRpcMethod = keyof RendererRpcMethods;

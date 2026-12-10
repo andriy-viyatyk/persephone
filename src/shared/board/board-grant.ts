@@ -109,6 +109,11 @@ export class BoardGrant {
         return this.permissions.kind === "legacy" ? this.permissions.service : this.permissions.flags.service;
     }
 
+    /** Whether the board may launch programs of its choice: `execute` and `service` both already permit it. */
+    canLaunchPrograms(): boolean {
+        return this.allows("execute") || this.allows("service");
+    }
+
     deviceAccess(): BoardDeviceAccess {
         if (this.permissions.kind === "legacy") return { camera: false, microphone: false, geolocation: false, notifications: false, clipboardRead: true };
         const { camera, microphone, geolocation, notifications, clipboardRead } = this.permissions.flags;

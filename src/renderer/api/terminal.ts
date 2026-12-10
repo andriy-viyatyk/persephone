@@ -5,18 +5,20 @@ import { errMessage } from "../../shared/utils";
 import { t } from "../../shared/i18n/t";
 import { isLinux } from "../../shared/platform";
 
-/** Open a terminal window rooted at `dirPath`, using the configured
- *  `terminal.command`. On first use (empty setting) the terminal is
- *  auto-detected and saved so the user can change
- *  it in Settings afterwards. */
+/** Resolve and persist the configured terminal command; never accepts a board-supplied program. */
+export async function resolveTerminalCommand(): Promise<string> {
+    let command = settings.get<string>("terminal.command");
+    if (!command) {
+        command = await api.detectTerminal();
+        if (command) settings.set("terminal.command", command);
+    }
+    return isLinux ? command : command || "powershell";
+}
+
+/** Open a terminal window rooted at `dirPath`, retaining the existing UI notification behavior. */
 export async function openTerminalAt(dirPath: string): Promise<void> {
     try {
-        let command = settings.get<string>("terminal.command");
-        if (!command) {
-            command = await api.detectTerminal();
-            if (command) settings.set("terminal.command", command);
-        }
-        await api.openTerminal(dirPath, isLinux ? command : command || "powershell");
+        await api.openTerminal(dirPath, await resolveTerminalCommand());
     } catch (err) {
         ui.notify(errMessage(err, t("api.failedToOpenTerminal")), "warning");
     }

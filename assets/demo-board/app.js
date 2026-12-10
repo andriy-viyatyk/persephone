@@ -12,6 +12,9 @@
     const dec = new TextDecoder();
     const out = document.getElementById("out");
 
+    const openTerminalButton = document.querySelector('[data-test="openTerminal"]');
+    if (openTerminalButton && typeof P.openTerminal !== "function") openTerminalButton.hidden = true;
+
     // ── persephone.view — this same file also serves the "Shared State" secondary panel ──
     // A board can declare secondary (sidebar) views; each is its own board:// frame over the
     // SAME board. All frames share one Persephone-owned state object, so persephone.state.*
@@ -224,6 +227,14 @@
             print("Minted: " + returnUrl);
             print("A third-party site must open this URL in a new tab/window to return here.");
             print("The listener is active; query/hash values will appear when the site returns.");
+        },
+
+        // --- external terminal --------------------------------------------
+        async openTerminal() {
+            header("persephone.openTerminal");
+            const cwd = await P.call("page.editor.boardRoot");
+            await P.openTerminal({ cwd });
+            print(`Requested a plain configured terminal at ${cwd}.`);
         },
 
         // --- execute() ------------------------------------------------------

@@ -18,6 +18,35 @@ unsubscribe function removes it. Main-port requests still pending when the board
 navigates away reject with `"The board page closed or navigated away."`, so handle that error where
 shutdown can interrupt your work.
 
+### `persephone.openTerminal({ cwd, argv?, shell? })`
+
+Opens the user's configured terminal at `cwd`. If `argv` is supplied, Persephone runs its executable
+and arguments when the terminal opens; entries remain separate arguments and are never treated as a
+board-supplied shell command. Call from a direct user action:
+
+```js
+await persephone.openTerminal({ cwd: session.cwd, argv: ["claude", "--resume", session.id] });
+await persephone.openTerminal({ cwd }); // plain configured terminal
+await persephone.openTerminal({ cwd, shell: "cmd" }); // Windows cmd; default shell on Linux
+```
+
+The optional shell selector is `"default"`, `"pwsh"`, `"powershell"`, or `"cmd"`. Omitted or
+`"default"` uses `terminal.command`. On Windows, explicit shells run inside configured Windows
+Terminal (`wt`) when selected, or in their own console otherwise. Windows Terminal's default shell
+with startup arguments selects PowerShell, then cmd. A requested shell that is not installed fails
+with `not-found`; Persephone does not substitute another shell. Linux accepts only omitted or
+`"default"`, because its configured terminal and interactive shell are separate. Startup arguments
+are supported by ptyxis, gnome-terminal, kgx, konsole, xfce4-terminal, xterm and recognizable
+`x-terminal-emulator` alternatives. Unrecognized alternatives reject the request.
+
+This method requires the board's current trusted grant to include either `execute: true` or
+`service: true`; both permissions already allow a board to run programs with the user's OS access.
+It rejects invalid requests with `invalid-argument`, denied grants with `permission-denied`, missing
+folders with `not-found`, non-folders with `not-directory`, Windows shell selectors on Linux with
+`unsupported-platform`, and unavailable terminals with a descriptive error. The promise resolves
+when the OS accepts the terminal launch request, not when the resumed program exits. Boards should
+invoke it directly in response to user action.
+
 ### `persephone.execute(commandLine, options?)`
 
 Runs a command on your machine and returns a process handle:

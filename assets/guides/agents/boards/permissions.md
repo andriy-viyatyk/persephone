@@ -23,6 +23,7 @@ user-facing wording:
 |---|---|
 | `execute: true` | Run programs/scripts. “Run programs and scripts on this computer.” — **Full access** The started process uses ordinary Node/OS privileges. |
 | `service: true` | Run a background program. “Run a background program while Persephone is open.” — **Full access** Its Node process uses ordinary OS privileges. |
+| `execute: true` or `service: true` | `persephone.openTerminal()` launches the user's configured terminal and optional argv at a requested folder (bridge `1.73.0`). Either existing grant qualifies; no additional permission is needed. |
 | `fileSystem: false` | `readFile()` can read the currently hosted document; other bridge file APIs and dialogs remain unavailable. Own `board://` assets still work. |
 | `fileSystem: "board"` | Board folder and files picked in its dialogs. “Read and write files in this board's folder (including its own code) and files you pick in its dialogs.” |
 | `fileSystem: "full"` | Any accessible file. “Read and write any file you can access.” — **Full access** |
@@ -46,6 +47,7 @@ The flag's runtime gate and denial result depend on the API being called:
 |---|---|---|
 | `execute` | Starting board program and script runs. | The runner refuses the start and reports `permission-denied`. |
 | `service` | Starting a board service and using its service interface. | The service stays stopped or unavailable with reason `permission-denied`; interface calls reject with that code. |
+| `execute` or `service` | `persephone.openTerminal()`; either grant allows the launch request. | The bridge call rejects with `permission-denied`. |
 | `fileSystem` | Host file APIs and file dialogs beyond the hosted document and board assets. | A denied host file operation rejects with `permission-denied`. |
 | `openExternal` | Opening OS paths or launching links in another application. | A denied OS open rejects with `permission-denied`; HTTP(S) links may instead fall back to an internal Browser tab under the configured policy. |
 | `appScripting` | Board `persephone.call()` and service-side app scripting. | The bridge call rejects with `permission-denied`; a service-side endpoint may be unavailable. |

@@ -33,6 +33,9 @@ export async function runRpc<M extends BoardRpcMethod>(
     if (permission === "browser-session" && !boardTrustService.getGrantFromSnapshot(entry.root)?.browserSessions().length) {
         throw new BoardRpcError("permission-denied", BoardGrant.deny("browser session").message);
     }
+    if (permission === "execute-or-service" && !boardTrustService.getGrantFromSnapshot(entry.root)?.canLaunchPrograms()) {
+        throw new BoardRpcError("permission-denied", BoardGrant.deny("execute or service").message);
+    }
     if (handler.liveFrameOnly && (!entry.isCurrent() || !entry.token || entry.hostWebContents.isDestroyed())) {
         throw new BoardRpcError("cancelled", "The board frame is closed.");
     }

@@ -275,10 +275,11 @@
             </div>
 
             <h2>Integration tier — in-app effects</h2>
-            <p class="muted">Effects <code>execute()</code> can't express: toasts, opening links/pages, native dialogs. On bridge 1.46.0+, <code>openRawLink()</code> is awaitable and rejects if navigation fails. On bridge 1.57.0+, <code>await persephone.openRawLink(href, { inPlace: true })</code> navigates the page hosting the board; this option needs no <code>appScripting</code> grant. Navigation follows the normal save/discard/cancel flow and may dispose the board frame before the promise settles, so code after the call is not guaranteed to run.</p>
+            <p class="muted">Effects <code>execute()</code> can't express: toasts, opening links/pages, native dialogs, or opening an external terminal. On bridge 1.46.0+, <code>openRawLink()</code> is awaitable and rejects if navigation fails. On bridge 1.57.0+, <code>await persephone.openRawLink(href, { inPlace: true })</code> navigates the page hosting the board; this option needs no <code>appScripting</code> grant. On bridge 1.73.0+, <code>persephone.openTerminal({ cwd, argv?, shell? })</code> opens a terminal; it requires either <code>execute</code> or <code>service</code> permission and should be called directly from a user action. Navigation follows the normal save/discard/cancel flow and may dispose the board frame before the promise settles, so code after the call is not guaranteed to run.</p>
             <div class="row">
                 <button class="p-btn primary" data-test="notify">notify (toast)</button>
                 <button class="p-btn primary" data-test="openRawLink">openRawLink (GitHub)</button>
+                <button class="p-btn primary" data-test="openTerminal">openTerminal (board folder)</button>
                 <button class="p-btn primary" data-test="openFileDialog">openFileDialog</button>
                 <button class="p-btn primary" data-test="saveFileDialog">saveFileDialog</button>
                 <button class="p-btn primary" data-test="openFolderDialog">openFolderDialog</button>

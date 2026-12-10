@@ -34,6 +34,8 @@ export interface BoardFolderPage { entries: BoardFolderEntry[]; nextCursor?: str
 export interface BoardFileAccess { read: boolean; write: boolean }
 export type BoardJsonValue = null | string | boolean | number | BoardJsonValue[] | { [key: string]: BoardJsonValue };
 export interface BoardJobInfo { jobId: string; command: string; name?: string }
+export type BoardTerminalShell = "default" | "pwsh" | "powershell" | "cmd";
+export interface BoardOpenTerminalRequest { cwd: string; argv?: string[]; shell?: BoardTerminalShell }
 export interface BoardCallRequest { path: string; args?: unknown[]; value?: unknown; maxLength?: number; timeoutMs?: number }
 
 /** Positional arguments and result types for every private board RPC. */
@@ -81,11 +83,12 @@ export interface BoardPortMethods {
     browserSessionClose: { params: [sessionId: string]; result: void };
     browserSessionOpenInBrowserTab: { params: [sessionId: string]; result: { sameProfile: boolean } };
     browserSessionCall: { params: [sessionId: string, method: string, args?: unknown[], options?: { timeoutMs?: number }]; result: unknown };
+    openTerminal: { params: [request: BoardOpenTerminalRequest]; result: void };
 }
 export type BoardRpcMethod = keyof BoardPortMethods;
 export type BoardPortParams<M extends BoardRpcMethod> = BoardPortMethods[M]["params"];
 export type BoardPortResult<M extends BoardRpcMethod> = BoardPortMethods[M]["result"];
-export type BoardPermissionRequirement = "service-interface" | "service" | "dialog" | "browser-session";
+export type BoardPermissionRequirement = "service-interface" | "service" | "dialog" | "browser-session" | "execute-or-service";
 
 export interface BoardToMainEvents {
     connected: Record<string, never>;

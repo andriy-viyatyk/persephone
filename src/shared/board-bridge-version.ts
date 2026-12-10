@@ -7,4 +7,5 @@
 // channel info, the `channel-detached` close reason and `persephone.service.onOwnerReleased()`; it also adds terminal@1 resume to the
 // platform provider (the sessions() call, the resumable attach() channel, opened.sessionId/resumed and the no-session/busy error codes);
 // window.persephone is unchanged.
-export const BOARD_BRIDGE_VERSION = "1.72.0";
+// 1.73.0 adds persephone.openTerminal({ cwd, argv?, shell? }) for boards granted execute or service.
+export const BOARD_BRIDGE_VERSION = "1.73.0";
