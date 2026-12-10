@@ -144,13 +144,13 @@ export function createBrowserTestCdpMethods(resolveTarget: TargetResolver, resol
             const { target, webContents } = browserTarget(resolveTarget, request.registrationKey, event.sender);
             await cdpStorageState.setCookies({ webContents, cdp: target.attach(webContents) }, request.cookies);
         },
-        async addRequestRoute(event: Electron.IpcMainInvokeEvent, request: BrowserRouteRequest): Promise<void> {
+        async addRequestRoute(event: Electron.IpcMainInvokeEvent, request: BrowserRouteRequest): Promise<string> {
             const { target, webContents } = browserTarget(resolveTarget, request.registrationKey, event.sender);
-            await cdpRequestRoutes.addRoute(request.registrationKey, webContents, target.attach(webContents), request);
+            return cdpRequestRoutes.addRoute(request.registrationKey, webContents, target.attach(webContents), request);
         },
-        async removeRequestRoutes(event: Electron.IpcMainInvokeEvent, request: BrowserRouteRemovalRequest): Promise<void> {
+        async removeRequestRoutes(event: Electron.IpcMainInvokeEvent, request: BrowserRouteRemovalRequest): Promise<number> {
             const { target, webContents } = browserTarget(resolveTarget, request.registrationKey, event.sender);
-            await cdpRequestRoutes.removeRoutes(request.registrationKey, webContents, target.attach(webContents), request);
+            return cdpRequestRoutes.removeRoutes(request.registrationKey, webContents, target.attach(webContents), request);
         },
     };
 }

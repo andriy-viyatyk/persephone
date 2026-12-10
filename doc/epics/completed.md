@@ -1,3 +1,22 @@
+## EPIC-240 — Browser agent gate and test-run owner
+
+Completed 2026-12-11. Roadmap item 2.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(BRW-5, AUT-4, AUT-5, SCR-3, SCR-4, SCR-5) with decisions D1 (kept as implemented by US-2317) and D2: one browser agent
+gate with one declared tier per member, and one owner of the test run that undoes exactly what the run added.
+Agent-facing changes: init scripts and the page clock are test powers (bridge 1.74.0); facade private-page refusals
+carry the `private-page` code; `releaseFromTestRun()` returns a structured result and the runner logs one
+`test-run-released` entry. Investigated and implemented by Sonnet agents, plans reviewed and results verified by
+Claude, completion skills by Sonnet agents. [Epic doc](EPIC-240.md).
+
+- [x] US-2355: `browser-editor-facade-definitions.ts`, `BrowserInitScripts`, `assertTabOptions` / `resolveTabOption`;
+  script halves of storage, clipboard, clock and downloads moved to `scripting/api-wrapper/browser/` (model halves
+  `BrowserPageClock`, `BrowserClipboardRecorder`); `BrowserEditorFacade` 814 → 627 lines.
+- [x] US-2356: `BrowserAgentGate` and a required `tier` on every browser row, checked by `describe-tables-check`; D2;
+  tier re-check after awaited `ensureReady`.
+- [x] US-2357: `InputRouteState` registry for held keys, buttons, last point and forced `:hover`, with one `release`.
+- [x] US-2358: `BrowserTestRun`, `PageInitFeature`, route ids, `testRunStatus` probe and one runner release.
+- [x] US-2359: `remoteAppTimeout` shared by the browser and board `.app` calls; `toBrowserTab` projection.
+
 ## EPIC-239 — Tree item capabilities
 
 Completed 2026-12-10. Roadmap item 2.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

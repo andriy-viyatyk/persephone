@@ -699,8 +699,9 @@ editor-specific operations. Editors without an operation facade still return a
 | `page.editor` | `GenericEditorFacade` | Any registered editor without an operation facade | `id`, `name` only |
 
 Browser test powers are exposed only for pages the agent opened or the current web-app test run
-adopted with `ctx.usePage()` (a user-opened page asks the user once per run), subject to the existing private-page restriction. `addInitScript()`
-runs on future documents. `storageState()` captures cookies and current-origin Web Storage; applying
+adopted with `ctx.usePage()` (a user-opened page asks the user once per run), subject to the existing private-page restriction. Each browser member declares one tier (`open`, `page` or `test`) on its
+descriptor row, enforced through `BrowserAgentGate`; init scripts, the clock, routes, storage state, the clipboard recorder
+and downloads need test power. `addInitScript()` runs on future documents. `storageState()` captures cookies and current-origin Web Storage; applying
 state can change the profile cookie jar. Treat storage state, storage writes, init source, and apply
 arguments as secrets: the test host redacts them from logs, reports, and failure bundles. The storage
 helpers operate on the selected page's local or session storage.

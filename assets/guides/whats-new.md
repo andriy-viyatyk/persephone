@@ -24,6 +24,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Improvements
 
+- **Browser init scripts and the page clock are test powers.** Agents can use them only on pages they opened or adopted for a test run, like request routing.
 - **Pop-up windows need a fresh click to open more windows.** A pop-up can no longer open further tabs or windows just because it gained focus.
 - **Private downloads stay private.** Downloads from Incognito and Tor pop-ups show only in their own page, and one that cannot be tied to its page is cancelled with a notice.
 - **Test runs ask before using your pages.** The first time a web-app test run wants test access to a page you opened, Persephone asks you once per run. Pages in the runner's own window do not ask.

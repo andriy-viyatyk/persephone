@@ -6,6 +6,9 @@
  * restored page is the user's again). One rule used by browser facade target resolution and
  * AiVision's `Page.restricted()` (`scripting/api-wrapper/PageWrapper.ts`).
  *
+ * In the browser editor, `BrowserAgentGate` (BrowserEditor.agentGate) is the only caller of the two predicates and the
+ * refusal texts; `PageWrapper` keeps using this file directly.
+ *
  * Dependency-free on purpose: those callers load at startup and must not pull the browser chunk.
  */
 import { agentMayAccessBrowserPage, isPrivateBrowserSession, type IBrowserAccessFlags } from "../../../shared/browser-agent-access";

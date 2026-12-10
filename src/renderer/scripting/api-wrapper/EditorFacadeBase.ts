@@ -11,7 +11,9 @@ export interface EditorFacadeDescription {
     summary: string;
     members: readonly IAiMember[];
     identitySummaries?: { id: string; name: string };
+    /** Position of `id`/`name`: a number, or after the member with this name (survives rows added before it). */
     identityIndex?: number;
+    identityAfter?: string;
     help: string;
     elements?: readonly IAiElementDeclaration[] | (() => readonly IAiElementDeclaration[]);
     highlightOptions?: { all?: boolean };
@@ -19,6 +21,13 @@ export interface EditorFacadeDescription {
     provide?: (elementProvide: NonNullable<IAiVisionDescriptor["provide"]>) => IAiVisionDescriptor["provide"];
     suggest?: IAiVisionDescriptor["suggest"];
     restricted?: IAiVisionDescriptor["restricted"];
+}
+
+function identityPosition(description: EditorFacadeDescription, members: readonly IAiMember[]): number {
+    if (description.identityAfter === undefined) return description.identityIndex ?? 0;
+    const anchor = members.findIndex(member => member.name === description.identityAfter);
+    if (anchor < 0) throw new Error(`${description.kind}: identityAfter "${description.identityAfter}" names no member.`);
+    return anchor + 1;
 }
 
 /** Shared page identity, attachment validation, and AiVision descriptor assembly for editor facades. */
@@ -53,7 +62,7 @@ export abstract class EditorFacadeBase<TEditor extends EditorModelInstance> {
     protected describeEditor(description: EditorFacadeDescription): IAiVisionDescriptor {
         const members = description.members.map(toAgentMember);
         if (description.identitySummaries) {
-            members.splice(description.identityIndex ?? 0, 0,
+            members.splice(identityPosition(description, members), 0,
                 { name: "id", kind: "property", summary: description.identitySummaries.id },
                 { name: "name", kind: "property", summary: description.identitySummaries.name });
         }

@@ -1,6 +1,7 @@
 import type { BrowserCookie } from "../../../ipc/browser-ipc";
-import { BROWSER_TEST_POWER_REFUSAL, agentMayUseBrowserTestPower } from "./agent-access";
+import type { AccessRecheck } from "./BrowserAgentGate";
 import type { BrowserEditor } from "./BrowserEditor";
+import type { BrowserInitScripts } from "./BrowserInitScripts";
 
 export interface StorageOriginState {
     origin: string;
@@ -10,10 +11,9 @@ export interface StorageOriginState {
 export interface StorageState { cookies: BrowserCookie[]; origins: StorageOriginState[]; }
 
 export class BrowserStorageState {
-    constructor(private readonly model: BrowserEditor) {}
+    constructor(private readonly model: BrowserEditor, private readonly initScripts: BrowserInitScripts) {}
 
-    async capture(tabId?: string): Promise<StorageState> {
-        this.requireTestPower();
+    async capture(tabId?: string, recheck?: AccessRecheck): Promise<StorageState> {
         const tab = this.model.findTab(tabId ?? this.model.state.get().activeTabId);
         if (!tab) throw new Error("No active browser tab.");
         const url = tab.url;
@@ -24,6 +24,7 @@ export class BrowserStorageState {
         } catch { /* opaque/non-HTTP document */ }
         if (!origin) return { cookies: [], origins: [] };
         await this.model.target.ensureReady(tab.id);
+        recheck?.();
         const session = this.model.target.cdp(tab.id);
         const cookies = await session.getStorageStateCookies([url]);
         let stored: Record<string, unknown> | null;
@@ -33,22 +34,20 @@ export class BrowserStorageState {
         return { cookies, origins: [{ origin, localStorage: normalizeEntries(stored.localStorage), sessionStorage: normalizeEntries(stored.sessionStorage) }] };
     }
 
-    async applyForTestRun(value: unknown): Promise<string> {
-        this.requireTestPower();
+    async applyForTestRun(value: unknown, recheck?: AccessRecheck): Promise<string> {
         const state = validateStorageState(value);
         const tab = this.model.activeTab;
         if (!tab) throw new Error("No active browser tab.");
         // A page just created by ctx.openBrowser has no guest WebContents until its tab loads.
         await this.model.target.ensureReady(tab.id);
+        recheck?.();
         const session = this.model.target.cdp(tab.id);
         await session.setStorageStateCookies(state.cookies);
         const payload = JSON.stringify(state.origins.map(({ origin, localStorage, sessionStorage }) => ({ origin, localStorage, sessionStorage })));
         const source = `(() => { const states = ${payload}; const state = states.find(item => item.origin === location.origin); if (!state) return; for (const [area, entries] of [[localStorage, state.localStorage], [sessionStorage, state.sessionStorage]]) { for (const entry of entries) area.setItem(entry.name, entry.value); } })();`;
-        return session.addInitScript(source);
-    }
-
-    private requireTestPower(): void {
-        if (!agentMayUseBrowserTestPower(this.model.state.get())) throw new Error(BROWSER_TEST_POWER_REFUSAL);
+        // A page the agent opened has no adoption to start its run; recording starts here (it grants nothing).
+        if (this.model.state.get().openedByAgent) this.model.testRun.begin();
+        return this.initScripts.add(source, { tabId: tab.id }, recheck);
     }
 }
 

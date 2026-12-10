@@ -43,8 +43,11 @@ import { BrowserPageRemote } from "./BrowserPageRemote";
 import { BrowserFindModel } from "./BrowserFindModel";
 import { BrowserPromptsModel } from "./BrowserPromptsModel";
 import { BrowserShortcutTable } from "./BrowserShortcutTable";
-import { releaseBrowserClipboardTab } from "./BrowserClipboardFacade";
+import { BrowserClipboardRecorder } from "./BrowserClipboardRecorder";
+import { BrowserPageClock } from "./BrowserPageClock";
+import { BrowserTestRun } from "./BrowserTestRun";
 import { BrowserGuestChannel } from "./BrowserGuestChannel";
+import { BrowserAgentGate } from "./BrowserAgentGate";
 import { BrowserPopupModel } from "./BrowserPopupModel";
 import { releaseAutomationInputs } from "../../automation/input";
 import { BrowserSitePermissionsModel } from "./BrowserSitePermissionsModel";
@@ -118,6 +121,7 @@ export class BrowserEditor extends EditorModel<
     noLanguage = true;
     skipSave = true;
     readonly guest: BrowserGuestChannel;
+    readonly agentGate: BrowserAgentGate;
     readonly popups: BrowserPopupModel;
     readonly webview: BrowserWebviewModel;
     readonly find: BrowserFindModel;
@@ -136,6 +140,11 @@ export class BrowserEditor extends EditorModel<
     /** Opens URLs taken from page data (context-menu links/images, `target=_blank`) under the page-open policy. */
     readonly pageLinks: BrowserPageLinkOpener;
     readonly testPowerAdoption: BrowserTestPowerAdoption;
+    /** What the current web-app test run added to this page, and the one release that undoes it. */
+    readonly testRun: BrowserTestRun;
+    readonly pageClock: BrowserPageClock;
+    readonly pageClipboard: BrowserClipboardRecorder;
+    private readonly tabReleaseHandlers = new Set<(tabId: string) => void>();
     private readonly shortcuts: BrowserShortcutTable;
     private keyDownSub: () => void;
     private readonly incognitoId = crypto.randomUUID();
@@ -144,6 +153,7 @@ export class BrowserEditor extends EditorModel<
     constructor(state: TComponentState<BrowserEditorState>) {
         super(state);
         this.guest = new BrowserGuestChannel(() => this.id);
+        this.agentGate = new BrowserAgentGate(this);
         this.popups = new BrowserPopupModel(this);
         this.tabs = new BrowserTabsModel(this);
         this.bookmarks = new BrowserBookmarksModel(this);
@@ -180,6 +190,11 @@ export class BrowserEditor extends EditorModel<
         this.sitePermissions = new BrowserSitePermissionsModel(this);
         this.pageLinks = new BrowserPageLinkOpener(this);
         this.testPowerAdoption = new BrowserTestPowerAdoption(this);
+        this.testRun = new BrowserTestRun(this);
+        this.pageClock = new BrowserPageClock(this);
+        this.pageClipboard = new BrowserClipboardRecorder(this);
+        this.own(() => this.tabReleaseHandlers.clear());
+        this.own(() => this.testRun.dispose());
         this.webview.init();
         this.keyDownSub = globalKeyDown.subscribe((event) => this.handleBrowserShortcut(event, "global"));
         this.own(this.keyDownSub);
@@ -196,11 +211,13 @@ export class BrowserEditor extends EditorModel<
     armProfileNetwork = async (): Promise<void> => this.network.armProxy();
     showNetworkInfoDialog = async (): Promise<void> => this.network.showInfoDialog();
     retryProfileNetwork = async (): Promise<void> => { try { await this.network.armProxy(); } catch { /* `networkError` carries the error-panel reason. */ } };
+    /** Subscribe to "this inner tab is being released" (runs before its guest goes). Handlers must not throw. Lives as long as the editor. */
+    onTabReleased(handler: (tabId: string) => void): void { this.tabReleaseHandlers.add(handler); }
     releaseTab = (internalTabId: string): void => {
         const registrationKeys = [this.guest.key(internalTabId), ...this.popups.list()
             .filter(popup => popup.openerId === internalTabId).map(popup => this.guest.key(popup.id))];
         void releaseAutomationInputs(registrationKeys).catch((): undefined => undefined);
-        releaseBrowserClipboardTab(this, internalTabId);
+        for (const handler of this.tabReleaseHandlers) handler(internalTabId);
         this.automationMenuGuard.clearTab(internalTabId);
         this.popups.releaseTab(internalTabId);
         this.webview.clearPendingLoad(internalTabId);

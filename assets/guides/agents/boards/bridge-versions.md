@@ -6,6 +6,8 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.74.0` makes the browser-editor init-script members (`addInitScript`, `removeInitScript`, `clearInitScripts`) and the page clock (`clock.install`, `clock.fastForward`, `clock.uninstall`) test powers through `window.persephone.call()`, like `route()`, `clipboard`, `storageState()` and `waitForDownload()`: they work only on a page the agent opened or one adopted for a test run, and a page a board opened is not agent-opened. `window.persephone` is unchanged. Boards that need them declare `minBridgeVersion: "1.74.0"` and adopt the page first (`adoptForTestRun()`, which asks the user for a page they opened).
+
 Bridge `1.73.0` adds `persephone.openTerminal({ cwd, argv?, shell? })`. It requires the current
 trusted board grant to include `execute` or `service`; `argv` is an optional array of strings and
 `shell` is an optional selector (`default`, `pwsh`, `powershell`, or `cmd`). Windows supports the

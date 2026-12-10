@@ -98,8 +98,8 @@ still applies.
 DevTools can take ownership of the debugger. Routes pause while CDP is detached; declarative routes
 are retained and Fetch patterns are restored on the next automation attach. Delay timers and
 transient paused-request state are cleared on detach. Closing the guest deletes its route records.
-At run cleanup, the runner calls `unrouteAll()` on adopted pages before releasing their test-power
-adoption; pages opened by `ctx.openBrowser()` close and clear routes during guest teardown.
+At run cleanup, the runner removes the routes the run added to an adopted page (routes from before
+`ctx.usePage()` stay) and releases its adoption; `ctx.openBrowser()` pages close and clear routes in teardown.
 
 The relative event ordering between Chromium Fetch interception and Electron's session-level
 `webRequest` hooks is runtime-dependent. Verify continued-request headers and routing diagnostics

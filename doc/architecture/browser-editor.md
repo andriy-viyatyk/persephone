@@ -514,11 +514,16 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/network-logger.ts` | Main | Per-page HTTP request/response logging via `session.webRequest`, circular buffer, IPC access |
 | `src/main/network-logger.ts` `recordRoutedRequest()` | Main | Records metadata for requests fulfilled or aborted before `session.webRequest` sees them |
 | `src/renderer/editors/browser/BrowserTestPowerAdoption.ts`, `agent-access.ts` | Renderer | Ephemeral `ctx.usePage()` adoption (with `BrowserTestAdoptionConsent.ts`, the once-per-run user consent) and shared test-power access predicate |
-| `src/renderer/editors/browser/BrowserStorageState.ts`, `BrowserStorageFacade.ts` | Renderer | Storage-state workflow and current-page storage clear/set facade |
+| `src/renderer/editors/browser/BrowserStorageState.ts` | Renderer | Storage-state capture/apply workflow (records its seeding script in the test run) |
+| `src/renderer/editors/browser/BrowserAgentGate.ts` | Renderer | `model.agentGate`: the only browser-editor caller of the access predicates and refusal texts (`requireAccess`, `requireTestPower`, `require(tier)`) |
+| `src/renderer/editors/browser/BrowserTestRun.ts`, `PageInitFeature.ts` | Renderer | `model.testRun`: records what a test run added and undoes exactly that in one `release()`; shared install/register/remove helper for the clock and clipboard recorder |
+| `src/renderer/editors/browser/BrowserInitScripts.ts`, `BrowserPageClock.ts`, `BrowserClipboardRecorder.ts` | Renderer | Model halves of init scripts, the fake clock and the clipboard recorder (CDP calls, per-tab state; no descriptors, no gate) |
+| `src/renderer/scripting/api-wrapper/browser/` | Renderer | Script-facing halves: `browser-editor-facade-definitions.ts` (member, element and help tables, one tier per row), `browser-member-tier.ts` (tier table and gate call), `BrowserStorageFacade.ts`, `BrowserClipboardFacade.ts`, `BrowserClockFacade.ts`, `BrowserDownloadCapture.ts` |
+| `src/shared/browser-test-run-release.ts` | Shared | Structured `releaseFromTestRun()` result and hidden `testRunStatus` shape, with the validator the runner uses |
 | `src/renderer/editors/browser/BrowserRequestRoutes.ts` | Renderer | Browser facade adapter for page-scoped declarative routes |
-| `src/renderer/editors/browser/BrowserDownloadCapture.ts` | Renderer | Browser facade adapter for armed test-page download capture |
-| `src/renderer/editors/browser/BrowserClipboardFacade.ts`, `page-clipboard-recorder.ts` | Renderer / page | Page-produced copy recording and scoped synthetic next-paste input; never reads the OS clipboard |
-| `src/renderer/editors/browser/BrowserClock.ts`, `browser-clock-script.ts` | Renderer / page | Per-page fake-time state and document-start timer patching |
+| `src/renderer/scripting/api-wrapper/browser/BrowserDownloadCapture.ts` | Renderer | Browser facade adapter for armed test-page download capture |
+| `src/renderer/editors/browser/page-clipboard-recorder.ts` | Page | Page-produced copy recording and scoped synthetic next-paste input; never reads the OS clipboard |
+| `src/renderer/editors/browser/browser-clock-script.ts` | Page | Per-page fake-time state and document-start timer patching |
 | `src/test-host/storage-state-redaction.ts` | Test host | Secret scrubbing for logs and reports (`StorageStateRedactor`); sensitive-member classification lives in `src/shared/ai-vision-call-policy.ts` |
 | `src/test-host/captured-downloads.ts` | Test host | Copies captured files into run output and attaches report metadata |
 | `src/main/tor-service.ts` | Main | Tor process lifecycle: spawn/kill tor.exe, restart, per-partition SOCKS5 proxy (armed before the daemon starts so the partition fails closed), torrc generation, exit-IP lookup |
@@ -1472,7 +1477,16 @@ const tabs = browser.tabs;                  // list of internal tabs
 
 ### Browser test powers
 
-Browser test powers are exposed as focused `BrowserEditorFacade` collaborators. `BrowserTestPowerAdoption`
+Every browser-only facade and sub-facade member declares a tier once on its descriptor row
+(`scripting/api-wrapper/browser/browser-editor-facade-definitions.ts`): `"open"` (no member-level check), `"page"`
+(agent page access) or `"test"` (test power). The member calls `requireTier(name)`, which asks `model.agentGate`
+(`BrowserAgentGate`); no member spells the check itself. Everything that changes future documents is test tier:
+`route`, `unroute`, `unrouteAll`, `addInitScript`, `removeInitScript`, `clearInitScripts`, the whole clock node, storage-state
+capture/apply, the clipboard recorder and `waitForDownload`; `storage.set` and `storage.clear` stay page tier because they
+act only on the current document. A test-tier member re-checks its tier after its awaited `ensureReady`, so a call that
+loses power mid-flight does not register on a released page. A page-tier refusal throws the coded `private-page` error;
+the test-power refusal (`BROWSER_TEST_POWER_REFUSAL`) stays an uncoded plain error. `PageWrapper` keeps calling
+`agent-access.ts` directly (it loads at startup and must not pull the browser chunk). `BrowserTestPowerAdoption`
 tracks ephemeral pages adopted by the web-app test runner; `agentMayUseBrowserTestPower` in
 `agent-access.ts` permits a page opened by the agent or adopted with `ctx.usePage()` in the current
 run. Adoption is removed at cleanup and is not persisted. Existing private-page restrictions still
@@ -1490,13 +1504,23 @@ a temporary init script. Because state contains sign-in material, the test host'
 shared classifier in `src/shared/ai-vision-call-policy.ts` (used by the test host and the MCP request log)
 classifies storage state, storage writes, init source, apply arguments, and clipboard members before
 writing logs, reports, or failure bundles. Storage helpers are facaded separately by
-`BrowserStorageFacade`.
+`BrowserStorageFacade` (script side, `scripting/api-wrapper/browser/`).
+
+`BrowserTestRun` (`model.testRun`) opens when a page is adopted, or when the runner seeds storage state on a page the
+agent opened, and records only while open: init-script ids (`BrowserInitScripts`, including the storage-seeding script),
+route ids, and the clock and clipboard recorder (`PageInitFeature`, which installs in the current document, registers for
+future documents, removes, and drops a tab's entry when the tab closes). `release()` removes exactly what was recorded,
+releases held automation input and always drops the adoption last, then returns a structured result of counts and fixed
+error texts (`shared/browser-test-run-release.ts`). Items that existed before the run are never touched. The runner calls
+`releaseFromTestRun()` once; it probes the hidden `testRunStatus` member first and falls back to the older multi-step
+cleanup only when the app does not know it. The run grants no power: `testPowerAdopted` is written only through
+`BrowserTestPowerAdoption`.
 
 Request routes use declarative actions through the existing browser IPC and CDP target lifecycle.
 `cdp-request-routes.ts` owns page-scoped `Fetch` interception; the latest matching route wins. Fulfilled
 and aborted requests bypass `session.webRequest`, so `recordRoutedRequest()` records their metadata
 for network inspection. Delay-only routes continue the request and remain logged by the session.
-Routes are removed when explicitly cleared or during test cleanup.
+Routes are removed when explicitly cleared, or at test cleanup (only the routes the run added).
 
 `waitForDownload()` arms capture only for a test-power page. The main process writes captured bytes
 under its temporary capture root; the test host verifies confinement before copying them into the
@@ -1513,7 +1537,7 @@ delivers the staged text, else the page's own last copy. The host never reads th
 
 Trusted input to an owned pop-up window awaits `BrowserTargetModel.focusWebview()`: the main side
 (`BrowserPopupRegistry.focus()`) raises the window and, when it was not already focused, waits for
-its next frame (bounded) because Chromium drops mouse input routed to a window that has not drawn. `BrowserClock` installs a page timer script at document start,
+its next frame (bounded) because Chromium drops mouse input routed to a window that has not drawn. `BrowserPageClock` (script side `BrowserClockFacade`) installs a page timer script at document start,
 with time advancing in real time and `fastForward()` applying an explicit jump.
 
 The facade has an optional page-authored `.app` child. After `did-stop-loading` for a real document,
@@ -1733,8 +1757,8 @@ calling app window.
 Browser targets are checked for `isIncognito`, `isTor`, and ephemeral `openedByAgent` provenance.
 User-owned private pages are inaccessible; an agent-opened private page is accessible to that agent
 until restored. The rule lives in `editors/browser/agent-access.ts` (its pure predicates in
-`shared/browser-agent-access.ts`, which the test runner also uses on `pages.all` flags; a thrown refusal carries the
-code `private-page`) and also guards AiVision page
+`shared/browser-agent-access.ts`, which the test runner also uses on `pages.all` flags; a thrown page-tier refusal carries the
+code `private-page`; the test-power refusal stays uncoded) and also guards AiVision page
 summaries. The app target is refused while its active page is private because its snapshot includes
 that page. Inactive pages are hidden and absent from the AX tree. This browser-automation boundary
 does not constrain trusted `script.execute`.

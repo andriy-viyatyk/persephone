@@ -156,6 +156,7 @@ export interface BrowserInitScriptTargetRequest {
 }
 
 export type BrowserInitScriptId = string;
+export type BrowserRouteId = string;
 
 export interface BrowserCookie {
     name: string; value: string; url?: string; domain?: string; path?: string; expires?: number;
@@ -192,7 +193,8 @@ export interface BrowserRouteRequest {
     response: BrowserRouteAction;
     options?: BrowserRouteOptions;
 }
-export interface BrowserRouteRemovalRequest { registrationKey: string; pattern?: BrowserRoutePattern; }
+/** `pattern` and `id` are mutually exclusive; neither removes every route of the target. */
+export interface BrowserRouteRemovalRequest { registrationKey: string; pattern?: BrowserRoutePattern; id?: BrowserRouteId; }
 
 export interface BrowserKeyboardInputEvent {
     type: "keyDown" | "keyUp";

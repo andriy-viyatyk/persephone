@@ -36,7 +36,7 @@ characters and each tab can hold 50 registrations. They cover the main frame and
 frames, not OOPIFs. DevTools detaches CDP, pausing scripts until the next automation call restores
 registrations. `waitForDownload()` is limited to agent-opened or test-adopted pages, waits up to
 595 seconds, and reports the page-supplied filename plus the captured file path and size. Request routes
-are declarative, page-scoped, and limited to test-power pages; the newest matching route wins. See
+are declarative, page-scoped, and limited to test-power pages; the newest matching route wins. Since 1.74.0 the init-script members are test powers too. See
 [Browser automation](../browser.md) for lifecycle details.
 The browser editor also exposes `storageState()` and page-scoped `storage.clear()` / `storage.set()`.
 Hidden `adoptForTestRun(runId?)` (answers `"adopted"` or `"waiting-for-user"` while the user decides),
@@ -49,8 +49,7 @@ Bridge `1.61.0`; it does not require a version bump. `readText()` reports only t
 the page's own writes and never reads the OS clipboard.
 The browser editor also exposes `clock.install({ now? })`, `clock.fastForward(ms)`, and
 `clock.uninstall()` through `window.persephone.call()`. Install before navigation when application
-startup must use fake page time; fast-forward runs due page timers. This extends Bridge `1.61.0`
-without another version bump.
+startup must use fake page time; fast-forward runs due page timers. This extends Bridge `1.61.0`; since 1.74.0 the clock is a test power.
 
 Bridge `1.60.0` resolves selectors through one shared path. The existing `text=` selector now
 works for synthetic typing and focus, file input selection, and snapshot roots through board calls.

@@ -134,9 +134,8 @@ with a one-line comment naming its feedback-log entry.
 sources with the TypeScript parser only (no program, no type checker) and fails on drift:
 
 - **Facade list from the registry.** Every `new XFacade(...)` in `register-editor-facades.ts` and
-  `editor-facade-registry.ts` is checked, so a new registration needs no edit to the script. The three browser
-  sub-facades (`BrowserStorageFacade`, `BrowserClipboardFacade`, `BrowserClock`) are listed in
-  `EXTRA_DESCRIBED_CLASSES` until roadmap epic 2.3 moves them.
+  `editor-facade-registry.ts` is checked, so a new registration needs no edit to the script. Every class with an `aiVision`
+  getter in `scripting/api-wrapper/browser/` (the storage, clipboard and clock sub-facades) is checked too.
 - **Both directions, getters included.** A public method or getter with no row, a row with no class member, and a
   method/property kind mismatch each fail. Imported member arrays are followed by their relative import path.
 - **Hidden rows.** A `hidden: true` row may lack a `.d.ts` entry but never an implementation: it must be a class
@@ -149,5 +148,8 @@ sources with the TypeScript parser only (no program, no type checker) and fails 
   sub-facade), and a row takes `wait` / `sensitive` only as `callWaitPolicy("<key>")` / `callSensitivePolicy("<key>")`
   with a string-literal key that names the same member and a table entry that declares that field. A new sub-facade
   with policy keys goes into `SUBHOST_CLASSES`.
+- **Browser tiers.** Every browser-only row (`BrowserEditorFacade` and the sub-facades under
+  `scripting/api-wrapper/browser/`) declares `tier: "open" | "page" | "test"`, and the class member of the same name calls
+  `requireTier("<name>")` if and only if the tier is not `open`. Shared automation rows and aliases carry no tier.
 - **Allow-list.** `MEMBER_ALLOWLIST` holds `"Owner.member": "one-line reason"` entries for intentional omissions. An
   entry that no longer excuses a violation fails as stale.

@@ -3,7 +3,7 @@
  * Sends Chrome DevTools Protocol commands via IPC to the main process,
  * which forwards them through Electron's webContents.debugger API.
  */
-import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest } from "../../ipc/browser-ipc";
+import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId } from "../../ipc/browser-ipc";
 import { errMessage } from "../../shared/utils";
 
 const { ipcRenderer } = require("electron");
@@ -54,13 +54,19 @@ export class CdpSession {
         return invokeUnwrapped(BrowserChannel.setStorageStateCookies, request);
     }
 
-    addRequestRoute(request: Omit<BrowserRouteRequest, "registrationKey">): Promise<void> {
+    addRequestRoute(request: Omit<BrowserRouteRequest, "registrationKey">): Promise<BrowserRouteId> {
         return invokeUnwrapped(BrowserChannel.addRequestRoute, { ...request, registrationKey: this.regKey });
     }
 
-    removeRequestRoutes(pattern?: BrowserRouteRemovalRequest["pattern"]): Promise<void> {
+    async removeRequestRoutes(pattern?: BrowserRouteRemovalRequest["pattern"]): Promise<void> {
         const request: BrowserRouteRemovalRequest = { registrationKey: this.regKey, ...(pattern !== undefined ? { pattern } : {}) };
-        return invokeUnwrapped(BrowserChannel.removeRequestRoutes, request);
+        await invokeUnwrapped<number>(BrowserChannel.removeRequestRoutes, request);
+    }
+
+    /** Remove one route by the id `addRequestRoute` returned; false when it is already gone (removed, or its `times` ran out). */
+    async removeRequestRoute(id: BrowserRouteId): Promise<boolean> {
+        const request: BrowserRouteRemovalRequest = { registrationKey: this.regKey, id };
+        return (await invokeUnwrapped<number>(BrowserChannel.removeRequestRoutes, request)) > 0;
     }
 
     /** Send a keyboard event through Electron input when this key resolves to an app or browser target. */

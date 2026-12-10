@@ -49,7 +49,6 @@ import { BOARD_CDP_TAB } from "../../../ipc/api-types";
 import { BOARD_EDITOR_ID_PREFIX } from "../../../shared/board/board-editor-id";
 import type { BoardEditorModel } from "../../editors/board/BoardEditorModel";
 import type { BoardAiVisionRegistration } from "../../editors/board/model/BoardAiVisionChannel";
-import type { ITargetTab } from "../../automation/types";
 import { ensureTargetReady } from "../../automation/page-events";
 import type { UrlPatternInput } from "../../automation/navigation";
 import { boardDialogs, answerBoardDialog } from "../../editors/board/board-dialogs";
@@ -57,8 +56,8 @@ import { boardRegistry } from "../../api/boards/board-registry";
 import { boardSecondaryPanelId } from "../../editors/board/board-secondary";
 import { projectBoardManifest } from "./board-manifest-projection";
 import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../ai-vision/browser-automation-members";
-import { appCallTimeout } from "../../api/ai-vision-call-timeout";
-import { isPositiveIntegerTimeout, resolveBoardCallTimeout } from "../../../shared/ai-vision-timeout";
+import { remoteAppTimeout } from "../ai-vision/remote-app-call";
+import { toBrowserTab } from "./browser-tab-projection";
 import type { IAiCallContext } from "../ai-vision/root";
 import { errMessage } from "../../../shared/utils";
 import {
@@ -363,27 +362,11 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
 
     private async sendAiVision(request: IAiRemoteRequest, incarnation: number): Promise<IAiRemoteResponse> {
         return this.editor.aiVision.request(request, incarnation, () => {
-            const timeout = resolveBoardCallTimeout(
-                isPositiveIntegerTimeout(this.callContext?.timeoutMs) ? this.callContext?.timeoutMs : undefined,
-                isPositiveIntegerTimeout(request.timeoutMs) ? request.timeoutMs : undefined,
-                appCallTimeout.explicit(),
-            );
-            const pageId = this.editor.page?.id;
-            const path = request.path || "<root>";
-            const agentPath = pageId
-                ? `pages[${JSON.stringify(pageId)}].editor.app.${path}`
-                : `app.${path}`;
-            const timeoutError = new Error(
-                `AiVision request timed out at level ${timeout.level} (${timeout.label}) for path `
-                    + `${JSON.stringify(agentPath)}.`,
-            );
+            const timeout = remoteAppTimeout(this.callContext, request, this.editor.page?.id);
             return {
                 timeoutMs: timeout.ms,
-                timeoutError,
-                aggregateTimeoutError: (views) => new Error(
-                    `AiVision elements aggregation timed out at level ${timeout.level} (${timeout.label}) `
-                        + `while querying views: ${views.join(", ")}.`,
-                ),
+                timeoutError: timeout.error,
+                aggregateTimeoutError: timeout.aggregateError,
             };
         });
     }
@@ -400,14 +383,4 @@ interface WaitForOption extends TabOption {
     textGone?: string;
     time?: number;
     timeout?: number;
-}
-
-function toBrowserTab(tab: ITargetTab): IBrowserTab {
-    return {
-        id: tab.id,
-        ...(tab.url ? { url: tab.url } : {}),
-        ...(tab.title ? { title: tab.title } : {}),
-        loading: tab.loading,
-        active: tab.active,
-    };
 }

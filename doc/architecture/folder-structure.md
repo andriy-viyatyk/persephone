@@ -589,12 +589,14 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── BrowserWebviewModel.ts    # Private guest registry, readiness, navigation, event routing
 │   │   ├── BrowserTestPowerAdoption.ts # Ephemeral runner adoption of existing browser pages
 │   │   ├── BrowserStorageState.ts    # Capture/apply browser storage state for tests
-│   │   ├── BrowserStorageFacade.ts   # Page local/session storage helpers
-│   │   ├── BrowserDownloadCapture.ts # Wait for and resolve a test-page download capture
+│   │   ├── BrowserAgentGate.ts       # model.agentGate: agent access and test-power gate
+│   │   ├── BrowserTestRun.ts         # What a test run added, and its one release()
+│   │   ├── PageInitFeature.ts        # Install/register/remove helper for clock and clipboard recorder
+│   │   ├── BrowserInitScripts.ts     # Init-script add/remove/clear for a page
 │   │   ├── BrowserRequestRoutes.ts   # Page-scoped declarative request routes
-│   │   ├── BrowserClipboardFacade.ts # Page-scoped clipboard recording and test paste
+│   │   ├── BrowserClipboardRecorder.ts # Page-scoped clipboard recording and test paste state
 │   │   ├── page-clipboard-recorder.ts # Page-side copy recorder and scoped paste hook
-│   │   ├── BrowserClock.ts           # Page fake-clock registration and controls
+│   │   ├── BrowserPageClock.ts       # Page fake-clock registration and controls
 │   │   ├── browser-clock-script.ts   # Document-start clock and timer patch
 │   │   ├── BrowserSiteExtensionController.ts # Saved/temporary extension selection, injection, actions, and fetch routing
 │   │   ├── SiteExtensionInjection.ts  # Shared guarded injection and in-document teardown expressions
@@ -902,6 +904,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── worker/             # Background worker execution (app.runAsync)
 │   │   └── WorkerRunner.ts # Renderer-side: IPC to main, proxy dispatch
 │   ├── api-wrapper/        # Safe wrappers for script access
+│   │   └── browser/        # Browser facade definitions (one tier per row), tier table, storage/clipboard/clock/download facades
 │       ├── AppWrapper.ts           # Wraps app → IApp (events proxy; compile-time member check)
 │       ├── PageCollectionWrapper.ts # Wraps pages → IPageCollection
 │       ├── PageWrapper.ts          # Wraps page → IPage; gets editor facades from the registry
@@ -970,7 +973,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── navigation.ts       # Navigation and response waits
 │   ├── page-state.ts       # Screenshots, viewport, and network state
 │   ├── synthetic.ts        # Explicit legacy synthetic input compatibility path
-│   ├── input.ts            # Legacy input strategy implementation used by synthetic.ts
+│   ├── input.ts            # Keyboard/pointer input strategies (CDP or Electron route) used by synthetic.ts
+│   ├── input-route-state.ts # Held keys/buttons, last point and forced :hover per route, one release
 │   ├── ref.ts              # Per-host ref/frame-session stores and ref resolution
 │   ├── AppTargetModel.ts   # App-window automation target (pageId "app")
 │

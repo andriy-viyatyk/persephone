@@ -1,26 +1,27 @@
-import { agentMayAccessBrowserPage, privateBrowserRefusal } from "./agent-access";
-import { codedError } from "../../../shared/coded-error";
-import type { BrowserEditor } from "./BrowserEditor";
+import type { BrowserEditor } from "../../../editors/browser/BrowserEditor";
 import type { IAiVisionDescriptor, IAiVisible } from "ai-vision";
-import { callSensitivePolicy, toAgentMember, type IPersephoneAiMember } from "../../../shared/ai-vision-call-policy";
+import { callSensitivePolicy } from "../../../../shared/ai-vision-call-policy";
+import { browserTierTable, toBrowserAgentMember, type IBrowserAiMember } from "./browser-member-tier";
 
 export type StorageArea = "local" | "session";
 
-const MEMBERS: readonly IPersephoneAiMember[] = [
-    { name: "clear", kind: "method", signature: "clear(options?: { prefix, area: 'local' | 'session' })", summary: "Clear the area (default local), or only the keys starting with prefix." },
-    { name: "set", kind: "method", signature: "set(key, value: string, options?: { area: 'local' | 'session' })", summary: "Set a string value (area defaults to local).", sensitive: callSensitivePolicy("storage.set") },
-];
+const MEMBERS = [
+    { name: "clear", kind: "method", tier: "page", signature: "clear(options?: { prefix, area: 'local' | 'session' })", summary: "Clear the area (default local), or only the keys starting with prefix." },
+    { name: "set", kind: "method", tier: "page", signature: "set(key, value: string, options?: { area: 'local' | 'session' })", summary: "Set a string value (area defaults to local).", sensitive: callSensitivePolicy("storage.set") },
+] as const satisfies readonly IBrowserAiMember[];
+const TIERS = browserTierTable("BrowserStorageFacade", MEMBERS);
+type StorageMemberName = (typeof MEMBERS)[number]["name"];
 
 export class BrowserStorageFacade implements IAiVisible {
     constructor(private readonly model: BrowserEditor) {}
 
     get aiVision(): IAiVisionDescriptor {
-        return { kind: "BrowserStorage", summary: "The page's local and session storage.", members: MEMBERS.map(toAgentMember), summarize: () => ({ kind: "BrowserStorage" }) };
+        return { kind: "BrowserStorage", summary: "The page's local and session storage.", help: "Acts on the current document only, like evaluate(); no test power needed.", members: MEMBERS.map(toBrowserAgentMember), summarize: () => ({ kind: "BrowserStorage" }) };
     }
 
     async clear(options: { prefix?: string; area?: StorageArea } = {}): Promise<void> {
         const { area, prefix } = validateOptions(options);
-        this.requireAccess();
+        this.requireTier("clear");
         const expression = prefix === undefined
             ? `window.${area}Storage.clear()`
             : `(() => { const store = window.${area}Storage; for (const key of Object.keys(store)) if (key.startsWith(${JSON.stringify(prefix)})) store.removeItem(key); })()`;
@@ -31,14 +32,13 @@ export class BrowserStorageFacade implements IAiVisible {
     async set(key: string, value: string, options: { area?: StorageArea } = {}): Promise<void> {
         if (typeof key !== "string" || typeof value !== "string") throw new TypeError("storage.set(key, value) requires string keys and values.");
         const { area } = validateOptions(options);
-        this.requireAccess();
+        this.requireTier("set");
         try { await this.model.target.cdp().evaluate(`window.${area}Storage.setItem(${JSON.stringify(key)}, ${JSON.stringify(value)})`); }
         catch { throw new Error("Could not update browser storage."); }
     }
 
-    private requireAccess(): void {
-        const state = this.model.state.get();
-        if (!agentMayAccessBrowserPage(state)) throw codedError("private-page", privateBrowserRefusal(state));
+    private requireTier(member: StorageMemberName): void {
+        TIERS.require(this.model.agentGate, member);
     }
 }
 

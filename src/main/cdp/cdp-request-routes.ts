@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
 import { isRecord } from "../../shared/utils";
 import type { BrowserRouteAbortReason, BrowserRouteAction, BrowserRouteRequest, BrowserRouteRemovalRequest, BrowserRouteResponse } from "../../ipc/browser-ipc";
@@ -17,6 +18,7 @@ const ABORT_REASONS = new Set<BrowserRouteAbortReason>([
 
 interface CompiledPattern { kind: "glob" | "regex"; source: string; flags: string; matcher: RegExp; key: string; }
 interface RouteRecord {
+    id: string;
     pattern: CompiledPattern;
     response: BrowserRouteAction;
     options: { times?: number; methods?: Set<string>; resourceTypes?: Set<string> };
@@ -39,8 +41,8 @@ const targetsByKey = new Map<string, TargetState>();
 const operationQueues = new Map<string, Promise<unknown>>();
 let nextOrder = 1;
 
-export async function addRoute(key: string, wc: WebContents, cdp: CdpTarget, request: BrowserRouteRequest): Promise<void> {
-    await serialize(key, async () => {
+export async function addRoute(key: string, wc: WebContents, cdp: CdpTarget, request: BrowserRouteRequest): Promise<string> {
+    return serialize(key, async () => {
         if (!isRecord(request) || Object.keys(request).some((name) => !["registrationKey", "pattern", "response", "options"].includes(name))) {
             throw new Error("The browser route request contains unsupported fields.");
         }
@@ -49,21 +51,26 @@ export async function addRoute(key: string, wc: WebContents, cdp: CdpTarget, req
         const options = validateOptions(request?.options);
         const current = routesByKey.get(key) ?? [];
         if (current.length >= MAX_ROUTES_PER_TARGET) throw new Error(`A browser page can have at most ${MAX_ROUTES_PER_TARGET} request routes.`);
-        const records = [...current, { pattern, response, options, order: nextOrder++ }];
-        routesByKey.set(key, records);
+        const record: RouteRecord = { id: randomUUID(), pattern, response, options, order: nextOrder++ };
+        routesByKey.set(key, [...current, record]);
         await activateTarget(key, wc, cdp);
         await refreshPatterns(key);
+        return record.id;
     });
 }
 
-export async function removeRoutes(key: string, wc: WebContents, cdp: CdpTarget, request: BrowserRouteRemovalRequest): Promise<void> {
-    await serialize(key, async () => {
-        if (!isRecord(request) || Object.keys(request).some((name) => !["registrationKey", "pattern"].includes(name))) {
+export async function removeRoutes(key: string, wc: WebContents, cdp: CdpTarget, request: BrowserRouteRemovalRequest): Promise<number> {
+    return serialize(key, async () => {
+        if (!isRecord(request) || Object.keys(request).some((name) => !["registrationKey", "pattern", "id"].includes(name))) {
             throw new Error("The browser route removal request contains unsupported fields.");
         }
-        const pattern = request?.pattern === undefined ? undefined : compilePattern(request.pattern);
+        if (request.pattern !== undefined && request.id !== undefined) throw new Error("A browser route removal request names a pattern or an id, not both.");
+        if (request.id !== undefined && typeof request.id !== "string") throw new Error("The browser route id must be a string.");
+        const pattern = request.pattern === undefined ? undefined : compilePattern(request.pattern);
         const current = routesByKey.get(key) ?? [];
-        const next = pattern ? current.filter((route) => route.pattern.key !== pattern.key) : [];
+        const next = request.id !== undefined ? current.filter((route) => route.id !== request.id)
+            : pattern ? current.filter((route) => route.pattern.key !== pattern.key) : [];
+        const removed = current.length - next.length;
         for (const route of current) if (!next.includes(route)) route.cancelled = true;
         if (next.length) routesByKey.set(key, next);
         else routesByKey.delete(key);
@@ -76,6 +83,7 @@ export async function removeRoutes(key: string, wc: WebContents, cdp: CdpTarget,
         }
         await activateTarget(key, wc, cdp);
         await refreshPatterns(key);
+        return removed;
     });
 }
 

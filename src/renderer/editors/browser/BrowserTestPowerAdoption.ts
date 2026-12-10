@@ -1,6 +1,4 @@
 import { api } from "../../../ipc/renderer/api";
-import { codedError } from "../../../shared/coded-error";
-import { agentMayAccessBrowserPage, privateBrowserRefusal } from "./agent-access";
 import { browserTestAdoptionConsent } from "./BrowserTestAdoptionConsent";
 import type { BrowserEditor } from "./BrowserEditor";
 
@@ -20,7 +18,7 @@ export class BrowserTestPowerAdoption {
 
     async adopt(runId?: string): Promise<TestAdoptionResult> {
         const state = this.model.state.get();
-        if (!agentMayAccessBrowserPage(state)) throw codedError("private-page", privateBrowserRefusal(state));
+        this.model.agentGate.requireAccess();
         if (state.testPowerAdopted || state.openedByAgent) return this.grant();
         const policy = await api.getTestAdoptionPolicy();
         if (!policy.consentRequired) return this.grant();
@@ -39,11 +37,14 @@ export class BrowserTestPowerAdoption {
         return "waiting-for-user";
     }
 
+    /** The only writer of `testPowerAdopted = false`; called last by `BrowserTestRun.release()`. */
     release(): void {
         this.model.state.update((state) => { state.testPowerAdopted = false; });
     }
 
+    /** The only writer of `testPowerAdopted = true`. A fresh adoption opens the run recording; a re-adoption keeps the open run. */
     private grant(): TestAdoptionResult {
+        if (!this.model.state.get().testPowerAdopted) this.model.testRun.begin();
         this.model.state.update((current) => { current.testPowerAdopted = true; });
         return "adopted";
     }

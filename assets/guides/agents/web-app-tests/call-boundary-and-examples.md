@@ -195,7 +195,7 @@ bypass the download gesture gate; use a trusted `site.click()` for downloads tha
 
 `ctx.openBrowser()` returns the browser editor itself, so register document-start setup directly
 through that handle. The script runs on later documents in that tab; tests that adopt an existing
-page can use `ctx.usePage()` and cleanup clears its init scripts automatically.
+page can use `ctx.usePage()` and cleanup removes the init scripts the run added.
 
 ```js
 const page = await ctx.openBrowser("http://localhost:5173");
@@ -212,7 +212,7 @@ const removed = await page.clearInitScripts(); // number of registrations remove
 per tab. They run unchanged before page scripts on later documents (not the current one), in the
 main frame and same-process child frames, not OOPIFs. They persist through reload and cross-origin
 navigation and clear when the tab closes. DevTools pauses them while CDP is detached; the next
-automation call restores them before it runs. `ctx.usePage()` cleanup clears registrations on adopted
+automation call restores them before it runs. `ctx.usePage()` cleanup removes only the registrations the run added on adopted
 pages; pages opened with `ctx.openBrowser()` close during cleanup.
 
 ### Fake clock for scheduled work
@@ -235,7 +235,7 @@ animation-frame functions; `queueMicrotask` is unchanged. Installing in a loaded
 global lookups but cannot migrate existing timers or replace references captured earlier. Same-process
 frames get independent clocks, while host controls target the main frame. Workers, OOPIFs,
 network timing, and painting are not controlled. Adopted-page runner cleanup calls `uninstall()`
-before clearing any remaining init-script registrations.
+before removing the init-script registrations the run added.
 
 ### Page clipboard
 
@@ -309,7 +309,7 @@ registrations for an equivalent pattern; `unroute()` and `unrouteAll()` clear th
 
 Routing is limited to the test-power page target: same-process frames share it; OOPIFs and dedicated
 workers are not attached; service workers may bypass it. DevTools detaches the debugger;
-the next CDP attach restores declarations. Run cleanup calls `unrouteAll()` on adopted pages before
+the next CDP attach restores declarations. Run cleanup removes the routes the run added on adopted pages before
 releasing adoption, and closes owned pages.
 
 Use the browser editor's selector strings through the page stand-in. Calls cross the JSON

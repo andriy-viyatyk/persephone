@@ -78,11 +78,11 @@ All three hosts share these operations:
 | `waitForFunction` | Wait until a page predicate returns a truthy JSON-safe result. |
 | `networkRequests`, `consoleMessages`, `pageErrors` | Recent recorded diagnostics. |
 | `waitForResponse` | Wait for a matching response; optionally read its body. |
-| `addInitScript`, `removeInitScript`, `clearInitScripts` | Register scripts for future documents in one browser tab, remove them by ID, or clear that tab's registrations. |
+| `addInitScript`, `removeInitScript`, `clearInitScripts` | Register scripts for future documents in one browser tab, remove them by ID, or clear that tab's registrations. Test power: agent-opened or test-adopted pages only. |
 | `route`, `unroute`, `unrouteAll` | Configure and remove declarative request routes on test-power browser pages. |
 | `storageState`, `storage` | Capture current-origin Web Storage and cookies applicable to the current URL; clear or set page local/session storage. |
 | `clipboard` | `arm()`, `readText()`, and `writeText(text)` observe this page's text/plain writes and stage one-shot test reads or keyboard paste. Test-power pages only; host reads never access the OS clipboard. |
-| `clock` | `install({ now? })`, `fastForward(ms)`, and `uninstall()` control fake page time and timers. |
+| `clock` | `install({ now? })`, `fastForward(ms)`, and `uninstall()` control fake page time and timers. Test-power pages only. |
 
 | Host | Additional members and boundaries |
 |---|---|
@@ -127,11 +127,13 @@ OOPIFs are excluded. It does not run in the current document. The tab closing cl
 DevTools detaches CDP, pausing scripts until the next automation call restores registrations before
 it runs. Example: `const id = await pages[pageId].editor.addInitScript("window.testMode = true");`
 
+Init scripts are a test power: they need a page opened by the agent (pages.showBrowserPage over MCP, ctx.openBrowser()) or adopted with ctx.usePage(); a page the user opened is refused until the user approves the adoption prompt, and user-opened incognito/Tor pages cannot be adopted.
+
 `storageState()` captures `{ cookies, origins }`: cookies applicable to the active tab's current URL
 from its browser profile/partition (including HttpOnly cookies), and local/session storage for the
 current HTTP(S) origin. Opaque and non-HTTP(S) documents return no storage origins or URL-scoped
 cookies. `storage.clear({ prefix?, area? })` and `storage.set(key, value, { area? })` operate on the
-current page; area defaults to local and supports session. These helpers follow normal page access.
+current page; area defaults to local and supports session. storage.clear and storage.set follow normal page access (they act on the current document, like evaluate()); storageState() is a test power.
 Storage state is sensitive. Applying it to a persistent profile can overwrite and persist that
 profile's cookies for the domain. Persistent profiles remain supported; use `incognito: true` for a
 disposable session or a dedicated profile when persistence is needed. Test-runner access and
@@ -161,7 +163,7 @@ incognito/Tor pages remain refused.
 
 `editor.clock.install({ now? })` installs fake `Date`, `Date.now()`, `performance.now()`,
 timeouts, intervals, and animation-frame callbacks in the current document and registers the same
-source before future documents. `now` accepts a `Date`, epoch milliseconds, or parseable date
+source before future documents. This is a test power (agent-opened or test-adopted pages only). `now` accepts a `Date`, epoch milliseconds, or parseable date
 string; omission captures the current time. Fake time continues with real elapsed time, and due
 callbacks run automatically. `fastForward(ms)` adds finite, non-negative milliseconds and runs due
 callbacks in due-time and registration order. `queueMicrotask` remains native.
@@ -179,8 +181,8 @@ Installing after load affects later global lookups but does not migrate native t
 scheduled or references captured before installation. Each covered same-process frame gets an
 independent clock; host controls affect the main frame. Workers, OOPIFs, network timing, CSS
 animations, and painting are not controlled. `uninstall()` restores current-document globals,
-cancels fake timers, and removes the future-document registration. The test runner uninstalls clocks
-on adopted pages before clearing their remaining init scripts; run-owned pages close during cleanup.
+cancels fake timers, and removes the future-document registration. The test runner uninstalls the clock a run
+installed on an adopted page when it releases the page; run-owned pages close during cleanup.
 
 `route(urlOrRegex, response, options?)`, `unroute(pattern?)`, and `unrouteAll()` provide
 declarative request routing on those same test-power pages. Routes are page-scoped and newest-match

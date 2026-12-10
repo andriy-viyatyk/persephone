@@ -1,7 +1,8 @@
 // Describe-table drift check (run by `npm run lint`, also `npm run describe-tables:check`).
 // AST-only (no ts.Program): compares the AiVision describe tables with the facade classes, the namespace
-// interfaces in the `.d.ts` files, and the call-policy table. See doc/standards/ai-vision-descriptors.md.
-import { existsSync, readFileSync } from "node:fs";
+// interfaces in the `.d.ts` files, the call-policy table, and the browser member tiers (US-2356). See
+// doc/standards/ai-vision-descriptors.md.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
@@ -14,13 +15,9 @@ const TYPES = "src/renderer/api/types";
 const REGISTRY_FILES = [`${API_WRAPPER}/register-editor-facades.ts`, `${API_WRAPPER}/editor-facade-registry.ts`];
 const MIN_REGISTERED_FACADES = 20;
 
-// Classes that implement IAiVisible with their own member table but are not registered editor facades.
-// Roadmap epic 2.3 (SCR-4) moves these files; a stale path fails the check with "class not found".
-const EXTRA_DESCRIBED_CLASSES = [
-    ["src/renderer/editors/browser/BrowserStorageFacade.ts", "BrowserStorageFacade"],
-    ["src/renderer/editors/browser/BrowserClipboardFacade.ts", "BrowserClipboardFacade"],
-    ["src/renderer/editors/browser/BrowserClock.ts", "BrowserClock"],
-];
+// Script halves of the browser sub-facades: every class with an `aiVision` getter in this folder is checked.
+const SUB_FACADE_DIR = `${API_WRAPPER}/browser`;
+const MIN_SUB_FACADES = 3;
 
 // Classes whose hidden rows are served by an alias provider function instead of class methods.
 const ALIAS_PROVIDERS = [
@@ -538,12 +535,65 @@ function checkCallPolicy() {
     return table.size;
 }
 
+// ---- Browser tiers (US-2356) ----
+
+const BROWSER_TIER_VALUES = ["open", "page", "test"];
+const BROWSER_TIER_DIR = `${API_WRAPPER}/browser/`;
+
+/**
+ * Every browser-only row (BrowserEditorFacade and the sub-facades; rows from ai-vision/ are shared and exempt) declares
+ * `tier: "open" | "page" | "test"`, and the class member of the same name calls `requireTier("<name>")` if and only
+ * if the tier is not "open".
+ */
+function checkBrowserTiers(facades) {
+    const owners = facades.filter((facade) => facade.className === "BrowserEditorFacade" || facade.file.startsWith(BROWSER_TIER_DIR));
+    for (const { className, file } of owners) {
+        const classDeclaration = findClass(file, className);
+        const rows = rowsByOwner.get(className);
+        if (!classDeclaration || !rows) continue;
+        for (const row of rows.values()) {
+            if (!row.file.startsWith(BROWSER_TIER_DIR)) continue;
+            const tierNode = property(row.node, "tier")?.initializer;
+            const tier = tierNode && ts.isStringLiteral(tierNode) && BROWSER_TIER_VALUES.includes(tierNode.text) ? tierNode.text : undefined;
+            if (!tier) {
+                diagnostics.push(`${row.file}: ${className}.${row.name}: browser row needs tier: "open" | "page" | "test"`);
+                continue;
+            }
+            const member = classDeclaration.members.find((item) => (ts.isMethodDeclaration(item) || ts.isGetAccessorDeclaration(item)) && propertyName(item.name) === row.name);
+            if (!member) continue;
+            const text = member.getText();
+            if (tier === "open") {
+                if (text.includes("requireTier(")) diagnostics.push(`${file}: ${className}.${row.name}: tier "open" but the member calls requireTier`);
+            } else if (!text.includes(`requireTier("${row.name}")`)) {
+                diagnostics.push(`${file}: ${className}.${row.name}: tier "${tier}" but no requireTier("${row.name}") call`);
+            }
+        }
+    }
+}
+
+function describedSubFacades() {
+    const found = [];
+    for (const name of readdirSync(resolve(ROOT, SUB_FACADE_DIR)).filter((entry) => entry.endsWith(".ts")).sort()) {
+        const file = `${SUB_FACADE_DIR}/${name}`;
+        for (const statement of source(file).statements) {
+            const hasGetter = ts.isClassDeclaration(statement) && statement.name
+                && statement.members.some((member) => ts.isGetAccessorDeclaration(member) && propertyName(member.name) === "aiVision");
+            if (hasGetter) found.push({ className: statement.name.text, file });
+        }
+    }
+    if (found.length < MIN_SUB_FACADES) {
+        diagnostics.push(`${SUB_FACADE_DIR}: found ${found.length} described sub-facades, expected at least ${MIN_SUB_FACADES} (folder layout changed; update the check)`);
+    }
+    return found;
+}
+
 // ---- Run ----
 
-const facades = [...registeredFacades(), ...EXTRA_DESCRIBED_CLASSES.map(([file, className]) => ({ className, file }))];
+const facades = [...registeredFacades(), ...describedSubFacades()];
 for (const facade of facades) checkClass(facade);
 for (const pair of NAMESPACE_PAIRS) checkNamespacePair(pair);
 const policyKeys = checkCallPolicy();
+checkBrowserTiers(facades);
 for (const key of Object.keys(MEMBER_ALLOWLIST)) {
     if (!usedAllowEntries.has(key)) diagnostics.push(`scripts/describe-tables-check.mjs: ${key}: stale allow-list entry`);
 }

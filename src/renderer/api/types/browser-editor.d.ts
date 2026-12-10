@@ -240,7 +240,7 @@ export interface IBrowserEditor {
     chooseSiteActionResult(token: string, index: number): Promise<SiteActionOutcome>;
     /** Attach a page-scoped test script for one exact HTTP(S) host authority. */
     attachTestExtension(options: ITemporarySiteExtensionOptions): Promise<ITemporarySiteExtensionAttachResult>;
-    /** Register source to run unchanged before scripts in future documents in the selected browser tab. */
+    /** Register source to run unchanged before scripts in future documents in the selected browser tab. Test power: agent-opened or test-adopted pages only. */
     addInitScript(source: string, options?: { tabId?: string }): Promise<string>;
     /** Route matching requests on this test-power page. Newest matching route wins. */
     route(urlOrRegex: BrowserUrlPattern, response: BrowserRouteAction, options?: BrowserRouteOptions & { tabId?: string }): Promise<void>;
@@ -248,10 +248,11 @@ export interface IBrowserEditor {
     unroute(urlOrRegex?: BrowserUrlPattern, options?: { tabId?: string }): Promise<void>;
     /** Remove every request route on the selected browser tab. */
     unrouteAll(options?: { tabId?: string }): Promise<void>;
+    /** Cookies and current-origin Web Storage of the selected tab. Test power; sensitive. */
     storageState(options?: { tabId?: string }): Promise<IBrowserStorageState>;
-    /** Page-scoped clipboard observation and one-shot test paste input. */
+    /** Page-scoped clipboard observation and one-shot test paste input. Test power. */
     readonly clipboard: IBrowserClipboard;
-    /** Page-scoped fake clock controls. */
+    /** Page-scoped fake clock controls. Test power: agent-opened or test-adopted pages only. */
     readonly clock: IBrowserClock;
     /**
      * Wait for the next eligible page download. Through the test runner, path is the copied output path.
@@ -259,9 +260,9 @@ export interface IBrowserEditor {
      */
     waitForDownload(options?: { timeout?: number }): Promise<{ suggestedFilename: string; path: string; size: number; mimeType: string; url: string }>;
     readonly storage: IBrowserStorage;
-    /** Remove one init script previously registered on the selected browser tab. */
+    /** Remove one init script previously registered on the selected browser tab. Test power. */
     removeInitScript(id: string, options?: { tabId?: string }): Promise<boolean>;
-    /** Remove all init scripts registered on the selected browser tab and return their count. */
+    /** Remove all init scripts registered on the selected browser tab and return their count. Test power. */
     clearInitScripts(options?: { tabId?: string }): Promise<number>;
     /** Detach the temporary rule for a host authority and clean up its current documents. */
     detachTestExtension(host: string): Promise<ITemporarySiteExtensionDetachResult>;
@@ -498,6 +499,7 @@ export interface IBrowserEditor {
 export interface IBrowserStorageEntry { name: string; value: string; }
 export interface IBrowserStorageCookie { name: string; value: string; url?: string; domain?: string; path?: string; expires?: number; httpOnly?: boolean; secure?: boolean; sameSite?: "Strict" | "Lax" | "None"; priority?: "Low" | "Medium" | "High"; sameParty?: boolean; sourceScheme?: "Unset" | "NonSecure" | "Secure"; sourcePort?: number; size?: number; session?: boolean; partitionKey?: { topLevelSite: string; hasCrossSiteAncestor?: boolean }; partitionKeyOpaque?: boolean; }
 export interface IBrowserStorageState { cookies: IBrowserStorageCookie[]; origins: Array<{ origin: string; localStorage: IBrowserStorageEntry[]; sessionStorage: IBrowserStorageEntry[] }> }
+/** Acts on the current document only; no test power needed. */
 export interface IBrowserStorage { clear(options?: { prefix?: string; area?: "local" | "session" }): Promise<void>; set(key: string, value: string, options?: { area?: "local" | "session" }): Promise<void>; }
 export interface IBrowserClock {
     install(options?: { now?: Date | number | string }): Promise<void>;

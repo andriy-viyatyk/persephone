@@ -132,7 +132,7 @@ observed. `site.clipboard.writeText(text)` stages one value for the page's next 
 trusted Ctrl+V / Windows Shift+Insert. Keyboard paste dispatches an untrusted synthetic event and
 uses `insertText` for an uncancelled paste into an editable target. After `arm()` the page's
 clipboard is isolated from the OS clipboard, menus and `navigator.clipboard` included.
-The host never reads OS clipboard contents. Adopted-page cleanup resets the recorder and removes its
+The host never reads OS clipboard contents. Adopted-page cleanup resets the recorder (if the run armed it) and removes its
 document-start registration.
 
 ### Advance scheduled page work with a fake clock
@@ -152,5 +152,5 @@ The clock covers `Date`, `Date.now()`, `performance.now()`, timeout/interval, an
 functions; `queueMicrotask` stays native. Time also advances with real elapsed time, and due timers
 fire automatically. Installing after load does not migrate already scheduled native timers or
 references captured before installation. The fake does not control workers, OOPIFs, network timing,
-or painting. Call `site.clock.uninstall()` when finished. Runner cleanup does this for adopted pages
-before clearing their init scripts; pages opened by `ctx.openBrowser()` close during cleanup.
+or painting. Call `site.clock.uninstall()` when finished. Runner cleanup uninstalls a clock the run installed on
+an adopted page; pages opened by `ctx.openBrowser()` close during cleanup.

@@ -1,9 +1,8 @@
 import { getRefSessionId } from "./ref";
 import { resolveActionablePoint, resolveElementLocator } from "./locator";
-import {
-    MODIFIER_BITS, clearPointerRoute, ensurePointerState, findPointerState, getPointerState, pointerButtonsMask,
-} from "./input";
-import type { PointerButton } from "./input";
+import { MODIFIER_BITS } from "./input";
+import { buttonFlag, inputRouteState } from "./input-route-state";
+import type { PointerButton } from "./input-route-state";
 import { isAutomationContextLoss } from "./context-loss";
 import { clearForcedHover } from "./hover-pseudo-state";
 import type { ActionablePoint, ElementLocator, LocatorInput, MousePosition, MouseModifier, MouseActionOptions, PointerActionOptions, WheelActionOptions } from "./locator";
@@ -56,7 +55,7 @@ async function preparePointerAction(target: IAutomationTarget, value: PointerTar
         await clearForcedHoverForLocator(target, resolveElementLocator(value), options.tabId);
         return;
     }
-    const state = value === undefined ? findPointerState(target.cdp(options.tabId)) : undefined;
+    const state = value === undefined ? inputRouteState.findPointerState(target.cdp(options.tabId)) : undefined;
     const input = state ? { cdp: state.cdp, sessionId: state.sessionId } : target.inputCdp(options.tabId);
     await clearForcedHover(input.cdp, input.sessionId);
 }
@@ -72,7 +71,7 @@ export async function mouseDown(target: IAutomationTarget, value: PointerTarget,
     validateModifiers(options.modifiers);
     await preparePointerAction(target, value, options);
     const action = await resolvePointerPoint(target, value, options);
-    const state = ensurePointerState(action.cdp, action.sessionId);
+    const state = inputRouteState.ensurePointerState(action.cdp, action.sessionId);
     const button = pointerButton(options.button);
     const old = state.buttons.get(button);
     if (old && !state.point) throw new Error("Cannot release a previously held mouse button: no pointer position is tracked for this target.");
@@ -81,11 +80,11 @@ export async function mouseDown(target: IAutomationTarget, value: PointerTarget,
         try {
             await dispatchMouseEvent(action.cdp, action.sessionId, {
                 type: "mouseReleased", x: state.point.x, y: state.point.y, button,
-                buttons: pointerButtonsMask(state), clickCount: 1,
+                buttons: inputRouteState.pointerButtonsMask(state), clickCount: 1,
             });
             if (old.menuTabId) target.automationContextMenu?.(old.menuTabId, "release");
         } catch (error: unknown) {
-            if (isAutomationContextLoss(error)) clearPointerRoute(action.cdp, action.sessionId);
+            if (isAutomationContextLoss(error)) inputRouteState.clearPointerRoute(action.cdp, action.sessionId);
             else {
                 state.buttons.set(button, old);
                 throw new Error("Could not release the previously held mouse button before mouseDown.", { cause: error });
@@ -96,14 +95,14 @@ export async function mouseDown(target: IAutomationTarget, value: PointerTarget,
     try {
         await dispatchMouseEvent(action.cdp, action.sessionId, {
             type: "mouseMoved", x: action.x, y: action.y, button: "none",
-            buttons: pointerButtonsMask(state), modifiers,
+            buttons: inputRouteState.pointerButtonsMask(state), modifiers,
         });
         const menuTabId = button === "right" && options.nativeMenu !== true
             ? target.automationContextMenu?.(options.tabId, "arm") : undefined;
         try {
             await dispatchMouseEvent(action.cdp, action.sessionId, {
                 type: "mousePressed", x: action.x, y: action.y, button,
-                buttons: pointerButtonsMask(state) | (button === "left" ? 1 : button === "right" ? 2 : 4),
+                buttons: inputRouteState.pointerButtonsMask(state) | buttonFlag(button),
                 modifiers, clickCount: 1,
             });
             state.point = { x: action.x, y: action.y };
@@ -113,7 +112,7 @@ export async function mouseDown(target: IAutomationTarget, value: PointerTarget,
             throw error;
         }
     } catch (error: unknown) {
-        if (isAutomationContextLoss(error)) clearPointerRoute(action.cdp, action.sessionId);
+        if (isAutomationContextLoss(error)) inputRouteState.clearPointerRoute(action.cdp, action.sessionId);
         throw error;
     }
 }
@@ -123,7 +122,7 @@ export async function mouseMove(target: IAutomationTarget, value: PointerTarget,
     validateModifiers(options.modifiers);
     await preparePointerAction(target, value, options);
     const action = await resolvePointerPoint(target, value, options);
-    const state = getPointerState(action.cdp, action.sessionId);
+    const state = inputRouteState.getPointerState(action.cdp, action.sessionId);
     const steps = validatePointerSteps(options.steps);
     if (!state?.point && steps > 1) throw new Error("mouseMove steps greater than 1 require a previously tracked pointer position.");
     const from = state?.point ?? { x: action.x, y: action.y };
@@ -133,10 +132,10 @@ export async function mouseMove(target: IAutomationTarget, value: PointerTarget,
         await dispatchMouseEvent(action.cdp, action.sessionId, {
             type: "mouseMoved", x: from.x + (action.x - from.x) * progress,
             y: from.y + (action.y - from.y) * progress, button: "none",
-            buttons: pointerButtonsMask(state), modifiers,
+            buttons: inputRouteState.pointerButtonsMask(state), modifiers,
         });
     }
-    ensurePointerState(action.cdp, action.sessionId).point = { x: action.x, y: action.y };
+    inputRouteState.ensurePointerState(action.cdp, action.sessionId).point = { x: action.x, y: action.y };
 }
 
 /** Release one trusted pointer button, defaulting to the left button. */
@@ -145,7 +144,7 @@ export async function mouseUp(target: IAutomationTarget, value?: PointerTarget, 
     validateModifiers(options.modifiers);
     await preparePointerAction(target, value, options);
     const base = target.cdp(options.tabId);
-    const existing = findPointerState(base);
+    const existing = inputRouteState.findPointerState(base);
     if (!existing || !existing.buttons.size) throw new Error("No mouse button is held for this target.");
     const button = pointerButton(options.button);
     if (!existing.buttons.has(button)) throw new Error("No mouse button is held for this target.");
@@ -158,10 +157,10 @@ export async function mouseUp(target: IAutomationTarget, value?: PointerTarget, 
         throw new Error("No mouse button is held for this target.");
     }
     const entry = existing.buttons.get(button);
-    const remaining = pointerButtonsMask(existing) & ~(button === "left" ? 1 : button === "right" ? 2 : 4);
+    const remaining = inputRouteState.pointerButtonsMask(existing) & ~buttonFlag(button);
     try {
         if (value !== undefined) await dispatchMouseEvent(action.cdp, action.sessionId, {
-            type: "mouseMoved", x: action.x, y: action.y, button: "none", buttons: pointerButtonsMask(existing),
+            type: "mouseMoved", x: action.x, y: action.y, button: "none", buttons: inputRouteState.pointerButtonsMask(existing),
             modifiers: getModifierFlags(options.modifiers),
         });
         await dispatchMouseEvent(action.cdp, action.sessionId, {
@@ -171,10 +170,10 @@ export async function mouseUp(target: IAutomationTarget, value?: PointerTarget, 
         existing.point = { x: action.x, y: action.y };
         existing.buttons.delete(button);
         if (entry?.menuTabId) target.automationContextMenu?.(entry.menuTabId, "release");
-        if (!existing.buttons.size) clearPointerRoute(action.cdp, action.sessionId);
+        if (!existing.buttons.size) inputRouteState.clearPointerRoute(action.cdp, action.sessionId);
     } catch (error: unknown) {
         if (entry?.menuTabId) target.automationContextMenu?.(entry.menuTabId, "release");
-        if (isAutomationContextLoss(error)) clearPointerRoute(action.cdp, action.sessionId);
+        if (isAutomationContextLoss(error)) inputRouteState.clearPointerRoute(action.cdp, action.sessionId);
         throw error;
     }
 }
@@ -190,7 +189,7 @@ export async function wheel(
     validateModifiers(options.modifiers);
     await preparePointerAction(target, value, options);
     const base = target.cdp(options.tabId);
-    const previous = findPointerState(base);
+    const previous = inputRouteState.findPointerState(base);
     let action: { x: number; y: number; cdp: ActionablePoint["cdp"]; sessionId?: string };
     if (value === undefined) {
         if (!previous?.point) throw new Error("No pointer position is tracked for this target.");
@@ -198,9 +197,9 @@ export async function wheel(
     } else action = await resolvePointerPoint(target, value, options);
     await dispatchMouseEvent(action.cdp, action.sessionId, {
         type: "mouseWheel", x: action.x, y: action.y, deltaX: delta.deltaX, deltaY: delta.deltaY,
-        modifiers: getModifierFlags(options.modifiers), buttons: pointerButtonsMask(getPointerState(action.cdp, action.sessionId)),
+        modifiers: getModifierFlags(options.modifiers), buttons: inputRouteState.pointerButtonsMask(inputRouteState.getPointerState(action.cdp, action.sessionId)),
     });
-    ensurePointerState(action.cdp, action.sessionId).point = { x: action.x, y: action.y };
+    inputRouteState.ensurePointerState(action.cdp, action.sessionId).point = { x: action.x, y: action.y };
 }
 
 export function getModifierFlags(modifiers: MouseModifier[] = []): number {
@@ -210,7 +209,7 @@ export function getModifierFlags(modifiers: MouseModifier[] = []): number {
 export async function dispatchMouseEvent(cdp: ActionablePoint["cdp"], sessionId: string | undefined, params: Record<string, unknown>): Promise<void> {
     try { await cdp.send("Input.dispatchMouseEvent", params, sessionId); }
     catch (error: unknown) {
-        if (isAutomationContextLoss(error)) clearPointerRoute(cdp, sessionId);
+        if (isAutomationContextLoss(error)) inputRouteState.clearPointerRoute(cdp, sessionId);
         throw error;
     }
 }

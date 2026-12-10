@@ -89,8 +89,8 @@ Tor pages are refused; ordinary pages remain open and are not navigated. The fir
 the user opened (for example in a `--window` you selected) asks the user once per run to allow test
 access, and the answer is remembered for that run; a denial fails `usePage`, and no answer within
 120 seconds fails the test. Pages in a runner-created window, in an owned test instance, or opened by
-the run do not ask. Cleanup clears init-script
-registrations and releases adoption even if its later page snapshot fails. A captured state reads
+the run do not ask. Cleanup removes the init scripts, routes,
+clock and clipboard isolation the run added and releases adoption even if its later snapshot fails. A captured state reads
 cookies from that page's profile/partition for its current URL, so treat it as a secret. See the
 [storage-state example](./call-boundary-and-examples.md#storage-state).
 Clipboard helpers are also limited to agent-opened or adopted pages; user-opened incognito/Tor
@@ -100,8 +100,8 @@ one-shot value for the page's next clipboard read or trusted Ctrl+V / Windows Sh
 keyboard paste sends an untrusted synthetic event and uses `insertText` for an uncancelled paste
 into an editable field. After `arm()` copy, cut, paste (keyboard and menus) and `navigator.clipboard`
 never touch the OS clipboard; a paste with nothing staged delivers the page's own last copy.
-Adopted-page cleanup also resets the page clipboard recorder before clearing init scripts and
-releasing test access. Clipboard text is excluded from runner logs and reports.
+Adopted-page cleanup resets the clipboard recorder the run armed, then releases test access.
+The `tests.log` cleanup entry per adopted page is one `test-run-released` event with removal counts and per-item errors (older apps log five actions). Clipboard text is excluded from runner logs and reports.
 
 The runner snapshots pages and pop-ups before each file's `beforeAll` and before each test. File
 pages remain available through every attempt and are cleaned after `afterAll`; per-test cleanup

@@ -14,7 +14,6 @@ import {
     logBrowserShapeChanged,
     logRemoteNotify,
 } from "../../scripting/ai-vision/event-log";
-import { agentMayAccessBrowserPage, privateBrowserRefusal } from "./agent-access";
 import { DEFAULT_URL } from "./browser-state";
 import { normalizePageModelReply } from "./page-model-reply";
 import { isAutomationContextLoss } from "../../automation/context-loss";
@@ -164,10 +163,10 @@ export class BrowserPageRemote {
         this.registrations.clear();
     };
 
-    canAccessPage = (): boolean => agentMayAccessBrowserPage(this.model.state.get());
+    canAccessPage = (): boolean => this.model.agentGate.mayAccess();
 
     indicator = (state: BrowserEditorState): { source: "none" } | { source: "page" } | { source: "extension"; extensionName: string } => {
-        if (!agentMayAccessBrowserPage(state)) return { source: "none" };
+        if (!this.model.agentGate.mayAccess(state)) return { source: "none" };
         if (!this.getRegistration(state.activeTabId)) return { source: "none" };
         const extensionName = this.model.siteExtensions.extensionName(state.activeTabId);
         return extensionName === undefined ? { source: "page" } : { source: "extension", extensionName };
@@ -559,8 +558,7 @@ export class BrowserPageRemote {
     }
 
     private accessRefusal(): string | undefined {
-        const state = this.model.state.get();
-        return agentMayAccessBrowserPage(state) ? undefined : privateBrowserRefusal(state);
+        return this.model.agentGate.accessRefusal();
     }
 
     private aiVisionPath(): string | undefined {

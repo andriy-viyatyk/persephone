@@ -278,6 +278,16 @@ The order puts shared primitives before the epics that consume them.
   `executeTraitDropAction`; `board-tree-pages.ts` moved to `editors/explorer`. BUG-18 fixed (D4): `watchTreeFolder`
   gives folder pages the board's per-folder watch. TREE-8 stays with 5.2.
 - **2.3 Browser agent gate and test-run owner** (§3.2): BRW-5, AUT-5, AUT-4, SCR-3, SCR-4, SCR-5. After D1 and D2.
+  **Done** (EPIC-240, 2026-12-11): `BrowserAgentGate` (`model.agentGate`) owns the private-page and test-power checks,
+  and every browser facade and sub-facade row declares its tier (`open` / `page` / `test`), enforced by
+  `describe-tables-check`; D2 makes init scripts and the page clock test powers (bridge 1.74.0). `BrowserTestRun`
+  records what a run added (route ids, init-script ids, clock, clipboard recorder) from the adoption grant and undoes
+  exactly that with held input and the adoption in one `releaseFromTestRun()`; the runner logs one
+  `test-run-released` entry (old five steps only for an app without `testRunStatus`). `PageInitFeature` replaces the
+  clock and clipboard `WeakMap`s; script halves moved to `scripting/api-wrapper/browser/` with the facade definitions;
+  `InputRouteState` owns held input and forced `:hover`; `remoteAppTimeout` is shared by the browser and board facades.
+  D1 unchanged. Follow-ups: US-2360 (forced `:hover` survives release, pre-existing), US-2361 (agent-origin scripts on
+  user private pages).
 - **2.4 Locator page engine:** AUT-1, AUT-2, AUT-12, plus BUG-7 and BUG-17 (decided by D3).
 - **2.5 Automation surface owner:** SCR-2 (one declaration of the automation method set, `AutomationSurface` moves
   to `automation/`), SCR-6, SCR-7, SCR-8, SCR-9, SCR-11.

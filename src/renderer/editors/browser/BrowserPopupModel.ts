@@ -1,6 +1,5 @@
 import type { BrowserPopupSnapshot } from "../../../ipc/browser-ipc";
 import type { BrowserEditor } from "./BrowserEditor";
-import { agentMayAccessBrowserPage } from "./agent-access";
 import { logBrowserPopupClosed, logBrowserPopupOpened } from "../../scripting/ai-vision/event-log";
 import { releaseAutomationInputs } from "../../automation/input";
 
@@ -109,7 +108,7 @@ export class BrowserPopupModel {
     /** Pop-up events reach the agent's event feed only for pages it may access (private user pages stay silent). */
     private notifyAgent(log: (pageId: string) => void): void {
         const pageId = this.model.page?.id;
-        if (pageId && agentMayAccessBrowserPage(this.model.state.get())) log(pageId);
+        if (pageId && this.model.agentGate.mayAccess()) log(pageId);
     }
 
     private require(id: string): OwnedPopup {

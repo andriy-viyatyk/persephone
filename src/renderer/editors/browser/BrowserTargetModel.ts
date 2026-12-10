@@ -134,6 +134,27 @@ export class BrowserTargetModel implements IAutomationTarget, ISyntheticInputHos
         if (!this.model.findTab(id)) throw new Error(`${method} received an unknown browser tab ID "${id}".`);
     }
 
+    /** Throws "Invalid browser tab options" unless `options` is undefined or an object whose tabId is undefined or a string. */
+    assertTabOptions(options: unknown): void {
+        if (options === undefined) return;
+        if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Invalid browser tab options");
+        const tabId = (options as { tabId?: unknown }).tabId;
+        if (tabId !== undefined && typeof tabId !== "string") throw new Error("Invalid browser tab options");
+    }
+
+    /**
+     * Validates `{ tabId? }`, defaults to the active tab, asserts the id: the shared start of every tab-scoped member.
+     * Sites with their own order and labels (routes, download, clipboard, clock, storage state) are candidates for the
+     * gate helper of US-2356.
+     */
+    resolveTabOption(options: { tabId?: string } | undefined, method: string): string {
+        this.assertTabOptions(options);
+        const tabId = options?.tabId ?? this.model.state.get().activeTabId;
+        if (!tabId) throw new Error("No active browser tab.");
+        this.assertTabId(tabId, method);
+        return tabId;
+    }
+
     private registrationKey(id: string): string {
         if (this.model.popups.has(id)) return this.model.popups.key(id);
         if (!this.model.findTab(id)) throw new Error(`Unknown, closed, or foreign browser target "${id}".`);

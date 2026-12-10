@@ -9,7 +9,7 @@ summary: "Attach, inspect, replace, and detach a page-scoped test script that ru
 Temporary extensions inject after the matching document loads and provide the host-scoped
 `site.app` model and runtime. For code that must run before page-authored scripts, use the separate
 browser-editor `addInitScript(source, options?)`, `removeInitScript(id, options?)`, and
-`clearInitScripts(options?)` methods. Registration returns an opaque ID; remove returns whether it
+`clearInitScripts(options?)` methods. Init scripts are a test power: agent-opened or test-adopted pages only. Registration returns an opaque ID; remove returns whether it
 existed and clear returns the number removed. Source is limited to 1,000,000 characters and a tab
 can hold 50 registrations. Init scripts run unchanged before page scripts on future documents, not
 in the current document. They cover the main frame and same-process child frames, but not OOPIFs;

@@ -11,6 +11,7 @@ import { armLostClickRecorder, assertClickWasDispatched, PRE_PRESS_RECHECK_ROUND
 import type { IAutomationTarget, ISyntheticInputHost } from "./types";
 import type { ActionablePoint, ElementLocator, MousePosition, MouseActionOptions, ClickActionOptions, DragOptions } from "./locator";
 import { clearForcedHoverForLocator, dispatchMouseEvent, getModifierFlags, validatePoint } from "./pointer-actions";
+import { buttonFlag } from "./input-route-state";
 
 export { mouseDown, mouseMove, mouseUp, wheel } from "./pointer-actions";
 
@@ -45,7 +46,6 @@ export async function clickElement(
     const button = options.button ?? "left";
     const clickCount = options.clickCount ?? 1;
     if (!Number.isInteger(clickCount) || clickCount < 1) throw new Error("clickCount must be a positive integer.");
-    const buttonFlag = button === "left" ? 1 : button === "right" ? 2 : 4;
     if (!options.force) {
         let settled = false;
         const initialDescription = action.description;
@@ -79,7 +79,7 @@ export async function clickElement(
             : undefined;
         try {
             await dispatchMouseEvent(action.cdp, action.sessionId, {
-                type: "mousePressed", x: action.x, y: action.y, button, buttons: buttonFlag,
+                type: "mousePressed", x: action.x, y: action.y, button, buttons: buttonFlag(button),
                 modifiers: modifierFlags, clickCount: count,
             });
             try {
@@ -242,7 +242,7 @@ export async function clickAtCoordinates(
             ? target.automationContextMenu?.(options.tabId, "arm")
             : undefined;
         try {
-            await dispatchMouseEvent(input.cdp, input.sessionId, { type: "mousePressed", ...point, button, buttons: button === "left" ? 1 : button === "right" ? 2 : 4, clickCount: count });
+            await dispatchMouseEvent(input.cdp, input.sessionId, { type: "mousePressed", ...point, button, buttons: buttonFlag(button), clickCount: count });
             await dispatchMouseEvent(input.cdp, input.sessionId, { type: "mouseReleased", ...point, button, buttons: 0, clickCount: count });
         } finally {
             if (menuTabId) target.automationContextMenu?.(menuTabId, "release");

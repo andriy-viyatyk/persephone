@@ -1,24 +1,29 @@
-import type { BrowserRouteAction, BrowserRouteOptions, BrowserRoutePattern } from "../../../ipc/browser-ipc";
+import type { BrowserRouteAction, BrowserRouteId, BrowserRouteOptions, BrowserRoutePattern } from "../../../ipc/browser-ipc";
 import { toWirePattern, type UrlPatternInput } from "../../automation/navigation";
+import type { AccessRecheck } from "./BrowserAgentGate";
 import type { BrowserEditor } from "./BrowserEditor";
 
 /** Request-scoped facade collaborator for declarative page routes. */
 export class BrowserRequestRoutes {
     constructor(private readonly model: BrowserEditor) {}
 
-    async add(pattern: UrlPatternInput, response: BrowserRouteAction, options?: BrowserRouteOptions, tabId?: string): Promise<void> {
+    async add(pattern: UrlPatternInput, response: BrowserRouteAction, options?: BrowserRouteOptions, tabId?: string, recheck?: AccessRecheck): Promise<BrowserRouteId> {
         const selectedTabId = this.selectedTab(tabId, "route()");
         validateOptions(options);
         validateAction(response);
         const wirePattern: BrowserRoutePattern = toWirePattern(pattern, "route");
         await this.model.target.ensureReady(selectedTabId);
-        await this.model.target.cdp(selectedTabId).addRequestRoute({ pattern: wirePattern, response, options });
+        recheck?.();
+        const id = await this.model.target.cdp(selectedTabId).addRequestRoute({ pattern: wirePattern, response, options });
+        this.model.testRun.recordRoute(selectedTabId, id);
+        return id;
     }
 
-    async remove(pattern?: UrlPatternInput, tabId?: string): Promise<void> {
+    async remove(pattern?: UrlPatternInput, tabId?: string, recheck?: AccessRecheck): Promise<void> {
         const selectedTabId = this.selectedTab(tabId, "unroute()");
         const wirePattern = pattern === undefined ? undefined : toWirePattern(pattern, "unroute");
         await this.model.target.ensureReady(selectedTabId);
+        recheck?.();
         await this.model.target.cdp(selectedTabId).removeRequestRoutes(wirePattern);
     }
 

@@ -3,8 +3,7 @@ import { getRefSessionId, resolveRef } from "./ref";
 import { evaluateCandidateObject } from "./selector-execution";
 import { errMessage } from "../../shared/utils";
 import type { ElementLocator } from "./locator";
-
-const forcedHoverSessions = new Set<string>();
+import { inputRouteState } from "./input-route-state";
 
 /** Apply CSS :hover to a locator and its composed ancestors in one CDP session. */
 export async function forceHover(
@@ -14,7 +13,6 @@ export async function forceHover(
     includeHidden = false,
 ): Promise<void> {
     const sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
-    const key = sessionKey(cdp, sessionId);
     let targetObjectId: string | undefined;
     let ancestorsObjectId: string | undefined;
     const elementObjectIds: string[] = [];
@@ -68,7 +66,7 @@ export async function forceHover(
             if (typeof nodeId !== "number") throw new Error("Could not resolve a hover ancestor node.");
             await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] }, sessionId);
         }
-        forcedHoverSessions.add(key);
+        inputRouteState.markForcedHover(cdp, sessionId);
     } catch (error: unknown) {
         if (cssEnabled) await cdp.send("CSS.disable", {}, sessionId).catch((): undefined => undefined);
         throw error;
@@ -80,33 +78,13 @@ export async function forceHover(
 
 /** Clear forced pseudo states owned by this module for a CDP session. */
 export async function clearForcedHover(cdp: CdpSession, sessionId?: string): Promise<void> {
-    const key = sessionKey(cdp, sessionId);
-    if (!forcedHoverSessions.has(key)) return;
+    if (!inputRouteState.hasForcedHover(cdp, sessionId)) return;
     try {
         await cdp.send("CSS.disable", {}, sessionId);
     } catch (error: unknown) {
         // Detach and an already disabled CSS domain both mean the forced state is gone.
         if (!/detach|not enabled|not attached|closed/i.test(errMessage(error))) throw error;
     } finally {
-        forcedHoverSessions.delete(key);
+        inputRouteState.unmarkForcedHover(cdp, sessionId);
     }
-}
-
-/** Clear every forced pseudo state this module holds for one browser registration (all CDP sessions of it). */
-export async function clearForcedHoverForRegistration(cdp: CdpSession): Promise<void> {
-    const prefix = `${cdp.registrationKey}|`;
-    let failure: unknown;
-    for (const key of [...forcedHoverSessions]) {
-        if (!key.startsWith(prefix)) continue;
-        try {
-            await clearForcedHover(cdp, key.slice(prefix.length) || undefined);
-        } catch (error: unknown) {
-            if (failure === undefined) failure = error;
-        }
-    }
-    if (failure !== undefined) throw failure;
-}
-
-function sessionKey(cdp: CdpSession, sessionId?: string): string {
-    return `${cdp.registrationKey}|${sessionId ?? ""}`;
 }

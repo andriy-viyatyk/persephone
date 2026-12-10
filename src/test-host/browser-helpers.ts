@@ -7,6 +7,7 @@ import { agentMayAccessBrowserPage, type IBrowserAccessFlags } from "../shared/b
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { BrowserCookie } from "../ipc/browser-ipc.js";
+import { isBrowserTestRunRelease } from "../shared/browser-test-run-release.js";
 
 // Adopting a page the user opened waits for their answer to a consent prompt in the app.
 /** How often the runner asks again while the user has not answered. */
@@ -142,51 +143,7 @@ export async function closePagesOpenedSince(client: McpClient, baseline: Ownersh
     const errors: string[] = [...baseline.errors];
     const selectedWindow = testWindow.mode === "attached-selected";
     const sweep = (phase: "before-snapshot" | "after-close") => sweepRendererDialogs(client, log, cleanupTimeout, phase, testWindow);
-    for (const pageId of sessionPages) {
-        log("cleanup", { action: "clear-clipboard", pageId });
-        try {
-            await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.clearClipboardForTestRun`, [], cleanupTimeout, testWindow);
-            log("cleanup", { action: "clipboard-cleared", pageId, ok: true });
-        } catch {
-            errors.push(`Could not clear clipboard state on adopted page ${pageId}.`);
-            log("cleanup", { action: "clipboard-cleared", pageId, ok: false });
-        }
-        log("cleanup", { action: "clear-request-routes", pageId });
-        try {
-            await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.unrouteAll`, [], cleanupTimeout, testWindow);
-            log("cleanup", { action: "request-routes-cleared", pageId, ok: true });
-        } catch (error) {
-            const message = `Could not clear request routes on adopted page ${pageId}: ${errMessage(error)}`;
-            errors.push(message);
-            log("cleanup", { action: "request-routes-cleared", pageId, ok: false, error: message });
-        }
-        log("cleanup", { action: "uninstall-clock", pageId });
-        try {
-            await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.clock.uninstall`, [], cleanupTimeout, testWindow);
-            log("cleanup", { action: "clock-uninstalled", pageId, ok: true });
-        } catch (error) {
-            const message = `Could not uninstall browser clock on adopted page ${pageId}: ${errMessage(error)}`;
-            errors.push(message);
-            log("cleanup", { action: "clock-uninstalled", pageId, ok: false, error: message });
-        }
-        log("cleanup", { action: "clear-init-scripts", pageId });
-        try {
-            const removed = await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.clearInitScripts`, undefined, cleanupTimeout, testWindow);
-            log("cleanup", { action: "init-scripts-cleared", pageId, removed, ok: true });
-        } catch (error) {
-            const message = `Could not clear init scripts on adopted page ${pageId}: ${errMessage(error)}`;
-            errors.push(message);
-            log("cleanup", { action: "init-scripts-cleared", pageId, ok: false, error: message });
-        }
-        try {
-            await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.releaseFromTestRun`, [], cleanupTimeout, testWindow);
-            log("cleanup", { action: "test-power-released", pageId, ok: true });
-        } catch (error) {
-            const message = `Could not release test access on adopted page ${pageId}: ${errMessage(error)}`;
-            errors.push(message);
-            log("cleanup", { action: "test-power-released", pageId, ok: false, error: message });
-        }
-    }
+    for (const pageId of sessionPages) await releaseAdoptedPage(client, pageId, log, cleanupTimeout, testWindow, errors);
     const beforeSnapshot = await sweep("before-snapshot");
     if (beforeSnapshot.found) errors.push("The test left a renderer dialog open; cleanup dismissed it.");
     errors.push(...beforeSnapshot.errors);
@@ -435,6 +392,89 @@ async function sweepRendererDialogs(
 
 function isPending(value: unknown): value is { pending: true } {
     return value !== null && typeof value === "object" && "pending" in value && value.pending === true;
+}
+
+/**
+ * One release call per adopted page: the app removes what the run added, releases held input and drops the adoption,
+ * and the runner logs one structured result. An app that predates `testRunStatus` is reset with the five old steps.
+ */
+async function releaseAdoptedPage(client: McpClient, pageId: string, log: LogHostEvent, cleanupTimeout: number, testWindow: TestWindowOwner, errors: string[]): Promise<void> {
+    const editor = `pages[${JSON.stringify(pageId)}].editor`;
+    if (!await appSupportsTestRun(client, editor, cleanupTimeout, testWindow)) {
+        await legacyAdoptedPageReset(client, pageId, log, cleanupTimeout, testWindow, errors);
+        return;
+    }
+    try {
+        const result = await boundedCall(client, `${editor}.releaseFromTestRun`, [], cleanupTimeout, testWindow);
+        if (!isBrowserTestRunRelease(result)) throw new Error("The app returned an unexpected test run release result.");
+        log("cleanup", { action: "test-run-released", pageId, ok: result.errors.length === 0, wasActive: result.wasActive, removed: result.removed, alreadyGone: result.alreadyGone, errors: result.errors });
+        for (const item of result.errors) errors.push(`Could not release ${item.item} on adopted page ${pageId}: ${item.message}`);
+    } catch (error) {
+        const message = `Could not release test access on adopted page ${pageId}: ${errMessage(error)}`;
+        errors.push(message);
+        log("cleanup", { action: "test-run-released", pageId, ok: false, error: message });
+    }
+}
+
+/**
+ * Probe before releasing: an older app's `releaseFromTestRun` returns nothing and has already dropped the adoption, so
+ * the old steps that need test power could no longer run after it. Only the "is not a member of" error means "older app".
+ */
+async function appSupportsTestRun(client: McpClient, editor: string, cleanupTimeout: number, testWindow: TestWindowOwner): Promise<boolean> {
+    try {
+        await boundedCall(client, `${editor}.testRunStatus`, undefined, cleanupTimeout, testWindow);
+        return true;
+    } catch (error) {
+        if (error instanceof EnvironmentStopError) throw error;
+        return !/ is not a member of [^.]+\./.test(errMessage(error));
+    }
+}
+
+/** The pre-US-2358 reset for an app without `testRunStatus`: five calls that remove everything, ending with the release. */
+async function legacyAdoptedPageReset(client: McpClient, pageId: string, log: LogHostEvent, cleanupTimeout: number, testWindow: TestWindowOwner, errors: string[]): Promise<void> {
+    log("cleanup", { action: "clear-clipboard", pageId });
+    try {
+        await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.clearClipboardForTestRun`, [], cleanupTimeout, testWindow);
+        log("cleanup", { action: "clipboard-cleared", pageId, ok: true });
+    } catch {
+        errors.push(`Could not clear clipboard state on adopted page ${pageId}.`);
+        log("cleanup", { action: "clipboard-cleared", pageId, ok: false });
+    }
+    log("cleanup", { action: "clear-request-routes", pageId });
+    try {
+        await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.unrouteAll`, [], cleanupTimeout, testWindow);
+        log("cleanup", { action: "request-routes-cleared", pageId, ok: true });
+    } catch (error) {
+        const message = `Could not clear request routes on adopted page ${pageId}: ${errMessage(error)}`;
+        errors.push(message);
+        log("cleanup", { action: "request-routes-cleared", pageId, ok: false, error: message });
+    }
+    log("cleanup", { action: "uninstall-clock", pageId });
+    try {
+        await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.clock.uninstall`, [], cleanupTimeout, testWindow);
+        log("cleanup", { action: "clock-uninstalled", pageId, ok: true });
+    } catch (error) {
+        const message = `Could not uninstall browser clock on adopted page ${pageId}: ${errMessage(error)}`;
+        errors.push(message);
+        log("cleanup", { action: "clock-uninstalled", pageId, ok: false, error: message });
+    }
+    log("cleanup", { action: "clear-init-scripts", pageId });
+    try {
+        const removed = await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.clearInitScripts`, undefined, cleanupTimeout, testWindow);
+        log("cleanup", { action: "init-scripts-cleared", pageId, removed, ok: true });
+    } catch (error) {
+        const message = `Could not clear init scripts on adopted page ${pageId}: ${errMessage(error)}`;
+        errors.push(message);
+        log("cleanup", { action: "init-scripts-cleared", pageId, ok: false, error: message });
+    }
+    try {
+        await boundedCall(client, `pages[${JSON.stringify(pageId)}].editor.releaseFromTestRun`, [], cleanupTimeout, testWindow);
+        log("cleanup", { action: "test-power-released", pageId, ok: true });
+    } catch (error) {
+        const message = `Could not release test access on adopted page ${pageId}: ${errMessage(error)}`;
+        errors.push(message);
+        log("cleanup", { action: "test-power-released", pageId, ok: false, error: message });
+    }
 }
 
 async function boundedCall(client: McpClient, apiPath: string, args: unknown[] | undefined, timeout: number, testWindow: TestWindowOwner, dialog = false): Promise<unknown> {

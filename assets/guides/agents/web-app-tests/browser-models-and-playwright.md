@@ -61,8 +61,8 @@ user-opened Incognito and Tor pages are refused. A page the user opened asks the
 before it is adopted; pages in a runner-created window do not.
 For setup examples, see [attached runs and results](./attached-runs-and-results.md).
 
-Cleanup releases adopted-page test access and resets test-owned clipboard recording, routes, fake
-clock, and init-script registrations. The adopted page stays open; the runner does not reload or
+Cleanup releases adopted-page test access and removes only the clipboard recording, routes, fake
+clock, and init scripts the run added; those from before `ctx.usePage()` stay. The adopted page stays open; the runner does not reload or
 navigate it. Cleanup does not restore cookies, local or session storage, form contents, app state,
 URL, or arbitrary page effects.
 
@@ -112,7 +112,7 @@ Persephone accepts selector strings and supported object locators. It does not c
 | `waitForRequest`, `waitForEvent("download")` | No request waiter; `waitForDownload({ timeout? })` captures eligible downloads | Download capture has a different API and must be armed before the action. |
 | `expect(locator).toBeVisible()` and other locator assertions | `ctx.expect.poll(() => value)` | Value polling only; locator assertions are not implemented. |
 | `route` / `fulfill` / `abort` | `route(pattern, declarativeResponse, options?)`, `unroute`, `unrouteAll` | Declarative routing is supported. Playwright callback route objects and `route.fulfill()`/`route.abort()` are not. |
-| `addInitScript`, `storageState`, `clock` | `addInitScript`, `storageState`, `clock.install/fastForward/uninstall`, `ctx.openBrowser(..., { storageState })` | Supported with Persephone scope and cleanup rules. |
+| `addInitScript`, `storageState`, `clock` | `addInitScript`, `storageState`, `clock.install/fastForward/uninstall`, `ctx.openBrowser(..., { storageState })` | Test powers: pages opened by the run or adopted with ctx.usePage(); Persephone cleanup rules apply. |
 | Clipboard read and permissions | `clipboard.arm()`, `clipboard.readText()`, `clipboard.writeText()` | Page-scoped test clipboard only. No OS clipboard read or Playwright permissions API. |
 | Dialogs, console, page errors | `dialogs`, `handleDialog`, `consoleMessages`, `pageErrors` | Supported with different event and read APIs. |
 | Hooks, skip/only/fail, retries, grep, `test.step` | `beforeAll`, `beforeEach`, `afterEach`, `afterAll`; `test.skip`, `test.only`, `test.fails`; `--retries`, `--grep` | Hooks, modifiers, retries, and grep are supported. `test.step` is not. |
@@ -176,7 +176,7 @@ JSON `{ regex, flags? }` patterns through calls. Newest matching route wins; opt
 resource-type, and positive `times` filters constrain matches. Routes stay active through navigation.
 The response can fulfil UTF-8 `body`, `bodyBase64`, status and headers, delay fulfilment, continue
 after a delay-only object, or abort. `site.unroute(pattern?)` and `site.unrouteAll()` remove routes.
-At run cleanup the runner clears routes on every adopted page before releasing test access; owned
+At run cleanup the runner removes the routes the run added on adopted pages before releasing access; owned
 pages clear routes on close.
 
 Routes are limited to 50 per page, 1 MiB per response body, 30 seconds per delay, and 2,000 pattern
