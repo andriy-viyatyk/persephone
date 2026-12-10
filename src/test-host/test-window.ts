@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { formatPath, parsePath, type PathSegment } from "ai-vision";
-import type { McpClient, McpImage } from "./client.js";
-import { errMessage } from "../shared/utils.js";
+import { isNoItemError, type McpClient, type McpImage } from "./client.js";
+import type { CallOptions } from "./app-proxy.js";
 import { EnvironmentStopError } from "./attention-policy.js";
 
 export type TestWindowMode = "owned" | "attached-created" | "attached-selected";
@@ -57,16 +57,16 @@ export class TestWindowOwner {
         return formatPath([...prefix, ...segments]);
     }
 
-    async call(client: McpClient, apiPath?: string, args?: unknown, timeout?: number, maxLength?: number, dialog = false, allowNavigation = false): Promise<unknown> {
-        return client.call(this.scope(apiPath), args, timeout, maxLength, dialog, allowNavigation, this.index);
+    async call(client: McpClient, apiPath?: string, args?: unknown, options: CallOptions = {}): Promise<unknown> {
+        return client.call(this.scope(apiPath), args, { ...options, testWindowIndex: this.index });
     }
 
-    async callText(client: McpClient, apiPath?: string, args?: unknown, timeout?: number, maxLength?: number, dialog = false, allowNavigation = false): Promise<string> {
-        return client.callText(this.scope(apiPath), args, timeout, maxLength, dialog, allowNavigation, this.index);
+    async callText(client: McpClient, apiPath?: string, args?: unknown, options: CallOptions = {}): Promise<string> {
+        return client.callText(this.scope(apiPath), args, { ...options, testWindowIndex: this.index });
     }
 
-    async set(client: McpClient, apiPath: string, value: unknown, timeout?: number): Promise<unknown> {
-        return client.set(this.scope(apiPath) ?? apiPath, value, timeout, this.index);
+    async set(client: McpClient, apiPath: string, value: unknown, options: { timeout?: number } = {}): Promise<unknown> {
+        return client.set(this.scope(apiPath) ?? apiPath, value, { ...options, testWindowIndex: this.index });
     }
 
     async image(client: McpClient, apiPath: string, args?: unknown, timeout?: number): Promise<McpImage | undefined> {
@@ -83,8 +83,8 @@ export class TestWindowOwner {
         let current: unknown;
         try { current = await client.call(`windows[${identity.index}].windowId`); }
         catch (error) {
-            const message = errMessage(error);
-            if (message.includes("No item") || message.includes("does not exist")) throw new EnvironmentStopError("The test window was closed or replaced; the run stopped.");
+            // `windows.count` cannot replace this read: a window's index is not its position in the list.
+            if (isNoItemError(error)) throw new EnvironmentStopError("The test window was closed or replaced; the run stopped.");
             throw error;
         }
         if (current !== identity.windowId) throw new EnvironmentStopError("The test window was closed or replaced; the run stopped.");

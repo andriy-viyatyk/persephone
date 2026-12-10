@@ -1,56 +1,79 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+// Describe-table drift check (run by `npm run lint`, also `npm run describe-tables:check`).
+// AST-only (no ts.Program): compares the AiVision describe tables with the facade classes, the namespace
+// interfaces in the `.d.ts` files, and the call-policy table. See doc/standards/ai-vision-descriptors.md.
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
 const ROOT = process.cwd();
 const API_WRAPPER = "src/renderer/scripting/api-wrapper";
-const FACADE_FILES = [
-    "AboutEditorFacade.ts",
-    "ArchiveEditorFacade.ts",
-    "BoardEditorFacade.ts",
-    "BoardInfoEditorFacade.ts",
-    "BrowserEditorFacade.ts",
-    "EnvVarsEditorFacade.ts",
-    "FileDiffEditorFacade.ts",
-    "FolderViewEditorFacade.ts",
-    "GenericEditorFacade.ts",
-    "GitTreeEditorFacade.ts",
-    "GridEditorFacade.ts",
-    "HtmlEditorFacade.ts",
-    "ImageEditorFacade.ts",
-    "LinkEditorFacade.ts",
-    "LogViewEditorFacade.ts",
-    "MarkdownEditorFacade.ts",
-    "McpInspectorFacade.ts",
-    "MermaidEditorFacade.ts",
-    "MnemeConfigEditorFacade.ts",
-    "MnemeRootEditorFacade.ts",
-    "SvgEditorFacade.ts",
-    "TextEditorFacade.ts",
-    "ToolsetEditorFacade.ts",
-    "ToolsHubEditorFacade.ts",
-    "VideoEditorFacade.ts",
-];
-const BOARDS_FILE = "src/renderer/scripting/ai-vision/namespaces/boards.ts";
-const BROWSER_MEMBERS_FILE = "src/renderer/scripting/ai-vision/browser-automation-members.ts";
-const BROWSER_PLAYWRIGHT_ALIASES_FILE = "src/renderer/scripting/ai-vision/browser-playwright-aliases.ts";
-const BOARD_FACADE_DEFINITIONS_FILE = "src/renderer/scripting/api-wrapper/board-editor-facade-definitions.ts";
-const BOARDS_TYPES_FILE = "src/renderer/api/types/boards.d.ts";
+const NAMESPACES = "src/renderer/scripting/ai-vision/namespaces";
+const TYPES = "src/renderer/api/types";
 
-const METHOD_ALLOWLIST = {
-    // Add intentional omissions as `"ClassName.method": "one-line reason"` entries.
+// The facade list is read from these files: every `new XFacade(...)` with a relative import is a registered facade.
+const REGISTRY_FILES = [`${API_WRAPPER}/register-editor-facades.ts`, `${API_WRAPPER}/editor-facade-registry.ts`];
+const MIN_REGISTERED_FACADES = 20;
+
+// Classes that implement IAiVisible with their own member table but are not registered editor facades.
+// Roadmap epic 2.3 (SCR-4) moves these files; a stale path fails the check with "class not found".
+const EXTRA_DESCRIBED_CLASSES = [
+    ["src/renderer/editors/browser/BrowserStorageFacade.ts", "BrowserStorageFacade"],
+    ["src/renderer/editors/browser/BrowserClipboardFacade.ts", "BrowserClipboardFacade"],
+    ["src/renderer/editors/browser/BrowserClock.ts", "BrowserClock"],
+];
+
+// Classes whose hidden rows are served by an alias provider function instead of class methods.
+const ALIAS_PROVIDERS = [
+    { file: "src/renderer/scripting/ai-vision/browser-playwright-aliases.ts", fn: "provideBrowserPlaywrightAlias", host: "BrowserEditorFacade" },
+];
+
+// Namespace descriptor <-> `.d.ts` interface pairs. To cover another namespace, add one line here together with
+// its descriptor (`{ const: "NAME" }` for a member array constant, `{ fn: "describeX" }` for the first `members:`
+// inside an exported function). `host` marks the pair as a call-policy host.
+const NAMESPACE_PAIRS = [
+    { interface: "IBoards", types: `${TYPES}/boards.d.ts`, file: `${NAMESPACES}/boards.ts`, members: { const: "BOARDS_MEMBERS" } },
+    { interface: "IFileSystem", types: `${TYPES}/fs.d.ts`, file: `${NAMESPACES}/fs.ts`, members: { const: "FILE_SYSTEM_MEMBERS" } },
+    { interface: "IShell", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "SHELL_MEMBERS" } },
+    { interface: "IVersionService", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "VERSION_SERVICE_MEMBERS" } },
+    { interface: "IEncryptionService", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "ENCRYPTION_SERVICE_MEMBERS" } },
+    { interface: "IWindow", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window.ts`, members: { const: "WINDOW_MEMBERS" } },
+    { interface: "IWindowScreen", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window-screen.ts`, members: { fn: "describeWindowScreen" }, host: "screen" },
+];
+
+// Call-policy table (US-2325 / US-2326): every key must be carried by a descriptor row on its host(s), and every
+// row takes `wait` / `sensitive` only through the helper call with the table key.
+const CALL_POLICY_MODULE = "src/shared/ai-vision-call-policy.ts";
+const CALL_POLICY_TABLE = "CALL_MEMBER_POLICY";
+const POLICY_HELPERS = { wait: "callWaitPolicy", sensitive: "callSensitivePolicy" };
+// Host name in the table -> owner whose collected rows carry the member.
+const POLICY_HOST_OWNERS = { browser: "BrowserEditorFacade", board: "BoardEditorFacade", screen: "IWindowScreen" };
+// `<sub>.<member>` keys: the sub-facade class whose rows must carry `<member>` (reached through the browser host).
+const SUBHOST_CLASSES = { storage: "BrowserStorageFacade", clipboard: "BrowserClipboardFacade" };
+
+const MEMBER_ALLOWLIST = {
+    // Add intentional omissions as `"Owner.member": "one-line reason"` entries. A stale entry fails the check.
+    "BrowserClipboardFacade.clearClipboardForTestRun": "reached only through the hidden BrowserEditorFacade.clearClipboardForTestRun row; not an agent member of clipboard",
+    "IBoards.assetsBaseUrl": "descriptor-provided constant (provide in namespaces/boards.ts); not on the runtime IBoards object",
+    "IBoards.manifestUrl": "descriptor-provided constant (provide in namespaces/boards.ts); not on the runtime IBoards object",
 };
 
 const diagnostics = [];
+const usedAllowEntries = new Set();
 const sourceCache = new Map();
+const rowsByOwner = new Map();
+const validatedPolicyRows = new Map();
+
+function normalize(file) {
+    return file.split(sep).join("/");
+}
 
 function source(file) {
-    const fullPath = resolve(ROOT, file);
-    if (!sourceCache.has(fullPath)) {
-        const text = readFileSync(fullPath, "utf8");
-        sourceCache.set(fullPath, ts.createSourceFile(fullPath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS));
+    const key = normalize(file);
+    if (!sourceCache.has(key)) {
+        const text = readFileSync(resolve(ROOT, key), "utf8");
+        sourceCache.set(key, ts.createSourceFile(key, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS));
     }
-    return sourceCache.get(fullPath);
+    return sourceCache.get(key);
 }
 
 function propertyName(node) {
@@ -64,8 +87,11 @@ function property(node, name) {
     return node.properties.find((item) => propertyName(item.name) === name);
 }
 
-function initializer(node) {
-    return node && (ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node)) ? node.initializer : undefined;
+function unwrap(expression) {
+    while (expression && (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression))) {
+        expression = expression.expression;
+    }
+    return expression;
 }
 
 function declarationsByName(file) {
@@ -80,23 +106,59 @@ function declarationsByName(file) {
     return map;
 }
 
-function importedSource(file, name) {
+/** `Map<localName, { specifier, importedName }>` over the relative named imports of a file. */
+function relativeImports(file) {
+    const map = new Map();
     for (const statement of source(file).statements) {
-        if (!ts.isImportDeclaration(statement) || !statement.importClause?.namedBindings) continue;
-        const bindings = statement.importClause.namedBindings;
-        if (!ts.isNamedImports(bindings)) continue;
+        if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+        const specifier = statement.moduleSpecifier.text;
+        const bindings = statement.importClause?.namedBindings;
+        if (!specifier.startsWith(".") || !bindings || !ts.isNamedImports(bindings)) continue;
         for (const element of bindings.elements) {
-            if ((element.name.text === name || element.propertyName?.text === name) && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
-                const specifier = statement.moduleSpecifier.text;
-                if (specifier.endsWith("/browser-automation-members")) return BROWSER_MEMBERS_FILE;
-                if (specifier.endsWith("/browser-playwright-aliases")) return BROWSER_PLAYWRIGHT_ALIASES_FILE;
-                if (specifier.endsWith("/board-editor-facade-definitions")) return BOARD_FACADE_DEFINITIONS_FILE;
-            }
+            map.set(element.name.text, { specifier, importedName: (element.propertyName ?? element.name).text });
         }
+    }
+    return map;
+}
+
+function resolveModule(fromFile, specifier) {
+    const base = resolve(ROOT, dirname(fromFile), specifier);
+    for (const candidate of [`${base}.ts`, resolve(base, "index.ts")]) {
+        if (existsSync(candidate)) return normalize(relative(ROOT, candidate));
     }
     return undefined;
 }
 
+function resolveImport(file, localName) {
+    const imported = relativeImports(file).get(localName);
+    if (!imported) return undefined;
+    const resolved = resolveModule(file, imported.specifier);
+    return resolved ? { file: resolved, importedName: imported.importedName } : undefined;
+}
+
+function addRow(output, row, label) {
+    if (output.has(row.name)) {
+        diagnostics.push(`${row.file}: ${label}: duplicate descriptor row "${row.name}"`);
+        return;
+    }
+    output.set(row.name, row);
+}
+
+function rowFromObject(element, file, label, output) {
+    const name = propertyName(property(element, "name")?.initializer);
+    const kind = propertyName(property(element, "kind")?.initializer);
+    if (!name || (kind !== "method" && kind !== "property")) {
+        diagnostics.push(`${file}: ${label}: dynamic member entry ${element.getText().slice(0, 80)}`);
+        return;
+    }
+    addRow(output, {
+        name, kind, file, node: element,
+        hidden: property(element, "hidden")?.initializer?.kind === ts.SyntaxKind.TrueKeyword,
+        policy: { wait: property(element, "wait"), sensitive: property(element, "sensitive") },
+    }, label);
+}
+
+/** Collects the statically readable rows of a member-table expression into `output` (name -> row record). */
 function collectMembers(expression, file, label, output, active = new Set()) {
     if (!expression) {
         diagnostics.push(`${file}: ${label}: missing static member array`);
@@ -106,10 +168,14 @@ function collectMembers(expression, file, label, output, active = new Set()) {
         collectMembers(expression.expression, file, label, output, active);
         return;
     }
-    // `[...].map(member => ({ ...member, group }))` keeps each entry's name and kind.
+    // `[...].map(member => ({ ...member, group }))` and `.map(toAgentMember)` keep each entry's name and kind.
     if (ts.isCallExpression(expression) && ts.isPropertyAccessExpression(expression.expression)
         && expression.expression.name.text === "map") {
         collectMembers(expression.expression.expression, file, label, output, active);
+        return;
+    }
+    if (ts.isObjectLiteralExpression(expression)) {
+        rowFromObject(expression, file, label, output);
         return;
     }
     if (ts.isArrayLiteralExpression(expression)) {
@@ -119,19 +185,18 @@ function collectMembers(expression, file, label, output, active = new Set()) {
                 if (ts.isPropertyAccessExpression(spread) && spread.name.text === "members" && spread.expression.getText() === "elements") continue;
                 collectMembers(spread, file, label, output, active);
             } else if (ts.isObjectLiteralExpression(element)) {
-                const name = propertyName(property(element, "name")?.initializer);
-                const kind = propertyName(property(element, "kind")?.initializer);
-                if (name && kind === "method") output.add(name);
-                else if (!name || !kind) diagnostics.push(`${file}: ${label}: dynamic member entry ${element.getText().slice(0, 80)}`);
+                rowFromObject(element, file, label, output);
             } else if (ts.isCallExpression(element) && ts.isIdentifier(element.expression)
                 && (element.expression.text === "method" || element.expression.text === "property")
                 && element.arguments[0] && ts.isStringLiteral(element.arguments[0])) {
-                if (element.expression.text === "method") output.add(element.arguments[0].text);
+                addRow(output, { name: element.arguments[0].text, kind: element.expression.text, file, node: element, hidden: false, policy: {} }, label);
             } else if (ts.isConditionalExpression(element)) {
                 collectMembers(element.whenTrue, file, label, output, active);
                 collectMembers(element.whenFalse, file, label, output, active);
             } else if (ts.isIdentifier(element) && element.text === "APP_MEMBER") {
                 continue;
+            } else if (ts.isIdentifier(element)) {
+                collectMembers(element, file, label, output, active);
             } else {
                 diagnostics.push(`${file}: ${label}: dynamic member entry ${element.getText().slice(0, 80)}`);
             }
@@ -151,119 +216,341 @@ function collectMembers(expression, file, label, output, active = new Set()) {
             return;
         }
         active.add(key);
-        const local = declarationsByName(file).get(expression.text);
-        if (local) {
-            if (ts.isArrayLiteralExpression(local)) {
-                collectMembers(local, file, label, output, active);
-            } else if (ts.isObjectLiteralExpression(local)) {
-                const name = propertyName(property(local, "name")?.initializer);
-                const kind = propertyName(property(local, "kind")?.initializer);
-                if (name && kind === "method") output.add(name);
-                else if (!name || !kind) diagnostics.push(`${file}: ${label}: dynamic member entry ${expression.text}`);
-            } else {
-                diagnostics.push(`${file}: ${label}: dynamic member array ${expression.text}`);
-            }
-            active.delete(key);
-            return;
+        const locals = declarationsByName(file);
+        if (locals.has(expression.text)) {
+            collectMembers(locals.get(expression.text), file, label, output, active);
+        } else {
+            const imported = resolveImport(file, expression.text);
+            const declaration = imported && declarationsByName(imported.file).get(imported.importedName);
+            if (declaration) collectMembers(declaration, imported.file, label, output, active);
+            else diagnostics.push(`${file}: ${label}: dynamic member array ${expression.text}`);
         }
-        const imported = importedSource(file, expression.text);
-        if (imported) {
-            const importedDeclaration = declarationsByName(imported).get(expression.text);
-            if (ts.isObjectLiteralExpression(importedDeclaration)) {
-                const name = propertyName(property(importedDeclaration, "name")?.initializer);
-                const kind = propertyName(property(importedDeclaration, "kind")?.initializer);
-                if (name && kind === "method") output.add(name);
-                else if (!name || !kind) diagnostics.push(`${imported}: ${label}: dynamic member entry ${expression.text}`);
-            } else {
-                collectMembers(importedDeclaration, imported, label, output, active);
-            }
-            active.delete(key);
-            return;
-        }
-        diagnostics.push(`${file}: ${label}: dynamic member array ${expression.text}`);
         active.delete(key);
         return;
     }
     diagnostics.push(`${file}: ${label}: dynamic member entry ${expression.getText().slice(0, 80)}`);
 }
 
+/** The `members` expression of the class's `get aiVision()` (property or shorthand). */
 function findDescriptorMembers(classDeclaration, file) {
     for (const member of classDeclaration.members) {
         if (!ts.isGetAccessorDeclaration(member) || propertyName(member.name) !== "aiVision" || !member.body) continue;
         let memberExpression;
         function visit(node) {
-            if (ts.isPropertyAssignment(node) && propertyName(node.name) === "members") {
-                memberExpression = node.initializer;
-            }
+            if (ts.isPropertyAssignment(node) && propertyName(node.name) === "members") memberExpression = node.initializer;
+            else if (ts.isShorthandPropertyAssignment(node) && node.name.text === "members") memberExpression = node.name;
             ts.forEachChild(node, visit);
         }
         visit(member.body);
-        if (!memberExpression) return undefined;
-        const methods = new Set();
-        collectMembers(memberExpression, file, classDeclaration.name?.text ?? "facade", methods);
-        return methods;
+        return memberExpression;
     }
     return undefined;
 }
 
-function classMethods(classDeclaration) {
-    const methods = new Set();
+/** Own public methods (-> method) and getters (-> property) of a class, minus `aiVision`. */
+function classSurface(classDeclaration) {
+    const surface = new Map();
     for (const member of classDeclaration.members) {
-        if (!ts.isMethodDeclaration(member) || !member.name || member.modifiers?.some((modifier) =>
+        const isMethod = ts.isMethodDeclaration(member);
+        const isGetter = ts.isGetAccessorDeclaration(member);
+        if ((!isMethod && !isGetter) || !member.name || member.modifiers?.some((modifier) =>
             modifier.kind === ts.SyntaxKind.PrivateKeyword || modifier.kind === ts.SyntaxKind.ProtectedKeyword || modifier.kind === ts.SyntaxKind.StaticKeyword,
         )) continue;
         const name = propertyName(member.name);
-        if (name && name !== "aiVision") methods.add(name);
+        if (name && name !== "aiVision") surface.set(name, isMethod ? "method" : "property");
     }
-    return methods;
+    return surface;
 }
 
-for (const name of FACADE_FILES) {
-    const file = `${API_WRAPPER}/${name}`;
-    const classDeclaration = source(file).statements.find((statement) => ts.isClassDeclaration(statement)
-        && (statement.heritageClauses ?? []).some((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword
-            && clause.types.some((type) => type.expression.getText() === "EditorFacadeBase")));
-    const genericClass = source(file).statements.find((statement) => ts.isClassDeclaration(statement)
-        && statement.name?.text === "GenericEditorFacade");
-    const targetClass = classDeclaration ?? genericClass;
-    if (!targetClass) {
-        diagnostics.push(`${file}: facade: expected EditorFacadeBase subclass or GenericEditorFacade`);
-        continue;
+function findClass(file, className) {
+    return source(file).statements.find((statement) => ts.isClassDeclaration(statement) && statement.name?.text === className);
+}
+
+function allowed(key) {
+    if (!MEMBER_ALLOWLIST[key]) return false;
+    usedAllowEntries.add(key);
+    return true;
+}
+
+function aliasKeys(provider) {
+    const keys = new Set();
+    const fn = source(provider.file).statements.find((statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === provider.fn);
+    if (!fn) {
+        diagnostics.push(`${provider.file}: ${provider.fn}: alias provider function not found`);
+        return undefined;
     }
-    const described = findDescriptorMembers(targetClass, file);
-    if (!described) {
-        diagnostics.push(`${file}: ${targetClass.name?.text ?? "facade"}: no static describe member list`);
-        continue;
+    let literal;
+    (function visit(node) {
+        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === "aliases") literal = unwrap(node.initializer);
+        ts.forEachChild(node, visit);
+    })(fn);
+    if (!literal || !ts.isObjectLiteralExpression(literal)) {
+        diagnostics.push(`${provider.file}: ${provider.fn}: no static "aliases" object literal`);
+        return undefined;
     }
-    for (const method of classMethods(targetClass)) {
-        const key = `${targetClass.name.text}.${method}`;
-        if (!described.has(method) && !METHOD_ALLOWLIST[key]) {
-            diagnostics.push(`${file}: ${key}: public method missing from AiVision describe table`);
+    for (const item of literal.properties) {
+        const name = propertyName(item.name) ?? (ts.isShorthandPropertyAssignment(item) ? item.name.text : undefined);
+        if (name) keys.add(name);
+        else diagnostics.push(`${provider.file}: ${provider.fn}: dynamic alias key ${item.getText().slice(0, 60)}`);
+    }
+    return keys;
+}
+
+/** Compares a class's own surface and its describe rows, both directions, kinds included. */
+function checkClass({ className, file, kind }) {
+    const classDeclaration = findClass(file, className);
+    if (!classDeclaration) {
+        diagnostics.push(`${file}: ${className}: class not found`);
+        return;
+    }
+    const expression = findDescriptorMembers(classDeclaration, file);
+    if (!expression) {
+        diagnostics.push(`${file}: ${className}: no describe members expression`);
+        return;
+    }
+    const rows = new Map();
+    collectMembers(expression, file, className, rows);
+    rowsByOwner.set(className, rows);
+    const surface = classSurface(classDeclaration);
+    const providers = ALIAS_PROVIDERS.filter((provider) => provider.host === className);
+    const keys = new Set();
+    for (const provider of providers) for (const key of aliasKeys(provider) ?? []) keys.add(key);
+
+    for (const [name, surfaceKind] of surface) {
+        const row = rows.get(name);
+        if (!row) {
+            if (!allowed(`${className}.${name}`)) {
+                diagnostics.push(`${file}: ${className}.${name}: public ${surfaceKind === "method" ? "method" : "getter"} missing from AiVision describe table`);
+            }
+        } else if (row.kind !== surfaceKind) {
+            diagnostics.push(`${row.file}: ${className}.${name}: kind mismatch (row is ${row.kind}, class has a ${surfaceKind === "method" ? "method" : "getter"})`);
         }
     }
+    for (const [name, row] of rows) {
+        if (surface.has(name) || name === "id" || name === "name") continue;
+        if (row.hidden && keys.has(name)) continue;
+        if (allowed(`${className}.${name}`)) continue;
+        diagnostics.push(`${row.file}: ${className}.${name}: descriptor row for a member the class does not implement`);
+    }
+    for (const key of keys) {
+        const row = rows.get(key);
+        if (!row?.hidden) diagnostics.push(`${providers[0].file}: ${className}.${key}: alias key has no hidden descriptor row`);
+    }
+    return kind;
 }
 
-const boardMethods = new Set();
-collectMembers(declarationsByName(BOARDS_FILE).get("BOARDS_MEMBERS"), BOARDS_FILE, "IBoards", boardMethods);
-const interfaceMethods = new Set();
-for (const statement of source(BOARDS_TYPES_FILE).statements) {
-    if (!ts.isInterfaceDeclaration(statement) || statement.name.text !== "IBoards") continue;
-    for (const member of statement.members) {
-        if (!ts.isMethodSignature(member)) continue;
+function registeredFacades() {
+    const found = new Map();
+    for (const registry of REGISTRY_FILES) {
+        (function visit(node) {
+            if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && /Facade$/.test(node.expression.text)) {
+                const className = node.expression.text;
+                const imported = resolveImport(registry, className);
+                if (!imported) {
+                    diagnostics.push(`${registry}: ${className}: registered facade has no relative import (registry shape changed; update the check)`);
+                } else if (!found.has(className)) {
+                    found.set(className, { className: imported.importedName, file: imported.file });
+                }
+            }
+            ts.forEachChild(node, visit);
+        })(source(registry));
+    }
+    if (found.size < MIN_REGISTERED_FACADES) {
+        diagnostics.push(`${REGISTRY_FILES[0]}: found ${found.size} registered facades, expected at least ${MIN_REGISTERED_FACADES} (registry shape changed; update the check)`);
+    }
+    return [...found.values()];
+}
+
+function findInterface(file, name) {
+    let found;
+    (function visit(node) {
+        if (ts.isInterfaceDeclaration(node) && node.name.text === name && !found) found = node;
+        if (!found) ts.forEachChild(node, visit);
+    })(source(file));
+    return found;
+}
+
+function exportedFunctionMembers(file, fnName) {
+    const fn = source(file).statements.find((statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === fnName);
+    let expression;
+    (function visit(node) {
+        if (!expression && ts.isPropertyAssignment(node) && propertyName(node.name) === "members") expression = node.initializer;
+        if (!expression) ts.forEachChild(node, visit);
+    })(fn ?? source(file));
+    return fn ? expression : undefined;
+}
+
+function checkNamespacePair(pair) {
+    const iface = findInterface(pair.types, pair.interface);
+    if (!iface) {
+        diagnostics.push(`${pair.types}: ${pair.interface}: interface not found`);
+        return;
+    }
+    if (iface.heritageClauses?.length) {
+        diagnostics.push(`${pair.types}: ${pair.interface}: interface extends another interface; the check does not follow heritage`);
+    }
+    const expression = pair.members.const
+        ? declarationsByName(pair.file).get(pair.members.const)
+        : exportedFunctionMembers(pair.file, pair.members.fn);
+    if (!expression) {
+        diagnostics.push(`${pair.file}: ${pair.interface}: descriptor members not found (${pair.members.const ?? pair.members.fn})`);
+        return;
+    }
+    const rows = new Map();
+    collectMembers(expression, pair.file, pair.interface, rows);
+    rowsByOwner.set(pair.interface, rows);
+    const members = new Map();
+    for (const member of iface.members) {
         const name = propertyName(member.name);
-        if (name) interfaceMethods.add(name);
+        if (!name) continue;
+        if (ts.isMethodSignature(member)) members.set(name, "method");
+        else if (ts.isPropertySignature(member)) members.set(name, "property");
+    }
+    for (const [name, kind] of members) {
+        const row = rows.get(name);
+        if (!row) diagnostics.push(`${pair.file}: ${pair.interface}.${name}: ${kind} missing from the descriptor`);
+        else if (row.kind !== kind) diagnostics.push(`${row.file}: ${pair.interface}.${name}: kind mismatch (row is ${row.kind}, interface has a ${kind})`);
+    }
+    for (const [name, row] of rows) {
+        if (members.has(name) || row.hidden || allowed(`${pair.interface}.${name}`)) continue;
+        diagnostics.push(`${row.file}: ${pair.interface}.${name}: descriptor row not in the ${pair.interface} interface`);
     }
 }
-for (const method of interfaceMethods) {
-    if (!boardMethods.has(method)) diagnostics.push(`${BOARDS_FILE}: IBoards.${method}: method missing from BOARDS_MEMBERS`);
+
+// ---- Call policy ----
+
+function readPolicyTable() {
+    if (!existsSync(resolve(ROOT, CALL_POLICY_MODULE))) return undefined;
+    const literal = unwrap(declarationsByName(CALL_POLICY_MODULE).get(CALL_POLICY_TABLE));
+    if (!literal || !ts.isObjectLiteralExpression(literal)) return undefined;
+    const table = new Map();
+    for (const entry of literal.properties) {
+        const key = ts.isPropertyAssignment(entry) ? propertyName(entry.name) : undefined;
+        const value = ts.isPropertyAssignment(entry) ? unwrap(entry.initializer) : undefined;
+        if (!key || !value || !ts.isObjectLiteralExpression(value)) {
+            diagnostics.push(`${CALL_POLICY_MODULE}: ${CALL_POLICY_TABLE}: dynamic policy entry ${entry.getText().slice(0, 60)}`);
+            continue;
+        }
+        const hostsNode = unwrap(property(value, "hosts")?.initializer);
+        const hosts = hostsNode && ts.isArrayLiteralExpression(hostsNode) && hostsNode.elements.every(ts.isStringLiteral)
+            ? hostsNode.elements.map((item) => item.text) : undefined;
+        if (!hosts?.length) diagnostics.push(`${CALL_POLICY_MODULE}: ${key}: hosts must be a non-empty array of string literals`);
+        table.set(key, { hosts: hosts ?? [], wait: !!property(value, "wait"), sensitive: !!property(value, "sensitive") });
+    }
+    return table;
 }
-for (const method of boardMethods) {
-    if (!interfaceMethods.has(method)) diagnostics.push(`${BOARDS_FILE}: BOARDS_MEMBERS.${method}: method missing from IBoards`);
+
+/** The table key a row's `wait` / `sensitive` initializer names, or undefined (diagnosed) for any other form. */
+function policyKeyOfRow(row, field, table) {
+    const assignment = row.policy[field];
+    const helper = POLICY_HELPERS[field];
+    const call = ts.isPropertyAssignment(assignment) ? assignment.initializer : undefined;
+    const imported = call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) ? resolveImport(row.file, call.expression.text) : undefined;
+    const argument = call && ts.isCallExpression(call) ? call.arguments[0] : undefined;
+    if (!call || !ts.isCallExpression(call) || !imported || imported.file !== CALL_POLICY_MODULE || imported.importedName !== helper
+        || !argument || !ts.isStringLiteral(argument)) {
+        diagnostics.push(`${row.file}: ${row.name}: row policy must be ${helper}("<key>")`);
+        return undefined;
+    }
+    const key = argument.text;
+    const entry = table.get(key);
+    if (!entry?.[field]) {
+        diagnostics.push(`${row.file}: ${row.name}: ${helper}("${key}") names no ${field} entry in ${CALL_POLICY_TABLE}`);
+        return undefined;
+    }
+    if (key.split(".").pop() !== row.name) {
+        diagnostics.push(`${row.file}: ${row.name}: ${helper}("${key}") names a different member`);
+        return undefined;
+    }
+    return key;
+}
+
+function rowPolicyKeys(row, table) {
+    if (!validatedPolicyRows.has(row.node)) {
+        const keys = {};
+        for (const field of Object.keys(POLICY_HELPERS)) {
+            if (row.policy[field]) keys[field] = policyKeyOfRow(row, field, table);
+        }
+        validatedPolicyRows.set(row.node, keys);
+    }
+    return validatedPolicyRows.get(row.node);
+}
+
+function checkCallPolicy() {
+    const table = readPolicyTable();
+    if (!table) {
+        diagnostics.push(`${CALL_POLICY_MODULE}: call policy table not found (${CALL_POLICY_TABLE})`);
+        return 0;
+    }
+    // Every row that carries a policy field: valid helper call; host consistency per owner that collects it.
+    const ownerHosts = [
+        ...Object.entries(POLICY_HOST_OWNERS).map(([host, owner]) => [owner, host]),
+        ...Object.values(SUBHOST_CLASSES).map((owner) => [owner, "browser"]),
+    ];
+    for (const [owner, host] of ownerHosts) {
+        for (const row of rowsByOwner.get(owner)?.values() ?? []) {
+            const keys = rowPolicyKeys(row, table);
+            for (const key of new Set(Object.values(keys))) {
+                if (key && !table.get(key).hosts.includes(host)) {
+                    diagnostics.push(`${row.file}: ${owner}.${row.name}: policy key "${key}" does not list host "${host}"`);
+                }
+            }
+        }
+    }
+    for (const owner of rowsByOwner.keys()) {
+        if (ownerHosts.some(([name]) => name === owner)) continue;
+        for (const row of rowsByOwner.get(owner).values()) rowPolicyKeys(row, table);
+    }
+    // Every key is carried by the row on each host it lists.
+    for (const [key, entry] of table) {
+        const [first, ...rest] = key.split(".");
+        const member = rest.length ? rest.join(".") : first;
+        const targets = [];
+        if (rest.length) {
+            const owner = SUBHOST_CLASSES[first];
+            if (!owner || rest.length > 1 || entry.hosts.some((host) => host !== "browser")) {
+                diagnostics.push(`${CALL_POLICY_MODULE}: ${key}: unknown policy host path (add the sub-facade to SUBHOST_CLASSES)`);
+                continue;
+            }
+            targets.push(owner);
+        } else {
+            for (const host of entry.hosts) {
+                if (POLICY_HOST_OWNERS[host]) targets.push(POLICY_HOST_OWNERS[host]);
+                else diagnostics.push(`${CALL_POLICY_MODULE}: ${key}: unknown policy host "${host}"`);
+            }
+        }
+        for (const owner of targets) {
+            const row = rowsByOwner.get(owner)?.get(member);
+            if (!row) {
+                diagnostics.push(`${CALL_POLICY_MODULE}: ${key}: no descriptor row "${member}" on ${owner}`);
+                continue;
+            }
+            const keys = rowPolicyKeys(row, table);
+            for (const field of Object.keys(POLICY_HELPERS)) {
+                if (!entry[field]) continue;
+                if (!row.policy[field]) diagnostics.push(`${row.file}: ${owner}.${member}: row is missing ${field}: ${POLICY_HELPERS[field]}("${key}")`);
+                else if (keys[field] !== undefined && keys[field] !== key) {
+                    diagnostics.push(`${row.file}: ${owner}.${member}: ${field} names "${keys[field]}", expected "${key}"`);
+                }
+            }
+        }
+    }
+    return table.size;
+}
+
+// ---- Run ----
+
+const facades = [...registeredFacades(), ...EXTRA_DESCRIBED_CLASSES.map(([file, className]) => ({ className, file }))];
+for (const facade of facades) checkClass(facade);
+for (const pair of NAMESPACE_PAIRS) checkNamespacePair(pair);
+const policyKeys = checkCallPolicy();
+for (const key of Object.keys(MEMBER_ALLOWLIST)) {
+    if (!usedAllowEntries.has(key)) diagnostics.push(`scripts/describe-tables-check.mjs: ${key}: stale allow-list entry`);
 }
 
 if (diagnostics.length > 0) {
     for (const diagnostic of diagnostics) console.error(diagnostic);
     process.exitCode = 1;
 } else {
-    console.log("Describe tables match facade and IBoards methods.");
+    console.log(`Describe tables match: ${facades.length} facades, ${NAMESPACE_PAIRS.length} namespace pairs, ${policyKeys} call-policy keys.`);
 }

@@ -77,7 +77,7 @@ async function captureDiagnostics(client: McpClient, page: BrowserPage, started:
     const base = `pages[${JSON.stringify(page.id)}].editor`;
     const timeout = client.timeouts.request;
     const read = async (property: string, args?: unknown): Promise<unknown> => {
-        try { return await testWindow.call(client, `${base}.${property}`, args, timeout, UNBOUNDED_CALL_MAX_LENGTH); }
+        try { return await testWindow.call(client, `${base}.${property}`, args, { timeout, maxLength: UNBOUNDED_CALL_MAX_LENGTH }); }
         catch (error) {
             if (error instanceof EnvironmentStopError) throw error;
             captureErrors.push(`${page.id} ${property} capture failed: ${errMessage(error)}`);

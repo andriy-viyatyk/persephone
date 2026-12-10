@@ -127,3 +127,27 @@ A descriptor change that deletes or moves a fact an agent depends on is checked 
 Codex Luna (an empty working folder, `call` only; `qa/tools/codex-call-trace.mjs` lists its calls). When an answer
 gets worse, first state the missing fact better, then — if two rewordings fail — restore the original text and mark it
 with a one-line comment naming its feedback-log entry.
+
+## 9. The lint check
+
+`scripts/describe-tables-check.mjs` runs inside `npm run lint` (also `npm run describe-tables:check`). It reads the
+sources with the TypeScript parser only (no program, no type checker) and fails on drift:
+
+- **Facade list from the registry.** Every `new XFacade(...)` in `register-editor-facades.ts` and
+  `editor-facade-registry.ts` is checked, so a new registration needs no edit to the script. The three browser
+  sub-facades (`BrowserStorageFacade`, `BrowserClipboardFacade`, `BrowserClock`) are listed in
+  `EXTRA_DESCRIBED_CLASSES` until roadmap epic 2.3 moves them.
+- **Both directions, getters included.** A public method or getter with no row, a row with no class member, and a
+  method/property kind mismatch each fail. Imported member arrays are followed by their relative import path.
+- **Hidden rows.** A `hidden: true` row may lack a `.d.ts` entry but never an implementation: it must be a class
+  member or a key of the alias provider (`provideBrowserPlaywrightAlias`, listed in `ALIAS_PROVIDERS`), and every
+  alias key needs its hidden row.
+- **Namespace pairs.** `NAMESPACE_PAIRS` compares a namespace descriptor with its `.d.ts` interface in both
+  directions. To cover another namespace, add one line there with the descriptor.
+- **Call policy (guardrail 10).** Every key of `CALL_MEMBER_POLICY` (`src/shared/ai-vision-call-policy.ts`) must be
+  carried by the row on each host it lists (`browser`, `board`, `screen`; `storage.x` / `clipboard.x` keys on the
+  sub-facade), and a row takes `wait` / `sensitive` only as `callWaitPolicy("<key>")` / `callSensitivePolicy("<key>")`
+  with a string-literal key that names the same member and a table entry that declares that field. A new sub-facade
+  with policy keys goes into `SUBHOST_CLASSES`.
+- **Allow-list.** `MEMBER_ALLOWLIST` holds `"Owner.member": "one-line reason"` entries for intentional omissions. An
+  entry that no longer excuses a violation fails as stale.

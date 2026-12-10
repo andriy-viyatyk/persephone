@@ -239,7 +239,9 @@ The order puts shared primitives before the epics that consume them.
 
 ### Phase 1: Shared primitives and declarations
 
-- **1.1 Call policy on descriptors** (§3.1): SCR-1, AUT-6, AUT-7, SCR-10. Unblocks 2.3.
+- **1.1 Call policy on descriptors** (§3.1): SCR-1, AUT-6, AUT-7, SCR-10. Unblocks 2.3. **Done** (EPIC-234,
+  2026-12-10): `src/shared/ai-vision-call-policy.ts` declares wait and sensitive members, descriptors reference it,
+  `call` results carry `_meta`, and the describe check covers the surface and the policy; BUG-6 fixed.
 - **1.2 Main Git plumbing** (§3.4): CAT-3, CAT-4, CAT-5, CAT-11, and the version compare from CAT-12.
 - **1.3 Typed provider wire and one write session** (§3.4): TREE-4, TREE-7, TREE-10.
 - **1.4 Main-owned capability channel backend** (§3.4): BRT-3, BRT-8, BRT-9.

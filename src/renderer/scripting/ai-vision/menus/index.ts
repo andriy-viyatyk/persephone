@@ -28,7 +28,9 @@ const POPUP_MENU_DESCRIPTOR: IAiVisionDescriptor = {
     members: POPUP_MENU_MEMBERS,
 };
 
-const MENUS_MEMBERS: IAiVisionDescriptor["members"] = [];
+const MENUS_MEMBERS: IAiVisionDescriptor["members"] = [
+    { name: "count", kind: "property", summary: "1 while an application popup menu is open, else 0." },
+];
 
 const MENUS_DESCRIPTOR: IAiVisionDescriptor = {
     kind: "Menus",
@@ -150,6 +152,10 @@ export class PopupMenuAdapter implements IAiVisible {
 /** A live indexed root for the renderer-owned application popup menu. */
 export class MenusNode implements IAiVisible {
     private readonly popupMenu = new PopupMenuAdapter();
+
+    get count(): number {
+        return getVisibleAppPopupMenu() ? 1 : 0;
+    }
 
     get aiVision(): IAiVisionDescriptor {
         return {

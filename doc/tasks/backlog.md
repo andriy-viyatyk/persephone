@@ -232,6 +232,15 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Test runner follow-ups from US-2327
+
+- ai-vision resolver: give `No item ... in ...` a `no-item` code so the test runner can drop `isNoItemError`'s text
+  match (needs an ai-vision release; Persephone keeps the single text predicate until then). Also `restricted()` text
+  cannot carry a code.
+- `integration-test/lib/client.mjs` keeps its own prose decoder (`Pending:` / `Attention:` / `--- events ---`
+  prefixes); it should read the `call` result `_meta` (`persephone/blocks`, via the shared reader's key names) like
+  `src/test-host/client.ts`.
+
 ### Memory growth left open by US-2264
 
 US-2264 (2026-11-30) fixed four leaks and added `main.runtime.processes`. Measure with short stress
@@ -670,6 +679,14 @@ Either resolve through the same board-aware path, or document the limitation on 
 **Background:** EPIC-021 deferred this task. The automation layer is now stable and this would be a clean insertion point. See [EPIC-021.md](../epics/EPIC-021.md) section US-370 for the original design notes.
 
 **Complexity:** Medium-High
+
+---
+
+### Redact the root `clipboard` history read in the request log and the runner
+
+**Goal:** The root `clipboard` namespace (`scripting/ai-vision/namespaces/clipboard.ts`: `items`, `list`, `read`) returns the user's stored clipboard history, but the shared sensitive-member classifier (`src/shared/ai-vision-call-policy.ts`) only covers members under `editor`, so the MCP request log and the test runner log those reads unredacted. Found while doing US-2326, which left it out: different trust model (the agent is granted it by `clipboard.enabled`) and a different host.
+
+**Complexity:** Low-Medium (a root-level sensitive anchor next to the `editor` one, plus per-kind rules).
 
 ---
 

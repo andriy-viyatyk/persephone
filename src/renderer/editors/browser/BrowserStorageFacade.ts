@@ -1,19 +1,21 @@
 import { agentMayAccessBrowserPage, privateBrowserRefusal } from "./agent-access";
+import { codedError } from "../../../shared/coded-error";
 import type { BrowserEditor } from "./BrowserEditor";
-import type { IAiMember, IAiVisionDescriptor, IAiVisible } from "ai-vision";
+import type { IAiVisionDescriptor, IAiVisible } from "ai-vision";
+import { callSensitivePolicy, toAgentMember, type IPersephoneAiMember } from "../../../shared/ai-vision-call-policy";
 
 export type StorageArea = "local" | "session";
 
-const MEMBERS: readonly IAiMember[] = [
+const MEMBERS: readonly IPersephoneAiMember[] = [
     { name: "clear", kind: "method", signature: "clear(options?: { prefix, area: 'local' | 'session' })", summary: "Clear the area (default local), or only the keys starting with prefix." },
-    { name: "set", kind: "method", signature: "set(key, value: string, options?: { area: 'local' | 'session' })", summary: "Set a string value (area defaults to local)." },
+    { name: "set", kind: "method", signature: "set(key, value: string, options?: { area: 'local' | 'session' })", summary: "Set a string value (area defaults to local).", sensitive: callSensitivePolicy("storage.set") },
 ];
 
 export class BrowserStorageFacade implements IAiVisible {
     constructor(private readonly model: BrowserEditor) {}
 
     get aiVision(): IAiVisionDescriptor {
-        return { kind: "BrowserStorage", summary: "The page's local and session storage.", members: MEMBERS, summarize: () => ({ kind: "BrowserStorage" }) };
+        return { kind: "BrowserStorage", summary: "The page's local and session storage.", members: MEMBERS.map(toAgentMember), summarize: () => ({ kind: "BrowserStorage" }) };
     }
 
     async clear(options: { prefix?: string; area?: StorageArea } = {}): Promise<void> {
@@ -36,7 +38,7 @@ export class BrowserStorageFacade implements IAiVisible {
 
     private requireAccess(): void {
         const state = this.model.state.get();
-        if (!agentMayAccessBrowserPage(state)) throw new Error(privateBrowserRefusal(state));
+        if (!agentMayAccessBrowserPage(state)) throw codedError("private-page", privateBrowserRefusal(state));
     }
 }
 

@@ -4,7 +4,9 @@
 
 The product runner in `src/main/test-mode/` and `src/test-host/` owns generic test execution,
 context APIs, exact selection manifests, requirements, timeout scaling, page cleanup, screenshots,
-and per-invocation reports. `integration-test/run.mjs` is the suite wrapper: it owns test discovery,
+and per-invocation reports. The runner reads the `call` result's `_meta` (`persephone/blocks`, pending, attention,
+truncated, error code) and falls back to the agent-facing prose parse only for apps that do not send it.
+`integration-test/run.mjs` is the suite wrapper: it owns test discovery,
 area and name filters, suite requirement tags, seed/profile lifecycle, HTTP fixtures, target choice,
 the optional `--baseline` comparison, and the aggregate suite report.
 
@@ -383,7 +385,8 @@ milliseconds. Their final `AssertionError` includes the expected matcher and a c
 error, and they produce one wait log pair per assertion.
 
 A coded error from any namespace of the agent call tree arrives as `Error [<code>]: <message>`, and
-the test host restores the code as `error.code` on `ctx.call` errors. Tests should assert both
+the test host restores the code as `error.code` on `ctx.call` errors (a refused user-opened private browser page is
+`private-page`). Tests should assert both
 the useful message and code when the capability contract defines one. A capability test may start
 its own loopback HTTP server or proxy in the test host with `node:http` or `node:net` (for example,
 HTTP CONNECT and SOCKS5 proxies); bind to loopback and an ephemeral port, assert that requests

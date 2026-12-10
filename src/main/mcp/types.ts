@@ -1,5 +1,5 @@
 /** Shared types for the MCP server definition (main process). */
-import { PERSEPHONE_CALL_RESULT_TYPE_META_KEY } from "../../shared/mcp-result-type";
+import type { ICallMetaWire } from "../../shared/mcp-result-type";
 
 /** The zod namespace, obtained from the lazily-loaded SDK bundle. */
 export type Zod = typeof import("zod").z;
@@ -17,9 +17,8 @@ export type McpContentBlock =
     | { type: "text"; text: string }
     | { type: "image"; data: string; mimeType: string };
 
-export interface IMcpToolResultMeta {
-    [PERSEPHONE_CALL_RESULT_TYPE_META_KEY]: "string" | "json";
-}
+/** Structured `call` result metadata; every key is optional (see `src/shared/mcp-result-type.ts`). */
+export type IMcpToolResultMeta = Partial<ICallMetaWire>;
 
 export interface IMcpToolResult {
     content: McpContentBlock[];

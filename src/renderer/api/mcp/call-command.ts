@@ -1,6 +1,8 @@
 import { codedError } from "../../../shared/coded-error";
 import type { McpCallParams } from "../../../ipc/renderer-rpc";
 import { isPositiveIntegerTimeout } from "../../../shared/ai-vision-timeout";
+import { classifyCall } from "../../../shared/ai-vision-call-policy";
+import { pages } from "../pages";
 import type { HintMode } from "ai-vision";
 
 /**
@@ -28,8 +30,7 @@ export async function handleCall(params: McpCallParams, signal?: AbortSignal): P
         : 0;
     const request = { path, args, hints, maxLength, timeoutMs, allowNavigation: params?.allowNavigation === true, ...(params && "value" in params ? { value: params.value } : {}) };
 
-    if (isPageDependentPath(path)) {
-        const { pages } = await import("../pages");
+    if (classifyCall(path, args).needsStartupRestore) {
         await pages.startupRestore.waitForSettled(signal, timeoutMs);
     }
 
@@ -38,8 +39,3 @@ export async function handleCall(params: McpCallParams, signal?: AbortSignal): P
     return result;
 }
 
-function isPageDependentPath(path: string): boolean {
-    return /^(?:app\.)?pages(?:\.|\[|$)/.test(path)
-        || /^(?:app\.)?page(?:\.|\[|$)/.test(path)
-        || /^script\.execute(?:\.|$)/.test(path);
-}

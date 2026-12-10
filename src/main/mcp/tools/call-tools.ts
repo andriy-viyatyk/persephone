@@ -3,7 +3,7 @@ import { RENDERER_REQUEST_TIMEOUT_MESSAGE } from "../../renderer-rpc";
 import { callRendererForMcp } from "../renderer-call";
 import type { McpCallParams } from "../../../ipc/renderer-rpc";
 import { toToolResult } from "../tool-results";
-import { IMcpToolDef, IMcpToolResult, McpResponse, ToolArgs } from "../types";
+import { IMcpToolDef, IMcpToolResult, McpContentBlock, McpResponse, ToolArgs } from "../types";
 import { IToolContext } from "./params";
 import { openWindows } from "../../open-windows";
 import { MainAiRoot, WINDOW_MEMBER_NAMES } from "../ai-vision/main-root";
@@ -12,8 +12,10 @@ import { errMessage } from "../../../shared/utils";
 import { getNativeDialogAttention } from "../../native-dialog-tracker";
 import { capabilityRouter } from "../../capability-router";
 import { CAPABILITY_AGENT_BRIDGE_ALLOWANCE_MS } from "../../../shared/capability-limits";
+import { classifyCall } from "../../../shared/ai-vision-call-policy";
 import { isPendingScriptResult } from "../../../shared/ai-vision-script-result";
-import { PERSEPHONE_CALL_RESULT_TYPE_META_KEY } from "../../../shared/mcp-result-type";
+import type { CallBlockRole, ICallAttention } from "../../../shared/mcp-result-type";
+import { buildCallMeta, fillWindowIndex, mergeAttention } from "./call-result-meta";
 
 /**
  * `call` — one path into Persephone's live object model.
@@ -121,32 +123,6 @@ export function isBlockingRendererCall(path: string): boolean {
     const normalized = path.trim();
     return BLOCKING_RENDERER_PATHS.some(blocking =>
         normalized === blocking || normalized.startsWith(`${blocking}(`));
-}
-
-const AUTOMATION_WAITS = new Set([
-    "waitFor", "waitForSelector", "waitForNavigation", "waitForURL", "waitForResponse", "navigateAndWait", "back", "forward", "wait",
-]);
-
-/** Extend only the renderer calls whose own declared wait can outlive the normal bridge deadline. */
-export function automationWaitBridgeTimeout(path: string, args: unknown[]): number | undefined {
-    const normalized = path.trim();
-    if (!/^pages\[[^\]]+\]\.editor\./.test(normalized) && !/^window\.screen\./.test(normalized)) return undefined;
-    const method = normalized.match(/\.([A-Za-z]+)(?:\([^)]*\))?$/)?.[1];
-    if (!method || !AUTOMATION_WAITS.has(method)) return undefined;
-    let requested = 10_000;
-    const optionAt = method === "waitForSelector" || method === "waitForURL" || method === "waitForResponse" || method === "navigateAndWait" ? 1 : 0;
-    const options = args[optionAt];
-    if (method === "wait") {
-        if (typeof args[0] === "number" && Number.isFinite(args[0])) requested = Math.max(0, args[0]);
-    } else if (method === "waitFor" && options && typeof options === "object") {
-        const waitOptions = options as { time?: unknown; timeout?: unknown };
-        if (typeof waitOptions.time === "number" && Number.isFinite(waitOptions.time)) requested = Math.max(0, waitOptions.time * 1000);
-        else if (typeof waitOptions.timeout === "number" && Number.isFinite(waitOptions.timeout)) requested = Math.max(0, waitOptions.timeout);
-    } else if (options && typeof options === "object" && typeof (options as { timeout?: unknown }).timeout === "number") {
-        const timeout = (options as { timeout: number }).timeout;
-        if (Number.isFinite(timeout)) requested = Math.max(0, timeout);
-    }
-    return Math.min(600_000, requested + 5_000);
 }
 
 /**
@@ -275,7 +251,7 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                         ? 125_000
                         : capabilityAgentBridgeTimeout(forward.path, Array.isArray(params.args))
                             ?? remoteAppBridgeTimeout(forward.path, params.timeoutMs)
-                            ?? automationWaitBridgeTimeout(forward.path, Array.isArray(params.args) ? params.args : []);
+                            ?? classifyCall(forward.path, Array.isArray(params.args) ? params.args : undefined).bridgeTimeoutMs;
                     response = await callRendererForMcp(
                         { ...params, path: forward.path, seenKinds: [...seenKinds], eventCursor, collectAgentTips: true } as McpCallParams,
                         forward.windowIndex,
@@ -300,15 +276,9 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                             && returnedCursor >= 0) {
                             eventCursors.set(targetWindowIndex, returnedCursor);
                         }
-                        if (result && nativeAttention) {
-                            const existingAttention = result.attention;
-                            result.attention = existingAttention
-                                ? existingAttention.text.includes(nativeAttention.text)
-                                    ? existingAttention
-                                    : { text: `${existingAttention.text}\n${nativeAttention.text}` }
-                                : nativeAttention;
-                        }
+                        if (result && nativeAttention) result.attention = mergeAttention(result.attention, nativeAttention);
                     }
+                    fillWindowIndex(response.result as ICallEnvelope | undefined, targetWindowIndex);
                     // Report paths in the agent's own terms — with the windows[i]. prefix it typed.
                     const envelope = response.result as ICallResult | undefined;
                     if (envelope && forward.path !== path) {
@@ -348,7 +318,7 @@ interface ICallEnvelope {
     path: string;
     result?: unknown;
     pending?: boolean;
-    attention?: { text: string };
+    attention?: ICallAttention;
     events?: { text: string; cursor: number; shown: number; unseen: number; dropped: boolean };
     truncated?: boolean;
     totalLength?: number;
@@ -406,57 +376,52 @@ function toCallResult(response: McpResponse): IMcpToolResult {
     if (!envelope) return toToolResult(response);
     const { hint, attention, events, warning, tip, _tipObservations, ...rest } = envelope;
     const content: IMcpToolResult["content"] = [];
+    const roles: CallBlockRole[] = [];
+    const add = (role: CallBlockRole, block: McpContentBlock | string): void => { roles.push(role); content.push(typeof block === "string" ? { type: "text", text: block } : block); };
     // Only script.execute's own marker ({ pending: true, runId, pendingReason }, root.ts) means "still running";
     // any other value may carry a `pending` field of its own (e.g. a board model's previewStatus); see isPendingScriptResult.
     const scriptResult = isPendingScriptResult(rest.result) ? rest.result : undefined;
     if (rest.pending) {
-        content.push({ type: "text", text: "Pending: the action is waiting on a dialog. Answer it, then re-read state." });
+        add("pending", "Pending: the action is waiting on a dialog. Answer it, then re-read state.");
     }
     if (scriptResult) {
         const reason = scriptResult.pendingReason === "dialog" ? "a dialog" : "script execution";
-        content.push({ type: "text", text: `Pending: ${reason} is still in progress. ${typeof scriptResult.message === "string" ? scriptResult.message : ""}`.trim() });
+        add("pending", `Pending: ${reason} is still in progress. ${typeof scriptResult.message === "string" ? scriptResult.message : ""}`.trim());
         if (scriptResult.pendingReason === "dialog" && scriptResult.attention && typeof scriptResult.attention.text === "string") {
-            content.push({ type: "text", text: scriptResult.attention.text });
+            add("attention", scriptResult.attention.text);
         }
-        content.push({ type: "text", text: JSON.stringify({ pending: true, runId: scriptResult.runId, pendingReason: scriptResult.pendingReason }, null, 2) });
+        add("marker", JSON.stringify({ pending: true, runId: scriptResult.runId, pendingReason: scriptResult.pendingReason }, null, 2));
     }
-    if (attention && attention.text !== scriptResult?.attention?.text) content.push({ type: "text", text: attention.text });
+    if (attention && attention.text !== scriptResult?.attention?.text) add("attention", attention.text);
     // Delimited like the hint block: content blocks arrive concatenated in some clients, and an
     // event line ending in a path followed immediately by the result body reads as one path.
-    if (events) content.push({ type: "text", text: `--- events ---\n${events.text}\n--- end events ---` });
+    if (events) add("events", `--- events ---\n${events.text}\n--- end events ---`);
     if (!rest.pending && rest.error !== undefined) {
         const where = rest.resolvedUpTo ? ` (resolved up to "${rest.resolvedUpTo}")` : "";
         const message = typeof rest.error === "string" && rest.error.trim() ? rest.error : "MCP call failed without an error message.";
         // A coded error reads `Error [<code>]: <message>` in every namespace; an uncoded one is unchanged.
         const code = typeof rest.code === "string" && rest.code.trim() ? ` [${rest.code}]` : "";
-        content.push({ type: "text", text: `Error${code}: ${message}${where}` });
-        if (rest.result !== undefined) content.push({ type: "text", text: JSON.stringify(rest.result, null, 2) });
+        add("error", `Error${code}: ${message}${where}`);
+        if (rest.result !== undefined) add("body", JSON.stringify(rest.result, null, 2));
     } else if (!rest.pending && !scriptResult) {
         const imageResult = callImageResult(rest.result);
         if (imageResult) {
-            content.push({ type: "text", text: JSON.stringify(imageResult.metadata, null, 2) });
-            content.push({ type: "image", data: imageResult.image.data, mimeType: imageResult.image.mimeType });
+            add("body", JSON.stringify(imageResult.metadata, null, 2));
+            add("image", { type: "image", data: imageResult.image.data, mimeType: imageResult.image.mimeType });
         } else {
             const body = typeof rest.result === "string" ? rest.result : JSON.stringify(rest.result ?? null, null, 2);
-            content.push({ type: "text", text: body });
+            add("body", body);
         }
         if (rest.truncated) {
             const text = rest.shown !== undefined && rest.total !== undefined
                 ? `[truncated: showing ${rest.shown} of ${rest.total} items — raise maxLength or read a narrower path]`
                 : `[truncated: showing ${(rest.result as string).length} of ${rest.totalLength} chars — raise maxLength or read a narrower path]`;
-            content.push({ type: "text", text });
+            add("truncated", text);
         }
     }
-    if (tip) content.push({ type: "text", text: `--- tip (${tip.id}) ---\n${tip.text}` });
-    if (warning) content.push({ type: "text", text: `Warning: ${warning}` });
-    if (hint) content.push({ type: "text", text: `--- hint (${hint.kind}) ---\n${hint.text}` });
-    if (content.length === 0) content.push({ type: "text", text: "null" });
-    const resultType = !rest.pending && rest.error === undefined && !scriptResult
-        ? typeof rest.result === "string" ? "string" : "json"
-        : undefined;
-    return {
-        content,
-        isError: !rest.pending && rest.error !== undefined,
-        ...(resultType ? { _meta: { [PERSEPHONE_CALL_RESULT_TYPE_META_KEY]: resultType } } : {}),
-    };
+    if (tip) add("tip", `--- tip (${tip.id}) ---\n${tip.text}`);
+    if (warning) add("warning", `Warning: ${warning}`);
+    if (hint) add("hint", `--- hint (${hint.kind}) ---\n${hint.text}`);
+    if (content.length === 0) add("body", "null");
+    return { content, isError: !rest.pending && rest.error !== undefined, _meta: buildCallMeta(rest, roles, attention, scriptResult) };
 }

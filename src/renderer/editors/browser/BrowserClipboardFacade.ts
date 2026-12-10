@@ -1,12 +1,13 @@
 import { agentMayUseBrowserTestPower, BROWSER_TEST_POWER_REFUSAL } from "./agent-access";
 import type { BrowserEditor } from "./BrowserEditor";
 import { pageClipboardRecorderSource } from "./page-clipboard-recorder";
-import type { IAiMember, IAiVisionDescriptor, IAiVisible } from "ai-vision";
+import type { IAiVisionDescriptor, IAiVisible } from "ai-vision";
+import { callSensitivePolicy, toAgentMember, type IPersephoneAiMember } from "../../../shared/ai-vision-call-policy";
 
-const MEMBERS: readonly IAiMember[] = [
+const MEMBERS: readonly IPersephoneAiMember[] = [
     { name: "arm", kind: "method", signature: "arm()", summary: "Isolate the page's clipboard and observe its text/plain writes (current and future documents)." },
-    { name: "readText", kind: "method", signature: "readText() -> string | null", summary: "Last text/plain the page wrote; null until one is observed." },
-    { name: "writeText", kind: "method", signature: "writeText(text)", summary: "Stage text for the page's next clipboard read or Ctrl+V / Shift+Insert paste." },
+    { name: "readText", kind: "method", signature: "readText() -> string | null", summary: "Last text/plain the page wrote; null until one is observed.", sensitive: callSensitivePolicy("clipboard.readText") },
+    { name: "writeText", kind: "method", signature: "writeText(text)", summary: "Stage text for the page's next clipboard read or Ctrl+V / Shift+Insert paste.", sensitive: callSensitivePolicy("clipboard.writeText") },
 ];
 
 const registrations = new WeakMap<BrowserEditor, Map<string, string>>();
@@ -18,7 +19,7 @@ export class BrowserClipboardFacade implements IAiVisible {
         return {
             kind: "BrowserClipboard",
             summary: "The page's clipboard, isolated for tests; never reads the OS clipboard.",
-            members: MEMBERS,
+            members: MEMBERS.map(toAgentMember),
             help: "Call arm() before the page action. After arm(), copy, cut and paste (keys, context menu, Electron menu) and navigator.clipboard never touch the OS clipboard: copy and cut go to a private buffer, and paste delivers the staged writeText value (once), else the page's own last copy, as an untrusted paste event (insertText for an uncancelled editable target).",
             summarize: () => ({ kind: "BrowserClipboard" }),
         };

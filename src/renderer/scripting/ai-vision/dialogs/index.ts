@@ -53,7 +53,9 @@ const adapterFactories = new Map<symbol, AdapterFactory>([
     [trustBoardDialogId as unknown as symbol, (entry) => new TrustBoardDialogAdapter(entry)],
 ]);
 
-const MEMBERS: IAiVisionDescriptor["members"] = [];
+const MEMBERS: IAiVisionDescriptor["members"] = [
+    { name: "count", kind: "property", summary: "Number of open dialogs." },
+];
 
 /** A live, side-effect-free view of the renderer's modal dialog stack. */
 export class DialogsNode {
@@ -67,6 +69,10 @@ export class DialogsNode {
         const adapter = factory ? factory(entry) : new UnknownDialogAdapter(entry);
         this.adapters.set(entry, adapter);
         return adapter;
+    }
+
+    get count(): number {
+        return dialogsState.get().length;
     }
 
     get aiVision(): IAiVisionDescriptor {

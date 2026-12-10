@@ -1,4 +1,5 @@
 import { errMessage } from "../../../shared/utils";
+import type { IAttentionItem, ICallAttention } from "../../../shared/mcp-result-type";
 import type { ICallRequest, ICallResult } from "ai-vision";
 import { pages } from "../../api/pages";
 import { LogViewEditor } from "../../editors/log-view";
@@ -19,8 +20,13 @@ const reportedInlineDialogKeys = new Set<string>();
 
 interface PendingSignal {
     pending: true;
-    attention: { text: string };
+    attention: ICallAttention;
 }
+
+/** One attention section: the text the agent reads and the structured item behind it. */
+interface IAttentionSection { text: string; item: IAttentionItem }
+
+const DIALOG_FALLBACK_ATTENTION: ICallAttention = { text: DIALOG_FALLBACK_TEXT, items: [{ kind: "dialog" }] };
 
 export interface DialogWatcher {
     readonly pending: Promise<PendingSignal>;
@@ -61,7 +67,7 @@ export function watchForPendingDialog(): DialogWatcher {
         timer = setTimeout(() => {
             timer = undefined;
             if (candidate && dialogsState.get().includes(candidate)) {
-                resolvePending?.({ pending: true, attention: collectAttention() ?? { text: DIALOG_FALLBACK_TEXT } });
+                resolvePending?.({ pending: true, attention: collectAttention() ?? DIALOG_FALLBACK_ATTENTION });
             }
         }, PENDING_DIALOG_GRACE_MS);
     };
@@ -98,7 +104,7 @@ export async function resolveWithAttention(
             return withEvents({
                 path: request.path,
                 pending: true,
-                attention: collectAttention() ?? { text: DIALOG_FALLBACK_TEXT },
+                attention: collectAttention() ?? DIALOG_FALLBACK_ATTENTION,
             }, eventCursor);
         }
         return withAttentionAndEvents(raced, eventCursor);
@@ -121,7 +127,7 @@ function withEvents(result: ICallResult, cursor: number): ICallResult {
 }
 
 /** Collect a JSON-safe snapshot of blocking dialogs and the visible application popup. */
-export function collectAttention(): { text: string } | undefined {
+export function collectAttention(): ICallAttention | undefined {
     try {
         const dialogsNode = new DialogsNode();
         const menusNode = new MenusNode();
@@ -129,15 +135,20 @@ export function collectAttention(): { text: string } | undefined {
         const popup = getVisibleAppPopupMenu();
         if (popup) sections.push(formatPopup(menusNode));
         sections.push(...collectLogViewAttention());
-        return sections.length ? { text: sections.join("\n\n") } : undefined;
+        return sections.length
+            ? { text: sections.map((section) => section.text).join("\n\n"), items: sections.map((section) => section.item) }
+            : undefined;
     } catch (error) {
-        return { text: `Attention is required, but the visible UI could not be inspected: ${errMessage(error, "unknown inspection error")}.` };
+        return {
+            text: `Attention is required, but the visible UI could not be inspected: ${errMessage(error, "unknown inspection error")}.`,
+            items: [{ kind: "dialog" }],
+        };
     }
 }
 
 /** Scan parsed Log View model state; inline dialogs are not entries in dialogsState. */
-function collectLogViewAttention(): string[] {
-    const sections: string[] = [];
+function collectLogViewAttention(): IAttentionSection[] {
+    const sections: IAttentionSection[] = [];
     const unresolvedKeys = new Set<string>();
     for (const page of pages.query.pages) {
         const editor = page.mainEditor;
@@ -148,10 +159,13 @@ function collectLogViewAttention(): string[] {
             unresolvedKeys.add(key);
             if (reportedInlineDialogKeys.has(key)) continue;
             reportedInlineDialogKeys.add(key);
-            sections.push([
-                `An inline Log View dialog is unanswered on page ${JSON.stringify(page.title)} (id ${JSON.stringify(page.id)}): dialog ${JSON.stringify(entry.id)} of type ${JSON.stringify(entry.type)}.`,
-                `Wait for the user in the Log View page, then read pages.logView.dialogResult(${JSON.stringify(entry.id)}). The agent cannot answer this dialog.`,
-            ].join(" "));
+            sections.push({
+                text: [
+                    `An inline Log View dialog is unanswered on page ${JSON.stringify(page.title)} (id ${JSON.stringify(page.id)}): dialog ${JSON.stringify(entry.id)} of type ${JSON.stringify(entry.type)}.`,
+                    `Wait for the user in the Log View page, then read pages.logView.dialogResult(${JSON.stringify(entry.id)}). The agent cannot answer this dialog.`,
+                ].join(" "),
+                item: { kind: "dialog", ...(page.title ? { title: page.title } : {}) },
+            });
         }
     }
     for (const key of reportedInlineDialogKeys) {
@@ -160,13 +174,16 @@ function collectLogViewAttention(): string[] {
     return sections;
 }
 
-function formatDialog(dialogsNode: DialogsNode, index: number): string {
+function formatDialog(dialogsNode: DialogsNode, index: number): IAttentionSection {
     try {
         const adapter = dialogsNode.index(index);
-        if (!adapter) return DIALOG_FALLBACK_TEXT;
-        return formatResolvedDialog(adapter, index);
+        if (!adapter) return { text: DIALOG_FALLBACK_TEXT, item: { kind: "dialog" } };
+        return {
+            text: formatResolvedDialog(adapter, index),
+            item: { kind: "dialog", ...(adapter.title ? { title: adapter.title } : {}) },
+        };
     } catch (error) {
-        return `${DIALOG_FALLBACK_TEXT} (${errMessage(error, "dialog descriptor unavailable")})`;
+        return { text: `${DIALOG_FALLBACK_TEXT} (${errMessage(error, "dialog descriptor unavailable")})`, item: { kind: "dialog" } };
     }
 }
 
@@ -192,7 +209,11 @@ function formatResolvedDialog(adapter: DialogAdapter, index: number): string {
     ].join("\n");
 }
 
-function formatPopup(menusNode: MenusNode): string {
+function formatPopup(menusNode: MenusNode): IAttentionSection {
+    return { text: formatPopupText(menusNode), item: { kind: "menu" } };
+}
+
+function formatPopupText(menusNode: MenusNode): string {
     try {
         const adapter = menusNode.index(0);
         if (!adapter) return "Attention: a popup menu is open, but its menu node is no longer available.";

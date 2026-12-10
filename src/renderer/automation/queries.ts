@@ -1,4 +1,5 @@
 import { callOnRef } from "./ref";
+import { AUTOMATION_WAIT_MAX_MS } from "../../shared/ai-vision-call-policy";
 import { cdpExceptionMessage, type CdpSession } from "./CdpSession";
 import { VISIBLE_FN } from "./page-scripts";
 import { evaluateWithCandidates } from "./selector-execution";
@@ -166,7 +167,7 @@ export interface WaitForOptions {
 
 /** Wait using one of the browser_wait_for modes, without wrapping the result in an MCP response. */
 export async function waitFor(target: IAutomationTarget, options: WaitForOptions): Promise<void> {
-    const timeout = Math.max(0, Math.min(options.timeout ?? 10_000, 595_000));
+    const timeout = Math.max(0, Math.min(options.timeout ?? 10_000, AUTOMATION_WAIT_MAX_MS));
     const { mode } = options;
     if (mode.kind === "time") {
         await new Promise(resolve => setTimeout(resolve, Math.round(mode.seconds * 1000)));

@@ -1,4 +1,5 @@
 import { api } from "../../../ipc/renderer/api";
+import { codedError } from "../../../shared/coded-error";
 import { agentMayAccessBrowserPage, privateBrowserRefusal } from "./agent-access";
 import { browserTestAdoptionConsent } from "./BrowserTestAdoptionConsent";
 import type { BrowserEditor } from "./BrowserEditor";
@@ -19,7 +20,7 @@ export class BrowserTestPowerAdoption {
 
     async adopt(runId?: string): Promise<TestAdoptionResult> {
         const state = this.model.state.get();
-        if (!agentMayAccessBrowserPage(state)) throw new Error(privateBrowserRefusal(state));
+        if (!agentMayAccessBrowserPage(state)) throw codedError("private-page", privateBrowserRefusal(state));
         if (state.testPowerAdopted || state.openedByAgent) return this.grant();
         const policy = await api.getTestAdoptionPolicy();
         if (!policy.consentRequired) return this.grant();

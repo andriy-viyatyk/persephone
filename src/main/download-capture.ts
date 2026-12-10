@@ -6,13 +6,14 @@ import path from "node:path";
 import type { DownloadItem, WebContents } from "electron";
 import type { BrowserDownloadResult, BrowserDownloadWaitOptions } from "../ipc/browser-ipc";
 import { PendingRequests } from "../shared/pending-requests";
+import { AUTOMATION_WAIT_MAX_MS } from "../shared/ai-vision-call-policy";
 import { applicationProfileName } from "./application-profile";
 
 const CAPTURE_MAX_BYTES = 32 * 1024 * 1024;
 const CAPTURE_ORPHAN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const CAPTURE_TEMP_FOLDER = "persephone-test-downloads";
 const DEFAULT_DOWNLOAD_WAIT_TIMEOUT_MS = 10_000;
-const MAX_DOWNLOAD_WAIT_TIMEOUT_MS = 595_000;
+const MAX_DOWNLOAD_WAIT_TIMEOUT_MS = AUTOMATION_WAIT_MAX_MS;
 
 interface CaptureWaiter { webContents: WebContents; partPath?: string; item?: DownloadItem; claimed?: boolean; completed?: boolean; }
 

@@ -1,4 +1,4 @@
-import type { IAiMember } from "ai-vision";
+import { callWaitPolicy, type IPersephoneAiMember } from "../../../shared/ai-vision-call-policy";
 import type {
     IBrowserActionOptions, IBrowserClickOptions, IBrowserElementLocator, IBrowserKeyboardOptions,
     IBrowserSelectOptions, IBrowserTypeOptions,
@@ -20,18 +20,18 @@ interface BrowserPlaywrightAliasHost {
 }
 
 /** Descriptor-only aliases for common Playwright names; all calls delegate to the facade. */
-export const BROWSER_PLAYWRIGHT_ALIAS_MEMBERS: readonly IAiMember[] = [
+export const BROWSER_PLAYWRIGHT_ALIAS_MEMBERS: readonly IPersephoneAiMember[] = [
     { name: "dblclick", kind: "method", signature: "dblclick(locator, options?)", summary: "Click twice with trusted input.", hidden: true },
     { name: "fill", kind: "method", signature: "fill(locator, text, options?)", summary: "Replace editable content, including native date/time/color/range values.", hidden: true },
     { name: "press", kind: "method", signature: "press(key, options?)", summary: "Press a key first; use options.target to target a locator.", hidden: true },
-    { name: "goto", kind: "method", signature: "goto(url, options?)", summary: "Navigate and wait; returns { url, status }.", hidden: true },
+    { name: "goto", kind: "method", signature: "goto(url, options?)", summary: "Navigate and wait; returns { url, status }.", hidden: true, wait: callWaitPolicy("goto") },
     { name: "selectOption", kind: "method", signature: "selectOption(locator, values, options?)", summary: "Select by string value or an array of string values.", hidden: true },
     { name: "setChecked", kind: "method", signature: "setChecked(locator, checked, options?)", summary: "Set a checkbox or radio state; radio buttons cannot be unchecked.", hidden: true },
     { name: "textContent", kind: "method", signature: "textContent(locator, options?)", summary: "Read the first match's text content, or null.", hidden: true },
     { name: "inputValue", kind: "method", signature: "inputValue(locator, options?)", summary: "Read the first input value, or null.", hidden: true },
-    { name: "waitForTimeout", kind: "method", signature: "waitForTimeout(ms)", summary: "Wait for milliseconds.", hidden: true },
-    { name: "goBack", kind: "method", signature: "goBack(options?)", summary: "Navigate back and return { url, status }.", hidden: true },
-    { name: "goForward", kind: "method", signature: "goForward(options?)", summary: "Navigate forward and return { url, status }.", hidden: true },
+    { name: "waitForTimeout", kind: "method", signature: "waitForTimeout(ms)", summary: "Wait for milliseconds.", hidden: true, wait: callWaitPolicy("waitForTimeout") },
+    { name: "goBack", kind: "method", signature: "goBack(options?)", summary: "Navigate back and return { url, status }.", hidden: true, wait: callWaitPolicy("goBack") },
+    { name: "goForward", kind: "method", signature: "goForward(options?)", summary: "Navigate forward and return { url, status }.", hidden: true, wait: callWaitPolicy("goForward") },
 ];
 
 /** Each text completes the resolver's "Did you mean …?" line. */

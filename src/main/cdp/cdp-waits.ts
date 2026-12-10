@@ -3,6 +3,7 @@ import type { BrowserResponsePattern, BrowserResponseResult, BrowserResponseWait
 import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
 import { boardFrameRegistry } from "../board-host/BoardFrameRegistry";
 import { errMessage, isRecord } from "../../shared/utils";
+import { AUTOMATION_WAIT_MAX_MS } from "../../shared/ai-vision-call-policy";
 import { boundedResponseBody, ensureNetworkCollector, forgetOwnedFrameSession, getNetworkCollector, getOwnedTargetSessions } from "./cdp-network-collector";
 import type { CdpEventHandler, CdpFeatureTarget } from "./CdpTarget";
 
@@ -70,7 +71,7 @@ export async function armResponseWait(
         cleanupRegistration();
         if (error) reject(error); else if (result) resolve(result);
     };
-    const timer = setTimeout(() => finish(new Error(`Timed out waiting for response after ${timeout} ms (timeout ${timeout} ms).`)), Math.min(timeout, 595_000));
+    const timer = setTimeout(() => finish(new Error(`Timed out waiting for response after ${timeout} ms (timeout ${timeout} ms).`)), Math.min(timeout, AUTOMATION_WAIT_MAX_MS));
     cleanupEvent = cdp.subscribeCdpEvents((method, raw, sessionId) => {
         if (!sessions.has(sessionId) || !isRecord(raw) || typeof raw.requestId !== "string") return;
         const id = `${sessionId ?? ""}\u0000${raw.requestId}`;
@@ -152,7 +153,7 @@ export async function armNavigationWait(
     const kind = request.kind ?? "navigation";
     if (kind !== "navigation" && kind !== "url") throw new Error("Navigation wait kind is invalid.");
     const timeout = typeof request.timeout === "number" && Number.isFinite(request.timeout)
-        ? Math.max(1, Math.min(request.timeout, 595_000)) : 10_000;
+        ? Math.max(1, Math.min(request.timeout, AUTOMATION_WAIT_MAX_MS)) : 10_000;
     let urlMatches: (url: string) => boolean = () => true;
     if (kind === "url") {
         if (typeof request.urlPattern === "string") {

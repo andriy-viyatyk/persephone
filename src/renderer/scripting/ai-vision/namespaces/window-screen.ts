@@ -1,3 +1,4 @@
+import { toAgentMember } from "../../../../shared/ai-vision-call-policy";
 import { EditorId } from "../../../../shared/editor-ids";
 import { pages } from "../../../api/pages";
 import type { IBrowserAccessFlags } from "../../../editors/browser/agent-access";
@@ -59,7 +60,7 @@ export function describeWindowScreen(_instance: unknown): IAiVisionDescriptor {
     return {
         kind: "WindowScreen",
         summary: "Persephone's own window: accessibility tree and automation.",
-        members: [...BROWSER_AUTOMATION_MEMBERS, { name: "recording", kind: "property", summary: "Record the window, active page or editor area as video.", node: true }],
+        members: [...BROWSER_AUTOMATION_MEMBERS.map(toAgentMember), { name: "recording", kind: "property", summary: "Record the window, active page or editor area as video.", node: true }],
         groups: AUTOMATION_MEMBER_GROUPS,
         provide: (name) => name === "recording" ? { value: instance.recording } : undefined,
         help: WINDOW_SCREEN_HELP,

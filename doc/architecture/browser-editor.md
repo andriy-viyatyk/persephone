@@ -519,7 +519,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/BrowserDownloadCapture.ts` | Renderer | Browser facade adapter for armed test-page download capture |
 | `src/renderer/editors/browser/BrowserClipboardFacade.ts`, `page-clipboard-recorder.ts` | Renderer / page | Page-produced copy recording and scoped synthetic next-paste input; never reads the OS clipboard |
 | `src/renderer/editors/browser/BrowserClock.ts`, `browser-clock-script.ts` | Renderer / page | Per-page fake-time state and document-start timer patching |
-| `src/test-host/storage-state-redaction.ts` | Test host | Sensitive browser state classification and log/report redaction |
+| `src/test-host/storage-state-redaction.ts` | Test host | Secret scrubbing for logs and reports (`StorageStateRedactor`); sensitive-member classification lives in `src/shared/ai-vision-call-policy.ts` |
 | `src/test-host/captured-downloads.ts` | Test host | Copies captured files into run output and attaches report metadata |
 | `src/main/tor-service.ts` | Main | Tor process lifecycle: spawn/kill tor.exe, restart, per-partition SOCKS5 proxy (armed before the daemon starts so the partition fails closed), torrc generation, exit-IP lookup |
 | `src/main/tor-src-protocol.ts`, `src/main/routed-fetch-protocol.ts` | Main | Tor partition policy plus the shared simple routed-fetch implementation |
@@ -1487,8 +1487,9 @@ future documents before page-authored scripts. It covers the main frame and same
 OOPIFs are outside this registration. Storage-state capture reads cookies (including HttpOnly cookies)
 and current-origin local/session storage; applying it sets profile cookies and seeds Web Storage with
 a temporary init script. Because state contains sign-in material, the test host's
-`storage-state-redaction.ts` classifies storage state, storage writes, init source, and apply arguments
-before writing logs, reports, or failure bundles. Storage helpers are facaded separately by
+shared classifier in `src/shared/ai-vision-call-policy.ts` (used by the test host and the MCP request log)
+classifies storage state, storage writes, init source, apply arguments, and clipboard members before
+writing logs, reports, or failure bundles. Storage helpers are facaded separately by
 `BrowserStorageFacade`.
 
 Request routes use declarative actions through the existing browser IPC and CDP target lifecycle.
@@ -1731,7 +1732,9 @@ calling app window.
 
 Browser targets are checked for `isIncognito`, `isTor`, and ephemeral `openedByAgent` provenance.
 User-owned private pages are inaccessible; an agent-opened private page is accessible to that agent
-until restored. The rule lives in `editors/browser/agent-access.ts` and also guards AiVision page
+until restored. The rule lives in `editors/browser/agent-access.ts` (its pure predicates in
+`shared/browser-agent-access.ts`, which the test runner also uses on `pages.all` flags; a thrown refusal carries the
+code `private-page`) and also guards AiVision page
 summaries. The app target is refused while its active page is private because its snapshot includes
 that page. Inactive pages are hidden and absent from the AX tree. This browser-automation boundary
 does not constrain trusted `script.execute`.

@@ -137,7 +137,7 @@ export class TestLauncher {
         const state = this.child; this.child = undefined;
         // Close through the app first so it saves the profile's session state; killing is the fallback.
         if (state && state.exited === undefined && this.client) {
-            try { await this.client.call("window.close", [], Math.min(this.timeouts.shutdown, this.timeouts.request)); }
+            try { await this.client.call("window.close", [], { timeout: Math.min(this.timeouts.shutdown, this.timeouts.request) }); }
             catch { /* Best-effort; the bounded kill below still runs. */ }
         }
         // Every wait below is bounded: a stop that never returns hangs an unattended run.

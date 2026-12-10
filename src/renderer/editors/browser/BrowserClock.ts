@@ -1,5 +1,6 @@
 import type { IAiMember, IAiVisionDescriptor, IAiVisible } from "ai-vision";
 import { agentMayAccessBrowserPage, privateBrowserRefusal } from "./agent-access";
+import { codedError } from "../../../shared/coded-error";
 import type { BrowserEditor } from "./BrowserEditor";
 import { buildBrowserClockSource } from "./browser-clock-script";
 
@@ -120,7 +121,7 @@ export class BrowserClock implements IAiVisible {
 
     private requireAccess(): void {
         const state = this.model.state.get();
-        if (!agentMayAccessBrowserPage(state)) throw new Error(privateBrowserRefusal(state));
+        if (!agentMayAccessBrowserPage(state)) throw codedError("private-page", privateBrowserRefusal(state));
     }
 
     private registry(): ClockRegistry {

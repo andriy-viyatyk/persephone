@@ -3,6 +3,7 @@ import { BrowserWindow } from "electron";
 import { getSnipToolPath } from "./snip-service";
 import { errMessage } from "../shared/utils";
 import { isWindows } from "../shared/platform";
+import type { ICallAttention } from "../shared/mcp-result-type";
 
 export type NativeDialogKind = "file" | "folder" | "messageBox";
 
@@ -155,16 +156,22 @@ export async function cancelNativeDialogs(browserWindow: BrowserWindow): Promise
 export async function getNativeDialogAttention(
     browserWindow: BrowserWindow | undefined,
     windowIndex?: number,
-): Promise<{ text: string } | undefined> {
+): Promise<ICallAttention | undefined> {
     if (!browserWindow || windowIndex === undefined) return undefined;
     const state = await getNativeDialogState(browserWindow);
     if (!state.open || !state.kind) return undefined;
     const dialogName = state.kind === "messageBox" ? "messageBox" : state.kind;
     if (!isWindows) {
-        return { text: "Attention: a native " + dialogName + " dialog is open in window " + windowIndex
-            + "; native dialog cancellation is not available on this platform. Close the dialog manually." };
+        return {
+            text: "Attention: a native " + dialogName + " dialog is open in window " + windowIndex
+                + "; native dialog cancellation is not available on this platform. Close the dialog manually.",
+            items: [{ kind: "native", windowIndex }],
+        };
     }
     const title = state.title ? " (title: " + state.title + ")" : "";
-    return { text: "Attention: a native " + dialogName + " dialog is open in window " + windowIndex
-        + title + "; call windows[" + windowIndex + "].nativeDialog.dismiss() to cancel it." };
+    return {
+        text: "Attention: a native " + dialogName + " dialog is open in window " + windowIndex
+            + title + "; call windows[" + windowIndex + "].nativeDialog.dismiss() to cancel it.",
+        items: [{ kind: "native", windowIndex, ...(state.title ? { title: state.title } : {}) }],
+    };
 }

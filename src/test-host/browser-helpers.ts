@@ -1,8 +1,9 @@
-import type { McpClient } from "./client.js";
+import { isNoItemError, type McpClient } from "./client.js";
 import type { TestContext } from "./context.js";
 import { errMessage } from "../shared/utils.js";
 import type { TestWindowOwner } from "./test-window.js";
-import { EnvironmentStopError } from "./attention-policy.js";
+import { EnvironmentStopError, UnexpectedAttentionError } from "./attention-policy.js";
+import { agentMayAccessBrowserPage, type IBrowserAccessFlags } from "../shared/browser-agent-access.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { BrowserCookie } from "../ipc/browser-ipc.js";
@@ -14,7 +15,7 @@ const ADOPTION_POLL_INTERVAL_MS = 500;
 const ADOPTION_PROMPT_TIMEOUT_MS = 120_000;
 
 type LogHostEvent = (event: string, details: Record<string, unknown>) => void;
-export interface BrowserPage { id: string; editor: string; title?: string; url?: string; }
+export interface BrowserPage extends IBrowserAccessFlags { id: string; editor: string; title?: string; url?: string; }
 export interface UsePageOptions { url?: string | RegExp; title?: string | RegExp; }
 export interface TestStorageState { cookies: BrowserCookie[]; origins: Array<{ origin: string; localStorage: Array<{ name: string; value: string }>; sessionStorage: Array<{ name: string; value: string }> }>; }
 export type StorageStateInput = TestStorageState | string;
@@ -82,7 +83,7 @@ export async function usePage(
 ): Promise<object> {
     assertActive();
     validateUsePageOptions(options);
-    const pages = pageList(await testWindow.call(getClient(), "pages.all", undefined, requestTimeout));
+    const pages = pageList(await testWindow.call(getClient(), "pages.all", undefined, { timeout: requestTimeout }));
     assertActive();
     const matches = pages.filter((page) => page.editor === "browser-view"
         && matchesCriterion(options.url, page.url, (url, criterion) => typeof criterion === "string"
@@ -114,7 +115,7 @@ async function adoptPage(
 ): Promise<void> {
     const deadline = Date.now() + ADOPTION_PROMPT_TIMEOUT_MS;
     for (;;) {
-        const result = await testWindow.call(getClient(), `pages[${JSON.stringify(pageId)}].editor.adoptForTestRun`, [testWindow.runId], requestTimeout, undefined, true);
+        const result = await testWindow.call(getClient(), `pages[${JSON.stringify(pageId)}].editor.adoptForTestRun`, [testWindow.runId], { timeout: requestTimeout, dialog: true });
         assertActive();
         if (result === "adopted") return;
         if (result !== "waiting-for-user") throw new Error("The browser page returned an unexpected test access answer.");
@@ -281,6 +282,13 @@ async function readSnapshot(client: McpClient, phase: string, log: LogHostEvent,
     const untrackablePopups = new Set<string>();
     const errors: string[] = [];
     for (const page of browserPages) {
+        // A private page the user opened refuses agent reads; the owner's predicate decides from the `pages.all` flags.
+        if (!agentMayAccessBrowserPage(page)) {
+            popups.set(page.id, new Set());
+            untrackablePopups.add(page.id);
+            log("cleanup", { action: "popup-snapshot", phase, pageId: page.id, ok: true, inaccessible: true });
+            continue;
+        }
         try {
             const values = await readWithAttentionRetry(client, `pages[${JSON.stringify(page.id)}].editor.popups`, undefined, client.timeouts.cleanup ?? 3000, testWindow);
             popups.set(page.id, new Set(Array.isArray(values) ? values.flatMap((popup) =>
@@ -288,16 +296,10 @@ async function readSnapshot(client: McpClient, phase: string, log: LogHostEvent,
         } catch (error) {
             if (error instanceof EnvironmentStopError) throw error;
             const message = errMessage(error);
-            if (message.includes("Agent access is disabled for privacy protection")) {
-                popups.set(page.id, new Set());
-                untrackablePopups.add(page.id);
-                log("cleanup", { action: "popup-snapshot", phase, pageId: page.id, ok: true, inaccessible: true });
-            } else {
-                log("cleanup", { action: "popup-snapshot", phase, pageId: page.id, ok: false, error: message });
-                popups.set(page.id, new Set());
-                untrackablePopups.add(page.id);
-                errors.push(`Could not inspect popups on page ${page.id}: ${message}`);
-            }
+            log("cleanup", { action: "popup-snapshot", phase, pageId: page.id, ok: false, error: message });
+            popups.set(page.id, new Set());
+            untrackablePopups.add(page.id);
+            errors.push(`Could not inspect popups on page ${page.id}: ${message}`);
         }
     }
     log("cleanup", { action: "snapshot-complete", phase, pageIds: browserPages.map(({ id }) => id) });
@@ -315,6 +317,9 @@ function pageList(value: unknown): BrowserPage[] {
             editor: typeof page.editor === "string" ? page.editor : "",
             ...(typeof page.title === "string" ? { title: page.title } : {}),
             ...(typeof page.url === "string" ? { url: page.url } : {}),
+            ...(typeof (page as { isIncognito?: unknown }).isIncognito === "boolean" ? { isIncognito: (page as { isIncognito: boolean }).isIncognito } : {}),
+            ...(typeof (page as { isTor?: unknown }).isTor === "boolean" ? { isTor: (page as { isTor: boolean }).isTor } : {}),
+            ...((page as { openedByAgent?: unknown }).openedByAgent === true ? { openedByAgent: true } : {}),
         }] : []);
 }
 
@@ -378,14 +383,16 @@ async function sweepRendererDialogs(
     let found = false;
     // A popup menu left open answers every later call with attention, like a dialog; close it first.
     try {
-        const items = await boundedCall(client, "menus[0].items", undefined, timeout, testWindow, true);
-        found = true;
-        await boundedCall(client, "menus[0].close", [], timeout, testWindow, true);
-        log("cleanup", { action: "close-popup-menu", phase, items: Array.isArray(items) ? items.length : undefined, ok: true });
+        if (await openCount(client, "menus", timeout, testWindow) !== 0) {
+            const items = await boundedCall(client, "menus[0].items", undefined, timeout, testWindow, true);
+            found = true;
+            await boundedCall(client, "menus[0].close", [], timeout, testWindow, true);
+            log("cleanup", { action: "close-popup-menu", phase, items: Array.isArray(items) ? items.length : undefined, ok: true });
+        }
     } catch (error) {
         if (error instanceof EnvironmentStopError) throw error;
         const message = errMessage(error);
-        if (!message.includes('No item 0 in "menus"')) {
+        if (!isNoItemError(error)) {
             const failure = `Could not close a popup menu during ${phase}: ${message}`;
             errors.push(failure);
             log("cleanup", { action: "close-popup-menu", phase, ok: false, error: failure });
@@ -394,12 +401,13 @@ async function sweepRendererDialogs(
     for (let index = 0; index < 5; index++) {
         let title: unknown;
         try {
+            if (await openCount(client, "dialogs", timeout, testWindow) === 0) break;
             title = await boundedCall(client, "dialogs[0].title", undefined, timeout, testWindow, true);
         } catch (error) {
             if (error instanceof EnvironmentStopError) throw error;
             const message = errMessage(error);
             // An empty dialog list reports `No item 0 in "dialogs"` (older builds: a read of undefined).
-            if (message.includes('No item 0 in "dialogs"') || message.includes("Cannot read properties of undefined (reading 'title')")) break;
+            if (isNoItemError(error)) break;
             const failure = `Could not inspect renderer dialogs during ${phase}: ${message}`;
             errors.push(failure);
             log("cleanup", { action: "renderer-dialog-inspection", phase, ok: false, error: failure });
@@ -430,7 +438,18 @@ function isPending(value: unknown): value is { pending: true } {
 }
 
 async function boundedCall(client: McpClient, apiPath: string, args: unknown[] | undefined, timeout: number, testWindow: TestWindowOwner, dialog = false): Promise<unknown> {
-    return testWindow.call(client, apiPath, args, timeout, undefined, dialog);
+    return testWindow.call(client, apiPath, args, { timeout, dialog });
+}
+
+/** `menus.count` / `dialogs.count`; undefined when the app has no such member (an older build), so the caller indexes `[0]` as before. */
+async function openCount(client: McpClient, root: "menus" | "dialogs", timeout: number, testWindow: TestWindowOwner): Promise<number | undefined> {
+    try {
+        const count = await boundedCall(client, `${root}.count`, undefined, timeout, testWindow, true);
+        return typeof count === "number" ? count : undefined;
+    } catch (error) {
+        if (error instanceof EnvironmentStopError) throw error;
+        return undefined;
+    }
 }
 
 async function readWithAttentionRetry(client: McpClient, apiPath: string, args: unknown[] | undefined, timeout: number, testWindow: TestWindowOwner): Promise<unknown> {
@@ -439,12 +458,11 @@ async function readWithAttentionRetry(client: McpClient, apiPath: string, args: 
         try { return await boundedCall(client, apiPath, args, timeout, testWindow); }
         catch (error) {
             lastError = error;
-            const message = errMessage(error);
-            if (!message.includes("attention") && !(error instanceof EnvironmentStopError)) throw error;
+            if (!(error instanceof UnexpectedAttentionError) && !(error instanceof EnvironmentStopError)) throw error;
             if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, client.timeouts.poll));
         }
     }
     if (lastError instanceof EnvironmentStopError) throw lastError;
-    if (errMessage(lastError).includes("in the test window")) throw lastError;
+    if (lastError instanceof UnexpectedAttentionError && lastError.origin === "inside") throw lastError;
     throw new EnvironmentStopError("A dialog or popup menu requires attention in another window.");
 }

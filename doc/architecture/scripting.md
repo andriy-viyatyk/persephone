@@ -1185,6 +1185,24 @@ declared timeout, the session setting, or its 30-second fallback and return its 
 forwarded calls continue to use the renderer bridge's 30-second default (with existing longer
 deadlines for blocking calls and automation waits).
 
+The deadline for automation waits comes from `classifyCall` in `src/shared/ai-vision-call-policy.ts`, the one owner
+of forwarded-call member facts. Wait members (`waitFor`, `waitForSelector`, `waitForNavigation`, `waitForURL`,
+`waitForResponse`, `waitForDownload`, `navigateAndWait`, `back`, `forward`, `reload`, `wait` and the Playwright
+aliases) declare `wait: callWaitPolicy("<member>")` on their descriptor rows; the policy reads the requested wait from
+the call arguments for every page spelling (`page`, `pages[i]`, `pages.activePage`, a call written in the path) and
+`window.screen`, and the bridge allows that wait plus five seconds, never less than the 30-second default and at most
+600 seconds. The same classifier decides whether the renderer waits for startup restore before resolving a path
+(`call-command.ts`). `toAgentMember` strips the policy fields so `$describe` output is unchanged.
+
+Every `call` result also carries a structured `_meta` next to its text blocks, so a client never has to parse the
+prose. `buildCallMeta` (`src/main/mcp/tools/call-result-meta.ts`) writes `persephone/blocks` (the role of each content
+block), `persephone/resultType`, and, when they apply, `persephone/pending`, `persephone/attention` (text plus items
+stamped with their window index by `fillWindowIndex`; native attention is merged by `mergeAttention`),
+`persephone/truncated` and `persephone/error` (the error code). The key names, wire types and the validated reader
+`readCallMeta` live in `src/shared/mcp-result-type.ts`; the test runner reads them through it and keeps the prose parse
+only as a fallback for apps that send no `_meta`. The request log and the runner redact sensitive members
+(storage, clipboard, init-script source) through the one classifier in `ai-vision-call-policy.ts`.
+
 Positional arguments for shared call-surface operations are checked by the package's
 process-neutral `argument-validation` module. It reports the rejected value and runtime type, validates required
 and optional parameters, numeric bounds, and live choices, and supplies a copy-paste usage example.

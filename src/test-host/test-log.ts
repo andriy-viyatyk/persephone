@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { formatStep } from "./step-format.js";
-import { sensitiveMemberKind, sensitiveSummary, StorageStateRedactor } from "./storage-state-redaction.js";
+import { SENSITIVE_KIND_RULES, sensitiveKindOfPath, summarizeSensitive } from "../shared/ai-vision-call-policy.js";
+import { StorageStateRedactor } from "./storage-state-redaction.js";
 
 export type TestLogEvent = Record<string, unknown> & { event: string };
 
@@ -29,17 +30,16 @@ export class TestLog {
 
 export function stepEventArguments(operation: "call" | "callText" | "set", apiPath: string | undefined, args: unknown, redactor?: StorageStateRedactor): string | undefined {
     if (args === undefined) return undefined;
-    const sensitiveKind = sensitiveMemberKind(apiPath);
-    if (sensitiveKind) return sensitiveSummary(args, sensitiveKind);
+    const sensitiveKind = sensitiveKindOfPath(apiPath);
+    if (sensitiveKind) return summarizeSensitive(sensitiveKind, "value", args);
     const formatted = formatStep(operation, apiPath, args, redactor);
     const prefix = `${operation} ${apiPath ?? "<overview>"} `;
     return formatted.slice(prefix.length);
 }
 
 export function resultPreview(value: unknown, apiPath?: string, redactor?: StorageStateRedactor): string {
-    const sensitiveKind = sensitiveMemberKind(apiPath);
-    if (sensitiveKind === "storage-state" || sensitiveKind === "apply-storage-state" || sensitiveKind === "init-script"
-        || sensitiveKind === "clipboard-read" || sensitiveKind === "clipboard-write" || sensitiveKind === "clipboard-reset") return sensitiveSummary(value, sensitiveKind);
+    const sensitiveKind = sensitiveKindOfPath(apiPath);
+    if (sensitiveKind && !SENSITIVE_KIND_RULES[sensitiveKind].resultIsPublic) return summarizeSensitive(sensitiveKind, "result", value);
     let serialized: string;
     try { serialized = typeof value === "string" ? redactor?.scrub(value) ?? value : JSON.stringify(redactor?.redact(value) ?? value); }
     catch { serialized = "[result unavailable for preview]"; }

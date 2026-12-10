@@ -254,6 +254,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Renderer AiVision root and namespace descriptors (the renderer side of path calls, including bounded `script.execute`/`script.result` handles) | `/src/renderer/scripting/ai-vision/` |
 | AiVision descriptor extensions (descriptor-owned `provide` for computed members, returned-node identity, and curated UI-element declarations with optional spatial phrases) | `ai-vision` npm package |
 | Remote AiVision timeout precedence (per-call, remote-declared, session `boards.callTimeoutMs`, and built-in fallback) | `/src/shared/ai-vision-timeout.ts` |
+| Forwarded `call` member policy: wait members' bridge deadline, startup-restore decision, descriptor `wait` rows (`classifyCall`, `CALL_MEMBER_POLICY`); sensitive members, per-kind summaries and the one classifier for the request log and the test runner (`sensitiveKindOfPath`, `SENSITIVE_KIND_RULES`) | `/src/shared/ai-vision-call-policy.ts` |
 | Renderer dialog AiVision adapters (safe fields, button actions, cancellation, password privacy) | `/src/renderer/scripting/ai-vision/dialogs/` |
 | Renderer popup-menu AiVision adapter (`menus[0]`, nested item paths, click/close) | `/src/renderer/scripting/ai-vision/menus/` |
 | Menu Bar AiVision descriptor (live folders/selection, strict ID-based open, and curated Menu Bar elements) | `/src/renderer/scripting/ai-vision/namespaces/menu-bar.ts` |
@@ -436,7 +437,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Once-per-run user consent memory for adopting a user-opened page for tests (per run id and page, last 8 runs) | `/src/renderer/editors/browser/BrowserTestAdoptionConsent.ts` |
 | Windows the test runner created (no consent prompt for adoption in them) | `/src/main/test-mode/runner-windows.ts` |
 | The one "private page session" rule in main (Tor, or in-memory and not the app session); used by downloads, client certificates and process metrics | `/src/main/browser/private-session.ts` |
-| Browser init scripts and storage state (document-start scripts, cookie/Web Storage capture and apply, redacted test logging) | `/src/main/cdp/cdp-init-scripts.ts`, `/src/main/cdp/cdp-storage-state.ts`, `/src/renderer/editors/browser/BrowserStorageState.ts`, `/src/renderer/editors/browser/BrowserStorageFacade.ts`, `/src/test-host/storage-state-redaction.ts` |
+| Browser init scripts and storage state (document-start scripts, cookie/Web Storage capture and apply, redacted test logging) | `/src/main/cdp/cdp-init-scripts.ts`, `/src/main/cdp/cdp-storage-state.ts`, `/src/renderer/editors/browser/BrowserStorageState.ts`, `/src/renderer/editors/browser/BrowserStorageFacade.ts`, `/src/test-host/storage-state-redaction.ts`, `/src/shared/ai-vision-call-policy.ts` |
 | Browser request routing (page-scoped Fetch interception and routed-request log metadata) | `/src/main/cdp/cdp-request-routes.ts`, `/src/main/network-logger.ts`, `/src/renderer/editors/browser/BrowserRequestRoutes.ts` |
 | Browser captured downloads (test-page capture, MIME/URL metadata and run-folder attachment) | `/src/main/download-capture.ts`, `/src/renderer/editors/browser/BrowserDownloadCapture.ts`, `/src/test-host/captured-downloads.ts`, `/src/test-host/url-redaction.ts` |
 | Browser page clipboard recorder and facade (page-produced copy text and scoped next-paste input) | `/src/renderer/editors/browser/page-clipboard-recorder.ts`, `/src/renderer/editors/browser/BrowserClipboardFacade.ts` |
@@ -586,7 +587,10 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Product test-host async polling matcher adapter and `Expect` / `PollMatchers` types | `/src/test-host/poll-expect.ts` |
 | Test-runner whole-value read limit (unbounded default, with explicit caller caps preserved) | `/src/test-host/model-call-options.ts` |
 | Test-window owner (selects/creates the run window, including named windows, scopes app paths, and validates its live identity) | `/src/test-host/test-window.ts` |
-| Test-runner attention policy (retries side-effect-free bookkeeping reads and stops on environment failures) | `/src/test-host/attention-policy.ts` |
+| Test-runner attention policy (one decision table for structured `persephone/attention` items and the legacy text fallback; `UnexpectedAttentionError`; stops on environment failures) | `/src/test-host/attention-policy.ts` |
+| Structured `call` result `_meta`: key names, wire types and the validated reader `readCallMeta` (`persephone/blocks`, pending, attention, truncated, error, resultType); the runner reads it instead of the prose | `/src/shared/mcp-result-type.ts` |
+| Building the `call` `_meta` and merging native with renderer attention (`mergeAttention`, `fillWindowIndex`, `buildCallMeta`) | `/src/main/mcp/tools/call-result-meta.ts` |
+| Pure agent-access predicates for browser pages (`agentMayAccessBrowserPage`), shared by the renderer's `agent-access.ts` and the test runner | `/src/shared/browser-agent-access.ts` |
 | Per-attempt failure bundle (page screenshots and bounded, redacted page/console/network diagnostics) | `/src/test-host/failure-bundle.ts` |
 | One isolated test attempt (context/setup, failure capture, cleanup and source location) | `/src/test-host/test-attempt.ts` |
 | Test-file hook export validation and per-attempt hook phases, step attribution, and hook logging | `/src/test-host/file-hooks.ts` |
@@ -623,7 +627,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Electron process metrics snapshot (memory, CPU, uptime, and owning window/webview/frame URLs) | `/src/main/mcp/ai-vision/main-process-metrics.ts` |
 | MCP tool definitions (the `call` tool — the whole manifest — as data) | `/src/main/mcp/tools/` |
 | MCP server factory (manifest assembly and guide-resource registration) | `/src/main/mcp/server-factory.ts` |
-| MCP `call` routing and result formatting (renderer forwarding, per-session hint dedupe/reset, timeout/attention handling, script-specific pending results, path prefixing, and native image content blocks) | `/src/main/mcp/tools/call-tools.ts` |
+| MCP `call` routing and result formatting (renderer forwarding, per-session hint dedupe/reset, timeout/attention handling, script-specific pending results, path prefixing, native image content blocks, and the structured `_meta` of every result) | `/src/main/mcp/tools/call-tools.ts` |
 | Main-process JSON persistence (validated load, serialized atomic async writes, synchronous save path, nested file-path-safe temporary names) | `/src/main/json-file-store.ts` |
 | Main-process electron-store wrapper (lazily creates the per-profile `config.json` store after the active `userData` path is applied) | `/src/main/e-store.ts` |
 | Per-window native dialog tracking, attention snapshots, and cancellation through the native dialog helper | `/src/main/native-dialog-tracker.ts` |
@@ -647,7 +651,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Renderer AiVision UI walkthrough (`ui.guide.step` / `end`) and its curated-control provider | `/src/renderer/scripting/ai-vision/namespaces/ui-guide.ts`, `/src/renderer/scripting/ai-vision/namespaces/ui.ts` |
 | Agent highlight overlay (the package's dependency-free ring and explanation card; `window.__aiVisionHighlight`; fixed accent palette; visibility-based removal keeps rings from surviving hidden controls; the source remains ASCII-only for injection into contexts without a module graph) | `ai-vision/dom` |
 | Highlight API (`app.ui.highlightElement` / `clearHighlights`; lazily installs and caches the package overlay, resetting the loader promise on failure so a retry is possible) | `/src/renderer/api/ui.ts` |
-| Renderer MCP `call` RPC handler and request history/log | `/src/renderer/api/mcp/mcp-call-rpc.ts`, `/src/renderer/api/mcp/request-log.ts` |
+| Renderer MCP `call` RPC handler and request history/log (redacts through the shared sensitive-member classifier) | `/src/renderer/api/mcp/mcp-call-rpc.ts`, `/src/renderer/api/mcp/request-log.ts` |
 | Board-host RPC handlers (board calls/themes, per-frame `events.wait` cursors, validated link opening including host-page navigation, board opening, TypeScript project registration) | `/src/renderer/api/boards/board-host-rpc.ts`, `/src/renderer/api/ts-project-registry.ts` |
 | Board service settings and environment-variable RPC registration and renderer client | `/src/renderer/api/board-service-settings.ts`, `/src/renderer/api/board-service-vars.ts` |
 | Agent Tools call-tree node and typed search/toolset operations | `/src/renderer/scripting/ai-vision/namespaces/tools.ts`, `/src/renderer/api/tools/tool-search.ts`, `/src/renderer/api/tools/toolset-operations.ts` |
@@ -906,6 +910,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Bundled Excalidraw board (manifest, board bootstrap, library downloader, and committed prebuilt vendor `lib/`) | `/assets/boards/excalidraw/` |
 | Bundled REST Client board (manifest, request/response model, views, and board guide) | `/assets/boards/rest-client/` |
 | Agent-facing boards resource | `/assets/guides/agents/boards/` (hub `index.md`) |
+| Describe-table drift check (facade/registry, namespace `.d.ts` pairs and call-policy table vs descriptor rows; runs in `npm run lint`, `npm run describe-tables:check`) | `/scripts/describe-tables-check.mjs` |
 | Guide corpus check (front matter, 20,000-character page limit, 10,000 hub limit, links, exclude markers; `npm run guides:check`) | `/scripts/guides-check.mjs`, `/scripts/guides-check-entry.ts` |
 | Agent-facing AI Vision authoring resource | `/assets/guides/agents/ai-vision.md` |
 | Shared board stylesheet, copied into every board at creation (theme defaults + the opt-in `.p-*` chrome layer) | `/assets/board-base.css` |

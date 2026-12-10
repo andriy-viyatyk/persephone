@@ -1,3 +1,4 @@
+import { toAgentMember } from "../../../shared/ai-vision-call-policy";
 import type { EditorModelInstance } from "../../editors/base/EditorModel";
 import { ui } from "../../api/ui";
 import { createElements } from "ai-vision/dom";
@@ -50,7 +51,7 @@ export abstract class EditorFacadeBase<TEditor extends EditorModelInstance> {
     }
 
     protected describeEditor(description: EditorFacadeDescription): IAiVisionDescriptor {
-        const members = [...description.members];
+        const members = description.members.map(toAgentMember);
         if (description.identitySummaries) {
             members.splice(description.identityIndex ?? 0, 0,
                 { name: "id", kind: "property", summary: description.identitySummaries.id },

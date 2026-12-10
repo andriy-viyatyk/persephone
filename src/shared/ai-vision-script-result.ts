@@ -1,3 +1,5 @@
+import type { IAttentionItem } from "./mcp-result-type";
+
 /** `script.execute` / `script.result` marker for a run that has not finished (src/renderer/scripting/ai-vision/root.ts). */
 export type PendingScriptReason = "running" | "dialog";
 
@@ -6,7 +8,7 @@ export interface IPendingScriptResult {
     readonly runId: string;
     readonly pendingReason: PendingScriptReason;
     readonly message?: string;
-    readonly attention?: { readonly text?: unknown };
+    readonly attention?: { readonly text?: unknown; readonly items?: readonly IAttentionItem[] };
 }
 
 /**

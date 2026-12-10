@@ -252,7 +252,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── renderer-rpc.ts     # Renderer RPC server (in api/)
 │   ├── mcp/                # MCP call adapter and request history/log
 │   │   ├── mcp-call-rpc.ts # MCP call RPC handler; creates a ScriptContext and resolves AiVision
-│   │   └── request-log.ts  # Bounded MCP request history and server-log page integration
+│   │   └── request-log.ts  # Bounded MCP request history and server-log page integration; redacts via the shared call policy
 │   ├── boards/board-host-rpc.ts # Typed board-call/theme/open and TS-project RPC handlers
 │   ├── boards/board-page-router.ts # Board-specific page open interception, routing and queries
 │   ├── tools/              # Internal Agent Tools registry and plain typed operations

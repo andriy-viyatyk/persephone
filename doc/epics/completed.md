@@ -1,3 +1,25 @@
+## EPIC-234 — Call policy on member descriptors
+
+Completed 2026-12-10. Roadmap item 1.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(SCR-1, AUT-6, AUT-7, SCR-10; fixes BUG-6): one shared declaration of wait and sensitive members replaces the private
+path-regex lists in the `call` transport, the MCP entry, the request log and the test runner. Planned and implemented
+by Sonnet agents, plans reviewed and results verified by Claude, completion skills by Sonnet agents.
+[Epic doc](EPIC-234.md).
+
+- [x] US-2325: `src/shared/ai-vision-call-policy.ts` (`CALL_MEMBER_POLICY`, `classifyCall`) owns wait members and
+  startup restore; descriptor rows take `wait:` from it and `toAgentMember` keeps it out of `$describe`; automation
+  waits past 30 s work for every page spelling and alias (BUG-6).
+- [x] US-2326: sensitive members on descriptors; the request log and the runner redact through the same classifier,
+  including inline-argument spellings.
+- [x] US-2327: `call` results carry `_meta` (`persephone/pending|attention|truncated|blocks|error`,
+  `call-result-meta.ts`); the runner reads it first and keeps the prose parse for older apps; new `dialogs.count`,
+  `menus.count`; private-page refusals carry the `private-page` code.
+- [x] US-2328: `scripts/describe-tables-check.mjs` checks 28 facades and 7 namespace pairs in both directions and
+  every call-policy key against its descriptor row.
+- **Verified** live on Windows: 31–35 s waits, `$describe`, request-log redaction, `_meta`; UI suites 97 passed (dev)
+  and 35 passed against the previous release build. **Not checked live:** the `private-page` code, a native-dialog
+  attention item, a board-host wait over 30 s.
+
 ## EPIC-233 — Functional bug fixes from the 2026-12 refactoring review
 
 Completed 2026-12-10. Roadmap item 0.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md):

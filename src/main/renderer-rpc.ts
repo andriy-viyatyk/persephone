@@ -5,11 +5,12 @@ import { PendingRequests } from "../shared/pending-requests";
 import { codedError } from "../shared/coded-error";
 import { fromWireError } from "../shared/wire-error";
 import { errMessage } from "../shared/utils";
+import { DEFAULT_BRIDGE_TIMEOUT_MS } from "../shared/ai-vision-call-policy";
 import { openWindows } from "./open-windows";
 import { guardedIpcOn } from "./ipc-sender-guard";
 import { onWebContentsGone } from "./webcontents-lifetime";
 
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = DEFAULT_BRIDGE_TIMEOUT_MS;
 /** Pass when the caller owns the deadline and supplies a signal; undefined keeps the 30 s default. */
 export const RENDERER_REQUEST_NO_TIMEOUT = 0;
 export const RENDERER_REQUEST_TIMEOUT_MESSAGE = "Request timeout";

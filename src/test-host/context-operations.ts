@@ -11,7 +11,7 @@ import { runHostPoll } from "./poll.js";
 import { createContextExpect, type Expect } from "./poll-expect.js";
 import type { TestWindowOwner } from "./test-window.js";
 import type { TestLifetime } from "./test-timeout.js";
-import { sensitiveMemberKind, sensitiveSummary } from "./storage-state-redaction.js";
+import { pathWithoutCallArguments, SENSITIVE_KIND_RULES, sensitiveKindOfPath, summarizeSensitive, type SensitiveMemberKind } from "../shared/ai-vision-call-policy.js";
 import { copyCapturedDownload, type CapturedDownload, type DownloadAttachment } from "./captured-downloads.js";
 import { EnvironmentStopError } from "./attention-policy.js";
 
@@ -71,7 +71,7 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
     const checkAborted = lifetime.assertActive;
     const logStep = (event: string, operation: "call" | "callText" | "set", apiPath?: string, args?: unknown, details: Record<string, unknown> = {}) => {
         if (!log || quietDepth > 0) return;
-        log.write({ event, ...identity, operation, path: apiPath ?? "<overview>", ...(stepEventArguments(operation, apiPath, args, log.redactor) === undefined ? {} : { args: stepEventArguments(operation, apiPath, args, log.redactor) }), ...details });
+        log.write({ event, ...identity, operation, path: loggedPath(apiPath),...(stepEventArguments(operation, apiPath, args, log.redactor) === undefined ? {} : { args: stepEventArguments(operation, apiPath, args, log.redactor) }), ...details });
     };
     const call = async (apiPath?: string, args?: unknown, options: CallOptions = {}, prestarted = false) => {
         lifetime.assertActive();
@@ -80,7 +80,7 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
         if (!prestarted) logStep("step-start", "call", apiPath, args);
         registerSensitiveCall(apiPath, args);
         try {
-            let result = await testWindow.call(active, apiPath, args, options.timeout ?? timeouts.request, options.maxLength, options.dialog, options.allowNavigation);
+            let result = await testWindow.call(active, apiPath, args, { ...options, timeout: options.timeout ?? timeouts.request });
             lifetime.assertActive();
             if (apiPath?.endsWith(".waitForDownload") || apiPath === "waitForDownload") {
                 if (!outputDirectory) throw new Error("Captured downloads require a test output directory.");
@@ -92,8 +92,9 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
             if (args === undefined && apiPath !== undefined && isMethodDescriptor(result, resolvedPath ?? apiPath)) {
                 throw new TypeError(`${apiPath} is a method; call ctx.call(${JSON.stringify(apiPath)}, []) with an argument array.`);
             }
-            if (apiPath && apiPath.endsWith("storageState")) log?.redactor.registerState(result);
-            if (sensitiveMemberKind(apiPath) === "clipboard-read") log?.redactor.registerClipboard(result);
+            const resultKind = sensitiveKindOfPath(apiPath);
+            if (resultKind === "storage-state") log?.redactor.registerState(result);
+            if (resultKind === "clipboard-read") log?.redactor.registerClipboard(result);
             logStep("step-result", "call", apiPath, args, { ok: true, result: resultPreview(result, apiPath, log?.redactor) });
             return result;
         } catch (error) {
@@ -110,7 +111,7 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
         logStep("step-start", "callText", apiPath, args);
         registerSensitiveCall(apiPath, args);
         try {
-            const result = await testWindow.callText(active, apiPath, args, options.timeout ?? timeouts.request, options.maxLength, options.dialog, options.allowNavigation);
+            const result = await testWindow.callText(active, apiPath, args, { ...options, timeout: options.timeout ?? timeouts.request });
             lifetime.assertActive();
             logStep("step-result", "callText", apiPath, args, { ok: true, result: resultPreview(result, apiPath, log?.redactor) });
             return result;
@@ -128,7 +129,7 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
         logStep("step-start", "set", apiPath, value);
         registerSensitiveCall(apiPath, value);
         try {
-            const result = await testWindow.set(active, apiPath, value, options.timeout ?? timeouts.request);
+            const result = await testWindow.set(active, apiPath, value, { timeout: options.timeout ?? timeouts.request });
             lifetime.assertActive();
             logStep("step-result", "set", apiPath, value, { ok: true, result: resultPreview(result, apiPath, log?.redactor) });
             return result;
@@ -140,11 +141,19 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
         }
     };
     const registerSensitiveCall = (apiPath: string | undefined, value: unknown) => {
-        const kind = sensitiveMemberKind(apiPath);
-        if (!kind) return;
-        if (kind === "clipboard-write") log?.redactor.registerClipboard(value);
-        else if (kind === "storage-set" && Array.isArray(value)) log?.redactor.registerState(value.slice(1, 2));
-        else log?.redactor.registerState(value);
+        const kind = sensitiveKindOfPath(apiPath);
+        if (!kind || !log) return;
+        // Exhaustive: a new kind fails typecheck until it says what, if anything, it registers.
+        const registrations: Record<SensitiveMemberKind, (redactor: TestLog["redactor"]) => void> = {
+            "clipboard-write": (redactor) => redactor.registerClipboard(value),
+            "storage-set": (redactor) => redactor.registerState(Array.isArray(value) ? value.slice(1, 2) : value),
+            "storage-state": (redactor) => redactor.registerState(value),
+            "init-script": (redactor) => redactor.registerState(value),
+            "apply-storage-state": (redactor) => redactor.registerState(value),
+            "clipboard-read": (redactor) => redactor.registerState(value),
+            "clipboard-reset": (redactor) => redactor.registerState(value),
+        };
+        registrations[kind](log.redactor);
     };
     const proxyCall = (apiPath?: string, args?: unknown, options: CallOptions = {}) => call(apiPath, args, options, true);
     const beforeProxyCall = (apiPath: string, args?: unknown) => {
@@ -163,7 +172,7 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
     const rootCall = async (apiPath?: string, args?: unknown, options: CallOptions = {}) => {
         lifetime.assertActive();
         if (log) active.setStorageStateRedactor(log.redactor);
-        const result = await active.call(apiPath, args, options.timeout ?? timeouts.request, options.maxLength, options.dialog, options.allowNavigation);
+        const result = await active.call(apiPath, args, { ...options, timeout: options.timeout ?? timeouts.request });
         lifetime.assertActive();
         return result;
     };
@@ -175,7 +184,7 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
             lifetime.assertActive();
             return openBrowserHelper(context, url, options, timeouts.wait, timeouts.request,
                 (pageId) => { lifetime.assertActive(); state.ownedPages.add(pageId); }, identity?.file,
-                (pageId, id) => testWindow.call(launcher.client ?? active, `pages[${JSON.stringify(pageId)}].editor.removeInitScript`, [id], timeouts.cleanup ?? timeouts.request));
+                (pageId, id) => testWindow.call(launcher.client ?? active, `pages[${JSON.stringify(pageId)}].editor.removeInitScript`, [id], { timeout: timeouts.cleanup ?? timeouts.request }));
         },
         async usePage(options) {
             lifetime.assertActive();
@@ -205,9 +214,9 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
                         return new Error(options.message === undefined ? base : `${log?.redactor.scrub(options.message) ?? options.message}\n${base}`);
                     }
                     const value = outcome.value;
-                    const sensitiveKind = sensitiveMemberKind(typeof pathOrCallback === "string" ? pathOrCallback : undefined);
+                    const sensitiveKind = sensitiveKindOfPath(typeof pathOrCallback === "string" ? pathOrCallback : undefined);
                     const lastValue = sensitiveKind
-                        ? sensitiveSummary(value, sensitiveKind)
+                        ? summarizeSensitive(sensitiveKind, "value", value)
                         : log?.redactor.scrub(safePreview(value)) ?? safePreview(value);
                     const base = `Timed out after ${scaledTimeout} ms waiting for ${target}; last value: ${lastValue}`;
                     return new Error(options.message === undefined ? base : `${options.message}\n${base}`);
@@ -265,9 +274,16 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
     return context;
 }
 
+/** A sensitive member's arguments written into the path never reach `tests.log`. */
+function loggedPath(apiPath: string | undefined): string {
+    if (apiPath === undefined) return "<overview>";
+    return sensitiveKindOfPath(apiPath) ? pathWithoutCallArguments(apiPath) : apiPath;
+}
+
 function safeOperationError(apiPath: string | undefined, error: unknown, redactor: TestLog["redactor"] | undefined): string {
-    const kind = sensitiveMemberKind(apiPath);
-    if (kind === "clipboard-read" || kind === "clipboard-write" || kind === "clipboard-reset") return "Sensitive browser clipboard operation failed.";
+    const kind = sensitiveKindOfPath(apiPath);
+    const failureText = kind && SENSITIVE_KIND_RULES[kind].failureText;
+    if (failureText) return failureText;
     const message = errMessage(error);
     return redactor?.scrub(message) ?? message;
 }
