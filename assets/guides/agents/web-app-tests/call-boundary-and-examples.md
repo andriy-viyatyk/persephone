@@ -337,7 +337,7 @@ boundary, so `waitForFunction` takes function source text, not a callback.
 `{ role: "button", name: "Save", exact: true, visible: true }`. Selector `nth=N` chooses from
 the raw ordered list (negative values count from the end); an action option `{ nth }` counts after
 visible-match filtering. Read members are immediate: multi-match scalar reads are strict, while
-`count`, `allInnerTexts`, and `query` return lists. `query` returns at most 200 rows and its default
+`count`, `allInnerTexts`, and `query` return lists. Reads count all matches, hidden ones included, and a read `{ nth }` picks from all of them. `query` returns at most 200 rows and its default
 fields are `role`, `name`, `text`, `visible`, `enabled`, `checked`, `tag`, and `ref`. Requested
 `text` is trimmed to 1,000 characters; optional `value` is a string or null, and optional
 `attributes` returns up to 50 attributes with values capped at 1,000 characters. Invalid or duplicate

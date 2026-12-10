@@ -1,9 +1,8 @@
 const { ipcRenderer } = require("electron"); // eslint-disable-line @typescript-eslint/no-var-requires
 import { BrowserChannel } from "../../ipc/browser-ipc";
-import { callOnRef, getRefSessionId } from "./ref";
+import { getRefSessionId } from "./ref";
 import { recheckHitTarget, resolveActionablePoint, runOnLocator } from "./locator";
 import { FRAME_OFFSETS_FN } from "./page-scripts";
-import { evaluateWithCandidates } from "./selector-execution";
 import { errMessage } from "../../shared/utils";
 import { isAutomationContextLoss } from "./context-loss";
 import { clearForcedHover, forceHover } from "./hover-pseudo-state";
@@ -15,6 +14,8 @@ import { buttonFlag } from "./input-route-state";
 
 export { mouseDown, mouseMove, mouseUp, wheel } from "./pointer-actions";
 
+const SYNTHETIC_HOVER_BODY = "this.dispatchEvent(new MouseEvent('mouseenter', {bubbles:false, composed:true})); this.dispatchEvent(new MouseEvent('mouseover', {bubbles:true, composed:true}));";
+
 
 export async function clickElement(
     target: IAutomationTarget & ISyntheticInputHost,
@@ -22,7 +23,7 @@ export async function clickElement(
     options: ClickActionOptions = {},
 ): Promise<void> {
     await clearForcedHoverForLocator(target, locator, options.tabId);
-    const revealOptions = options.hoverFirst === false || options.synthetic || target.id === "app"
+    const revealOptions = options.hoverFirst === false || options.synthetic || !target.automationCapabilities.forcedHover
         ? { hoverFirst: options.hoverFirst }
         : {
             hoverFirst: options.hoverFirst,
@@ -31,12 +32,7 @@ export async function clickElement(
     let action = await resolveActionablePoint(target, locator, { ...options, ...revealOptions });
     if (options.synthetic) {
         await target.focusWebview(options.tabId);
-        if ("selector" in locator) {
-            await evaluateWithCandidates(action.cdp, locator.selector,
-                `(resolve) => { const matches = resolve('query', { visibleOnly: true, nth: ${options.nth ?? 0} }); const el = matches[0]; if (!el) throw new Error('Element not found'); el.click(); }`);
-        } else {
-            await callOnRef(action.cdp, locator.ref, "function() { this.click(); }");
-        }
+        await runOnLocator<void>(action.cdp, locator, "action", options.nth, "this.click();");
         return;
     }
     // A real click into the page also moves the embedder's focus to the webview. Without it the
@@ -70,7 +66,7 @@ export async function clickElement(
             type: "mouseMoved", x: action.x, y: action.y, modifiers: modifierFlags,
         });
     }
-    const shouldCheckClick = options.checkClick !== false && button === "left" && target.id !== "app";
+    const shouldCheckClick = options.checkClick !== false && button === "left" && target.automationCapabilities.verifiesClicks;
     const recorder = shouldCheckClick ? await armLostClickRecorder(action.cdp, action.sessionId) : undefined;
     try {
     for (let count = 1; count <= clickCount; count++) {
@@ -116,13 +112,7 @@ export async function hoverElement(
     const action = await resolveActionablePoint(target, locator, options);
     if (options.synthetic) {
         await target.focusWebview(options.tabId);
-        const syntheticHover = "function() { this.dispatchEvent(new MouseEvent('mouseenter', {bubbles:false, composed:true})); this.dispatchEvent(new MouseEvent('mouseover', {bubbles:true, composed:true})); }";
-        if ("selector" in locator) {
-            await evaluateWithCandidates(action.cdp, locator.selector,
-                `(resolve) => { const matches = resolve('query', { visibleOnly: true, nth: ${options.nth ?? 0} }); const el = matches[0]; if (!el) throw new Error('Element not found'); el.dispatchEvent(new MouseEvent('mouseenter', {bubbles:false, composed:true})); el.dispatchEvent(new MouseEvent('mouseover', {bubbles:true, composed:true})); }`);
-        } else {
-            await callOnRef(action.cdp, locator.ref, syntheticHover);
-        }
+        await runOnLocator<void>(action.cdp, locator, "action", options.nth, SYNTHETIC_HOVER_BODY);
         return;
     }
     await dispatchMouseEvent(action.cdp, action.sessionId, {
@@ -130,13 +120,13 @@ export async function hoverElement(
     });
     // The native move already applied :hover; forcing only keeps it against a later real-pointer
     // move, so a failure here must not fail a hover that happened.
-    if (target.id !== "app") await forceHover(action.cdp, locator, options.nth).catch((): undefined => undefined);
+    if (target.automationCapabilities.forcedHover) await forceHover(action.cdp, locator, options.nth).catch((): undefined => undefined);
 }
 
 async function checkState(target: IAutomationTarget & ISyntheticInputHost, locator: ElementLocator, options: MouseActionOptions, desired: boolean): Promise<void> {
-    const current = await runOnLocator<{ checked: boolean; type: string }>(target.cdp(options.tabId), locator, options.nth, `
+    const current = await runOnLocator<{ checked: boolean; type: string }>(target.cdp(options.tabId), locator, "action", options.nth, `
         return { checked: this.checked, type: (this.type || '').toLowerCase() };
-    `, true);
+    `, { allowHidden: true });
     if (current.type !== "checkbox" && current.type !== "radio") throw new Error("check and uncheck require a checkbox or radio input.");
     if (!desired && current.type === "radio") throw new Error("A radio button cannot be unchecked.");
     if (current.checked === desired) return;
@@ -147,7 +137,7 @@ async function checkState(target: IAutomationTarget & ISyntheticInputHost, locat
         if (!message.includes("not visible") && !message.includes("does not receive pointer events")) throw error;
         const input = target.inputCdp(options.tabId, "ref" in locator ? getRefSessionId(target.cdp(options.tabId), locator.ref) : undefined);
         const labelPoint = await runOnLocator<{ x: number; y: number; frameOffsets: Array<{x:number;y:number}> }>(
-            target.cdp(options.tabId), locator, options.nth, `
+            target.cdp(options.tabId), locator, "action", options.nth, `
                 const label = this.labels?.[0] || this.closest('label');
                 if (!label) throw new Error('No associated visible label.');
                 const rect = label.getBoundingClientRect(); const style = getComputedStyle(label);
@@ -155,14 +145,14 @@ async function checkState(target: IAutomationTarget & ISyntheticInputHost, locat
                 ${FRAME_OFFSETS_FN}
                 return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, frameOffsets };
             `,
-            true, // the input itself is the hidden element; its label is what gets clicked
+            { allowHidden: true }, // the input itself is the hidden element; its label is what gets clicked
         );
         const point = input.mapPoint(labelPoint, labelPoint.frameOffsets);
         await dispatchMouseEvent(input.cdp, input.sessionId, { type: "mouseMoved", ...point });
         await dispatchMouseEvent(input.cdp, input.sessionId, { type: "mousePressed", ...point, button: "left", buttons: 1, clickCount: 1 });
         await dispatchMouseEvent(input.cdp, input.sessionId, { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
     }
-    const after = await runOnLocator<boolean>(target.cdp(options.tabId), locator, options.nth, `return this.checked === ${desired};`, true);
+    const after = await runOnLocator<boolean>(target.cdp(options.tabId), locator, "action", options.nth, `return this.checked === ${desired};`, { allowHidden: true });
     if (!after) throw new Error("click did not change the checked state");
 }
 
@@ -279,8 +269,8 @@ export async function dragCoordinates(
  * affected. The guard runs in this renderer because `window.screen` always targets the window
  * that runs it.
  */
-function guardAppWindowDragStart(target: IAutomationTarget): { readonly blocked: boolean; dispose(): void } | undefined {
-    if (target.id !== "app") return undefined;
+function guardNativeDragStart(target: IAutomationTarget): { readonly blocked: boolean; dispose(): void } | undefined {
+    if (!target.automationCapabilities.guardsNativeDrag) return undefined;
     const guard = {
         blocked: false,
         dispose: () => window.removeEventListener("dragstart", onDragStart, true),
@@ -310,7 +300,7 @@ async function dispatchDragPoints(
     const modifierFlags = getModifierFlags(options.modifiers);
     const steps = options.steps ?? 4;
     const holdMs = options.holdMs ?? 0;
-    const appDragGuard = guardAppWindowDragStart(target);
+    const nativeDragGuard = guardNativeDragStart(target);
     try {
         await cdp.send("Input.setInterceptDrags", { enabled: true }, sessionId);
         intercepted = true;
@@ -334,11 +324,11 @@ async function dispatchDragPoints(
         }
         await dispatchMouseEvent(cdp, sessionId, { type: "mouseReleased", x: to.x, y: to.y, button: "left", buttons: 0, clickCount: 1, modifiers: modifierFlags });
         pressed = false;
-        if (appDragGuard?.blocked) {
+        if (nativeDragGuard?.blocked) {
             throw new Error("drag cannot perform HTML5 drag-and-drop in the app window: the source element is draggable. Use the panel's own commands (context menu, object-model methods) instead.");
         }
     } finally {
-        appDragGuard?.dispose();
+        nativeDragGuard?.dispose();
         if (token) await ipcRenderer.invoke(BrowserChannel.takeDragIntercept, token, 0).catch((): null => null);
         if (intercepted) await cdp.send("Input.setInterceptDrags", { enabled: false }, sessionId).catch((): undefined => undefined);
         if (pressed) await dispatchMouseEvent(cdp, sessionId, {

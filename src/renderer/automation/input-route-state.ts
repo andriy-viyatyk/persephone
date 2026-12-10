@@ -1,6 +1,6 @@
 /**
  * Per-route input state held by browser automation: held keys, held pointer buttons, last pointer point and
- * forced :hover, keyed by registration key plus CDP session id, with one release.
+ * forced :hover and "the pointer rests in the page", keyed by registration key plus CDP session id, with one release.
  */
 import type { CdpSession } from "./CdpSession";
 import { isAutomationContextLoss } from "./context-loss";
@@ -43,6 +43,7 @@ export class InputRouteState {
     private readonly keysByRoute = new Map<string, Map<string, KeyInputRoute>>();
     private readonly pointerByRoute = new Map<string, PointerRouteState>();
     private readonly forcedHoverRoutes = new Set<string>();
+    private readonly pointerInPageRoutes = new Set<string>();
 
     // keys
     heldKeys(cdp: CdpSession, sessionId?: string): Map<string, KeyInputRoute> {
@@ -108,10 +109,20 @@ export class InputRouteState {
         this.forcedHoverRoutes.delete(routeKey(cdp, sessionId));
     }
 
+    // emulated pointer resting in the page (the last dispatched mouse event); release moves it out
+    markPointerInPage(cdp: CdpSession, sessionId?: string): void {
+        this.pointerInPageRoutes.add(routeKey(cdp, sessionId));
+    }
+
+    unmarkPointerInPage(cdp: CdpSession, sessionId?: string): void {
+        this.pointerInPageRoutes.delete(routeKey(cdp, sessionId));
+    }
+
     /** Context loss: forget held keys and the pointer route of one target. */
     clearTarget(cdp: CdpSession, sessionId?: string): void {
         this.keysByRoute.delete(routeKey(cdp, sessionId));
         this.clearPointerRoute(cdp, sessionId);
+        this.unmarkPointerInPage(cdp, sessionId);
     }
 
     /** Undo everything held on every CDP session of one browser registration. */
@@ -122,7 +133,7 @@ export class InputRouteState {
         const routes = new Set<string>();
         for (const route of this.keysByRoute.keys()) if (route.startsWith(prefix)) routes.add(route);
         for (const route of this.pointerByRoute.keys()) if (route.startsWith(prefix)) routes.add(route);
-        for (const route of routes) {
+        for (const route of routes) {  // held keys and buttons
             const sessionId = route.slice(prefix.length) || undefined;
             const state = this.pointerByRoute.get(route);
             try {
@@ -149,6 +160,15 @@ export class InputRouteState {
             if (!route.startsWith(prefix)) continue;
             try { await undo.clearHover(cdp, route.slice(prefix.length) || undefined); }
             catch (error: unknown) { if (hoverFailure === undefined) hoverFailure = error; }
+        }
+        // After CSS.disable, so Chromium recomputes :hover on unforced state once the pointer leaves the page.
+        for (const route of [...this.pointerInPageRoutes]) {
+            if (!route.startsWith(prefix)) continue;
+            const sessionId = route.slice(prefix.length) || undefined;
+            try {
+                await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1, button: "none", buttons: 0 }, sessionId);
+            } catch (error: unknown) { if (hoverFailure === undefined) hoverFailure = error; }
+            finally { this.pointerInPageRoutes.delete(route); }
         }
         if (hoverFailure !== undefined && !isAutomationContextLoss(hoverFailure) && failure === undefined) failure = hoverFailure;
         if (failure !== undefined) throw failure;

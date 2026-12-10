@@ -1,4 +1,4 @@
-import { callOnRef, getRefSessionId } from "./ref";
+import { getRefSessionId } from "./ref";
 import { resolveActionablePoint, runOnLocator, type ActionablePoint, type ElementLocator, type MouseActionOptions } from "./locator";
 import type { IAutomationTarget, ISyntheticInputHost } from "./types";
 
@@ -19,9 +19,7 @@ export async function focusElement(
         while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
         return active === this;
     `;
-    const focused = "ref" in locator
-        ? await callOnRef(baseCdp, locator.ref, `function() { ${body} }`, true)
-        : await runOnLocator<boolean>(baseCdp, locator, options.nth, body);
+    const focused = await runOnLocator<boolean>(baseCdp, locator, "action", options.nth, body);
     if (!focused) throw new Error("The target element could not receive DOM focus.");
     return { cdp: action.cdp, sessionId: sessionId ?? action.sessionId };
 }

@@ -289,6 +289,12 @@ The order puts shared primitives before the epics that consume them.
   D1 unchanged. Follow-ups: US-2360 (forced `:hover` survives release, pre-existing), US-2361 (agent-origin scripts on
   user private pages).
 - **2.4 Locator page engine:** AUT-1, AUT-2, AUT-12, plus BUG-7 and BUG-17 (decided by D3).
+  **Done** (EPIC-241, 2026-12-11): one page-side `selectTargets` with purposes `action` (strict among visible matches),
+  `read` (D3: all matches, help fixed) and `first` (legacy getters, `waitFor`), reached through one host entry
+  (`runOnLocator` / `runOnReadMatches` / `locateElementObject`); `ref` + `nth` defined once. BUG-7 fixed (`hover` and
+  `click` with `{ nth }`; bridge 1.75.0). AUT-2 took M: one snippet library in `page-scripts.ts` (describe, identity,
+  hit test) and grammar tokens in `src/shared/locator-grammar.ts`; L stays possible later. `IAutomationTarget`
+  declares `automationCapabilities`. US-2360 closed: the release moves the emulated pointer out of the page.
 - **2.5 Automation surface owner:** SCR-2 (one declaration of the automation method set, `AutomationSurface` moves
   to `automation/`), SCR-6, SCR-7, SCR-8, SCR-9, SCR-11.
 

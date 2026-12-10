@@ -25,7 +25,8 @@ Trusted `hover()` sends native CDP mouse movement and applies CSS `:hover` in br
 `click()` checks visibility before moving the pointer, so call `hover(container)` first for a
 hover-revealed target or rely on its default `hoverFirst` retry after a not-visible result. That
 single retry forces `:hover` on the target and its composed ancestors. Pass `{ hoverFirst: false }`
-to disable that automatic reveal attempt. `window.screen` does not force CSS pseudo state. Synthetic
+to disable that automatic reveal attempt. `hover(sel, { nth })` keeps `:hover`; a click reveal makes `nth` index all
+matches. `releaseFromTestRun()` leaves no `:hover`. `window.screen` does not force CSS pseudo state. Synthetic
 hover remains a separate DOM-event-only compatibility path.
 
 Before a trusted click presses, automation moves to the target, waits one animation frame (up to
@@ -264,8 +265,10 @@ from selector `nth=N`, which chooses from the raw ordered list before that filte
 one visible match by default and retry transient attachment/visibility/actionability issues. Read
 methods are immediate: `count` and `allInnerTexts` allow multiple matches; `isVisible` returns false
 for zero but is strict for multiple; `isEnabled`, `isChecked`, and `innerText` require exactly one.
-`boundingBox` is strict for multiple, returns null for no visible match, and reports viewport CSS
-pixels; out-of-process frame refs cannot be translated. Pass `{ nth }` to choose a single match.
+`boundingBox` is strict for multiple, returns null when the match is not visible, and reports
+viewport CSS pixels; out-of-process frame refs cannot be translated. Reads count all matches
+(hidden too) and `{ nth }` picks from all, unlike actions; `getText`, `getValue`,
+`getAttribute`, `getHtml`, `exists` and `waitFor` use the first match.
 `innerText` is untrimmed; `query`'s `text` is trimmed and bounded. `isChecked` supports native and
 ARIA checkable controls (mixed or unsupported state throws); `isEnabled` follows native `disabled`
 and inherited `aria-disabled`.

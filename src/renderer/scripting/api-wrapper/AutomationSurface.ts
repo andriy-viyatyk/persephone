@@ -94,8 +94,7 @@ export class AutomationSurface {
             { passive: false, tip: true });
     }
     click(locator: IBrowserElementLocator, options?: IBrowserClickOptions): Promise<void> {
-        const checkClick = this.options.host !== "app" && options?.checkClick !== false;
-        return this.run("click", options?.tabId, () => clickElement(this.target, resolveElementLocator(locator), { ...options, checkClick }), { passive: false, tip: true });
+        return this.run("click", options?.tabId, () => clickElement(this.target, resolveElementLocator(locator), options), { passive: false, tip: true });
     }
     focus(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void> {
         return this.run("focus", options?.tabId, async () => {

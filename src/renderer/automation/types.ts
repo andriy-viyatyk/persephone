@@ -40,10 +40,26 @@ export interface IInputSession {
     mapPoint(point: IInputPoint, ancestorFrameOffsets?: ReadonlyArray<IInputPoint>): IInputPoint;
 }
 
+/** What the host behind an automation target can do. Operations ask these instead of comparing `target.id`. */
+export interface IAutomationCapabilities {
+    /** `CSS.forcePseudoState` `:hover` can be applied (and kept) on page elements: hover keeps `:hover`, click reveals hover-only elements. */
+    readonly forcedHover: boolean;
+    /** A trusted left click is verified with the lost-click recorder (`lost-click.ts`). */
+    readonly verifiesClicks: boolean;
+    /**
+     * A synthetic drag starting on a `draggable` element becomes a native OS drag whose modal loop blocks the
+     * main process, so the drag must cancel `dragstart` and report it (`guardNativeDragStart`).
+     */
+    readonly guardsNativeDrag: boolean;
+}
+
 /** CDP capabilities used by shared automation operations. */
 export interface IAutomationTarget {
     /** Editor model ID (for page identification). */
     readonly id: string;
+
+    /** What this host can do; automation operations ask instead of comparing `id`. */
+    readonly automationCapabilities: IAutomationCapabilities;
 
     /** CDP session for a specific tab (or active tab if omitted). */
     cdp(tabId?: string): CdpSession;

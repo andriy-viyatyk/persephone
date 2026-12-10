@@ -1724,15 +1724,22 @@ operations plus shared pointer state and dispatch helpers. `keyboard.ts` and `fo
 console, and page errors; `navigation.ts` owns navigation and response waits; `page-state.ts` owns
 screenshots, viewport, and network state; and `synthetic.ts` contains the explicit legacy synthetic
 input path. `page-scripts.ts` holds shared in-page snippets for visibility checks, frame offsets,
-and selector resolution. The selector host entry supplies Chromium accessibility facts for `role=`
-selectors while leaving parsing and matching in `resolveCandidates`. `input-session.ts` owns the
+and selector resolution, plus one library of page helpers (`DESCRIBE_ELEMENT_SOURCE`, `NODE_IDENTITY_SOURCE`,
+`HIT_TEST_SOURCE`) that actionability, the hit-target recheck and the lost-click recorder all interpolate instead of
+carrying their own copies. `src/shared/locator-grammar.ts` declares the grammar validation tokens (engine names,
+role name and attributes, regex-flag and `nth=` integer patterns) once; the object-locator compiler uses them
+directly and `page-scripts.ts` interpolates them as source text into the page parser. The selector host entry
+supplies Chromium accessibility facts for `role=` selectors while leaving parsing and matching in `resolveCandidates`. `input-session.ts` owns the
 common CDP input session and coordinate mapping.
 Board-only dialog actions are kept with the board editor in `editors/board/board-dialogs.ts`.
 
 Browser pages (`BrowserTargetModel`), trusted board frames (`BoardTargetModel`), and the app window
 (`AppTargetModel`) implement narrow target seams from `types.ts`: `IAutomationTarget` supplies CDP
 access and readiness, while synthetic input, navigation, and tab capabilities are separate
-interfaces. Operations accept only the capabilities they need. `AutomationSurface` in
+interfaces. Operations accept only the capabilities they need. `IAutomationTarget.automationCapabilities`
+(`forcedHover`, `verifiesClicks`, `guardsNativeDrag`) declares what the host can do, so `mouse.ts` and
+`AutomationSurface` ask the target instead of comparing `target.id`; browser pages and boards set the first two,
+the app window sets only `guardsNativeDrag`. `AutomationSurface` in
 `scripting/api-wrapper/` composes those operations for `BrowserEditorFacade`, `BoardEditorFacade`,
 and `window.screen`; it owns shared readiness, activity-lease, and tip-recording behavior.
 `BROWSER_AUTOMATION_MEMBERS` describes the shared operation set. Browser pages add navigation, tab,
@@ -1767,10 +1774,11 @@ does not constrain trusted `script.execute`.
 
 The shared resolver in `locator.ts` accepts a CSS selector or snapshot ref. Action operations use
 strict actionable resolution: they require one visible match unless a zero-based `{ nth }` selects
-among visible matches. Query and read methods use query-mode resolution and do not enforce the same
-single-match rule; queries preserve their existing first-match behavior. `page-scripts.ts` builds
-the in-page selector code with each caller's existing strictness, including visible-only and `nth`
-resolution. Before trusted actions it checks attachment, visibility, stability across two
+among visible matches. Selection is one rule: `selectTargets` (`page-scripts.ts`, in the resolver source)
+with purposes `action` (visible matches, strict unless `{ nth }`), `read` (all matches, hidden included; `{ nth }`
+indexes all of them) and `first` (the legacy first match). `runOnLocator` / `runOnReadMatches` /
+`locateElementObject` (`locator.ts`) are the host entries and own the ref-or-selector branch; ref + `nth` is
+`refSelectsElement`. Before trusted actions it checks attachment, visibility, stability across two
 animation-frame measurements (with a bounded timer fallback), enabled state, and hit-testing
 at the dispatch point. Transient failures retry on timers to the operation timeout (5 seconds by
 default). `{ force: true }` skips all checks. `requestAnimationFrame` is used only for this bounded
@@ -1795,8 +1803,10 @@ opts out for pages that intentionally act on press. This post-release check is n
 
 `hover()` moves the trusted pointer and best-effort forces CSS `:hover` on the target and
 composed ancestors in browser pages. The forced state is cleared on the next pointer action because DOM node IDs can become invalid
-after a document query. `click()` uses `hoverFirst: true` by default:
-after an initial not-visible result it reveals the target once and retries; `hoverFirst: false`
+after a document query. Hover also records that the emulated pointer rests in the page
+(`InputRouteState.markPointerInPage`); the one release then moves it out with a `mouseMoved` to `(-1, -1)` after
+`CSS.disable`, so Chromium drops the real `:hover` and the page sees `mouseleave`. `click()` uses
+`hoverFirst: true` by default: after an initial not-visible result it reveals the target once and retries; `hoverFirst: false`
 opts out. `mouseDown`, `mouseMove`, `mouseUp`, and `wheel` expose trusted low-level pointer actions
 to browser pages, board pages, and `window.screen`; held buttons are released when the automation
 session or test page is cleaned up.

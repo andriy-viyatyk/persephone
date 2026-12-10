@@ -1,4 +1,4 @@
-import type { IAutomationTarget, ISyntheticInputHost, ITabbedTarget, ITargetTab } from "../../automation/types";
+import type { IAutomationCapabilities, IAutomationTarget, ISyntheticInputHost, ITabbedTarget, ITargetTab } from "../../automation/types";
 import { CdpSession } from "../../automation/CdpSession";
 import { createInputSession } from "../../automation/input-session";
 import { BOARD_CDP_TAB } from "../../../ipc/api-types";
@@ -29,6 +29,12 @@ export class BoardTargetModel implements IAutomationTarget, ISyntheticInputHost,
     get id(): string {
         return this.model.id;
     }
+
+    readonly automationCapabilities: IAutomationCapabilities = {
+        forcedHover: true,
+        verifiesClicks: true,
+        guardsNativeDrag: false,
+    };
 
     cdp(tabId?: string): CdpSession {
         // Route to the active tab's frame unless an explicit tab is given. The key shape

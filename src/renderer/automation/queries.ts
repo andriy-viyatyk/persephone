@@ -1,10 +1,9 @@
-import { callOnRef } from "./ref";
 import { AUTOMATION_WAIT_MAX_MS } from "../../shared/ai-vision-call-policy";
 import { cdpExceptionMessage, type CdpSession } from "./CdpSession";
 import { VISIBLE_FN } from "./page-scripts";
 import { evaluateWithCandidates } from "./selector-execution";
 import type { IAutomationTarget } from "./types";
-import type { ElementLocator } from "./locator";
+import { runOnLocator, type ElementLocator } from "./locator";
 import { isJsonValue } from "./json-value";
 import type { JsonValue } from "./json-value";
 
@@ -88,12 +87,7 @@ export async function getElementText(
     locator: ElementLocator,
     tabId?: string,
 ): Promise<string | null> {
-    if ("selector" in locator) {
-        return evaluateWithCandidates(target.cdp(tabId), locator.selector,
-            "(resolve) => resolve('query')[0]?.textContent ?? null");
-    }
-    return callOnRef(target.cdp(tabId), locator.ref,
-        "function() { return this.textContent ?? null; }", true);
+    return runOnLocator<string | null>(target.cdp(tabId), locator, "first", undefined, "return this.textContent ?? null;", { missing: { value: null } });
 }
 
 /** Read an element's value using a selector or a host-local accessibility ref. */
@@ -102,12 +96,7 @@ export async function getElementValue(
     locator: ElementLocator,
     tabId?: string,
 ): Promise<string | null> {
-    if ("selector" in locator) {
-        return evaluateWithCandidates(target.cdp(tabId), locator.selector,
-            "(resolve) => resolve('query')[0]?.value ?? null");
-    }
-    return callOnRef(target.cdp(tabId), locator.ref,
-        "function() { return this.value ?? null; }", true);
+    return runOnLocator<string | null>(target.cdp(tabId), locator, "first", undefined, "return this.value ?? null;", { missing: { value: null } });
 }
 
 /** Read an element attribute using a selector or a host-local accessibility ref. */
@@ -117,12 +106,7 @@ export async function getElementAttribute(
     attribute: string,
     tabId?: string,
 ): Promise<string | null> {
-    if ("selector" in locator) {
-        return evaluateWithCandidates(target.cdp(tabId), locator.selector,
-            `(resolve) => resolve('query')[0]?.getAttribute(${JSON.stringify(attribute)}) ?? null`);
-    }
-    return callOnRef(target.cdp(tabId), locator.ref,
-        `function() { return this.getAttribute(${JSON.stringify(attribute)}); }`, true);
+    return runOnLocator<string | null>(target.cdp(tabId), locator, "first", undefined, `return this.getAttribute(${JSON.stringify(attribute)}) ?? null;`, { missing: { value: null } });
 }
 
 /** Read an element's inner HTML using a selector or a host-local accessibility ref. */
@@ -131,12 +115,7 @@ export async function getElementHtml(
     locator: ElementLocator,
     tabId?: string,
 ): Promise<string | null> {
-    if ("selector" in locator) {
-        return evaluateWithCandidates(target.cdp(tabId), locator.selector,
-            "(resolve) => resolve('query')[0]?.innerHTML ?? null");
-    }
-    return callOnRef(target.cdp(tabId), locator.ref,
-        "function() { return this.innerHTML ?? null; }", true);
+    return runOnLocator<string | null>(target.cdp(tabId), locator, "first", undefined, "return this.innerHTML ?? null;", { missing: { value: null } });
 }
 
 /** Check whether a selector or host-local accessibility ref identifies an element. */
@@ -145,12 +124,7 @@ export async function elementExists(
     locator: ElementLocator,
     tabId?: string,
 ): Promise<boolean> {
-    if ("selector" in locator) {
-        return evaluateWithCandidates(target.cdp(tabId), locator.selector,
-            "(resolve) => !!resolve('query')[0]");
-    }
-    await callOnRef(target.cdp(tabId), locator.ref, "function() { return true; }", true);
-    return true;
+    return runOnLocator<boolean>(target.cdp(tabId), locator, "first", undefined, "return true;", { missing: { value: false } });
 }
 
 export type WaitMode =
@@ -179,7 +153,7 @@ export async function waitFor(target: IAutomationTarget, options: WaitForOptions
             if (mode.kind === "selector") {
                 const state = mode.state ?? "attached";
                 satisfied = await evaluateWithCandidates(cdp, mode.selector, `(resolve) => {
-                    const el = resolve('query')[0];
+                    const el = selectTargets(resolve, 'first').selected[0];
                     const attached = !!el;
                     ${VISIBLE_FN}
                     const isVisible = !!el && visible(el);

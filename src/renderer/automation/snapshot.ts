@@ -187,10 +187,9 @@ export function formatAccessibilityTree(nodes: AXNode[], framePrefix = ""): stri
 async function resolveSelectorRoot(cdp: CdpSession, selector: string): Promise<number> {
     await cdp.send("DOM.getDocument", { depth: 0 });
     const objectId = await evaluateCandidateObject(cdp, selector, `(resolve) => {
-        const matches = resolve('query');
-        if (matches.length === 0) throw new Error('snapshot root selector matched no elements: ' + ${JSON.stringify(selector)});
-        if (matches.length > 1) throw new Error('snapshot root selector matched ' + matches.length + ' elements: ' + ${JSON.stringify(selector)});
-        return matches[0];
+        const { selected } = selectTargets(resolve, 'read', { ambiguous: count => 'snapshot root selector matched ' + count + ' elements: ' + ${JSON.stringify(selector)} });
+        if (selected.length === 0) throw new Error('snapshot root selector matched no elements: ' + ${JSON.stringify(selector)});
+        return selected[0];
     }`);
     try {
         const { node } = await cdp.send("DOM.describeNode", { objectId });

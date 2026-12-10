@@ -1,4 +1,4 @@
-import type { IAutomationTarget, ISyntheticInputHost, ITabInfoTarget, ITargetTab } from "./types";
+import type { IAutomationCapabilities, IAutomationTarget, ISyntheticInputHost, ITabInfoTarget, ITargetTab } from "./types";
 import { createInputSession } from "./input-session";
 import { CdpSession } from "./CdpSession";
 import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
@@ -26,6 +26,12 @@ class AppTargetModel implements IAutomationTarget, ISyntheticInputHost, ITabInfo
     get id(): string {
         return "app";
     }
+
+    readonly automationCapabilities: IAutomationCapabilities = {
+        forcedHover: false,        // the app window is not a guest page; CSS.forcePseudoState is not used on it
+        verifiesClicks: false,     // window.screen clicks have no lost-click check
+        guardsNativeDrag: true,    // an HTML5 drag in the app window would start a native OS drag and freeze main
+    };
 
     cdp(): CdpSession {
         return new CdpSession(APP_WINDOW_CDP_KEY);

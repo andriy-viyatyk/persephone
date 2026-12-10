@@ -1,10 +1,10 @@
-import { callOnRef, getRefSessionId, resolveRef } from "./ref";
+import { getRefSessionId, resolveRef } from "./ref";
 import type { CdpSession } from "./CdpSession";
 import { cdpExceptionMessage } from "./CdpSession";
 import { createInputSession } from "./input-session";
-import type { ElementLocator } from "./locator";
+import { refSelectsElement, runOnLocator, runOnReadMatches, type ElementLocator } from "./locator";
 import { FRAME_OFFSETS_FN, VISIBLE_FN } from "./page-scripts";
-import { evaluateCandidateCollection, evaluateWithCandidates } from "./selector-execution";
+import { evaluateCandidateCollection } from "./selector-execution";
 import type { IAutomationTarget } from "./types";
 
 export type LocatorReadOptions = { nth?: number; tabId?: string };
@@ -37,72 +37,40 @@ function validateNth(nth: number | undefined): void {
     if (nth !== undefined && (!Number.isSafeInteger(nth) || nth < 0)) throw new Error("{ nth } must be a non-negative safe integer.");
 }
 
-function selectMatches(nth: number | undefined): string {
-    return nth === undefined ? "matches" : `matches[${nth}] ? [matches[${nth}]] : []`;
+type ScalarOperation = "isVisible" | "isEnabled" | "isChecked" | "innerText" | "boundingBox";
+
+function operationBody(operation: ScalarOperation): string {
+    if (operation === "isVisible") return `${VISIBLE_FN} return visible(el);`;
+    if (operation === "isEnabled") return `${STATE_FN} return enabledState(el);`;
+    if (operation === "isChecked") return `${STATE_FN} return checkedState(el);`;
+    if (operation === "innerText") return "if (!(el instanceof HTMLElement)) throw new Error('innerText is only supported for HTML elements.'); return el.innerText;";
+    return `${VISIBLE_FN} ${FRAME_OFFSETS_FN} const rect = el.getBoundingClientRect(); if (!visible(el) || !rect.width || !rect.height) return null; return { x: rect.left, y: rect.top, width: rect.width, height: rect.height, frameOffsets };`;
 }
 
-function scalarFunction(operation: "isVisible" | "isEnabled" | "isChecked" | "innerText" | "boundingBox", nth?: number): string {
-    const selected = selectMatches(nth);
-    const visibility = VISIBLE_FN;
-    let result: string;
-    if (operation === "isVisible") result = `${visibility} return visible(el);`;
-    else if (operation === "isEnabled") result = `${STATE_FN} return enabledState(el);`;
-    else if (operation === "isChecked") result = `${STATE_FN} return checkedState(el);`;
-    else if (operation === "innerText") result = `if (!(el instanceof HTMLElement)) throw new Error('innerText is only supported for HTML elements.'); return el.innerText;`;
-    else result = `${visibility} ${FRAME_OFFSETS_FN} const rect = el.getBoundingClientRect(); if (!visible(el) || !rect.width || !rect.height) return null; return { x: rect.left, y: rect.top, width: rect.width, height: rect.height, frameOffsets };`;
-    return `(resolve) => { const matches = resolve('query'); const selected = ${selected}; if (!selected.length) { ${operation === "isVisible" ? "return false;" : operation === "boundingBox" ? "return null;" : `throw new Error('Strict locator matched 0 elements for ${operation}; use { nth } or nth=.');`} } if (selected.length !== 1) throw new Error('Strict locator matched ' + selected.length + ' elements for ${operation}; use { nth } or nth=.'); const el = selected[0]; ${result} }`;
-}
-
-async function scalar<T>(target: IAutomationTarget, locator: ElementLocator, operation: "isVisible" | "isEnabled" | "isChecked" | "innerText" | "boundingBox", options: LocatorReadOptions = {}): Promise<T> {
+async function scalar<T>(target: IAutomationTarget, locator: ElementLocator, operation: ScalarOperation, options: LocatorReadOptions = {}): Promise<T> {
     validateNth(options.nth);
-    if ("selector" in locator) return evaluateWithCandidates<T>(target.cdp(options.tabId), locator.selector, scalarFunction(operation, options.nth));
-    const sessionId = getRefSessionId(target.cdp(options.tabId), locator.ref);
-    if (options.nth !== undefined && options.nth > 0) {
-        // Resolve first so stale refs continue to produce the normal stale-ref error.
-        const objectId = await resolveRef(target.cdp(options.tabId), locator.ref);
-        await target.cdp(options.tabId).send("Runtime.releaseObject", { objectId }, sessionId).catch((): undefined => undefined);
-        if (operation === "isVisible") return false as T;
-        if (operation === "boundingBox") return null as T;
-        throw new Error(`Strict locator matched 0 elements for ${operation}; use { nth } or nth=.`);
-    }
-    const scalarSource = scalarFunction(operation);
-    const body = scalarSource.slice("(resolve) => {".length, -1);
-    const result = await callOnRef(target.cdp(options.tabId), locator.ref,
-        `function() { const resolve = () => [this]; ${body} }`, true);
-    if (operation === "boundingBox" && result) {
+    const cdp = target.cdp(options.tabId);
+    const sessionId = "ref" in locator ? getRefSessionId(cdp, locator.ref) : undefined;
+    const result = await runOnLocator<T>(cdp, locator, "read", options.nth, `const el = this; ${operationBody(operation)}`,
+        { operation, missing: operation === "isVisible" ? { value: false } : operation === "boundingBox" ? { value: null } : undefined });
+    if ("ref" in locator && operation === "boundingBox" && result) {
         if (sessionId) throw new Error("boundingBox cannot translate OOPIF refs to the main viewport.");
-        const frameOffsets = (result as LocatorBoundingBox & { frameOffsets: Array<{ x: number; y: number }> }).frameOffsets;
-        const point = createInputSession(target.cdp(options.tabId)).mapPoint(result as LocatorBoundingBox, frameOffsets);
-        return { x: point.x, y: point.y, width: result.width, height: result.height } as T;
+        const box = result as unknown as LocatorBoundingBox & { frameOffsets: Array<{ x: number; y: number }> };
+        const point = createInputSession(cdp).mapPoint(box, box.frameOffsets);
+        return { x: point.x, y: point.y, width: box.width, height: box.height } as T;
     }
     return result;
 }
 
 export function locatorCount(target: IAutomationTarget, locator: ElementLocator, options?: LocatorReadOptions): Promise<number> {
     validateNth(options?.nth);
-    if ("selector" in locator) return evaluateWithCandidates(target.cdp(options?.tabId), locator.selector,
-        `(resolve) => { const matches = resolve('query'); return ${options?.nth === undefined ? "matches.length" : `Number(Boolean(matches[${options.nth}]))`}; }`);
-    return (async () => {
-        const cdp = target.cdp(options?.tabId);
-        const sessionId = getRefSessionId(cdp, locator.ref);
-        const objectId = await resolveRef(cdp, locator.ref);
-        try { return options?.nth === undefined || options.nth === 0 ? 1 : 0; }
-        finally { await cdp.send("Runtime.releaseObject", { objectId }, sessionId).catch((): undefined => undefined); }
-    })();
+    return runOnReadMatches<number>(target.cdp(options?.tabId), locator, options?.nth, "return matches.length;");
 }
 
 export async function locatorAllInnerTexts(target: IAutomationTarget, locator: ElementLocator, options?: LocatorReadOptions): Promise<string[]> {
     validateNth(options?.nth);
-    if ("selector" in locator) return evaluateWithCandidates(target.cdp(options?.tabId), locator.selector,
-        `(resolve) => { const matches = resolve('query'); return ${options?.nth === undefined ? "matches" : `matches[${options.nth}] ? [matches[${options.nth}]] : []`}.map(el => el instanceof HTMLElement ? el.innerText : ''); }`);
-    if (options?.nth !== undefined && options.nth > 0) {
-        const cdp = target.cdp(options.tabId);
-        const sessionId = getRefSessionId(cdp, locator.ref);
-        const objectId = await resolveRef(cdp, locator.ref);
-        await cdp.send("Runtime.releaseObject", { objectId }, sessionId).catch((): undefined => undefined);
-        return [];
-    }
-    return [await callOnRef(target.cdp(options?.tabId), locator.ref, "function() { return this.innerText ?? ''; }", true) as string];
+    return runOnReadMatches<string[]>(target.cdp(options?.tabId), locator, options?.nth,
+        "return matches.map(el => el instanceof HTMLElement ? el.innerText : '');");
 }
 
 export const locatorIsVisible = (target: IAutomationTarget, locator: ElementLocator, options?: LocatorReadOptions) => scalar<boolean>(target, locator, "isVisible", options);
@@ -151,9 +119,8 @@ export async function locatorQuery(target: IAutomationTarget, locator: ElementLo
         let total: number;
         if ("selector" in locator) {
             collectionId = await evaluateCandidateCollection(cdp, locator.selector, `(resolve) => {
-                let matches = resolve('query');
-                ${options.nth === undefined ? "" : `matches = matches[${options.nth}] ? [matches[${options.nth}]] : [];`}
-                matches = matches.slice().sort((a, b) => a === b ? 0 : (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+                const { selected } = selectTargets(resolve, 'read', { nth: ${JSON.stringify(options.nth ?? null)} });
+                const matches = selected.slice().sort((a, b) => a === b ? 0 : (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
                 return { total: matches.length, elements: matches.slice(0, ${MAX_QUERY_MATCHES}) };
             }`);
             ownedObjectIds.push(collectionId);
@@ -170,7 +137,7 @@ export async function locatorQuery(target: IAutomationTarget, locator: ElementLo
         } else {
             const resolvedObjectId = await resolveRef(cdp, locator.ref);
             ownedObjectIds.push(resolvedObjectId);
-            total = options.nth === undefined || options.nth === 0 ? 1 : 0;
+            total = refSelectsElement("read", options.nth) ? 1 : 0;
             if (total) {
                 const normalized = await cdp.send("Runtime.callFunctionOn", {
                     objectId: resolvedObjectId,

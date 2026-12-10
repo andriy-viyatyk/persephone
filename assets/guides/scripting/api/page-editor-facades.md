@@ -97,7 +97,8 @@ with `ctx.usePage()`.
 In browser and board guests, `hover()` also applies CSS `:hover` to the target and its ancestors
 until the next pointer action. On those pages, `click()` tries one hover reveal when its initial
 actionability check reports that a target is not visible; pass `{ hoverFirst: false }` to disable
-this. `window.screen` does not force CSS pseudo state or make this reveal attempt. On browser and
+this. `hover(sel, { nth })` keeps `:hover` on the nth match, and releasing input at the end of a test
+run leaves no `:hover` on the page. `window.screen` does not force CSS pseudo state or make this reveal attempt. On browser and
 board pages, trusted left clicks report an error when a recorded press and release produce no
 `click` event; pass `{ checkClick: false }` for pages that intentionally handle the press without a
 click. This check does not apply to `window.screen`. A click is treated as delivered if the page

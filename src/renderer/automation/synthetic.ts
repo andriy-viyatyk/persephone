@@ -18,8 +18,8 @@ async function focusElementBySelector(cdp: CdpSession, selector: string): Promis
     return await evaluateWithCandidates(cdp, selector, `(resolve) => {
         // Legacy synthetic compatibility picks the first selector match, preferring a visible
         // alternative only when that first match is hidden. Trusted operations use strict locators.
-        const all = resolve('query');
-        let el = all[0];
+        const { all, selected } = selectTargets(resolve, 'first');
+        let el = selected[0];
         if (!el) throw new Error('Element not found: ' + ${JSON.stringify(selector)});
         // In this explicitly synthetic route only, if the first match is hidden, try a visible alternative.
         if (el.offsetHeight === 0 || getComputedStyle(el).display === 'none') {
@@ -67,7 +67,7 @@ async function fillInput(cdp: CdpSession, selector: string | undefined, ref: str
     `;
     if (selector) {
         await evaluateWithCandidates(cdp, selector, `(resolve) => {
-            const el = resolve('query')[0];
+            const el = selectTargets(resolve, 'first').selected[0];
             if (!el) throw new Error('Element not found: ' + ${JSON.stringify(selector)});
             (function() { ${fillCode} }).call(el);
         }`);

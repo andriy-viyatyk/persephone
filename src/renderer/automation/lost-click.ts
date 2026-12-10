@@ -1,5 +1,6 @@
 import { codedError } from "../../shared/coded-error";
 import type { CdpSession } from "./CdpSession";
+import { DESCRIBE_ELEMENT_SOURCE, NODE_IDENTITY_SOURCE } from "./page-scripts";
 
 // One frame for settle/re-hit-test and post-release evidence; 50 ms caps a throttled frame.
 // Three pre-press moves bound re-resolution when hover handlers keep replacing the target.
@@ -39,21 +40,12 @@ export async function armLostClickRecorder(cdp: CdpSession, sessionId?: string):
     const source = `(() => {
         const key = Symbol.for(${JSON.stringify(key)});
         const records = [];
-        const nodeIds = new WeakMap();
-        let nextId = 1;
-        const describe = el => {
-            if (!el || el.nodeType !== 1) return 'unknown element';
-            const id = el.id ? '#' + el.id : '';
-            const classes = typeof el.className === 'string' && el.className.trim()
-                ? '.' + el.className.trim().split(/\\s+/).slice(0, 3).join('.') : '';
-            const label = el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent?.trim().slice(0, 60);
-            return '<' + el.localName + id + classes + '>' + (label ? ' ' + JSON.stringify(label) : '');
-        };
+        const describe = ${DESCRIBE_ELEMENT_SOURCE};
+        const identity = ${NODE_IDENTITY_SOURCE};
         const listener = event => {
             const target = event.target;
-            if (!nodeIds.has(target)) nodeIds.set(target, nextId++);
             records.push({ type: event.type, button: event.button, detail: event.detail,
-                description: describe(target), identity: nodeIds.get(target) });
+                description: describe(target), identity: identity(target) });
         };
         const types = ['pointerdown', 'mousedown', 'mouseup', 'click'];
         for (const type of types) window.addEventListener(type, listener, true);

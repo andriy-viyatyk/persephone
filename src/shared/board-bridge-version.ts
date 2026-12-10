@@ -9,4 +9,5 @@
 // window.persephone is unchanged.
 // 1.73.0 adds persephone.openTerminal({ cwd, argv?, shell? }) for boards granted execute or service.
 // 1.74.0 makes browser init scripts (addInitScript, removeInitScript, clearInitScripts) and the page clock (clock.install, clock.fastForward, clock.uninstall) test powers of persephone.call(); window.persephone is unchanged.
-export const BOARD_BRIDGE_VERSION = "1.74.0";
+// 1.75.0 makes locator selection one rule: hover and click with { nth } now reveal and hold :hover on the nth match (was silently dropped); reads count all matches, as documented; window.persephone is unchanged.
+export const BOARD_BRIDGE_VERSION = "1.75.0";

@@ -1,8 +1,7 @@
 import type { CdpSession } from "./CdpSession";
-import { getRefSessionId, resolveRef } from "./ref";
-import { evaluateCandidateObject } from "./selector-execution";
+import { getRefSessionId } from "./ref";
 import { errMessage } from "../../shared/utils";
-import type { ElementLocator } from "./locator";
+import { locateElementObject, type ElementLocator } from "./locator";
 import { inputRouteState } from "./input-route-state";
 
 /** Apply CSS :hover to a locator and its composed ancestors in one CDP session. */
@@ -21,15 +20,7 @@ export async function forceHover(
         await cdp.send("DOM.enable", {}, sessionId);
         await cdp.send("CSS.enable", {}, sessionId);
         cssEnabled = true;
-        targetObjectId = "ref" in locator
-            ? await resolveRef(cdp, locator.ref)
-            : await evaluateCandidateObject(cdp, locator.selector, `(resolve) => {
-                const matches = resolve('action', { force: ${includeHidden}, nth: ${nth ?? "undefined"} });
-                if (matches.length > 1 && ${nth === undefined}) throw new Error('Ambiguous selector: ' + ${JSON.stringify(locator.selector)});
-                const element = matches[${nth ?? 0}];
-                if (!element) throw new Error('Element not found: ' + ${JSON.stringify(locator.selector)});
-                return element;
-            }`);
+        targetObjectId = await locateElementObject(cdp, locator, "action", nth, { force: includeHidden });
 
         // A selector engine may itself call DOM.getDocument (for example, role=); acquire the
         // frontend document only after the candidate object exists and before requesting node IDs.

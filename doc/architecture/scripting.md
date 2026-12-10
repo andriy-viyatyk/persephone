@@ -794,8 +794,10 @@ running page-side candidate resolution, including its Chromium accessibility pre
 `alt=`, and `ref=`. `>>` chains steps, while CSS steps can use `:has-text("…")` and `:visible`.
 Values match case-insensitive substrings by default; quoted `"…"s` is exact and `/pattern/flags`
 uses a regular expression. String `nth=N` selects in the raw ordered candidate list (negative values
-count from the end); action option `{ nth }` selects among visible action matches. Object locators
-are normalized into the same grammar and do not have a separate resolver.
+count from the end); action option `{ nth }` selects among visible action matches, read option `{ nth }` selects among all
+matches. Selection is `selectTargets` in `page-scripts.ts` (purposes `action`, `read`, `first`); the host entries
+are `runOnLocator`, `runOnReadMatches` and `locateElementObject` in `locator.ts`. Grammar validation tokens live
+in `/src/shared/locator-grammar.ts`. Object locators are normalized into the same grammar and do not have a separate resolver.
 
 `locator-reads.ts` owns `count`, `isVisible`, `isEnabled`, `isChecked`, `innerText`,
 `allInnerTexts`, `boundingBox`, and bulk `query`; single-element reads enforce strictness, while
@@ -1551,10 +1553,10 @@ These files serve dual purpose: TypeScript type checking **and** IDE IntelliSens
     └── StyledTextBuilder.ts     # Fluent styled text builder + styledText() factory
 
 /src/renderer/automation/
-├── types.ts                     # Narrow operation target interfaces
+├── types.ts                     # Narrow operation target interfaces, automationCapabilities
 ├── CdpSession.ts                # CDP session wrapper
 ├── selector-execution.ts        # Single host entry for page-side selector candidate execution
-├── page-scripts.ts              # resolveCandidates: the one selector grammar plus visibility/frame snippets
+├── page-scripts.ts              # resolveCandidates + selectTargets, visibility/frame, describe/identity/hit-test
 ├── locator-reads.ts              # Strict locator reads and bulk field capture
 ├── wait-for-function.ts          # Serialized page predicate polling and deadlines
 ├── context-loss.ts               # Navigation/context-loss classification

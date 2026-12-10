@@ -56,7 +56,7 @@ export type IBrowserLocatorObject = IBrowserLocatorModifiers & (
  * Object form accepts exactly one of role, label, placeholder, testId, title, alt, text, selector,
  * plus name/exact/within/hasText/visible/nth modifiers. Regex names use { regex, flags? } so they
  * remain JSON-safe; exact is limited to role name, label, placeholder, title, alt, and text.
- * Selector nth= selects from the raw ordered union; action option { nth } selects after final visibility filtering.
+ * Selector nth= selects from the raw ordered union; action option { nth } selects after final visibility filtering. Read options { nth } select from all matches, hidden included.
  * Snapshot-root and wait selector APIs remain selector/ref-only.
  */
 export type IBrowserElementLocator = string | { ref: string } | IBrowserLocatorObject;
@@ -367,19 +367,19 @@ export interface IBrowserEditor {
     /** Check whether a CSS, text=, role=, label=, placeholder=, testid=, title=, alt= locator or explicit snapshot ref identifies an element. */
     exists(locator: IBrowserElementLocator, options?: { tabId?: string }): Promise<boolean>;
 
-    /** Count resolver matches immediately; nth selects a zero-based match. */
+    /** Count resolver matches immediately; nth selects a zero-based match among all matches (hidden included). */
     count(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<number>;
-    /** Read visibility immediately; zero matches returns false and multiple matches are strict. */
+    /** Read visibility immediately; zero matches returns false and multiple matches (hidden included) are strict. */
     isVisible(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
     /** Read enabled state immediately using native disabled and inherited aria-disabled rules. */
     isEnabled(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
     /** Read native or supported ARIA checked state immediately. */
     isChecked(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    /** Read untrimmed innerText from one HTML element. */
+    /** Read untrimmed innerText from one HTML element among all matches (hidden included). */
     innerText(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string>;
-    /** Read innerText for every resolver match, in resolver order. */
+    /** Read innerText for every resolver match (hidden included), in resolver order. */
     allInnerTexts(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string[]>;
-    /** Read a visible element's CSS-pixel box relative to the target viewport. */
+    /** Read a visible element's CSS-pixel box relative to the target viewport, or null when it is not visible; several matches fail. */
     boundingBox(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<{ x: number; y: number; width: number; height: number } | null>;
     /** Capture bounded element fields; role and name are Chromium accessibility facts. */
     query(locator: IBrowserElementLocator, options?: IBrowserQueryOptions): Promise<IBrowserQueryResult>;

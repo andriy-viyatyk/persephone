@@ -1,6 +1,53 @@
 /** Shared snippets evaluated inside the inspected page. Keep this module independent of callers. */
 export { VISIBLE_FN } from "../../shared/automation-page-primitives";
 import { VISIBLE_FN } from "../../shared/automation-page-primitives";
+import {
+    LOCATOR_ENGINE_NAMES, NTH_INTEGER_SOURCE, REF_ENGINE_NAME, REGEX_INVALID_FLAG_SOURCE, ROLE_ATTRIBUTES, ROLE_NAME_SOURCE,
+} from "../../shared/locator-grammar";
+
+/** (el) => string. Event targets can be `document` / `window`, hence the nodeType guard. */
+export const DESCRIBE_ELEMENT_SOURCE = `el => {
+    if (!el || el.nodeType !== 1) return 'unknown element';
+    const id = el.id ? '#' + el.id : '';
+    const classes = typeof el.className === 'string' && el.className.trim()
+        ? '.' + el.className.trim().split(/\\s+/).slice(0, 3).join('.') : '';
+    const label = el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent?.trim().slice(0, 60);
+    return '<' + el.localName + id + classes + '>' + (label ? ' ' + JSON.stringify(label) : '');
+}`;
+
+/** (el) => number: the Nth distinct node the automation saw in this window (page-global state). */
+export const NODE_IDENTITY_SOURCE = `el => {
+    const key = Symbol.for('persephone.automation.node-identities');
+    let state = window[key];
+    if (!state) { state = { ids: new WeakMap(), next: 1 }; window[key] = state; }
+    if (!state.ids.has(el)) state.ids.set(el, state.next++);
+    return state.ids.get(el);
+}`;
+
+/** (el, x, y) => { hit, reaches }. Pure DOM; no outer references. */
+export const HIT_TEST_SOURCE = `(el, x, y) => {
+    let hit = document.elementFromPoint(x, y);
+    /* A Persephone tooltip left open by the previous action is not an obstruction. Make it
+       click-through and leave it so, or the trusted click itself would land on it; it
+       closes on its own once the pointer leaves its trigger. */
+    const tooltip = hit?.closest('[data-type="tooltip"]');
+    if (tooltip) {
+        tooltip.style.pointerEvents = 'none';
+        hit = document.elementFromPoint(x, y);
+    }
+    while (hit?.shadowRoot?.elementFromPoint) {
+        const inner = hit.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === hit) break;
+        hit = inner;
+    }
+    let reaches = hit === el || el.contains(hit);
+    let root = el.getRootNode();
+    while (!reaches && root instanceof ShadowRoot) {
+        reaches = root.host === hit || root.host.contains(hit);
+        root = root.host.getRootNode();
+    }
+    return { hit, reaches };
+}`;
 
 export const FRAME_OFFSETS_FN = `const frameOffsets = [];
 for (let frame = window.frameElement; frame; frame = frame.ownerDocument.defaultView?.frameElement) {
@@ -42,13 +89,13 @@ function selectorParserSource(): string {
         const nth = /^nth=(.*)$/.exec(source);
         if (nth) {
             if (index === 0) throw new Error('nth= requires a preceding selector step.');
-            if (!/^-?\d+$/.test(nth[1])) throw new Error('nth= must be a signed safe integer.');
+            if (!/${NTH_INTEGER_SOURCE}/.test(nth[1])) throw new Error('nth= must be a signed safe integer.');
             const value = Number(nth[1]);
             if (!Number.isSafeInteger(value)) throw new Error('nth= must be a signed safe integer.');
             return { engine: 'nth', value };
         }
         if (source.startsWith('nth=')) throw new Error('Malformed nth= step; expected nth=<signed integer>.');
-        const engines = ['role=', 'label=', 'placeholder=', 'testid=', 'title=', 'alt=', 'text=', 'ref='];
+        const engines = ${JSON.stringify([...LOCATOR_ENGINE_NAMES, REF_ENGINE_NAME].map(name => name + "="))};
         const engine = engines.find(prefix => source.startsWith(prefix));
         if (engine === 'ref=' && !source.slice(engine.length)) throw new Error('ref= requires a ref value.');
         const step = { engine: engine ? engine.slice(0, -1) : 'css', source: engine ? source.slice(engine.length) : source };
@@ -125,7 +172,7 @@ function selectorParserSource(): string {
             }
             if (end < 0) throw new Error('Malformed regular expression selector.');
             const flags = value.slice(end + 1);
-            if (/[^dgimsuvy]/.test(flags) || new Set(flags).size !== flags.length) throw new Error('Invalid regular expression flags.');
+            if (/${REGEX_INVALID_FLAG_SOURCE}/.test(flags) || new Set(flags).size !== flags.length) throw new Error('Invalid regular expression flags.');
             try { return { kind: 'regex', value: new RegExp(value.slice(1, end), flags) }; }
             catch { throw new Error('Invalid regular expression selector.'); }
         }
@@ -154,7 +201,7 @@ function selectorParserSource(): string {
         return matcher.sensitive ? value.includes(wanted) : value.toLocaleLowerCase().includes(wanted.toLocaleLowerCase());
     }
     function parseRole(source) {
-        const match = /^([\w-]+)\s*(.*)$/.exec(source.trim());
+        const match = /^(${ROLE_NAME_SOURCE})\s*(.*)$/.exec(source.trim());
         if (!match) throw new Error('Malformed role selector.');
         const attributes = Object.create(null), rest = match[2];
         let index = 0;
@@ -180,7 +227,7 @@ function selectorParserSource(): string {
             }
             if (end >= rest.length || quote || escaped || regex) throw new Error('Malformed role selector attribute.');
             const content = rest.slice(index + 1, end).trim();
-            const attribute = /^(name|checked|disabled|expanded|level|pressed|selected|include-hidden)(?:\s*(=|!=|~=|\^=|\$=|\*=|>|<)\s*(.*))?$/.exec(content);
+            const attribute = /^(${ROLE_ATTRIBUTES.join("|")})(?:\s*(=|!=|~=|\^=|\$=|\*=|>|<)\s*(.*))?$/.exec(content);
             if (!attribute) throw new Error('Unknown or malformed role selector attribute: ' + content);
             const [, key, operator, raw] = attribute;
             if (Object.prototype.hasOwnProperty.call(attributes, key)) throw new Error('Duplicate role selector attribute: ' + key);
@@ -264,8 +311,7 @@ export function resolveCandidatesSource(): string {
         }
         if (mode === 'action' && !finalTextSingle) candidates = selectActionCandidates(candidates, options);
         if (finalTextSingle && mode !== 'intermediate') candidates = selectTextCandidates(candidates, mode, options);
-        if (options.visibleOnly) candidates = candidates.filter(visible);
-        return options.nth === undefined ? candidates : candidates.slice(options.nth, options.nth + 1);
+        return candidates;
 
         function evaluateStep(step, parent, intermediate) {
             let result = [];
@@ -357,5 +403,18 @@ export function resolveCandidatesSource(): string {
             }
             return true;
         }
+    }
+    /** The one place that decides which matches a locator means. purpose: 'action' | 'read' | 'first'. */
+    function selectTargets(resolve, purpose, options = {}) {
+        // options: { nth, force, allowHidden, ambiguous }
+        const nth = options.nth ?? null;
+        let all = purpose === 'action' ? resolve('action', { force: options.force === true }) : resolve('query');
+        if (purpose === 'action' && !all.length && options.allowHidden) {
+            const hidden = resolve('query');
+            if (hidden.length === 1) all = hidden;
+        }
+        const selected = purpose === 'first' ? all.slice(0, 1) : nth === null ? all : all[nth] ? [all[nth]] : [];
+        if (options.ambiguous && selected.length > 1) throw new Error(options.ambiguous(selected.length, all));
+        return { all, selected };
     }`;
 }

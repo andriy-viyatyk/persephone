@@ -24,7 +24,7 @@ async function selectEditableContent(
     sessionId: string | undefined, kind: string,
 ): Promise<void> {
     if (kind === "contenteditable") {
-        const ownsSelection = await runOnLocator<boolean>(cdp, locator, nth, `
+        const ownsSelection = await runOnLocator<boolean>(cdp, locator, "action", nth, `
             const selection = window.getSelection();
             return document.activeElement === this || (!!selection?.anchorNode && this.contains(selection.anchorNode));
         `);
@@ -32,14 +32,14 @@ async function selectEditableContent(
         // Select the editing host's content in the page, as Ctrl+A does there. A Ctrl+A key press
         // now takes the Electron input route (US-2123), which is not ordered with the CDP text
         // insertion that follows, so the replacement could land before the selection.
-        await runOnLocator<void>(cdp, locator, nth, `
+        await runOnLocator<void>(cdp, locator, "action", nth, `
             window.getSelection()?.selectAllChildren(this);
         `);
     } else {
         // Select on the located element itself, in its own frame. `document.activeElement` in the
         // top document is the <iframe> for a frame ref, so selecting it there selected nothing and
         // the typed text was inserted at the click point instead of replacing the value.
-        await runOnLocator<void>(cdp, locator, nth, `
+        await runOnLocator<void>(cdp, locator, "action", nth, `
             if (typeof this.select === 'function') { try { this.select(); } catch {} }
         `);
     }
@@ -55,7 +55,7 @@ interface EditableElementDetails {
 }
 
 async function getEditableElementDetails(action: ActionablePoint, locator: ElementLocator, nth?: number): Promise<EditableElementDetails> {
-    return runOnLocator<EditableElementDetails>(action.cdp, locator, nth, `
+    return runOnLocator<EditableElementDetails>(action.cdp, locator, "action", nth, `
         const el = this;
         const label = el.getAttribute('aria-label') || el.labels?.[0]?.innerText || el.closest('label')?.innerText || '';
         return { tag: el.localName, type: (el.type || '').toLowerCase(), contentEditable: el.isContentEditable || el.getAttribute('contenteditable') === 'true', id: el.id || '', role: el.getAttribute('role') || '', label: label.trim() };
@@ -83,7 +83,7 @@ async function fillResolvedElement(
     const isNativeControl = details.tag === "input" && nativeTypes.has(details.type);
     validateEditableElement(details);
     if (isNativeControl) {
-        const valid = await runOnLocator<boolean>(action.cdp, locator, nth, `
+        const valid = await runOnLocator<boolean>(action.cdp, locator, "action", nth, `
             const type = this.type;
             const probe = document.createElement('input'); probe.type = type; probe.value = ${JSON.stringify(text)};
             if (probe.value !== ${JSON.stringify(text)}) return false;
@@ -143,7 +143,7 @@ export async function selectOption(
     const action = await resolveActionablePoint(target, locator, { ...options, hitTest: false });
     const values = Array.isArray(value) ? value : [value];
     if (values.length === 0) throw new Error("At least one select value is required.");
-    const selected = await runOnLocator<boolean>(action.cdp, locator, options.nth, `
+    const selected = await runOnLocator<boolean>(action.cdp, locator, "action", options.nth, `
         if (this.localName !== 'select') throw new Error('Expected a <select> element.');
         const options = [...this.options];
         for (const value of ${JSON.stringify(values)}) {
@@ -205,10 +205,9 @@ export async function setInputFiles(
     } else {
         const selector = locator.selector;
         const objectId = await evaluateCandidateObject(cdp, selector, `(resolve) => {
-            const matches = resolve('query');
-            if (matches.length === 0) throw new Error('Element not found: ' + ${JSON.stringify(selector)});
-            if (matches.length > 1) throw new Error('Ambiguous selector "' + ${JSON.stringify(selector)} + '": ' + matches.length + ' matches. Use a ref or narrow the selector.');
-            return matches[0];
+            const { selected } = selectTargets(resolve, 'read', { ambiguous: count => 'Ambiguous selector "' + ${JSON.stringify(selector)} + '": ' + count + ' matches. Use a ref or narrow the selector.' });
+            if (!selected.length) throw new Error('Element not found: ' + ${JSON.stringify(selector)});
+            return selected[0];
         }`);
         try {
             const described = await cdp.send("DOM.describeNode", { objectId }, sessionId);

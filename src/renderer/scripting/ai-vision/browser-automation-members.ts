@@ -15,9 +15,9 @@ export const AUTOMATION_MEMBER_GROUPS: readonly IAiMemberGroup[] = [{
 }];
 
 /** The one statement of the common options and the locator grammar, shown by `click.$help`. */
-const LOCATOR_GRAMMAR = `"…" in a signature stands for the common options: nth (zero-based, picks one of several visible
-matches), timeout (ms), force (skip actionability checks), synthetic (legacy DOM events, where the
-member's help names it) and tabId (a browser tab, an owned pop-up or a board frame; window.screen has
+const LOCATOR_GRAMMAR = `"…" in a signature stands for the common options: nth (zero-based; actions pick among the
+visible matches, reads among all matches), timeout (ms), force (skip actionability checks), synthetic
+(legacy DOM events, where the member's help names it) and tabId (a browser tab, an owned pop-up or a board frame; window.screen has
 none). Each member's $help lists its options.
 
 Locator grammar (every member that takes a locator, target, source or destination):
@@ -37,9 +37,12 @@ Locator grammar (every member that takes a locator, target, source or destinatio
   A regex name is { regex, flags? } (JSON-safe).
 - Snapshot ref: { ref: "e12" }, never a bare "e12". A direct ref keeps its frame, including joined
   cross-origin iframe content; selector strings run in the selected target's main frame.
-Strictness: more than one visible match fails at once. Narrow the locator, use a ref, or pass the action
-option { nth } (zero-based, counted after visibility filtering). snapshot root, waitFor selector and
-waitForSelector take only a selector string or a ref.`;
+Strictness, actions (click, hover, type, select, check, drag, …): more than one visible match fails at once. Narrow
+the locator, use a ref, or pass { nth } (zero-based, counted after visibility filtering).
+Strictness, reads: hidden matches count too (as in Playwright). isVisible, isEnabled, isChecked, innerText and
+boundingBox fail on more than one match of any kind; { nth } (zero-based) picks from all matches. count, allInnerTexts
+and query take every match, or the one { nth } picks. getText, getValue, getAttribute, getHtml, exists and waitFor use
+the first match. snapshot root, waitFor selector and waitForSelector take only a selector string or a ref.`;
 
 /**
  * Members shared by browser pages, boards and `window.screen`. Each host's own text states only its
@@ -72,13 +75,13 @@ export const BROWSER_AUTOMATION_MEMBERS: readonly IPersephoneAiMember[] = ([
     { name: "fillForm", kind: "method", signature: "fillForm(fields: IBrowserFormField[])", summary: "Apply type/select/check/uncheck fields in order; stops at the first failure.", help: "A field is { name, locator, action: 'type' | 'select' | 'check' | 'uncheck', value?, options? }. The error names the failing field; earlier changes remain." },
     { name: "setInputFiles", kind: "method", signature: "setInputFiles(locator, paths, options?)", summary: "Set local files on an input[type=file]; no file chooser opens.", help: "Options: tabId. Works on hidden inputs too; the files must exist." },
     { name: "evaluate", kind: "method", signature: "evaluate(code: string | Function, options?: { args, … })", summary: "Run JavaScript in the page with JSON-safe args.", caution: "runs code in the page", help: "Options: args, tabId. A string arrow function is invoked, not returned. Results cross `call` as JSON: a string that looks like JSON comes back parsed; return JSON.stringify(value) when key order or the raw text matters. Results can expose page data." },
-    { name: "count", kind: "method", signature: "count(locator, options?)", summary: "Number of matches now; a valid direct ref counts as one." },
-    { name: "isVisible", kind: "method", signature: "isVisible(locator, options?)", summary: "Visible now; no match is false, several fail." },
+    { name: "count", kind: "method", signature: "count(locator, options?)", summary: "Number of matches now (hidden included); a valid direct ref counts as one." },
+    { name: "isVisible", kind: "method", signature: "isVisible(locator, options?)", summary: "Visible now; no match is false, several matches (hidden included) fail." },
     { name: "isEnabled", kind: "method", signature: "isEnabled(locator, options?)", summary: "Not disabled (native or inherited aria-disabled)." },
     { name: "isChecked", kind: "method", signature: "isChecked(locator, options?)", summary: "Checkbox, radio or aria-checked state; mixed state throws." },
-    { name: "innerText", kind: "method", signature: "innerText(locator, options?)", summary: "innerText of exactly one element." },
-    { name: "allInnerTexts", kind: "method", signature: "allInnerTexts(locator, options?)", summary: "innerText of every match; [] when none." },
-    { name: "boundingBox", kind: "method", signature: "boundingBox(locator, options?)", summary: "{ x, y, width, height } in viewport CSS pixels, or null when hidden.", help: "Refs into out-of-process iframes are unsupported." },
+    { name: "innerText", kind: "method", signature: "innerText(locator, options?)", summary: "innerText of exactly one element (hidden matches count)." },
+    { name: "allInnerTexts", kind: "method", signature: "allInnerTexts(locator, options?)", summary: "innerText of every match, hidden included; [] when none." },
+    { name: "boundingBox", kind: "method", signature: "boundingBox(locator, options?)", summary: "{ x, y, width, height } in viewport CSS pixels, or null when hidden; several matches fail.", help: "Refs into out-of-process iframes are unsupported." },
     { name: "query", kind: "method", signature: "query(locator, options?: { fields, … })", summary: "Up to 200 matches as { matches, truncated }.", help: "Default fields: role, name, text, visible, enabled, checked, tag, ref; value and attributes are opt-in and can expose page data. role/name come from Chromium accessibility facts and may be null. Raise the call's maxLength for large results." },
     { name: "waitForFunction", kind: "method", signature: "waitForFunction(fn, options?: { args, polling, … })", summary: "Poll a page predicate until it returns a truthy JSON value.", caution: "runs code in the page", help: "Options: args, polling ('raf' default, or 10–10000 ms), timeout (default 10 s, clamped at 28,000 ms), tabId. args and the result must be JSON-safe." },
     { name: "waitFor", kind: "method", signature: "waitFor(options: { selector, state, text, textGone, time, timeout })", summary: "Wait for exactly one condition: selector, text, textGone or time.", help: "Combining conditions fails; to wait for text inside one element use a selector such as '#result:has-text(\"granted\")'. selector takes a selector string (chains and a leading ref= allowed). state is 'attached' (default), 'detached', 'visible' (positive size, displayed, not visibility:hidden) or 'hidden'. Polls every 100 ms; timeout defaults to 10000 ms. Also takes tabId.", wait: callWaitPolicy("waitFor") },

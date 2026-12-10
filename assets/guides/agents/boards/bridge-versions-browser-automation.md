@@ -73,7 +73,7 @@ APIs remain selector/ref-only.
 Bridge `1.60.0` also exposes `count`, `isVisible`, `isEnabled`, `isChecked`, `innerText`,
 `allInnerTexts`, `boundingBox`, `query`, and `waitForFunction` through `window.persephone.call()`.
 Locator reads resolve through the same selector engines. Single-element reads use strict matching;
-pass `{ nth }` to choose a zero-based match. `query` defaults to role, name, trimmed text, visible,
+pass `{ nth }` to choose a zero-based match. Reads count all matches, hidden ones included. `query` defaults to role, name, trimmed text, visible,
 enabled, checked, tag, and ref, and captures at most 200 matches in document order. `value` and
 `attributes` are opt-in because they expose page data; raise the outer call `maxLength` for large
 results. Role and name are Chromium accessibility facts and may be null when no exposed AX node

@@ -1,8 +1,13 @@
-import { callOnRef, getRefSessionId } from "./ref";
+import { callOnRef, getRefSessionId, resolveRef } from "./ref";
 import { errMessage } from "../../shared/utils";
 import type { IAutomationTarget, IInputSession } from "./types";
-import { FRAME_OFFSETS_FN, VISIBLE_FN } from "./page-scripts";
-import { evaluateWithCandidates } from "./selector-execution";
+import { DESCRIBE_ELEMENT_SOURCE, FRAME_OFFSETS_FN, HIT_TEST_SOURCE, NODE_IDENTITY_SOURCE } from "./page-scripts";
+import { VISIBLE_FN } from "../../shared/automation-page-primitives";
+import {
+    hasInvalidRegexFlags, LOCATOR_ENGINE_NAMES, ROLE_NAME_SOURCE, SELECTOR_KEY,
+} from "../../shared/locator-grammar";
+import { evaluateCandidateObject, evaluateWithCandidates } from "./selector-execution";
+import type { JsonValue } from "./json-value";
 
 
 export interface RefLocator {
@@ -77,48 +82,33 @@ export interface ActionablePoint {
     locator: ElementLocator;
     cdp: IInputSession["cdp"];
     sessionId?: string;
+    /** The hover reveal ran, so `nth` indexed all matches (the list the reveal used), not only the visible ones. */
+    selectedAmongAll?: boolean;
 }
 
 const DEFAULT_ACTION_TIMEOUT = 5000;
 const MAX_ACTION_TIMEOUT = 28000;
 const RETRY_INTERVAL = 100;
 
-const DESCRIBE_ELEMENT_SOURCE = `el => {
-    if (!el) return 'unknown element';
-    const id = el.id ? '#' + el.id : '';
-    const classes = typeof el.className === 'string' && el.className.trim()
-        ? '.' + el.className.trim().split(/\\s+/).slice(0, 3).join('.') : '';
-    const label = el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent?.trim().slice(0, 60);
-    return '<' + el.localName + id + classes + '>' + (label ? ' ' + JSON.stringify(label) : '');
-}`;
-
-const NODE_IDENTITY_SOURCE = `el => {
-    const key = Symbol.for('persephone.automation.node-identities');
-    let state = window[key];
-    if (!state) { state = { ids: new WeakMap(), next: 1 }; window[key] = state; }
-    if (!state.ids.has(el)) state.ids.set(el, state.next++);
-    return state.ids.get(el);
-}`;
-
 function actionabilityFunction(): string {
-    // hitTest=false (programmatic operations such as select) keeps the other checks but skips
+    // checkHit=false (programmatic operations such as select) keeps the other checks but skips
     // the receives-pointer-events test: nothing is dispatched at a point.
-    return `async function(resolve, selector, nth, force, position, hitTest = true) {
+    return `async function(resolve, selector, nth, force, position, checkHit = true, selectAmongAll = false) {
         const describe = ${DESCRIBE_ELEMENT_SOURCE};
         const identity = ${NODE_IDENTITY_SOURCE};
-        const displayed = el => { const style = getComputedStyle(el); return style.visibility !== 'hidden' && style.display !== 'none'; };
+        const hitTest = ${HIT_TEST_SOURCE};
+        ${VISIBLE_FN}
         let el = this;
         if (resolve !== null) {
             if (!force) {
                 const allMatches = resolve('query');
                 if (allMatches.length > 0 && !allMatches.some(displayed)) throw new Error('ACTIONABILITY_TRANSIENT: Element is not visible.');
             }
-            const matches = resolve('action', { force });
-            if (matches.length > 1 && nth == null)
-                throw new Error('ACTIONABILITY_FATAL: Ambiguous selector ' + JSON.stringify(selector) + ': ' + matches.length + ' visible matches (' + matches.slice(0, 5).map((m, i) => i + ': ' + describe(m)).join('; ') + (matches.length > 5 ? '; …' : '') + '). Use a ref, narrow the selector, or pass { nth } (zero-based among visible matches).');
             if (nth != null && (!Number.isInteger(nth) || nth < 0))
                 throw new Error('ACTIONABILITY_FATAL: { nth } must be a non-negative integer.');
-            el = matches[nth ?? 0];
+            const { selected } = selectTargets(resolve, 'action', { nth, force: force || (selectAmongAll && nth != null), ambiguous: (count, all) =>
+                'ACTIONABILITY_FATAL: Ambiguous selector ' + JSON.stringify(selector) + ': ' + count + ' visible matches (' + all.slice(0, 5).map((m, i) => i + ': ' + describe(m)).join('; ') + (all.length > 5 ? '; …' : '') + '). Use a ref, narrow the selector, or pass { nth } (zero-based among visible matches).' });
+            el = selected[0];
         }
         if (!el) throw new Error('ACTIONABILITY_TRANSIENT: Element not found.');
         if (!force) {
@@ -156,28 +146,9 @@ function actionabilityFunction(): string {
         const localY = position?.y ?? bounds.height / 2;
         if (!Number.isFinite(localX) || !Number.isFinite(localY) || localX < 0 || localY < 0 || localX > bounds.width || localY > bounds.height)
             throw new Error('ACTIONABILITY_FATAL: position must be inside the element border box.');
-        if (!force && hitTest) {
+        if (!force && checkHit) {
             const x = localX + bounds.left, y = localY + bounds.top;
-            let hit = document.elementFromPoint(x, y);
-            /* A Persephone tooltip left open by the previous action is not an obstruction. Make it
-               click-through and leave it so, or the trusted click itself would land on it; it
-               closes on its own once the pointer leaves its trigger. */
-            const tooltip = hit?.closest('[data-type="tooltip"]');
-            if (tooltip) {
-                tooltip.style.pointerEvents = 'none';
-                hit = document.elementFromPoint(x, y);
-            }
-            while (hit?.shadowRoot?.elementFromPoint) {
-                const inner = hit.shadowRoot.elementFromPoint(x, y);
-                if (!inner || inner === hit) break;
-                hit = inner;
-            }
-            let reaches = hit === el || el.contains(hit);
-            let root = el.getRootNode();
-            while (!reaches && root instanceof ShadowRoot) {
-                reaches = root.host === hit || root.host.contains(hit);
-                root = root.host.getRootNode();
-            }
+            const { hit, reaches } = hitTest(el, x, y);
             if (!reaches) {
                 /* Hit an ancestor: a scrolling ancestor clips the element although it is inside the
                    window (the window-only check above did not scroll). Scroll it into view; the retry
@@ -212,39 +183,33 @@ function actionabilityFunction(): string {
 
 export interface HitTargetRecheck {
     matchesResolvedTarget: boolean;
-    covered: boolean;
     description: string;
 }
 
 /** Recheck the current locator identity and hit target after its pointer-move hover work settles. */
 export async function recheckHitTarget(action: ActionablePoint, nth?: number): Promise<HitTargetRecheck> {
-    const body = `resolve => {
-        const describe = ${DESCRIBE_ELEMENT_SOURCE};
-        const identity = ${NODE_IDENTITY_SOURCE};
-        const matches = resolve('action', { force: false });
-        const el = matches[${nth ?? 0}];
-        if (!el) return { matchesResolvedTarget: false, covered: false, description: 'unknown element' };
-        let hit = document.elementFromPoint(${JSON.stringify(action.x)}, ${JSON.stringify(action.y)});
-        const tooltip = hit?.closest('[data-type="tooltip"]');
-        if (tooltip) { tooltip.style.pointerEvents = 'none'; hit = document.elementFromPoint(${JSON.stringify(action.x)}, ${JSON.stringify(action.y)}); }
-        let reaches = hit === el || el.contains(hit);
-        let root = el.getRootNode();
-        while (!reaches && root instanceof ShadowRoot) { reaches = root.host === hit || root.host.contains(hit); root = root.host.getRootNode(); }
-        return { matchesResolvedTarget: identity(el) === ${action.identity}, covered: !reaches, description: describe(hit) };
-    }`;
+    const body = recheckTail(action);
     if ("ref" in action.locator) {
         try {
-            return await callOnRef(action.cdp, action.locator.ref, `function() {
-                const identity = ${NODE_IDENTITY_SOURCE};
-                const el = this;
-                let hit = document.elementFromPoint(${JSON.stringify(action.x)}, ${JSON.stringify(action.y)});
-                return { matchesResolvedTarget: identity(el) === ${action.identity}, covered: !(hit === el || el.contains(hit)), description: (${DESCRIBE_ELEMENT_SOURCE})(hit) };
-            }`, true);
+            return await callOnRef(action.cdp, action.locator.ref, `function() { const el = this; ${body} }`, true);
         } catch {
-            return { matchesResolvedTarget: false, covered: false, description: action.description };
+            return { matchesResolvedTarget: false, description: action.description };
         }
     }
-    return evaluateWithCandidates(action.cdp, action.locator.selector, body);
+    return runOnLocator<HitTargetRecheck>(action.cdp, action.locator, "action", nth, `const el = this; ${body}`, {
+        strict: false,
+        force: action.selectedAmongAll === true && nth !== undefined,
+        missing: { value: { matchesResolvedTarget: false, description: "unknown element" } },
+    });
+}
+
+/** Page code shared by both recheck branches; expects `el` (the element the locator resolved to) in scope. */
+function recheckTail(action: ActionablePoint): string {
+    return `const describe = ${DESCRIBE_ELEMENT_SOURCE};
+        const identity = ${NODE_IDENTITY_SOURCE};
+        const hitTest = ${HIT_TEST_SOURCE};
+        const { hit } = hitTest(el, ${JSON.stringify(action.x)}, ${JSON.stringify(action.y)});
+        return { matchesResolvedTarget: identity(el) === ${action.identity}, description: describe(hit) };`;
 }
 
 /** Resolve a locator and wait for the selected element to be actionable. */
@@ -260,14 +225,15 @@ export async function resolveActionablePoint(
     const deadline = Date.now() + timeout;
     let lastReason: string;
     let triedNotVisibleAction = false;
+    let revealed = false;
     while (true) {
         try {
             const result = "ref" in locator
                 ? await callOnRef(baseCdp, locator.ref, `function() { return (${actionabilityFunction()}).call(this, null, null, null, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}); }`, true)
                 : await evaluateWithCandidates(input.cdp, locator.selector,
-                    `(resolve) => (${actionabilityFunction()}).call(null, resolve, ${JSON.stringify(locator.selector)}, ${options.nth ?? "null"}, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false})`);
+                    `(resolve) => (${actionabilityFunction()}).call(null, resolve, ${JSON.stringify(locator.selector)}, ${JSON.stringify(options.nth ?? null)}, ${Boolean(options.force)}, ${JSON.stringify(options.position ?? null)}, ${options.hitTest !== false}, ${revealed})`);
             const point = input.mapPoint({ x: result.x, y: result.y }, result.frameOffsets);
-            return { ...result, ...point, locator, cdp: input.cdp, sessionId: input.sessionId };
+            return { ...result, ...point, locator, cdp: input.cdp, sessionId: input.sessionId, selectedAmongAll: revealed && options.nth !== undefined };
         } catch (error: unknown) {
             const message = errMessage(error, "Mouse action failed.");
             if (message.includes("ACTIONABILITY_FATAL:")) throw new Error(message.replace("ACTIONABILITY_FATAL: ", ""), { cause: error });
@@ -282,7 +248,7 @@ export async function resolveActionablePoint(
                 triedNotVisibleAction = true;
                 // Best effort: a reveal that cannot be applied (no unique hidden match, a detached
                 // debugger) leaves the normal retry and its "not visible" hint in charge.
-                await options.onNotVisible().catch((): undefined => undefined);
+                await options.onNotVisible().then(() => { revealed = true; }, (): undefined => undefined);
             }
             if (Date.now() >= deadline) {
                 const hoverHint = lastReason === "Element is not visible."
@@ -311,7 +277,9 @@ export function resolveElementLocator(value: unknown): ElementLocator {
     throw new Error("Expected a selector string, { ref: string }, or a supported object locator.");
 }
 
-const LOCATOR_KEYS = ["role", "label", "placeholder", "testId", "title", "alt", "text", "selector"] as const;
+const ROLE_NAME_PATTERN = new RegExp(`^${ROLE_NAME_SOURCE}$`);
+/** Object keys in grammar order: the engine names with `testid` spelled `testId`, then `selector`. */
+const LOCATOR_KEYS: readonly string[] = [...LOCATOR_ENGINE_NAMES.map(name => (name === "testid" ? "testId" : name)), SELECTOR_KEY];
 const LOCATOR_MODIFIERS = ["name", "exact", "within", "hasText", "visible", "nth"] as const;
 const LOCATOR_SUPPORTED = [...LOCATOR_KEYS, ...LOCATOR_MODIFIERS].join(", ");
 
@@ -320,10 +288,10 @@ function compileLocatorObject(value: Record<string, unknown>, ancestors: Set<obj
     ancestors.add(value);
     try {
         const keys = Object.keys(value);
-        const unknown = keys.filter(key => !(LOCATOR_KEYS as readonly string[]).includes(key)
+        const unknown = keys.filter(key => !LOCATOR_KEYS.includes(key)
             && !(LOCATOR_MODIFIERS as readonly string[]).includes(key));
         if (unknown.length) throw new Error(`Unknown locator key "${unknown[0]}". Supported keys: ${LOCATOR_SUPPORTED}.`);
-        const whatKeys = keys.filter(key => (LOCATOR_KEYS as readonly string[]).includes(key));
+        const whatKeys = keys.filter(key => LOCATOR_KEYS.includes(key));
         if (whatKeys.length !== 1) throw new Error(`Object locator requires exactly one of: ${LOCATOR_KEYS.join(", ")}.`);
         const engine = whatKeys[0];
         const raw = value[engine];
@@ -333,7 +301,7 @@ function compileLocatorObject(value: Record<string, unknown>, ancestors: Set<obj
         if (value.exact !== undefined && (engine === "selector" || engine === "testId" || (engine === "role" && value.name === undefined))) {
             throw new Error("Locator exact requires a role name or a label, placeholder, title, alt, or text value.");
         }
-        if (engine === "role" && !/^[\w-]+$/.test(raw)) throw new Error("Locator role must match ^[\\w-]+$.");
+        if (engine === "role" && !ROLE_NAME_PATTERN.test(raw)) throw new Error("Locator role must match ^[\\w-]+$.");
         let ownStep: string;
         if (engine === "role") {
             let name = "";
@@ -347,7 +315,7 @@ function compileLocatorObject(value: Record<string, unknown>, ancestors: Set<obj
                     }
                     if (value.exact !== undefined) throw new Error("Locator exact cannot be combined with a regex role name.");
                     const flags = regex.flags === undefined ? "" : regex.flags;
-                    if (typeof flags !== "string" || /[^dgimsuvy]/.test(flags) || new Set(flags).size !== flags.length) {
+                    if (typeof flags !== "string" || hasInvalidRegexFlags(flags)) {
                         throw new Error("Role name regex flags are invalid.");
                     }
                     try { new RegExp(regex.regex, flags); } catch { throw new Error("Role name regex is invalid."); }
@@ -404,25 +372,79 @@ function escapeRegexDelimiters(value: string): string {
     }
     return result;
 }
-function locatorFunction(locator: ElementLocator, nth: number | undefined, body: string, allowHidden = false): string {
-    if ("ref" in locator) return `function() { ${body} }`;
-    return `(resolve) => {
-        const allMatches = resolve('query');
-        ${VISIBLE_FN}
-        const visibleMatches = allMatches.filter(visible);
-        if (visibleMatches.length > 1 && ${nth == null}) throw new Error('Ambiguous selector: ' + ${JSON.stringify(locator.selector)});
-        const matches = visibleMatches.length || !${allowHidden} ? visibleMatches : (allMatches.length === 1 ? allMatches : []);
-        const el = matches[${nth ?? 0}];
-        if (!el) throw new Error('Element not found or not visible: ' + ${JSON.stringify(locator.selector)});
-        return (function() { ${body} }).call(el);
-    }`;
+
+export type SelectionPurpose = "action" | "read" | "first";
+export interface SelectionOptions {
+    force?: boolean;       // action: all matches, hidden included (the hover reveal)
+    allowHidden?: boolean; // action: accept one hidden match when none is displayed (check/uncheck)
+    operation?: string;    // read: the member name in "Strict locator matched N elements for <operation>"
+    missing?: { value: JsonValue }; // return this when nothing is selected instead of throwing
+    strict?: boolean;      // default true for action/read: more than one selected match throws; false = no ambiguity check
 }
 
+/** The one definition of "ref + nth": a ref names exactly one element. Reads treat { nth } as a position in
+ *  that one-element list, so nth > 0 selects nothing; actions ignore nth (the ref already disambiguates). */
+export function refSelectsElement(purpose: SelectionPurpose, nth: number | undefined): boolean {
+    return purpose !== "read" || nth === undefined || nth === 0;
+}
+
+/** Page-side expression text of the strict read message; `countExpr` is a page expression for the match count. */
+function strictReadMessageExpr(operation: string, countExpr: string): string {
+    return `'Strict locator matched ' + ${countExpr} + ' elements for ${operation}; use { nth } or nth=.'`;
+}
+
+function selectionTail(selector: string, purpose: SelectionPurpose, body: string, options: SelectionOptions): string {
+    const notFound = options.missing ? `return ${JSON.stringify(options.missing.value)};`
+        : purpose === "read" ? `throw new Error(${strictReadMessageExpr(options.operation ?? "read", "0")});`
+            : purpose === "action" ? `throw new Error('Element not found or not visible: ' + ${JSON.stringify(selector)});`
+                : `throw new Error('Element not found: ' + ${JSON.stringify(selector)});`;
+    return `if (!selected.length) { ${notFound} } return (function() { ${body} }).call(selected[0]);`;
+}
+
+function ambiguousExpr(selector: string, purpose: SelectionPurpose, options: SelectionOptions): string | undefined {
+    if (options.strict === false) return undefined;
+    if (purpose === "action") return `() => 'Ambiguous selector: ' + ${JSON.stringify(selector)}`;
+    if (purpose === "read") return `count => ${strictReadMessageExpr(options.operation ?? "read", "count")}`;
+    return undefined;
+}
+
+function selectorPageFunction(selector: string, purpose: SelectionPurpose, nth: number | undefined, tail: (selected: string) => string, options: SelectionOptions): string {
+    const ambiguous = ambiguousExpr(selector, purpose, options);
+    const selectOptions = `{ nth: ${JSON.stringify(nth ?? null)}, force: ${options.force === true}, allowHidden: ${options.allowHidden === true}${ambiguous ? `, ambiguous: ${ambiguous}` : ""} }`;
+    return `(resolve) => { const { selected } = selectTargets(resolve, '${purpose}', ${selectOptions}); ${tail("selected")} }`;
+}
+
+function refSelectionList(purpose: SelectionPurpose, nth: number | undefined): string {
+    return refSelectsElement(purpose, nth) ? "[this]" : "[]";
+}
+
+/** Run `body` (page code, `this` = the selected element) on the locator's element. */
 export async function runOnLocator<T>(
-    cdp: ActionablePoint["cdp"], locator: ElementLocator, nth: number | undefined, body: string, allowHidden = false,
+    cdp: ActionablePoint["cdp"], locator: ElementLocator, purpose: SelectionPurpose, nth: number | undefined, body: string, options: SelectionOptions = {},
 ): Promise<T> {
-    return "ref" in locator
-        ? callOnRef(cdp, locator.ref, `function() { ${body} }`, true) as Promise<T>
-        : evaluateWithCandidates<T>(cdp, locator.selector, locatorFunction(locator, nth, body, allowHidden));
+    if ("ref" in locator) {
+        return callOnRef(cdp, locator.ref, `function() { const selected = ${refSelectionList(purpose, nth)}; ${selectionTail(locator.ref, purpose, body, options)} }`, true) as Promise<T>;
+    }
+    return evaluateWithCandidates<T>(cdp, locator.selector,
+        selectorPageFunction(locator.selector, purpose, nth, () => selectionTail(locator.selector, purpose, body, options), options));
 }
 
+/** `read` only: run `body` (page code) with `matches` = the selected elements (zero, one or all). */
+export async function runOnReadMatches<T>(
+    cdp: ActionablePoint["cdp"], locator: ElementLocator, nth: number | undefined, body: string,
+): Promise<T> {
+    if ("ref" in locator) {
+        return callOnRef(cdp, locator.ref, `function() { const matches = ${refSelectionList("read", nth)}; ${body} }`, true) as Promise<T>;
+    }
+    return evaluateWithCandidates<T>(cdp, locator.selector,
+        selectorPageFunction(locator.selector, "read", nth, selected => `return (function(matches) { ${body} })(${selected});`, { strict: false }));
+}
+
+/** The selected element as a remote object (forceHover keeps the object to apply CDP pseudo states). */
+export async function locateElementObject(
+    cdp: ActionablePoint["cdp"], locator: ElementLocator, purpose: SelectionPurpose, nth: number | undefined, options: SelectionOptions = {},
+): Promise<string> {
+    if ("ref" in locator) return resolveRef(cdp, locator.ref);
+    return evaluateCandidateObject(cdp, locator.selector,
+        selectorPageFunction(locator.selector, purpose, nth, () => selectionTail(locator.selector, purpose, "return this;", options), options));
+}

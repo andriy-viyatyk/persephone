@@ -1,6 +1,6 @@
 import type { BrowserEditor } from "./BrowserEditor";
 import { CdpSession } from "../../automation/CdpSession";
-import type { IAutomationTarget, IMutableTabTarget, INavigableTarget, ISyntheticInputHost, ITargetTab } from "../../automation/types";
+import type { IAutomationCapabilities, IAutomationTarget, IMutableTabTarget, INavigableTarget, ISyntheticInputHost, ITargetTab } from "../../automation/types";
 import { createInputSession } from "../../automation/input-session";
 
 /**
@@ -14,6 +14,12 @@ export class BrowserTargetModel implements IAutomationTarget, ISyntheticInputHos
     get id(): string {
         return this.model.id;
     }
+
+    readonly automationCapabilities: IAutomationCapabilities = {
+        forcedHover: true,
+        verifiesClicks: true,
+        guardsNativeDrag: false,
+    };
 
     async ensureReady(tabId?: string): Promise<void> {
         const id = tabId || this.model.state.get().activeTabId;

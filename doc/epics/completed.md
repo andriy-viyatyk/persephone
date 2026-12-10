@@ -1,3 +1,22 @@
+## EPIC-241 — Locator page engine
+
+Completed 2026-12-11. Roadmap item 2.4 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(AUT-1, AUT-2, AUT-12, BUG-7, BUG-17 by D3) plus the EPIC-240 follow-up US-2360: one locator target-selection rule
+with named purposes, one page snippet library (M option), and automation targets that declare their capabilities.
+Agent-facing changes: locator reads count all matches and `nth` picks from all matches (D3, help fixed); `hover` and
+`click` with `{ nth }` hold and reveal the right element (bridge 1.75.0); an input release leaves no `:hover`.
+Investigated and implemented by Sonnet agents, plans reviewed and results verified by Claude, completion skills by
+Sonnet agents. [Epic doc](EPIC-241.md).
+
+- [x] US-2362: `selectTargets` (`action` / `read` / `first`) in the page resolver; `runOnLocator`, `runOnReadMatches`,
+  `locateElementObject` and `refSelectsElement` in `locator.ts`; BUG-7 fixed in `forceHover`; D3 help and bridge
+  1.75.0.
+- [x] US-2363: shared describe, node identity and hit-test snippets in `page-scripts.ts`; grammar tokens in
+  `src/shared/locator-grammar.ts` used by the object-locator compiler and the page parser; `covered` removed.
+- [x] US-2364: `IAutomationTarget.automationCapabilities` (`forcedHover`, `verifiesClicks`, `guardsNativeDrag`)
+  replaces the `target.id === "app"` checks in `mouse.ts` and `AutomationSurface`.
+- [x] US-2360: the input release moves the emulated pointer out of the page after `CSS.disable`.
+
 ## EPIC-240 — Browser agent gate and test-run owner
 
 Completed 2026-12-11. Roadmap item 2.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

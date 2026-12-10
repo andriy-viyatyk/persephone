@@ -207,7 +207,12 @@ export function getModifierFlags(modifiers: MouseModifier[] = []): number {
 }
 
 export async function dispatchMouseEvent(cdp: ActionablePoint["cdp"], sessionId: string | undefined, params: Record<string, unknown>): Promise<void> {
-    try { await cdp.send("Input.dispatchMouseEvent", params, sessionId); }
+    try {
+        await cdp.send("Input.dispatchMouseEvent", params, sessionId);
+        // The emulated pointer now rests in the page; the release moves it out. The app window route is marked
+        // too: its registration is never released, so the mark is inert there (harmless, no app-key compare).
+        inputRouteState.markPointerInPage(cdp, sessionId);
+    }
     catch (error: unknown) {
         if (isAutomationContextLoss(error)) inputRouteState.clearPointerRoute(cdp, sessionId);
         throw error;

@@ -2,7 +2,7 @@ const { ipcRenderer } = require("electron"); // eslint-disable-line @typescript-
 import { BrowserChannel, type NetworkLogEntry } from "../../ipc/browser-ipc";
 import { callOnRef, getRefSessionId, parseRef } from "./ref";
 import { resolveElementLocator } from "./locator";
-import { FRAME_OFFSETS_FN, VISIBLE_FN } from "./page-scripts";
+import { FRAME_OFFSETS_FN } from "./page-scripts";
 import { evaluateWithCandidates } from "./selector-execution";
 import { errMessage } from "../../shared/utils";
 import type { IAutomationTarget, ITabInfoTarget } from "./types";
@@ -61,12 +61,10 @@ export async function takeScreenshot(
                 : await evaluateWithCandidates(cdp, locator.selector, `(resolve) => {
                     // Same strictness as every other action: count visible matches, { nth } picks one.
                     const nth = ${JSON.stringify(options.nth ?? null)};
-                    ${VISIBLE_FN}
-                    const matches = resolve('query').filter(visible);
-                    if (!matches.length) throw new Error('Screenshot element not found or not visible.');
-                    if (matches.length > 1 && nth === null) throw new Error('Ambiguous screenshot selector: ' + matches.length + ' visible matches. Use a ref, narrow the selector, or pass { nth }.');
-                    const chosen = matches[nth ?? 0];
-                    if (!chosen) throw new Error('No visible match at { nth: ' + nth + ' }.');
+                    const { all, selected } = selectTargets(resolve, 'action', { nth, ambiguous: count => 'Ambiguous screenshot selector: ' + count + ' visible matches. Use a ref, narrow the selector, or pass { nth }.' });
+                    if (!all.length) throw new Error('Screenshot element not found or not visible.');
+                    if (!selected.length) throw new Error('No visible match at { nth: ' + nth + ' }.');
+                    const chosen = selected[0];
                     const rect = chosen.getBoundingClientRect();
                     if (!(rect.width > 0 && rect.height > 0)) throw new Error('Screenshot element is not visible.');
                     ${FRAME_OFFSETS_FN}

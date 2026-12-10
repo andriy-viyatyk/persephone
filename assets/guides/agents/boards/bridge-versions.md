@@ -6,6 +6,8 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.75.0` makes locator selection one rule: actions (click, hover, type, check and the rest) fail on more than one visible match unless `{ nth }` picks one, and reads (`count`, `isVisible`, `innerText`, `allInnerTexts`, `boundingBox`, `query`) count all matches, hidden ones included, with `{ nth }` indexing all of them. `hover` and `click` with `{ nth }` now reveal and hold `:hover` on the nth match (the forced hover was silently dropped before). Releasing input (`releaseFromTestRun()`) now leaves no `:hover` on the page. `window.persephone` is unchanged and no `minBridgeVersion` is needed unless a board depends on `hover({ nth })`.
+
 Bridge `1.74.0` makes the browser-editor init-script members (`addInitScript`, `removeInitScript`, `clearInitScripts`) and the page clock (`clock.install`, `clock.fastForward`, `clock.uninstall`) test powers through `window.persephone.call()`, like `route()`, `clipboard`, `storageState()` and `waitForDownload()`: they work only on a page the agent opened or one adopted for a test run, and a page a board opened is not agent-opened. `window.persephone` is unchanged. Boards that need them declare `minBridgeVersion: "1.74.0"` and adopt the page first (`adoptForTestRun()`, which asks the user for a page they opened).
 
 Bridge `1.73.0` adds `persephone.openTerminal({ cwd, argv?, shell? })`. It requires the current
