@@ -18,7 +18,7 @@ import { isPrivatePageSession } from "./browser/private-session";
 function allowsDefaultSelection(contents: WebContents | null): boolean {
     if (!contents || contents.isDestroyed()) return false;
     const ses = contents.session;
-    return !isPrivatePageSession(ses) && !browserNetworkService.isProxiedSession(ses);
+    return !isPrivatePageSession(ses) && !browserNetworkService.isRoutedSession(ses);
 }
 
 /** Register the policy. Call once during main-process setup, before `ready`. */

@@ -1,3 +1,20 @@
+## EPIC-244 — Browser page ownership in main
+
+Completed 2026-12-11. Roadmap item 3.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(BRW-1, BRW-7, BRW-8, BRW-11), the structural follow-up to the US-2317 privacy fixes: one resolver in main,
+`pageOwnerOf(contents)`, answers "whose browser page is this" for tabs, popup windows and pending guests, and every
+main-process page policy asks it. No board-facing change (no bridge bump). Behaviour changes: no Mark-of-the-Web source
+URLs for private or routed downloads; claimed downloads of armed/retired Tor sessions no longer take the direct fetch;
+a pinned page's subframes read unseen-mode visibility too. Investigated and implemented by Sonnet agents, plans reviewed
+and results verified by Claude, completion skills by Sonnet agents. [Epic doc](EPIC-244.md).
+
+- [x] US-2376: `src/main/browser/page-owner.ts` (`pageOwnerOf`, `pageOwnerOfId`, key → contents for CDP, log
+  attribution); downloads, permission prompts, network log, CDP and ai-vision use it; popup guards once per contents.
+- [x] US-2377: `isRoutedSession`, `originLabel` (`src/shared/origin-label.ts`), `browserGuestKey`/`parseBrowserGuestKey`,
+  `src/shared/safe-download-filename.ts`, download-capture lifetime via `onWebContentsGone`.
+- [x] US-2378: `PageVisibilityOverride` delivers unseen-mode visibility to every frame from main
+  (`guardedGuestIpcOn`, `requireBrowserGuestPage`); the renderer relay is gone.
+
 ## EPIC-243 — Board resource scopes
 
 Completed 2026-12-11. Roadmap item 3.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

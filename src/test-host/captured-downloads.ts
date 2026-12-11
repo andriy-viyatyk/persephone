@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { redactUrl } from "./url-redaction.js";
+import { safeDownloadFilename } from "../shared/safe-download-filename.js";
 
 export interface CapturedDownload { suggestedFilename: string; path: string; size: number; mimeType: string; url: string; }
 export interface DownloadAttachment { suggestedFilename: string; path: string; size: number; mimeType: string; url: string; }
@@ -33,7 +34,7 @@ export async function copyCapturedDownload(result: CapturedDownload, outputDirec
 
         const directory = path.join(outputDirectory, "downloads");
         await fs.mkdir(directory, { recursive: true });
-        const safeName = sanitizeFilename(result.suggestedFilename);
+        const safeName = safeDownloadFilename(result.suggestedFilename);
         const extension = path.extname(safeName);
         const stem = extension ? safeName.slice(0, -extension.length) : safeName;
         outputPath = path.join(directory, safeName);
@@ -64,15 +65,4 @@ export async function copyCapturedDownload(result: CapturedDownload, outputDirec
 
 function hasParentSegment(value: string): boolean {
     return value.split(/[\\/]/).includes("..");
-}
-
-function sanitizeFilename(value: string): string {
-    let filename = [...value.replaceAll(/[\\/]/g, "")].filter((character) => {
-        const code = character.charCodeAt(0);
-        return code >= 32 && code !== 127 && !'<>:"|?*'.includes(character);
-    }).join("").replace(/[. ]+$/g, "").trim();
-    if (!filename || filename === "." || filename === "..") filename = "download";
-    const firstPart = filename.split(".", 1)[0].replace(/[. ]+$/g, "");
-    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(firstPart)) filename = `_${filename}`;
-    return filename.slice(0, 180) || "download";
 }

@@ -11,7 +11,7 @@ import { PAGE_ZOOM_DEFAULT, isValidPageZoom } from "../shared/browser-zoom";
  * Registration key is `${tabId}/${internalTabId}` to support multiple
  * internal browser tabs per persephone page tab.
  */
-import { app, BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, session, webContents, WebContents } from "electron";
+import { app, BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, session, webContents } from "electron";
 import { globalMuteService } from "./global-mute-service";
 import { openWindows } from "./open-windows";
 import { collectDom, collectLoadedResources } from "./browser-dom-snapshot";
@@ -19,10 +19,12 @@ import { BrowserGuest, BrowserGuestHostHooks } from "./browser/BrowserGuest";
 import { browserGuests } from "./browser/BrowserGuestRegistry";
 import { unseenMode } from "./unseen-mode";
 import { browserPopups } from "./browser/BrowserPopupRegistry";
-import { guardBrowserGuestAtCreation } from "./browser/navigation-scheme-guards";
+import { pageOwnerOf } from "./browser/page-owner";
+import { guardBrowserGuestAtCreation, guardBrowserPopupAtCreation } from "./browser/navigation-scheme-guards";
 import { applyPageDialogPreferences } from "./browser/page-dialog-guard";
 import {
     BrowserChannel,
+    browserGuestKey,
     BrowserRegisterRequest,
     BrowserSetZoomRequest,
     BrowserSitePermissionRegistrationRequest,
@@ -82,11 +84,6 @@ function validZoomPercent(value: unknown): value is number {
     return isValidPageZoom(value);
 }
 
-/** True only for a Browser editor guest that was registered by the renderer. */
-export function isRegisteredBrowserWebContents(contents: WebContents): boolean {
-    return browserGuests.hasWebContents(contents);
-}
-
 /** Exit a guest fullscreen transition and restore the host window when Electron does not. */
 async function exitHtmlFullscreen(key: string): Promise<void> {
     await browserGuests.get(key)?.exitHtmlFullscreen();
@@ -94,7 +91,7 @@ async function exitHtmlFullscreen(key: string): Promise<void> {
 
 function registerWebview(event: IpcMainEvent, request: BrowserRegisterRequest): void {
     const { tabId, pageId, internalTabId, webContentsId } = request;
-    const key = `${tabId}/${internalTabId}`;
+    const key = browserGuestKey(tabId, internalTabId);
     const contents = webContents.fromId(webContentsId);
     if (!contents || contents.isDestroyed() || contents.hostWebContents !== event.sender) return;
     const previous = browserGuests.get(key);
@@ -157,7 +154,9 @@ function unregisterWebview(key: string, options: { keepCdpState?: boolean } = {}
  */
 export function initializeBrowserService(): void {
     app.on("web-contents-created", (_event, contents) => {
-        if (contents.getType() === "webview") guardBrowserGuestAtCreation(contents);
+        const type = contents.getType();
+        if (type === "webview") guardBrowserGuestAtCreation(contents);
+        else if (type === "window" && pageOwnerOf(contents)?.kind === "pending") guardBrowserPopupAtCreation(contents);
         contents.on("will-attach-webview", (_event, webPreferences, params) => {
             let argumentsList = webPreferences.additionalArguments || [];
             const browserPreload = typeof params.preload === "string" && params.preload.toLowerCase().includes("preload-webview");

@@ -1,5 +1,6 @@
 import { BrowserWindow, dialog, WebContents, WebFrameMain } from "electron";
 import { t } from "../../shared/i18n/t";
+import { originLabel } from "../../shared/origin-label";
 import { automationAnswersPageDialog } from "../cdp-service";
 import { withNativeDialog } from "../native-dialog-tracker";
 
@@ -34,13 +35,8 @@ export function applyPageDialogPreferences(webPreferences: Electron.WebPreferenc
 }
 
 function frameOrigin(frame: WebFrameMain | null | undefined): string {
-    try {
-        const origin = frame?.origin;
-        if (origin && origin !== "null") return origin;
-        return frame?.url ? new URL(frame.url).protocol : "";
-    } catch {
-        return "";
-    }
+    try { return originLabel(frame?.url ?? "", frame?.origin); } // a destroyed frame throws on access
+    catch { return ""; }
 }
 
 /**
@@ -78,7 +74,7 @@ export function guardPageDialogs(contents: WebContents): void {
         shownByOrigin.set(origin, shown);
         const controller = new AbortController();
         open = controller;
-        const host = (contents as WebContents & { hostWebContents?: WebContents }).hostWebContents ?? contents;
+        const host = contents.hostWebContents ?? contents;
         const parent = BrowserWindow.fromWebContents(host) ?? undefined;
         const confirm = info.dialogType === "confirm";
         const options: Electron.MessageBoxOptions = {

@@ -1,6 +1,8 @@
-import { BrowserWindow, type WebContents } from "electron";
-import type { BrowserEventData } from "../../ipc/browser-ipc";
+import { app, BrowserWindow, webContents, type WebContents, type WebFrameMain } from "electron";
+import { BrowserChannel } from "../../ipc/browser-ipc";
+import { guardedGuestIpcOn } from "../ipc-sender-guard";
 import { browserGuests } from "./BrowserGuestRegistry";
+import { isBrowserGuestContents, requireBrowserGuestPage } from "./page-owner";
 
 /**
  * Electron-internal: a `<webview>` guest's top document gets non-configurable own
@@ -15,47 +17,57 @@ const GUEST_VISIBILITY_CHANNEL = "GUEST_INSTANCE_VISIBILITY_CHANGE";
 type InternalSender = (channel: string, ...args: unknown[]) => unknown;
 interface GuestInternals { _sendInternal?: InternalSender }
 
-/** Fans the process-owned unseen-mode state out to embedded browser guests. */
+/**
+ * Fans the process-owned unseen-mode state out to embedded browser guests. Delivery to subframes uses
+ * `WebFrameMain.send` (frames run the preload because `nodeIntegrationInSubFrames` is on); a frame created after a
+ * change asks at document start (`guestVisibilityRequest`) and gets the same message back.
+ */
 export class PageVisibilityOverride {
     private enabled = false;
     private unsubscribeAttachments: (() => void) | undefined;
     private readonly originalSenders = new WeakMap<WebContents, InternalSender>();
     private readonly pinned = new WeakSet<WebContents>();
+    /** Attached browser guests, registered or not: a guest that has not reached `dom-ready` still gets changes. */
+    private readonly guests = new Set<WebContents>();
     private warnedUnsupported = false;
 
     start(enabled: boolean): void {
         this.enabled = enabled;
         if (this.unsubscribeAttachments) return;
+        // Top-document rewrite stays on registration (unchanged timing).
         this.unsubscribeAttachments = browserGuests.subscribeAttachments((attachment) => {
             if (attachment.type !== "attach") return;
             this.wrapTopDocumentVisibility(attachment.webContents);
             if (this.enabled) this.sendTopDocumentVisibility(attachment.webContents);
-            browserGuests.getByWebContents(attachment.webContents)?.sendEvent(
-                "visibility-mode-changed",
-                this.eventData(),
-            );
         });
+        app.on("web-contents-created", this.onWebContentsCreated);
+        // Hosts and guests that already exist when the service starts.
+        for (const contents of webContents.getAllWebContents()) {
+            this.watchHost(contents);
+            this.track(contents);
+        }
     }
 
-    /** Keeps one guest's top document "visible" regardless of unseen mode (a hidden browser-session window). */
+    /** Keeps one guest visible regardless of unseen mode (a hidden browser-session window): top document and frames. */
     pin(contents: WebContents): void {
         this.pinned.add(contents);
         this.wrapTopDocumentVisibility(contents);
         this.sendTopDocumentVisibility(contents);
+        this.broadcast(contents);
     }
 
     setEnabled(enabled: boolean): void {
         if (this.enabled === enabled) return;
         this.enabled = enabled;
-        for (const [, guest] of browserGuests.entries()) {
-            this.sendTopDocumentVisibility(guest.webContents);
-            guest.sendEvent("visibility-mode-changed", this.eventData());
-        }
+        for (const [, guest] of browserGuests.entries()) this.sendTopDocumentVisibility(guest.webContents);
+        for (const contents of this.guests) this.broadcast(contents);
     }
 
     dispose(): void {
         this.unsubscribeAttachments?.();
         this.unsubscribeAttachments = undefined;
+        app.removeListener("web-contents-created", this.onWebContentsCreated);
+        this.guests.clear();
         this.enabled = false;
     }
 
@@ -63,8 +75,39 @@ export class PageVisibilityOverride {
         return this.enabled || this.pinned.has(contents);
     }
 
-    private eventData(): BrowserEventData {
-        return { unseenModeEnabled: this.enabled };
+    private readonly onWebContentsCreated = (_event: Electron.Event, contents: WebContents): void => this.watchHost(contents);
+
+    /** A guest is tracked once attached: only then is its `hostWebContents` known. */
+    private watchHost(contents: WebContents): void {
+        contents.on("did-attach-webview", (_attached, guest) => this.track(guest));
+    }
+
+    /** Starts serving one attached guest: remembers it and answers its frames' document-start requests. */
+    private track(contents: WebContents): void {
+        if (!isBrowserGuestContents(contents) || this.guests.has(contents)) return;
+        this.guests.add(contents);
+        contents.once("destroyed", () => this.guests.delete(contents));
+        guardedGuestIpcOn(contents, BrowserChannel.guestVisibilityRequest, requireBrowserGuestPage,
+            (event) => this.answerDocumentStart(contents, event.senderFrame));
+    }
+
+    private answerDocumentStart(contents: WebContents, frame: WebFrameMain | null): void {
+        if (!frame || frame.isDestroyed()) return;
+        this.sendToFrame(frame, this.keepsVisible(contents));
+    }
+
+    private broadcast(contents: WebContents): void {
+        if (contents.isDestroyed() || !isBrowserGuestContents(contents)) return;
+        const visible = this.keepsVisible(contents);
+        for (const frame of contents.mainFrame.framesInSubtree) this.sendToFrame(frame, visible);
+    }
+
+    private sendToFrame(frame: WebFrameMain, visible: boolean): void {
+        try {
+            frame.send(BrowserChannel.guestVisibilityMode, visible);
+        } catch {
+            // the frame navigated away or was destroyed
+        }
     }
 
     /** Rewrites Electron's embedder-visibility message to "visible" while unseen mode is on. */

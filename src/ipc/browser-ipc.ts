@@ -99,6 +99,13 @@ export const BrowserChannel = {
     insertPopupText: "browser:insert-popup-text",
     listPopups: "browser:list-popups",
 
+    // Browser guest frame → Main (fire-and-forget; see `guardedGuestIpcOn`)
+    /** A guest document started and needs the current unseen-mode state. No arguments. */
+    guestVisibilityRequest: "browser:guest-visibility-request",
+    // Main → browser guest frame (`WebFrameMain.send`)
+    /** The unseen-mode state this frame must expose, as a boolean. Sent on a change and as the answer to the request. */
+    guestVisibilityMode: "browser:guest-visibility-mode",
+
     // Main → Renderer
     event: "browser:event",
 } as const;
@@ -110,6 +117,18 @@ export interface BrowserRegisterRequest {
     internalTabId: string;
     webContentsId: number;
     zoomPercent: number;
+}
+
+/** The CDP / network-log / registration key of a browser tab or popup: `<editorId>/<id>`. Agent-visible; the format is a contract. */
+export function browserGuestKey(editorId: string, id: string): string {
+    return `${editorId}/${id}`;
+}
+
+/** Split a key at its first "/"; undefined when there is no separator or it comes first. */
+export function parseBrowserGuestKey(key: string): { editorId: string; id: string } | undefined {
+    const separator = key.indexOf("/");
+    if (separator <= 0) return undefined;
+    return { editorId: key.slice(0, separator), id: key.slice(separator + 1) };
 }
 
 /** A navigation the host or the page asked a browser tab for (see `BrowserUnloadGuard`). */
@@ -290,8 +309,7 @@ export type BrowserEventType =
     | "ai-vision-signal"
     | "popup-opened"
     | "popup-changed"
-    | "popup-closed"
-    | "visibility-mode-changed";
+    | "popup-closed";
 
 export type BrowserPermissionKey =
     | "camera" | "microphone" | "geolocation" | "notifications" | "midi" | "midiSysex"
@@ -359,8 +377,6 @@ export interface BrowserEventData {
     mainContext?: boolean;
     permissionRequest?: BrowserPermissionPromptData;
     popup?: BrowserPopupSnapshot;
-    /** Current process-wide unseen mode, forwarded to a specific browser guest frame by its host. */
-    unseenModeEnabled?: boolean;
 }
 
 export interface BrowserPermissionDecisionEntry {

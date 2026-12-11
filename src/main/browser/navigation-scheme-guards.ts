@@ -37,3 +37,23 @@ export function guardBrowserGuestAtCreation(contents: WebContents): void {
     guardPageDialogs(contents);
     contents.setWindowOpenHandler(() => ({ action: "deny" }));
 }
+
+const guardedPopups = new WeakSet<WebContents>();
+
+/** The guards every popup window of a browser page has, applied exactly once per contents: mute registration,
+ *  scheme guards and the one-box dialog guard. Called from the creation guard and from `guardPopupWindow`; the second call is a no-op
+ *  (this also makes the non-idempotent `guardPageDialogs` safe to reach from both). */
+export function applyPopupPageGuards(contents: WebContents): void {
+    if (guardedPopups.has(contents)) return;
+    guardedPopups.add(contents);
+    globalMuteService.register(contents, "popup");
+    attachNavigationSchemeGuards(contents);
+    guardPageDialogs(contents);
+}
+
+/** Policy for a popup window of a browser page from the moment its WebContents exists, before `guardPopupWindow`
+ *  (from `did-create-window`) registers it. */
+export function guardBrowserPopupAtCreation(contents: WebContents): void {
+    applyPopupPageGuards(contents);
+    contents.setWindowOpenHandler(() => ({ action: "deny" })); // guardPopupWindow replaces it with the gated handler
+}

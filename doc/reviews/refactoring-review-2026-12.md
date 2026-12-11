@@ -317,6 +317,14 @@ The order puts shared primitives before the epics that consume them.
   main-owned var store) is a backlog entry.
 - **3.2 Browser page ownership in main** (§3.6): BRW-1, BRW-7, BRW-8, BRW-11. This is the structural follow-up to
   BUG-1 and BUG-2.
+  **Done** (EPIC-244, 2026-12-11): `pageOwnerOf(contents)` in `src/main/browser/page-owner.ts` resolves tabs, popup
+  windows (through their root guest) and pending guests, with the private fact from `isPrivatePageSession`; downloads,
+  permission prompts, the network log, the CDP key lookup and the ai-vision signal all ask it, and the per-call-site
+  guest-then-popup fallbacks are gone. A private download with no known owner is still cancelled; popups and pending
+  guests never prompt. One `isRoutedSession` (Tor armed/live/retired or proxied; no Mark-of-the-Web source URLs for
+  private or routed downloads, and claimed downloads of armed/retired Tor sessions no longer take the direct fetch), one
+  `originLabel`, one guest key builder/parser, one download filename sanitizer. `PageVisibilityOverride` delivers
+  unseen-mode visibility to every frame from main (sender-guarded `guardedGuestIpcOn`); the renderer relay is gone.
 - **3.3 Window layer** (§3.6): PLT-2, PLT-5, PLT-6, PLT-9, BRT-5.
 
 ### Phase 4: Platform backends

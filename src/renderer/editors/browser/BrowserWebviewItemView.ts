@@ -11,7 +11,7 @@ import { BrowserBookmarks } from "./BrowserBookmarks";
 import { LinkActionView, LinkBreadcrumbView } from "../link-editor/LinkToolbarViews";
 import { LinkBodyView } from "../link-editor/LinkBody";
 import { BrowserExclusiveAccessNotice } from "./BrowserExclusiveAccessNotice";
-import { originLabel } from "./url-display";
+import { originLabel } from "../../../shared/origin-label";
 import { BrowserNotificationFocus } from "./browser-notification-focus";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const WEBVIEW_PRELOAD_URL = (window as any).webviewPreloadUrl as string;

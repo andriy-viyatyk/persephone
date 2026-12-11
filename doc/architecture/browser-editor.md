@@ -482,7 +482,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/browser-search-history.ts` | Renderer | Per-profile persistent search history storage (file-based) |
 | `src/renderer/editors/browser/TorStatusOverlay.ts` | Renderer | Native Tor connection overlay with spinner, log, reconnect button |
 | `src/renderer/editors/browser/network-log-links.ts` | Renderer | Network log → ILink[] conversion for Show Resources; builds shell-safe cURL commands (every word single-quoted, entries with control characters dropped) |
-| `src/renderer/editors/browser/url-display.ts`, `BrowserUrlDisplayView.ts` | Renderer | URL-bar presentation rules (userinfo stripped, security marker, host/scheme/path parts, origin label) and the unfocused URL rendering plus "Not secure" chip |
+| `src/renderer/editors/browser/url-display.ts`, `BrowserUrlDisplayView.ts` | Renderer | URL-bar presentation rules (userinfo stripped, security marker, host/scheme/path parts) and the unfocused URL rendering plus "Not secure" chip |
 | `src/renderer/editors/browser/BrowserExclusiveAccessNotice.ts` | Renderer | Host notice naming the origin and Esc when a page goes full screen or locks the pointer |
 | `src/preload-webview/exclusive-access-reporter.ts` | Guest | Reports pointer lock from every frame (`pointer-lock` guest message) |
 | `src/renderer/automation/locator.ts`, `mouse.ts`, `focus.ts`, `keyboard.ts`, `forms.ts`, `queries.ts`, `page-events.ts`, `navigation.ts`, `page-state.ts`, `synthetic.ts` | Renderer | Shared target-neutral automation operations grouped by job |
@@ -552,6 +552,12 @@ private `GUEST_INSTANCE_VISIBILITY_CHANGE` message through the guest's `_sendInt
 `PageVisibilityOverride` wraps that method to keep the top document visible while unseen mode is
 enabled, and sends the window's real state when the mode is disabled. The preload visibility shim
 handles subframes and reconciles visibility changes in the page's main world.
+
+Main owns delivery of the mode end to end; the renderer is not a relay. `PageVisibilityOverride` tracks
+browser guests itself and, on a change, sends `BrowserChannel.guestVisibilityMode` to every frame of each
+guest's subtree (`WebFrameMain.send`). A frame's shim asks for the current value at document start with
+`BrowserChannel.guestVisibilityRequest`; the handler is registered with `guardedGuestIpcOn` and the
+`requireBrowserGuestPage` policy, so only a frame of a browser page is answered.
 
 This path depends on Electron internals and is verified against the shipped Electron build. Check
 the message name, `_sendInternal`, and property behavior after Electron upgrades. If the method is
@@ -711,8 +717,8 @@ nothing in the app data folder, matching Chrome:
 - **Search history.** `searchHistoryManager.forSession(state)` returns no storage for a private page,
   so its queries and visited hostnames are not recorded and the profile's history is not suggested
   in its URL bar.
-- **Downloads.** `download-service.ts` finds the owning page of a download with `resolveBrowserPage`
-  (a registered guest first, then a popup window through `BrowserPopupRegistry.getOwner`). It tags a
+- **Downloads.** `download-service.ts` finds the owning page of a download with `pageOwnerOf(contents)`
+  (`src/main/browser/page-owner.ts`; see "Page owner" below). It tags a
   download from a private session (`isPrivatePageSession`, `src/main/browser/private-session.ts`: Tor, or
   any in-memory session except the app window's own) with `DownloadEntry.privateOwnerId` (the
   BrowserEditor id). If a private download has no resolvable owner, it fails closed: the download is
@@ -723,7 +729,31 @@ nothing in the app data folder, matching Chrome:
   out. In the renderer, `downloadsInScope()` (`api/downloads.ts`) gives each toolbar's Downloads
   button and popup its scope: a normal page lists normal downloads, a private page only its own, and
   Clear clears only that scope. The public `app.downloads` list holds normal downloads only.
-  Private entries live in memory until the app exits.
+  Private entries live in memory until the app exits. The Windows Mark-of-the-Web written on a saved
+  download omits the source URLs for a private or routed (Tor/proxy) session, so the stream does not
+  record where the file came from. Downloads captured for automation (`download-capture.ts`, and the
+  test host's copy) name their files with `safeDownloadFilename` (`src/shared/safe-download-filename.ts`).
+
+### Page owner
+
+"Whose browser page is this WebContents" has one answer in main: `pageOwnerOf(contents)` in
+`src/main/browser/page-owner.ts`. It returns a `tab` owner (registered guest), a `popup` owner (a popup
+window at any depth, resolved through `BrowserPopupRegistry.findByWebContents`) or a `pending` owner (a
+page contents no registry knows yet, resolved through its opener chain when possible). Each carries
+`host`, `editorId`, the gesture `activation` (popups have their own) and a lazy `isPrivate`
+(`isPrivatePageSession`, evaluated on first read so hot paths such as the network log never pay for it).
+Related helpers in the same module: `pageOwnerOfId`, `webContentsForRegistrationKey`, `logAttributionOf`,
+`isBrowserGuestContents` and `requireBrowserGuestPage` (a `SenderPolicy` for guest-origin IPC).
+Registration keys are built and parsed by `browserGuestKey` / `parseBrowserGuestKey` in
+`src/ipc/browser-ipc.ts`. Do not add a second lookup that maps a contents to its page; extend the owner.
+`BrowserGuestRegistry.hasSessionGuest(ses)` answers "does any tab guest use this session", and
+`browserNetworkService.isRoutedSession(ses)` "is this session routed through Tor or a proxy".
+`applyPopupPageGuards` and `guardBrowserPopupAtCreation` (`navigation-scheme-guards.ts`) attach the
+popup guards at window creation, so a popup never exists unguarded.
+
+Origin labels for host-drawn surfaces (popup window titles, page dialogs, permission and prompt
+notices) come from `originLabel(url, frameOrigin?)` in `src/shared/origin-label.ts`: the frame's own
+origin when known (not the opaque `null`), else `scheme://host` for web pages or the bare scheme.
 
 ## Profiles & Incognito
 

@@ -11,8 +11,6 @@ export const BrowserGuestMessageChannel = {
     translationReady: "translation-ready",
     /** A frame's pointer lock started or ended; the host shows the Esc notice. */
     pointerLock: "pointer-lock",
-    /** A document has started and needs the host's latest unseen-mode state. */
-    visibilityDocumentStart: "visibility-document-start",
     /** A trusted native notification click occurred in this guest document. */
     notificationClick: "notification-click",
 } as const;
@@ -44,8 +42,7 @@ export type GuestMessage =
     | { channel: typeof BrowserGuestMessageChannel.clickedImages; payload: string[] }
     | { channel: typeof BrowserGuestMessageChannel.translationUnits; payload: TranslationUnitsMessage }
     | { channel: typeof BrowserGuestMessageChannel.translationReady; payload: { scope: TranslationFrameScope } }
-    | { channel: typeof BrowserGuestMessageChannel.pointerLock; payload: { locked: boolean } }
-    | { channel: typeof BrowserGuestMessageChannel.visibilityDocumentStart };
+    | { channel: typeof BrowserGuestMessageChannel.pointerLock; payload: { locked: boolean } };
 
 export interface NotificationClickGuestMessage {
     channel: typeof BrowserGuestMessageChannel.notificationClick;
@@ -61,7 +58,6 @@ export function sendToHost(transport: GuestMessageTransport, msg: ParsedGuestMes
     if (msg.channel === BrowserGuestMessageChannel.pointerDown
         || msg.channel === BrowserGuestMessageChannel.showFindBar
         || msg.channel === BrowserGuestMessageChannel.hideFindBar
-        || msg.channel === BrowserGuestMessageChannel.visibilityDocumentStart
         || msg.channel === BrowserGuestMessageChannel.notificationClick) {
         transport.sendToHost(msg.channel);
     } else {
@@ -84,8 +80,6 @@ export function parseGuestMessage(channel: string, args: unknown[]): ParsedGuest
         case BrowserGuestMessageChannel.showFindBar:
             return { channel };
         case BrowserGuestMessageChannel.hideFindBar:
-            return { channel };
-        case BrowserGuestMessageChannel.visibilityDocumentStart:
             return { channel };
         case BrowserGuestMessageChannel.notificationClick:
             return { channel };

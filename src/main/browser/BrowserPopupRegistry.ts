@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BrowserWindow, WebContents } from "electron";
-import type { BrowserEvent, BrowserPopupSnapshot } from "../../ipc/browser-ipc";
+import { browserGuestKey, parseBrowserGuestKey, type BrowserEvent, type BrowserPopupSnapshot } from "../../ipc/browser-ipc";
 import { browserGuests } from "./BrowserGuestRegistry";
 import type { UserActivation } from "./user-activation";
 import type { BrowserContentsAttachment } from "./BrowserGuestRegistry";
@@ -48,7 +48,19 @@ interface PopupEntry {
 
 /** The CDP / network-log key of a popup: `${editorId}/${popupId}`, the same shape as a tab's guest key. */
 function popupKey(entry: PopupEntry): string {
-    return `${entry.rootKey.split("/")[0]}/${entry.id}`;
+    return browserGuestKey(parseBrowserGuestKey(entry.rootKey)?.editorId ?? "", entry.id);
+}
+
+/** What a popup window's record tells `page-owner.ts`. */
+export interface BrowserPopupInfo {
+    readonly popupId: string;
+    readonly rootKey: string;
+    /** `${editorId}/${popupId}` */
+    readonly key: string;
+    readonly editorId: string;
+    readonly pageId?: string;
+    readonly sender: WebContents;
+    readonly activation: UserActivation;
 }
 
 interface PopupCleanup {
@@ -91,7 +103,7 @@ export class BrowserPopupRegistry {
         const rootGuest = browserGuests.get(rootKey);
         const entry: PopupEntry = {
             id, openerId, rootKey, sender, immediateOpener, window, webContents: contents, activation,
-            pageId: rootGuest?.pageId, editorId: rootGuest?.tabId ?? "", listeners: [], removed: false,
+            pageId: rootGuest?.pageId, editorId: parseBrowserGuestKey(rootKey)?.editorId ?? "", listeners: [], removed: false,
         };
         this.entries.set(id, entry);
         this.publishAttachment(this.attachment(entry, "attach"));
@@ -144,22 +156,16 @@ export class BrowserPopupRegistry {
         return undefined;
     }
 
-    getRegistrationKey(webContentsId: number): string | undefined {
+    /** The record of a live popup window: its key, root page, host renderer and the popup's own gesture state. */
+    findByWebContents(contents: WebContents): BrowserPopupInfo | undefined {
         for (const entry of this.entries.values()) {
-            if (entry.webContents.id === webContentsId && this.isLive(entry)) return popupKey(entry);
+            if (entry.webContents !== contents || !this.isLive(entry)) continue;
+            return {
+                popupId: entry.id, rootKey: entry.rootKey, key: popupKey(entry), editorId: entry.editorId,
+                pageId: entry.pageId, sender: entry.sender, activation: entry.activation,
+            };
         }
         return undefined;
-    }
-
-    getAttribution(webContentsId: number): { pageId?: string; editorId: string; popupId?: string } | undefined {
-        const entry = [...this.entries.values()].find((candidate) => candidate.webContents.id === webContentsId && this.isLive(candidate));
-        return entry ? { pageId: entry.pageId, editorId: entry.editorId, popupId: entry.id } : undefined;
-    }
-
-    /** The page that owns a live popup window: its editor id, the host renderer, and the popup's own gesture state. */
-    getOwner(webContentsId: number): { ownerId: string; host: WebContents; activation: UserActivation } | undefined {
-        const entry = [...this.entries.values()].find((candidate) => candidate.webContents.id === webContentsId && this.isLive(candidate));
-        return entry ? { ownerId: entry.editorId, host: entry.sender, activation: entry.activation } : undefined;
     }
 
     async close(id: string, rootKey: string, sender: WebContents): Promise<void> {

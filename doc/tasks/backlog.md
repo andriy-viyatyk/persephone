@@ -251,6 +251,14 @@ adapter's policy table (`board-settings-adapter.ts`, US-2374) is only a guard. A
 decryption, to a main-process owner with one state shared by all windows; the "create storage" and unlock prompts still
 need a window. Size L; plan separately.
 
+### A popup's download Save dialog outlives the popup (found in EPIC-244)
+
+A download from a browser popup window parents its Save dialog to the popup window itself
+(`DownloadService.getParentWindow`). Closing the popup (by the user, its page, or `closePopup()`) while that dialog is
+open leaves the dialog on screen with no parent, and the download stays pending until someone answers it. Seen live in
+EPIC-244 with an Incognito popup; the code is the same before the epic. A fix could parent the dialog to the page's host
+window (the owner's `host` from `pageOwnerOf`) or cancel the download's dialog when its popup closes. Size S.
+
 ### `script.execute` can drop an async IIFE's value and its rejection (found in EPIC-242; Planned as US-2370)
 
 `ScriptEngine.execute` (`src/renderer/scripting/script-engine.ts`) first runs a statement-free script as an expression,

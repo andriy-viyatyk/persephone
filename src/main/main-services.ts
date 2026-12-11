@@ -16,11 +16,9 @@ import {
 } from "./browser-service";
 import {
     createBrowserPermissionPromptHandler,
-    getBrowserRegistrationKeyForWebContents,
-    getBrowserLogAttributionForWebContents,
-    getBrowserWebContentsForCdp,
     sendBrowserAiVisionSignal,
 } from "./browser-service-composition";
+import { logAttributionOf, pageOwnerOfId, webContentsForRegistrationKey } from "./browser/page-owner";
 import { initializeBrowserNetworkService, registerProfileSrcProtocol } from "./browser-network-service";
 import { BoardServiceBackend } from "./board-service-backend";
 import { capabilityRouter } from "./capability-router";
@@ -96,12 +94,12 @@ function withStartDependencies<TDependencies>(
 
 const browserCompositionDependencies = {
     cdp: {
-        getWebContents: getBrowserWebContentsForCdp,
+        getWebContents: webContentsForRegistrationKey,
         onAiVisionSignal: sendBrowserAiVisionSignal,
     },
     networkLogger: {
-        resolveWebContentsId: getBrowserRegistrationKeyForWebContents,
-        resolveAttribution: getBrowserLogAttributionForWebContents,
+        resolveWebContentsId: (id: number) => pageOwnerOfId(id)?.registrationKey,
+        resolveAttribution: (id: number) => logAttributionOf(pageOwnerOfId(id)),
         resolveResponseBodies: resolveNetworkResponseBodies,
     },
 };

@@ -16,9 +16,10 @@ interface PageDownloads {
 export class DownloadRequestLimiter {
     private readonly pages = new WeakMap<WebContents, PageDownloads>();
 
-    allow(contents: WebContents, activation: UserActivation): boolean {
+    /** `activation` undefined: the contents has no gesture source (a pending page), so only the free download is available. */
+    allow(contents: WebContents, activation: UserActivation | undefined): boolean {
         const page = this.page(contents);
-        if (!activation.consume() && page.usedFreeDownload) return false;
+        if (!activation?.consume() && page.usedFreeDownload) return false;
         page.usedFreeDownload = true;
         return true;
     }

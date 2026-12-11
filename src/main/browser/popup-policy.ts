@@ -1,12 +1,11 @@
 import { BrowserWindow, screen, WebContents } from "electron";
-import { globalMuteService } from "../global-mute-service";
 import { BrowserPopupGate } from "./popup-gate";
 import { trackUserActivation, UserActivation } from "./user-activation";
 import type { BrowserEvent } from "../../ipc/browser-ipc";
 import { getPageOpenAction } from "../../shared/browser-navigation-policy";
-import { attachNavigationSchemeGuards } from "./navigation-scheme-guards";
-import { guardPageDialogs } from "./page-dialog-guard";
+import { applyPopupPageGuards } from "./navigation-scheme-guards";
 import { desktopPlacement } from "../test-mode/desktop-placement";
+import { originLabel } from "../../shared/origin-label";
 
 type SendEvent = (type: BrowserEvent["type"], data: BrowserEvent["data"]) => void;
 
@@ -60,8 +59,7 @@ function showPopupOrigin(window: BrowserWindow): void {
     const contents = window.webContents;
     const update = (): void => {
         if (window.isDestroyed() || contents.isDestroyed()) return;
-        let origin = contents.mainFrame?.origin ?? "";
-        if (!origin || origin === "null") origin = contents.getURL().split(/[?#]/)[0] || "about:blank";
+        const origin = originLabel(contents.getURL(), contents.mainFrame?.origin) || "about:";
         const title = contents.getTitle().slice(0, MAX_POPUP_TITLE_CHARS);
         window.setTitle(title && title !== contents.getURL() ? `${origin} — ${title}` : origin);
     };
@@ -75,7 +73,6 @@ function showPopupOrigin(window: BrowserWindow): void {
 
 export function guardPopupWindow(
     childWindow: BrowserWindow,
-    sender: WebContents,
     sendEvent: SendEvent,
     registerPopup: (window: BrowserWindow, openerId: string, opener: WebContents, activation: UserActivation) => string | undefined,
     openerId: string,
@@ -86,9 +83,7 @@ export function guardPopupWindow(
     const activation = new UserActivation();
     const gate = new BrowserPopupGate(childContents, activation);
     trackUserActivation(childContents, activation);
-    globalMuteService.register(childContents, "popup");
-    attachNavigationSchemeGuards(childContents);
-    guardPageDialogs(childContents);
+    applyPopupPageGuards(childContents);
     showPopupOrigin(childWindow);
     childContents.setWindowOpenHandler(({ url, disposition, features }) => {
         if (getPageOpenAction(url) !== "open") return { action: "deny" };
@@ -107,7 +102,7 @@ export function guardPopupWindow(
     if (!popupId) return;
     childContents.on("did-create-window", (grandchild, details) => {
         if (destroyPopupWithNodeIntegration(grandchild, details)) return;
-        guardPopupWindow(grandchild, sender, sendEvent, registerPopup, popupId, childContents);
+        guardPopupWindow(grandchild, sendEvent, registerPopup, popupId, childContents);
         desktopPlacement.showPlacedWindow(grandchild);
     });
 }

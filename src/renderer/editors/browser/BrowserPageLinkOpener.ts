@@ -5,7 +5,7 @@ import { ui } from "../../api/ui";
 import { openPageSchemeCandidate, pageSchemeClaim, pageSchemeDecision, rememberPageSchemeDecision } from "../../content/page-scheme-handoff";
 import { browserUrlChanged, type BrowserUrlEvent } from "../../core/state/events";
 import type { BrowserEditor } from "./BrowserEditor";
-import { originLabel } from "./url-display";
+import { originLabel } from "../../../shared/origin-label";
 
 /**
  * Who asked to open a page-supplied URL: the user, through a context-menu item ("menu"), or the page

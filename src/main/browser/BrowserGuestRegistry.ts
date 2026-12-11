@@ -1,5 +1,6 @@
 import type { Session, WebContents } from "electron";
 import type { BrowserGuest } from "./BrowserGuest";
+import { parseBrowserGuestKey } from "../../ipc/browser-ipc";
 
 export interface BrowserContentsAttachment {
     type: "attach" | "detach";
@@ -62,9 +63,8 @@ export class BrowserGuestRegistry {
         const exact = this.owned(key, sender);
         if (exact) return exact.webContents.session;
         if (typeof key !== "string" || key.length > 240) return undefined;
-        const separator = key.indexOf("/");
-        if (separator <= 0) return undefined;
-        const editorId = key.slice(0, separator);
+        const editorId = parseBrowserGuestKey(key)?.editorId;
+        if (editorId === undefined) return undefined;
         for (const guest of this.guests.values()) {
             if (guest.tabId === editorId && guest.senderWebContents === sender && !guest.webContents.isDestroyed()) {
                 return guest.webContents.session;
@@ -80,11 +80,10 @@ export class BrowserGuestRegistry {
         return undefined;
     }
 
-    getByWebContentsId(webContentsId: number): BrowserGuest | undefined {
-        for (const guest of this.guests.values()) {
-            if (guest.webContents.id === webContentsId) return guest;
-        }
-        return undefined;
+    /** True when a registered guest uses `ses`: the session of a browser page (popup windows share it). */
+    hasSessionGuest(ses: Session): boolean {
+        for (const guest of this.guests.values()) if (guest.webContents.session === ses) return true;
+        return false;
     }
 
     forSender(sender: WebContents): BrowserGuest[] {
@@ -93,10 +92,6 @@ export class BrowserGuestRegistry {
 
     anyHtmlFullscreen(sender: WebContents): boolean {
         return this.forSender(sender).some(guest => guest.htmlFullscreen);
-    }
-
-    hasWebContents(contents: WebContents): boolean {
-        return this.getByWebContents(contents) !== undefined;
     }
 
     entries(): IterableIterator<[string, BrowserGuest]> {

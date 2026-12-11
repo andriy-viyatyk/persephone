@@ -1,5 +1,4 @@
-import { BrowserChannel, type BrowserEvent } from "../ipc/browser-ipc";
-import { BrowserGuestMessageChannel, sendToHost } from "../ipc/browser-guest-messages";
+import { BrowserChannel } from "../ipc/browser-ipc";
 
 const { contextBridge, ipcRenderer } = require("electron");
 const MODE_ARGUMENT = "--persephone-unseen-mode-enabled";
@@ -73,14 +72,11 @@ export function installPageVisibilityShim(): void {
         setVisibility = installMainWorldSetter();
         setVisibility(true);
     }
-    sendToHost(ipcRenderer, { channel: BrowserGuestMessageChannel.visibilityDocumentStart });
-
-    ipcRenderer.on(BrowserChannel.event, (_event: Electron.IpcRendererEvent, browserEvent: BrowserEvent) => {
-        if (browserEvent.type !== "visibility-mode-changed" || typeof browserEvent.data.unseenModeEnabled !== "boolean") return;
-        const nextEnabled = browserEvent.data.unseenModeEnabled;
-        if (enabled === nextEnabled) return;
+    ipcRenderer.on(BrowserChannel.guestVisibilityMode, (_event: Electron.IpcRendererEvent, nextEnabled: unknown) => {
+        if (typeof nextEnabled !== "boolean" || enabled === nextEnabled) return;
         enabled = nextEnabled;
         if (!setVisibility && enabled) setVisibility = installMainWorldSetter();
         setVisibility?.(enabled);
     });
+    ipcRenderer.send(BrowserChannel.guestVisibilityRequest);
 }

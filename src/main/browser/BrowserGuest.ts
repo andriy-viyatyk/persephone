@@ -188,7 +188,7 @@ export class BrowserGuest {
                 hooks.sendPopupEvent(rootKey, rootSender, type, data);
             const registerPopup = (window: BrowserWindow, openerId: string, opener: WebContents, activation: UserActivation): string | undefined =>
                 hooks.registerPopup(window, rootKey, openerId, opener, rootSender, activation);
-            guardPopupWindow(childWindow, rootSender, sendPopupEvent, registerPopup, rootTabId, rootContents);
+            guardPopupWindow(childWindow, sendPopupEvent, registerPopup, rootTabId, rootContents);
             desktopPlacement.showPlacedWindow(childWindow);
         });
         on("destroyed", () => this.hooks.unregisterFromRegistry(this));

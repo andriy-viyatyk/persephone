@@ -54,6 +54,23 @@ export function guardedIpcOn<Args extends unknown[]>(
     });
 }
 
+/**
+ * Registers a fire-and-forget handler for messages from the frames of one guest WebContents. The app-renderer guard
+ * (`guardIpcSender`) cannot apply: the sender is a guest frame, so the caller states who may use the channel.
+ * The listener is scoped to `contents.ipc`, so it never sees another contents' messages.
+ */
+export function guardedGuestIpcOn<Args extends unknown[]>(
+    contents: WebContents,
+    channel: string,
+    policy: SenderPolicy,
+    listener: (event: IpcMainEvent, ...args: Args) => void,
+): void {
+    contents.ipc.on(channel, (event, ...args) => {
+        if (!policy(event)) return;
+        listener(event, ...(args as Args));
+    });
+}
+
 export function guardedIpcHandle<Args extends unknown[], Result>(
     channel: string,
     listener: (event: IpcMainInvokeEvent, ...args: Args) => Result | Promise<Result>,

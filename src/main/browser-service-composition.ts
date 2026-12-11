@@ -1,22 +1,14 @@
 import type { WebContents } from "electron";
 import type { PermissionPromptHandler } from "./permission-policy-service";
-import { browserGuests } from "./browser/BrowserGuestRegistry";
-import { browserPopups } from "./browser/BrowserPopupRegistry";
+import { pageOwnerOf } from "./browser/page-owner";
 
 export function createBrowserPermissionPromptHandler(): PermissionPromptHandler {
     return (contents, permissionRequest) => {
-        for (const [, guest] of browserGuests.entries()) {
-            if (guest.webContents !== contents || contents.isDestroyed()) continue;
-            guest.sendEvent("permission-request", { permissionRequest });
-            return true;
-        }
-        return false;
+        const owner = pageOwnerOf(contents);
+        if (owner?.kind !== "tab") return false; // a popup or pending page has no prompt bar: denied
+        owner.guest.sendEvent("permission-request", { permissionRequest });
+        return true;
     };
-}
-
-export function getBrowserWebContentsForCdp(key: string): WebContents | undefined {
-    const guest = browserGuests.get(key);
-    return guest && !guest.webContents.isDestroyed() ? guest.webContents : browserPopups.getWebContents(key);
 }
 
 export function sendBrowserAiVisionSignal(
@@ -25,27 +17,12 @@ export function sendBrowserAiVisionSignal(
     executionContextId: number,
     mainContext: boolean,
 ): void {
-    for (const [key, guest] of browserGuests.entries()) {
-        if (guest.webContents !== target) continue;
-        if (guest.webContents.isDestroyed()) return;
-        guest.sendEvent("ai-vision-signal", {
-            registrationKey: key,
-            payload,
-            executionContextId,
-            mainContext,
-        });
-        return;
-    }
+    const owner = pageOwnerOf(target);
+    if (owner?.kind !== "tab") return; // popups were never signalled
+    owner.guest.sendEvent("ai-vision-signal", {
+        registrationKey: owner.registrationKey,
+        payload,
+        executionContextId,
+        mainContext,
+    });
 }
-
-export function getBrowserRegistrationKeyForWebContents(webContentsId: number): string | undefined {
-    const guest = browserGuests.getByWebContentsId(webContentsId);
-    return guest && !guest.webContents.isDestroyed() ? guest.key : browserPopups.getRegistrationKey(webContentsId);
-}
-
-export function getBrowserLogAttributionForWebContents(webContentsId: number): { pageId?: string; editorId: string; popupId?: string } | undefined {
-    const guest = browserGuests.getByWebContentsId(webContentsId);
-    if (guest && !guest.webContents.isDestroyed()) return { pageId: guest.pageId, editorId: guest.tabId };
-    return browserPopups.getAttribution(webContentsId);
-}
-

@@ -138,6 +138,11 @@ class BrowserNetworkService {
         return false;
     }
 
+    /** True when `ses` leaves through Tor (armed, live or retired) or through a profile proxy. The one "routed" rule. */
+    isRoutedSession(ses: Session): boolean {
+        return torService.isTorSession(ses) || this.isProxiedSession(ses);
+    }
+
     async checkIp(partition: string): Promise<EgressIpInfo> {
         if (!this.proxied.has(partition)) {
             return { ip: "", error: "This page is not using a proxy." };
@@ -193,7 +198,7 @@ class BrowserNetworkService {
      * App and board contents never share a Tor or proxied session.
      */
     handleWebContentsCreated = (contents: WebContents): void => {
-        if (this.isProxiedSession(contents.session) || torService.isTorSession(contents.session)) {
+        if (this.isRoutedSession(contents.session)) {
             contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
         }
     };

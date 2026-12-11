@@ -147,7 +147,9 @@ and `/src/renderer/guides/` resolves the corresponding mounts for the About brow
 The shared board-pipe helpers are deliberately process-neutral: `/src/shared/range-utils.ts` parses
 inclusive ranges and builds Content-Range values; `/src/shared/board-pipe-constants.ts` holds the
 board-pipe IPC chunk and fallback-buffer limits. `/src/shared/board-network-guard.ts` contains the
-shared private-address check and DNS-pinned lookup used for board network requests. `/src/shared/mime-types.ts` maps filename
+shared private-address check and DNS-pinned lookup used for board network requests. `/src/shared/origin-label.ts`
+builds the origin label shown on host-drawn browser surfaces and `/src/shared/safe-download-filename.ts`
+sanitizes the file names of downloads captured for automation. `/src/shared/mime-types.ts` maps filename
 extensions to MIME types for main and renderer consumers. The main-process
 `/src/main/board-pipe-range-reader.ts` owns board-pipe range resolution, reply validation, and
 bounded continuation reads for both board protocol and video-stream responses.
@@ -612,7 +614,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── BrowserPageTranslationController.ts # Frame-scoped page translation scheduling and results
 │   │   ├── webview-context-menu.ts    # Webview context-menu construction
 │   │   ├── BrowserUrlBarModel.ts     # URL bar state
-│   │   ├── url-display.ts            # URL-bar presentation rules (userinfo, security marker, parts, origin label)
+│   │   ├── url-display.ts            # URL-bar presentation rules (userinfo, security marker, parts)
 │   │   ├── BrowserUrlDisplayView.ts  # Unfocused URL rendering (host emphasised) and the Not secure chip
 │   │   ├── BrowserExclusiveAccessNotice.ts # Fullscreen / pointer-lock notice naming the origin and Esc
 │   │   ├── BrowserTargetModel.ts     # Browser automation host for narrow target interfaces
@@ -1223,8 +1225,9 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── file-system-access-policy.ts # Browser File System Access rule: sensitive-path blocklist, same-origin requester, prompt data
 ├── browser-service-composition.ts # Injects shared guest lookup into browser/CDP/network services
 ├── browser/                # Browser guest registration and per-guest policies
+│   ├── page-owner.ts       # pageOwnerOf: the one "whose page is this WebContents" answer (tab/popup/pending, lazy isPrivate) plus guest-IPC policy
 │   ├── BrowserGuestRegistry.ts # Key/WebContents lookup and guest registration ownership
-│   ├── BrowserPopupRegistry.ts # Real popup ownership, metadata, events, and teardown
+│   ├── BrowserPopupRegistry.ts # Real popup ownership, metadata (findByWebContents), events, and teardown
 │   ├── browser-popup-service.ts # Sender-validated popup close, teardown, focus, and text operations
 │   ├── BrowserGuest.ts     # Per-registration listeners, state, and disposal
 │   ├── navigation-scheme-guards.ts # Scheme guards for guests (attached at creation) and popups; rules in shared/browser-navigation-policy.ts
@@ -1365,7 +1368,9 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 All main-process `ipcMain` registrations must pass through the shared sender guard in
 `src/main/ipc-sender-guard.ts`. Use `guardedIpcOn` / `guardedIpcHandle` for event and invoke
 handlers, or register typed API endpoints with `bindEndpoint` / `bindDomain` in
-`main/endpoint-registry.ts`, which use the same guard. The renderer request client and main
+`main/endpoint-registry.ts`, which use the same guard. Messages from a browser guest's frames are
+registered with `guardedGuestIpcOn(contents, channel, policy, listener)` on `contents.ipc`; the caller
+names the sender policy (e.g. `requireBrowserGuestPage`). The renderer request client and main
 registrars derive their signatures from the shared domain contracts. Do not add a direct,
 unguarded `ipcMain` listener or handler.
 

@@ -1,7 +1,7 @@
 /**
  * How the browser chrome shows a page's address: the URL bar's text and formatted rendering, its
- * security marker, and the origin named in host notices and prompts. A page controls its URL, so
- * every rule here is about not letting it look like something else.
+ * security marker. A page controls its URL, so every rule here is about not letting it look like
+ * something else. The origin named in host notices and prompts is `shared/origin-label.ts`.
  */
 
 /** The URL without `user:password@`. A URL with no userinfo is returned unchanged. */
@@ -53,12 +53,4 @@ export function urlDisplayParts(url: string): UrlDisplayParts | undefined {
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
     const rest = parsed.pathname + parsed.search + parsed.hash;
     return { scheme: `${parsed.protocol}//`, host: parsed.host, rest: rest === "/" ? "" : rest };
-}
-
-/** The origin a host notice or prompt names: `scheme://host` for web pages, the scheme otherwise. */
-export function originLabel(url: string): string {
-    if (!URL.canParse(url)) return "";
-    const parsed = new URL(url);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") return `${parsed.protocol}//${parsed.host}`;
-    return parsed.protocol;
 }

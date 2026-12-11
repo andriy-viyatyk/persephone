@@ -8,6 +8,8 @@ import type { BrowserDownloadResult, BrowserDownloadWaitOptions } from "../ipc/b
 import { PendingRequests } from "../shared/pending-requests";
 import { AUTOMATION_WAIT_MAX_MS } from "../shared/ai-vision-call-policy";
 import { applicationProfileName } from "./application-profile";
+import { onWebContentsGone } from "./webcontents-lifetime";
+import { safeDownloadFilename } from "../shared/safe-download-filename";
 
 const CAPTURE_MAX_BYTES = 32 * 1024 * 1024;
 const CAPTURE_ORPHAN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -44,17 +46,6 @@ function validateTimeout(options?: BrowserDownloadWaitOptions): number {
     return Math.min(MAX_DOWNLOAD_WAIT_TIMEOUT_MS, Math.max(1, Math.round(options.timeout)));
 }
 
-function safeFilename(value: string): string {
-    const basename = value.replaceAll("\\", "/").split("/").at(-1) ?? "";
-    let filename = [...basename].map((character) => {
-        const code = character.charCodeAt(0);
-        return code < 32 || code === 127 || '<>:"|?*'.includes(character) ? "_" : character;
-    }).join("").replace(/[. ]+$/g, "");
-    if (!filename || filename === "." || filename === "..") filename = "download";
-    if (isReservedWindowsFilename(filename)) filename = `_${filename}`;
-    return filename.slice(0, 180) || "download";
-}
-
 class DownloadCapture {
     private readonly requests = new PendingRequests<BrowserDownloadResult, CaptureWaiter>({
         timeoutError: () => new Error("Timed out waiting for a browser download."),
@@ -70,13 +61,12 @@ class DownloadCapture {
         const waiter: CaptureWaiter = { webContents };
         const pending = this.requests.create(timeout, undefined, { id, meta: waiter });
         this.byContents.set(webContents, id);
-        const onNavigate = () => this.fail(webContents, new Error("Download wait cancelled because the browser page navigated."));
-        const onDestroyed = () => this.fail(webContents, new Error("Download wait cancelled because the browser page closed."));
-        webContents.once("did-navigate", onNavigate);
-        webContents.once("destroyed", onDestroyed);
+        const stopWatching = onWebContentsGone(webContents, (event) => this.fail(webContents, new Error(
+            event === "destroyed" ? "Download wait cancelled because the browser page closed."
+                : "Download wait cancelled because the browser page navigated.",
+        )), { events: ["did-navigate", "destroyed"] });
         const cleanup = () => {
-            webContents.removeListener("did-navigate", onNavigate);
-            webContents.removeListener("destroyed", onDestroyed);
+            stopWatching();
             if (this.byContents.get(webContents) === id) this.byContents.delete(webContents);
             if (!waiter.partPath) return;
             const removePartial = () => {
@@ -177,7 +167,7 @@ class DownloadCapture {
         try {
             const stat = await fs.stat(partPath);
             if (stat.size > CAPTURE_MAX_BYTES) throw new Error("Browser download exceeds the 32 MiB capture limit.");
-            const filename = safeFilename(item.getFilename());
+            const filename = safeDownloadFilename(item.getFilename());
             const extension = path.extname(filename);
             const stem = extension ? filename.slice(0, -extension.length) : filename;
             let finalPath = path.join(captureRoot(), filename);
@@ -204,11 +194,6 @@ class DownloadCapture {
             this.requests.fail(id, new Error(message));
         }
     }
-}
-
-function isReservedWindowsFilename(filename: string): boolean {
-    const firstPart = filename.split(".", 1)[0].replace(/[. ]+$/g, "");
-    return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(firstPart);
 }
 
 export const downloadCapture = new DownloadCapture();

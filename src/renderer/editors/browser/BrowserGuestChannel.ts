@@ -4,6 +4,7 @@ import {
     type BrowserNavigationIntent,
     type BrowserPopupSnapshot,
     type BrowserRegisterRequest,
+    browserGuestKey,
     type BrowserSitePermissionKey,
     type BrowserSitePermissions,
     type NetworkLogEntry,
@@ -17,7 +18,7 @@ export class BrowserGuestChannel {
     constructor(private readonly editorId: () => string) {}
 
     key(tabId: string): string {
-        return `${this.editorId()}/${tabId}`;
+        return browserGuestKey(this.editorId(), tabId);
     }
 
     register(request: BrowserRegisterRequest): void { ipcRenderer.send(BrowserChannel.register, request); }
