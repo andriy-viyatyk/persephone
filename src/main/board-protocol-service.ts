@@ -16,6 +16,7 @@ import { readBoardManifest } from "./board-manifest-reader";
 import { boardFrameRegistry } from "./board-host/BoardFrameRegistry";
 import { requestBoardDialog } from "./board-dialog-service";
 import { BoardRoot } from "../shared/board/board-root";
+import { boardTabOfView } from "../shared/board/board-ids";
 import { boardHost } from "./board-root-hashes";
 
 /**
@@ -271,9 +272,9 @@ async function serveBoardDialog(request: Request, host: string): Promise<Respons
         if (!data) return new Response(null, { status: 400 });
         const source = new URL(data.url);
         if (source.protocol !== "board:" || source.host !== host || source.searchParams.get("v") !== data.nonce || (source.searchParams.get("view") ?? "main") !== data.view) return new Response(null, { status: 400 });
-        const frame = boardFrameRegistry.resolveDialogFrame(host, data.nonce, data.view);
+        const frame = boardFrameRegistry.findFrame(host, data.nonce, boardTabOfView(data.view));
         if (!frame) return new Response(null, { status: 404 });
-        const result = await requestBoardDialog(frame.host, frame.key, { type: data.type, message: data.message, defaultPrompt: data.defaultPrompt, url: data.url, title: frame.title, pageId: frame.pageId }, request.signal);
+        const result = await requestBoardDialog(frame.host, frame.key, { type: data.type, message: data.message, defaultPrompt: data.defaultPrompt, url: data.url, title: frame.title ?? "Board", pageId: frame.pageId ?? "" }, request.signal);
         return new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json" } });
     } catch {
         return new Response(null, { status: 400 });

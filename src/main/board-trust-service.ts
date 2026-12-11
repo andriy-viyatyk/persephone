@@ -230,7 +230,7 @@ class BoardTrustService {
                 console.error("[BoardTrustService] Failed to write a permission-reduction board-log entry", error);
             })));
         }
-        // Publish the current snapshot before access notifications; recheckBoardWatches reads it synchronously.
+        // Publish the current snapshot before access notifications; `recheckBoardWatches` and `BoardBrowserSessions.recheck` read it synchronously.
         this.snapshot = build.snapshot;
         if (build.reductions.length > 0) {
             await this.notifyBoardAccessChanged(this.grants.map(({ root }) => root));

@@ -13,7 +13,7 @@ import { ContentPipe } from "../../content/ContentPipe";
 import { FileProvider } from "../../content/providers/FileProvider";
 import { ArchiveTransformer } from "../../content/transformers/ArchiveTransformer";
 import { PipePair } from "../../content/PipePair";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 import { reportProviderError } from "../../content/source-recovery";
 import { movedSource, watchPipeSource } from "../../content/source-watch";
 

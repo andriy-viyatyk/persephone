@@ -10,7 +10,7 @@ persephone/
 │   ├── main/               # Electron main process
 │   ├── renderer/           # Native VanillaView frontend
 │   ├── ipc/                # IPC communication layer
-│   ├── shared/             # Shared types, constants, cross-process helpers, board manifest/value objects and service-channel protocol, plus i18n runtime/catalogs
+│   ├── shared/             # Shared types, constants, cross-process helpers (including `disposable-store.ts`, the cleanup store used by renderer and main), board manifest/value objects and service-channel protocol, plus i18n runtime/catalogs
 │   ├── module-service-host/ # Typed utility-process host, split into lifecycle, request, provider, capability, and service-API modules
 │   ├── node-script-host/    # Typed entry point for Node-style scripts executed in an Electron utility process
 │   ├── terminal-host/       # Utility-process PTY host for local terminal sessions
@@ -1107,7 +1107,6 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── utils/              # Utility functions
 │   │   ├── utils.ts        # General helpers
 │   │   ├── text-encoding.ts # Shared decodeBuffer/encodeString codec used by fs and content pipes
-│   │   ├── DisposableStore.ts # Function/object cleanup ownership, child stores, and ordered cleanup
 │   │   ├── scheduling.ts   # OwnerScheduler, Delayer, and paint-boundary scheduling helpers
 │   │   ├── echo-guard.ts   # Bounded exact-value self-write echo guard
 │   │   ├── parse-utils.ts  # JSON/JSON5 parsing, tryParseJson fallback
@@ -1297,12 +1296,14 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── board-host/              # Main-side board host lifecycle and MessagePort collaborators
 │   ├── BoardHostService.ts  # Board mount/theme/port/frame lifecycle orchestration for IPC handlers
 │   ├── BoardFrameRegistry.ts # Mounted-frame identity and metadata used by dialogs, CDP and board pipes
-│   ├── BoardBrowserSessions.ts # Board-authorized browser-session ownership and event routing
-│   ├── BoardBridgeConnection.ts # Per-port watches, capability client, TypeScript projects, cursors, watchdog and disposal
+│   ├── BoardBrowserSessions.ts # Board-authorized browser-session ownership and event routing (the owner's declaration and root ride on the service record as opaque context)
+│   ├── BoardScope.ts       # Abstract base of the two board resource scopes; carries the scope table (what lives where)
+│   ├── BoardConnectionScope.ts # One board frame: resources register their own disposal here
+│   ├── BoardOwnerScope.ts  # One board editor (survives reload and window moves); ended only by BoardOwnerLifetime.release
+│   ├── BoardBridgeConnection.ts # Per-port watches, capability client, folder cursors, watchdog; owns the connection scope; port closes last
 │   ├── BoardBridgeConnections.ts # Live connection index, host teardown, watch reservations and load reporting
 │   ├── BoardJobRetention.ts # Busy-owner job retention and per-sink/owner/host reaping
-│   ├── BoardOwnerLifetime.ts # Page owner binding, move hand-off and release notifications
-│   ├── BoardPageMove.ts    # Cross-window page move and restored-owner confirmation
+│   ├── BoardOwnerLifetime.ts # Page owner binding, move hand-off and release (runs the owner scope)
 │   └── rpc/                 # Typed RPC composition, dispatch/errors, and app/files/watch/services/capabilities/storage domains
 ├── native-dialogs.ts       # Shared native open/save/folder dialog implementations used by IPC and board handlers
 ├── board-trust-service.ts # Main owner of trust mutations, refresh, current snapshots and subscriptions
@@ -1351,6 +1352,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── tray-availability-linux.ts # Linux StatusNotifier host probe for tray and close-to-tray availability
 ├── tray-setup.ts           # System tray
 ├── drag-model.ts           # Tab drag between windows
+├── page-move.ts            # Generic cross-window page move (hands board owners off through BoardOwnerLifetime)
 ├── e-store.ts              # Electron store wrapper
 ├── dialog-folder-memory.ts # Last-used folder per native dialog kind (open/save/folder), persisted in electronStore under dialog.lastDir.<kind>; resolveDefaultPath applies the precedence, rememberDirFromPick records a completed pick
 ├── fileIconCache.ts        # File icon caching

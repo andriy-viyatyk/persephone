@@ -359,7 +359,7 @@ interface IPipeDescriptor {
 ## Disposable Pattern
 
 Renderer-owned cleanup uses `DisposableStore`, the single renderer store implementation. It lives in
-`/src/renderer/core/utils/DisposableStore.ts` and accepts both function cleanups and structural
+`/src/shared/disposable-store.ts` and accepts both function cleanups and structural
 disposable objects.
 
 ```typescript

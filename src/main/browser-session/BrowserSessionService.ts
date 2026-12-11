@@ -1,8 +1,9 @@
 import { BrowserWindow, webContents as electronWebContents, type WebContents } from "electron";
 import { codedError } from "../../shared/coded-error";
 import { errMessage } from "../../shared/utils";
+import type { BoardFrameSessionId } from "../../shared/board/board-ids";
 import { parseTemporarySiteExtensionHost } from "../../shared/temporary-site-extension";
-import { isNeutralSessionUrl, isUrlWithinSessionHosts } from "../../shared/browser-session/session-hosts";
+import { isHttpUrl, isNeutralSessionUrl, isUrlWithinSessionHosts } from "../../shared/browser-session/session-hosts";
 import type {
     BrowserSessionCloseReason,
     BrowserSessionErrorCode,
@@ -18,24 +19,24 @@ import { onWebContentsGone } from "../webcontents-lifetime";
 import { BrowserSessionNavigationLock } from "./BrowserSessionNavigationLock";
 import { BrowserSessionWindow } from "./BrowserSessionWindow";
 
+/** Opaque, owner-supplied facts dropped with the record: the injection reader and a context the owner reads back. */
+export interface BrowserSessionAttachment {
+    readSiteScript?: () => Promise<string>;
+    context?: unknown;
+}
+
 interface SessionRecord {
     state: BrowserSessionState;
     owner: BrowserSessionOwner;
     window: BrowserSessionWindow;
     lock: BrowserSessionNavigationLock;
     stopOwnerWatch: () => void;
+    attachment: BrowserSessionAttachment;
     closing?: Promise<void>;
 }
 
 function sessionError(code: BrowserSessionErrorCode, message: string): Error {
     return codedError(code, message);
-}
-
-function isHttpUrl(url: string): boolean {
-    try {
-        const protocol = new URL(url).protocol;
-        return protocol === "http:" || protocol === "https:";
-    } catch { return false; }
 }
 
 function hostOf(url: string): string {
@@ -69,17 +70,19 @@ export class BrowserSessionService {
         return () => this.listeners.delete(listener);
     }
 
-    async open(owner: BrowserSessionOwner, options: BrowserSessionOpenOptions): Promise<BrowserSessionState> {
+    async open(
+        owner: BrowserSessionOwner,
+        options: BrowserSessionOpenOptions,
+        attachment: BrowserSessionAttachment = {},
+    ): Promise<BrowserSessionState> {
         this.validateOpen(options);
-        const host = owner.hostWebContentsId === undefined ? undefined : electronWebContents.fromId(owner.hostWebContentsId);
-        if (owner.hostWebContentsId !== undefined && (!host || host.isDestroyed())) {
-            throw sessionError("not-found", "The owner window is gone.");
-        }
+        const host = electronWebContents.fromId(owner.hostWebContentsId);
+        if (!host || host.isDestroyed()) throw sessionError("not-found", "The owner window is gone.");
         const id = `bs_${crypto.randomUUID()}`;
         const state: BrowserSessionState = {
             id,
-            ownerId: owner.id,
-            ...(owner.pageId ? { ownerPageId: owner.pageId } : {}),
+            frameSessionId: owner.frameSessionId,
+            ...(owner.pageId ? { pageId: owner.pageId } : {}),
             ownerLabel: owner.label,
             visible: false,
             url: options.url,
@@ -110,10 +113,8 @@ export class BrowserSessionService {
             },
         });
         const record: SessionRecord = {
-            state, owner, window, lock,
-            stopOwnerWatch: host
-                ? onWebContentsGone(host, () => { void this.finish(id, "owner-gone"); }, { events: ["destroyed", "render-process-gone"] })
-                : () => undefined,
+            state, owner, window, lock, attachment,
+            stopOwnerWatch: onWebContentsGone(host, () => { void this.finish(id, "owner-gone"); }, { events: ["destroyed", "render-process-gone"] }),
         };
         this.records.set(id, record);
         this.refreshTitle(record);
@@ -129,16 +130,16 @@ export class BrowserSessionService {
         return this.snapshot(state);
     }
 
-    show(ownerId: string, sessionId: string, options?: { message?: string }): BrowserSessionState {
-        return this.showRecord(this.require(ownerId, sessionId), options);
+    show(frameSessionId: BoardFrameSessionId, sessionId: string, options?: { message?: string }): BrowserSessionState {
+        return this.showRecord(this.require(frameSessionId, sessionId), options);
     }
 
-    hide(ownerId: string, sessionId: string): BrowserSessionState {
-        return this.hideRecord(this.require(ownerId, sessionId));
+    hide(frameSessionId: BoardFrameSessionId, sessionId: string): BrowserSessionState {
+        return this.hideRecord(this.require(frameSessionId, sessionId));
     }
 
-    close(ownerId: string, sessionId: string): Promise<void> {
-        this.require(ownerId, sessionId);
+    close(frameSessionId: BoardFrameSessionId, sessionId: string): Promise<void> {
+        this.require(frameSessionId, sessionId);
         return this.finish(sessionId, "owner");
     }
 
@@ -160,23 +161,37 @@ export class BrowserSessionService {
         return this.list();
     }
 
-    async closeOwned(ownerId: string, reason: BrowserSessionCloseReason): Promise<void> {
-        const ids = [...this.records.values()].filter((record) => record.owner.id === ownerId).map((record) => record.state.id);
+    async closeOwned(frameSessionId: BoardFrameSessionId, reason: BrowserSessionCloseReason): Promise<void> {
+        const ids = [...this.records.values()].filter((record) => record.owner.frameSessionId === frameSessionId).map((record) => record.state.id);
         await Promise.allSettled(ids.map((id) => this.finish(id, reason)));
     }
 
-    get(ownerId: string, sessionId: string): BrowserSessionState {
-        return this.snapshot(this.require(ownerId, sessionId).state);
+    get(frameSessionId: BoardFrameSessionId, sessionId: string): BrowserSessionState {
+        return this.snapshot(this.require(frameSessionId, sessionId).state);
     }
 
-    list(ownerId?: string): BrowserSessionState[] {
+    list(frameSessionId?: BoardFrameSessionId): BrowserSessionState[] {
         return [...this.records.values()]
-            .filter((record) => !record.closing && (ownerId === undefined || record.owner.id === ownerId))
+            .filter((record) => !record.closing && (frameSessionId === undefined || record.owner.frameSessionId === frameSessionId))
             .map((record) => this.snapshot(record.state));
     }
 
-    async openInBrowserTab(ownerId: string, sessionId: string): Promise<{ pageId?: string; sameProfile: boolean }> {
-        const { state } = this.require(ownerId, sessionId);
+    /** The endpoint's answer; `not-found` for a session without a script. The reader runs on every call. */
+    readSiteScript(sessionId: string): Promise<string> {
+        const reader = this.records.get(sessionId)?.attachment.readSiteScript;
+        if (!reader) return Promise.reject(sessionError("not-found", "This browser session has no site script."));
+        return reader();
+    }
+
+    /** Live (not closing) sessions with the owner's opaque context. */
+    listWithContext(): Array<{ state: BrowserSessionState; context: unknown }> {
+        return [...this.records.values()]
+            .filter((record) => !record.closing)
+            .map((record) => ({ state: this.snapshot(record.state), context: record.attachment.context }));
+    }
+
+    async openInBrowserTab(frameSessionId: BoardFrameSessionId, sessionId: string): Promise<{ pageId?: string; sameProfile: boolean }> {
+        const { state } = this.require(frameSessionId, sessionId);
         let target = openWindows.getLastFocusedNormalRenderer();
         if (!target) {
             const created = openWindows.createWindow();
@@ -197,13 +212,13 @@ export class BrowserSessionService {
 
     /** The seam for site-script calls: a typed request to the session renderer, replied with structured clone (no size cap). */
     requestPage<M extends BrowserSessionPageMethod>(
-        ownerId: string,
+        frameSessionId: BoardFrameSessionId,
         sessionId: string,
         method: M,
         params: RendererRpcMethods[M]["params"],
         signal?: AbortSignal,
     ): Promise<RendererRpcMethods[M]["result"]> {
-        const record = this.require(ownerId, sessionId);
+        const record = this.require(frameSessionId, sessionId);
         return requestRenderer(method, params, { webContents: record.window.contents }, RENDERER_REQUEST_NO_TIMEOUT, signal);
     }
 
@@ -220,14 +235,14 @@ export class BrowserSessionService {
         }
         const kind = options.profile?.kind;
         if (kind !== "profile" && kind !== "private" && kind !== "tor") throw sessionError("invalid-argument", "Unknown session profile kind.");
-        if (!options.visible && !isUrlWithinSessionHosts(options.url, options.hosts)) {
+        if (!isUrlWithinSessionHosts(options.url, options.hosts)) {
             throw sessionError("off-hosts", "The session URL is outside the declared hosts.");
         }
     }
 
-    private require(ownerId: string, sessionId: string): SessionRecord {
+    private require(frameSessionId: BoardFrameSessionId, sessionId: string): SessionRecord {
         const record = this.records.get(sessionId);
-        if (!record || record.owner.id !== ownerId || record.closing) throw sessionError("not-found", "Unknown browser session.");
+        if (!record || record.owner.frameSessionId !== frameSessionId || record.closing) throw sessionError("not-found", "Unknown browser session.");
         return record;
     }
 

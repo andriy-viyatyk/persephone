@@ -3,7 +3,7 @@ import { InputView } from "../../uikit/Input/InputView";
 import { PooledRowHost } from "../../uikit/shared/pooled-row-host";
 import type { RowAdapter } from "../../uikit/shared/pooled-row-host";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import type { Cleanup } from "../../core/utils/DisposableStore";
+import type { Cleanup } from "../../../shared/disposable-store";
 import { t } from "../../../shared/i18n/t";
 import { subscribeFileIconElements } from "../icons/icon-elements";
 import type { FileSearchProps } from "./FileSearch";

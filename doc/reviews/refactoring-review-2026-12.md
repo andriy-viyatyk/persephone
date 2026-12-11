@@ -307,6 +307,14 @@ The order puts shared primitives before the epics that consume them.
 ### Phase 3: Lifetimes, identity and windows
 
 - **3.1 Board resource scopes** (§3.5): BRT-1, BRT-2, BRT-4, BRT-6, BRT-7, BRT-10.
+  **Done** (EPIC-243, 2026-12-11): `BoardConnectionScope` (one frame) and `BoardOwnerScope` (one board editor) in
+  `board-host/`, each a `DisposableStore` (moved to `src/shared/disposable-store.ts`); watches, service channels, browser
+  sessions and TS projects register with the connection scope, jobs and page-channel owners with the owner scope; the
+  dispose callbacks and trust-recheck exports are gone. One id vocabulary (`src/shared/board/board-ids.ts`), the frame
+  registry builds the key and stores `ownerId`/`tab` (no parser needed). One record per browser session; D5 applied (six
+  window-owned session endpoints deleted). Generic page move in `src/main/page-move.ts`; board-var request policy table
+  and one parser; `isPlainBoardPage`, `sessionBrowserOptions`, handler-link options. BRT-7's structural fix (a
+  main-owned var store) is a backlog entry.
 - **3.2 Browser page ownership in main** (§3.6): BRW-1, BRW-7, BRW-8, BRW-11. This is the structural follow-up to
   BUG-1 and BUG-2.
 - **3.3 Window layer** (§3.6): PLT-2, PLT-5, PLT-6, PLT-9, BRT-5.

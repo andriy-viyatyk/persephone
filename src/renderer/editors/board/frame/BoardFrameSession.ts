@@ -22,7 +22,7 @@ import { settings } from "../../../api/settings";
 import { ListenerList } from "../../../core/state/listener-list";
 import { isPlainLocalPath } from "../../../core/utils/file-path";
 import { computeBoardThemePalette, BOARD_TOKEN_VARS } from "../board-theme";
-import { boardSecondaryPanelId } from "../board-secondary";
+import { boardSecondaryPanelId, type BoardFrameSessionId } from "../../../../shared/board/board-ids";
 import type { BoardEditorModel } from "../BoardEditorModel";
 import { grantBoardSourceReads } from "../model/BoardSourceInbox";
 import { t } from "../../../../shared/i18n/t";
@@ -75,7 +75,7 @@ function reportListenerError(error: unknown): void {
 }
 
 export class BoardFrameSession {
-    readonly boardId = `board_${Math.random().toString(36).slice(2)}`;
+    readonly frameSessionId: BoardFrameSessionId = `board_${Math.random().toString(36).slice(2)}`;
     readonly tabId: string;
     readonly isMain: boolean;
     private readonly model: BoardEditorModel;
@@ -153,7 +153,7 @@ export class BoardFrameSession {
             void api.appendBoardLog(this.boardRoot, "info", "----- board loaded -----").catch(() => { });
             for (const warning of boardI18n.warnings) this.log("warn", warning);
         }
-        this.portDeliveryUnsubscribe = api.onBoardPort(this.boardId, (port) => {
+        this.portDeliveryUnsubscribe = api.onBoardPort(this.frameSessionId, (port) => {
             if (!this.alive) {
                 port.close();
                 return;
@@ -163,7 +163,7 @@ export class BoardFrameSession {
             void this.transferPort();
         });
         this.serviceChannelUnsubscribe = api.onBoardServiceChannel((target, channelId, port) => {
-            if (target.kind !== "board-frame" || target.boardId !== this.boardId) return;
+            if (target.kind !== "board-frame" || target.frameSessionId !== this.frameSessionId) return;
             if (!this.alive) {
                 port.close();
                 return;
@@ -254,8 +254,8 @@ export class BoardFrameSession {
             this.model.clearIframe(frame, this.tabId);
             frame.remove();
         }
-        const ipc: Promise<unknown>[] = [api.disposeBoardPort(this.boardId)];
-        if (ownsFrame) ipc.push(api.unregisterBoardFrame(this.model.id, this.tabId, this.boardId));
+        const ipc: Promise<unknown>[] = [api.disposeBoardPort(this.frameSessionId)];
+        if (ownsFrame) ipc.push(api.unregisterBoardFrame(this.model.id, this.tabId, this.frameSessionId));
         if (reason === "dispose") {
             this.portDeliveryUnsubscribe?.();
             this.serviceChannelUnsubscribe?.();
@@ -283,13 +283,13 @@ export class BoardFrameSession {
         await api.registerBoardFrame(
             this.model.id,
             host,
-            this.boardId,
+            this.frameSessionId,
             this.tabId,
             this.model.title,
             this.model.page?.id,
         );
         if (!this.alive || this.boardHost !== host || this.iframe !== iframe) return;
-        iframe.src = `board://${host}/${this.entry}?v=${this.boardId}&view=${encodeURIComponent(this.view)}`;
+        iframe.src = `board://${host}/${this.entry}?v=${this.frameSessionId}&view=${encodeURIComponent(this.view)}`;
         iframe.addEventListener("load", this.handleLoad);
         iframe.addEventListener("error", this.handleFrameError);
         this.options.mountFrame(iframe, this.frameGeneration);
@@ -314,11 +314,11 @@ export class BoardFrameSession {
         const model = this.model;
         const currentFilePath = model.currentFilePath();
         const hostedLocalPath = currentFilePath && isPlainLocalPath(currentFilePath) ? currentFilePath : null;
-        void api.requestBoardPort(this.boardId, host, model.id, hostedLocalPath, this.token);
-        void api.registerBoardFrame(model.id, host, this.boardId, this.tabId, model.title, model.page?.id).then(() => {
+        void api.requestBoardPort(this.frameSessionId, host, model.id, hostedLocalPath, this.token);
+        void api.registerBoardFrame(model.id, host, this.frameSessionId, this.tabId, model.title, model.page?.id).then(() => {
             if (this.isCurrent(generation, frame)) model.frameRegistry.markLoaded(this.tabId);
             else if (model.frameRegistry.isCurrentFrame(this.tabId, frame)) {
-                void api.unregisterBoardFrame(model.id, this.tabId, this.boardId);
+                void api.unregisterBoardFrame(model.id, this.tabId, this.frameSessionId);
             }
         }).catch((error: unknown) => {
             if (this.isCurrent(generation, frame)) this.registrationFailedListeners.dispatchSync(

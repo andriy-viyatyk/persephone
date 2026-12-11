@@ -1,4 +1,4 @@
-import { DisposableStore, type Cleanup } from "./DisposableStore";
+import { DisposableStore, type Cleanup } from "../../../shared/disposable-store";
 
 /**
  * Debounces asynchronous or synchronous work and shares the completion promise

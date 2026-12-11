@@ -24,7 +24,7 @@ import { boardTreeBackingStoreIdentity, boardTreeSourceIdentity } from "./tree-p
 import type { TransferEntry, TreeTransferCapability } from "./tree-provider-capabilities";
 import { BoardTreeWatches } from "./board-tree-watches";
 import { AcceptedTreeProviderTracker } from "./accepted-tree-provider-tracker";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 import { providerRequest } from "../providers/provider-client";
 import { invalidProviderResult, providerUnavailableError } from "../providers/proxy-provider-errors";
 

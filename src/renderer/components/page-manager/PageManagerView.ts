@@ -1,6 +1,6 @@
 import type { VanillaViewCtor } from "../../uikit/shared/vanilla-view";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 import { PageSlot, type PageSlotViewProps } from "./PageSlot";
 
 export interface PageManagerProps {

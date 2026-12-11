@@ -1,7 +1,6 @@
 import { capabilityRegistry } from "./capability-registry";
 import { downloadService } from "./download-service";
 import { moduleServiceSupervisor } from "./module-service-supervisor";
-import { recheckBoardWatches, recheckBrowserSessions } from "./board-bridge";
 import { boardTrustService } from "./board-trust-service";
 import { boardFileAccess } from "./board-file-access";
 import { boardSnapshotBroadcaster } from "./board-snapshot-broadcaster";
@@ -19,6 +18,6 @@ export function subscribeBoardTrustConsumers(): void {
     onServiceChange((snapshot) => downloadService.setBrowserUrlMaskClaims(snapshot.claims));
     // Last: windows are told after the main-side consumers have started reconciling.
     boardTrustService.onSnapshot((snapshot) => boardSnapshotBroadcaster.publish(snapshot));
-    boardTrustService.onBoardAccessChanged(recheckBoardWatches);
-    boardTrustService.onBoardAccessChanged(recheckBrowserSessions);
+    // Board resource owners re-check their live resources themselves: createWatchHandlers and BoardBrowserSessions
+    // subscribe to onBoardAccessChanged.
 }

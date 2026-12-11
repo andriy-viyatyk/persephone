@@ -6,7 +6,7 @@ import type { BoardEditorState } from "../BoardEditorModel";
 
 export interface BoardPageTitleOptions {
     state: IState<BoardEditorState>;
-    currentFilePath: () => string | undefined;
+    isPlainBoardPage: () => boolean;
     isDisposed: () => boolean;
     setDisplayNameEnglish: (name: string) => void;
 }
@@ -17,14 +17,14 @@ export class BoardPageTitle {
 
     refreshCurrent(): void {
         const state = this.options.state.get();
-        if (!state.boardRoot || this.options.currentFilePath() || state.folderPath) return;
+        if (!state.boardRoot || !this.options.isPlainBoardPage()) return;
         void this.refresh(state.boardRoot, fpBasename(state.boardRoot));
     }
 
     async set(value: unknown): Promise<void> {
         const title = normalizeBoardPageTitle(value);
         const state = this.options.state.get();
-        if (!state.boardRoot || this.options.currentFilePath() || state.folderPath) return;
+        if (!state.boardRoot || !this.options.isPlainBoardPage()) return;
         if (title !== undefined) {
             this.options.state.update((current) => {
                 current.boardPageTitle = title;
@@ -46,7 +46,7 @@ export class BoardPageTitle {
         const manifestName = (await readBoardManifest(boardRoot))?.name?.trim();
         if (this.options.isDisposed()) return;
         const state = this.options.state.get();
-        if (state.boardRoot !== boardRoot || this.options.currentFilePath() || state.folderPath) return;
+        if (state.boardRoot !== boardRoot || !this.options.isPlainBoardPage()) return;
         const resolvedName = manifestName || fallbackTitle;
         this.options.setDisplayNameEnglish(resolvedName);
         if (state.boardPageTitle !== undefined) {

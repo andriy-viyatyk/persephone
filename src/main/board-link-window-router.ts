@@ -96,8 +96,8 @@ class BoardLinkWindowRouter {
     /** Main-frame registrations of this board in live, renderer-ready windows. Stale entries are skipped. */
     private livePages(host: string): LiveBoardPage[] {
         const pages: LiveBoardPage[] = [];
-        for (const [key, registration] of boardFrameRegistry.entries()) {
-            if (!key.endsWith("/main") || registration.boardHost !== host || !registration.pageId) continue;
+        for (const registration of boardFrameRegistry.mainFrames(host)) {
+            if (!registration.pageId) continue;
             const windowId = this.windowIdOf(registration.host);
             if (windowId !== undefined) pages.push({ windowId, host: registration.host, pageId: registration.pageId });
         }

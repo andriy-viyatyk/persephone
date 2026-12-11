@@ -6,11 +6,12 @@ import { BoardRoot } from "../../shared/board/board-root";
 import { onWebContentsGone } from "../webcontents-lifetime";
 import * as boardLog from "../board-log";
 import { BoardBridgeConnection, type BoardWatchRecord } from "./BoardBridgeConnection";
+import type { BoardFrameSessionId, BoardOwnerId } from "../../shared/board/board-ids";
 
 export interface BoardBridgeConnectionsOptions {
     getBoardRootForHost: (host: string) => string | undefined;
     dispatchMessage: (connection: BoardBridgeConnection, data: BoardToMain) => void;
-    disposeSink: (ownerId: string, boardId: string) => void;
+    disposeSink: (ownerId: BoardOwnerId, frameSessionId: BoardFrameSessionId) => void;
     clearBusy: () => void;
     releaseHostOwners: (hostWebContentsId: number) => void;
     releaseAllOwners: () => void;
@@ -18,31 +19,31 @@ export interface BoardBridgeConnectionsOptions {
 
 /** Owns the live connection index and state shared across all board ports. */
 export class BoardBridgeConnections {
-    private readonly connections = new Map<string, BoardBridgeConnection>();
+    private readonly connections = new Map<BoardFrameSessionId, BoardBridgeConnection>(); // keyed by frame session id
     private readonly pendingWatchReservations = new Map<string, number>();
     private readonly wiredHosts = new Set<number>();
     private boardCallTimeoutMs: number | undefined;
 
     public constructor(private readonly options: BoardBridgeConnectionsOptions) {}
 
-    public get(boardId: string): BoardBridgeConnection | undefined {
-        return this.connections.get(boardId);
+    public get(frameSessionId: BoardFrameSessionId): BoardBridgeConnection | undefined {
+        return this.connections.get(frameSessionId);
     }
 
     public values(): IterableIterator<BoardBridgeConnection> {
         return this.connections.values();
     }
 
-    public entries(): IterableIterator<[string, BoardBridgeConnection]> {
+    public entries(): IterableIterator<[BoardFrameSessionId, BoardBridgeConnection]> {
         return this.connections.entries();
     }
 
     public add(connection: BoardBridgeConnection): void {
-        this.connections.set(connection.boardId, connection);
+        this.connections.set(connection.frameSessionId, connection);
     }
 
     public isCurrent(connection: BoardBridgeConnection): boolean {
-        return this.connections.get(connection.boardId) === connection;
+        return this.connections.get(connection.frameSessionId) === connection;
     }
 
     public currentTimeout(): number | undefined {
@@ -86,24 +87,24 @@ export class BoardBridgeConnections {
         connection.removeWatch(record, disposeService);
     }
 
-    public disposeBoardPort(boardId: string, reason = "port-disposed"): void {
-        const connection = this.connections.get(boardId);
+    public disposeBoardPort(frameSessionId: BoardFrameSessionId, reason = "port-disposed"): void {
+        const connection = this.connections.get(frameSessionId);
         if (!connection) return;
         connection.dispose(reason);
-        if (this.connections.get(boardId) === connection) this.connections.delete(boardId);
-        this.options.disposeSink(connection.ownerId, boardId);
+        if (this.connections.get(frameSessionId) === connection) this.connections.delete(frameSessionId);
+        this.options.disposeSink(connection.ownerId, frameSessionId);
     }
 
     public disposeAllBoardPorts(): void {
         this.options.clearBusy();
-        for (const boardId of [...this.connections.keys()]) this.disposeBoardPort(boardId, "app-quit");
+        for (const frameSessionId of [...this.connections.keys()]) this.disposeBoardPort(frameSessionId, "app-quit");
         this.options.releaseAllOwners();
         this.wiredHosts.clear();
     }
 
     public reapHost(hostWebContentsId: number): void {
-        for (const [boardId, connection] of [...this.connections]) {
-            if (connection.hostWebContents.id === hostWebContentsId) this.disposeBoardPort(boardId, "host-gone");
+        for (const [frameSessionId, connection] of [...this.connections]) {
+            if (connection.hostWebContents.id === hostWebContentsId) this.disposeBoardPort(frameSessionId, "host-gone");
         }
         this.options.releaseHostOwners(hostWebContentsId);
         this.wiredHosts.delete(hostWebContentsId);

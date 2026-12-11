@@ -120,9 +120,8 @@ export interface TabBrowserSessions {
     attention: boolean;
 }
 
-/** The sessions whose owner page is this page or one of its editors (a board passes its editor id). */
+/** The sessions shown on this page's tab. */
 export function tabBrowserSessions(all: readonly BrowserSessionState[], page: PageModel): TabBrowserSessions {
-    const ids = new Set<string>([page.id, ...page.editors.map((editor) => editor.id)]);
-    const sessions = all.filter((session) => session.ownerPageId !== undefined && ids.has(session.ownerPageId));
+    const sessions = all.filter((session) => session.pageId === page.id);
     return { sessions, attention: sessions.some((session) => session.attention !== undefined) };
 }

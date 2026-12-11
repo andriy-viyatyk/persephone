@@ -49,7 +49,7 @@ async function runBoardCall(entry: BoardBridgeConnection, request: BoardCallRequ
         try { return jsonSafe(await answerBoardGuidesCall(entry.root, request)); }
         catch (error: unknown) { throw error instanceof BoardRpcError ? error : new BoardRpcError("error", errMessage(error, "Board call failed.")); }
     }
-    const boardId = entry.boardId;
+    const frameSessionId = entry.frameSessionId;
     const timeout = resolveBoardCallTimeout(request.timeoutMs, undefined, dependencies.currentTimeout());
     const themeMethod = boardThemeMethodOf(request.path);
     const canRouteTheme = themeMethod !== undefined && (request.args === undefined || Array.isArray(request.args));
@@ -57,17 +57,26 @@ async function runBoardCall(entry: BoardBridgeConnection, request: BoardCallRequ
         const result = canRouteTheme
             ? await dependencies.hostRequest(entry, "boardThemes", {
                 ownerId: entry.ownerId,
-                boardId,
+                frameSessionId,
                 method: themeMethod,
                 args: request.args ?? [],
                 ...(Object.prototype.hasOwnProperty.call(request, "value") ? { value: request.value } : {}),
             }, timeout.ms)
-            : await dependencies.hostRequest(entry, "boardCall", { ownerId: entry.ownerId, boardId, request }, timeout.ms);
+            : await dependencies.hostRequest(entry, "boardCall", { ownerId: entry.ownerId, frameSessionId, request }, timeout.ms);
         return jsonSafe(result);
     } catch (error: unknown) { throw new BoardRpcError("error", errMessage(error, "Board call failed.")); }
 }
 
 export function createAppHandlers(dependencies: AppHandlerDependencies) {
+    /** Connection scope cleanup: one owner-wide release of the frame's TypeScript projects (only when it had any and the host lives). */
+    function releaseTsProjects(entry: BoardBridgeConnection): void {
+        const hadProjects = entry.tsProjectRoots.size > 0;
+        entry.tsProjectRoots.clear();
+        if (!hadProjects || entry.hostWebContents.isDestroyed()) return;
+        void dependencies.hostRequest(entry, "releaseTsProjects", { owner: entry.frameSessionId })
+            .catch((error: unknown) => console.warn(`Releasing TypeScript projects failed: ${errMessage(error)}`));
+    }
+
     const handlers = {
 openRawLink: { handle: async (entry, href, rawOptions) => {
         if (typeof href !== "string" || !href.trim()) {
@@ -198,7 +207,8 @@ registerTypeScriptProject: { handle: async (entry, requested) => {
         if (entry.tsProjectRoots.size >= MAX_TS_PROJECTS_PER_FRAME && !entry.tsProjectRoots.has(key)) {
             throw new BoardRpcError("limit", "Too many TypeScript projects registered by this board.");
         }
-        await dependencies.hostRequest(entry, "registerTsProject", { root, owner: entry.boardId });
+        await dependencies.hostRequest(entry, "registerTsProject", { root, owner: entry.frameSessionId });
+        entry.scope.addOnce("ts-projects", () => releaseTsProjects(entry));
         entry.tsProjectRoots.add(key);
         return undefined;
     } },
@@ -206,7 +216,7 @@ unregisterTypeScriptProject: { handle: async (entry, requested) => {
         if (typeof requested !== "string" || !requested.trim()) throw new BoardRpcError("invalid-argument", "A project folder path is required.");
         // Only removes this frame's own registration; the folder may already be gone, so no realpath or permission check.
         const root = path.resolve(entry.root, requested);
-        await dependencies.hostRequest(entry, "unregisterTsProject", { root, owner: entry.boardId });
+        await dependencies.hostRequest(entry, "unregisterTsProject", { root, owner: entry.frameSessionId });
         entry.tsProjectRoots.delete(comparePathKey(root));
         return undefined;
     } },

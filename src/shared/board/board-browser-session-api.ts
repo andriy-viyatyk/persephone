@@ -1,5 +1,5 @@
 import { codedError } from "../coded-error";
-import { isUrlWithinSessionHosts } from "../browser-session/session-hosts";
+import { isHttpUrl, isUrlWithinSessionHosts } from "../browser-session/session-hosts";
 import type { BrowserSessionAttention, BrowserSessionProfile, BrowserSessionState } from "../browser-session/browser-session-types";
 import type { BoardBrowserSessionDeclaration } from "./board-browser-sessions";
 import { cleanBoardDisplayText } from "./board-display-text";
@@ -57,12 +57,6 @@ function optionalBoolean(options: Record<string, unknown>, key: string): boolean
     return value;
 }
 
-function isHttpUrl(value: string): boolean {
-    try {
-        const { protocol } = new URL(value);
-        return protocol === "http:" || protocol === "https:";
-    } catch { return false; }
-}
 
 export function parseBoardSessionOpenOptions(raw: unknown, declaration: BoardBrowserSessionDeclaration): ParsedBoardSessionOpen {
     if (raw !== undefined && (typeof raw !== "object" || raw === null || Array.isArray(raw)

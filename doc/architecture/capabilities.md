@@ -168,7 +168,7 @@ explicit close, a resumable channel detaches and the provider can keep its sessi
 receive owner release when the page closes or a move fails, and should release all sessions for
 that owner. Explicit channel close still closes that session. Channels without the flag and calls
 from callers without a board-page owner retain their existing teardown behavior. The shared
-`BoardOwnerLifetime` coordinates releases with the page-move hand-off so source-window teardown
+`BoardOwnerLifetime` (whose release runs the owner's `BoardOwnerScope`) coordinates releases with the page-move hand-off so source-window teardown
 does not release a page that the target has restored.
 
 ## Platform-owned `audio@1` methods

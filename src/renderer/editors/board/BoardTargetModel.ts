@@ -3,7 +3,8 @@ import { CdpSession } from "../../automation/CdpSession";
 import { createInputSession } from "../../automation/input-session";
 import { BOARD_CDP_TAB } from "../../../ipc/api-types";
 import { panelKey } from "../../api/pages/panel-key";
-import { boardSecondaryPanelId, parseBoardSecondaryPanelId } from "./board-secondary";
+import { boardFrameKey, boardSecondaryPanelId } from "../../../shared/board/board-ids";
+import { parseBoardSecondaryPanelId } from "./board-secondary";
 import type { BoardFrameRegistry } from "./model/BoardFrameRegistry";
 import type { BoardEditorModel } from "./BoardEditorModel";
 import { BOARD_FRAME_READY_TIMEOUT_MS } from "./model/BoardFrameRegistry";
@@ -37,9 +38,8 @@ export class BoardTargetModel implements IAutomationTarget, ISyntheticInputHost,
     };
 
     cdp(tabId?: string): CdpSession {
-        // Route to the active tab's frame unless an explicit tab is given. The key shape
-        // `${model.id}/${tab}` matches the per-frame registration in cdp-service.
-        return new CdpSession(`${this.model.id}/${tabId ?? this.registry.activeTabId}`);
+        // Route to the active tab's frame unless an explicit tab is given.
+        return new CdpSession(boardFrameKey(this.model.id, tabId ?? this.registry.activeTabId));
     }
 
     inputCdp(tabId?: string, sessionId?: string) {

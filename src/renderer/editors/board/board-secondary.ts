@@ -1,12 +1,8 @@
-/** Panel-id prefix for a board's declared secondary views. Each declared
- *  view maps to `board-secondary:<viewId>`; the sidebar composite key is
- *  `<editorId>::board-secondary:<viewId>`. */
-export const BOARD_SECONDARY_PREFIX = "board-secondary:";
+import { BOARD_SECONDARY_PREFIX } from "../../../shared/board/board-ids";
 
-/** Build the sidebar panel id for a board secondary view id. */
-export function boardSecondaryPanelId(viewId: string): string {
-    return BOARD_SECONDARY_PREFIX + viewId;
-}
+// A board's declared secondary views map to `board-secondary:<viewId>`
+// (`BOARD_SECONDARY_PREFIX`, `boardSecondaryPanelId` in shared/board/board-ids);
+// the sidebar composite key is `<editorId>::board-secondary:<viewId>`.
 
 /** True iff `panelId` belongs to the board-secondary family. */
 export function isBoardSecondaryPanelId(panelId: string): boolean {

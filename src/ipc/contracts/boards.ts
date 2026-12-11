@@ -1,4 +1,5 @@
 import type { TimeoutExemptions } from "../timeout-exemptions";
+import type { BoardFrameSessionId, BoardFrameTab, BoardOwnerId, PageId } from "../../shared/board/board-ids";
 import type {
     BoardArchiveDownloadRequest,
     PublishedBoardsCatalog,
@@ -34,26 +35,26 @@ export interface BoardsApi {
     unregisterBoard: (host: string) => Promise<void>;
     updateBoardTheme: (theme: BoardThemePalette) => Promise<void>;
     requestBoardPort: (
-        boardId: string,
+        frameSessionId: BoardFrameSessionId,
         host: string,
-        ownerId: string,
+        ownerId: BoardOwnerId,
         hostedPath: string | null,
         token: string,
     ) => Promise<void>;
-    updateBoardHostedPath: (boardId: string, token: string, hostedPath: string | null) => Promise<boolean>;
-    disposeBoardPort: (boardId: string) => Promise<void>;
-    setBoardBusy: (ownerId: string, busy: boolean) => Promise<void>;
+    updateBoardHostedPath: (frameSessionId: BoardFrameSessionId, token: string, hostedPath: string | null) => Promise<boolean>;
+    disposeBoardPort: (frameSessionId: BoardFrameSessionId) => Promise<void>;
+    setBoardBusy: (ownerId: BoardOwnerId, busy: boolean) => Promise<void>;
     setBoardCallTimeout: (timeoutMs: number) => Promise<void>;
-    reapBoardOwner: (ownerId: string) => Promise<void>;
+    reapBoardOwner: (ownerId: BoardOwnerId) => Promise<void>;
     registerBoardFrame: (
-        boardId: string,
+        ownerId: BoardOwnerId,
         boardHost: string,
-        frameNonce?: string,
-        tab?: string,
+        frameSessionId?: BoardFrameSessionId,
+        tab?: BoardFrameTab,
         title?: string,
-        pageId?: string,
+        pageId?: PageId,
     ) => Promise<void>;
-    unregisterBoardFrame: (boardId: string, tab?: string, frameNonce?: string) => Promise<void>;
+    unregisterBoardFrame: (ownerId: BoardOwnerId, tab?: BoardFrameTab, frameSessionId?: BoardFrameSessionId) => Promise<void>;
     getPublishedBoards: (force?: boolean) => Promise<PublishedBoardsResult>;
     getBoardVersions: (id: string) => Promise<PublishedBoardVersions | null>;
     downloadBoardArchive: (req: BoardArchiveDownloadRequest) => Promise<string>;
@@ -111,7 +112,7 @@ export type BoardLogLevel = "info" | "warn" | "warning" | "error" | "stdout" | "
 
 export interface BoardPortTransferMetadata {
     eBoardPort: {
-        payload: { boardId: string };
+        payload: { frameSessionId: BoardFrameSessionId };
         transport: "webContents.postMessage";
         transferredPorts: [MessagePort];
     };

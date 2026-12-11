@@ -173,7 +173,7 @@ async function startBoardWatch(connections: BoardBridgeConnections, entry: Board
             return;
         }
         entry.addWatch({
-            boardId: entry.boardId, watchId: id, entry, boardRoot: entry.root,
+            frameSessionId: entry.frameSessionId, watchId: id, entry, boardRoot: entry.root,
             requestedPath, authorizedPath: target.path, filterScope: scope,
             scopeKind: target.kind, intent: target.intent,
             hostedDocument: target.hostedDocument, recursive: options.recursive,
@@ -197,10 +197,11 @@ unwatch: { handle: (entry, watchId) => {
         if (record) removeBoardWatch(connections, record, true);
     } }
     } satisfies BoardRpcSlice<WatchDomainKeys>;
-    return { handlers, recheckBoardWatches: (boardRoot: string) => recheckBoardWatches(connections, boardRoot) };
+    boardTrustService.onBoardAccessChanged((boardRoot) => recheckBoardWatches(connections, boardRoot));
+    return handlers;
 }
 
-export async function recheckBoardWatches(connections: BoardBridgeConnections, boardRoot: string): Promise<void> {
+async function recheckBoardWatches(connections: BoardBridgeConnections, boardRoot: string): Promise<void> {
     const matching = connections.liveWatches().filter((watch) => BoardRoot.from(watch.boardRoot).equals(boardRoot));
     for (const record of matching) {
         if (!record.entry.isCurrent()) { removeBoardWatch(connections, record, true); continue; }

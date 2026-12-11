@@ -7,7 +7,7 @@ import type { LinkEditorEmbedding } from "../link-editor/LinkEditor";
 import { app } from "../../api/app";
 import { BookmarkEvent } from "../../api/events/events";
 import { withTimeout } from "../../core/utils/utils";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { isWebImageUrl } from "../../../shared/browser-navigation-policy";

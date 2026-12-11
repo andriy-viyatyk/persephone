@@ -10,7 +10,7 @@ import {
     type CompleteKeys,
 } from "../shared/dom-props";
 import { VanillaView } from "../shared/vanilla-view";
-import type { Cleanup } from "../../core/utils/DisposableStore";
+import type { Cleanup } from "../../../shared/disposable-store";
 import "./TruncatedText.css";
 
 export interface TruncatedTextOwnProps {

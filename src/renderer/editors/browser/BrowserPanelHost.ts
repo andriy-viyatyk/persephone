@@ -6,7 +6,7 @@ import { SecondaryViewsModel, ISecondaryViewsState } from "../../api/pages/Secon
 import { panelExpanded } from "../../core/state/events";
 import { panelKey, panelIdOf, isCompositePanelKey } from "../../api/pages/panel-key";
 import type { LinkEditor } from "../link-editor";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 
 const defaultPageState: IPageState = {
     pinSide: undefined,

@@ -6,12 +6,13 @@ import { CapabilityClient } from "../capability-client";
 import type { BoundCapability } from "../capability-router";
 import type { ResumeOwner } from "../capability-resume/ResumeOwner";
 import { detachedError } from "../../shared/channel-resume";
-import { errMessage } from "../../shared/utils";
+import { BoardConnectionScope } from "./BoardConnectionScope";
+import type { BoardFrameSessionId, BoardOwnerId } from "../../shared/board/board-ids";
 
 export interface BoardFolderCursor {
     root: string;
     boardRoot: string;
-    boardId: string;
+    frameSessionId: BoardFrameSessionId;
     entries: BoardFolderEntry[];
     offset: number;
     expires: number;
@@ -19,7 +20,7 @@ export interface BoardFolderCursor {
 }
 
 export interface BoardWatchRecord {
-    boardId: string;
+    frameSessionId: BoardFrameSessionId;
     watchId: number;
     entry: BoardBridgeConnection;
     boardRoot: string;
@@ -32,14 +33,16 @@ export interface BoardWatchRecord {
     recursive: boolean;
     serviceId: string;
     dispose: () => void;
+    /** Set by `addWatch`: unregisters the watch from the connection scope when it is removed individually. */
+    leaveScope?: () => void;
 }
 
 export interface BoardBridgeConnectionOptions {
-    boardId: string;
+    frameSessionId: BoardFrameSessionId;
     port: MessagePortMain;
     root: string;
     host: string;
-    ownerId: string;
+    ownerId: BoardOwnerId;
     hostWebContents: WebContents;
     hostedFilePath: string | null;
     token: string;
@@ -50,32 +53,30 @@ export interface BoardBridgeConnectionOptions {
     pendingWatchCount: (rootKey: string) => number;
     reserveWatch: (rootKey: string) => void;
     releaseWatch: (rootKey: string) => void;
-    closeServiceChannels: (boardId: string) => void;
-    closeBrowserSessions: (boardId: string) => void;
-    releaseTsProjects: (connection: BoardBridgeConnection) => Promise<void>;
     resumeOwner: (connection: BoardBridgeConnection, bound: BoundCapability) => ResumeOwner | undefined;
 }
 
 /** Identity and lifecycle owner for one main-side board port. */
 export class BoardBridgeConnection {
-    public readonly boardId: string;
+    public readonly frameSessionId: BoardFrameSessionId;
     public readonly port: MessagePortMain;
     public readonly root: string;
     public readonly host: string;
-    public readonly ownerId: string;
+    public readonly ownerId: BoardOwnerId;
     public readonly hostWebContents: WebContents;
     public hostedFilePath: string | null;
     public token: string;
     public connected = false;
     public watchdog: ReturnType<typeof setTimeout> | undefined;
     public readonly watches = new Map<number, BoardWatchRecord>();
+    public readonly scope: BoardConnectionScope;
     public readonly capabilities: CapabilityClient;
     public readonly tsProjectRoots = new Set<string>();
     public readonly folderCursors = new Map<string, BoardFolderCursor>();
     private disposed = false;
 
     public constructor(private readonly options: BoardBridgeConnectionOptions) {
-        this.boardId = options.boardId;
+        this.frameSessionId = options.frameSessionId;
         this.port = options.port;
         this.root = options.root;
         this.host = options.host;
@@ -83,12 +84,17 @@ export class BoardBridgeConnection {
         this.hostWebContents = options.hostWebContents;
         this.hostedFilePath = options.hostedFilePath;
         this.token = options.token;
+        this.scope = new BoardConnectionScope(this.frameSessionId);
         this.capabilities = new CapabilityClient({
             owner: this.hostWebContents,
             retainChannelRequests: true,
             caller: () => ({ kind: "board-page", provider: boardRootDigest(BoardRoot.from(this.root)) }),
             resumeOwner: (bound) => this.options.resumeOwner(this, bound),
         });
+        // First: every disposal reason (move, reload, close, host loss, quit) is a detach for resumable channels;
+        // the release signal comes separately from BoardOwnerLifetime. Keep this registration first.
+        this.scope.add(() => this.capabilities.dispose(detachedError()), "capabilities");
+        this.scope.add(() => this.folderCursors.clear(), "folder cursors");
     }
 
     public start(): void {
@@ -109,6 +115,12 @@ export class BoardBridgeConnection {
                 );
             }
         }, timeoutMs);
+        this.scope.add(() => {
+            if (this.watchdog) {
+                clearTimeout(this.watchdog);
+                this.watchdog = undefined;
+            }
+        }, "handshake watchdog");
     }
 
     public updateHostedPath(host: WebContents, token: string, hostedPath: string | null): boolean {
@@ -117,29 +129,14 @@ export class BoardBridgeConnection {
         return true;
     }
 
-    /** Run the ordered teardown once; the collection removes the identity afterwards. */
+    /** Run the teardown once: the scope runs each resource's own cleanup, then the port closes last. The collection removes the identity afterwards. */
     public dispose(_reason: string): void {
         if (this.disposed) return;
         this.disposed = true;
         this.hostedFilePath = null;
         this.token = "";
-        // Every disposal reason (move, reload, close, host loss, quit) is a detach for resumable channels;
-        // the release signal comes separately from BoardOwnerLifetime.
-        this.capabilities.dispose(detachedError());
-        this.options.closeServiceChannels(this.boardId);
-        this.options.closeBrowserSessions(this.boardId);
-        if (this.watchdog) {
-            clearTimeout(this.watchdog);
-            this.watchdog = undefined;
-        }
-        for (const record of [...this.watches.values()]) this.removeWatchInternal(record, true);
+        this.scope.dispose();   // see the scope table on BoardScope
         try { this.port.close(); } catch { /* already closed */ }
-        if (this.tsProjectRoots.size && !this.hostWebContents.isDestroyed()) {
-            void this.options.releaseTsProjects(this)
-                .catch((error: unknown) => console.warn(`Releasing TypeScript projects failed: ${errMessage(error)}`));
-        }
-        this.tsProjectRoots.clear();
-        this.folderCursors.clear();
     }
 
     public isCurrent(): boolean {
@@ -148,6 +145,7 @@ export class BoardBridgeConnection {
 
     public addWatch(record: BoardWatchRecord): void {
         this.watches.set(record.watchId, record);
+        record.leaveScope = this.scope.add(() => this.removeWatchInternal(record, true), `watch ${record.watchId}`);
     }
 
     public getWatch(watchId: number): BoardWatchRecord | undefined {
@@ -177,6 +175,7 @@ export class BoardBridgeConnection {
     private removeWatchInternal(record: BoardWatchRecord, disposeService: boolean): void {
         if (this.watches.get(record.watchId) !== record) return;
         this.watches.delete(record.watchId);
+        record.leaveScope?.();   // an individually removed watch must not stay registered
         if (disposeService) record.dispose();
     }
 }

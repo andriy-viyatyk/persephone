@@ -60,7 +60,7 @@
 
 import { attachTooltip, type TooltipAttachment } from "../Tooltip/attach-tooltip";
 import { overlayRegistry } from "../shared/overlayRegistry";
-import { DisposableStore, type Cleanup, type IDisposable } from "../../core/utils/DisposableStore";
+import { DisposableStore, type Cleanup, type IDisposable } from "../../../shared/disposable-store";
 import { formatNumber } from "../../core/utils/format";
 import { columnDisplayValue, formatDisplayValue, Popover } from "av-grid";
 import type { Column, DataGridInstance } from "./types";

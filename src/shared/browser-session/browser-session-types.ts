@@ -1,15 +1,16 @@
+import type { BoardFrameSessionId, PageId } from "../board/board-ids";
+
 export type BrowserSessionProfile =
     | { kind: "profile"; name?: string }   // name omitted = settings "browser-default-profile", else the built-in default
     | { kind: "private" }
     | { kind: "tor" };
 
-/** Who controls the session. `id` is an opaque owner key; US-2274 passes BoardBridgeConnection.boardId. */
+/** Who controls the session: the board frame connection that opened it. */
 export interface BrowserSessionOwner {
-    id: string;
+    frameSessionId: BoardFrameSessionId;   // the connection that opened it; the session closes with it
+    pageId?: PageId;               // the page (tab) that shows the session; absent without a page
     label: string;                 // shown in the window title ("Persephone board name"); data, not catalog text
-    boardRoot?: string;
-    hostWebContentsId?: number;    // the renderer window hosting the owner's UI; session closes when it is gone
-    pageId?: string;               // the owner's page or editor id (a board passes its editor id); US-2275 matches both
+    hostWebContentsId: number;  // the renderer window hosting the owner's UI; session closes when it is gone
 }
 
 export interface BrowserSessionOpenOptions {
@@ -25,8 +26,8 @@ export interface BrowserSessionAttention { reason: BrowserSessionAttentionReason
 
 export interface BrowserSessionState {
     id: string;
-    ownerId: string;
-    ownerPageId?: string;          // the page (or one of its editors) whose tab shows the session; from BrowserSessionOwner.pageId
+    frameSessionId: BoardFrameSessionId;
+    pageId?: PageId;               // the page (tab) that shows the session; from BrowserSessionOwner.pageId
     ownerLabel?: string;           // data for the tab tooltip/popover (board name)
     visible: boolean;
     url: string;                 // last committed main-frame URL of the active guest

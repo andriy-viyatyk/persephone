@@ -5,6 +5,7 @@ import type {
     BoardToolbarControlPatch,
 } from "../../../../ipc/board-bridge/ui-catalog";
 import { TOneState } from "../../../core/state/state";
+import type { BoardFrameSessionId } from "../../../../shared/board/board-ids";
 import {
     mergePatch,
     mergeStatusBarPatch,
@@ -210,13 +211,13 @@ export class BoardFrameChrome {
         return [...toolbar, ...status];
     }
 
-    recordBoardThemePreview(boardId: string, generation: number): void {
-        this.boardThemePreviewGenerations.set(boardId, generation);
+    recordBoardThemePreview(frameSessionId: BoardFrameSessionId, generation: number): void {
+        this.boardThemePreviewGenerations.set(frameSessionId, generation);
     }
 
-    takeBoardThemePreviewGeneration(boardId: string): number | undefined {
-        const generation = this.boardThemePreviewGenerations.get(boardId);
-        this.boardThemePreviewGenerations.delete(boardId);
+    takeBoardThemePreviewGeneration(frameSessionId: BoardFrameSessionId): number | undefined {
+        const generation = this.boardThemePreviewGenerations.get(frameSessionId);
+        this.boardThemePreviewGenerations.delete(frameSessionId);
         return generation;
     }
 

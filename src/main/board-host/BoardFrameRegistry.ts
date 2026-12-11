@@ -1,78 +1,93 @@
 import type { WebContents } from "electron";
+import { BOARD_CDP_TAB } from "../../ipc/api-types";
+import {
+    boardFrameKey,
+    type BoardFrameKey,
+    type BoardFrameSessionId,
+    type BoardFrameTab,
+    type BoardOwnerId,
+    type PageId,
+} from "../../shared/board/board-ids";
 
 export interface BoardFrameRegistration {
-    key: string;
+    key: BoardFrameKey;
+    ownerId: BoardOwnerId;
+    tab: BoardFrameTab;
     host: WebContents;
     boardHost: string;
-    frameNonce?: string;
+    frameSessionId?: BoardFrameSessionId;
     title?: string;
-    pageId?: string;
+    pageId?: PageId;
     sessionId?: string;
 }
 
-export class BoardFrameRegistry {
-    private readonly registrations = new Map<string, BoardFrameRegistration>();
-    private readonly changeListeners = new Set<(key: string, registration: BoardFrameRegistration | undefined, previous: BoardFrameRegistration | undefined) => void>();
+type RegistrationListener = (key: BoardFrameKey, registration: BoardFrameRegistration | undefined, previous: BoardFrameRegistration | undefined) => void;
 
-    public onRegistrationChanged(
-        listener: (key: string, registration: BoardFrameRegistration | undefined, previous: BoardFrameRegistration | undefined) => void,
-    ): () => void {
+/** Live board frames by CDP key. The registry is the only place that builds a key (`boardFrameKey`); readers use the fields. */
+export class BoardFrameRegistry {
+    private readonly registrations = new Map<BoardFrameKey, BoardFrameRegistration>();
+    private readonly changeListeners = new Set<RegistrationListener>();
+
+    public onRegistrationChanged(listener: RegistrationListener): () => void {
         this.changeListeners.add(listener);
         return () => this.changeListeners.delete(listener);
     }
 
     public register(
-        key: string,
+        ownerId: BoardOwnerId,
+        tab: BoardFrameTab,
         host: WebContents,
         boardHost: string,
-        frameNonce?: string,
+        frameSessionId?: BoardFrameSessionId,
         title?: string,
-        pageId?: string,
-    ): BoardFrameRegistration | undefined {
+        pageId?: PageId,
+    ): { registration: BoardFrameRegistration; previous: BoardFrameRegistration | undefined } {
+        const key = boardFrameKey(ownerId, tab);
         const previous = this.registrations.get(key);
-        const registration = { key, host, boardHost, frameNonce, title, pageId };
+        const registration: BoardFrameRegistration = { key, ownerId, tab, host, boardHost, frameSessionId, title, pageId };
         this.registrations.set(key, registration);
         for (const listener of this.changeListeners) listener(key, registration, previous);
-        return previous;
+        return { registration, previous };
     }
 
-    public unregister(key: string, frameNonce?: string): boolean {
+    /** Removes the frame (only the one of `frameSessionId` when given); returns the key when the removal applied, even if no frame was registered. */
+    public unregister(ownerId: BoardOwnerId, tab: BoardFrameTab, frameSessionId?: BoardFrameSessionId): BoardFrameKey | undefined {
+        const key = boardFrameKey(ownerId, tab);
         const registration = this.registrations.get(key);
-        if (frameNonce !== undefined && registration?.frameNonce !== frameNonce) return false;
+        if (frameSessionId !== undefined && registration?.frameSessionId !== frameSessionId) return undefined;
         this.registrations.delete(key);
         for (const listener of this.changeListeners) listener(key, undefined, registration);
-        return true;
+        return key;
     }
 
-    public get(key: string): BoardFrameRegistration | undefined {
+    public get(key: BoardFrameKey): BoardFrameRegistration | undefined {
         return this.registrations.get(key);
     }
 
-    public has(key: string): boolean {
+    public has(key: BoardFrameKey): boolean {
         return this.registrations.has(key);
     }
 
-    public entries(): IterableIterator<[string, BoardFrameRegistration]> {
-        return this.registrations.entries();
+    /** The main-tab frames of one board host. */
+    public mainFrames(boardHost: string): BoardFrameRegistration[] {
+        return [...this.registrations.values()].filter((registration) =>
+            registration.tab === BOARD_CDP_TAB && registration.boardHost === boardHost);
     }
 
-    public resolveDialogFrame(
-        boardHost: string,
-        frameNonce: string,
-        view: string,
-    ): { key: string; host: WebContents; title: string; pageId: string } | undefined {
-        const tab = view === "main" ? "main" : `board-secondary:${view}`;
-        const matches = [...this.registrations.entries()].filter(([key, registration]) =>
-            key.endsWith(`/${tab}`) && registration.boardHost === boardHost
-            && registration.frameNonce === frameNonce && !registration.host.isDestroyed());
-        return matches.length === 1
-            ? {
-                key: matches[0][0],
-                host: matches[0][1].host,
-                title: matches[0][1].title ?? "Board",
-                pageId: matches[0][1].pageId ?? "",
-            }
-            : undefined;
+    /** The one live frame of this board host, frame session and tab; undefined unless exactly one matches. */
+    public findFrame(boardHost: string, frameSessionId: BoardFrameSessionId, tab: BoardFrameTab): BoardFrameRegistration | undefined {
+        const matches = [...this.registrations.values()].filter((registration) =>
+            registration.tab === tab && registration.boardHost === boardHost
+            && registration.frameSessionId === frameSessionId && !registration.host.isDestroyed());
+        return matches.length === 1 ? matches[0] : undefined;
+    }
+
+    /** The registration of whichever tab (main or secondary) this frame session is. */
+    public findByFrameSession(frameSessionId: BoardFrameSessionId): BoardFrameRegistration | undefined {
+        for (const registration of this.registrations.values()) {
+            if (registration.frameSessionId === frameSessionId) return registration;
+        }
+        return undefined;
     }
 }
 

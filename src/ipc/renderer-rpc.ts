@@ -1,8 +1,10 @@
 import type { HintMode } from "ai-vision";
 import type { BoardCallRequest } from "./board-bridge/port-protocol";
 import type { BoardServiceSettingValue } from "./board-service-settings-channels";
+import type { ServiceBoardVarOperation } from "./module-service-channels";
 import type { BoundOpenDispatch, CapabilityOutcome } from "./capability-bus-channels";
 import type { WireError } from "../shared/wire-error";
+import type { BoardFrameSessionId, BoardOwnerId } from "../shared/board/board-ids";
 import type { BoardOpenTreeRequest, BoardRefreshTreeRequest } from "../shared/board/board-tree-request";
 import type { BrowserSessionProfile } from "../shared/browser-session/browser-session-types";
 import type { PageDescriptor } from "../shared/persistence";
@@ -35,11 +37,11 @@ export interface McpCallParams {
  * window-unavailable, and cancelled. Settings handlers may send untrusted, service-exited, and
  * service-error. `capabilityOpen` handlers may fail with any capability error code (from the board
  * transport) or an uncoded error (validation); main maps them. Uncoded failures use the shared default error code.
- * `browserSessionOpenPage` handlers may also fail with profile-unknown and refused. */
+ * `browserSessionOpenPage` handlers may also fail with profile-unknown and refused; `browserSessionOpenBrowserTab` with profile-unknown. */
 export interface RendererRpcMethods {
     mcpCall: { params: McpCallParams; result: unknown };
-    boardCall: { params: { ownerId: string; boardId: string; request: BoardCallRequest }; result: unknown };
-    boardThemes: { params: { ownerId: string; boardId: string; method: string; args: unknown[]; value?: unknown }; result: unknown };
+    boardCall: { params: { ownerId: BoardOwnerId; frameSessionId: BoardFrameSessionId; request: BoardCallRequest }; result: unknown };
+    boardThemes: { params: { ownerId: BoardOwnerId; frameSessionId: BoardFrameSessionId; method: string; args: unknown[]; value?: unknown }; result: unknown };
     openRawLink: { params: { target: string; boardRoot: string; editor?: string; revealLine?: number; highlightText?: string; reuseKey?: string; inPlace?: boolean; ownerId?: string }; result: null };
     openTree: { params: BoardOpenTreeRequest & { boardRoot: string }; result: null };
     refreshTree: { params: BoardRefreshTreeRequest & { boardRoot: string }; result: number };
@@ -48,7 +50,7 @@ export interface RendererRpcMethods {
     unregisterTsProject: { params: { root: string; owner: string }; result: null };
     releaseTsProjects: { params: { owner: string }; result: null };
     serviceSettingsGet: { params: { boardRoot: string; id: string }; result: BoardServiceSettingValue };
-    serviceBoardVar: { params: { boardRoot: string; operation: "get" | "set" | "delete" | "keys"; args: unknown[] }; result: unknown };
+    serviceBoardVar: { params: { boardRoot: string; operation: ServiceBoardVarOperation; args: unknown[] }; result: unknown };
     serviceSettingsSubscribe: { params: { boardRoot: string; subscriptionId: string }; result: null };
     serviceSettingsUnsubscribe: { params: { boardRoot: string; subscriptionId: string }; result: null };
     capabilityOpen: { params: BoundOpenDispatch; result: CapabilityOutcome };

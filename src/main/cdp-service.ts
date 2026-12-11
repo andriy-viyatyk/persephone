@@ -81,9 +81,9 @@ async function resolveBoardSession(reg: BoardFrameRegistration): Promise<string 
     // frame briefly lingers. Fall back to the first same-origin frame only when
     // no nonce is known or none matches (e.g. an older shim without the tag).
     const target =
-        (active.frameNonce &&
+        (active.frameSessionId &&
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            iframes.find((t: any) => t.url.includes(`v=${active.frameNonce}`))) ||
+            iframes.find((t: any) => t.url.includes(`v=${active.frameSessionId}`))) ||
         iframes[0];
     if (!target) return undefined;
     const { sessionId } = await active.host.debugger.sendCommand("Target.attachToTarget", {
@@ -162,8 +162,8 @@ async function boardSend(reg: BoardFrameRegistration, method: string, params: ob
             // Select THIS tab's iframe by its ?v= nonce (multiple tabs of the same board
             // share the board:// src prefix; only one is visible. Fall back to
             // the origin-prefix selector when no nonce is known.
-            const selector = reg.frameNonce
-                ? `iframe[src*="v=${reg.frameNonce}"]`
+            const selector = reg.frameSessionId
+                ? `iframe[src*="v=${reg.frameSessionId}"]`
                 : `iframe[src^="board://${reg.boardHost}"]`;
             const rect = await reg.host.debugger.sendCommand("Runtime.evaluate", {
                 expression:

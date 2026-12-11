@@ -9,7 +9,7 @@ import {
 } from "ai-vision";
 import { boardRegistry } from "../../../api/boards/board-registry";
 import { BOARD_CDP_TAB } from "../../../../ipc/api-types";
-import { boardSecondaryPanelId } from "../board-secondary";
+import { boardSecondaryPanelId, boardTabOfView } from "../../../../shared/board/board-ids";
 import { BoardFrameRegistry } from "./BoardFrameRegistry";
 
 export type BoardAiVisionRequestHandler = (
@@ -253,7 +253,7 @@ export class BoardAiVisionChannel {
         const resultsByView = new Map<string, readonly IAiElement[]>();
         const unqueriedViews = new Set<string>();
         for (const view of views) {
-            const tabId = view === "main" ? BOARD_CDP_TAB : boardSecondaryPanelId(view);
+            const tabId = boardTabOfView(view);
             if (view !== "main" && !this.isTransportReady(tabId)) {
                 unqueriedViews.add(view);
                 continue;

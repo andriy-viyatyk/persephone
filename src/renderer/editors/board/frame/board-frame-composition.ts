@@ -22,6 +22,7 @@ import { ContentHostBridge } from "./content-host-bridge";
 import { WorkingFolderBridge } from "./working-folder-bridge";
 import { BoardNotificationFocus } from "./board-notification-focus";
 import { releaseAutomationInputs } from "../../../automation/input";
+import { boardFrameKey } from "../../../../shared/board/board-ids";
 
 export interface BoardFrameCompositionOptions {
     model: BoardEditorModel;
@@ -54,7 +55,7 @@ export class BoardFrameComposition {
         const notificationFocus = new BoardNotificationFocus(model, session);
         const workingFolderBridge = new WorkingFolderBridge(model, boardRoot, session);
         this.subscriptions.push(session.onRetire(({ generation }) => {
-            void releaseAutomationInputs([`${model.id}/${session.tabId}`]).catch((): undefined => undefined);
+            void releaseAutomationInputs([boardFrameKey(model.id, session.tabId)]).catch((): undefined => undefined);
             if (isMain) {
                 model.setWorking(false);
                 model.chrome.retireFrame({ token: session, generation });

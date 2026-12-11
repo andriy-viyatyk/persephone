@@ -21,33 +21,22 @@ export function createBoardRpcHandlers(dependencies: {
     connections: BoardBridgeConnections;
     retention: BoardJobRetention;
     currentTimeout: () => number | undefined;
-}): {
-    handlers: BoardRpcHandlerTable;
-    recheckBoardWatches: (boardRoot: string) => Promise<void>;
-    closeBrowserSessions: (boardId: string) => void;
-    recheckBrowserSessions: (boardRoot: string) => Promise<void>;
-} {
-    const watchDomain = createWatchHandlers(dependencies.connections);
+}): BoardRpcHandlerTable {
     const appHandlers = createAppHandlers({
         retention: dependencies.retention,
         currentTimeout: dependencies.currentTimeout,
         hostRequest,
     });
-    const sessionDomain = createBrowserSessionHandlers({
+    const sessionHandlers = createBrowserSessionHandlers({
         connections: dependencies.connections,
         currentTimeout: dependencies.currentTimeout,
     });
     const handlers = merge(merge(merge(merge(merge(merge(
         fileHandlers,
-        watchDomain.handlers,
-    ), serviceHandlers), capabilityHandlers), storageHandlers), appHandlers), sessionDomain.handlers);
+        createWatchHandlers(dependencies.connections),
+    ), serviceHandlers), capabilityHandlers), storageHandlers), appHandlers), sessionHandlers);
     const allHandlers = merge(handlers, createTerminalHandlers());
-    return {
-        handlers: allHandlers satisfies BoardRpcHandlerTable,
-        recheckBoardWatches: watchDomain.recheckBoardWatches,
-        closeBrowserSessions: sessionDomain.closeBrowserSessions,
-        recheckBrowserSessions: sessionDomain.recheckBrowserSessions,
-    };
+    return allHandlers satisfies BoardRpcHandlerTable;
 }
 
 export type { BoardRpcMethod };

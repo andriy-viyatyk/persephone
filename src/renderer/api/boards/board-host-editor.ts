@@ -1,5 +1,6 @@
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import type { IContentPipe } from "../types/io.pipe";
+import type { BoardFrameSessionId } from "../../../shared/board/board-ids";
 import { isBoardEditorId } from "../../../shared/board/board-editor-id";
 
 export interface IBoardHostEditor {
@@ -7,7 +8,7 @@ export interface IBoardHostEditor {
     readonly frameRegistry: {
         isCurrentFrame(tab: string, frame: HTMLIFrameElement): boolean;
     };
-    recordBoardThemePreview(boardId: string, generation: number): void;
+    recordBoardThemePreview(frameSessionId: BoardFrameSessionId, generation: number): void;
     readonly pipeUrlEnabled?: boolean;
     resolveStreamPipe?(): Promise<IContentPipe>;
 }

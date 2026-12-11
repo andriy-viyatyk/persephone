@@ -1,5 +1,5 @@
 import { IState, TComponentState } from "./state";
-import { DisposableStore } from "../utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 import { OwnerScheduler } from "../utils/scheduling";
 
 /**

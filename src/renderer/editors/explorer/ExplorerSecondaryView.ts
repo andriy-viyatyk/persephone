@@ -18,7 +18,7 @@ import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import type { IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import type { Cleanup } from "../../core/utils/DisposableStore";
+import type { Cleanup } from "../../../shared/disposable-store";
 import { createIconElement } from "../../uikit/shared/slots";
 import { fpBasename, fpDirname } from "../../core/utils/file-path";
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";

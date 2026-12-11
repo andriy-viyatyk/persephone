@@ -19,9 +19,10 @@ import { errMessage } from "../../shared/utils";
 import * as boardLog from "../board-log";
 import { boardFileAccess } from "../board-file-access";
 import { boardTrustService } from "../board-trust-service";
-import { browserSessionSiteScripts } from "../browser-session/BrowserSessionSiteScripts";
 import { browserSessions } from "../browser-session/BrowserSessionService";
+import type { BoardFrameSessionId } from "../../shared/board/board-ids";
 import type { BoardBridgeConnection } from "./BoardBridgeConnection";
+import { boardFrameRegistry } from "./BoardFrameRegistry";
 import type { BoardBridgeConnections } from "./BoardBridgeConnections";
 import { BoardRpcError } from "./rpc/errors";
 import { boardName } from "./rpc/context";
@@ -32,9 +33,12 @@ const MAX_METHOD_NAME_LENGTH = 200;
 
 function ignoreError(): void { /* best effort */ }
 
-interface TrackedSession {
-    boardRoot: string;
-    declaration: BoardBrowserSessionDeclaration;   // the declaration this session was opened under
+/** What `recheck` needs to compare a live session with the current grant; carried on the service record as its opaque context. */
+class BoardSessionContext {
+    constructor(
+        readonly boardRoot: string,
+        readonly declaration: BoardBrowserSessionDeclaration,   // the declaration this session was opened under
+    ) {}
 }
 
 function permissionDenied(): BoardRpcError {
@@ -48,27 +52,26 @@ function sameDeclaration(left: BoardBrowserSessionDeclaration, right: BoardBrows
 
 /** Board-to-session policy: owner mapping, open/show/hide/close/call, script reader, event forwarding, lifetime. */
 export class BoardBrowserSessions {
-    private readonly tracked = new Map<string, TrackedSession>();
-
     constructor(private readonly deps: {
         connections: BoardBridgeConnections;
         currentTimeout: () => number | undefined;
     }) {
         browserSessions.subscribe((event) => this.onSessionEvent(event));
+        boardTrustService.onBoardAccessChanged((boardRoot) => this.recheck(boardRoot));
     }
 
     async open(entry: BoardBridgeConnection, id: unknown, rawOptions: unknown): Promise<BoardBrowserSessionOpened> {
         if (typeof id !== "string" || !id) throw new BoardRpcError("invalid-argument", "A browser session id is required.");
+        entry.scope.addOnce("browser-sessions", () => this.closeOwnedBy(entry.frameSessionId));   // before the first await: a frame dying mid-open still closes it
         const declaration = this.declaration(entry, id);
         const parsed = parseBoardSessionOpenOptions(rawOptions, declaration);
         await this.readScript(entry.root, id);   // fail fast: a missing or escaping script is reported before a window exists
         const boardLabel = await boardName(entry);
         const owner: BrowserSessionOwner = {
-            id: entry.boardId,
+            frameSessionId: entry.frameSessionId,
+            pageId: boardFrameRegistry.findByFrameSession(entry.frameSessionId)?.pageId,   // the registry holds the real page id, refreshed on every frame load
             label: boardLabel,
-            boardRoot: entry.root,
             hostWebContentsId: entry.hostWebContents.id,
-            pageId: entry.ownerId,   // the board editor's id (BoardFrameSession passes model.id); US-2275 matches page and editor ids
         };
         const state = await browserSessions.open(owner, {
             url: parsed.url,
@@ -76,16 +79,21 @@ export class BoardBrowserSessions {
             hosts: declaration.hosts,
             visible: parsed.visible,
             ...(parsed.message ? { message: parsed.message } : {}),
+        }, {
+            readSiteScript: () => this.readScript(entry.root, id),   // a reader exists before the renderer can ask for it
+            context: new BoardSessionContext(entry.root, declaration),
         });
-        this.tracked.set(state.id, { boardRoot: entry.root, declaration });
         try {
-            await browserSessionSiteScripts.attach(owner.id, state.id, `${boardLabel} · ${id}`, () => this.readScript(entry.root, id));
+            await browserSessions.requestPage(owner.frameSessionId, state.id, "browserSessionAttachScript", {
+                hosts: declaration.hosts,
+                name: `${boardLabel} · ${id}`,
+            });
             if (!entry.isCurrent()) throw codedError("cancelled", "The board frame closed while the session was opening.");
         } catch (error: unknown) {
-            await browserSessions.close(owner.id, state.id).catch(ignoreError);
+            await browserSessions.close(owner.frameSessionId, state.id).catch(ignoreError);
             throw error;
         }
-        return { sessionId: state.id, state: toBoardSessionState(browserSessions.get(owner.id, state.id)) };
+        return { sessionId: state.id, state: toBoardSessionState(browserSessions.get(owner.frameSessionId, state.id)) };
     }
 
     show(entry: BoardBridgeConnection, sessionId: string, options?: { message?: string }): BoardBrowserSessionState {
@@ -93,19 +101,19 @@ export class BoardBrowserSessions {
             throw new BoardRpcError("invalid-argument", "Show options must be an object.");
         }
         const message = cleanBoardSessionMessage(options?.message);
-        return toBoardSessionState(browserSessions.show(entry.boardId, sessionId, message === undefined ? undefined : { message }));
+        return toBoardSessionState(browserSessions.show(entry.frameSessionId, sessionId, message === undefined ? undefined : { message }));
     }
 
     hide(entry: BoardBridgeConnection, sessionId: string): BoardBrowserSessionState {
-        return toBoardSessionState(browserSessions.hide(entry.boardId, sessionId));
+        return toBoardSessionState(browserSessions.hide(entry.frameSessionId, sessionId));
     }
 
     close(entry: BoardBridgeConnection, sessionId: string): Promise<void> {
-        return browserSessions.close(entry.boardId, sessionId);
+        return browserSessions.close(entry.frameSessionId, sessionId);
     }
 
     async openInBrowserTab(entry: BoardBridgeConnection, sessionId: string): Promise<{ sameProfile: boolean }> {
-        const { sameProfile } = await browserSessions.openInBrowserTab(entry.boardId, sessionId);
+        const { sameProfile } = await browserSessions.openInBrowserTab(entry.frameSessionId, sessionId);
         return { sameProfile };
     }
 
@@ -133,13 +141,13 @@ export class BoardBrowserSessions {
             () => controller.abort(codedError("timeout", `The site script call timed out after ${ms} ms`)),
             ms,
         );
-        return browserSessions.requestPage(entry.boardId, sessionId, "browserSessionCallApp", { method, args: callArgs }, controller.signal)
+        return browserSessions.requestPage(entry.frameSessionId, sessionId, "browserSessionCallApp", { method, args: callArgs }, controller.signal)
             .finally(() => clearTimeout(timer));
     }
 
-    /** Ends every session of a closing board connection (fire and forget; the service snapshots the ids synchronously). */
-    closeAll(boardId: string): void {
-        void browserSessions.closeOwned(boardId, "owner")
+    /** Connection scope cleanup: ends every session of the closing frame (fire and forget; the service snapshots the ids synchronously). */
+    private closeOwnedBy(frameSessionId: BoardFrameSessionId): void {
+        void browserSessions.closeOwned(frameSessionId, "owner")
             .catch((error: unknown) => console.warn(`[browser-session] closing board sessions failed: ${errMessage(error)}`));
     }
 
@@ -147,12 +155,11 @@ export class BoardBrowserSessions {
     async recheck(boardRoot: string): Promise<void> {
         const root = BoardRoot.from(boardRoot);
         const grant = boardTrustService.getGrantFromSnapshot(boardRoot);
-        for (const state of browserSessions.list()) {
-            const record = this.tracked.get(state.id);
-            if (!record || !root.equals(record.boardRoot)) continue;
-            const current = grant?.browserSession(record.declaration.id);
-            if (current && sameDeclaration(current, record.declaration)) continue;
-            await browserSessions.close(state.ownerId, state.id).catch(ignoreError);
+        for (const { state, context } of browserSessions.listWithContext()) {
+            if (!(context instanceof BoardSessionContext) || !root.equals(context.boardRoot)) continue;
+            const current = grant?.browserSession(context.declaration.id);
+            if (current && sameDeclaration(current, context.declaration)) continue;
+            await browserSessions.close(state.frameSessionId, state.id).catch(ignoreError);
         }
     }
 
@@ -189,8 +196,7 @@ export class BoardBrowserSessions {
 
     private onSessionEvent(event: BrowserSessionEvent): void {
         const { state } = event;
-        if (event.type === "close") this.tracked.delete(state.id);
-        const entry = this.deps.connections.get(state.ownerId);
+        const entry = this.deps.connections.get(state.frameSessionId);
         if (!entry?.isCurrent()) return;
         const payload: BoardBrowserSessionEvent = {
             sessionId: state.id,

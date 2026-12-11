@@ -1,5 +1,5 @@
 import type { CapabilityClientOptions } from "../ipc/capability-bus-channels";
-import type { ServiceMainMessage } from "../ipc/module-service-channels";
+import type { ServiceBoardVarOperation, ServiceMainMessage } from "../ipc/module-service-channels";
 import { codedError } from "../shared/coded-error";
 import type { CapabilityProxy } from "../shared/capability-client";
 import { errMessage } from "../shared/utils";
@@ -93,7 +93,7 @@ export function createServiceApi(dependencies: {
         });
     }
 
-    function boardVarRequest(operation: "get" | "set" | "delete" | "keys", args: unknown[]): Promise<unknown> {
+    function boardVarRequest(operation: ServiceBoardVarOperation, args: unknown[]): Promise<unknown> {
         if (dependencies.protocolMode() === "raw") throw new Error("Board environment variables require the host-managed service API.");
         return dependencies.requests.settings.request((requestId): Extract<ServiceMainMessage, { kind: "board-vars-request" }> => ({
             kind: "board-vars-request", requestId, operation, args,

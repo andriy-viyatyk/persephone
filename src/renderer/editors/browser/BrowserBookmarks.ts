@@ -8,7 +8,7 @@ import { BrowserPanelHost } from "./BrowserPanelHost";
 import { EditorId } from "../../../shared/editor-ids";
 import { shell } from "../../api/shell";
 import { ui } from "../../api/ui";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 
 export class BrowserBookmarks {
     readonly textFileHost: TextFileModel;

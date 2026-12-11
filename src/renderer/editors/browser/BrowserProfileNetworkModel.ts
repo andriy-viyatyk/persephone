@@ -9,7 +9,7 @@ import { t } from "../../../shared/i18n/t";
 import { isWebImageUrl } from "../../../shared/browser-navigation-policy";
 import { profileImageRoute, resolveRoutedSrc, torImageRoute } from "../link-editor/routed-src";
 import type { ImageRoute } from "../link-editor/routed-src";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 import type { BrowserEditor } from "./BrowserEditor";
 
 /**

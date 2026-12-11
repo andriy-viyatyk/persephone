@@ -8,7 +8,7 @@ import {
 import { MinimapView } from "../../uikit/Minimap/MinimapView";
 import type { MinimapProps } from "../../uikit/Minimap/MinimapView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import type { Cleanup } from "../../core/utils/DisposableStore";
+import type { Cleanup } from "../../../shared/disposable-store";
 import { FindBarView, type FindBarProps } from "../shared/FindBarView";
 import { MarkdownBlockView, type MarkdownBlockProps } from "./MarkdownBlockView";
 import type {

@@ -1,6 +1,7 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { englishMessage, t } from "../../../shared/i18n/t";
 import { boardIdentity } from "./board-identity";
+import { isPlainBoardPage } from "./board-page-source";
 
 interface BoardTabTitleModel {
     filePath?: string;
@@ -29,13 +30,12 @@ export function formatBoardTabTitle(
     if (context === "tab") {
         const boardModel = state.editor === EditorId.boardView ? model as BoardTabTitleModel | undefined : undefined;
         root = boardModel
-            && !boardModel.filePath
-            && !boardModel.folderAnchor
+            && isPlainBoardPage({ filePath: boardModel.filePath, folderPath: boardModel.folderAnchor })
             && editorStateTitle === boardModel.displayNameEnglish
             ? boardModel.boardRoot
             : undefined;
     } else {
-        const candidateRoot = state.editor === EditorId.boardView && !state.filePath && !state.folderPath
+        const candidateRoot = state.editor === EditorId.boardView && isPlainBoardPage(state)
             ? state.boardRoot
             : undefined;
         if (candidateRoot) boardIdentity.warm(candidateRoot);

@@ -1,4 +1,4 @@
-import type { Cleanup } from "../../core/utils/DisposableStore";
+import type { Cleanup } from "../../../shared/disposable-store";
 import { TComponentState } from "../../core/state/state";
 import { ComponentQueue } from "../../core/state/ComponentQueue";
 import { MarkdownSearchState } from "./MarkdownSearchState";

@@ -8,7 +8,7 @@ capabilityInvoke: {
         liveFrameOnly: true,
         handle: (entry, request) => entry.capabilities.invoke(request, {
             methods: "any",
-            delivery: () => ({ kind: "board-frame" as const, webContents: entry.hostWebContents, boardId: entry.boardId }),
+            delivery: () => ({ kind: "board-frame" as const, webContents: entry.hostWebContents, frameSessionId: entry.frameSessionId }),
         }),
     },
 capabilityCancel: { liveFrameOnly: true, handle: (entry, requestId) => entry.capabilities.cancel(requestId) }

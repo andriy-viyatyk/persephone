@@ -32,9 +32,7 @@ export class BoardNotificationFocus {
         if (!pageId) return;
         void api.showWindowPage(windowIndex, pageId);
         if (this.session.isMain) return;
-        void this.model.target.switchTab(this.session.tabId).then((): void => {
-            if (!this.isCurrent(generation, frame)) return;
-        }, (): undefined => undefined);
+        void this.model.target.switchTab(this.session.tabId).catch((): undefined => undefined);
     }
 
     private isCurrent(generation: number, frame: HTMLIFrameElement): boolean {

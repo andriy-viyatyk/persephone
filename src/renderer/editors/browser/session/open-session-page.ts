@@ -1,12 +1,11 @@
 import { codedError } from "../../../../shared/coded-error";
 import type { BrowserSessionProfile } from "../../../../shared/browser-session/browser-session-types";
 import { appWindow } from "../../../api/window";
-import { browserProfiles } from "../../../api/browser-profiles";
 import { pages } from "../../../api/pages";
 import type { PageModel } from "../../../api/pages/PageModel";
-import { settings } from "../../../api/settings";
-import { BrowserEditor, type BrowserNewOptions } from "../BrowserEditor";
+import { BrowserEditor } from "../BrowserEditor";
 import { startTorNavigation } from "../browser-pages";
+import { sessionBrowserOptions } from "../../../api/browser-sessions/session-browser-options";
 
 interface SessionPage {
     editor: BrowserEditor;
@@ -16,21 +15,11 @@ interface SessionPage {
 
 let current: SessionPage | undefined;
 
-function browserOptions(profile: BrowserSessionProfile, url: string): BrowserNewOptions {
-    if (profile.kind === "private") return { incognito: true, url };
-    if (profile.kind === "tor") return { tor: true, url };
-    const name = profile.name ?? (settings.get("browser-default-profile") || undefined);
-    if (profile.name !== undefined && !browserProfiles.list().some((entry) => entry.name === profile.name)) {
-        throw codedError("profile-unknown", `Unknown browser profile "${profile.name}".`);
-    }
-    return { url, ...(name ? { profileName: name } : {}) };
-}
-
 /** Creates the session's one browser page in this (session) window; its refusal reaches the owner, not a toast. */
 export async function openSessionPage(url: string, profile: BrowserSessionProfile): Promise<void> {
     if (!appWindow.isSessionMode) throw codedError("method-not-found", "Not a browser-session window.");
     if (current) throw codedError("invalid-argument", "The session page already exists.");
-    const options = browserOptions(profile, url);
+    const options = sessionBrowserOptions(profile, url);
     const result = await BrowserEditor.createNew(options);
     if ("refused" in result) throw codedError("refused", result.refused);
     const { editor } = result;

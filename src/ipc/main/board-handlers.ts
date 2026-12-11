@@ -1,4 +1,5 @@
 import { BOARD_CDP_TAB } from "../api-types";
+import type { BoardFrameSessionId, BoardFrameTab, BoardOwnerId, PageId } from "../../shared/board/board-ids";
 import type { IpcMainEvent } from "electron";
 import type { BoardLogLevel, BoardsApi } from "../contracts/boards";
 import type {
@@ -63,48 +64,48 @@ export function initBoardHandlers(): void {
         },
         requestBoardPort: async (
             event: IpcMainEvent,
-            boardId: string,
+            frameSessionId: BoardFrameSessionId,
             host: string,
-            ownerId: string,
+            ownerId: BoardOwnerId,
             hostedPath: string | null,
             token: string,
         ): Promise<void> => {
-            boardHostService.requestBoardPort(event.sender, boardId, host, ownerId, hostedPath, token);
+            boardHostService.requestBoardPort(event.sender, frameSessionId, host, ownerId, hostedPath, token);
         },
         updateBoardHostedPath: async (
             event: IpcMainEvent,
-            boardId: string,
+            frameSessionId: BoardFrameSessionId,
             token: string,
             hostedPath: string | null,
         ): Promise<boolean> => {
-            return boardHostService.updateBoardHostedPath(event.sender, boardId, token, hostedPath);
+            return boardHostService.updateBoardHostedPath(event.sender, frameSessionId, token, hostedPath);
         },
-        disposeBoardPort: async (_event, boardId: string): Promise<void> => {
-            boardHostService.disposeBoardPort(boardId);
+        disposeBoardPort: async (_event, frameSessionId: BoardFrameSessionId): Promise<void> => {
+            boardHostService.disposeBoardPort(frameSessionId);
         },
-        setBoardBusy: async (event, ownerId: string, busy: boolean): Promise<void> => {
+        setBoardBusy: async (event, ownerId: BoardOwnerId, busy: boolean): Promise<void> => {
             boardHostService.setBoardBusy(event.sender.id, ownerId, busy);
         },
         setBoardCallTimeout: async (_event, timeoutMs: number): Promise<void> => {
             boardHostService.setBoardCallTimeout(timeoutMs);
         },
-        reapBoardOwner: async (event, ownerId: string): Promise<void> => {
+        reapBoardOwner: async (event, ownerId: BoardOwnerId): Promise<void> => {
             boardHostService.reapBoardOwner(event.sender.id, ownerId);
         },
         registerBoardFrame: async (
             event: IpcMainEvent,
-            boardId: string,
+            ownerId: BoardOwnerId,
             boardHost: string,
-            frameNonce?: string,
-            tab: string = BOARD_CDP_TAB,
+            frameSessionId?: BoardFrameSessionId,
+            tab: BoardFrameTab = BOARD_CDP_TAB,
             title?: string,
-            pageId?: string,
+            pageId?: PageId,
         ): Promise<void> => {
             boardHostService.registerBoardFrame(
                 event.sender,
-                boardId,
+                ownerId,
                 boardHost,
-                frameNonce,
+                frameSessionId,
                 tab,
                 title,
                 pageId,
@@ -112,11 +113,11 @@ export function initBoardHandlers(): void {
         },
         unregisterBoardFrame: async (
             _event,
-            boardId: string,
-            tab: string = BOARD_CDP_TAB,
-            frameNonce?: string,
+            ownerId: BoardOwnerId,
+            tab: BoardFrameTab = BOARD_CDP_TAB,
+            frameSessionId?: BoardFrameSessionId,
         ): Promise<void> => {
-            boardHostService.unregisterBoardFrame(boardId, tab, frameNonce);
+            boardHostService.unregisterBoardFrame(ownerId, tab, frameSessionId);
         },
         getPublishedBoards: async (_event, force?: boolean): Promise<PublishedBoardsResult> => {
             return publishedBoardsService.getPublishedBoards(

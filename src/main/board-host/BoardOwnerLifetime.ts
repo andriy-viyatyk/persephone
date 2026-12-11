@@ -1,9 +1,19 @@
 import { codedError } from "../../shared/coded-error";
+import { BoardOwnerScope } from "./BoardOwnerScope";
+import type { BoardOwnerId } from "../../shared/board/board-ids";
+import type { PageDescriptor } from "../../shared/persistence";
+import { isBoardEditorId } from "../../shared/board/board-editor-id";
+
+/**
+ * Every board owner of the page moves, so its lifetime (busy jobs, page-owned channel sessions) is not
+ * released by the source's disposal. The descriptor lists them, busy hidden handles included.
+ */
+export function boardOwnerIds(page: PageDescriptor): BoardOwnerId[] {
+    return page.editors.filter((editor) => isBoardEditorId(editor.editorId)).map((editor) => editor.id);
+}
 
 // Maximum time for a page move, including target window readiness.
 const BOARD_OWNER_MOVE_TIMEOUT_MS = 30_000;
-
-type ReleaseListener = () => void;
 
 interface OwnerRecord {
     /** The webContents that hosts the owner (its source window while in transit). */
@@ -22,7 +32,7 @@ export class BoardOwnerTransfer {
 
     public constructor(
         private readonly lifetime: BoardOwnerLifetime,
-        public readonly ownerIds: readonly string[],
+        public readonly ownerIds: readonly BoardOwnerId[],
     ) {
         this.timer = setTimeout(() => this.expire(), BOARD_OWNER_MOVE_TIMEOUT_MS);
     }
@@ -33,7 +43,7 @@ export class BoardOwnerTransfer {
     }
 
     /** The target reported which owners it restored: those rebind to it, the rest are released. */
-    public confirm(targetWcId: number, restoredOwnerIds: readonly string[]): void {
+    public confirm(targetWcId: number, restoredOwnerIds: readonly BoardOwnerId[]): void {
         if (!this.finish()) return;
         this.lifetime.completeTransfer(this, targetWcId, new Set(restoredOwnerIds));
     }
@@ -66,33 +76,29 @@ export class BoardOwnerTransfer {
 
 /**
  * Owns the lifetime of board owners in main: which window hosts each owner, the cross-window
- * hand-off, and release notifications. An owner is a board editor instance id. Its lifetime ends
- * exactly once with `release`, whether or not it has a port or jobs; subscribers (job retention,
- * and later channel owners) react to that.
+ * hand-off, and release. An owner is a board editor instance id. Its lifetime ends exactly once with
+ * `release`, whether or not it has a port or jobs. An owner's `BoardOwnerScope` holds what ends with
+ * the owner; the scope table is on `BoardScope`.
  */
 export class BoardOwnerLifetime {
-    private readonly owners = new Map<string, OwnerRecord>();
-    private readonly listeners = new Map<string, Set<ReleaseListener>>();
+    private readonly owners = new Map<BoardOwnerId, OwnerRecord>();
+    private readonly scopes = new Map<BoardOwnerId, BoardOwnerScope>();
 
-    /** Subscribes to the end of the owner's current lifetime. Fires once, then the subscription is gone. */
-    public onRelease(ownerId: string, listener: ReleaseListener): () => void {
-        let set = this.listeners.get(ownerId);
-        if (!set) {
-            set = new Set();
-            this.listeners.set(ownerId, set);
+    /**
+     * The scope of the owner's current lifetime. Created on first use, record or not (jobs may index before a bind); a later
+     * release ends it, and the next call starts a new lifetime's scope.
+     */
+    public scopeOf(ownerId: BoardOwnerId): BoardOwnerScope {
+        let scope = this.scopes.get(ownerId);
+        if (!scope) {
+            scope = new BoardOwnerScope(ownerId);
+            this.scopes.set(ownerId, scope);
         }
-        const entry: ReleaseListener = () => listener();
-        set.add(entry);
-        return () => {
-            const current = this.listeners.get(ownerId);
-            if (!current) return;
-            current.delete(entry);
-            if (current.size === 0) this.listeners.delete(ownerId);
-        };
+        return scope;
     }
 
     /** Binds the owner to its host window. A moving owner keeps its source binding until confirmed. */
-    public bind(ownerId: string, hostWcId: number): void {
+    public bind(ownerId: BoardOwnerId, hostWcId: number): void {
         const record = this.owners.get(ownerId);
         if (!record) {
             this.owners.set(ownerId, { hostWcId, deferred: [], deferredReap: false });
@@ -103,11 +109,11 @@ export class BoardOwnerLifetime {
     }
 
     /** True while an owner record exists (in transit included); false once the lifetime has been released. */
-    public isBound(ownerId: string): boolean {
+    public isBound(ownerId: BoardOwnerId): boolean {
         return this.owners.has(ownerId);
     }
 
-    public isInTransit(ownerId: string): boolean {
+    public isInTransit(ownerId: BoardOwnerId): boolean {
         return this.owners.get(ownerId)?.transfer !== undefined;
     }
 
@@ -115,7 +121,7 @@ export class BoardOwnerLifetime {
      * Marks the owners as moving and starts the move deadline. Returns null when any owner is
      * already moving. Call before the source is told to give the page up.
      */
-    public beginTransfer(ownerIds: readonly string[], sourceWcId: number | undefined): BoardOwnerTransfer | null {
+    public beginTransfer(ownerIds: readonly BoardOwnerId[], sourceWcId: number | undefined): BoardOwnerTransfer | null {
         if (ownerIds.some((ownerId) => this.isInTransit(ownerId))) return null;
         const transfer = new BoardOwnerTransfer(this, ownerIds);
         for (const ownerId of ownerIds) {
@@ -127,7 +133,7 @@ export class BoardOwnerLifetime {
     }
 
     /** Settles a move; called by the transfer handle. */
-    public completeTransfer(transfer: BoardOwnerTransfer, targetWcId: number | undefined, restored: ReadonlySet<string>): void {
+    public completeTransfer(transfer: BoardOwnerTransfer, targetWcId: number | undefined, restored: ReadonlySet<BoardOwnerId>): void {
         for (const ownerId of transfer.ownerIds) {
             const record = this.owners.get(ownerId);
             if (!record || record.transfer !== transfer) continue;
@@ -152,7 +158,7 @@ export class BoardOwnerLifetime {
      * Honors a whole-owner reap only from the owner's bound host. During a move, source calls are
      * ignored and target calls wait for the confirmation.
      */
-    public reapFrom(senderId: number, ownerId: string): void {
+    public reapFrom(senderId: number, ownerId: BoardOwnerId): void {
         const record = this.owners.get(ownerId);
         if (!record) {
             // No lifetime was ever bound: nothing to protect, subscribers may still wait on it.
@@ -167,7 +173,7 @@ export class BoardOwnerLifetime {
     }
 
     /** Runs `apply` when the sender may change the owner's state now; defers it while the owner moves. */
-    public applyFrom(senderId: number, ownerId: string, apply: () => void): void {
+    public applyFrom(senderId: number, ownerId: BoardOwnerId, apply: () => void): void {
         const record = this.owners.get(ownerId);
         if (!record) {
             apply();
@@ -180,13 +186,12 @@ export class BoardOwnerLifetime {
         if (record.hostWcId === senderId) apply();
     }
 
-    /** Ends the owner's lifetime now, notifying subscribers once. Used by moves, host loss and busy release. */
-    public release(ownerId: string): void {
+    /** Ends the owner's lifetime now, running its scope once. Used by moves, host loss and busy release. */
+    public release(ownerId: BoardOwnerId): void {
         this.owners.delete(ownerId);
-        const set = this.listeners.get(ownerId);
-        this.listeners.delete(ownerId);
-        if (!set) return;
-        for (const listener of [...set]) listener();
+        const scope = this.scopes.get(ownerId);
+        this.scopes.delete(ownerId);   // before dispose: a cleanup that calls release/scopeOf sees a clean slate
+        scope?.dispose();
     }
 
     /** The host window is gone: release its owners, except those still moving out of it. */
@@ -199,7 +204,7 @@ export class BoardOwnerLifetime {
     /** App quit: release every owner, moving or not. */
     public releaseAll(): void {
         for (const record of this.owners.values()) record.transfer?.cancel();
-        const ownerIds = new Set([...this.owners.keys(), ...this.listeners.keys()]);
+        const ownerIds = new Set([...this.owners.keys(), ...this.scopes.keys()]);
         for (const ownerId of ownerIds) this.release(ownerId);
     }
 }

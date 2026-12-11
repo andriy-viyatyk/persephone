@@ -83,7 +83,7 @@ async function listBoardFolder(entry: BoardBridgeConnection, requestedPath: unkn
         entry.folderCursors.delete(options.cursor);
         if (cursor.expires < Date.now()) throw new BoardRpcError("cursor-expired", "The folder cursor has expired.");
         if (!BoardRoot.from(cursor.boardRoot).equals(entry.root)) throw new BoardRpcError("invalid-argument", "The folder cursor belongs to another board.");
-        if (cursor.boardId !== entry.boardId) throw new BoardRpcError("invalid-argument", "The folder cursor belongs to another board frame.");
+        if (cursor.frameSessionId !== entry.frameSessionId) throw new BoardRpcError("invalid-argument", "The folder cursor belongs to another board frame.");
         try { await boardFileAccess.authorize(entry.root, cursor.root, "list"); }
         catch { entry.folderCursors.delete(options.cursor); throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message); }
     } else {
@@ -138,7 +138,7 @@ async function listBoardFolder(entry: BoardBridgeConnection, requestedPath: unkn
             if (error instanceof BoardRpcError) throw error;
             throw new BoardRpcError("io-error", errMessage(error, "Could not list the folder."));
         }
-        cursor = { root, boardRoot: entry.root, boardId: entry.boardId, entries, offset: 0, expires: Date.now() + FOLDER_CURSOR_TTL_MS, truncated };
+        cursor = { root, boardRoot: entry.root, frameSessionId: entry.frameSessionId, entries, offset: 0, expires: Date.now() + FOLDER_CURSOR_TTL_MS, truncated };
     }
     const end = Math.min(cursor.offset + options.limit, cursor.entries.length);
     const pageEntries: BoardFolderEntry[] = [];

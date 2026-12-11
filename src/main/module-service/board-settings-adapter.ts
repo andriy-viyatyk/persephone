@@ -6,6 +6,7 @@ import { openWindows } from "../open-windows";
 import { requestRenderer, RENDERER_REQUEST_NO_TIMEOUT } from "../renderer-rpc";
 import { isCoded } from "../../shared/coded-error";
 import { errMessage } from "../../shared/utils";
+import { parseBoardVarRequest } from "../../shared/board/board-var-request";
 import { ServiceError, isStartedOrRunning, type ServiceRecord } from "./record";
 import type { ModuleServiceProcess } from "./process";
 import { SERVICE_REQUEST_DEADLINE_MS } from "../../ipc/module-service-channels";
@@ -27,6 +28,28 @@ export interface BoardSettingsAdapterContext {
 
 type BoardSettingsRequest = Extract<ServiceMainMessage, { kind: "board-settings-get" | "board-settings-subscribe" | "board-settings-unsubscribe" | "board-vars-request" }>;
 type SettingsMethod = "serviceSettingsGet" | "serviceSettingsSubscribe" | "serviceSettingsUnsubscribe" | "serviceBoardVar";
+
+interface RendererRequestPolicy {
+    /** Time allowed for the whole request (renderer selection plus the call), or "none" when a user prompt can be open. */
+    deadlineMs: number | "none";
+    /** Fail fast while no app window has finished starting, instead of waiting for one. */
+    requireReadyWindow: boolean;
+    /** Code reported when the renderer is missing or goes away mid-request. */
+    unavailableCode: "service-exited" | "window-unavailable";
+}
+
+/** Settings requests wait up to the service request deadline and report a missing renderer as an exited service. */
+const SETTINGS_POLICY: RendererRequestPolicy = { deadlineMs: SERVICE_REQUEST_DEADLINE_MS, requireReadyWindow: false, unavailableCode: "service-exited" };
+const RENDERER_REQUEST_POLICY: Record<SettingsMethod, RendererRequestPolicy> = {
+    serviceSettingsGet: SETTINGS_POLICY,
+    serviceSettingsSubscribe: SETTINGS_POLICY,
+    serviceSettingsUnsubscribe: SETTINGS_POLICY,
+    // Var requests may wait on a modal storage prompt (create or unlock), so they have no deadline. A starting
+    // window answers renderer RPC only after it restored its pages, and restoring a board-backed page can need
+    // this very service (and its vars): waiting would deadlock startup, so they fail fast with
+    // `window-unavailable` while no window is ready (commit 0c50f436).
+    serviceBoardVar: { deadlineMs: "none", requireReadyWindow: true, unavailableCode: "window-unavailable" },
+};
 
 export class ServiceBoardSettingsAdapter {
     private readonly aborts = new Map<ServiceRecord, Set<AbortController>>();
@@ -86,19 +109,10 @@ export class ServiceBoardSettingsAdapter {
             if (record.current !== process || !isStartedOrRunning(record) || record.stopRequested) throw new ServiceError("service-exited");
             if (!this.context.isAllowed(record)) throw new ServiceError("untrusted");
             if (message.kind === "board-vars-request") {
-                const { operation, args } = message;
-                if (operation !== "get" && operation !== "set" && operation !== "delete" && operation !== "keys") {
-                    throw new ServiceError("service-error", "Malformed board environment variables request.");
-                }
-                const expected = operation === "set" ? 3 : operation === "keys" ? 1 : 2;
-                if (!Array.isArray(args) || args.length !== expected
-                    || (operation !== "keys" && typeof args[0] !== "string")
-                    || (operation === "set" && typeof args[1] !== "string")
-                    || args.some((value, index) => (operation === "set" ? index === 2 : operation === "get" || operation === "delete" ? index === 1 : index === 0) && value !== undefined && typeof value !== "string")) {
-                    throw new ServiceError("service-error", "Malformed board environment variables request.");
-                }
+                const request = parseBoardVarRequest(message.operation, message.args);
+                if (!request) throw new ServiceError("service-error", "Malformed board environment variables request.");
                 const result = await this.requestRenderer(record, process, "serviceBoardVar", {
-                    boardRoot: record.boardRoot, operation, args,
+                    boardRoot: record.boardRoot, operation: request.operation, args: request.args,
                 });
                 post("board-vars-response", { result });
                 return;
@@ -141,29 +155,27 @@ export class ServiceBoardSettingsAdapter {
 
     private async requestRenderer<M extends SettingsMethod>(record: ServiceRecord, process: ModuleServiceProcess,
         method: M, params: RendererRpcMethods[M]["params"], getRenderer: (signal: AbortSignal) => Promise<WebContents | undefined> | WebContents | undefined = (signal) => this.context.selectRenderer(undefined, signal)): Promise<RendererRpcMethods[M]["result"]> {
-        const noDeadline = method === "serviceBoardVar";
-        const deadlineAt = noDeadline ? Number.POSITIVE_INFINITY : Date.now() + SERVICE_REQUEST_DEADLINE_MS;
+        const policy = RENDERER_REQUEST_POLICY[method];
+        const deadlineAt = policy.deadlineMs === "none" ? Number.POSITIVE_INFINITY : Date.now() + policy.deadlineMs;
         const abort = new AbortController();
         const controllers = this.aborts.get(record) ?? new Set<AbortController>();
         controllers.add(abort);
         this.aborts.set(record, controllers);
         let stopWatching: (() => void) | undefined;
         try {
-            // Var requests have no deadline, and a starting window answers renderer RPC only after it has
-            // restored its pages. Restoring a board-backed page (an ssh:// file, a board tree) can need this
-            // very service, which needs its vars: waiting here would deadlock startup. Fail fast instead;
-            // the page shows a load error the user can retry once the window is up.
-            if (noDeadline && !this.context.isRendererReady()) {
+            // A policy that requires a ready window fails fast here instead of waiting for a starting window
+            // (see the policy table); the page shows a load error the user can retry once the window is up.
+            if (policy.requireReadyWindow && !this.context.isRendererReady()) {
                 throw new ServiceError("window-unavailable", "Persephone is still starting; try again in a moment.");
             }
             const renderer = await getRenderer(abort.signal);
             abort.signal.throwIfAborted();
-            if (!renderer || renderer.isDestroyed()) throw new ServiceError(noDeadline ? "window-unavailable" : "service-exited", "No renderer window is available.");
+            if (!renderer || renderer.isDestroyed()) throw new ServiceError(policy.unavailableCode, "No renderer window is available.");
             if (record.current !== process) throw new ServiceError("service-exited", "The service has exited.");
             const remainingMs = deadlineAt - Date.now();
             if (remainingMs <= 0) throw new ServiceError("service-timeout", "Service request timed out.");
-            stopWatching = onWebContentsGone(renderer, () => abort.abort(new ServiceError(noDeadline ? "window-unavailable" : "service-exited", "The renderer became unavailable.")), { repeat: true });
-            const result = await requestRenderer(method, params, { webContents: renderer }, noDeadline ? RENDERER_REQUEST_NO_TIMEOUT : remainingMs, abort.signal);
+            stopWatching = onWebContentsGone(renderer, () => abort.abort(new ServiceError(policy.unavailableCode, "The renderer became unavailable.")), { repeat: true });
+            const result = await requestRenderer(method, params, { webContents: renderer }, policy.deadlineMs === "none" ? RENDERER_REQUEST_NO_TIMEOUT : remainingMs, abort.signal);
             if (record.current !== process) throw new ServiceError("service-exited", "The service has exited.");
             return result;
         } catch (error: unknown) { throw this.toServiceError(error); }

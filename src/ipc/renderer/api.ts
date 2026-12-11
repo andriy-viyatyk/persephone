@@ -1,5 +1,6 @@
 import { isServiceChannelTarget, type ServiceChannelDelivery, type ServiceChannelTarget } from "../../shared/service-channel-target";
 import { PendingRequests } from "../../shared/pending-requests";
+import type { BoardFrameSessionId } from "../../shared/board/board-ids";
 import { fromWireError, wireError } from "../../shared/wire-error";
 import type { Api, EndpointReply, ModuleServicePortPayload } from "../api-types";
 import { ENDPOINT_REPLY_CHANNEL } from "../api-types";
@@ -68,7 +69,7 @@ function executeOnce<K extends keyof Api>(key: K, ...args: Parameters<Api[K]>): 
 
 interface ConvenienceApi {
     onCapabilityIndexChanged(callback: (revision: number) => void): () => void;
-    onBoardPort(boardId: string, callback: (port: MessagePort) => void): () => void;
+    onBoardPort(frameSessionId: BoardFrameSessionId, callback: (port: MessagePort) => void): () => void;
     onBoardServiceChannel(callback: (target: ServiceChannelTarget, channelId: string, port: MessagePort) => void): () => void;
     onVoiceTypingShortcut(callback: (event: EventPayload<"eVoiceTypingShortcut">) => void): () => void;
     onModuleServicePort(callback: (payload: ModuleServicePortPayload, port: MessagePort) => void): () => void;
@@ -76,9 +77,9 @@ interface ConvenienceApi {
 
 const convenienceMethods: ConvenienceApi = {
     onCapabilityIndexChanged: (callback) => window.electron.ipcRenderer.on("eCapabilityIndexChanged", callback),
-    onBoardPort: (boardId, callback) => window.electron.ipcRenderer.onPort("eBoardPort", (payload, ports) => {
-        const deliveredBoardId = (payload as { boardId?: unknown } | undefined)?.boardId;
-        if (deliveredBoardId === boardId && ports[0]) callback(ports[0]);
+    onBoardPort: (frameSessionId, callback) => window.electron.ipcRenderer.onPort("eBoardPort", (payload, ports) => {
+        const deliveredFrameSessionId = (payload as { frameSessionId?: unknown } | undefined)?.frameSessionId;
+        if (deliveredFrameSessionId === frameSessionId && ports[0]) callback(ports[0]);
     }),
     onBoardServiceChannel: (callback) => window.electron.ipcRenderer.onPort("eBoardServiceChannel", (payload, ports) => {
         const delivery = payload as Partial<ServiceChannelDelivery> | undefined;

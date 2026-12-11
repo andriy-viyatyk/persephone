@@ -3,7 +3,6 @@ import { MessageChannelMain, type WebContents } from "electron";
 import { frameEvent } from "../ipc/board-bridge/frame-protocol";
 import type { BoardThemePalette } from "../ipc/board-bridge/boot";
 import type { BoardToMain } from "../ipc/board-bridge/port-protocol";
-import { moduleServiceSupervisor } from "./module-service-supervisor";
 import { getBoardRootForHost } from "./board-protocol-service";
 import { BoardBridgeConnection } from "./board-host/BoardBridgeConnection";
 import { BoardBridgeConnections } from "./board-host/BoardBridgeConnections";
@@ -13,28 +12,23 @@ import { pageChannelOwners } from "./capability-resume/PageChannelOwners";
 import { createBoardEventDispatcher } from "./board-host/rpc/events";
 import { createBoardRpcHandlers } from "./board-host/rpc/table";
 import { handleBoardMessage } from "./board-host/rpc/dispatch";
-import { hostRequest } from "./board-host/rpc/context";
+import type { BoardFrameSessionId, BoardOwnerId } from "../shared/board/board-ids";
 
 const eventDispatcher = createBoardEventDispatcher();
 const BOARD_HANDSHAKE_TIMEOUT_MS = 5000;
 
 function dispatchBoardMessage(connection: BoardBridgeConnection, data: BoardToMain): void {
-    handleBoardMessage(connection, data, rpcComposition.handlers, eventDispatcher);
+    handleBoardMessage(connection, data, rpcHandlers, eventDispatcher);
 }
 
 const jobRetention = new BoardJobRetention({
     hasLivePort: (ownerId) => [...boardConnections.values()].some((entry) => entry.ownerId === ownerId),
-    removeOwnerWatches: (ownerId) => {
-        for (const record of boardConnections.liveWatches()) {
-            if (record.entry.ownerId === ownerId) boardConnections.removeWatch(record.entry, record, true);
-        }
-    },
 }, boardOwnerLifetime);
 
 const boardConnections = new BoardBridgeConnections({
     getBoardRootForHost,
     dispatchMessage: dispatchBoardMessage,
-    disposeSink: (ownerId, boardId) => jobRetention.disposeSink(ownerId, boardId),
+    disposeSink: (ownerId, frameSessionId) => jobRetention.disposeSink(ownerId, frameSessionId),
     clearBusy: () => jobRetention.clearBusy(),
     releaseHostOwners: (hostId) => boardOwnerLifetime.releaseHost(hostId),
     releaseAllOwners: () => boardOwnerLifetime.releaseAll(),
@@ -42,31 +36,20 @@ const boardConnections = new BoardBridgeConnections({
 
 // The retention callback references the connection collection during teardown.
 // The collection is fully constructed before any port can be created or disposed.
-const rpcComposition = createBoardRpcHandlers({
+const rpcHandlers = createBoardRpcHandlers({
     connections: boardConnections,
     retention: jobRetention,
     currentTimeout: () => boardConnections.currentTimeout(),
 });
-export function recheckBoardWatches(boardRoot: string): Promise<void> {
-    return rpcComposition.recheckBoardWatches(boardRoot);
-}
-
-export function recheckBrowserSessions(boardRoot: string): Promise<void> {
-    return rpcComposition.recheckBrowserSessions(boardRoot);
-}
 
 /** Whole-owner teardown, honored only from the owner's bound host window. */
-export function reapBoardOwner(senderId: number, ownerId: string): void {
+export function reapBoardOwner(senderId: number, ownerId: BoardOwnerId): void {
     boardOwnerLifetime.reapFrom(senderId, ownerId);
 }
 
 /** Setting busy is always allowed; clearing it (which may release the owner) only from the bound host window. */
-export function setBoardBusy(senderId: number, ownerId: string, busy: boolean): void {
-    if (busy) {
-        jobRetention.setBoardBusy(ownerId, true);
-        return;
-    }
-    boardOwnerLifetime.applyFrom(senderId, ownerId, () => jobRetention.setBoardBusy(ownerId, false));
+export function setBoardBusy(senderId: number, ownerId: BoardOwnerId, busy: boolean): void {
+    jobRetention.setBoardBusy(senderId, ownerId, busy);
 }
 
 export function setBoardCallTimeout(timeoutMs: number): void {
@@ -80,17 +63,17 @@ export function ensureHostWired(hostWebContents: WebContents): void {
 /** Mint a per-board port pair and deliver its host end to the requesting renderer. */
 export function createBoardPort(
     hostWebContents: WebContents,
-    boardId: string,
+    frameSessionId: BoardFrameSessionId,
     host: string,
-    ownerId: string,
+    ownerId: BoardOwnerId,
     hostedPath: string | null,
     token: string,
 ): void {
-    if (boardConnections.get(boardId)) disposeBoardPort(boardId);
+    if (boardConnections.get(frameSessionId)) disposeBoardPort(frameSessionId);
     const root = getBoardRootForHost(host) ?? "";
     const { port1, port2 } = new MessageChannelMain();
     const entry = new BoardBridgeConnection({
-        boardId,
+        frameSessionId,
         port: port2,
         root,
         host,
@@ -105,38 +88,32 @@ export function createBoardPort(
         pendingWatchCount: (rootKey) => boardConnections.pendingWatchCount(rootKey),
         reserveWatch: (rootKey) => boardConnections.reserveWatch(rootKey),
         releaseWatch: (rootKey) => boardConnections.releaseWatch(rootKey),
-        closeServiceChannels: (id) => moduleServiceSupervisor.closeBoardChannels(id, {
-            code: "renderer-reloaded",
-            message: "The board page closed or was reloaded.",
-        }),
-        closeBrowserSessions: (id) => rpcComposition.closeBrowserSessions(id),
-        releaseTsProjects: (connection) => hostRequest(connection, "releaseTsProjects", { owner: connection.boardId }),
         resumeOwner: (connection, bound) => "provider" in bound.caller
             ? pageChannelOwners.ownerFor({ ownerId: connection.ownerId, consumer: bound.caller.provider, registration: bound.registration })
             : undefined,
     });
     boardConnections.add(entry);
     boardOwnerLifetime.bind(ownerId, hostWebContents.id);
-    jobRetention.indexOwnerSink(ownerId, boardId);
+    jobRetention.indexOwnerSink(ownerId, frameSessionId);
     entry.start();
     ensureHostWired(hostWebContents);
     entry.startWatchdog(BOARD_HANDSHAKE_TIMEOUT_MS);
-    hostWebContents.postMessage("eBoardPort", { boardId }, [port1]);
+    hostWebContents.postMessage("eBoardPort", { frameSessionId }, [port1]);
 }
 
 /** Update only the live port created by this host renderer for this exact load. */
 export function updateBoardHostedPath(
     hostWebContents: WebContents,
-    boardId: string,
+    frameSessionId: BoardFrameSessionId,
     token: string,
     hostedPath: string | null,
 ): boolean {
-    return boardConnections.get(boardId)?.updateHostedPath(hostWebContents, token, hostedPath) ?? false;
+    return boardConnections.get(frameSessionId)?.updateHostedPath(hostWebContents, token, hostedPath) ?? false;
 }
 
 /** Dispose one port; busy owners retain their jobs until whole-owner teardown. */
-export function disposeBoardPort(boardId: string): void {
-    boardConnections.disposeBoardPort(boardId);
+export function disposeBoardPort(frameSessionId: BoardFrameSessionId): void {
+    boardConnections.disposeBoardPort(frameSessionId);
 }
 
 /** Push the current theme to every live board port. */

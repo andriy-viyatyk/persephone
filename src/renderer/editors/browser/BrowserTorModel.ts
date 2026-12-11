@@ -4,7 +4,7 @@ import { windowClosing } from "../../core/state/events";
 import { TorChannel, TorStatus } from "../../../ipc/tor-ipc";
 import { errMessage } from "../../../shared/utils";
 import type { BrowserEditor } from "./BrowserEditor";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 
 /** Owns Tor arming, daemon listeners, reconnect, and cleanup for one browser editor page. */
 export class BrowserTorModel {

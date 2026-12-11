@@ -22,7 +22,7 @@ import { fs } from "../fs";
 import { PageHistory } from "./PageHistory";
 import { secondaryViewsToggled, panelExpanded, Subscription } from "../../core/state/events";
 import { panelKey, parsePanelKey, panelIdOf, isCompositePanelKey } from "./panel-key";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 import { uiPreferences } from "../ui-preferences";
 import { t } from "../../../shared/i18n/t";
 import { ui } from "../ui";

@@ -687,8 +687,10 @@ const componentsZone = { target: "./src/renderer/components", from: "./src/rende
 const componentsScriptingZone = { target: "./src/renderer/components", from: "./src/renderer/scripting",
     message: "components/ must not import scripting/." };
 const uikitZone = { target: "./src/renderer/uikit", from: "./src",
-    except: ["renderer/uikit", "renderer/core", "renderer/theme"],
-    message: "Rule 6: uikit/ imports only core/, theme/, and itself." };
+    // shared/disposable-store.ts: the one dependency-free cleanup primitive that VanillaView and three models own (moved from
+    // core/utils so main can use it, US-2372). Copying the file is all a standalone uikit package needs.
+    except: ["renderer/uikit", "renderer/core", "renderer/theme", "shared/disposable-store.ts"],
+    message: "Rule 6: uikit/ imports only core/, theme/, itself and shared/disposable-store.ts." };
 const themeZones = [
     { target: "./src/renderer/theme", from: ["./src/renderer/api", "./src/renderer/audio",
         "./src/renderer/automation", "./src/renderer/components", "./src/renderer/content",

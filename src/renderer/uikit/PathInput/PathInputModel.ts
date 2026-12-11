@@ -1,5 +1,5 @@
 import { TComponentModel } from "../../core/state/model";
-import type { Cleanup } from "../../core/utils/DisposableStore";
+import type { Cleanup } from "../../../shared/disposable-store";
 import { exceedsMaxDepth, getPathSuggestions, PathSuggestion } from "./suggestions";
 import { nextActiveIndex } from "../shared/list-navigation";
 import type { PathInputProps } from "./PathInputProps";

@@ -69,11 +69,14 @@ function resolveBoardHost(ownerId: string) {
     return { page, boardEditor, boardRoot, contextEditor };
 }
 
+/** Schemes any board may open without owning them (links to the outside world and local files). */
+const BOARD_OPENABLE_SCHEMES = ["file", "http", "https", "mailto"];
+
 function isAllowedBoardLinkTarget(target: string, boardRoot: string): boolean {
     if (fpIsAbsolute(target) || /^data:image\/png;base64,/i.test(target)) return true;
     const scheme = schemeOf(target);
     if (!scheme) return false;
-    if (["file", "http", "https", "mailto"].includes(scheme)) return true;
+    if (BOARD_OPENABLE_SCHEMES.includes(scheme)) return true;
     // A link handler is open to every board; a content-provider scheme stays with its owner.
     return isAcceptedBoardLinkHandler(target) || isAcceptedBoardSchemeForRoot(target, boardRoot);
 }
@@ -175,8 +178,8 @@ async function handleBoardThemes(params: RendererRpcMethods["boardThemes"]["para
         const value = Object.prototype.hasOwnProperty.call(params, "value") ? cloneJson(params.value) : undefined;
         const callArgs = value !== undefined ? [value] : args;
         const result = method === "current" ? app.themes.current : await invokeThemeMethod(method, callArgs);
-        if (method === "preview" && params.boardId) {
-            asBoardHostEditor(boardEditor)?.recordBoardThemePreview(params.boardId, getPreviewGeneration());
+        if (method === "preview" && params.frameSessionId) {
+            asBoardHostEditor(boardEditor)?.recordBoardThemePreview(params.frameSessionId, getPreviewGeneration());
         }
         return cloneJson(result === undefined ? null : result);
     } catch (error: unknown) {
@@ -197,16 +200,21 @@ export function registerBoardHostRpc(server: RendererRpcServer): void {
         if (!params || typeof params.target !== "string" || !params.target.trim()
             || typeof params.boardRoot !== "string" || !params.boardRoot) throw new Error("Invalid board openRawLink request.");
         const { target, boardRoot } = params;
-        const handlerLink = isAcceptedBoardLinkHandler(target);
-        // A handler link focuses its claiming board; it never redirects or replaces the calling page.
-        const editor = !handlerLink && typeof params.editor === "string" ? params.editor : undefined;
         const revealLine = typeof params.revealLine === "number" ? params.revealLine : undefined;
         const highlightText = typeof params.highlightText === "string" ? params.highlightText : undefined;
-        const reuseKey = !handlerLink && typeof params.reuseKey === "string" ? params.reuseKey : undefined;
         if (params.inPlace !== undefined && typeof params.inPlace !== "boolean") {
             throw new Error("Invalid board openRawLink inPlace option.");
         }
-        const inPlace = !handlerLink && params.inPlace === true;
+        // A handler link focuses its claiming board; it never redirects or replaces the calling page.
+        const linkOptions: { editor: string | undefined; reuseKey: string | undefined; inPlace: boolean } =
+            isAcceptedBoardLinkHandler(target)
+                ? { editor: undefined, reuseKey: undefined, inPlace: false }
+                : {
+                    editor: typeof params.editor === "string" ? params.editor : undefined,
+                    reuseKey: typeof params.reuseKey === "string" ? params.reuseKey : undefined,
+                    inPlace: params.inPlace === true,
+                };
+        const { editor, reuseKey, inPlace } = linkOptions;
         try {
             if (!isAllowedBoardLinkTarget(target, boardRoot)) {
                 throw new Error("The Board does not own this link scheme.");

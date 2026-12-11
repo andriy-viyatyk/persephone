@@ -241,6 +241,16 @@ written; the doc carries the research notes.
   prefixes); it should read the `call` result `_meta` (`persephone/blocks`, via the shared reader's key names) like
   `src/test-host/client.ts`.
 
+### Board env vars are renderer-owned state that main depends on (BRT-7, recorded by EPIC-243)
+
+The var store (`src/renderer/api/board-vars/BoardEnvStore.ts`, decryption included) lives per renderer window, and a
+module service's `var.*` call goes from main to whichever window `selectRenderer` picks. This split caused the startup
+deadlock fixed in `0c50f436` (a service needs a renderer to answer; the renderer, mid-restore, waits for that service),
+and it will come back with any new "service asks the renderer" request. The `requireReadyWindow` fail-fast in the
+adapter's policy table (`board-settings-adapter.ts`, US-2374) is only a guard. A real fix moves the var store, with
+decryption, to a main-process owner with one state shared by all windows; the "create storage" and unlock prompts still
+need a window. Size L; plan separately.
+
 ### `script.execute` can drop an async IIFE's value and its rejection (found in EPIC-242; Planned as US-2370)
 
 `ScriptEngine.execute` (`src/renderer/scripting/script-engine.ts`) first runs a statement-free script as an expression,

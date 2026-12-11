@@ -3,6 +3,7 @@ import { errMessage } from "../../shared/utils";
 import { boardOwnerLifetime, type BoardOwnerLifetime } from "../board-host/BoardOwnerLifetime";
 import type { CapabilityRegistration } from "../capability-registry";
 import type { ResumeOwner } from "./ResumeOwner";
+import type { BoardOwnerId } from "../../shared/board/board-ids";
 
 interface OwnerState {
     stop: () => void;
@@ -21,9 +22,9 @@ export class PageChannelOwners {
     private readonly secret = randomBytes(32);
     private readonly states = new Map<string, OwnerState>();
 
-    public constructor(private readonly lifetime: Pick<BoardOwnerLifetime, "onRelease" | "isBound">) {}
+    public constructor(private readonly lifetime: Pick<BoardOwnerLifetime, "scopeOf" | "isBound">) {}
 
-    public ownerFor(input: { ownerId: string; consumer: string; registration: Pick<CapabilityRegistration, "provider" | "id" | "version"> }): ResumeOwner {
+    public ownerFor(input: { ownerId: BoardOwnerId; consumer: string; registration: Pick<CapabilityRegistration, "provider" | "id" | "version"> }): ResumeOwner {
         const { ownerId, consumer, registration } = input;
         // handlerKey is deliberately not part of the key: it changes on every declaration reload.
         const key = createHmac("sha256", this.secret)
@@ -32,7 +33,7 @@ export class PageChannelOwners {
         return { key, onReleased: (notifierId, listener) => this.onReleased(ownerId, key, notifierId, listener) };
     }
 
-    private onReleased(ownerId: string, key: string, notifierId: string, listener: () => void): () => void {
+    private onReleased(ownerId: BoardOwnerId, key: string, notifierId: string, listener: () => void): () => void {
         if (!this.lifetime.isBound(ownerId)) {
             // The owner was already released (an open racing the page close): notify without waiting.
             queueMicrotask(() => runListener(listener));
@@ -42,7 +43,7 @@ export class PageChannelOwners {
         if (!state) {
             const created: OwnerState = { stop: () => undefined, notifiers: new Map() };
             this.states.set(ownerId, created);
-            created.stop = this.lifetime.onRelease(ownerId, () => this.fire(ownerId, created));
+            created.stop = this.lifetime.scopeOf(ownerId).add(() => this.fire(ownerId, created), "page channel owners");
             state = created;
         }
         const owned = state;
@@ -64,7 +65,7 @@ export class PageChannelOwners {
         };
     }
 
-    private fire(ownerId: string, state: OwnerState): void {
+    private fire(ownerId: BoardOwnerId, state: OwnerState): void {
         if (this.states.get(ownerId) === state) this.states.delete(ownerId);
         const listeners = [...state.notifiers.values()].flatMap((byNotifier) => [...byNotifier.values()]);
         state.notifiers.clear();

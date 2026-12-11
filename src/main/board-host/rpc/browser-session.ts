@@ -24,9 +24,5 @@ export function createBrowserSessionHandlers(dependencies: {
             handle: (entry, sessionId, method, args, options) => sessions.call(entry, sessionId, method, args ?? [], options),
         },
     } satisfies BoardRpcSlice<BrowserSessionDomainKeys>;
-    return {
-        handlers,
-        closeBrowserSessions: (boardId: string): void => sessions.closeAll(boardId),
-        recheckBrowserSessions: (boardRoot: string): Promise<void> => sessions.recheck(boardRoot),
-    };
+    return handlers;
 }

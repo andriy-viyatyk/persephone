@@ -17,7 +17,7 @@ export interface TsProject {
     files: readonly string[];
     include: readonly RegExp[];
     exclude: readonly RegExp[];
-    /** Board frame ids (`BoardPortEntry.boardId`). */
+    /** Board frame session ids (`BoardPortEntry.frameSessionId`). */
     owners: Set<string>;
     /** Bumped when the tsconfig content changed on re-register or reload. */
     revision: number;

@@ -1,3 +1,23 @@
+## EPIC-243 — Board resource scopes
+
+Completed 2026-12-11. Roadmap item 3.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(BRT-1, BRT-2, BRT-4, BRT-6, BRT-7, BRT-10; D5): board resources in main register with a declared scope, the
+connection scope (one frame) or the owner scope (one board editor that can move between windows). No board-facing
+change (no bridge bump); one app-internal behaviour change: a board browser session URL off the declared hosts is
+refused for visible sessions too, and "Open in browser tab" refuses a deleted named profile (`profile-unknown`).
+Investigated and implemented by Sonnet agents, plans reviewed and results verified by Claude, completion skills by
+Sonnet agents. [Epic doc](EPIC-243.md).
+
+- [x] US-2371: one service record per browser session (opaque site-script reader and owner context);
+  `BrowserSessionSiteScripts.ts` and the six window-owned session endpoints deleted (D5); tightened open-time host check.
+- [x] US-2372: `BoardScope`, `BoardConnectionScope`, `BoardOwnerScope`; `DisposableStore` in `src/shared/`; watches,
+  service channels, sessions, TS projects, jobs and page-channel owners register with their scope.
+- [x] US-2373: `src/shared/board/board-ids.ts`; the frame registry builds the key and stores `ownerId`/`tab`;
+  `frameSessionId` naming; sessions carry the real page id.
+- [x] US-2374: `parseBoardVarRequest` and the per-method renderer request policy table.
+- [x] US-2375: generic page move in `src/main/page-move.ts`; `isPlainBoardPage`, handler-link options,
+  `sessionBrowserOptions`, dead code removed.
+
 ## EPIC-242 — Automation surface owner
 
 Completed 2026-12-11. Roadmap item 2.5 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

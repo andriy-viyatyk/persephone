@@ -2,7 +2,7 @@ import { BoardRoot } from "../../../shared/board/board-root";
 import { parseBoardEditorId } from "../../../shared/board/board-editor-id";
 import { hostOwnsPipe } from "../../../shared/board/board-manifest-queries";
 import { EditorId } from "../../../shared/editor-ids";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 import { fpBasename, isPlainLocalPath } from "../../core/utils/file-path";
 import { englishMessage } from "../../../shared/i18n/t";
 import { boardDisplayText, onBoardDisplayTextChanged } from "./board-display-text";

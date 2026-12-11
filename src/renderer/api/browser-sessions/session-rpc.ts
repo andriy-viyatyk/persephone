@@ -3,17 +3,17 @@ import type { BrowserSessionProfile } from "../../../shared/browser-session/brow
 import { codedError } from "../../../shared/coded-error";
 import { appWindow } from "../window";
 import { pages } from "../pages";
-import { settings } from "../settings";
+import { sessionBrowserOptions } from "./session-browser-options";
 
 /** Opens the session URL as an ordinary browser tab in this (normal) window. */
 async function openBrowserTab(url: string, profile: BrowserSessionProfile): Promise<{ pageId?: string; sameProfile: boolean }> {
+    const options = sessionBrowserOptions(profile, url);
     if (profile.kind === "profile") {
-        const profileName = profile.name ?? (settings.get("browser-default-profile") || undefined);
-        const pageId = await pages.openUrlInBrowserTab(url, profileName ? { profileName } : undefined);
+        const pageId = await pages.openUrlInBrowserTab(url, options.profileName ? { profileName: options.profileName } : undefined);
         return { pageId, sameProfile: true };
     }
     // Private and Tor storage is random per page, so a second page can never share the session's.
-    const page = await pages.showBrowserPage(profile.kind === "private" ? { incognito: true, url } : { tor: true, url });
+    const page = await pages.showBrowserPage(options);
     return { pageId: page?.id, sameProfile: false };
 }
 

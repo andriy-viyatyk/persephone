@@ -30,7 +30,7 @@ export class ContentHostBridge {
         try {
             const path = await this.model.ensureContentPath();
             if (!this.session.isCurrent(context.generation, context.frame) || token !== this.session.hostedPathToken) return NO_REPLY;
-            const updated = await api.updateBoardHostedPath(this.session.boardId, token, path ?? null);
+            const updated = await api.updateBoardHostedPath(this.session.frameSessionId, token, path ?? null);
             if (!updated || !this.session.isCurrent(context.generation, context.frame)
                 || token !== this.session.hostedPathToken) return NO_REPLY;
             return path;

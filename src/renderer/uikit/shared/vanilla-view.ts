@@ -1,5 +1,5 @@
 import type { IState } from "../../core/state/state";
-import { DisposableStore } from "../../core/utils/DisposableStore";
+import { DisposableStore } from "../../../shared/disposable-store";
 import { OwnerScheduler } from "../../core/utils/scheduling";
 
 /**

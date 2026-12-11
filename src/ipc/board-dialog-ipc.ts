@@ -1,3 +1,4 @@
+import type { PageId } from "../shared/board/board-ids";
 export const BoardDialogChannel = {
     changed: "board-dialog:changed",
     list: "board-dialog:list",
@@ -8,7 +9,7 @@ export interface BoardDialogRecord {
     id: string;
     key: string;
     title: string;
-    pageId: string;
+    pageId: PageId;
     type: "alert" | "confirm" | "prompt";
     message: string;
     defaultPrompt: string;

@@ -24,7 +24,7 @@ import type { BoardAiVisionRegistration } from "../../editors/board/model/BoardA
 import { ensureTargetReady } from "../../automation/page-events";
 import { boardDialogs, answerBoardDialog } from "../../editors/board/board-dialogs";
 import { boardRegistry } from "../../api/boards/board-registry";
-import { boardSecondaryPanelId } from "../../editors/board/board-secondary";
+import { boardSecondaryPanelId } from "../../../shared/board/board-ids";
 import { projectBoardManifest } from "./board-manifest-projection";
 import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../ai-vision/browser-automation-members";
 import { remoteAppTimeout } from "../ai-vision/remote-app-call";

@@ -36,7 +36,7 @@ export class BoardHostEvents {
     }
 
     private async endOwnedThemePreview(): Promise<void> {
-        const previewGeneration = this.model.chrome.takeBoardThemePreviewGeneration(this.session.boardId);
+        const previewGeneration = this.model.chrome.takeBoardThemePreviewGeneration(this.session.frameSessionId);
         if (previewGeneration === undefined || getPreviewGeneration() !== previewGeneration) return;
         try {
             await app.themes.endPreview();

@@ -8,7 +8,7 @@ export interface ServiceProcessPort {
 }
 
 export type ChannelDelivery =
-    | { kind: "board-frame"; webContents: WebContents; boardId: string }
+    | { kind: "board-frame"; webContents: WebContents; frameSessionId: string }
     | { kind: "renderer"; webContents: WebContents }
     | { kind: "service"; process: ServiceProcessPort; requestId: string };
 
@@ -21,6 +21,6 @@ export function deliverConsumerPort(delivery: ChannelDelivery, channelId: string
         delivery.process.postMessage({ kind: "capability-client-port", requestId: delivery.requestId } satisfies ServiceParentMessage, [port]);
         return;
     }
-    const target: ServiceChannelTarget = delivery.kind === "board-frame" ? { kind: "board-frame", boardId: delivery.boardId } : { kind: "renderer" };
+    const target: ServiceChannelTarget = delivery.kind === "board-frame" ? { kind: "board-frame", frameSessionId: delivery.frameSessionId } : { kind: "renderer" };
     delivery.webContents.postMessage("eBoardServiceChannel", { target, channelId } satisfies ServiceChannelDelivery, [port]);
 }

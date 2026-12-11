@@ -42,6 +42,7 @@ import { errMessage } from "../../../shared/utils";
 import { englishMessage, t } from "../../../shared/i18n/t";
 import type { MenuItem } from "../../uikit/Menu/index";
 import { invalidateBoardIcon } from "../../components/icons/board-icon-cache";
+import { isPlainBoardPage } from "./board-page-source";
 import { createBoardShortcut } from "./board-shortcut";
 import { markBoardBusy } from "../../api/boards/busy-boards";
 import type { IBoardHostEditor } from "../../api/boards/board-host-editor";
@@ -51,7 +52,7 @@ import { BoardSourceInbox } from "./model/BoardSourceInbox";
 import { BoardPageStateStore } from "./model/BoardPageStateStore";
 import { BoardPageTitle } from "./model/BoardPageTitle";
 import { BoardContentResources } from "./model/BoardContentResources";
-import { boardSecondaryPanelId } from "./board-secondary";
+import { boardSecondaryPanelId, type BoardFrameSessionId } from "../../../shared/board/board-ids";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { BoardSourceContext } from "../../../shared/board-source-context";
 import type { ILink } from "../../api/types/io.tree";
@@ -165,9 +166,13 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
      *  regardless (see `getRestoreData`) so restore keys on the stable id. */
     get editorId(): BoardEditorId | typeof EditorId.boardView {
         const root = this.state.get().boardRoot;
-        return root && (this.currentFilePath() || this.state.get().folderPath)
-            ? boardEditorId(root)
-            : EditorId.boardView;
+        return root && !this.isPlainBoardPage ? boardEditorId(root) : EditorId.boardView;
+    }
+
+    /** True for a board page with no hosted file and no claimed folder (titled by the manifest name). */
+    get isPlainBoardPage(): boolean {
+        const s = this.state.get();
+        return isPlainBoardPage({ filePath: this.currentFilePath(), folderPath: s.folderPath });
     }
 
     /** Apply content written by a board frame when this board owns a content host. */
@@ -205,8 +210,8 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
     private chromeViewsAvailable = false;
 
     /** Track the theme overlay generation owned by one mounted board frame. */
-    recordBoardThemePreview(boardId: string, generation: number): void {
-        this.chrome.recordBoardThemePreview(boardId, generation);
+    recordBoardThemePreview(frameSessionId: BoardFrameSessionId, generation: number): void {
+        this.chrome.recordBoardThemePreview(frameSessionId, generation);
     }
 
     constructor(modelState: IState<BoardEditorState>) {
@@ -224,7 +229,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         });
         this.pageTitle = new BoardPageTitle({
             state: this.state,
-            currentFilePath: () => this.currentFilePath(),
+            isPlainBoardPage: () => this.isPlainBoardPage,
             isDisposed: () => this.disposed,
             setDisplayNameEnglish: (name) => { this.boardDisplayNameEnglish = name; },
         });
@@ -687,6 +692,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
     initFromBoardRoot(boardRoot: string, filePath?: string, folderPath?: string): void {
         const name = fpBasename(boardRoot);
         this.boardDisplayNameEnglish = name;
+        const plain = isPlainBoardPage({ filePath, folderPath });
         this.state.update((s) => {
             s.boardRoot = boardRoot;
             s.filePath = filePath;
@@ -699,7 +705,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
                 : folderPath
                     ? fpBasename(folderPath)
                     : name;
-            if (filePath || folderPath) delete s.boardPageTitle;
+            if (!plain) delete s.boardPageTitle;
         });
         void boardRegistry.load();
         this.selectBoard(name);
@@ -707,7 +713,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         // A plain board page is titled by the manifest's display name, as a link-opened page
         // already is (custom-editor-registry's scheme hook); the folder name is only the fallback
         // until the manifest is read, or when it declares no name.
-        if (!filePath && !folderPath) void this.pageTitle.refresh(boardRoot, name);
+        if (plain) void this.pageTitle.refresh(boardRoot, name);
     }
 
     /** Persistence restore (app restart + cross-window). `boardRoot` rides the
@@ -737,7 +743,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             this.state.update((state) => { state.boardRoot = matchingEntry.boardRoot; });
         }
         const restoredRoot = this.state.get().boardRoot;
-        if (this.currentFilePath() || this.state.get().folderPath) this.pageTitle.discardOverride();
+        if (!this.isPlainBoardPage) this.pageTitle.discardOverride();
         if (restoredRoot && await isBoardFolder(restoredRoot)) {
             await boardRegistry.reload();
             const snapshot = boardRegistry.permissionSnapshot(restoredRoot);

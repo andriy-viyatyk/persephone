@@ -116,14 +116,14 @@ export class ServiceChannelBroker {
 
     openBoardChannel(record: ServiceRecord, target: WebContents, boardId: string, openMessage: unknown): Promise<string> {
         return this.deliver({ kind: "direct", record, boardId, host: target, openMessage,
-            info: { page: { boardId } }, delivery: { kind: "board-frame", webContents: target, boardId }, capMessage: "The service has reached its open channel limit." });
+            info: { page: { boardId } }, delivery: { kind: "board-frame", webContents: target, frameSessionId: boardId }, capMessage: "The service has reached its open channel limit." });
     }
 
     openServiceChannel(record: ServiceRecord, target: WebContents, boardId: string, consumerRoot: string,
         interfaceId: string, version: number, openMessage: unknown, caller: { id: string; name: string }): Promise<string> {
         return this.deliver({ kind: "direct", record, boardId, host: target, openMessage,
             info: { page: { boardId }, interface: { id: interfaceId, version }, caller },
-            delivery: { kind: "board-frame", webContents: target, boardId }, consumerRoot, interfaceId, version });
+            delivery: { kind: "board-frame", webContents: target, frameSessionId: boardId }, consumerRoot, interfaceId, version });
     }
 
     openHostServiceChannel(record: ServiceRecord, target: WebContents, ownerLabel: string, interfaceId: string,

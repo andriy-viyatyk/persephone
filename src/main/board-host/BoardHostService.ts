@@ -1,5 +1,6 @@
 import type { WebContents } from "electron";
 import { BOARD_CDP_TAB } from "../../ipc/api-types";
+import type { BoardFrameSessionId, BoardFrameTab, BoardOwnerId, PageId } from "../../shared/board/board-ids";
 import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../../ipc/board-bridge/boot";
 import * as boardBridge from "../board-bridge";
 import { cancelBoardDialogs } from "../board-dialog-service";
@@ -39,29 +40,29 @@ export class BoardHostService {
 
     public requestBoardPort(
         sender: WebContents,
-        boardId: string,
+        frameSessionId: BoardFrameSessionId,
         host: string,
-        ownerId: string,
+        ownerId: BoardOwnerId,
         hostedPath: string | null,
         token: string,
     ): void {
-        boardBridge.createBoardPort(sender, boardId, host, ownerId, hostedPath, token);
+        boardBridge.createBoardPort(sender, frameSessionId, host, ownerId, hostedPath, token);
     }
 
     public updateBoardHostedPath(
         sender: WebContents,
-        boardId: string,
+        frameSessionId: BoardFrameSessionId,
         token: string,
         hostedPath: string | null,
     ): boolean {
-        return boardBridge.updateBoardHostedPath(sender, boardId, token, hostedPath);
+        return boardBridge.updateBoardHostedPath(sender, frameSessionId, token, hostedPath);
     }
 
-    public disposeBoardPort(boardId: string): void {
-        boardBridge.disposeBoardPort(boardId);
+    public disposeBoardPort(frameSessionId: BoardFrameSessionId): void {
+        boardBridge.disposeBoardPort(frameSessionId);
     }
 
-    public setBoardBusy(senderId: number, ownerId: string, busy: boolean): void {
+    public setBoardBusy(senderId: number, ownerId: BoardOwnerId, busy: boolean): void {
         boardBridge.setBoardBusy(senderId, ownerId, busy);
     }
 
@@ -69,33 +70,32 @@ export class BoardHostService {
         boardBridge.setBoardCallTimeout(timeoutMs);
     }
 
-    public reapBoardOwner(senderId: number, ownerId: string): void {
+    public reapBoardOwner(senderId: number, ownerId: BoardOwnerId): void {
         boardBridge.reapBoardOwner(senderId, ownerId);
     }
 
     public registerBoardFrame(
         sender: WebContents,
-        boardId: string,
+        ownerId: BoardOwnerId,
         boardHost: string,
-        frameNonce?: string,
-        tab: string = BOARD_CDP_TAB,
+        frameSessionId?: BoardFrameSessionId,
+        tab: BoardFrameTab = BOARD_CDP_TAB,
         title?: string,
-        pageId?: string,
+        pageId?: PageId,
     ): void {
-        const key = `${boardId}/${tab}`;
-        const previous = boardFrameRegistry.register(key, sender, boardHost, frameNonce, title, pageId);
-        if (previous && (previous.host !== sender || previous.boardHost !== boardHost || previous.frameNonce !== frameNonce)) {
-            cancelBoardDialogs(key);
+        const { registration, previous } = boardFrameRegistry.register(ownerId, tab, sender, boardHost, frameSessionId, title, pageId);
+        if (previous && (previous.host !== sender || previous.boardHost !== boardHost || previous.frameSessionId !== frameSessionId)) {
+            cancelBoardDialogs(registration.key);
         }
     }
 
     public unregisterBoardFrame(
-        boardId: string,
-        tab: string = BOARD_CDP_TAB,
-        frameNonce?: string,
+        ownerId: BoardOwnerId,
+        tab: BoardFrameTab = BOARD_CDP_TAB,
+        frameSessionId?: BoardFrameSessionId,
     ): void {
-        const key = `${boardId}/${tab}`;
-        if (boardFrameRegistry.unregister(key, frameNonce)) {
+        const key = boardFrameRegistry.unregister(ownerId, tab, frameSessionId);
+        if (key !== undefined) {
             cancelBoardDialogs(key);
             clearCdpTargetState(key);
         }
