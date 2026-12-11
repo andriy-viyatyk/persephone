@@ -159,8 +159,8 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
                 ? { sourceKey: installedSourceKey ?? "", displayName: installedSource?.displayName ?? installedSourceKey ?? "" }
                 : undefined;
             const source = boardGitCatalog.getSource(board.sourceKey);
-            const offer = selectBoardOffer({ ...board, isDefault: source?.isDefault },
-                boardGitCatalog.get(board.sourceKey), installedForSource, source?.enabled ?? false);
+            const offer = selectBoardOffer(board, boardGitCatalog.get(board.sourceKey), installedForSource,
+                source?.enabled ?? false);
             const update = installedForSource ? updatesByRoot.get(BoardRoot.from(installedForSource.root).key) : undefined;
             const selectedVersion = offer?.selectedVersion ?? board.version;
             const selectedMinAppVersion = offer ? offer.minAppVersion : board.minAppVersion;
@@ -255,8 +255,8 @@ class PublishedBoards extends MainSnapshotMirror<PublishedBoardsCatalog | null> 
         const installed = boardInstallRegistry.getById(board.id);
         const matchingInstalled = boardGitCatalog.owningSourceKey(installed) === board.sourceKey ? installed : undefined;
         const source = boardGitCatalog.getSource(board.sourceKey);
-        const offer = selectBoardOffer({ ...board, isDefault: source?.isDefault },
-            boardGitCatalog.get(board.sourceKey), matchingInstalled, source?.enabled ?? false);
+        const offer = selectBoardOffer(board, boardGitCatalog.get(board.sourceKey), matchingInstalled,
+            source?.enabled ?? false);
         return this.isCompatible(offer ? offer.minAppVersion : board.minAppVersion);
     }
 }

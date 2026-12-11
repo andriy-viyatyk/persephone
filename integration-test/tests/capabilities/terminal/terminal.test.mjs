@@ -107,7 +107,7 @@ export default [
             // A call while the popup menu is open returns attention, so remove the folder from the test host.
             await rm(workDir, { recursive: true, force: true });
             await ctx.call("menus[0].click", ["open-terminal-here"], { dialog: true });
-            const isFolderWarning = (alert) => alert.type === "warning" && alert.message.includes("Not a folder") && alert.message.includes(workDir);
+            const isFolderWarning = (alert) => alert.type === "warning" && alert.message.includes("Folder not found") && alert.message.includes(workDir);
             // waitFor returns the polled list, not the element the predicate found.
             const alerts = await ctx.waitFor(
                 (active) => active.app.ui.alerts.list(),
@@ -115,7 +115,7 @@ export default [
             );
             warning = alerts.find(isFolderWarning);
             ctx.expect(warning.type).toBe("warning");
-            ctx.expect(warning.message).toContain("Not a folder");
+            ctx.expect(warning.message).toContain("Folder not found");
             ctx.expect(warning.message).toContain(workDir);
         } finally {
             if (warning?.key) {

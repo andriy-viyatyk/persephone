@@ -113,7 +113,7 @@ class BoardVersionInstaller {
         if (options.refuseIncompatible && !publishedBoards.isCompatible(entry.minAppVersion)) {
             throw new Error(`This board version requires Persephone ≥ ${entry.minAppVersion}.`);
         }
-        const offer = selectBoardOffer({ ...entry, isDefault: source.isDefault }, boardGitCatalog.get(entry.sourceKey), undefined, true);
+        const offer = selectBoardOffer(entry, boardGitCatalog.get(entry.sourceKey), undefined, true);
         if (!offer) throw new Error(t("board.gitVersionUnavailableInSource"));
         let replaced = false;
         if (options.confirmReplaceFolder && await fs.exists(root)) {          // an untracked folder (a tracked one is a conflict above)

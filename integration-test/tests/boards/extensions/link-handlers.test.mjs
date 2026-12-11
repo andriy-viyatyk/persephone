@@ -47,7 +47,20 @@ async function cleanup(ctx, roots) {
     }
 }
 
-const receivedBy = (ctx, pageId) => ctx.app.pages[pageId].editor.app.received();
+/**
+ * A board exposes `app` from its own script after its page opens, so a read right after a link
+ * opens the page can fail with "app" is not a member. Treat that as nothing recorded yet; any
+ * other error still fails the test.
+ */
+async function boardList(read) {
+    try { return await read(); }
+    catch (error) {
+        if (String(error?.message).includes('"app" is not a member')) return [];
+        throw error;
+    }
+}
+
+const receivedBy = (ctx, pageId) => boardList(() => ctx.app.pages[pageId].editor.app.received());
 
 /** `ctx.script` result of an `app.pages.openUrl` attempt: "ok" or "error: <message>". */
 const tryOpenUrl = (ctx, url) => ctx.script(
@@ -97,7 +110,7 @@ const callerWindowTests = [
                 `try { await app.openRawLink("lhdb://bad%20table;drop"); return "ok"; } catch (e) { return "error: " + e.message; }`,
             );
             ctx.expect(typeof outcome).toBe("string");
-            const rejected = await ctx.waitFor(() => ctx.app.pages[pageId].editor.app.rejected(), (items) => items.length === 1);
+            const rejected = await ctx.waitFor(() => boardList(() => ctx.app.pages[pageId].editor.app.rejected()), (items) => items.length === 1);
             ctx.expect(rejected[0]).toBe("lhdb://bad%20table;drop");
             ctx.expect((await receivedBy(ctx, pageId)).length).toBe(1);
         } finally {
@@ -232,7 +245,8 @@ async function findBoardWindow(ctx, root) {
     return null;
 }
 
-const receivedIn = (ctx, index, pageId) => wcall(ctx, index, `pages[${JSON.stringify(pageId)}].editor.app.received`);
+const receivedIn = (ctx, index, pageId) =>
+    boardList(() => wcall(ctx, index, `pages[${JSON.stringify(pageId)}].editor.app.received`));
 
 async function closeWindowBoards(ctx, index, root) {
     for (const id of await boardPagesIn(ctx, index, root)) {

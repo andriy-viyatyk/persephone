@@ -119,6 +119,9 @@ export default [
             const lastSection = sections.at(-1);
             ctx.expect(lastSection).toBeTruthy();
             await ctx.app.window.screen.evaluate("() => { const panels = document.querySelector('[data-name=\"settings-panels\"]'); panels.scrollTop = panels.scrollHeight; }");
+            // The Content tree does not scroll with the panels (EPIC-111), and it draws only the rows
+            // in view, so in a short window the last row exists only after the tree is scrolled to it.
+            await ctx.app.window.screen.evaluate("() => { const tree = document.querySelector('[data-name=\"settings-content-tree\"] [data-type=\"render-grid-scroll\"]'); tree.scrollTop = tree.scrollHeight; }");
             const lastSelected = await ctx.waitFor(
                 (active) => selectedTreeSection(active, lastSection.id),
                 Boolean,

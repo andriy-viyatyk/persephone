@@ -4,8 +4,11 @@ import { closeBrowserPage, fixturePage, openBrowserPage } from "../../browser/he
 const modePath = "main.unseenMode";
 
 async function readVisibility(ctx, page) {
+    // nativeGetter tells a failed wait apart: false means the unseen-mode shim still overrides the
+    // document's visibility; true with a stale state means Chromium itself did not hide the page.
     return await ctx.app.pages[page.id].editor.evaluate(`() => {
-        const read = (doc) => ({ state: doc.visibilityState, hidden: doc.hidden, changes: [...(doc.defaultView.visibilityChanges || [])] });
+        const nativeGetter = (doc) => String(Object.getOwnPropertyDescriptor(doc.defaultView.Document.prototype, "visibilityState")?.get).includes("[native code]");
+        const read = (doc) => ({ state: doc.visibilityState, hidden: doc.hidden, nativeGetter: nativeGetter(doc), changes: [...(doc.defaultView.visibilityChanges || [])] });
         const frame = document.querySelector("iframe");
         return {
             first: { state: window.firstVisibilityState, hidden: window.firstHidden },

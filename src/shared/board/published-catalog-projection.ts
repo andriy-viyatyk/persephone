@@ -8,6 +8,9 @@ export interface PublishedCatalogEntry extends Omit<PublishedBoardInfo, "archive
     sourceKey: string;
     sourceDisplayName: string;
     archive?: PublishedBoardArchive;
+    /** Set on entries of the default ZIP catalog; `selectBoardOffer` offers ZIP installs and
+     *  ZIP updates only for these. */
+    isDefault?: true;
 }
 
 /** A collision-safe stable key for one board as advertised by one catalog. */
@@ -26,7 +29,7 @@ export function projectPublishedCatalog(
         if (!source.enabled) continue;
         if (source.isDefault) {
             for (const board of defaultCatalog) {
-                entries.push({ ...board, sourceKey: source.key, sourceDisplayName: source.displayName });
+                entries.push({ ...board, sourceKey: source.key, sourceDisplayName: source.displayName, isDefault: true });
             }
             continue;
         }

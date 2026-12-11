@@ -141,13 +141,14 @@ export function selectBoardOffer(
         const target: BoardOfferTarget = { kind: "git", sourceKey: result.sourceKey, release, ref: {
             kind: "release", version: release.version, expectedCommit: release.commit,
         } };
-        if (release.version !== installed.version) return { selectedVersion: installed.version,
-            target: { kind: "zip", version: installed.version }, update: target };
+        // As in the git branch above, an offer with an update selects the update's version.
+        if (release.version !== installed.version) return { selectedVersion: release.version,
+            minAppVersion: release.manifest.minAppVersion, target: { kind: "zip", version: installed.version }, update: target };
     }
     const current: BoardOfferTarget = { kind: "zip", version: installed.version };
-    const newerZip = compareVersions(installed.version, zipEntry.version) > 0;
-    return { selectedVersion: installed.version, target: current,
-        ...(sourceEnabled && newerZip ? { update: { kind: "zip", version: zipEntry.version,
-            minAppVersion: zipEntry.minAppVersion } } : {}) };
+    const newerZip = sourceEnabled && compareVersions(installed.version, zipEntry.version) > 0;
+    if (!newerZip) return { selectedVersion: installed.version, target: current };
+    return { selectedVersion: zipEntry.version, minAppVersion: zipEntry.minAppVersion, target: current,
+        update: { kind: "zip", version: zipEntry.version, minAppVersion: zipEntry.minAppVersion } };
 }
 
