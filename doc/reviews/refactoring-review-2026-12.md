@@ -1,5 +1,15 @@
 # Persephone refactoring review, 2026-12
 
+> **Roadmap complete (2026-12-11).** Every §4 item is Done: US-2317 (privacy and security bugs), then EPIC-233 to
+> EPIC-250 ([completed epics](../epics/completed.md)). Guardrails 8–12 from §6 are now in `doc/agents-common.md`.
+> Open follow-ups recorded during the run (Planned on the [dashboard](../active-work.md)): US-2324, US-2339, US-2390,
+> US-2391 and US-2406 (UI tests that fail or are flaky, not caused by the epics), US-2353 ("Empty" title on a tree page
+> opened by `openTree`), US-2370 (`script.execute` runs a failing expression script twice), US-2398 (board
+> content-provider guide misses the tree `stat()` fields), US-2404 (init scripts missing on the first reload after a
+> CDP detach), US-2405 (test-controller flags without `--test` hang on an error dialog), US-2409 (five namespaces the
+> describe check cannot read). Smaller items went to the [backlog](../tasks/backlog.md), BRT-7's main-owned var store
+> among them.
+
 > Reviewed at commit `37d0cde3` (2026-12-10). Baseline: `4c874072` (2026-11-15), the end of the
 > [2026-11 refactoring roadmap](archive/refactoring-roadmap.md). Line numbers in the area reports drift; search by
 > symbol when they no longer match.
@@ -382,6 +392,11 @@ The order puts shared primitives before the epics that consume them.
 
 - Add the new guardrails ([§6](#6-new-guardrails)) to `doc/agents-common.md` and to the delegated planning briefs.
 - Extend the platform ESLint rule (from 4.1) and the describe-table check (from 1.1).
+
+**Done** (EPIC-250, 2026-12-11): guardrails 8–12 are in `doc/agents-common.md`, each naming its owner or check; the
+planning brief (`persephone-codex-dev`, step 1 and the step 2 review list) and the `/review` checklist check 1–12.
+Both checks run in `npm run lint`: the platform rule needed no change after 4.1, and the describe check now compares
+19 namespace descriptors with their `.d.ts` interfaces (was 7). Five namespaces it cannot read yet are US-2409.
 
 **Parallelism.** Phases 1 and 2 touch separate areas, so 1.2 + 2.1, 1.3 + 2.2 and 1.1 + 2.3 can run as pairs. In
 Phase 3, epic 3.2 depends on nothing in Phase 2.

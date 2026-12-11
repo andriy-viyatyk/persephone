@@ -23,7 +23,8 @@ gets a backend whose methods throw `codedError("unsupported-platform", reason)`;
 needs a softer answer asks the feature table first. The second backend is extracted from the
 first, so the interface is not invented ahead of need.
 
-The `platform-check/no-scattered-platform-checks` ESLint rule counts `process.platform`,
+Refactoring guardrail 12 in [agents-common](../agents-common.md#refactoring-guardrails) points here. The
+`platform-check/no-scattered-platform-checks` ESLint rule counts `process.platform`,
 `os.platform()` and every `isLinux` / `isWindows` / `isMac` use outside the platform modules
 (`src/shared/platform*.ts`) and backends (`*-linux.ts`, `*-windows.ts`, `linux-*.ts`,
 `windows-*.ts`). A remaining use needs a `platformChecks` entry in `eslint.config.mjs` with

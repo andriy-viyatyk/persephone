@@ -142,7 +142,10 @@ sources with the TypeScript parser only (no program, no type checker) and fails 
   member or a key of the alias provider (`provideBrowserPlaywrightAlias`, listed in `ALIAS_PROVIDERS`), and every
   alias key needs its hidden row.
 - **Namespace pairs.** `NAMESPACE_PAIRS` compares a namespace descriptor with its `.d.ts` interface in both
-  directions. To cover another namespace, add one line there with the descriptor.
+  directions. To cover another namespace, add one line there with the descriptor. Every root namespace with a `.d.ts`
+  interface and a plain member list is covered (EPIC-250). Not yet covered: `settings` (its element rows are
+  built with `.map`, which the AST reader does not follow, and the descriptor and `ISettings` differ),
+  `capabilities`, `tools` and `events` (no plain `members:` list), and `clipboard` (no `.d.ts` interface); see US-2409.
 - **Call policy (guardrail 10).** Every key of `CALL_MEMBER_POLICY` (`src/shared/ai-vision-call-policy.ts`) must be
   carried by the row on each host it lists (`browser`, `board`, `screen`; `storage.x` / `clipboard.x` keys on the
   sub-facade), and a row takes `wait` / `sensitive` only as `callWaitPolicy("<key>")` / `callSensitivePolicy("<key>")`

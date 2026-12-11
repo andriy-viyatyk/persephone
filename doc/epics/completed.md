@@ -1,3 +1,18 @@
+## EPIC-250 — Lock in the refactoring guardrails
+
+Completed 2026-12-11. Phase 6, the last item of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md):
+guardrails 8–12 (named rules, extract on the second copy, member facts on the descriptor, declared resource scopes,
+platform branches in backends) are in `doc/agents-common.md`, each pointing at its owner or check; the delegated
+planning brief and the `/review` checklist check guardrails 1–12. Both enforcing checks run in `npm run lint`; the
+describe-table check now compares 19 namespace descriptors with their `.d.ts` interfaces (was 7). Docs, skills and a
+lint script only: no runtime change, no bridge bump, no catalog messages. Done by Claude directly; completion skills by
+Sonnet agents (`/document` and `/userdoc`: nothing to update). [Epic doc](EPIC-250.md).
+
+- [x] US-2407: guardrails 8–12 in `doc/agents-common.md`, the `persephone-codex-dev` planning brief and the `/review`
+  checklist (whose stale React/Emotion rules were replaced with the `VanillaView` and CSS rules).
+- [x] US-2408: platform ESLint rule and describe-table check confirmed in `npm run lint`; 12 more namespace pairs,
+  allow-list honoured for interface members on namespace pairs. Follow-up: US-2409 (five namespaces not yet read).
+
 ## EPIC-249 — Test host and test mode
 
 Completed 2026-12-11. Roadmap item 5.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

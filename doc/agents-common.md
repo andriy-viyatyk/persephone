@@ -240,15 +240,17 @@ Full details: [architecture/folder-structure.md](architecture/folder-structure.m
 
 ## Refactoring guardrails
 
-The [refactoring roadmap](reviews/archive/refactoring-roadmap.md) is removing duplicated rules and protocols. These keep them from
-coming back; a plan or change that breaks one is sent back:
+The [2026-11 roadmap](reviews/archive/refactoring-roadmap.md) and the
+[2026-12 review](reviews/refactoring-review-2026-12.md) removed duplicated rules, protocols and teardown lists. These
+keep them from coming back; a plan or change that breaks one is sent back:
 
 1. **No new protocol code.** A new cross-process message uses the shared primitives for its boundary (service
    channel, `PendingRequests`, the wire error, the typed RPC, the frame method maps). A new correlator, ack window or
    error envelope is a review blocker.
 2. **Board rules live in `src/shared/board/` and the board registries.** No `kind === "legacy"` branch, manifest
    reader, root normalizer or "trusted or bundled" check anywhere else.
-3. **God files only shrink** (roadmap §2.3). A feature that needs a home gets a new collaborator class with one job.
+3. **God files only shrink** (2026-11 roadmap §2.3, 2026-12 review §3.8). A feature that needs a home gets a new
+   collaborator class with one job.
 4. **Plans name the owner.** Every plan says which module owns each new rule and which existing helper it reuses.
    A special case at a call site where an extension point exists (editor sources, switch strategies, traits, open
    interceptors) is sent back.
@@ -260,6 +262,23 @@ coming back; a plan or change that breaks one is sent back:
 7. **Strict folders stay strict.** Folders listed in `scripts/typecheck-strict.mjs` must pass `strictNullChecks`
    (`npm run typecheck`). Fix the declared type first; a `!` needs a one-line reason; a null-check fix never changes a
    runtime condition. Add a folder to the list only when it reports zero errors.
+8. **A rule used twice gets a name.** Call the owner's function instead of re-spelling the condition from raw fields:
+   for example `treeActionPolicy`, `hrefKey` / `treeItemKey`, `boardGitCatalog.owningSourceKey`, `pageOwnerOf`,
+   `featureUnavailableReason`. A new rule gets one named function in its owner module.
+9. **Extract on the second copy.** A second service of the same kind extracts the shared part from the first instead of
+   copying it, as `src/main/git/`, `main-channel-table.ts`, `write-session-lifecycle.ts` and `provider-wire.ts` did.
+10. **Member facts live on the descriptor.** Wait limits and sensitivity are declared through
+    `src/shared/ai-vision-call-policy.ts`, and a browser member's tier (`open` / `page` / `test`) on its row. No
+    transport, log or runner keeps a path-regex list of members. `scripts/describe-tables-check.mjs` (in `npm run lint`)
+    fails on drift.
+11. **Resources register with a declared scope.** A board resource registers its disposal with `BoardConnectionScope`
+    (one frame) or `BoardOwnerScope` (one board editor), each a `DisposableStore`; a browser tab resource joins
+    `BrowserEditor.tabReleased` and keeps its per-tab state in one record (as `PageRemoteTabState` does). Adding a
+    step to a hand-kept teardown list is sent back.
+12. **Platform branches live in backends.** Feature code asks a backend (`selectPlatformBackend`) or the feature table.
+    The `platform-check/no-scattered-platform-checks` ESLint rule fails any `isLinux` / `isWindows` / `isMac` /
+    `process.platform` outside the platform modules and backends; its `platformChecks` allowlist only shrinks, and each
+    entry states its reason. See [standards/coding-style.md](standards/coding-style.md#platform-specific-behavior).
 
 ## Critical Patterns
 

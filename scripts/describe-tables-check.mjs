@@ -45,6 +45,18 @@ const NAMESPACE_PAIRS = [
     { interface: "IEncryptionService", types: `${TYPES}/shell.d.ts`, file: `${NAMESPACES}/shell.ts`, members: { const: "ENCRYPTION_SERVICE_MEMBERS" } },
     { interface: "IWindow", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window.ts`, members: { const: "WINDOW_MEMBERS" } },
     { interface: "IWindowScreen", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window-screen.ts`, members: { fn: "describeWindowScreen" }, host: "screen" },
+    { interface: "IWindowRecording", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/window-screen.ts`, members: { fn: "describeWindowRecording" } },
+    { interface: "IMenuBar", types: `${TYPES}/window.d.ts`, file: `${NAMESPACES}/menu-bar.ts`, members: { fn: "describeMenuBar" } },
+    { interface: "IMenuFolders", types: `${TYPES}/menu-folders.d.ts`, file: `${NAMESPACES}/menu-folders.ts`, members: { fn: "describeMenuFolders" } },
+    { interface: "IBoardVars", types: `${TYPES}/board-vars.d.ts`, file: `${NAMESPACES}/board-vars.ts`, members: { fn: "describeBoardVars" } },
+    { interface: "IDownloads", types: `${TYPES}/downloads.d.ts`, file: `${NAMESPACES}/downloads.ts`, members: { fn: "describeDownloads" } },
+    { interface: "IEditorRegistry", types: `${TYPES}/editors.d.ts`, file: `${NAMESPACES}/editors.ts`, members: { fn: "describeEditorRegistry" } },
+    { interface: "ILanguages", types: `${TYPES}/languages.d.ts`, file: `${NAMESPACES}/languages.ts`, members: { fn: "describeLanguages" } },
+    { interface: "IRecentFiles", types: `${TYPES}/recent.d.ts`, file: `${NAMESPACES}/recent.ts`, members: { fn: "describeRecentFiles" } },
+    { interface: "IThemes", types: `${TYPES}/themes.d.ts`, file: `${NAMESPACES}/themes.ts`, members: { fn: "describeThemes" } },
+    { interface: "ISiteExtensions", types: `${TYPES}/site-extensions.d.ts`, file: `${NAMESPACES}/site-extensions.ts`, members: { fn: "describeSiteExtensions" } },
+    { interface: "IProc", types: `${TYPES}/proc.d.ts`, file: `${NAMESPACES}/proc.ts`, members: { fn: "describeProcess" } },
+    { interface: "IUserInterface", types: `${TYPES}/ui.d.ts`, file: `${NAMESPACES}/ui.ts`, members: { fn: "describeUserInterface" } },
 ];
 
 // Call-policy table (US-2325 / US-2326): every key must be carried by a descriptor row on its host(s), and every
@@ -63,6 +75,8 @@ const MEMBER_ALLOWLIST = {
     "BrowserEditorFacade.releaseFromTestRun": "tier open, ungated on purpose: runner cleanup must always work; nothing to undo on a user-opened private page",
     "IBoards.assetsBaseUrl": "descriptor-provided constant (provide in namespaces/boards.ts); not on the runtime IBoards object",
     "IBoards.manifestUrl": "descriptor-provided constant (provide in namespaces/boards.ts); not on the runtime IBoards object",
+    "IDownloads.init": "internal bootstrap method (app.ts starts the service); typed in downloads.d.ts but not an agent member",
+    "IUserInterface.guide": "agent-only walkthrough node (provide in namespaces/ui.ts returns ui-guide.ts); not on the script IUserInterface",
 };
 
 const diagnostics = [];
@@ -510,8 +524,9 @@ function checkNamespacePair(pair) {
     for (const [name, kind] of inherited) if (!members.has(name)) members.set(name, kind);
     for (const [name, kind] of members) {
         const row = rows.get(name);
-        if (!row) diagnostics.push(`${pair.file}: ${pair.interface}.${name}: ${kind} missing from the descriptor`);
-        else if (row.kind !== kind) diagnostics.push(`${row.file}: ${pair.interface}.${name}: kind mismatch (row is ${row.kind}, interface has a ${kind})`);
+        if (!row) {
+            if (!allowed(`${pair.interface}.${name}`)) diagnostics.push(`${pair.file}: ${pair.interface}.${name}: ${kind} missing from the descriptor`);
+        } else if (row.kind !== kind) diagnostics.push(`${row.file}: ${pair.interface}.${name}: kind mismatch (row is ${row.kind}, interface has a ${kind})`);
     }
     for (const [name, row] of rows) {
         if (members.has(name) || row.hidden || allowed(`${pair.interface}.${name}`)) continue;
