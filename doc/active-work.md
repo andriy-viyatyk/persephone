@@ -8,8 +8,6 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
-*(none)*
-
 ## Planned
 
 - *(no epic)*
@@ -19,7 +17,7 @@ Overview of all active and planned epics and tasks.
   - [ ] US-2303: A Board Info page restored after a window restart comes back as an "Empty" tab (seen in EPIC-229; likely the source of the "Empty" tabs EPIC-227 left) — not investigated
   - [ ] US-2353: A board tree page opened by `persephone.openTree` shows the tab title "Empty" instead of the tree's name (seen in EPIC-239 live checks on the demo board's "open demo/mem tree"; unchanged with US-2352's title lookup reverted, so not caused by it; may share a cause with US-2303) — not investigated
   - [ ] US-2354: Copying an item out of a board tree whose provider's `stat()` returns no `linkKind` fails with "Board tree link metadata is missing for …" (`ProxyTreeProvider.statTransferPath`), although the guides call `linkKind` optional and the guide example and the bundled Demo board's `demo/mem` provider omit it (seen in EPIC-239 live checks; same on the code before EPIC-239, since EPIC-218). Decide: derive the kind from `isDirectory` when absent, or document it as required for transfer — not investigated
-  - [ ] US-2361: Agent-origin scripts can drive a user-opened Incognito/Tor browser page (found by EPIC-240 planning, from reading the code; not confirmed live). `script.execute` gets `app.pages[i].editor` as the `BrowserEditorFacade` directly; the shared automation members (`click`, `evaluate`, `snapshot`, `screenshot`, `networkRequests`, ...) and the facade's tier-`open` members (`getText`, `getHtml`, `navigate`, ...) have no member-level check, and `Page.restricted()` applies only on the ai-vision `call` tree. `browser-editor.md` records this as the stance for trusted `script.execute`. Decide whether agent-origin scripts (MCP `script.execute`) should be refused there while user scripts stay allowed: an origin-aware check in `BrowserAgentGate`, with those members tiered `"page"` for agent origin — not investigated
+  - [ ] US-2370: `script.execute` runs a failing expression script twice (found by EPIC-242): `ScriptEngine.execute` (`src/renderer/scripting/script-engine.ts`) wraps the awaited expression result in the `try` meant for "not an expression", so a runtime rejection re-runs the script through the statement path — side effects happen twice, the call reports `"undefined"` with `isError: false`, and the second rejection shows an "Unhandled promise rejection" alert. Repro and fix idea: backlog "`script.execute` can drop an async IIFE's value and its rejection"
   - [ ] [US-2139: Board hotkeys](tasks/US-2139-board-hotkeys/README.md) — recorded idea, not investigated: a board declares an action with a default hotkey, the user can rebind it, and it works with no board page open
 
 ## Scheduled

@@ -241,6 +241,17 @@ written; the doc carries the research notes.
   prefixes); it should read the `call` result `_meta` (`persephone/blocks`, via the shared reader's key names) like
   `src/test-host/client.ts`.
 
+### `script.execute` can drop an async IIFE's value and its rejection (found in EPIC-242; Planned as US-2370)
+
+`ScriptEngine.execute` (`src/renderer/scripting/script-engine.ts`) first runs a statement-free script as an expression,
+inside a `try` that also covers `await scriptResult`. A runtime rejection is therefore treated like "not an expression":
+the script **runs a second time** through `wrapScriptWithImplicitReturn`, so side effects before the failure happen twice
+(an `addEditorPage` call created two pages). When the regex in that second path sees a `return` it runs the code as-is:
+`script.execute` returns `"undefined"` with `isError: false`, and the second rejection becomes an "Unhandled promise
+rejection" alert. Repro: `script.execute` with `(async () => { const p = undefined; const r = {}; r.s = p.x; return 1; })()`.
+Fix idea: catch only the `new Function` compile error in the expression attempt, never the awaited result; longer term
+parse with the transpiler's AST instead of line regexes.
+
 ### Memory growth left open by US-2264
 
 US-2264 (2026-11-30) fixed four leaks and added `main.runtime.processes`. Measure with short stress

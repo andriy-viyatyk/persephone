@@ -1,4 +1,5 @@
 import type { SiteAction, SiteActionOutcome } from "./site-extensions";
+import type { IAutomationMethods } from "./automation";
 
 /**
  * IBrowserEditor — script interface for browser pages.
@@ -221,7 +222,7 @@ export interface IBrowserPageError {
     readonly timestamp: number;
 }
 
-export interface IBrowserEditor {
+export interface IBrowserEditor extends IAutomationMethods {
     readonly id: "browser-view";
     readonly name: string;
     /** Live real BrowserWindow pop-ups opened by this page. Popup IDs are runtime-only content targets. */
@@ -312,44 +313,6 @@ export interface IBrowserEditor {
     /** Switch to a tab (make it active/visible). */
     switchTab(tabId: string): void;
 
-    // --- Evaluate ---
-
-    /**
-     * Run JavaScript in the page and return the result.
-     * Supports async expressions (awaited automatically).
-     */
-    evaluate(expression: string | IBrowserEvaluateFunction, options?: IBrowserEvaluateOptions): Promise<unknown>;
-
-    /**
-     * Get an accessibility snapshot of the page as a YAML-like tree.
-     * Format matches Playwright MCP's browser_snapshot output. It may begin with
-     * `# <overlay>` when a modal covers the page. Pass a returned ref explicitly as
-     * `{ ref: "e52" }`; plain strings accept CSS, text=, role=, label=, placeholder=, testid=, title= or alt=.
-     *
-     * @example
-     * const snapshot = await browser.snapshot();
-     * // - heading "Page Title" [level=1] [ref=e40]
-     * // - textbox "Search" [ref=e52]
-     * // - button "Submit" [ref=e65]
-     * await browser.snapshot({ interactive: true });
-     * await browser.snapshot({ root: { ref: "e40" }, maxChars: 8000 });
-     */
-    snapshot(options?: { tabId?: string; root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number }): Promise<string>;
-    /** Focus a visible element without dispatching pointer input. */
-    focus(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
-    /** Trusted click at selected page viewport CSS pixels from the top-left. */
-    clickAt(position: IBrowserMousePosition, options?: IBrowserCoordinateOptions): Promise<void>;
-    /** Trusted drag between selected page viewport CSS pixel coordinates. */
-    dragTo(points: { from: IBrowserMousePosition; to: IBrowserMousePosition }, options?: IBrowserDragTimingOptions): Promise<void>;
-    /** Move to a locator (with hover actionability) or viewport CSS pixel point and press a button (left by default); the button stays held until mouseUp. */
-    mouseDown(target: IBrowserPointerTarget, options?: IBrowserPointerOptions): Promise<void>;
-    /** Move to a locator or viewport CSS pixel point; steps defaults to one and preserves held-button state. */
-    mouseMove(target: IBrowserPointerTarget, options?: IBrowserMouseMoveOptions): Promise<void>;
-    /** Release the selected held button (left by default); omit target to release at the last pointer point. */
-    mouseUp(target?: IBrowserPointerTarget, options?: IBrowserPointerOptions): Promise<void>;
-    /** Send trusted wheel deltas in CSS pixels at target or the last tracked pointer point. */
-    wheel(delta: IBrowserWheelDelta, target?: IBrowserPointerTarget, options?: IBrowserWheelOptions): Promise<void>;
-
     // --- Query methods ---
 
     /** Get textContent by CSS, text=, role=, label=, placeholder=, testid=, title=, alt= or explicit snapshot ref. Returns null if not found. */
@@ -367,79 +330,13 @@ export interface IBrowserEditor {
     /** Check whether a CSS, text=, role=, label=, placeholder=, testid=, title=, alt= locator or explicit snapshot ref identifies an element. */
     exists(locator: IBrowserElementLocator, options?: { tabId?: string }): Promise<boolean>;
 
-    /** Count resolver matches immediately; nth selects a zero-based match among all matches (hidden included). */
-    count(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<number>;
-    /** Read visibility immediately; zero matches returns false and multiple matches (hidden included) are strict. */
-    isVisible(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    /** Read enabled state immediately using native disabled and inherited aria-disabled rules. */
-    isEnabled(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    /** Read native or supported ARIA checked state immediately. */
-    isChecked(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    /** Read untrimmed innerText from one HTML element among all matches (hidden included). */
-    innerText(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string>;
-    /** Read innerText for every resolver match (hidden included), in resolver order. */
-    allInnerTexts(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string[]>;
-    /** Read a visible element's CSS-pixel box relative to the target viewport, or null when it is not visible; several matches fail. */
-    boundingBox(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<{ x: number; y: number; width: number; height: number } | null>;
-    /** Capture bounded element fields; role and name are Chromium accessibility facts. */
-    query(locator: IBrowserElementLocator, options?: IBrowserQueryOptions): Promise<IBrowserQueryResult>;
-    /** Poll a page function until it returns a truthy JSON value or the timeout expires. */
-    waitForFunction(fn: string | IBrowserEvaluateFunction, options?: IBrowserWaitForFunctionOptions): Promise<IBrowserJsonValue>;
-
     // --- Interaction methods ---
 
-    /** Click by CSS, text=, role=, label=, placeholder=, testid=, title=, alt= locator or ref using trusted mouse input by default. */
-    click(locator: IBrowserElementLocator, options?: IBrowserClickOptions): Promise<void>;
-
-    /** Move the page pointer over a CSS, text=, role=, label=, placeholder=, testid=, title=, alt= locator or ref. */
-    hover(locator: IBrowserElementLocator, options?: IBrowserHoverOptions): Promise<void>;
-
-    /**
-     * Type text into an input/textarea. Clears existing value first.
-     * Dispatches input and change events for framework compatibility.
-     * Throws if not found.
-     */
-    type(locator: IBrowserElementLocator, text: string, options?: IBrowserTypeOptions): Promise<void>;
-
-    /** Select an option in a <select> element by value. Throws if not found. */
-    select(locator: IBrowserElementLocator, values: string | string[], options?: IBrowserSelectOptions): Promise<void>;
-
-    /** Check a checkbox or radio button. Throws if not found. */
-    check(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
-
-    /** Uncheck a checkbox. Throws if not found. */
-    uncheck(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
-
-    /** Clear the value of an input/textarea. Throws if not found. */
-    clear(locator: IBrowserElementLocator, options?: IBrowserTypeOptions): Promise<void>;
-
-    /** Drag between actionable elements in the same frame. */
-    drag(source: IBrowserElementLocator, destination: IBrowserDragDestination, options?: IBrowserDragOptions): Promise<void>;
-    /** Fill named locator actions in order, stopping at the first failing field. */
-    fillForm(fields: IBrowserFormField[]): Promise<void>;
-    /** Assign local files directly to an input[type=file], including hidden inputs. */
-    setInputFiles(locator: IBrowserElementLocator, paths: string[], options?: { tabId?: string }): Promise<void>;
-
-    /** Wait for one selector, text, textGone, or time condition; selector state defaults to attached. */
-    waitFor(options: {
-        selector?: string;
-        state?: IBrowserWaitState;
-        text?: string;
-        textGone?: string;
-        time?: number;
-        timeout?: number;
-        tabId?: string;
-    }): Promise<void>;
-
-    /** Capture the selected tab as a PNG; unavailable sessions return undefined. */
-    screenshot(options?: IBrowserScreenshotOptions): Promise<IBrowserScreenshot | undefined>;
     /** Emulate browser page viewport metrics inside the existing webview box. */
     setViewport(options: IBrowserViewportOptions): Promise<void>;
     /** Clear selected tab viewport emulation. */
     clearViewport(options?: { tabId?: string }): Promise<void>;
 
-    /** Get request history. Response bodies require includeBodies and may contain secrets. */
-    networkRequests(options?: IBrowserNetworkRequestsOptions): Promise<IBrowserNetworkRequest[]>;
     /** Read and optionally update per-page JavaScript dialog policy and recent dialog records. */
     dialogs(options?: { tabId?: string; policy?: IBrowserDialogPolicy }): Promise<{ policy: IBrowserDialogPolicy; dialogs: IBrowserDialogRecord[] }>;
     /** Resolve a pending page-authored JavaScript dialog. */
@@ -454,11 +351,6 @@ export interface IBrowserEditor {
     trustSiteExtension(): Promise<{ status: "trusted" | "changed" | "unavailable" | "not-current" | "no-prompt"; id?: string; hosts?: string[]; fetchHosts?: string[] }>;
     /** Answer the active document's site-extension trust bar with Not now. */
     dismissSiteExtensionTrustPrompt(): { status: "dismissed" | "no-prompt" };
-    /** Read recent copied console records, optionally filtered by epoch-millisecond receipt time and level. */
-    consoleMessages(options?: { tabId?: string; since?: number; level?: IBrowserConsoleLevel }): Promise<IBrowserConsoleMessage[]>;
-    /** Read recent uncaught page exceptions. */
-    pageErrors(options?: { tabId?: string }): Promise<IBrowserPageError[]>;
-
     // --- Wait methods ---
 
     /**
@@ -479,21 +371,9 @@ export interface IBrowserEditor {
     /** Wait for exact string or RegExp match on the main-frame URL, including SPA/hash changes. */
     waitForURL(pattern: string | RegExp | { regex: string; flags?: string }, options?: IBrowserNavigationOptions): Promise<IBrowserNavigationResult>;
 
-    /** Arm before the triggering action; strings match exactly, RegExp supports query matching. Resolves on the final response's headers; with `includeBody`, once its body finishes loading. */
-    waitForResponse(urlOrRegex: string | RegExp | { regex: string; flags?: string }, options?: IBrowserResponseWaitOptions): Promise<IBrowserResponse>;
-
     /** Wait for a specified number of milliseconds. */
     wait(ms: number): Promise<void>;
 
-    /**
-     * Press a key or key combination via CDP.
-     * Supports compound keys: "Control+a", "Shift+Enter", "Control+Shift+Delete".
-     */
-    pressKey(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
-    /** Hold a key down; pair with keyUp to release it. */
-    keyDown(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
-    /** Release a key held by keyDown. */
-    keyUp(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
 }
 
 export interface IBrowserStorageEntry { name: string; value: string; }

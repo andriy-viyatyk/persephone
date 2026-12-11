@@ -34,7 +34,7 @@ export class TestWindowOperations {
     }
 
     selectTestWindow(selector: string): TestWindowIdentity | { count: number } {
-        if (typeof selector !== "string" || !selector) throw new Error("--window requires a window index or title substring.");
+        if (typeof selector !== "string" || !selector) throw new Error("Window selector requires a window index, name: or title substring.");
         if (selector.startsWith("name:")) {
             const name = normalizeWindowName(selector.slice(5)).toLowerCase();
             const matches = this.windows.allWindowData().flatMap((record) => {
@@ -47,7 +47,7 @@ export class TestWindowOperations {
         const numeric = /^\d+$/.test(selector);
         if (numeric) {
             const index = Number(selector);
-            if (!Number.isSafeInteger(index)) throw new Error("--window numeric index must be a non-negative safe integer.");
+            if (!Number.isSafeInteger(index)) throw new Error("Window selector numeric index must be a non-negative safe integer.");
             const record = this.windows.findWindowDataByIndex(index);
             const identity = record && this.liveIdentity(record);
             return identity ?? { count: 0 };

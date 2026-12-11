@@ -1,6 +1,8 @@
 import { settings } from "../../api/settings";
 import { EditorFacadeBase } from "./EditorFacadeBase";
-import { AutomationSurface } from "./AutomationSurface";
+import { AutomationSurface } from "../../automation/AutomationSurface";
+import { applyAutomationMethods } from "../../automation/automation-methods";
+import type { IAutomationMethods, ITabOption, IWaitOptions } from "../../api/types/automation";
 import type { BrowserEditor } from "../../editors/browser/BrowserEditor";
 import { BrowserPageRemoteTimeoutError, type BrowserAiVisionRegistration } from "../../editors/browser/BrowserPageRemote";
 import { elementExists, getElementAttribute, getElementHtml, getElementText, getElementValue, waitFor } from "../../automation/queries";
@@ -9,13 +11,14 @@ import { setViewport as setViewportOperation, clearViewport as clearViewportOper
 import { navigateAndWait as navigateAndWaitOperation, navigateBackAndWait, waitForNavigationEvents, type UrlPatternInput } from "../../automation/navigation";
 import { resolveElementLocator } from "../../automation/locator";
 import { createRemoteProxy, DEFAULT_MAX_LENGTH, type IAiNodeShape, type IAiVisible, type IAiVisionDescriptor, type IAiVisionShape } from "ai-vision";
-import type { IBrowserActionOptions, IBrowserClickOptions, IBrowserCoordinateOptions, IBrowserEditor, IBrowserElementLocator, IBrowserHoverOptions, IBrowserKeyboardOptions, IBrowserNetworkRequest, IBrowserNetworkRequestsOptions, IBrowserResponse, IBrowserResponseWaitOptions, IBrowserScreenshot, IBrowserScreenshotOptions, IBrowserSelectOptions, IBrowserTab, IBrowserTypeOptions, IBrowserDialogPolicy, IBrowserConsoleLevel, IBrowserDragDestination, IBrowserDragOptions, IBrowserFormField, IBrowserViewportOptions, IBrowserEvaluateOptions, IBrowserEvaluateFunction, IBrowserLocatorReadOptions, IBrowserQueryOptions, IBrowserQueryResult, IBrowserWaitForFunctionOptions, IBrowserJsonValue, IBrowserPointerTarget, IBrowserPointerOptions, IBrowserMouseMoveOptions, IBrowserWheelOptions, IBrowserWheelDelta, ITemporarySiteExtensionOptions, ITemporarySiteExtensionAttachResult, ITemporarySiteExtensionDetachResult, ITemporarySiteExtensionListItem, IBrowserStorage, IBrowserStorageState, IBrowserClipboard, IBrowserClock, BrowserRouteAction as BrowserRouteApiAction, BrowserRouteOptions as BrowserRouteApiOptions, BrowserUrlPattern } from "../../api/types/browser-editor";
+import type { IBrowserEditor, IBrowserElementLocator, IBrowserTab, IBrowserDialogPolicy, IBrowserViewportOptions, ITemporarySiteExtensionOptions, ITemporarySiteExtensionAttachResult, ITemporarySiteExtensionDetachResult, ITemporarySiteExtensionListItem, IBrowserStorage, IBrowserStorageState, IBrowserClipboard, IBrowserClock, BrowserRouteAction as BrowserRouteApiAction, BrowserRouteOptions as BrowserRouteApiOptions, BrowserUrlPattern } from "../../api/types/browser-editor";
 import type { BrowserTestRunRelease, BrowserTestRunStatus } from "../../../shared/browser-test-run-release";
 import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../ai-vision/browser-automation-members";
 import { BROWSER_PLAYWRIGHT_ALIAS_MEMBERS, provideBrowserPlaywrightAlias, suggestBrowserPlaywrightName } from "../ai-vision/browser-playwright-aliases";
 import { remoteAppTimeout } from "../ai-vision/remote-app-call";
 import { toBrowserTab } from "./browser-tab-projection";
 import type { IAiCallContext } from "../ai-vision/root";
+import { isAgentCaller } from "../script-origin";
 import type { NavigationWaitOptions, NavigationWaitResult, BrowserDownloadWaitOptions } from "../../../ipc/browser-ipc";
 import { BrowserStorageState } from "../../editors/browser/BrowserStorageState";
 import { BrowserRequestRoutes } from "../../editors/browser/BrowserRequestRoutes";
@@ -28,17 +31,7 @@ import { APP_MEMBER, BROWSER_EDITOR_HELP, BROWSER_EDITOR_MEMBERS, BROWSER_ELEMEN
 import { toBrowserAgentMember } from "./browser/browser-member-tier";
 
 
-/** Options for targeting a specific browser tab. */
-interface TabOption {
-    tabId?: string;
-}
-
-/** Options for wait methods. */
-interface WaitOption extends TabOption {
-    timeout?: number;
-}
-
-interface BrowserNavigationOptions extends WaitOption, NavigationWaitOptions {}
+interface BrowserNavigationOptions extends IWaitOptions, NavigationWaitOptions {}
 
 
 
@@ -50,6 +43,7 @@ interface BrowserNavigationOptions extends WaitOption, NavigationWaitOptions {}
  * - Exposes navigation, automation, and tab management methods
  * - All automation methods accept optional { tabId } to target specific tabs
  */
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- members come from applyAutomationMethods
 export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> implements IAiVisible, IBrowserEditor {
     private readonly automation: AutomationSurface;
     private readonly storageStateWorkflow: BrowserStorageState;
@@ -70,6 +64,7 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
         this.automation = new AutomationSurface({
             target: model.target,
             host: "browser",
+            access: () => this.model.agentGate.requireAgentCallerAccess(this.agentCaller),
             tipUrl: (tabId) => this.tipUrl(tabId),
             recordTip: (url, operation) => this.callContext?.tipCollector?.record(url, operation),
         });
@@ -82,9 +77,12 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
         this.requestRoutes = new BrowserRequestRoutes(model);
     }
 
+    /** True when an agent (script.execute, the call tree, a board's persephone.call) is calling this facade. */
+    private get agentCaller(): boolean { return isAgentCaller(this.callContext?.origin); }
+
     /** Asks the agent gate for the member's declared tier (browser-editor-facade-definitions.ts). */
     private requireTier(member: BrowserFacadeMemberName): void {
-        BROWSER_FACADE_TIERS.require(this.model.agentGate, member);
+        BROWSER_FACADE_TIERS.require(this.model.agentGate, member, this.agentCaller);
     }
 
     private fullscreenKey(options?: { tabId?: string }): string {
@@ -215,10 +213,12 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
 
     /** The active tab's committed values, which the member summaries expose. */
     get url(): string | undefined {
+        this.requireTier("url");
         return this.model.currentUrl;
     }
 
     get title(): string | undefined {
+        this.requireTier("title");
         return this.model.activeTab?.pageTitle || undefined;
     }
 
@@ -260,27 +260,13 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
         }, { passive: false, tip: false });
     }
 
-    /** Run JavaScript in the page and return the result. */
-    evaluate(expression: string | IBrowserEvaluateFunction, options?: IBrowserEvaluateOptions): Promise<unknown> { return this.automation.evaluate(expression, options); }
-
-    /**
-     * Get an accessibility snapshot of the page as a YAML-like tree.
-     * Format matches Playwright MCP's accessibility-snapshot output.
-     * Each interactive element has a ref (e.g., ref=e52) usable for targeting.
-     */
-    snapshot(options?: TabOption & {
-        root?: string | { ref: string };
-        interactive?: boolean;
-        maxNodes?: number;
-        maxChars?: number;
-    }): Promise<string> { return this.automation.snapshot(options); }
-
     // =====================================================================
     // Tab management
     // =====================================================================
 
     /** List of all open tabs in this browser page. */
     get tabs(): IBrowserTab[] {
+        this.requireTier("tabs");
         const target = this.model.target;
         // `target.tabs` appends popup windows; the browser's `tabs` lists only tab-strip tabs.
         return target.tabs.filter(tab => !target.isPopup(tab.id)).map(toBrowserTab);
@@ -288,17 +274,20 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
 
     /** The active tab. */
     get activeTab(): IBrowserTab | undefined {
+        this.requireTier("activeTab");
         const tab = this.model.target.activeTab;
         return tab ? toBrowserTab(tab) : undefined;
     }
 
     /** Open a new tab. Returns the new tab's ID. */
     addTab(url?: string): string {
+        this.requireTier("addTab");
         return this.model.addTab(url);
     }
 
     /** Close a tab. Defaults to active tab. */
     closeTab(tabId?: string): "Tab closed" {
+        this.requireTier("closeTab");
         const id = tabId || this.model.state.get().activeTabId;
         if (id) this.model.target.assertTabId(id, "closeTab");
         this.model.tabs.closeTab(id);
@@ -307,6 +296,7 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
 
     /** Switch to a tab. */
     switchTab(tabId: string): void {
+        this.requireTier("switchTab");
         this.model.target.assertTabId(tabId, "switchTab");
         this.model.tabs.switchTab(tabId);
     }
@@ -324,100 +314,58 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
     // =====================================================================
 
     /** Get textContent of an element. Returns null if not found. */
-    getText(locator: IBrowserElementLocator, options?: TabOption): Promise<string | null> {
+    getText(locator: IBrowserElementLocator, options?: ITabOption): Promise<string | null> {
         return this.automation.runHostOperation("getText", options?.tabId,
             () => getElementText(this.model.target, resolveElementLocator(locator), options?.tabId), { passive: false, tip: true });
     }
 
     /** Get the value of an input/textarea/select. Returns null if not found. */
-    getValue(locator: IBrowserElementLocator, options?: TabOption): Promise<string | null> {
+    getValue(locator: IBrowserElementLocator, options?: ITabOption): Promise<string | null> {
         return this.automation.runHostOperation("getValue", options?.tabId,
             () => getElementValue(this.model.target, resolveElementLocator(locator), options?.tabId), { passive: false, tip: true });
     }
 
     /** Get an attribute value. Returns null if element or attribute not found. */
-    getAttribute(locator: IBrowserElementLocator, attribute: string, options?: TabOption): Promise<string | null> {
+    getAttribute(locator: IBrowserElementLocator, attribute: string, options?: ITabOption): Promise<string | null> {
         return this.automation.runHostOperation("getAttribute", options?.tabId,
             () => getElementAttribute(this.model.target, resolveElementLocator(locator), attribute, options?.tabId), { passive: false, tip: true });
     }
 
     /** Get innerHTML of an element. Returns null if not found. */
-    getHtml(locator: IBrowserElementLocator, options?: TabOption): Promise<string | null> {
+    getHtml(locator: IBrowserElementLocator, options?: ITabOption): Promise<string | null> {
         return this.automation.runHostOperation("getHtml", options?.tabId,
             () => getElementHtml(this.model.target, resolveElementLocator(locator), options?.tabId), { passive: false, tip: true });
     }
 
     /** Check if an element exists on the page. */
-    exists(locator: IBrowserElementLocator, options?: TabOption): Promise<boolean> {
+    exists(locator: IBrowserElementLocator, options?: ITabOption): Promise<boolean> {
         return this.automation.runHostOperation("exists", options?.tabId,
             () => elementExists(this.model.target, resolveElementLocator(locator), options?.tabId), { passive: false, tip: true });
     }
 
-    count(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<number> { return this.automation.count(locator, options); }
-    isVisible(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean> { return this.automation.isVisible(locator, options); }
-    isEnabled(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean> { return this.automation.isEnabled(locator, options); }
-    isChecked(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean> { return this.automation.isChecked(locator, options); }
-    innerText(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string> { return this.automation.innerText(locator, options); }
-    allInnerTexts(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string[]> { return this.automation.allInnerTexts(locator, options); }
-    boundingBox(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<{ x: number; y: number; width: number; height: number } | null> { return this.automation.boundingBox(locator, options); }
-    query(locator: IBrowserElementLocator, options?: IBrowserQueryOptions): Promise<IBrowserQueryResult> { return this.automation.query(locator, options); }
-    waitForFunction(fn: string | IBrowserEvaluateFunction, options?: IBrowserWaitForFunctionOptions): Promise<IBrowserJsonValue> { return this.automation.waitForFunction(fn, options); }
-
     // =====================================================================
     // Interaction methods
     // =====================================================================
-
-    /** Click an element. Throws if not found. */
-    click(locator: IBrowserElementLocator, options?: IBrowserClickOptions): Promise<void> { return this.automation.click(locator, options); }
-
-    /** Hover an element by CSS selector or explicit accessibility ref. */
-    hover(locator: IBrowserElementLocator, options?: IBrowserHoverOptions): Promise<void> { return this.automation.hover(locator, options); }
-
-    /** Type text into an input/textarea/contentEditable. Clears existing value first. Throws if not found. */
-    type(locator: IBrowserElementLocator, text: string, options?: IBrowserTypeOptions): Promise<void> { return this.automation.type(locator, text, options); }
-
-    /** Select an option in a <select> element by value. Throws if not found. */
-    select(locator: IBrowserElementLocator, value: string | string[], options?: IBrowserSelectOptions): Promise<void> { return this.automation.select(locator, value, options); }
-
-    /** Capture the selected browser tab as a PNG, or undefined when its session is unavailable. */
-    screenshot(options?: IBrowserScreenshotOptions): Promise<IBrowserScreenshot | undefined> { return this.automation.screenshot(options); }
-
-    focus(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void> { return this.automation.focus(locator, options); }
-    clickAt(position: { x: number; y: number }, options?: IBrowserCoordinateOptions): Promise<void> { return this.automation.clickAt(position, options); }
-    dragTo(points: { from: { x: number; y: number }; to: { x: number; y: number } }, options?: { tabId?: string; steps?: number; holdMs?: number }): Promise<void> { return this.automation.dragTo(points, options); }
-    mouseDown(target: IBrowserPointerTarget, options?: IBrowserPointerOptions): Promise<void> { return this.automation.mouseDown(target, options); }
-    mouseMove(target: IBrowserPointerTarget, options?: IBrowserMouseMoveOptions): Promise<void> { return this.automation.mouseMove(target, options); }
-    mouseUp(target?: IBrowserPointerTarget, options?: IBrowserPointerOptions): Promise<void> { return this.automation.mouseUp(target, options); }
-    wheel(delta: IBrowserWheelDelta, target?: IBrowserPointerTarget, options?: IBrowserWheelOptions): Promise<void> { return this.automation.wheel(delta, target, options); }
-    drag(source: IBrowserElementLocator, destination: IBrowserDragDestination, options?: IBrowserDragOptions): Promise<void> { return this.automation.drag(source, destination, options); }
-
-    fillForm(fields: IBrowserFormField[]): Promise<void> { return this.automation.fillForm(fields); }
-
-    setInputFiles(locator: IBrowserElementLocator, paths: string[], options?: TabOption): Promise<void> { return this.automation.setInputFiles(locator, paths, options); }
 
     setViewport(options: IBrowserViewportOptions): Promise<void> {
         return this.automation.runHostOperation("setViewport", options.tabId,
             () => setViewportOperation(this.model.target, options), { passive: false, tip: false });
     }
 
-    clearViewport(options?: TabOption): Promise<void> {
+    clearViewport(options?: ITabOption): Promise<void> {
         return this.automation.runHostOperation("clearViewport", options?.tabId,
             () => clearViewportOperation(this.model.target, options), { passive: false, tip: false });
     }
 
-    /** Read the recorded network requests for the selected browser tab. */
-    networkRequests(options?: IBrowserNetworkRequestsOptions): Promise<IBrowserNetworkRequest[]> { return this.automation.networkRequests(options); }
-
     /** Read the active HTTPS tab's Chromium certificate chain, or undefined when unavailable. */
     getCertificate(): Promise<{ url: string; certificates: string[] } | undefined> {
+        this.requireTier("getCertificate");
         return this.model.sitePermissions.getCertificate();
     }
 
-    check(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void> { return this.automation.check(locator, options); }
+    dialogs(options?: ITabOption & { policy?: IBrowserDialogPolicy }): Promise<Awaited<ReturnType<typeof dialogs>>> { return this.automation.dialogs(options); }
 
-    dialogs(options?: TabOption & { policy?: IBrowserDialogPolicy }): Promise<Awaited<ReturnType<typeof dialogs>>> { return this.automation.dialogs(options); }
-
-    handleDialog(accept: boolean, promptText?: string, options?: TabOption): Promise<void> { return this.automation.handleDialog(accept, promptText, options); }
+    handleDialog(accept: boolean, promptText?: string, options?: ITabOption): Promise<void> { return this.automation.handleDialog(accept, promptText, options); }
 
     get siteActions() {
         this.requireTier("siteActions");
@@ -473,9 +421,9 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
         return this.downloadCapture.wait(options, () => this.requireTier("waitForDownload"));
     }
 
-    get storage(): IBrowserStorage { return this.storageFacade; }
-    get clipboard(): IBrowserClipboard { return this.clipboardFacade; }
-    get clock(): IBrowserClock { return this.clockFacade; }
+    get storage(): IBrowserStorage { this.requireTier("storage"); return this.storageFacade; }
+    get clipboard(): IBrowserClipboard { this.requireTier("clipboard"); return this.clipboardFacade; }
+    get clock(): IBrowserClock { this.requireTier("clock"); return this.clockFacade; }
 
     /** Runner call: "adopted", or "waiting-for-user" while the user's consent prompt for a page they opened is open. */
     adoptForTestRun(runId?: string): Promise<"adopted" | "waiting-for-user"> {
@@ -484,6 +432,7 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
         return this.model.testPowerAdoption.adopt(runId);
     }
     /** Runner call: undo what the run added to this page, release held input, then drop the adoption (tier "open": it must always work). */
+    // Not gated on purpose: the runner calls it as cleanup and it must always work. It only undoes what a run added, and a user-opened private page can never be adopted, so there is nothing to undo on one.
     releaseFromTestRun(): Promise<BrowserTestRunRelease> {
         return this.model.testRun.release();
     }
@@ -549,41 +498,18 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
         return { status: "dismissed" };
     }
 
-    async consoleMessages(options?: TabOption & { since?: number; level?: IBrowserConsoleLevel }) {
-        return this.automation.consoleMessages(options);
-    }
-
-    async pageErrors(options?: TabOption) {
-        return this.automation.pageErrors(options);
-    }
-
-    uncheck(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void> { return this.automation.uncheck(locator, options); }
-
-    clear(locator: IBrowserElementLocator, options?: IBrowserTypeOptions): Promise<void> { return this.automation.clear(locator, options); }
-
     // =====================================================================
     // Wait methods
     // =====================================================================
 
     /** Wait for a selector state using 100 ms timers; attached preserves the legacy default. */
-    waitForSelector(selector: string, options?: WaitOption & { state?: "attached" | "detached" | "visible" | "hidden" }): Promise<void> {
+    waitForSelector(selector: string, options?: IWaitOptions & { state?: "attached" | "detached" | "visible" | "hidden" }): Promise<void> {
         const timeout = options?.timeout ?? 10_000;
         return this.automation.runHostOperation("waitForSelector", options?.tabId, () => waitFor(this.model.target, {
             mode: { kind: "selector", selector: resolveElementLocator(selector).selector, state: options?.state ?? "attached" },
             timeout, tabId: options?.tabId,
         }), { passive: false, tip: false });
     }
-
-    /** Wait for exactly one selector, text, textGone, or time condition. */
-    waitFor(options: {
-        selector?: string;
-        state?: "attached" | "detached" | "visible" | "hidden";
-        text?: string;
-        textGone?: string;
-        time?: number;
-        timeout?: number;
-        tabId?: string;
-    }): Promise<void> { return this.automation.waitFor(options); }
 
     /** Wait for a next or in-progress main-frame navigation using CDP events. */
     waitForNavigation(options?: BrowserNavigationOptions): Promise<NavigationWaitResult> {
@@ -597,24 +523,17 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
             () => waitForNavigationEvents(this.model.target, () => {}, { ...options, kind: "url", urlPattern: pattern }), { passive: false, tip: false });
     }
 
-    waitForResponse(urlOrRegex: UrlPatternInput, options?: IBrowserResponseWaitOptions): Promise<IBrowserResponse> { return this.automation.waitForResponse(urlOrRegex, options); }
-
     /** Wait for a specified number of milliseconds. */
     wait(ms: number): Promise<void> {
         return this.automation.runHostOperation("wait", undefined,
             () => new Promise<void>((resolve) => setTimeout(resolve, ms)), { passive: false, tip: false });
     }
 
-    /**
-     * Press a key or key combination via CDP.
-     * Supports compound keys: "Control+a", "Shift+Enter", "Control+Shift+Delete".
-     */
-    pressKey(key: string, options?: IBrowserKeyboardOptions): Promise<void> { return this.automation.pressKey(key, options); }
-
-    keyDown(key: string, options?: IBrowserKeyboardOptions): Promise<void> { return this.automation.keyDown(key, options); }
-
-    keyUp(key: string, options?: IBrowserKeyboardOptions): Promise<void> { return this.automation.keyUp(key, options); }
 }
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- members come from applyAutomationMethods
+export interface BrowserEditorFacade extends IAutomationMethods {}
+applyAutomationMethods(BrowserEditorFacade);
 
 function labelPageShape(shape: IAiVisionShape): IAiVisionShape {
     const labelNode = (node: IAiNodeShape, root: boolean): IAiNodeShape => ({

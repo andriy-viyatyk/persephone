@@ -2,7 +2,7 @@ import { codedError } from "../../../shared/coded-error";
 import { agentMayAccessBrowserPage, agentMayUseBrowserTestPower, BROWSER_TEST_POWER_REFUSAL, privateBrowserRefusal, type IBrowserAccessFlags } from "./agent-access";
 import type { BrowserEditor } from "./BrowserEditor";
 
-/** What a browser agent member needs: nothing of its own ("open"), page access, or test power. */
+/** What a browser agent member needs: nothing of its own ("open": open to the user's own scripts; an agent caller needs page access), page access, or test power. */
 export type BrowserMemberTier = "open" | "page" | "test";
 
 /** Re-checks the same tier after an await (power can be released while a call waits). */
@@ -40,8 +40,14 @@ export class BrowserAgentGate {
         if (!agentMayUseBrowserTestPower(this.model.state.get())) throw new Error(BROWSER_TEST_POWER_REFUSAL);
     }
 
-    require(tier: BrowserMemberTier): void {
-        if (tier === "page") this.requireAccess();
-        else if (tier === "test") this.requireTestPower();
+    /** An agent caller is held to page access even on a tier "open" member; the user's own scripts are not. */
+    requireAgentCallerAccess(agentCaller: boolean): void {
+        if (agentCaller) this.requireAccess();
+    }
+
+    require(tier: BrowserMemberTier, agentCaller = false): void {
+        if (tier === "open") this.requireAgentCallerAccess(agentCaller);
+        else if (tier === "page") this.requireAccess();
+        else this.requireTestPower();
     }
 }

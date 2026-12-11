@@ -1,7 +1,9 @@
 // Describe-table drift check (run by `npm run lint`, also `npm run describe-tables:check`).
 // AST-only (no ts.Program): compares the AiVision describe tables with the facade classes, the namespace
-// interfaces in the `.d.ts` files, the call-policy table, and the browser member tiers (US-2356). See
-// doc/standards/ai-vision-descriptors.md.
+// interfaces in the `.d.ts` files, the call-policy table, and the browser member tiers (US-2356). The shared
+// automation members are not class members of BrowserEditorFacade/BoardEditorFacade (applyAutomationMethods adds them)
+// nor members of IWindowScreen (it extends Omit<IAutomationMethods, ...>): both are read from their one declaration
+// (US-2365). See doc/standards/ai-vision-descriptors.md.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import ts from "typescript";
@@ -10,6 +12,14 @@ const ROOT = process.cwd();
 const API_WRAPPER = "src/renderer/scripting/api-wrapper";
 const NAMESPACES = "src/renderer/scripting/ai-vision/namespaces";
 const TYPES = "src/renderer/api/types";
+
+// The shared automation member list and its `.d.ts` base (US-2365).
+const AUTOMATION_METHODS_FILE = "src/renderer/automation/automation-methods.ts";
+const AUTOMATION_TYPES = `${TYPES}/automation.d.ts`;
+const AUTOMATION_INTERFACE = "IAutomationMethods";
+const AUTOMATION_NAMES_CONST = "AUTOMATION_METHOD_NAMES";
+const AUTOMATION_DESCRIPTOR_FILE = "src/renderer/scripting/ai-vision/browser-automation-members.ts";
+const AUTOMATION_DESCRIPTOR_CONST = "BROWSER_AUTOMATION_MEMBERS";
 
 // The facade list is read from these files: every `new XFacade(...)` with a relative import is a registered facade.
 const REGISTRY_FILES = [`${API_WRAPPER}/register-editor-facades.ts`, `${API_WRAPPER}/editor-facade-registry.ts`];
@@ -50,6 +60,7 @@ const SUBHOST_CLASSES = { storage: "BrowserStorageFacade", clipboard: "BrowserCl
 const MEMBER_ALLOWLIST = {
     // Add intentional omissions as `"Owner.member": "one-line reason"` entries. A stale entry fails the check.
     "BrowserClipboardFacade.clearClipboardForTestRun": "reached only through the hidden BrowserEditorFacade.clearClipboardForTestRun row; not an agent member of clipboard",
+    "BrowserEditorFacade.releaseFromTestRun": "tier open, ungated on purpose: runner cleanup must always work; nothing to undo on a user-opened private page",
     "IBoards.assetsBaseUrl": "descriptor-provided constant (provide in namespaces/boards.ts); not on the runtime IBoards object",
     "IBoards.manifestUrl": "descriptor-provided constant (provide in namespaces/boards.ts); not on the runtime IBoards object",
 };
@@ -259,6 +270,36 @@ function classSurface(classDeclaration) {
     return surface;
 }
 
+/** The names in `AUTOMATION_METHOD_NAMES` (a static array of string literals), or undefined with a diagnostic. */
+let automationNamesCache;
+function automationMethodNames() {
+    if (automationNamesCache) return automationNamesCache;
+    const literal = unwrap(declarationsByName(AUTOMATION_METHODS_FILE).get(AUTOMATION_NAMES_CONST));
+    if (!literal || !ts.isArrayLiteralExpression(literal) || !literal.elements.every(ts.isStringLiteral)) {
+        diagnostics.push(`${AUTOMATION_METHODS_FILE}: ${AUTOMATION_NAMES_CONST}: dynamic automation method list`);
+        automationNamesCache = [];
+    } else {
+        automationNamesCache = literal.elements.map((item) => item.text);
+    }
+    return automationNamesCache;
+}
+
+/**
+ * Names a class gets from `applyAutomationMethods(<className>)` (a top-level statement in the class's file); empty when it
+ * does not call it. The class must hold the surface in an `automation` field.
+ */
+function inheritedSurface(classDeclaration, file, className) {
+    const applied = source(file).statements.some((statement) => ts.isExpressionStatement(statement)
+        && ts.isCallExpression(statement.expression) && ts.isIdentifier(statement.expression.expression)
+        && statement.expression.expression.text === "applyAutomationMethods"
+        && statement.expression.arguments[0] && ts.isIdentifier(statement.expression.arguments[0])
+        && statement.expression.arguments[0].text === className);
+    if (!applied) return [];
+    const hasField = classDeclaration.members.some((member) => ts.isPropertyDeclaration(member) && propertyName(member.name) === "automation");
+    if (!hasField) diagnostics.push(`${file}: ${className}: applyAutomationMethods needs an "automation" field`);
+    return automationMethodNames();
+}
+
 function findClass(file, className) {
     return source(file).statements.find((statement) => ts.isClassDeclaration(statement) && statement.name?.text === className);
 }
@@ -309,6 +350,10 @@ function checkClass({ className, file, kind }) {
     collectMembers(expression, file, className, rows);
     rowsByOwner.set(className, rows);
     const surface = classSurface(classDeclaration);
+    // Shared automation members come from applyAutomationMethods; an own definition stays authoritative.
+    for (const name of inheritedSurface(classDeclaration, file, className)) {
+        if (!surface.has(name)) surface.set(name, "method");
+    }
     const providers = ALIAS_PROVIDERS.filter((provider) => provider.host === className);
     const keys = new Set();
     for (const provider of providers) for (const key of aliasKeys(provider) ?? []) keys.add(key);
@@ -377,15 +422,74 @@ function exportedFunctionMembers(file, fnName) {
     return fn ? expression : undefined;
 }
 
+/** Members of IAutomationMethods (name -> kind) from its `.d.ts` declaration. */
+function automationInterfaceMembers() {
+    const iface = findInterface(AUTOMATION_TYPES, AUTOMATION_INTERFACE);
+    const members = new Map();
+    if (!iface) {
+        diagnostics.push(`${AUTOMATION_TYPES}: ${AUTOMATION_INTERFACE}: interface not found`);
+        return members;
+    }
+    for (const member of iface.members) {
+        const name = propertyName(member.name);
+        if (!name) continue;
+        if (ts.isMethodSignature(member)) members.set(name, "method");
+        else if (ts.isPropertySignature(member)) members.set(name, "property");
+    }
+    return members;
+}
+
+/**
+ * Follows `extends IAutomationMethods` and `extends Omit<IAutomationMethods, "a" | "b">`; any other base still fails, so the
+ * check never skips an unknown heritage silently.
+ */
+function interfaceHeritageMembers(pair, iface) {
+    const inherited = new Map();
+    for (const clause of iface.heritageClauses ?? []) {
+        for (const type of clause.types) {
+            const base = ts.isIdentifier(type.expression) ? type.expression.text : undefined;
+            const args = type.typeArguments ?? [];
+            let omitted;
+            if (base === AUTOMATION_INTERFACE && args.length === 0) omitted = new Set();
+            else if (base === "Omit" && args.length === 2 && ts.isTypeReferenceNode(args[0]) && args[0].typeName.getText() === AUTOMATION_INTERFACE) {
+                const keys = ts.isUnionTypeNode(args[1]) ? args[1].types : [args[1]];
+                if (keys.every((key) => ts.isLiteralTypeNode(key) && ts.isStringLiteral(key.literal))) omitted = new Set(keys.map((key) => key.literal.text));
+            }
+            if (!omitted) {
+                diagnostics.push(`${pair.types}: ${pair.interface}: interface extends ${type.getText()}; the check follows only ${AUTOMATION_INTERFACE} and Omit<${AUTOMATION_INTERFACE}, ...>`);
+                continue;
+            }
+            for (const [name, kind] of automationInterfaceMembers()) if (!omitted.has(name)) inherited.set(name, kind);
+        }
+    }
+    return inherited;
+}
+
+/** The shared member list, the descriptor table and the `.d.ts` base must name the same members. */
+function checkAutomationNames() {
+    const names = new Set(automationMethodNames());
+    const rows = new Map();
+    collectMembers(declarationsByName(AUTOMATION_DESCRIPTOR_FILE).get(AUTOMATION_DESCRIPTOR_CONST), AUTOMATION_DESCRIPTOR_FILE, AUTOMATION_DESCRIPTOR_CONST, rows);
+    const declared = automationInterfaceMembers();
+    for (const name of names) {
+        if (!rows.has(name)) diagnostics.push(`${AUTOMATION_METHODS_FILE}: ${AUTOMATION_NAMES_CONST}.${name}: no row in ${AUTOMATION_DESCRIPTOR_CONST}`);
+        if (!declared.has(name)) diagnostics.push(`${AUTOMATION_METHODS_FILE}: ${AUTOMATION_NAMES_CONST}.${name}: not a member of ${AUTOMATION_INTERFACE}`);
+    }
+    for (const name of rows.keys()) {
+        if (!names.has(name)) diagnostics.push(`${AUTOMATION_DESCRIPTOR_FILE}: ${name}: row is not in ${AUTOMATION_NAMES_CONST}`);
+    }
+    for (const name of declared.keys()) {
+        if (!names.has(name)) diagnostics.push(`${AUTOMATION_TYPES}: ${AUTOMATION_INTERFACE}.${name}: not in ${AUTOMATION_NAMES_CONST}`);
+    }
+}
+
 function checkNamespacePair(pair) {
     const iface = findInterface(pair.types, pair.interface);
     if (!iface) {
         diagnostics.push(`${pair.types}: ${pair.interface}: interface not found`);
         return;
     }
-    if (iface.heritageClauses?.length) {
-        diagnostics.push(`${pair.types}: ${pair.interface}: interface extends another interface; the check does not follow heritage`);
-    }
+    const inherited = interfaceHeritageMembers(pair, iface);
     const expression = pair.members.const
         ? declarationsByName(pair.file).get(pair.members.const)
         : exportedFunctionMembers(pair.file, pair.members.fn);
@@ -403,6 +507,7 @@ function checkNamespacePair(pair) {
         if (ts.isMethodSignature(member)) members.set(name, "method");
         else if (ts.isPropertySignature(member)) members.set(name, "property");
     }
+    for (const [name, kind] of inherited) if (!members.has(name)) members.set(name, kind);
     for (const [name, kind] of members) {
         const row = rows.get(name);
         if (!row) diagnostics.push(`${pair.file}: ${pair.interface}.${name}: ${kind} missing from the descriptor`);
@@ -542,8 +647,9 @@ const BROWSER_TIER_DIR = `${API_WRAPPER}/browser/`;
 
 /**
  * Every browser-only row (BrowserEditorFacade and the sub-facades; rows from ai-vision/ are shared and exempt) declares
- * `tier: "open" | "page" | "test"`, and the class member of the same name calls `requireTier("<name>")` if and only
- * if the tier is not "open".
+ * `tier: "open" | "page" | "test"`. A "page" or "test" member calls `requireTier("<name>")`. An "open" member either calls
+ * `requireTier("<name>")` too, or delegates through `this.automation.` (AutomationSurface.run() calls the access hook), or
+ * is named in MEMBER_ALLOWLIST with a reason: an agent caller needs page access even on an "open" member.
  */
 function checkBrowserTiers(facades) {
     const owners = facades.filter((facade) => facade.className === "BrowserEditorFacade" || facade.file.startsWith(BROWSER_TIER_DIR));
@@ -562,9 +668,13 @@ function checkBrowserTiers(facades) {
             const member = classDeclaration.members.find((item) => (ts.isMethodDeclaration(item) || ts.isGetAccessorDeclaration(item)) && propertyName(item.name) === row.name);
             if (!member) continue;
             const text = member.getText();
+            const gated = text.includes(`requireTier("${row.name}")`);
             if (tier === "open") {
-                if (text.includes("requireTier(")) diagnostics.push(`${file}: ${className}.${row.name}: tier "open" but the member calls requireTier`);
-            } else if (!text.includes(`requireTier("${row.name}")`)) {
+                const viaSurface = text.includes("this.automation.");
+                if (!gated && !viaSurface && !allowed(`${className}.${row.name}`)) {
+                    diagnostics.push(`${file}: ${className}.${row.name}: tier "open" member must call requireTier("${row.name}") or go through this.automation (agent callers need page access)`);
+                }
+            } else if (!gated) {
                 diagnostics.push(`${file}: ${className}.${row.name}: tier "${tier}" but no requireTier("${row.name}") call`);
             }
         }
@@ -590,6 +700,7 @@ function describedSubFacades() {
 // ---- Run ----
 
 const facades = [...registeredFacades(), ...describedSubFacades()];
+checkAutomationNames();
 for (const facade of facades) checkClass(facade);
 for (const pair of NAMESPACE_PAIRS) checkNamespacePair(pair);
 const policyKeys = checkCallPolicy();

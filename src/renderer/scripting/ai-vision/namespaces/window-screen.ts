@@ -1,7 +1,5 @@
 import { toAgentMember } from "../../../../shared/ai-vision-call-policy";
-import { EditorId } from "../../../../shared/editor-ids";
-import { pages } from "../../../api/pages";
-import type { IBrowserAccessFlags } from "../../../editors/browser/agent-access";
+import { windowScreenRefusal } from "../../../api/window-screen";
 import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../browser-automation-members";
 import type { IAiMember, IAiVisionDescriptor } from "ai-vision";
 import type { IWindowScreen, IWindowRecording } from "../../../api/types/window";
@@ -22,9 +20,8 @@ whole app-window accessibility tree: the shell plus the active page's visible co
 - Refused while a visible page is in Incognito or Tor mode.`;
 
 /**
- * The app-window boundary is stricter than the adjacent browser-page boundary. The latter uses
- * agentMayAccessBrowserPage(state) and its openedByAgent exception; this whole-window host cannot
- * use that exception because its snapshot includes the active private page.
+ * The app-window boundary is stricter than the adjacent browser-page boundary: see windowScreenRefusal
+ * (api/window-screen.ts), which this descriptor's `restricted` and the agent screen's access hook share.
  */
 const recordingMembers: readonly IAiMember[] = [
     { name: "start", kind: "method", signature: "start({ region: 'window' | 'page' | 'editor', openPlayer?, hideStatusChrome? }) -> null", summary: "Start recording at once." },
@@ -36,25 +33,6 @@ const recordingMembers: readonly IAiMember[] = [
 ];
 const recordingHelp = `Video only. The file stays in a temporary recordings folder for seven days: copy the returned path elsewhere to keep it. No player opens unless openPlayer: true; closing that player without Save as… deletes the file. hideStatusChrome: true hides the recording controls and the MCP indicator until stop, cancel or an error. A recording the user stopped is still returned by the next stop() until another recording starts.`;
 
-function restrictedWindowScreen(): string | undefined {
-    const visiblePages = pages.state.get().pages.filter(
-        (page) => pages.query.isPageVisible(page.id),
-    );
-    for (const page of visiblePages) {
-        const editor = page.mainEditor;
-        if (!editor || editor.editorId !== EditorId.browserView) continue;
-
-        const state = editor.state.get() as IBrowserAccessFlags;
-        const mode = state.isTor ? "Tor" : state.isIncognito ? "incognito" : undefined;
-        if (mode) {
-            return `Persephone's own window cannot be automated while a visible page is in ${mode} mode. `
-                + "Whole-window snapshots and actions would expose that private page. Hide the private "
-                + "page, including any open popover, then retry.";
-        }
-    }
-    return undefined;
-}
-
 export function describeWindowScreen(_instance: unknown): IAiVisionDescriptor {
     const instance = _instance as IWindowScreen;
     return {
@@ -64,7 +42,7 @@ export function describeWindowScreen(_instance: unknown): IAiVisionDescriptor {
         groups: AUTOMATION_MEMBER_GROUPS,
         provide: (name) => name === "recording" ? { value: instance.recording } : undefined,
         help: WINDOW_SCREEN_HELP,
-        restricted: restrictedWindowScreen,
+        restricted: windowScreenRefusal,
         summarize: () => ({ kind: "WindowScreen" }),
     };
 }

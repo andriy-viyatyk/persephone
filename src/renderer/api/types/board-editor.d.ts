@@ -1,35 +1,15 @@
 import type {
-    IBrowserElementLocator,
     IBrowserClickOptions,
-    IBrowserHoverOptions,
-    IBrowserTypeOptions,
-    IBrowserSelectOptions,
-    IBrowserActionOptions,
-    IBrowserKeyboardOptions,
     IBrowserNetworkRequest,
     IBrowserResponse,
     IBrowserResponseWaitOptions,
-    IBrowserScreenshot,
     IBrowserTab,
     IBrowserConsoleLevel,
     IBrowserConsoleMessage,
     IBrowserPageError,
-    IBrowserDragOptions,
-    IBrowserFormField,
-    IBrowserScreenshotOptions,
-    IBrowserEvaluateOptions,
-    IBrowserEvaluateFunction,
-    IBrowserLocatorReadOptions,
-    IBrowserQueryOptions,
-    IBrowserQueryResult,
-    IBrowserWaitForFunctionOptions,
-    IBrowserJsonValue,
-    IBrowserPointerTarget,
-    IBrowserPointerOptions,
-    IBrowserMouseMoveOptions,
-    IBrowserWheelOptions,
-    IBrowserWheelDelta,
+    IBrowserElementLocator,
 } from "./browser-editor";
+import type { IAutomationMethods, ITabOption } from "./automation";
 import type { BoardEditorKind } from "./common";
 
 export type BoardRenderState = "trusted" | "bundled" | "untrusted" | "not-found";
@@ -148,7 +128,7 @@ export type IBoardReloadResult = {
     readonly renderState: BoardRenderState;
 };
 
-export interface IBoardEditor {
+export interface IBoardEditor extends Omit<IAutomationMethods, "clickAt" | "dragTo" | "click" | "networkRequests" | "waitForResponse" | "consoleMessages" | "pageErrors"> {
     readonly id: "board-view" | `board-editor:${string}`;
     readonly name: string;
     readonly boardRoot: string | undefined;
@@ -168,63 +148,19 @@ export interface IBoardEditor {
     readonly tabs: IBrowserTab[];
     /** The selected board frame. */
     readonly activeTab: IBrowserTab | undefined;
-    /** Get a board accessibility snapshot; `root`, `interactive`, `maxNodes`, and `maxChars` narrow or bound the tree. */
-    snapshot(options?: { tabId?: string; root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number }): Promise<string>;
-    /** Focus a visible element in the selected board frame without pointer input. */
-    focus(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
     /** Trusted click at selected board-frame viewport CSS pixels. */
     clickAt(position: { x: number; y: number }, options?: { tabId?: string }): Promise<void>;
     /** Trusted drag between selected board-frame viewport CSS pixel coordinates. */
     dragTo(points: { from: { x: number; y: number }; to: { x: number; y: number } }, options?: { tabId?: string; steps?: number; holdMs?: number }): Promise<void>;
-    /** Press a button (left by default) at a locator or board-frame viewport CSS point; it remains held until mouseUp. */
-    mouseDown(target: IBrowserPointerTarget, options?: IBrowserPointerOptions): Promise<void>;
-    /** Move with hover actionability and preserve the complete held-button state. */
-    mouseMove(target: IBrowserPointerTarget, options?: IBrowserMouseMoveOptions): Promise<void>;
-    /** Release the selected held button at target or its last tracked point. */
-    mouseUp(target?: IBrowserPointerTarget, options?: IBrowserPointerOptions): Promise<void>;
-    /** Send trusted wheel deltas in CSS pixels at target or the last tracked point. */
-    wheel(delta: IBrowserWheelDelta, target?: IBrowserPointerTarget, options?: IBrowserWheelOptions): Promise<void>;
     /** Click a board element; hoverFirst defaults true and reveals only after actionability reports not visible. */
     click(locator: IBrowserElementLocator, options?: IBrowserClickOptions): Promise<void>;
-    hover(locator: IBrowserElementLocator, options?: IBrowserHoverOptions): Promise<void>;
-    type(locator: IBrowserElementLocator, text: string, options?: IBrowserTypeOptions): Promise<void>;
-    select(locator: IBrowserElementLocator, values: string | string[], options?: IBrowserSelectOptions): Promise<void>;
-    check(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
-    uncheck(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
-    clear(locator: IBrowserElementLocator, options?: IBrowserTypeOptions): Promise<void>;
-    drag(source: IBrowserElementLocator, destination: import("./browser-editor").IBrowserDragDestination, options?: IBrowserDragOptions): Promise<void>;
-    fillForm(fields: IBrowserFormField[]): Promise<void>;
-    setInputFiles(locator: IBrowserElementLocator, paths: string[], options?: { tabId?: string }): Promise<void>;
-    pressKey(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
-    keyDown(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
-    keyUp(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
-    evaluate(expression: string | IBrowserEvaluateFunction, options?: IBrowserEvaluateOptions): Promise<unknown>;
-    count(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<number>;
-    isVisible(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    isEnabled(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    isChecked(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    innerText(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string>;
-    allInnerTexts(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string[]>;
-    boundingBox(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<{ x: number; y: number; width: number; height: number } | null>;
-    query(locator: IBrowserElementLocator, options?: IBrowserQueryOptions): Promise<IBrowserQueryResult>;
-    waitForFunction(fn: string | IBrowserEvaluateFunction, options?: IBrowserWaitForFunctionOptions): Promise<IBrowserJsonValue>;
-    waitFor(options: {
-        selector?: string;
-        state?: "attached" | "detached" | "visible" | "hidden";
-        text?: string;
-        textGone?: string;
-        time?: number;
-        timeout?: number;
-        tabId?: string;
-    }): Promise<void>;
-    screenshot(options?: IBrowserScreenshotOptions): Promise<IBrowserScreenshot | undefined>;
     networkRequests(options?: { tabId?: string }): Promise<IBrowserNetworkRequest[]>;
     /** Wait for a matching completed response on the board frame; owned existing OOPIFs are included. */
     waitForResponse(urlOrRegex: string | RegExp | { regex: string; flags?: string }, options?: IBrowserResponseWaitOptions): Promise<IBrowserResponse>;
     /** Read host-owned dialogs without accessing the blocked board frame. */
-    dialogs(options?: { tabId?: string }): Promise<{ dialogs: IBoardDialogRecord[] }>;
+    dialogs(options?: ITabOption): Promise<{ dialogs: IBoardDialogRecord[] }>;
     /** Resolve a pending JavaScript dialog in the selected board frame. */
-    handleDialog(accept: boolean, promptText?: string, options?: { tabId?: string }): Promise<void>;
+    handleDialog(accept: boolean, promptText?: string, options?: ITabOption): Promise<void>;
     /** Read recent console messages from the selected board frame. */
     consoleMessages(options?: { tabId?: string; since?: number; level?: IBrowserConsoleLevel }): Promise<IBrowserConsoleMessage[]>;
     /** Read recent uncaught errors from the selected board frame. */

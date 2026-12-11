@@ -1,5 +1,5 @@
 /**
- * May an agent (the `call` tree, an MCP-run script, or browser automation) read or drive a page?
+ * May an agent (the `call` tree, an MCP-run or agent-origin script, or browser automation) read or drive a page?
  *
  * Incognito and Tor pages are private to the user — unless the agent opened the page itself
  * (`openedByAgent`, an ephemeral flag set by MCP tools and MCP-run scripts, never persisted, so a

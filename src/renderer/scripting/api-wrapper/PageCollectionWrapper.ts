@@ -14,11 +14,10 @@ import {
     validatePipelineOpenInput,
 } from "../../api/pages/open-url-validation";
 import { choiceRule, validateCallArguments } from "ai-vision";
-import type { IAiCallContext } from "../ai-vision/root";
+import type { IAiCallContext, IScriptCallContext } from "../ai-vision/root";
+import { originOpensAgentPages } from "../script-origin";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import { fpDirname } from "../../core/utils/file-path";
-import { EditorId } from "../../../shared/editor-ids";
-import { editorCatalog } from "../../editors/base/editor-catalog";
 
 // AiVision: the kind-level description of this wrapper. Kept next to the members it
 // describes so a new method and its descriptor entry land in the same diff.
@@ -118,10 +117,12 @@ export class PageCollectionWrapper implements IAiVisible {
     constructor(
         private readonly pages: PagesModel,
         private readonly releaseList: Array<() => void>,
-        /** MCP-originated context: browser pages opened here are marked as the agent's own. */
-        private readonly openedByAgent = false,
-        private readonly callContext?: IAiCallContext,
+        /** The minting script context; its origin decides agent access and agent-opened pages. */
+        private readonly callContext: IScriptCallContext,
     ) {}
+
+    /** MCP-originated context ("agent"): browser pages opened here are marked as the agent's own. */
+    private get openedByAgent(): boolean { return originOpensAgentPages(this.callContext.origin); }
 
     get aiVision(): IAiVisionDescriptor {
         return {
@@ -187,14 +188,13 @@ export class PageCollectionWrapper implements IAiVisible {
     private wrap(page: PageModel | null | undefined): PageWrapper | undefined;
     private wrap(page: PageModel | null | undefined): PageWrapper | undefined {
         if (!page) return undefined;
-        return new PageWrapper(
-            page.mainEditor ?? null, this.releaseList, undefined, this.callContext, page,
-        );
+        return new PageWrapper(page.id, this.releaseList, undefined, this.callContext);
     }
 
+    /** A per-call context never replaces the origin this collection was minted with. */
     withCallContext(callContext?: IAiCallContext): PageCollectionWrapper {
         if (callContext === this.callContext) return this;
-        return new PageCollectionWrapper(this.pages, this.releaseList, this.openedByAgent, callContext);
+        return new PageCollectionWrapper(this.pages, this.releaseList, { ...callContext, origin: this.callContext.origin });
     }
 
     // ── Queries ───────────────────────────────────────────────────────
@@ -204,9 +204,7 @@ export class PageCollectionWrapper implements IAiVisible {
      *  user's tab strip, shifted every numeric index past the hidden page, and made
      *  `closePage` refuse an id the user can close with one click. */
     get all(): PageWrapper[] {
-        return this.pages.query.pages.map((p) => new PageWrapper(
-            p.mainEditor ?? null, this.releaseList, undefined, this.callContext, p,
-        ));
+        return this.pages.query.pages.map((p) => new PageWrapper(p.id, this.releaseList, undefined, this.callContext));
     }
 
     get activePage(): PageWrapper | undefined {
@@ -257,11 +255,7 @@ export class PageCollectionWrapper implements IAiVisible {
                 `pages.openFolder expects an existing directory; use pages.openFile to open a file. Path: ${JSON.stringify(folderPath)}`,
             );
         }
-        // A plain folder resolves to the category view, which only works beside an Explorer panel;
-        // open the bare path so the resolver gives it an Explorer page. Claimed folders (Git Tree,
-        // Mneme, boards) open in their own editor through the Explorer row link.
-        const plainFolder = editorCatalog.resolveFolder(folderPath) === EditorId.categoryView;
-        const page = await this.pages.openPath(plainFolder ? folderPath : provider.getFolderNavigationUrl(folderPath));
+        const page = await this.pages.openPath(provider.getFolderOpenUrl(folderPath));
         return this.wrap(page);
     }
 

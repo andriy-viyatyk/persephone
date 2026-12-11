@@ -368,7 +368,7 @@ may import every layer below them.
 The remaining targets are not enforced as complete boundaries (counts as of EPIC-177, 2026-11-14):
 
 1. **API -> editors:** 72 imports; API page lifecycle, editor models and factories still depend on editors. Roadmap Phase 7 (remaining) records this edge.
-2. **API -> scripting:** 9 imports; script startup, runners and AI-call integration still cross the boundary. Roadmap Phase 7 (remaining) records this edge.
+2. **API -> scripting:** 8 imports; script startup, runners and AI-call integration still cross the boundary. Roadmap Phase 7 (remaining) records this edge.
 3. **API -> content:** 20 imports; bootstrap, board providers and page lifecycle use the content pipeline. Roadmap Phase 7 (remaining) records this edge.
 4. **API -> components:** 1 import, the creatable-item folder icon. Roadmap Phase 7 (remaining) records the edge; Phase 2 item 2.4 owns icon boundary cleanup.
 5. **Content -> editors:** 7 imports remain through the documented catalog, registry and browser files. Roadmap Phase 7 (remaining) records these seams.

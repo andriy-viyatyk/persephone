@@ -22,3 +22,19 @@ export function isPendingScriptResult(value: unknown): value is IPendingScriptRe
         && typeof candidate.runId === "string"
         && (candidate.pendingReason === "running" || candidate.pendingReason === "dialog");
 }
+
+/**
+ * The one producer of script.execute / script.result's pending marker. `running` carries the "await
+ * script.result(...)" message; `dialog` carries the attention the agent must answer.
+ */
+export function pendingScriptResult(runId: string, reason: "running"): IPendingScriptResult;
+export function pendingScriptResult(runId: string, reason: "dialog", attention: NonNullable<IPendingScriptResult["attention"]>): IPendingScriptResult;
+export function pendingScriptResult(runId: string, reason: PendingScriptReason, attention?: IPendingScriptResult["attention"]): IPendingScriptResult {
+    if (reason === "dialog") return { pending: true, runId, pendingReason: reason, attention };
+    return { pending: true, runId, pendingReason: reason, message: `Script is still running; await script.result(${JSON.stringify(runId)}).` };
+}
+
+/** The agent-visible marker block of a pending script result: the three keys, in this order, nothing else. */
+export function pendingScriptMarker(result: IPendingScriptResult): { pending: true; runId: string; pendingReason: PendingScriptReason } {
+    return { pending: true, runId: result.runId, pendingReason: result.pendingReason };
+}

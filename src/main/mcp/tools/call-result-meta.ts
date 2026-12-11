@@ -9,7 +9,7 @@ import {
     type IAttentionItem,
     type ICallAttention,
 } from "../../../shared/mcp-result-type";
-import type { IPendingScriptResult } from "../../../shared/ai-vision-script-result";
+import { isPendingScriptResult, type IPendingScriptResult } from "../../../shared/ai-vision-script-result";
 import type { IMcpToolResultMeta } from "../types";
 
 /** Owner of the structured `_meta` of a `call` result and of the attention merge that feeds it. */
@@ -31,8 +31,7 @@ export function fillWindowIndex(
         for (const item of attention?.items ?? []) if (item.windowIndex === undefined) item.windowIndex = windowIndex;
     };
     stamp(envelope.attention);
-    const marker = envelope.result as { pending?: unknown; attention?: { items?: readonly IAttentionItem[] } } | undefined;
-    if (marker?.pending === true) stamp(marker.attention);
+    if (isPendingScriptResult(envelope.result)) stamp(envelope.result.attention);
 }
 
 /** The envelope fields `buildCallMeta` reads. */

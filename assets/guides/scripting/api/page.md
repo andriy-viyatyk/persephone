@@ -28,6 +28,9 @@ available as `page.editor`, and editor switching is available as `page.editorSwi
 | `panels` | Page sidebar state and controls |
 | `grouped` | The side-by-side page; reading it creates one if needed |
 
+A script's `page` follows the page's current editor: after an editor switch or navigation,
+`page.editor` and `page.editorSwitches` reflect the new editor.
+
 `page.editor` never returns `undefined`. Editors without operations yet return an identity facade
 with `kind: "Editor"`, `id`, and `name`, whose help explains that no operations are available yet.
 

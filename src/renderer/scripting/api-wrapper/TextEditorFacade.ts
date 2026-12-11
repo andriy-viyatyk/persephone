@@ -4,6 +4,8 @@ import type { TextFileModel } from "../../editors/content-host/TextFileModel";
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import { TEXT_NAVIGATION_TRAIT, TEXT_SELECTION_TRAIT } from "../../editors/base/editor-traits";
 import { runPageScript } from "../run-page-script";
+import type { IAiCallContext } from "../ai-vision/root";
+import { scriptRunOrigin } from "../script-origin";
 import { getAvailableScripts, openScriptInTab, saveScriptToLibrary, selectScript } from "../script-library-actions";
 import type { ScriptDropdownEntry } from "../script-library-actions";
 import { pages } from "../../api/pages";
@@ -65,7 +67,7 @@ No member accepts or returns a password: showEncryptionDialog's dialog has butto
 Without a text host, the encryption and script getters return undefined and file, encryption and script actions throw.`;
 
 export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements IAiVisible {
-    constructor(private readonly editor: MonacoEditor, readonly id: string, readonly name: string) {
+    constructor(private readonly editor: MonacoEditor, readonly id: string, readonly name: string, private readonly callContext?: IAiCallContext) {
         super(id, name);
         this.setEditor(editor);
     }
@@ -177,7 +179,7 @@ export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements 
 
     runScript(all?: boolean): Promise<void> {
         this.requireTextHost();
-        return runPageScript(this.editor, { all, source: "page" });
+        return runPageScript(this.editor, { all, source: "page", origin: scriptRunOrigin(this.callContext?.origin) });
     }
 
     runRelatedScript(all?: boolean): Promise<void> {
@@ -185,6 +187,7 @@ export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements 
         return runPageScript(this.editor, {
             all,
             source: "panel",
+            origin: scriptRunOrigin(this.callContext?.origin),
             getPanelSelection: () => host.script.getSelectedText(),
         });
     }

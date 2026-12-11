@@ -185,6 +185,7 @@ the document is ready, so wait before the first action.
 Incognito and Tor pages are **never automatable**: they are never matched by `profileName`, a direct `pageId` at one still gets a privacy-refusal error, and their `url` is never exposed.
 That refusal happens before Persephone probes a page for a page-authored `.app` model; see the
 [Browser guide](./browser.md) for the optional model and its `page:` origin label.
+Scripts run through `script.execute`, `runScript()` or a board's `persephone.call` are bound by the same refusal; the user's own F5 scripts are not.
 
 ## The `page` Object
 

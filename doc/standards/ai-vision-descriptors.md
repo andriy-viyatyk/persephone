@@ -149,7 +149,9 @@ sources with the TypeScript parser only (no program, no type checker) and fails 
   with a string-literal key that names the same member and a table entry that declares that field. A new sub-facade
   with policy keys goes into `SUBHOST_CLASSES`.
 - **Browser tiers.** Every browser-only row (`BrowserEditorFacade` and the sub-facades under
-  `scripting/api-wrapper/browser/`) declares `tier: "open" | "page" | "test"`, and the class member of the same name calls
-  `requireTier("<name>")` if and only if the tier is not `open`. Shared automation rows and aliases carry no tier.
+  `scripting/api-wrapper/browser/`) declares `tier: "open" | "page" | "test"`. A `page`/`test` member calls
+  `requireTier("<name>")`; an `open` member calls it too or delegates through `this.automation.` (the `AutomationSurface`
+  access hook gates an agent caller), or is named in `MEMBER_ALLOWLIST`. Shared automation rows and aliases carry no tier.
+- **Inherited automation members.** The shared automation members are not class members of `BrowserEditorFacade` / `BoardEditorFacade`: `applyAutomationMethods(<Class>)` adds them from `AUTOMATION_METHOD_NAMES`, and the check counts them as class members. `IWindowScreen` (and any interface) may extend `IAutomationMethods` or `Omit<IAutomationMethods, ...>`; the check follows exactly those bases. The list, `BROWSER_AUTOMATION_MEMBERS` and `IAutomationMethods` must name the same members.
 - **Allow-list.** `MEMBER_ALLOWLIST` holds `"Owner.member": "one-line reason"` entries for intentional omissions. An
   entry that no longer excuses a violation fails as stale.

@@ -44,11 +44,16 @@ function isParentRow(item: ITreeProviderItem, rootPath: string): item is ParentR
         && fpNormalizeForCompare(fpDirname(item.category)) === fpNormalizeForCompare(item.href);
 }
 
+/** The editor a folder opens in: a claiming editor, else the category view. The one spelling of this rule. */
+function folderTarget(folderPath: string): string {
+    return editorCatalog.resolveFolder(folderPath) ?? EditorId.categoryView;
+}
+
 /** The folder editor a folder opens in, and the icon that editor gives it (a claiming
  *  board's glyph, or an editor's folder icon such as Git). Shared by child rows and the
  *  root row so both show the same icon for the same folder. */
 function folderPresentation(folderPath: string): Pick<ITreeProviderItem, "target" | "icon" | "boardIconRoot"> {
-    const target = editorCatalog.resolveFolder(folderPath) ?? EditorId.categoryView;
+    const target = folderTarget(folderPath);
     const board = editorCatalog.describe(target);
     return {
         target,
@@ -256,8 +261,16 @@ export class FileTreeProvider implements ITreeProvider {
 
     /** Build the same link used when an Explorer folder row is opened directly. */
     getFolderNavigationUrl(folderPath: string): string {
-        const target = editorCatalog.resolveFolder(folderPath) ?? EditorId.categoryView;
-        return folderEditorLinkFor(target, folderPath, this.sourceUrl);
+        return folderEditorLinkFor(folderTarget(folderPath), folderPath, this.sourceUrl);
+    }
+
+    /**
+     * The link that opens a folder as a NEW page (what `pages.openFolder` opens). A claimed folder (Git Tree, Mneme,
+     * a board) opens in its own editor through the Explorer row link. A plain folder returns the bare path: the category
+     * view only works beside an Explorer panel, and the bare path makes the link resolver give the folder an Explorer page.
+     */
+    getFolderOpenUrl(folderPath: string): string {
+        return folderTarget(folderPath) === EditorId.categoryView ? folderPath : this.getFolderNavigationUrl(folderPath);
     }
 
     async getNavigationUrlByHref(href: string): Promise<string> {

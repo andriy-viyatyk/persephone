@@ -1,3 +1,26 @@
+## EPIC-242 — Automation surface owner
+
+Completed 2026-12-11. Roadmap item 2.5 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(SCR-2, SCR-6, SCR-7, SCR-8, SCR-9, SCR-11) plus the privacy bug US-2361: agent-origin scripts no longer reach a
+browser page the user opened in Incognito/Tor mode, and the automation surface has one owner in `automation/`.
+Agent-facing changes: `script.execute`, an agent's `runScript()` and a board's `persephone.call` get `private-page` on
+user private pages and on `window.screen` while one is visible (bridge 1.76.0); `app.call()` refuses `windows`, `main`
+and `guides` paths with a clear error; a script's `page` follows the page's current editor. Investigated and
+implemented by Sonnet agents, plans reviewed and results verified by Claude, completion skills by Sonnet agents.
+[Epic doc](EPIC-242.md).
+
+- [x] US-2361: `script-origin.ts` (`isAgentCaller`), origin on every script call context, `BrowserAgentGate`
+  `requireAgentCallerAccess`, the `AutomationSurface` access hook, the agent `app.window` view (`AgentWindowView.ts`)
+  and `windowScreenRefusal`; bridge 1.76.0.
+- [x] US-2365: `api/types/automation.d.ts` and `automation/automation-methods.ts` (`AUTOMATION_METHOD_NAMES`,
+  `applyAutomationMethods`, `AutomationMethods`); `AutomationSurface` moved to `automation/`; describe-tables check.
+- [x] US-2366: `src/shared/ai-vision-main-roots.ts` feeds MCP routing, board routing, the main and renderer root rows
+  and the test host; `WINDOW_MEMBER_NAMES` derived; `RESERVED_ROOT_NAMES` deleted.
+- [x] US-2367: `pendingScriptResult` / `pendingScriptMarker`; static `api/pages` import in `root.ts`; neutral window
+  selector errors; alias help line built from the table; `FileTreeProvider.getFolderOpenUrl()`.
+- [x] US-2368: `PageWrapper` takes a page id and reads the page's live editor on every member.
+- [x] US-2369: one ordered `BOARD_MANIFEST_SCRIPT_FIELDS` table with Board Info segments and ranks; one `copyDefined`.
+
 ## EPIC-241 — Locator page engine
 
 Completed 2026-12-11. Roadmap item 2.4 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

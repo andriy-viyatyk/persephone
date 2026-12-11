@@ -7,41 +7,36 @@ import type {
     IBrowserSelectOptions, IBrowserTypeOptions,
     IBrowserLocatorReadOptions, IBrowserQueryOptions, IBrowserQueryResult, IBrowserWaitForFunctionOptions, IBrowserJsonValue,
     IBrowserPointerOptions, IBrowserPointerTarget, IBrowserMouseMoveOptions, IBrowserWheelOptions, IBrowserWheelDelta,
-} from "../../api/types/browser-editor";
-import { clickAtCoordinates, clickElement, checkElement, dragCoordinates, hoverElement, dragElements, uncheckElement, mouseDown as mouseDownOperation, mouseMove as mouseMoveOperation, mouseUp as mouseUpOperation, wheel as wheelOperation } from "../../automation/mouse";
-import { focusElement } from "../../automation/focus";
-import { keyDownOnTarget, keyUpOnTarget, pressKeyOnTarget } from "../../automation/keyboard";
-import { clearElement, typeTextInto, selectOption, fillForm, setInputFiles } from "../../automation/forms";
-import { evaluateInTarget, waitFor, type WaitMode } from "../../automation/queries";
+} from "../api/types/browser-editor";
+import { clickAtCoordinates, clickElement, checkElement, dragCoordinates, hoverElement, dragElements, uncheckElement, mouseDown as mouseDownOperation, mouseMove as mouseMoveOperation, mouseUp as mouseUpOperation, wheel as wheelOperation } from "./mouse";
+import { focusElement } from "./focus";
+import { keyDownOnTarget, keyUpOnTarget, pressKeyOnTarget } from "./keyboard";
+import { clearElement, typeTextInto, selectOption, fillForm, setInputFiles } from "./forms";
+import { evaluateInTarget, waitFor, type WaitMode } from "./queries";
 import {
     dialogs, handlePageDialog, consoleMessages, pageErrors, setDialogPolicy, snapshot,
     ensureTargetReady, withAutomationActivity,
-} from "../../automation/page-events";
-import { networkRequests, takeScreenshot } from "../../automation/page-state";
-import { waitForResponse, type UrlPatternInput } from "../../automation/navigation";
-import { resolveElementLocator } from "../../automation/locator";
-import { locatorAllInnerTexts, locatorBoundingBox, locatorCount, locatorInnerText, locatorIsChecked, locatorIsEnabled, locatorIsVisible, locatorQuery, validateLocatorQueryFields } from "../../automation/locator-reads";
-import { waitForFunction } from "../../automation/wait-for-function";
-import type { IAutomationTarget, ISyntheticInputHost, ITabInfoTarget } from "../../automation/types";
-import type { PageDialogPolicy } from "../../../ipc/browser-ipc";
+} from "./page-events";
+import { networkRequests, takeScreenshot } from "./page-state";
+import { waitForResponse, type UrlPatternInput } from "./navigation";
+import { resolveElementLocator } from "./locator";
+import { locatorAllInnerTexts, locatorBoundingBox, locatorCount, locatorInnerText, locatorIsChecked, locatorIsEnabled, locatorIsVisible, locatorQuery, validateLocatorQueryFields } from "./locator-reads";
+import { waitForFunction } from "./wait-for-function";
+import type { IAutomationTarget, ISyntheticInputHost, ITabInfoTarget } from "./types";
+import type { ITabOption, IWaitForOptions } from "../api/types/automation";
+import type { PageDialogPolicy } from "../../ipc/browser-ipc";
 
-type SurfaceHost = "browser" | "board" | "app";
+export type SurfaceHost = "browser" | "board" | "app";
 
-interface AutomationSurfaceOptions {
+export interface AutomationSurfaceOptions {
     target: IAutomationTarget & ISyntheticInputHost & Partial<ITabInfoTarget>;
     host: SurfaceHost;
+    /** Agent access hook. Called first by run() (so for every operation, runHostOperation included); throws to refuse.
+     *  The browser host passes the private-page gate for an agent caller, the agent window.screen the window-screen rule;
+     *  a board or the user's own window passes none. */
+    access?: () => void;
     tipUrl?: (tabId?: string) => string | undefined;
     recordTip?: (url: string | undefined, operation: string) => void;
-}
-
-interface WaitForOption {
-    selector?: string;
-    state?: "attached" | "detached" | "visible" | "hidden";
-    text?: string;
-    textGone?: string;
-    time?: number;
-    timeout?: number;
-    tabId?: string;
 }
 
 /** Shared script-facing automation adapter for browser-like hosts. */
@@ -64,6 +59,7 @@ export class AutomationSurface {
             readinessTabs?: Array<string | undefined>;
         },
     ): Promise<T> {
+        this.options.access?.();
         const tabs = options.readinessTabs ?? [tabId];
         if (!options.skipReadiness) {
             for (const id of new Set(tabs)) await ensureTargetReady(this.target, id);
@@ -88,7 +84,7 @@ export class AutomationSurface {
         return this.run(operation, tabId, fn, options);
     }
 
-    snapshot(options?: { tabId?: string; root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number }): Promise<string> {
+    snapshot(options?: ITabOption & { root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number }): Promise<string> {
         return this.run("snapshot", options?.tabId,
             () => snapshot(this.target, options?.tabId, { ...options, overlayHint: true, host: this.options.host }),
             { passive: false, tip: true });
@@ -167,7 +163,7 @@ export class AutomationSurface {
             readinessTabs: readinessTabs.length ? readinessTabs : [undefined],
         });
     }
-    setInputFiles(locator: IBrowserElementLocator, paths: string[], options?: { tabId?: string }): Promise<void> {
+    setInputFiles(locator: IBrowserElementLocator, paths: string[], options?: ITabOption): Promise<void> {
         return this.run("setInputFiles", options?.tabId, () => setInputFiles(this.target, resolveElementLocator(locator), paths, options), { passive: false, tip: true });
     }
     evaluate(expression: string | IBrowserEvaluateFunction, options?: IBrowserEvaluateOptions): Promise<unknown> {
@@ -201,7 +197,7 @@ export class AutomationSurface {
     waitForFunction(fn: string | IBrowserEvaluateFunction, options?: IBrowserWaitForFunctionOptions): Promise<IBrowserJsonValue> {
         return this.run<IBrowserJsonValue>("waitForFunction", options?.tabId, () => waitForFunction(this.target, fn, options), { passive: false, tip: true });
     }
-    waitFor(options: WaitForOption): Promise<void> {
+    waitFor(options: IWaitForOptions): Promise<void> {
         if (options.state !== undefined && options.selector === undefined) throw new Error("'state' can only be used with 'selector'.");
         const modes = [options.selector, options.text, options.textGone, options.time].filter(value => value !== undefined);
         if (modes.length !== 1) throw new Error("Expected exactly one of 'selector', 'text', 'textGone', or 'time'.");
@@ -224,20 +220,20 @@ export class AutomationSurface {
     waitForResponse(urlOrRegex: UrlPatternInput, options?: IBrowserResponseWaitOptions): Promise<IBrowserResponse> {
         return this.run("waitForResponse", options?.tabId, () => waitForResponse(this.target, urlOrRegex, options), { passive: false });
     }
-    consoleMessages(options?: { tabId?: string; since?: number; level?: IBrowserConsoleLevel }) {
+    consoleMessages(options?: ITabOption & { since?: number; level?: IBrowserConsoleLevel }) {
         return this.run("consoleMessages", options?.tabId, () => consoleMessages(this.target, options), { passive: true });
     }
-    pageErrors(options?: { tabId?: string }) {
+    pageErrors(options?: ITabOption) {
         return this.run("pageErrors", options?.tabId, () => pageErrors(this.target, options?.tabId), { passive: true });
     }
-    dialogs(options?: { tabId?: string; policy?: PageDialogPolicy }) {
+    dialogs(options?: ITabOption & { policy?: PageDialogPolicy }) {
         const isPolicyChange = options?.policy === "accept" || options?.policy === "dismiss" || options?.policy === "manual";
         return this.run("dialogs", options?.tabId, async () => {
             if (options?.policy !== undefined) await setDialogPolicy(this.target, options.policy, options.tabId);
             return dialogs(this.target, options?.tabId);
         }, { passive: true, policyChange: isPolicyChange });
     }
-    handleDialog(accept: boolean, promptText?: string, options?: { tabId?: string }): Promise<void> {
+    handleDialog(accept: boolean, promptText?: string, options?: ITabOption): Promise<void> {
         return this.run("handleDialog", options?.tabId, () => handlePageDialog(this.target, accept, promptText, options?.tabId), { passive: true });
     }
 }

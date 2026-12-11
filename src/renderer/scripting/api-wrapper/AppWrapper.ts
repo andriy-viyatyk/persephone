@@ -1,4 +1,7 @@
-import type { IAiCallContext } from "../ai-vision/root";
+import { mainOwnedRootOfPath } from "../../../shared/ai-vision-main-roots";
+import type { IScriptCallContext } from "../ai-vision/root";
+import { isAgentCaller } from "../script-origin";
+import { agentWindowView } from "./AgentWindowView";
 import { app } from "../../api/app";
 import { appServiceDescriptors, type AppServiceKey, type AppServiceSurface } from "../../api/app-service-registry";
 import { PageCollectionWrapper } from "./PageCollectionWrapper";
@@ -80,22 +83,23 @@ class AppWrapperImplementation {
     private _fs?: typeof app.fs;
     private readonly releaseList: Array<() => void>;
 
-    /** @param openedByAgent true for MCP-originated contexts — browser pages they open are the agent's own. */
     constructor(
         releaseList: Array<() => void>,
-        openedByAgent = false,
-        private readonly contextPage?: PageWrapper,
-        callContext?: IAiCallContext,
+        private readonly contextPage: PageWrapper | undefined,
+        callContext: IScriptCallContext,
     ) {
         this.releaseList = releaseList;
-        this._pages = new PageCollectionWrapper(app.pages, releaseList, openedByAgent, callContext);
+        this._pages = new PageCollectionWrapper(app.pages, releaseList, callContext);
+        const agentCaller = isAgentCaller(callContext.origin);
         for (const { key } of appServiceDescriptors) {
-            if (key === "fs") continue;
+            if (key === "fs" || key === "window") continue;
             Object.defineProperty(this, key, {
                 get: () => app[key],
             });
         }
         Object.defineProperty(this, "fs", { get: () => this.getFsFacade() });
+        // An agent caller gets the window view whose `screen` refuses while a visible page is private.
+        Object.defineProperty(this, "window", { get: () => agentCaller ? agentWindowView(app.window) : app.window });
     }
 
     private getFsFacade(): typeof app.fs {
@@ -138,6 +142,13 @@ class AppWrapperImplementation {
         if (options?.timeoutMs !== undefined && !isPositiveIntegerTimeout(options.timeoutMs)) {
             throw new TypeError("app.call() options.timeoutMs must be a positive integer.");
         }
+        const mainRoot = mainOwnedRootOfPath(path);
+        if (mainRoot) {
+            throw new Error(
+                `"${mainRoot.name}" is answered by the main process; app.call() resolves this window's tree only. `
+                + `Reach it with the MCP call tool${mainRoot.from === "mcp-and-board" ? " or persephone.call() in a board" : ""}.`,
+            );
+        }
         const request = {
             path,
             hints: "never" as const,
@@ -177,16 +188,14 @@ export type AppWrapper = AppWrapperImplementation & AppServiceSurface;
 export const AppWrapper: {
     new (
         releaseList: Array<() => void>,
-        openedByAgent?: boolean,
-        contextPage?: PageWrapper,
-        callContext?: IAiCallContext,
+        contextPage: PageWrapper | undefined,
+        callContext: IScriptCallContext,
     ): AppWrapper;
 } = AppWrapperImplementation as unknown as {
     new (
         releaseList: Array<() => void>,
-        openedByAgent?: boolean,
-        contextPage?: PageWrapper,
-        callContext?: IAiCallContext,
+        contextPage: PageWrapper | undefined,
+        callContext: IScriptCallContext,
     ): AppWrapper;
 };
 

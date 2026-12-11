@@ -1,4 +1,5 @@
 import type { AgentTipCollector } from "./ai-vision/agent-tip-collector";
+import type { ScriptOrigin } from "./script-origin";
 import type { EditorModelInstance as EditorModel } from "../editors/base";
 import { pages } from "../api/pages";
 import type { ConsoleLogEntry, ScriptOutputFlags } from "./ScriptContext";
@@ -57,12 +58,13 @@ class ScriptRunner {
         script: string,
         page: EditorModel,
         language?: string,
+        origin: ScriptOrigin = "user",
     ): Promise<string> => {
         await pages.startupRestore.waitForSettled();
         const currentPage = this.resolveCurrentEditor(page);
         if (!currentPage) throw new Error("The script editor is no longer attached to its page.");
         page = currentPage;
-        const { result, outputFlags } = await this.executeWithContextAndFlags(script, "user", page, undefined, language);
+        const { result, outputFlags } = await this.executeWithContextAndFlags(script, origin, page, undefined, language);
         const isError = result instanceof Error;
         const outputSuppressed = outputFlags.outputPrevented || outputFlags.groupedContentWritten;
         const textAndLang = convertToText(result);
@@ -98,7 +100,7 @@ class ScriptRunner {
      */
     private async executeWithContext(
         script: string,
-        origin: "user" | "agent",
+        origin: ScriptOrigin,
         page?: EditorModel,
         consoleLogs?: ConsoleLogEntry[],
         language?: string,
@@ -114,7 +116,7 @@ class ScriptRunner {
      */
     private async executeWithContextAndFlags(
         script: string,
-        origin: "user" | "agent",
+        origin: ScriptOrigin,
         page?: EditorModel,
         consoleLogs?: ConsoleLogEntry[],
         language?: string,

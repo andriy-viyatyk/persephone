@@ -700,7 +700,7 @@ editor-specific operations. Editors without an operation facade still return a
 
 Browser test powers are exposed only for pages the agent opened or the current web-app test run
 adopted with `ctx.usePage()` (a user-opened page asks the user once per run), subject to the existing private-page restriction. Each browser member declares one tier (`open`, `page` or `test`) on its
-descriptor row, enforced through `BrowserAgentGate`; init scripts, the clock, routes, storage state, the clipboard recorder
+descriptor row, enforced through `BrowserAgentGate` (`open` is open to the user's own scripts; an agent caller is held to page access); init scripts, the clock, routes, storage state, the clipboard recorder
 and downloads need test power. `addInitScript()` runs on future documents. `storageState()` captures cookies and current-origin Web Storage; applying
 state can change the profile cookie jar. Treat storage state, storage writes, init source, and apply
 arguments as secrets: the test host redacts them from logs, reports, and failure bundles. The storage
@@ -748,7 +748,7 @@ while retaining its own compatibility, registration, trust, and install state. T
 belongs to the Persephone script facade and does not change the board-frame `persephone` bridge.
 
 Browser and board automation facades, together with `app.window.screen`, share the target-neutral
-operations through `AutomationSurface` in `/src/renderer/scripting/api-wrapper/`. The surface
+operations through `AutomationSurface` in `/src/renderer/automation/`. The shared member names live once in `AUTOMATION_METHOD_NAMES` (`automation/automation-methods.ts`); `applyAutomationMethods` adds the one-line delegation to `BrowserEditorFacade` and `BoardEditorFacade`, `WindowScreen` extends `AutomationMethods`, and the signatures are declared once in `IAutomationMethods` (`api/types/automation.d.ts`). The surface
 centralizes readiness, activity leases, and browser tip recording. The underlying work is split
 among `selector-execution.ts`, `page-scripts.ts`, `locator.ts`, `locator-reads.ts`,
 `wait-for-function.ts`, `mouse.ts`, `keyboard.ts`, `forms.ts`, `queries.ts`, `page-events.ts`,
@@ -778,8 +778,9 @@ Rules that require editor state belong to editor models. `McpInspectorEditorMode
 and `setActivePanel()` own its panel list and selection; `BoardInfoEditorModel.installStateOf()`
 owns the per-board install status; and `VideoEditor.play()`, `pause()`, and `seek()` own playback
 against its mounted media element. Facades call these methods rather than reproducing model rules.
-Board Info properties are projected from the normalized manifest through
-`projectBoardManifest()`.
+Board Info properties take their manifest-backed fields from the one script-field table in
+`board-manifest-projection.ts`; each table entry carries its manifest key, its projection and, for
+Board Info, a segment and rank so Board Info keeps its own key order.
 
 Log View script output uses one normalizer for `ui.*` and `pages.logView.push()`. Its `source`
 option keeps the strict writer validation for `push` while preserving the more permissive legacy
@@ -933,30 +934,33 @@ Three wrapper classes provide safe script access to the application:
 
 ### PageWrapper
 
-Wraps one open `PageModel`, implements `IPage`, and keeps the current editor as an optional
-implementation detail. This page-first identity is required because a tab can remain open after
-its main editor is detached:
+Wraps one open page, implements `IPage`, and holds only the page id. The page and its main
+editor are looked up on every member read, so an editor switch or a navigation that replaces the
+main editor is visible to the next read (a script's `page.content` follows the new editor). This
+page-first identity is also required because a tab can remain open after its main editor is
+detached. `scriptEditorId` is set only when the script runs from a secondary text editor of the
+page; content-level members then read that editor and everything else follows the main editor:
 
 ```typescript
 class PageWrapper {
     constructor(
-        model: EditorModel | null,
+        pageId: string,
         releaseList: Array<() => void>,
         outputFlags?: ScriptOutputFlags,
         callContext?: IAiCallContext,
-        pageModel?: PageModel | null,
+        scriptEditorId?: string,
     );
 
-    // Page identity remains available even when model is null
-    get id(): string { return page?.id ?? model?.id ?? ""; }
-    get content(): string { return model?.contentHost?.state.get().content ?? ""; }
-    set content(v: string) { model?.contentHost?.changeContent(v); }
+    // Page identity remains available even when there is no editor
+    get id(): string { return pageId; }
+    get content(): string { return contentEditor?.contentHost?.state.get().content ?? ""; }
+    set content(v: string) { contentEditor?.contentHost?.changeContent(v); }
 
     // Grouped page auto-creation (returns GroupedPageWrapper)
     get grouped(): PageWrapper {
-        let grouped = pages.query.getGroupedPage(this.model.id);
-        if (!grouped) grouped = pages.layout.requireGroupedText(this.model.id);
-        return new GroupedPageWrapper(grouped, this.releaseList, this.outputFlags);
+        let grouped = pages.query.getGroupedPage(this.pageId);
+        if (!grouped) grouped = pages.layout.requireGroupedText(this.pageId);
+        return new GroupedPageWrapper(grouped.id, this.releaseList, this.outputFlags, this.callContext);
     }
 
     // Current facade (synchronous, read-only)
@@ -1266,7 +1270,10 @@ The Board `persephone.call()` surface is similarly page-scoped to the Board's ho
 trust for every request, and returns only shaped values. Before forwarding, the main-process board
 RPC routes the path (`src/main/board-host/rpc/main-owned-call.ts`): `guides` paths are answered in
 main against a guides-only root, after the same `appScripting` grant check; `main` and `windows`
-reject as MCP-only. Use the MCP call path for main-process diagnostics or the settings-gated
+reject as MCP-only. The main-owned root names, who may reach them (MCP only, or MCP and a board) and how
+main routes them (local, or per window) are declared once in `src/shared/ai-vision-main-roots.ts`; the
+call router, the board router, the main and board root descriptors, the renderer root hint and
+`AppWrapper.call()`'s refusal all read that table. Use the MCP call path for main-process diagnostics or the settings-gated
 `main.script.execute(code)` branch.
 
 The MCP call tool keeps its `seenKinds` hint-deduplication set in the MCP server closure, so it is
@@ -1363,7 +1370,7 @@ The constructor:
 
 1. Creates `releaseList` (shared cleanup array)
 2. Creates `AppWrapper` (always), `PageWrapper` (if page provided), and `io` namespace (`createIoNamespace()`) — stored as instance properties
-3. `origin` is one of `"user"`, `"agent"`, `"autoload"` or `"board"`; only `"agent"` sets `isMcp`, which controls browser ownership and the Log View start message. If `consoleLogs` array is provided, sets `this.console` to a capturing console that records `log`, `error`, `warn`, `info` calls. Otherwise uses native `console`. Capture is replaced with full forwarding when `ui` is accessed (see step 6).
+3. `origin` is one of `"user"`, `"agent"`, `"autoload"` or `"board"`; only `"agent"` sets `isMcp` (Log View start message, ui facade). The origin is also carried in `IAiCallContext` (`IScriptCallContext` requires it); `isAgentCaller` (`scripting/script-origin.ts`) is true for `"agent"` and `"board"`, and `AppWrapper`/`PageCollectionWrapper` derive `openedByAgent` from `"agent"` only. If `consoleLogs` array is provided, sets `this.console` to a capturing console that records `log`, `error`, `warn`, `info` calls. Otherwise uses native `console`. Capture is replaced with full forwarding when `ui` is accessed (see step 6).
    ```typescript
    interface ConsoleLogEntry {
        level: "log" | "error" | "warn" | "info";
@@ -1528,7 +1535,6 @@ These files serve dual purpose: TypeScript type checking **and** IDE IntelliSens
     ├── EditorFacadeBase.ts      # Shared facade identity, attachment, and AiVision behavior
     ├── editor-facade-registry.ts # Editor ID to facade factory mapping
     ├── register-editor-facades.ts # Registers facade factories before page lookup
-    ├── AutomationSurface.ts     # Shared browser-like automation orchestration
     ├── LogEntryHandle.ts        # Shared configurable runtime for rich Log View handles
     ├── TextEditorFacade.ts      # Monaco operations
     ├── GridEditorFacade.ts      # Grid data operations
@@ -1617,7 +1623,7 @@ input-value behavior with automation.
 
 ## Execution Model
 
-`AutoloadRunner.loadScripts()` creates its persistent context with `{ origin: "autoload", libraryPath }`; board calls use `origin: "board"`, MCP execution and `call` use `origin: "agent"`, and F5 / `page.runScript()` use `origin: "user"`. Only agent contexts set `isMcp`; an optional console log array continues to control capture independently.
+`AutoloadRunner.loadScripts()` creates its persistent context with `{ origin: "autoload", libraryPath }`; board calls use `origin: "board"`, MCP execution and `call` use `origin: "agent"`, and F5 uses `origin: "user"`. `page.runScript()` and `TextEditorFacade.runScript()` keep an agent caller's origin (`scriptRunOrigin`) and otherwise run as `"user"`; agent-origin scripts are held to the browser private-page rule (`BrowserAgentGate`, `AutomationSurface.access`, the guarded agent `window.screen`). Only agent contexts set `isMcp`; an optional console log array continues to control capture independently.
 
 Scripts execute inside an `async function` with `fn.call(context)` where `context` is the `ScriptContext` instance. The leaf `script-globals.ts` owns the ordered `SCRIPT_GLOBALS` list and generates both prefixes at module evaluation. `SCRIPT_PREFIX` injects context properties as local `var` declarations reading from `this` (the context). There is no `with(this)` proxy chain — scripts access `globalThis` directly for standard APIs (like `Buffer`, `URL`, `setTimeout`).
 

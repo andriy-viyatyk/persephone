@@ -15,6 +15,7 @@ type BoardManifestFieldsSource = Partial<Pick<NormalizedBoardManifest,
     | "description"
     | "author"
     | "repository"
+    | "version"
     | "standalone"
     | "minAppVersion"
     | "permissions"
@@ -40,66 +41,127 @@ type BoardManifestFieldsSource = Partial<Pick<NormalizedBoardManifest,
     | "guides"
 >>;
 
+type BoardManifestScriptKey = keyof BoardManifestFieldsSource;
+type BoardInfoSegment = "identity" | "limits" | "claims";
+type BoardInfoSlot = { readonly segment: BoardInfoSegment; readonly rank: number };
+
+interface IBoardManifestScriptField {
+    readonly key: BoardManifestScriptKey;
+    /** Returns the script-facing copy, or undefined to omit the key. */
+    readonly project: (source: BoardManifestFieldsSource) => unknown;
+    /** Board Info `properties` placement, or null when Board Info does not take this key from the table. */
+    readonly info: BoardInfoSlot | null;
+}
+
+const stringField = (key: BoardManifestScriptKey, info: BoardInfoSlot | null): IBoardManifestScriptField =>
+    ({ key, info, project: (source) => (typeof source[key] === "string" ? source[key] : undefined) });
+const booleanField = (key: BoardManifestScriptKey, info: BoardInfoSlot | null): IBoardManifestScriptField =>
+    ({ key, info, project: (source) => (typeof source[key] === "boolean" ? source[key] : undefined) });
+const numberField = (key: BoardManifestScriptKey, info: BoardInfoSlot | null): IBoardManifestScriptField =>
+    ({ key, info, project: (source) => (typeof source[key] === "number" ? source[key] : undefined) });
+const listField = (key: BoardManifestScriptKey, info: BoardInfoSlot | null): IBoardManifestScriptField =>
+    ({ key, info, project: (source) => {
+        const value = source[key];
+        return Array.isArray(value) ? [...value] : undefined;
+    } });
+
+const identity = (rank: number): BoardInfoSlot => ({ segment: "identity", rank });
+const limits = (rank: number): BoardInfoSlot => ({ segment: "limits", rank });
+const claims = (rank: number): BoardInfoSlot => ({ segment: "claims", rank });
+
+// Array order is the IBoardManifest key order; info.rank is the Board Info properties key order.
+// Both are agent-visible JSON order.
+const BOARD_MANIFEST_SCRIPT_FIELDS: readonly IBoardManifestScriptField[] = [
+    stringField("name", identity(1)),
+    stringField("description", identity(2)),
+    stringField("author", identity(3)),
+    stringField("repository", identity(4)),
+    stringField("version", null),
+    booleanField("standalone", limits(5)),
+    stringField("minAppVersion", limits(8)),
+    {
+        key: "permissions",
+        info: null,
+        project: (source) => (source.permissions !== undefined ? BoardGrant.from(source.permissions).clone() : undefined),
+    },
+    stringField("minBridgeVersion", limits(9)),
+    stringField("service", limits(10)),
+    { key: "singleInstance", info: limits(6), project: (source) => source.singleInstance },
+    listField("singleInstanceMasks", limits(7)),
+    {
+        key: "contentProviders",
+        info: claims(21),
+        project: (source) => source.contentProviders?.map(projectBoardContentProvider),
+    },
+    { key: "capabilities", info: claims(22), project: (source) => source.capabilities?.map(projectBoardCapability) },
+    { key: "linkHandlers", info: claims(23), project: (source) => source.linkHandlers?.map(projectBoardLinkHandler) },
+    { key: "settings", info: claims(24), project: (source) => source.settings?.map(projectBoardSetting) },
+    listField("fileMasks", claims(11)),
+    listField("browserUrlMasks", claims(12)),
+    listField("contentMasks", claims(13)),
+    listField("folderMasks", claims(14)),
+    listField("folderEditorMasks", claims(15)),
+    numberField("folderEditorPriority", claims(16)),
+    numberField("editorPriority", claims(17)),
+    stringField("editorName", claims(18)),
+    { key: "editorKind", info: claims(19), project: (source) => (isBoardEditorKind(source.editorKind) ? source.editorKind : undefined) },
+    {
+        key: "editorSources",
+        info: claims(20),
+        project: (source) => (source.editorSources === "local" || source.editorSources === "any" ? source.editorSources : undefined),
+    },
+    {
+        key: "secondaryViews",
+        info: claims(25),
+        project: (source) => source.secondaryViews?.map(projectBoardSecondaryView),
+    },
+    { key: "guides", info: claims(26), project: (source) => source.guides },
+];
+
+function boardInfoSegmentFields(segment: BoardInfoSegment): readonly IBoardManifestScriptField[] {
+    return BOARD_MANIFEST_SCRIPT_FIELDS
+        .flatMap((field) => (field.info?.segment === segment ? [{ field, rank: field.info.rank }] : []))
+        .sort((a, b) => a.rank - b.rank)
+        .map((entry) => entry.field);
+}
+
+const BOARD_INFO_SEGMENT_FIELDS: Record<BoardInfoSegment, readonly IBoardManifestScriptField[]> = {
+    identity: boardInfoSegmentFields("identity"),
+    limits: boardInfoSegmentFields("limits"),
+    claims: boardInfoSegmentFields("claims"),
+};
+
 /** Project a normalized manifest into the copied script API shape. */
 export function projectBoardManifest(manifest: NormalizedBoardManifest): IBoardManifest | undefined {
     if (typeof manifest.schemaVersion !== "number") return undefined;
-    const fields = projectBoardManifestFields(manifest);
-    return {
-        schemaVersion: manifest.schemaVersion,
-        ...copyDefined(fields, ["name", "description", "author", "repository"]),
-        ...(typeof manifest.version === "string" ? { version: manifest.version } : {}),
-        ...copyDefined(fields, [
-            "standalone", "minAppVersion", "permissions", "minBridgeVersion", "service",
-            "singleInstance", "singleInstanceMasks", "contentProviders", "capabilities", "linkHandlers", "settings",
-            "fileMasks", "browserUrlMasks", "contentMasks", "folderMasks", "folderEditorMasks",
-            "folderEditorPriority", "editorPriority", "editorName", "editorKind", "editorSources",
-            "secondaryViews", "guides",
-        ]),
-    } as IBoardManifest;
+    return { schemaVersion: manifest.schemaVersion, ...projectBoardManifestFields(manifest) } as IBoardManifest;
 }
 
-/** Project the manifest fields shared by the full manifest and Board Info properties shapes. */
+/** Project the table fields in manifest order. */
 export function projectBoardManifestFields(source: BoardManifestFieldsSource): Partial<BoardManifestFieldsSource> {
+    return projectFields(BOARD_MANIFEST_SCRIPT_FIELDS, source);
+}
+
+/** Board Info order: the table fields that Board Info takes from the table, grouped by where Board Info's own extras go. */
+export function projectBoardInfoFieldSegments(
+    source: BoardManifestFieldsSource,
+): Record<BoardInfoSegment, Partial<BoardManifestFieldsSource>> {
+    return {
+        identity: projectFields(BOARD_INFO_SEGMENT_FIELDS.identity, source),
+        limits: projectFields(BOARD_INFO_SEGMENT_FIELDS.limits, source),
+        claims: projectFields(BOARD_INFO_SEGMENT_FIELDS.claims, source),
+    };
+}
+
+function projectFields(
+    fields: readonly IBoardManifestScriptField[],
+    source: BoardManifestFieldsSource,
+): Partial<BoardManifestFieldsSource> {
     const copy: Partial<BoardManifestFieldsSource> = {};
-    if (typeof source.name === "string") Object.assign(copy, { name: source.name });
-    if (typeof source.description === "string") Object.assign(copy, { description: source.description });
-    if (typeof source.author === "string") Object.assign(copy, { author: source.author });
-    if (typeof source.repository === "string") Object.assign(copy, { repository: source.repository });
-    if (typeof source.standalone === "boolean") Object.assign(copy, { standalone: source.standalone });
-    if (typeof source.minAppVersion === "string") Object.assign(copy, { minAppVersion: source.minAppVersion });
-    if (source.permissions !== undefined) {
-        Object.assign(copy, { permissions: BoardGrant.from(source.permissions).clone() });
+    for (const field of fields) {
+        const value = field.project(source);
+        if (value !== undefined) Object.assign(copy, { [field.key]: value });
     }
-    if (typeof source.minBridgeVersion === "string") Object.assign(copy, { minBridgeVersion: source.minBridgeVersion });
-    if (typeof source.service === "string") Object.assign(copy, { service: source.service });
-    if (source.singleInstance !== undefined) Object.assign(copy, { singleInstance: source.singleInstance });
-    if (source.singleInstanceMasks !== undefined) Object.assign(copy, { singleInstanceMasks: [...source.singleInstanceMasks] });
-    if (source.contentProviders !== undefined) {
-        Object.assign(copy, { contentProviders: source.contentProviders.map(projectBoardContentProvider) });
-    }
-    if (source.capabilities !== undefined) {
-        Object.assign(copy, { capabilities: source.capabilities.map(projectBoardCapability) });
-    }
-    if (source.linkHandlers !== undefined) {
-        Object.assign(copy, { linkHandlers: source.linkHandlers.map(projectBoardLinkHandler) });
-    }
-    if (source.settings !== undefined) Object.assign(copy, { settings: source.settings.map(projectBoardSetting) });
-    if (source.fileMasks !== undefined) Object.assign(copy, { fileMasks: [...source.fileMasks] });
-    if (source.browserUrlMasks !== undefined) Object.assign(copy, { browserUrlMasks: [...source.browserUrlMasks] });
-    if (source.contentMasks !== undefined) Object.assign(copy, { contentMasks: [...source.contentMasks] });
-    if (source.folderMasks !== undefined) Object.assign(copy, { folderMasks: [...source.folderMasks] });
-    if (source.folderEditorMasks !== undefined) Object.assign(copy, { folderEditorMasks: [...source.folderEditorMasks] });
-    if (typeof source.folderEditorPriority === "number") Object.assign(copy, { folderEditorPriority: source.folderEditorPriority });
-    if (typeof source.editorPriority === "number") Object.assign(copy, { editorPriority: source.editorPriority });
-    if (typeof source.editorName === "string") Object.assign(copy, { editorName: source.editorName });
-    if (isBoardEditorKind(source.editorKind)) Object.assign(copy, { editorKind: source.editorKind });
-    if (source.editorSources === "local" || source.editorSources === "any") {
-        Object.assign(copy, { editorSources: source.editorSources });
-    }
-    if (source.secondaryViews !== undefined) {
-        Object.assign(copy, { secondaryViews: source.secondaryViews.map(projectBoardSecondaryView) });
-    }
-    if (source.guides !== undefined) Object.assign(copy, { guides: source.guides });
     return copy;
 }
 
@@ -175,7 +237,7 @@ export function projectBoardSecondaryView(view: {
     };
 }
 
-function copyDefined<T extends object, K extends keyof T>(source: T, keys: readonly K[]): Partial<Pick<T, K>> {
+export function copyDefined<T extends object, K extends keyof T>(source: T, keys: readonly K[]): Partial<Pick<T, K>> {
     const copy: Partial<Pick<T, K>> = {};
     for (const key of keys) {
         if (source[key] !== undefined) Object.assign(copy, { [key]: source[key] });

@@ -190,7 +190,7 @@ wins. See [Browser request routing](./browser-request-routing.md) for filters, r
 CORS, limits, cleanup, and target coverage.
 
 `window.screen` covers the complete visible app window, including the active page. It refuses to
-automate while that page is a user-owned incognito or Tor page. Use `pages` to switch pages.
+automate while that page is a user-owned incognito or Tor page, also from `script.execute`. Use `pages` to switch pages.
 
 ## Page models and WebMCP tools
 

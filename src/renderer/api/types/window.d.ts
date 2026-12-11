@@ -13,16 +13,11 @@
 import type {
     IBrowserClickOptions,
     IBrowserElementLocator,
-    IBrowserHoverOptions,
-    IBrowserTypeOptions,
-    IBrowserSelectOptions,
-    IBrowserActionOptions,
     IBrowserPointerTarget,
     IBrowserPointerOptions,
     IBrowserMouseMoveOptions,
     IBrowserWheelOptions,
     IBrowserWheelDelta,
-    IBrowserKeyboardOptions,
     IBrowserNetworkRequest,
     IBrowserResponse,
     IBrowserResponseWaitOptions,
@@ -32,16 +27,11 @@ import type {
     IBrowserPageError,
     IBrowserDragOptions,
     IBrowserDragDestination,
-    IBrowserFormField,
     IBrowserScreenshotOptions,
     IBrowserEvaluateOptions,
     IBrowserEvaluateFunction,
-    IBrowserLocatorReadOptions,
-    IBrowserQueryOptions,
-    IBrowserQueryResult,
-    IBrowserWaitForFunctionOptions,
-    IBrowserJsonValue,
 } from "./browser-editor";
+import type { IAutomationMethods } from "./automation";
 export type IWindowScreenPointerOptions = Omit<IBrowserPointerOptions, "tabId">;
 export type IWindowScreenMouseMoveOptions = Omit<IBrowserMouseMoveOptions, "tabId">;
 export type IWindowScreenWheelOptions = Omit<IBrowserWheelOptions, "tabId">;
@@ -90,16 +80,13 @@ export interface IMenuBar {
  * Page opening and switching belongs to `app.pages` and `app.pages.showPage(...)`;
  * this host intentionally has no browser navigation or tab operations.
  */
-export interface IWindowScreen {
+export interface IWindowScreen extends Omit<IAutomationMethods, "snapshot" | "click" | "clickAt" | "mouseDown" | "mouseMove" | "mouseUp" | "wheel" | "drag" | "dragTo" | "evaluate" | "screenshot" | "networkRequests" | "waitForResponse" | "consoleMessages" | "pageErrors"> {
     /** Shared recording controls for Persephone's visible window, active page, or editor area. */
     readonly recording: IWindowRecording;
-    /** Build the complete current app-window accessibility snapshot. */
     /** Get the app-window snapshot; `root`, `interactive`, `maxNodes`, and `maxChars` narrow or bound the tree. */
     snapshot(options?: { tabId?: string; root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number }): Promise<string>;
     /** Click an app-window element; hoverFirst defaults true, but the app window does not force CSS pseudo state. */
     click(locator: IBrowserElementLocator, options?: IWindowScreenClickOptions): Promise<void>;
-    /** Focus a visible app-window element without dispatching pointer input. */
-    focus(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
     /** Trusted click at app-window renderer viewport CSS pixels from the top-left. */
     clickAt(position: { x: number; y: number }): Promise<void>;
     /** Press a button (left by default) at an app locator or renderer viewport CSS point; it stays held until mouseUp. */
@@ -110,46 +97,12 @@ export interface IWindowScreen {
     mouseUp(target?: IBrowserPointerTarget, options?: IWindowScreenPointerOptions): Promise<void>;
     /** Send trusted wheel deltas in CSS pixels at target or the last tracked point. */
     wheel(delta: IBrowserWheelDelta, target?: IBrowserPointerTarget, options?: IWindowScreenWheelOptions): Promise<void>;
-    /** Hover an app-window element by CSS selector or explicit snapshot ref. */
-    hover(locator: IBrowserElementLocator, options?: IBrowserHoverOptions): Promise<void>;
-    /** Type into an app-window input, clearing its existing value first. */
-    type(locator: IBrowserElementLocator, text: string, options?: IBrowserTypeOptions): Promise<void>;
-    /** Select an app-window option by value. */
-    select(locator: IBrowserElementLocator, values: string | string[], options?: IBrowserSelectOptions): Promise<void>;
-    /** Press a key or compound key in the app window. */
-    check(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
-    uncheck(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void>;
-    clear(locator: IBrowserElementLocator, options?: IBrowserTypeOptions): Promise<void>;
     /** Drag one app-window element onto another. An HTML5 drag-and-drop (a draggable source, such as an Explorer row) is not supported in the app window and fails with an error; use the panel's own commands instead. */
     drag(source: IBrowserElementLocator, destination: IBrowserDragDestination, options?: IBrowserDragOptions): Promise<void>;
     /** Drag between app-window viewport CSS pixel coordinates using the shared drag dispatch. */
     dragTo(options: { from: { x: number; y: number }; to: { x: number; y: number } }, timing?: { steps?: number; holdMs?: number }): Promise<void>;
-    fillForm(fields: IBrowserFormField[]): Promise<void>;
-    setInputFiles(locator: IBrowserElementLocator, paths: string[], options?: { tabId?: string }): Promise<void>;
-    pressKey(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
-    keyDown(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
-    keyUp(key: string, options?: IBrowserKeyboardOptions): Promise<void>;
     /** Run JavaScript in the app window and return the result. */
     evaluate(expression: string | IBrowserEvaluateFunction, options?: IBrowserEvaluateOptions): Promise<unknown>;
-    count(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<number>;
-    isVisible(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    isEnabled(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    isChecked(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean>;
-    innerText(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string>;
-    allInnerTexts(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string[]>;
-    boundingBox(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<{ x: number; y: number; width: number; height: number } | null>;
-    query(locator: IBrowserElementLocator, options?: IBrowserQueryOptions): Promise<IBrowserQueryResult>;
-    waitForFunction(fn: string | IBrowserEvaluateFunction, options?: IBrowserWaitForFunctionOptions): Promise<IBrowserJsonValue>;
-    /** Wait for exactly one selector, text, textGone, or time condition. */
-    waitFor(options: {
-        selector?: string;
-        state?: "attached" | "detached" | "visible" | "hidden";
-        text?: string;
-        textGone?: string;
-        time?: number;
-        timeout?: number;
-        tabId?: string;
-    }): Promise<void>;
     /** Capture the app window as a PNG; unavailable sessions return undefined. */
     screenshot(options?: IBrowserScreenshotOptions): Promise<IBrowserScreenshot | undefined>;
     /** Get recorded network requests for the app-window target. */

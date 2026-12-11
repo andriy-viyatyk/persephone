@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { formatPath, parsePath, type PathSegment } from "ai-vision";
+import { findMainOwnedRoot } from "../shared/ai-vision-main-roots.js";
 import { isNoItemError, type McpClient, type McpImage } from "./client.js";
 import type { CallOptions } from "./app-proxy.js";
+import { errMessage } from "../shared/utils.js";
 import { EnvironmentStopError } from "./attention-policy.js";
 
 export type TestWindowMode = "owned" | "attached-created" | "attached-selected";
@@ -36,7 +38,12 @@ export class TestWindowOwner {
             assertIdentityShape(identity);
             return new TestWindowOwner("attached-created", identity);
         }
-        const result = await client.call("windows.selectTestWindow", [selector]) as WindowIdentity | { count: number };
+        let result: WindowIdentity | { count: number };
+        try {
+            result = await client.call("windows.selectTestWindow", [selector]) as WindowIdentity | { count: number };
+        } catch (error) {
+            throw new Error(`--window ${JSON.stringify(selector)}: ${errMessage(error)}`, { cause: error });
+        }
         if (result && typeof result === "object" && "count" in result && typeof result.count === "number") {
             if (result.count === 0 && selector.startsWith("name:")) throw new Error(`--window name "${selector.slice(5)}" matched no open windows.`);
             if (result.count === 0) throw new Error("--window matched 0 open windows.");
@@ -53,7 +60,7 @@ export class TestWindowOwner {
         if (!apiPath) return formatPath(prefix);
         const segments = parsePath(apiPath);
         const first = segments[0];
-        if (first?.type === "member" && ["windows", "main", "guides"].includes(first.name)) return apiPath;
+        if (first?.type === "member" && findMainOwnedRoot(first.name)) return apiPath;
         return formatPath([...prefix, ...segments]);
     }
 

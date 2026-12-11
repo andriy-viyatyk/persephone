@@ -87,7 +87,8 @@ if (panels.length) {
 
 `app.call()` is rooted in the current script's window. It can address pages, editor
 facades, and application services exposed to scripts, including the local `boards` inventory and
-the Agent Tools registry. It cannot resolve the MCP-only `main.*` or `windows[i].*` paths.
+the Agent Tools registry. It cannot resolve the MCP-only `main.*`, `windows[i].*` or `guides.*` paths; a path starting with
+one of them is refused with an error saying so.
 Failures reject the returned promise with an `Error`.
 
 `window.menuBar.open()` takes a current folder ID from `window.menuBar.folders`, not a display

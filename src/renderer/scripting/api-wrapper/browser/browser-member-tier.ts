@@ -17,8 +17,8 @@ const TIERS: ReadonlySet<string> = new Set(["open", "page", "test"]);
 
 export interface IBrowserTierTable<Name extends string> {
     tierOf(member: Name): BrowserMemberTier;
-    /** Asks the gate for the member's declared tier ("open" does nothing). */
-    require(gate: BrowserAgentGate, member: Name): void;
+    /** Asks the gate for the member's declared tier ("open" only constrains an agent caller). */
+    require(gate: BrowserAgentGate, member: Name, agentCaller?: boolean): void;
 }
 
 /** Builds the lookup from the rows; throws at module load (like callWaitPolicy) for a missing, invalid or duplicate tier. */
@@ -34,5 +34,5 @@ export function browserTierTable<Name extends string>(owner: string, rows: reado
         if (!tier) throw new Error(`browser-member-tier: ${owner} has no tier for member "${member}".`);
         return tier;
     };
-    return { tierOf, require: (gate, member) => gate.require(tierOf(member)) };
+    return { tierOf, require: (gate, member, agentCaller) => gate.require(tierOf(member), agentCaller) };
 }

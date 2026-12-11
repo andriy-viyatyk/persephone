@@ -9,11 +9,12 @@ import { openWindows } from "../../open-windows";
 import { MainAiRoot, WINDOW_MEMBER_NAMES } from "../ai-vision/main-root";
 import { formatPath, HintMode, ICallResult, parsePath, PathSegment, PathSyntaxError, resolveCall } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
+import { findMainOwnedRoot } from "../../../shared/ai-vision-main-roots";
 import { getNativeDialogAttention } from "../../native-dialog-tracker";
 import { capabilityRouter } from "../../capability-router";
 import { CAPABILITY_AGENT_BRIDGE_ALLOWANCE_MS } from "../../../shared/capability-limits";
 import { classifyCall } from "../../../shared/ai-vision-call-policy";
-import { isPendingScriptResult } from "../../../shared/ai-vision-script-result";
+import { isPendingScriptResult, pendingScriptMarker } from "../../../shared/ai-vision-script-result";
 import type { CallBlockRole, ICallAttention } from "../../../shared/mcp-result-type";
 import { buildCallMeta, fillWindowIndex, mergeAttention } from "./call-result-meta";
 
@@ -55,8 +56,9 @@ export function routeCallPath(path: string, explicitWindow: number | undefined):
     if (!first || first.type !== "member") {
         return { forward: { path, windowIndex: explicitWindow } };
     }
-    if (first.name === "main" || first.name === "guides") return { local: true };
-    if (first.name !== "windows") return { forward: { path, windowIndex: explicitWindow } };
+    const root = findMainOwnedRoot(first.name);
+    if (!root) return { forward: { path, windowIndex: explicitWindow } };
+    if (root.routing === "local") return { local: true };
     // windows | windows.$help | windows.count | windows[i] | windows[i].$help | windows[i].<own member>
     const index = segments[1];
     if (!index || index.type !== "index") return { local: true };
@@ -390,7 +392,7 @@ function toCallResult(response: McpResponse): IMcpToolResult {
         if (scriptResult.pendingReason === "dialog" && scriptResult.attention && typeof scriptResult.attention.text === "string") {
             add("attention", scriptResult.attention.text);
         }
-        add("marker", JSON.stringify({ pending: true, runId: scriptResult.runId, pendingReason: scriptResult.pendingReason }, null, 2));
+        add("marker", JSON.stringify(pendingScriptMarker(scriptResult), null, 2));
     }
     if (attention && attention.text !== scriptResult?.attention?.text) add("attention", attention.text);
     // Delimited like the hint block: content blocks arrive concatenated in some clients, and an

@@ -1,4 +1,5 @@
 import type { AgentTipCollector } from "./agent-tip-collector";
+import type { ScriptOrigin } from "../script-origin";
 import "./namespaces";
 import { DialogsNode } from "./dialogs";
 import { MenusNode } from "./menus";
@@ -7,12 +8,14 @@ import { EventsNode } from "./namespaces/events";
 import { toolsNode } from "./namespaces/tools";
 import { ClipboardHistoryNode } from "./namespaces/clipboard";
 import { getPlatformFeature } from "../../../shared/platform-features";
-import type { IPendingScriptResult } from "../../../shared/ai-vision-script-result";
+import { pendingScriptResult } from "../../../shared/ai-vision-script-result";
+import { pages } from "../../api/pages";
 
 import type { AppWrapper } from "../api-wrapper/AppWrapper";
 import type { PageCollectionWrapper } from "../api-wrapper/PageCollectionWrapper";
 import type { PageWrapper } from "../api-wrapper/PageWrapper";
 import { scriptRunner } from "../ScriptRunner";
+import { rendererRootMembers } from "../../../shared/ai-vision-main-roots";
 import { watchForPendingDialog } from "./attention";
 import { resolveRendererScriptEditor } from "../renderer-script-target";
 import { helpSearch as searchHelp, IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor, IHelpSearchHit, numberRule, stringRule, validateCallArguments } from "ai-vision";
@@ -37,12 +40,17 @@ export interface AiRootOptions {
 }
 
 export interface IAiCallContext {
+    /** Who runs the script. Set by ScriptContext; PageCollectionWrapper.withCallContext re-applies it, so per-call contexts omit it. */
+    readonly origin?: ScriptOrigin;
     readonly timeoutMs?: number;
     readonly maxLength?: number;
     readonly allowNavigation?: boolean;
     readonly eventCursor?: number;
     readonly tipCollector?: AgentTipCollector;
 }
+
+/** The context a script context mints: the origin is required (a compile error to forget it). */
+export type IScriptCallContext = IAiCallContext & { readonly origin: ScriptOrigin };
 
 /**
  * The root of the renderer's AiVision tree — what `call` with an empty path lands on.
@@ -52,13 +60,6 @@ export interface IAiCallContext {
  * the script global of the same name) and `helpSearch`. It is its own class rather than members
  * bolted onto `AppWrapper` so the script-facing `app` object stays exactly the `.d.ts` surface.
  */
-
-/**
- * Names still reserved at the root: served by the main process (`windows`, `main`) or owned by
- * later tasks (`guides`, `pipe`). Kept here for declaration consumers; the main-side
- * handler routes the first two before forwarding.
- */
-export const RESERVED_ROOT_NAMES: readonly string[] = ["windows", "main", "guides", "script", "pipe"];
 
 const ROOT_MEMBERS: IAiVisionDescriptor["members"] = [
     { name: "pages", kind: "property", summary: "Open pages (tabs) of this window, by position or id; output to the user: pages.logView." },
@@ -86,11 +87,8 @@ const ROOT_MEMBERS: IAiVisionDescriptor["members"] = [
     { name: "menuFolders", kind: "property", node: true, summary: "Folders configured in the sidebar." },
     { name: "events", kind: "property", node: true, summary: "What changed in this window; events.wait() waits for the next change." },
     // Answered by the main process before the path reaches this window — listed here so the root
-    // hint is complete. See RESERVED_ROOT_NAMES. A board's persephone.call() also gets `guides`
-    // from the main process, never `windows` or `main` (board-host/rpc/main-owned-call.ts).
-    { name: "windows", kind: "property", summary: "All Persephone windows, open and closed (MCP only)." },
-    { name: "main", kind: "property", summary: "Main-process diagnostics and settings-gated scripting (MCP only)." },
-    { name: "guides", kind: "property", node: true, summary: "Documentation: tree and text search." },
+    // hint is complete (shared/ai-vision-main-roots.ts). `script` is this renderer's own node.
+    ...rendererRootMembers(),
     { name: "script", kind: "property", node: true, summary: "Run JavaScript or TypeScript in the renderer." },
 ];
 
@@ -120,6 +118,8 @@ The code gets app, page, and io as globals; page is the active work page, or the
 A syntax or runtime error in the code is not a tool error: the call succeeds with isError: true, the
 error text and the logs so far. Side effects before an error or timeout stay done.
 No sandbox: full Node.js (require), files, processes and network.
+Browser pages the user opened in Incognito or Tor mode refuse the script API (private-page), as on
+the call tree; pages the script opens itself stay readable.
 execute waits at most 25 s. A long run, or one blocked on a dialog, returns
 { pending: true, runId, pendingReason } (a dialog adds attention); answer the dialog, then call
 script.result(runId), which also waits at most 25 s. Long text is cut at call's maxLength (20,000).
@@ -270,7 +270,6 @@ class ScriptNode implements IAiVisible {
         if (typeof code !== "string" || !code) {
             throw new Error("Missing or invalid 'script' parameter");
         }
-        const { pages } = await import("../../api/pages");
         await pages.startupRestore.waitForSettled();
         const editor = resolveRendererScriptEditor(pageId);
         this.pruneRuns();
@@ -294,8 +293,8 @@ class ScriptNode implements IAiVisible {
             ]);
             if (raced.kind === "result") { pendingScriptRuns.delete(runId); return raced.result; }
             this.tipCollector?.discard();
-            if (raced.kind === "dialog") return { pending: true, runId, pendingReason: "dialog", attention: raced.attention } satisfies IPendingScriptResult;
-            return { pending: true, runId, pendingReason: "running", message: `Script is still running; await script.result(${JSON.stringify(runId)}).` } satisfies IPendingScriptResult;
+            if (raced.kind === "dialog") return pendingScriptResult(runId, "dialog", raced.attention);
+            return pendingScriptResult(runId, "running");
         } finally {
             watcher.dispose();
             if (timeout) clearTimeout(timeout);
@@ -315,7 +314,7 @@ class ScriptNode implements IAiVisible {
                 new Promise<undefined>(resolve => { timeout = setTimeout(() => resolve(undefined), timeoutMs); }),
             ]);
             if (result) { pendingScriptRuns.delete(runId); return result; }
-            return { pending: true, runId, pendingReason: "running", message: `Script is still running; await script.result(${JSON.stringify(runId)}).` } satisfies IPendingScriptResult;
+            return pendingScriptResult(runId, "running");
         } finally { if (timeout) clearTimeout(timeout); }
     }
 

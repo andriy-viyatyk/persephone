@@ -515,7 +515,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/network-logger.ts` `recordRoutedRequest()` | Main | Records metadata for requests fulfilled or aborted before `session.webRequest` sees them |
 | `src/renderer/editors/browser/BrowserTestPowerAdoption.ts`, `agent-access.ts` | Renderer | Ephemeral `ctx.usePage()` adoption (with `BrowserTestAdoptionConsent.ts`, the once-per-run user consent) and shared test-power access predicate |
 | `src/renderer/editors/browser/BrowserStorageState.ts` | Renderer | Storage-state capture/apply workflow (records its seeding script in the test run) |
-| `src/renderer/editors/browser/BrowserAgentGate.ts` | Renderer | `model.agentGate`: the only browser-editor caller of the access predicates and refusal texts (`requireAccess`, `requireTestPower`, `require(tier)`) |
+| `src/renderer/editors/browser/BrowserAgentGate.ts` | Renderer | `model.agentGate`: the only browser-editor caller of the access predicates and refusal texts (`requireAccess`, `requireAgentCallerAccess`, `requireTestPower`, `require(tier, agentCaller)`) |
 | `src/renderer/editors/browser/BrowserTestRun.ts`, `PageInitFeature.ts` | Renderer | `model.testRun`: records what a test run added and undoes exactly that in one `release()`; shared install/register/remove helper for the clock and clipboard recorder |
 | `src/renderer/editors/browser/BrowserInitScripts.ts`, `BrowserPageClock.ts`, `BrowserClipboardRecorder.ts` | Renderer | Model halves of init scripts, the fake clock and the clipboard recorder (CDP calls, per-tab state; no descriptors, no gate) |
 | `src/renderer/scripting/api-wrapper/browser/` | Renderer | Script-facing halves: `browser-editor-facade-definitions.ts` (member, element and help tables, one tier per row), `browser-member-tier.ts` (tier table and gate call), `BrowserStorageFacade.ts`, `BrowserClipboardFacade.ts`, `BrowserClockFacade.ts`, `BrowserDownloadCapture.ts` |
@@ -1478,7 +1478,7 @@ const tabs = browser.tabs;                  // list of internal tabs
 ### Browser test powers
 
 Every browser-only facade and sub-facade member declares a tier once on its descriptor row
-(`scripting/api-wrapper/browser/browser-editor-facade-definitions.ts`): `"open"` (no member-level check), `"page"`
+(`scripting/api-wrapper/browser/browser-editor-facade-definitions.ts`): `"open"` (open to the user's own scripts; an agent caller is held to page access), `"page"`
 (agent page access) or `"test"` (test power). The member calls `requireTier(name)`, which asks `model.agentGate`
 (`BrowserAgentGate`); no member spells the check itself. Everything that changes future documents is test tier:
 `route`, `unroute`, `unrouteAll`, `addInitScript`, `removeInitScript`, `clearInitScripts`, the whole clock node, storage-state
@@ -1740,7 +1740,7 @@ interfaces. Operations accept only the capabilities they need. `IAutomationTarge
 (`forcedHover`, `verifiesClicks`, `guardsNativeDrag`) declares what the host can do, so `mouse.ts` and
 `AutomationSurface` ask the target instead of comparing `target.id`; browser pages and boards set the first two,
 the app window sets only `guardsNativeDrag`. `AutomationSurface` in
-`scripting/api-wrapper/` composes those operations for `BrowserEditorFacade`, `BoardEditorFacade`,
+`automation/` composes those operations for `BrowserEditorFacade`, `BoardEditorFacade`,
 and `window.screen`; it owns shared readiness, activity-lease, and tip-recording behavior.
 `BROWSER_AUTOMATION_MEMBERS` describes the shared operation set. Browser pages add navigation, tab,
 query, viewport, and dialog members; boards add board state and frame selection; the app target has
@@ -1767,8 +1767,7 @@ until restored. The rule lives in `editors/browser/agent-access.ts` (its pure pr
 `shared/browser-agent-access.ts`, which the test runner also uses on `pages.all` flags; a thrown page-tier refusal carries the
 code `private-page`; the test-power refusal stays uncoded) and also guards AiVision page
 summaries. The app target is refused while its active page is private because its snapshot includes
-that page. Inactive pages are hidden and absent from the AX tree. This browser-automation boundary
-does not constrain trusted `script.execute`.
+that page. Inactive pages are hidden and absent from the AX tree. Agent-origin scripts (`script.execute`, a board's `persephone.call`, an agent-run `runScript()`) meet the same boundary: `ScriptContext` records the origin in `IAiCallContext`, `isAgentCaller` (`scripting/script-origin.ts`) names an agent caller, `BrowserAgentGate.require` enforces tier `open` as `page` for one, and `AutomationSurface.access` gates the shared automation members. `app.window.screen` for an agent caller is a guarded `WindowScreen` (`api/window-screen.ts`, rule `windowScreenRefusal`). A script still has full Node.js and the user's privileges; the gate covers the script API surface only.
 
 ### Shared input and actionability
 

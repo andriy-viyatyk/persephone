@@ -1,4 +1,5 @@
-import type { IAiCallContext } from "./ai-vision/root";
+import type { IScriptCallContext } from "./ai-vision/root";
+import type { ScriptOrigin } from "./script-origin";
 import type { AgentTipCollector } from "./ai-vision/agent-tip-collector";
 import type { EditorModelInstance as EditorModel } from "../editors/base";
 import { pages } from "../api/pages";
@@ -40,7 +41,7 @@ const nativeRequire = require;
 
 export interface ScriptContextOptions {
     page?: EditorModel;
-    origin: "user" | "agent" | "autoload" | "board";
+    origin: ScriptOrigin;
     consoleLogs?: ConsoleLogEntry[];
     libraryPath?: string;
     tipCollector?: AgentTipCollector;
@@ -81,11 +82,12 @@ export class ScriptContext {
         const { page, origin, consoleLogs, libraryPath } = options;
         // Agent runs (MCP script.execute, `call`) mark browser pages they open as "opened by agent".
         const isMcp = origin === "agent";
-        const callContext: IAiCallContext | undefined = "tipCollector" in options
-            ? { tipCollector: options.tipCollector }
+        const callContext: IScriptCallContext = { origin, tipCollector: options.tipCollector };
+        this.page = page?.page
+            ? new PageWrapper(page.page.id, this.releaseList, this.outputFlags, callContext,
+                page.isMain ? undefined : page.id)
             : undefined;
-        this.page = page ? new PageWrapper(page, this.releaseList, this.outputFlags, callContext) : undefined;
-        this.app = new AppWrapper(this.releaseList, isMcp, this.page, callContext);
+        this.app = new AppWrapper(this.releaseList, this.page, callContext);
         this.preventOutput = () => { this.outputFlags.outputPrevented = true; };
         this.libraryPath = libraryPath;
         this.customRequire = this.createCustomRequire(libraryPath);

@@ -49,7 +49,7 @@ import { ToolsHubEditorFacade } from "./ToolsHubEditorFacade";
 import { MnemeConfigEditorFacade } from "./MnemeConfigEditorFacade";
 import { MnemeRootEditorFacade } from "./MnemeRootEditorFacade";
 
-registerEditorFacade<MonacoEditor>("monaco", (editor, id, name) => new TextEditorFacade(editor, id, name));
+registerEditorFacade<MonacoEditor>("monaco", (editor, id, name, context) => new TextEditorFacade(editor, id, name, context));
 const gridFactory = (editor: GridEditor, id: string, name: string) => new GridEditorFacade(editor, id, name);
 registerEditorFacade<GridEditor>("grid-json", gridFactory);
 registerEditorFacade<GridEditor>("grid-csv", gridFactory);

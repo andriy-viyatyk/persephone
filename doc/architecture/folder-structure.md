@@ -895,6 +895,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── script-engine.ts    # Stateless top-level compile/execute heuristics
 │   ├── ScriptLibrary.ts    # Lazy transpilation, library registration and cache preparation
 │   ├── ScriptRunner.ts     # Orchestrator (context lifecycle, result handling, rejection window)
+│   ├── script-origin.ts    # Origin predicates: isAgentCaller, originOpensAgentPages, scriptRunOrigin
 │   ├── ScriptContext.ts    # Execution scope class (context proxy, cleanup)
 │   ├── script-globals.ts   # Ordered script globals and generated execution prefixes
 │   ├── AutoloadRunner.ts   # Autoload registration scripts from library/autoload/
@@ -908,10 +909,10 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │       ├── AppWrapper.ts           # Wraps app → IApp (events proxy; compile-time member check)
 │       ├── PageCollectionWrapper.ts # Wraps pages → IPageCollection
 │       ├── PageWrapper.ts          # Wraps page → IPage; gets editor facades from the registry
+│       ├── AgentWindowView.ts      # app.window view for agent callers (guarded screen)
 │       ├── EditorFacadeBase.ts     # Shared identity, attachment checks, and AiVision descriptor assembly
 │       ├── editor-facade-registry.ts # Editor ID to facade factory registry
 │       ├── register-editor-facades.ts # Registers facade factories before page lookup
-│       ├── AutomationSurface.ts    # Shared script automation dispatch and activity/tip policy
 │       ├── LogEntryHandle.ts       # Generic handle for Log View output entries
 │       ├── TextEditorFacade.ts     # ITextEditor facade
 │       ├── GridEditorFacade.ts     # IGridEditor facade
@@ -954,6 +955,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │
 ├── automation/             # Browser-like automation used by Object Model call paths
 │   ├── types.ts            # Narrow target seams: automation, synthetic input, navigation, and tabs
+│   ├── AutomationSurface.ts # Shared script automation dispatch and activity/tip policy (moved from scripting/api-wrapper)
+│   ├── automation-methods.ts # AUTOMATION_METHOD_NAMES, applyAutomationMethods, AutomationMethods base
 │   ├── CdpSession.ts       # CDP session wrapper (IPC to main process debugger)
 │   ├── snapshot.ts         # Accessibility snapshot (main frame + iframes, overlay detection)
 │   ├── selector-execution.ts # Single host entry for page-side selector candidate execution

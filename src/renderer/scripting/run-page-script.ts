@@ -3,11 +3,14 @@ import { TEXT_SELECTION_TRAIT } from "../editors/base/editor-traits";
 import { isScriptLanguage } from "./transpile";
 import { scriptRunner } from "./ScriptRunner";
 import { pages } from "../api/pages";
+import type { ScriptOrigin } from "./script-origin";
 
 export interface RunPageScriptOptions {
     all?: boolean;
     source: "page" | "panel";
     getPanelSelection?: () => string;
+    /** Script origin of the run; omitted means a user run. */
+    origin?: ScriptOrigin;
 }
 
 /** Run the selected page or related-panel script using the owning editor context. */
@@ -49,5 +52,5 @@ export async function runPageScript(
     }
 
     if (!isScriptLanguage(language)) return;
-    await scriptRunner.runWithResult(script, editor, language);
+    await scriptRunner.runWithResult(script, editor, language, options.origin);
 }

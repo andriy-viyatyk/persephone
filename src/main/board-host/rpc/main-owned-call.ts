@@ -2,6 +2,7 @@ import { parsePath, resolveCall, type IAiVisible, type IAiVisionDescriptor } fro
 import type { BoardCallRequest } from "../../../ipc/board-bridge/port-protocol";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { UNBOUNDED_CALL_MAX_LENGTH } from "../../../shared/ai-vision-call-limits";
+import { boardRootMembers, findMainOwnedRoot } from "../../../shared/ai-vision-main-roots";
 import { boardTrustService } from "../../board-trust-service";
 import { createMainGuidesNode } from "../../mcp/ai-vision/main-root";
 import type { GuidesNode } from "../../mcp/ai-vision/guides";
@@ -9,14 +10,12 @@ import { BoardRpcError } from "./errors";
 
 /**
  * Top-level names the MCP `call` tool answers in the main process (`routeCallPath` in
- * `mcp/tools/call-tools.ts`). A board's `persephone.call()` goes to the window hosting it, which
+ * `mcp/tools/call-tools.ts`); they come from `shared/ai-vision-main-roots.ts`. A board's `persephone.call()` goes to the window hosting it, which
  * lists these names in its overview but holds no value for them, so they are settled here first:
  * - `guides` is read-only documentation; it is answered from the main process, under the same
  *   `appScripting` grant the window checks for every other board call.
  * - `main` (diagnostics and main-process scripting) and `windows` (every window) stay MCP-only.
  */
-const MCP_ONLY_ROOT_NAMES: readonly string[] = ["main", "windows"];
-
 export type BoardCallRoute = "guides" | "window" | { error: string };
 
 export function routeBoardCallPath(path: string): BoardCallRoute {
@@ -24,23 +23,21 @@ export function routeBoardCallPath(path: string): BoardCallRoute {
     try { first = parsePath(path)[0]; }
     catch { return "window"; } // The window reports the parse error in its usual words.
     if (!first || first.type !== "member") return "window";
-    if (first.name === "guides") return "guides";
-    if (MCP_ONLY_ROOT_NAMES.includes(first.name)) {
-        return { error: `"${first.name}" is answered only for MCP agents; persephone.call() in a board cannot reach it.` };
-    }
-    return "window";
+    const root = findMainOwnedRoot(first.name);
+    if (!root) return "window";
+    // `guides` is the only root with `from: "mcp-and-board"`; BoardGuidesRoot answers it (a second board-readable root needs its own node there).
+    if (root.from === "mcp-and-board") return "guides";
+    return { error: `"${first.name}" is answered only for MCP agents; persephone.call() in a board cannot reach it.` };
 }
 
-const GUIDES_ROOT_MEMBERS: IAiVisionDescriptor["members"] = [
-    { name: "guides", kind: "property", node: true, summary: "Documentation tree and text search." },
-];
+const BOARD_ROOT_MEMBERS = boardRootMembers();
 
 /** Only `guides`: the part of the main-process root a board may read. */
 class BoardGuidesRoot implements IAiVisible {
     readonly guides: GuidesNode = createMainGuidesNode();
 
     get aiVision(): IAiVisionDescriptor {
-        return { kind: "PersephoneMain", summary: "Main-process documentation.", members: GUIDES_ROOT_MEMBERS };
+        return { kind: "PersephoneMain", summary: "Main-process documentation.", members: BOARD_ROOT_MEMBERS };
     }
 }
 

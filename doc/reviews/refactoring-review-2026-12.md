@@ -297,6 +297,12 @@ The order puts shared primitives before the epics that consume them.
   declares `automationCapabilities`. US-2360 closed: the release moves the emulated pointer out of the page.
 - **2.5 Automation surface owner:** SCR-2 (one declaration of the automation method set, `AutomationSurface` moves
   to `automation/`), SCR-6, SCR-7, SCR-8, SCR-9, SCR-11.
+  **Done** (EPIC-242, 2026-12-11): US-2361 first: agent-origin scripts (`script.execute`, an agent's `runScript()`, a
+  board's `persephone.call`) are held to the private-page rule through `BrowserAgentGate` and the surface's access hook,
+  and `window.screen` refuses them while a private page is visible (bridge 1.76.0). The automation method set is
+  declared once (`api/types/automation.d.ts`, `automation/automation-methods.ts`); `AutomationSurface` lives in
+  `automation/` and owns the access hook. Main-owned roots in `src/shared/ai-vision-main-roots.ts`; one pending-result
+  producer; `PageWrapper` reads the live editor; one board manifest field table with Board Info ranks; SCR-11 items.
 
 ### Phase 3: Lifetimes, identity and windows
 

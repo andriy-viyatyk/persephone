@@ -2,7 +2,6 @@ import { EditorId } from "../../../shared/editor-ids";
 import "./register-editor-facades";
 import { pages } from "../../api/pages";
 import type { PageModel } from "../../api/pages/PageModel";
-import type { IPageHost } from "../../api/pages/IPageHost";
 import { editorRegistry } from "../../editors/base/editorRegistry";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import type { IContentPipe } from "../../api/types/io.pipe";
@@ -13,6 +12,7 @@ import type { IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vi
 import { agentMayAccessBrowserPage, privateBrowserRefusal } from "../../editors/browser/agent-access";
 import { editorFacadeRegistry, type IEditorFacade } from "./editor-facade-registry";
 import type { IAiCallContext } from "../ai-vision/root";
+import { scriptRunOrigin } from "../script-origin";
 import { PageEditorSwitchesNode } from "../ai-vision/page-editor-switches";
 import { PageHistoryNode } from "../ai-vision/page-history";
 import { PagePanelsNode } from "../ai-vision/page-panels";
@@ -43,7 +43,7 @@ const PAGE_MEMBERS: readonly IAiMember[] = [
     { name: "data", kind: "property", summary: "Free-form per-page data bag shared between scripts." },
     { name: "panels", kind: "property", node: true, summary: "This page's sidebar panels." },
     { name: "grouped", kind: "property", summary: "The page shown beside this one; to only look, use pages.groupedPage.", caution: "reading it CREATES a grouped page if none exists" },
-    { name: "runScript", kind: "method", signature: "runScript()", summary: "Run this page's JavaScript/TypeScript content; returns the output text.", caution: "runs code" },
+    { name: "runScript", kind: "method", signature: "runScript()", summary: "Run this page's JavaScript/TypeScript content; returns the output text.", caution: "runs code", help: "Run by an agent, the script is agent-origin: the same private-page limits as script.execute." },
     {
         name: "save", kind: "method", signature: "save() -> boolean",
         summary: "Save the page; returns whether it saved.",
@@ -77,59 +77,70 @@ interface IBrowserPrivacyState {
  */
 export class PageWrapper implements IAiVisible {
     constructor(
-        private readonly model: EditorModel | null,
+        private readonly pageId: string,
         private readonly releaseList: Array<() => void>,
         private readonly outputFlags?: ScriptOutputFlags,
         private readonly callContext?: IAiCallContext,
-        /** The page this wrapper stands for. Optional so editor-first call sites keep working;
-         *  required to represent a page that has no editor to derive it from. */
-        private readonly pageModel?: PageModel | null,
+        /** Set only when the script runs from an editor that is attached to the page but is not its
+         *  main editor (`runPageScript` from a secondary text editor). Content-level members then read
+         *  that editor, as they always did; everything else follows the page's main editor. */
+        private readonly scriptEditorId?: string,
     ) {}
 
-    private get page(): IPageHost | PageModel | null {
-        return this.pageModel ?? this.model?.page ?? null;
+    /** The page, looked up on every call. Undefined once it has been closed during the run. */
+    private get page(): PageModel | undefined { return pages.query.findPage(this.pageId); }
+
+    /** The page's current main editor. The page is the identity, so an editor switch or a navigation
+     *  that replaces it is visible to the next member read. */
+    private get mainEditor(): EditorModel | null { return this.page?.mainEditor ?? null; }
+
+    /** The editor the content-level members (title, content, language, data ...) read: the script's own
+     *  editor when it is a secondary editor of the page, otherwise the main editor. */
+    private get contentEditor(): EditorModel | null {
+        const page = this.page;
+        if (!page) return null;
+        if (this.scriptEditorId) return page.editors.find((e) => e.id === this.scriptEditorId) ?? null;
+        return page.mainEditor;
     }
 
-    private get mainEditor(): EditorModel | null {
-        const pageId = this.page?.id;
-        if (!pageId) return null;
-        return pages.query.findPage(pageId)?.mainEditor ?? null;
+    private languageOf(editor: EditorModel): string {
+        return editor.contentHost ? editor.contentHost.state.get().language ?? "" : editor.state.get().language ?? "";
+    }
+
+    private contentOf(editor: EditorModel): string {
+        return editor.contentHost?.state.get().content ?? "";
     }
 
     /** The empty id is meaningful: this page has no editor at all. Never fall back to "monaco"
      *  for such a page — an agent reading `page.editor.id === "monaco"` would go on to write
      *  text into a tab with nothing to write into. */
     private currentEditorId(): string {
-        if (!this.model && !this.mainEditor) return "";
-        return this.mainEditor?.editorId
-            ?? (this.model?.state.get() as { editor?: string } | undefined)?.editor
-            ?? EditorId.monaco;
+        return this.mainEditor?.editorId ?? "";
     }
 
     /** False for a page whose editor was closed while the tab stayed open. */
-    get hasEditor(): boolean { return !!this.model || !!this.mainEditor; }
+    get hasEditor(): boolean { return !!this.mainEditor; }
 
-    get id(): string { return this.page?.id ?? this.model?.id ?? ""; }
-    get ready(): Promise<void> { return this.pageModel?.restore.ready ?? Promise.resolve(); }
+    get id(): string { return this.pageId; }
+    get ready(): Promise<void> { return this.page?.restore.ready ?? Promise.resolve(); }
     get title(): string {
-        return this.model?.contentHost?.state.get().title ?? this.model?.title ?? "Empty";
+        const e = this.contentEditor;
+        return e?.contentHost?.state.get().title ?? e?.title ?? "Empty";
     }
-    get modified(): boolean { return this.model?.modified ?? false; }
+    get modified(): boolean { return this.contentEditor?.modified ?? false; }
     get pinned(): boolean { return this.page?.pinned ?? false; }
-    get pinSide(): "left" | "right" | undefined { return pages.query.findPage(this.id)?.pinSide; }
+    get pinSide(): "left" | "right" | undefined { return this.page?.pinSide; }
     get filePath(): string | undefined {
-        return this.model?.contentHost
-            ? this.model.contentHost.filePath
-            : this.model?.filePath;
+        const e = this.contentEditor;
+        return e?.contentHost ? e.contentHost.filePath : e?.filePath;
     }
 
     /** The folder this page's Explorer is rooted at — Persephone's equivalent of a VS Code
      * workspace folder; undefined when the page has no Explorer or is browsing an archive. */
     get workspaceFolder(): string | undefined {
-        const explorer = (this.page as PageModel | null)?.findExplorer?.() as ExplorerEditor | undefined;
+        const explorer = this.page?.findExplorer() as ExplorerEditor | undefined;
         if (!explorer?.treeProvider || !treeActionPolicy(explorer.treeProvider).localFilesystem) return undefined;
-        const state = explorer.state.get() as { rootPath?: string; tree?: { rootPath?: string } };
-        const rootPath = state.tree?.rootPath ?? state.rootPath;
+        const rootPath = explorer.rootPath;
         // Archive pages use the raw archive file as the Explorer root, so reject both archive
         // entries and archive files while retaining the required plain-local-path gate.
         if (!rootPath || !isPlainLocalPath(rootPath)
@@ -140,33 +151,35 @@ export class PageWrapper implements IAiVisible {
     }
 
     get content(): string {
-        return this.model?.contentHost?.state.get().content ?? "";
+        const e = this.contentEditor;
+        return e ? this.contentOf(e) : "";
     }
 
     get pipe(): IContentPipe | undefined {
-        const host = this.model?.contentHost;
-        return host ? host.pipe ?? undefined : this.mainEditor?.pipe ?? undefined;
+        const e = this.mainEditor;
+        const host = e?.contentHost;
+        return host ? host.pipe ?? undefined : e?.pipe ?? undefined;
     }
 
     set content(value: string) {
-        this.model?.contentHost?.changeContent(value);
+        this.contentEditor?.contentHost?.changeContent(value);
     }
 
     get language(): string {
-        return this.model?.contentHost
-            ? this.model.contentHost.state.get().language ?? ""
-            : this.model?.state.get().language ?? "";
+        const e = this.contentEditor;
+        return e ? this.languageOf(e) : "";
     }
 
     set language(value: string) {
         editorRegistry.assertKnownLanguage(value);
-        if (!this.model) {
+        const e = this.contentEditor;
+        if (!e) {
             throw new Error(
                 `Page ${JSON.stringify(this.id)} has no editor, so it has no language. Open a `
                 + "file into this empty tab with pages.navigatePageTo(pageId, filePath).",
             );
         }
-        if (!this.model.noLanguage) this.model.changeLanguage(value);
+        if (!e.noLanguage) e.changeLanguage(value);
     }
 
     get editor(): IEditorFacade {
@@ -179,27 +192,29 @@ export class PageWrapper implements IAiVisible {
     }
 
     get editorSwitches(): PageEditorSwitchesNode {
-        return new PageEditorSwitchesNode(() => this.page);
+        return new PageEditorSwitchesNode(() => this.page ?? null);
     }
 
     get history(): PageHistoryNode {
-        return new PageHistoryNode(() => pages.query.findPage(this.id));
+        return new PageHistoryNode(() => this.page);
     }
 
-    get tab(): PageTabNode { return new PageTabNode(() => this.page); }
+    get tab(): PageTabNode { return new PageTabNode(() => this.page ?? null); }
 
     // An editorless page has no editor to hold a script data bag. Hand back a fresh object so a
     // read or write is harmless rather than a TypeError mid-iteration; it does not persist.
     get data(): Record<string, unknown> {
-        return this.model?.contentHost?.scriptData ?? this.model?.scriptData ?? {};
+        const e = this.contentEditor;
+        return e?.contentHost?.scriptData ?? e?.scriptData ?? {};
     }
-    get panels(): PagePanelsNode { return new PagePanelsNode(() => this.page); }
+    get panels(): PagePanelsNode { return new PagePanelsNode(() => this.page ?? null); }
 
     get grouped(): PageWrapper {
         const pageId = this.id;
-        const groupedPage = pages.query.getGroupedPage(pageId);
-        const editor = groupedPage?.mainEditor ?? pages.layout.requireGroupedText(pageId);
-        return new GroupedPageWrapper(editor, this.releaseList, this.outputFlags, this.callContext);
+        if (!pages.query.getGroupedPage(pageId)?.mainEditor) pages.layout.requireGroupedText(pageId);
+        const grouped = pages.query.getGroupedPage(pageId);
+        if (!grouped) throw new Error("requireGroupedText: failed to materialize text host");
+        return new GroupedPageWrapper(grouped.id, this.releaseList, this.outputFlags, this.callContext);
     }
 
     get aiVision(): IAiVisionDescriptor {
@@ -216,8 +231,9 @@ export class PageWrapper implements IAiVisible {
     }
 
     private browserState(): IBrowserPrivacyState | undefined {
-        return this.model && this.currentEditorId() === EditorId.browserView
-            ? this.model.state.get() as IBrowserPrivacyState
+        const main = this.mainEditor;
+        return main && main.editorId === EditorId.browserView
+            ? main.state.get() as IBrowserPrivacyState
             : undefined;
     }
 
@@ -279,7 +295,7 @@ export class PageWrapper implements IAiVisible {
             summary.isTor = !!state.isTor;
             if (state.openedByAgent) summary.openedByAgent = true;
             if (agentMayAccessBrowserPage(state)) {
-                const url = (this.model as unknown as BrowserEditor).currentUrl;
+                const url = (this.mainEditor as unknown as BrowserEditor).currentUrl;
                 if (url) summary.url = url;
             }
         }
@@ -288,17 +304,16 @@ export class PageWrapper implements IAiVisible {
 
     async runScript(): Promise<string> {
         await pages.startupRestore.waitForSettled();
-        const page = pages.query.findPage(this.id);
-        const attached = page?.mainEditor;
+        const attached = this.mainEditor;
         if (!attached) {
             throw new Error(`Page ${JSON.stringify(this.id)} has no editor, so there is no script to run.`);
         }
-        const current = new PageWrapper(attached, this.releaseList, this.outputFlags, this.callContext, page);
-        const language = current.language;
+        const language = this.languageOf(attached);
         const { isScriptLanguage } = await import("../transpile");
         if (!isScriptLanguage(language)) throw new Error("runScript() is only available for javascript/typescript pages");
         const { scriptRunner } = await import("../ScriptRunner");
-        return scriptRunner.runWithResult(current.content, attached, language);
+        // An agent caller runs the page script as an agent (same private-page limits as script.execute); the user's call stays a user run.
+        return scriptRunner.runWithResult(this.contentOf(attached), attached, language, scriptRunOrigin(this.callContext?.origin));
     }
 
     async save(): Promise<boolean> {
@@ -312,13 +327,12 @@ export class PageWrapper implements IAiVisible {
 
 class GroupedPageWrapper extends PageWrapper {
     constructor(
-        model: EditorModel | null,
+        pageId: string,
         releaseList: Array<() => void>,
         private readonly flags?: ScriptOutputFlags,
         callContext?: IAiCallContext,
-        pageModel?: PageModel | null,
     ) {
-        super(model, releaseList, flags, callContext, pageModel);
+        super(pageId, releaseList, flags, callContext);
     }
 
     set content(value: string) {

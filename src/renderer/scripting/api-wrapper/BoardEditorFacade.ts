@@ -1,5 +1,7 @@
 import { EditorFacadeBase } from "./EditorFacadeBase";
-import { AutomationSurface } from "./AutomationSurface";
+import { AutomationSurface } from "../../automation/AutomationSurface";
+import { applyAutomationMethods } from "../../automation/automation-methods";
+import type { IAutomationMethods, ITabOption } from "../../api/types/automation";
 import type {
     BoardRenderState,
     IBoardEditor,
@@ -7,37 +9,7 @@ import type {
     IBoardReloadResult,
     IBoardSecondaryView,
 } from "../../api/types/board-editor";
-import type {
-    IBrowserElementLocator,
-    IBrowserClickOptions,
-    IBrowserHoverOptions,
-    IBrowserActionOptions,
-    IBrowserKeyboardOptions,
-    IBrowserNetworkRequest,
-    IBrowserResponse,
-    IBrowserResponseWaitOptions,
-    IBrowserScreenshot,
-    IBrowserSelectOptions,
-    IBrowserTab,
-    IBrowserTypeOptions,
-    IBrowserConsoleLevel,
-    IBrowserDragOptions,
-    IBrowserDragDestination,
-    IBrowserFormField,
-    IBrowserScreenshotOptions,
-    IBrowserEvaluateOptions,
-    IBrowserEvaluateFunction,
-    IBrowserLocatorReadOptions,
-    IBrowserQueryOptions,
-    IBrowserQueryResult,
-    IBrowserWaitForFunctionOptions,
-    IBrowserJsonValue,
-    IBrowserPointerTarget,
-    IBrowserPointerOptions,
-    IBrowserMouseMoveOptions,
-    IBrowserWheelOptions,
-    IBrowserWheelDelta,
-} from "../../api/types/browser-editor";
+import type { IBrowserTab } from "../../api/types/browser-editor";
 import {
     createRemoteProxy,
     type IAiRemoteRequest,
@@ -50,7 +22,6 @@ import { BOARD_EDITOR_ID_PREFIX } from "../../../shared/board/board-editor-id";
 import type { BoardEditorModel } from "../../editors/board/BoardEditorModel";
 import type { BoardAiVisionRegistration } from "../../editors/board/model/BoardAiVisionChannel";
 import { ensureTargetReady } from "../../automation/page-events";
-import type { UrlPatternInput } from "../../automation/navigation";
 import { boardDialogs, answerBoardDialog } from "../../editors/board/board-dialogs";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { boardSecondaryPanelId } from "../../editors/board/board-secondary";
@@ -69,6 +40,7 @@ import {
 } from "./board-editor-facade-definitions";
 
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- members come from applyAutomationMethods
 export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implements IAiVisible, IBoardEditor {
     private readonly automation: AutomationSurface;
     constructor(
@@ -133,107 +105,17 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
         return tab ? toBrowserTab(tab) : undefined;
     }
 
-    /** Build an accessibility snapshot for the selected or explicitly requested board frame. */
-    snapshot(options?: TabOption & {
-        root?: string | { ref: string };
-        interactive?: boolean;
-        maxNodes?: number;
-        maxChars?: number;
-    }): Promise<string> { return this.automation.snapshot(options); }
-
-    /** Click a board element; hoverFirst defaults true and reveals once after a not-visible result. */
-    click(locator: IBrowserElementLocator, options?: IBrowserClickOptions): Promise<void> { return this.automation.click(locator, options); }
-
-    focus(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void> { return this.automation.focus(locator, options); }
-
-    clickAt(position: { x: number; y: number }, options?: { tabId?: string }): Promise<void> { return this.automation.clickAt(position, options); }
-
-    dragTo(points: { from: { x: number; y: number }; to: { x: number; y: number } }, options?: { tabId?: string; steps?: number; holdMs?: number }): Promise<void> { return this.automation.dragTo(points, options); }
-    mouseDown(target: IBrowserPointerTarget, options?: IBrowserPointerOptions): Promise<void> { return this.automation.mouseDown(target, options); }
-    mouseMove(target: IBrowserPointerTarget, options?: IBrowserMouseMoveOptions): Promise<void> { return this.automation.mouseMove(target, options); }
-    mouseUp(target?: IBrowserPointerTarget, options?: IBrowserPointerOptions): Promise<void> { return this.automation.mouseUp(target, options); }
-    wheel(delta: IBrowserWheelDelta, target?: IBrowserPointerTarget, options?: IBrowserWheelOptions): Promise<void> { return this.automation.wheel(delta, target, options); }
-
-    /** Hover a board element by CSS selector or explicit snapshot ref. */
-    hover(locator: IBrowserElementLocator, options?: IBrowserHoverOptions): Promise<void> { return this.automation.hover(locator, options); }
-
-    /** Type into a board input by CSS selector or explicit snapshot ref. */
-    type(locator: IBrowserElementLocator, text: string, options?: IBrowserTypeOptions): Promise<void> { return this.automation.type(locator, text, options); }
-
-    /** Select a board option by CSS selector or explicit snapshot ref. */
-    select(
-        locator: IBrowserElementLocator,
-        values: string | string[],
-        options?: IBrowserSelectOptions,
-    ): Promise<void> { return this.automation.select(locator, values, options); }
-
-    check(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void> { return this.automation.check(locator, options); }
-
-    uncheck(locator: IBrowserElementLocator, options?: IBrowserActionOptions): Promise<void> { return this.automation.uncheck(locator, options); }
-
-    clear(locator: IBrowserElementLocator, options?: IBrowserTypeOptions): Promise<void> { return this.automation.clear(locator, options); }
-
-    /** Press a key or compound key in the selected board frame. */
-    pressKey(key: string, options?: IBrowserKeyboardOptions): Promise<void> { return this.automation.pressKey(key, options); }
-
-    keyDown(key: string, options?: IBrowserKeyboardOptions): Promise<void> { return this.automation.keyDown(key, options); }
-
-    keyUp(key: string, options?: IBrowserKeyboardOptions): Promise<void> { return this.automation.keyUp(key, options); }
-
-    /** Evaluate JavaScript in the selected or explicitly requested board frame. */
-    evaluate(expression: string | IBrowserEvaluateFunction, options?: IBrowserEvaluateOptions): Promise<unknown> { return this.automation.evaluate(expression, options); }
-    count(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<number> { return this.automation.count(locator, options); }
-    isVisible(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean> { return this.automation.isVisible(locator, options); }
-    isEnabled(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean> { return this.automation.isEnabled(locator, options); }
-    isChecked(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<boolean> { return this.automation.isChecked(locator, options); }
-    innerText(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string> { return this.automation.innerText(locator, options); }
-    allInnerTexts(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<string[]> { return this.automation.allInnerTexts(locator, options); }
-    boundingBox(locator: IBrowserElementLocator, options?: IBrowserLocatorReadOptions): Promise<{ x: number; y: number; width: number; height: number } | null> { return this.automation.boundingBox(locator, options); }
-    query(locator: IBrowserElementLocator, options?: IBrowserQueryOptions): Promise<IBrowserQueryResult> { return this.automation.query(locator, options); }
-    waitForFunction(fn: string | IBrowserEvaluateFunction, options?: IBrowserWaitForFunctionOptions): Promise<IBrowserJsonValue> { return this.automation.waitForFunction(fn, options); }
-
-    /** Wait for exactly one selector, text, textGone, or time condition in a board frame. */
-    waitFor(options: WaitForOption): Promise<void> { return this.automation.waitFor(options); }
-
-    /** Capture the selected board frame as PNG, or undefined when its session is unavailable. */
-    screenshot(options?: IBrowserScreenshotOptions): Promise<IBrowserScreenshot | undefined> { return this.automation.screenshot(options); }
-
-    drag(
-        source: IBrowserElementLocator,
-        destination: IBrowserDragDestination,
-        options?: IBrowserDragOptions,
-    ): Promise<void> { return this.automation.drag(source, destination, options); }
-
-    fillForm(fields: IBrowserFormField[]): Promise<void> { return this.automation.fillForm(fields); }
-
-    setInputFiles(locator: IBrowserElementLocator, paths: string[], options?: TabOption): Promise<void> { return this.automation.setInputFiles(locator, paths, options); }
-
-    /** Read recorded network requests for the selected board frame. */
-    networkRequests(options?: TabOption): Promise<IBrowserNetworkRequest[]> { return this.automation.networkRequests(options); }
-
-    waitForResponse(urlOrRegex: UrlPatternInput, options?: IBrowserResponseWaitOptions): Promise<IBrowserResponse> {
-        return this.automation.waitForResponse(urlOrRegex, options);
-    }
-
-    async dialogs(options?: TabOption): Promise<{ dialogs: Awaited<ReturnType<typeof boardDialogs>> }> {
+    async dialogs(options?: ITabOption): Promise<{ dialogs: Awaited<ReturnType<typeof boardDialogs>> }> {
         return { dialogs: await boardDialogs(this.editor.id, options?.tabId ?? this.editor.frameRegistry.activeTabId) };
     }
 
-    async handleDialog(accept: boolean, promptText?: string, options?: TabOption): Promise<void> {
+    async handleDialog(accept: boolean, promptText?: string, options?: ITabOption): Promise<void> {
         await answerBoardDialog(
             this.editor.id,
             options?.tabId ?? this.editor.frameRegistry.activeTabId,
             accept,
             promptText,
         );
-    }
-
-    async consoleMessages(options?: TabOption & { since?: number; level?: IBrowserConsoleLevel }) {
-        return this.automation.consoleMessages(options);
-    }
-
-    async pageErrors(options?: TabOption) {
-        return this.automation.pageErrors(options);
     }
 
     /** Select a board frame and wait until a secondary frame is attachable. */
@@ -372,15 +254,6 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
     }
 }
 
-interface TabOption {
-    tabId?: string;
-}
-
-interface WaitForOption extends TabOption {
-    selector?: string;
-    state?: "attached" | "detached" | "visible" | "hidden";
-    text?: string;
-    textGone?: string;
-    time?: number;
-    timeout?: number;
-}
+// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- members come from applyAutomationMethods
+export interface BoardEditorFacade extends IAutomationMethods {}
+applyAutomationMethods(BoardEditorFacade);

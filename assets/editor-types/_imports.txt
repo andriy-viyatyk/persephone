@@ -1,6 +1,7 @@
 about-editor.d.ts
 app.d.ts
 archive-editor.d.ts
+automation.d.ts
 board-editor.d.ts
 board-info-editor.d.ts
 board-source-context.d.ts

@@ -22,9 +22,7 @@ import type { BoardEditorKind } from "../../../shared/board/board-manifest-schem
 import { publishedBoards } from "../../api/boards/published-boards";
 import { compareVersions } from "../../../shared/version-utils";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
-import {
-    projectBoardManifestFields,
-} from "./board-manifest-projection";
+import { copyDefined, projectBoardInfoFieldSegments } from "./board-manifest-projection";
 
 const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "board-info-browse", purpose: "Install-location folder picker.", where: "install mode, beside the location field" },
@@ -110,14 +108,6 @@ function projectPermissionLines(permissions: NonNullable<IBoardInfoProperties["p
         fullAccess ? [text, FULL_ACCESS_LABEL, ...(detail ? [detail] : [])] : [text]);
 }
 
-function copyDefined<T extends object, K extends keyof T>(source: T, keys: readonly K[]): Partial<Pick<T, K>> {
-    const copy: Partial<Pick<T, K>> = {};
-    for (const key of keys) {
-        if (source[key] !== undefined) Object.assign(copy, { [key]: source[key] });
-    }
-    return copy;
-}
-
 export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel> implements IAiVisible, IBoardInfoEditor {
     constructor(
         private readonly editor: BoardInfoEditorModel,
@@ -158,14 +148,14 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
     get properties(): IBoardInfoProperties | undefined {
         const properties = this.editor.state.get().props;
         if (!properties) return undefined;
-        const projected = projectBoardManifestFields(properties);
+        const { identity, limits, claims } = projectBoardInfoFieldSegments(properties);
         return {
-            name: projected.name ?? properties.name,
-            ...copyDefined(projected, ["description", "author", "repository"]),
+            name: properties.name,
+            ...identity,
             ...copyDefined(properties, ["manifestVersion"]),
             ...(properties.permissions !== undefined
                 ? {
-                    permissions: projected.permissions ?? BoardGrant.from(properties.permissions).clone(),
+                    permissions: BoardGrant.from(properties.permissions).clone(),
                     permissionLines: projectPermissionLines(properties.permissions),
                 }
                 : {}),
@@ -179,15 +169,9 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
                 ? { permissionChanges: properties.permissionChanges.map((change) => ({ ...change })) }
                 : {}),
             ...copyDefined(properties, ["permissionChangePending"]),
-            ...copyDefined(projected, ["standalone"]),
-            ...copyDefined(projected, ["singleInstance", "singleInstanceMasks"]),
-            ...copyDefined(projected, ["minAppVersion", "minBridgeVersion", "service"]),
+            ...limits,
             ...copyDefined(properties, ["bridgeCompatibilityReason"]),
-            ...copyDefined(projected, [
-                "fileMasks", "browserUrlMasks", "contentMasks", "folderMasks", "folderEditorMasks",
-                "folderEditorPriority", "editorPriority", "editorName", "editorKind", "editorSources",
-            ]),
-            ...copyDefined(projected, ["contentProviders", "capabilities", "linkHandlers", "settings", "secondaryViews", "guides"]),
+            ...claims,
             ...(properties.registrationIssues !== undefined
                 ? {
                     registrationIssues: properties.registrationIssues.map((issue) => ({

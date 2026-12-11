@@ -14,6 +14,7 @@ import { TestWindowOperations } from "./test-window-operations";
 import { desktopAwareness } from "../../desktop-awareness";
 import { isWindows } from "../../../shared/platform";
 import { getPlatformFeature } from "../../../shared/platform-features";
+import { mainRootMembers } from "../../../shared/ai-vision-main-roots";
 
 /**
  * The main process's half of the AiVision tree.
@@ -25,14 +26,7 @@ import { getPlatformFeature } from "../../../shared/platform-features";
  *  adds the `main` node beside `windows`.
  */
 
-/** Members of one window that the main process answers itself; anything else is forwarded. */
-export const WINDOW_MEMBER_NAMES: readonly string[] = ["index", "windowId", "name", "status", "pageCount", "activePageId", "pages", "open", "focus", "nativeDialog", "desktopVisible"];
-
-const MAIN_ROOT_MEMBERS: readonly IAiMember[] = [
-    { name: "windows", kind: "property", node: true, summary: "All windows; windows[i] addresses one." },
-    { name: "main", kind: "property", node: true, summary: "Main-process diagnostics and gated scripting." },
-    { name: "guides", kind: "property", node: true, summary: "Documentation tree and text search." },
-];
+const MAIN_ROOT_MEMBERS = mainRootMembers();
 
 const virtualPlacementAvailability = getPlatformFeature("desktop.virtualPlacement");
 const desktopVisibilityHelp = virtualPlacementAvailability.available === false
@@ -52,6 +46,9 @@ const WINDOW_MEMBERS: readonly IAiMember[] = [
     { name: "nativeDialog", kind: "property", node: true, summary: "Native dialog this window owns, if any." },
     { name: "desktopVisible", kind: "property", summary: "Whether this window is shown, not minimized, and the session is unlocked.", help: desktopVisibilityHelp },
 ];
+
+/** Members of one window that the main process answers itself; anything else is forwarded. */
+export const WINDOW_MEMBER_NAMES: readonly string[] = WINDOW_MEMBERS.map(member => member.name);
 
 const WINDOWS_MEMBERS: readonly IAiMember[] = [
     { name: "count", kind: "property", summary: "Number of windows, open and closed." },
