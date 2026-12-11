@@ -33,7 +33,9 @@ export default [
         for (const contract of ["JavaScript or TypeScript", "transpiled without type checking", "app, page, and io", "runId", "pending", "maxLength"]) {
             ctx.expect(scriptHelp).toContain(contract);
         }
-    }),
+        // Owned runs only: an attached run confines every path to its test window (windows[N]), so "$help" there is
+        // the Window node's help, and the test host offers no unscoped route to the tree root (US-2410).
+    }, { requires: ["launch"] }),
 
     test("an invalid MCP path reports a useful member hint", async (ctx) => {
         let message;

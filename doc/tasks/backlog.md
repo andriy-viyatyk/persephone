@@ -283,16 +283,13 @@ changing their order would change which window services and agents talk to. A sm
 `openWindows.defaultNormalWindow()` used by the first two and decide whether the third should follow focus order.
 Size S.
 
-### `script.execute` can drop an async IIFE's value and its rejection (found in EPIC-242; Planned as US-2370)
+### Script expression/statement detection uses line regexes
 
-`ScriptEngine.execute` (`src/renderer/scripting/script-engine.ts`) first runs a statement-free script as an expression,
-inside a `try` that also covers `await scriptResult`. A runtime rejection is therefore treated like "not an expression":
-the script **runs a second time** through `wrapScriptWithImplicitReturn`, so side effects before the failure happen twice
-(an `addEditorPage` call created two pages). When the regex in that second path sees a `return` it runs the code as-is:
-`script.execute` returns `"undefined"` with `isError: false`, and the second rejection becomes an "Unhandled promise
-rejection" alert. Repro: `script.execute` with `(async () => { const p = undefined; const r = {}; r.s = p.x; return 1; })()`.
-Fix idea: catch only the `new Function` compile error in the expression attempt, never the awaited result; longer term
-parse with the transpiler's AST instead of line regexes.
+`ScriptEngine` (`src/renderer/scripting/script-engine.ts`) decides whether a script is an expression, and which line to
+`return`, with regexes over the first and last lines (`hasStatements`, `wrapScriptWithImplicitReturn`,
+`hasTopLevelReturn`). US-2370 (2026-12-11) fixed the worst consequence: a runtime error in the expression attempt
+re-ran the script through the statement path. The detection itself is still heuristic; parse with the transpiler's
+AST instead when it misfires again.
 
 ### Memory growth left open by US-2264
 

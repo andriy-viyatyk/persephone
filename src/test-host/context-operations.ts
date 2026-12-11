@@ -88,8 +88,11 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
                 result = copied.result;
                 state.attachments.push(copied.attachment);
             }
+            // An attached run scopes the path to windows[N], but the window subtree names the method from its own
+            // root in the note, so the note may carry either path (US-2410).
             const resolvedPath = testWindow.scope(apiPath);
-            if (args === undefined && apiPath !== undefined && isMethodDescriptor(result, resolvedPath ?? apiPath)) {
+            if (args === undefined && apiPath !== undefined
+                && (isMethodDescriptor(result, apiPath) || isMethodDescriptor(result, resolvedPath ?? apiPath))) {
                 throw new TypeError(`${apiPath} is a method; call ctx.call(${JSON.stringify(apiPath)}, []) with an argument array.`);
             }
             const resultKind = sensitiveKindOfPath(apiPath);

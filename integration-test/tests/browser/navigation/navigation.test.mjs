@@ -123,6 +123,33 @@ export default [
         }
     }),
 
+    test("init scripts run on the first reload after a debugger detach", async (ctx) => {
+        let page;
+        try {
+            page = await openBrowserPage(ctx, fixturePage(ctx, "navigation", "reload-counter.html"));
+            await page.editor.waitFor({ selector: "#load-count" });
+            await page.editor.addInitScript("window.us2404Init = 'ran';");
+            const tabId = (await page.editor.activeTab).id;
+            // Detach the tab's debugger as DevTools would. The reload is a webview reload, not a CDP
+            // command, so the init scripts must be restored when the navigation wait attaches (US-2404).
+            // The guest key is "<editor model id>/<tab id>"; the editor model id is internal, so the
+            // script reads it through the page wrapper's TypeScript-private `mainEditor`.
+            const detached = await ctx.app.script.execute(
+                `const key = page.mainEditor.id + "/" + ${JSON.stringify(tabId)};
+await require("electron").ipcRenderer.invoke("browser:cdp-detach", key);
+key`,
+                page.id,
+                "javascript",
+            );
+            ctx.expect(detached.isError).toBe(false);
+            ctx.expect(detached.text).toContain(`/${tabId}`);
+            await page.editor.reload();
+            ctx.expect(await page.editor.evaluate("() => window.us2404Init ?? null")).toBe("ran");
+        } finally {
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
     test("reload restarts a still-loading page instead of stopping it", async (ctx) => {
         let page;
         try {

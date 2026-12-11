@@ -20,6 +20,7 @@ import { PageTabNode } from "../ai-vision/page-tab";
 import { isArchiveFile, isArchivePath, isPlainLocalPath } from "../../core/utils/file-path";
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import type { ExplorerEditor } from "../../editors/explorer/ExplorerEditorModel";
+import { editorlessPageTitle } from "../../editors/explorer/page-explorer";
 
 const PAGE_MEMBERS: readonly IAiMember[] = [
     { name: "id", kind: "property", summary: "Stable page id (pages[\"<id>\"])." },
@@ -125,7 +126,11 @@ export class PageWrapper implements IAiVisible {
     get ready(): Promise<void> { return this.page?.restore.ready ?? Promise.resolve(); }
     get title(): string {
         const e = this.contentEditor;
-        return e?.contentHost?.state.get().title ?? e?.title ?? "Empty";
+        if (!e) {
+            const page = this.page;
+            return (page && editorlessPageTitle(page)) ?? "Empty";
+        }
+        return e.contentHost?.state.get().title ?? e.title;
     }
     get modified(): boolean { return this.contentEditor?.modified ?? false; }
     get pinned(): boolean { return this.page?.pinned ?? false; }

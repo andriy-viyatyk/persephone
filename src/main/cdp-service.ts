@@ -287,7 +287,7 @@ export const cdpService = {
     },
     automationEnd(key: string): void { cdpPageEvents.automationEnd(key); },
     armNavigationWait(key: string, request: cdpWaits.NavigationWaitRequest) {
-        return cdpWaits.armNavigationWait(key, request, () => resolveTarget(key, undefined, "browser-only"));
+        return cdpWaits.armNavigationWait(key, request, () => resolveTarget(key, undefined, "browser-only"), resolveBoardSession);
     },
     awaitNavigationWait(token: string) { return cdpWaits.awaitNavigationWait(token); },
     armResponseWait(event: Electron.IpcMainInvokeEvent, key: string, pattern: string | BrowserResponsePattern, options: BrowserResponseWaitOptions) {

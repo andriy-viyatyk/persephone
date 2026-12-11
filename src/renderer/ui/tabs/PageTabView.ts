@@ -12,6 +12,7 @@ import { appWindow } from "../../api/window";
 import { settings } from "../../api/settings";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import { displayPageTitle } from "../../editors/tab-title-registry";
+import { editorlessPageTitle } from "../../editors/explorer/page-explorer";
 import { onBoardDisplayTextChanged } from "../../api/boards/board-display-text";
 import { monacoLanguages } from "../../core/utils/monaco-languages";
 import { TraitTypeId, getTraitDragData, hasTraitDragData, setTraitDragData } from "../../core/traits";
@@ -351,18 +352,20 @@ export class PageTabView extends VanillaView<PageTabProps> {
         else this.root.style.removeProperty("left");
 
         this.syncEditorKind(editor);
-        this.titleText.data = pinned || this.props.mode === "right" ? "" : this.projection.title;
+        // A page with no main editor is "Empty" unless its Explorer names it (a board tree page, US-2353).
+        const title = this.currentEditor ? this.projection.title : editorlessPageTitle(page) ?? this.projection.title;
+        this.titleText.data = pinned || this.props.mode === "right" ? "" : title;
         this.encryptionIcon.textContent = encrypted ? "🔒" : "🔓";
         this.encryptionIcon.title = encrypted ? t("shell.decryptFile") : t("shell.encryptFile");
         this.encryptionIcon.hidden = !hasEncryption;
         this.titleTooltip?.update({
             content: this.props.mode === "right"
-                ? this.projection.filePath || this.projection.title
+                ? this.projection.filePath || title
                 : !pinned && this.projection.filePath ? this.projection.filePath : null,
             placement: "bottom",
             delayShow: 1500,
         });
-        this.syncPinnedTooltip(pinned || this.props.mode === "right", this.projection.filePath || this.projection.title);
+        this.syncPinnedTooltip(pinned || this.props.mode === "right", this.projection.filePath || title);
         this.syncSoundButton();
         this.syncSessionsButton();
         this.closeButton.update({

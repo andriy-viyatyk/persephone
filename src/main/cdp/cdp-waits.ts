@@ -7,6 +7,7 @@ import { AUTOMATION_TIMEOUTS, NETWORK_IDLE_QUIET_MS, clampAutomationTimeout } fr
 import { boundedResponseBody, ensureNetworkCollector, forgetOwnedFrameSession, getNetworkCollector, getOwnedTargetSessions } from "./cdp-network-collector";
 import type { CdpEventHandler, CdpFeatureTarget } from "./CdpTarget";
 import { compileWirePattern } from "./url-pattern";
+import { restoreBrowserTestTargetState, type BoardSessionResolver } from "./cdp-page-test-features";
 
 interface NavigationWaitState { key: string; wc: WebContents; sessionId?: string; promise: Promise<{ url: string; status: number | null }>; cancel: () => void }
 interface ResponseWaitState { key: string; wc: WebContents; promise: Promise<BrowserResponseResult>; cancel: () => void }
@@ -145,6 +146,7 @@ export async function armNavigationWait(
     key: string,
     request: NavigationWaitRequest,
     resolveRoute: () => CdpFeatureTarget,
+    resolveBoardSession: BoardSessionResolver,
 ): Promise<string> {
     const waitUntil = request.waitUntil ?? "load";
     if (waitUntil !== "load" && waitUntil !== "domcontentloaded" && waitUntil !== "networkidle") {
@@ -167,6 +169,9 @@ export async function armNavigationWait(
     const target = resolveRoute();
     const wc = target.kind === "browser" ? target.webContents : undefined;
     if (!wc || wc.isDestroyed()) throw new Error("WebContents not found or destroyed");
+    // The navigation this wait watches starts outside CDP (a webview reload or loadURL), so cdpSend's
+    // restore would come after the new document. After a re-attach, re-arm init scripts and routes first (US-2404).
+    await restoreBrowserTestTargetState(key, wc, target, resolveBoardSession);
     const cdp = target.attach(wc);
     await ensureNetworkCollector(key, wc, cdp);
     const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;

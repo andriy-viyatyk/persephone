@@ -51,7 +51,18 @@ write menus, Cut, Paste, and drop targets are disabled for that tree, while Copy
 remain available. The flag can change when the root is listed again, and the service must still
 reject writes for read-only connections. Each item has a unique single-segment `name`, its child `path`, an `href`
 using one of the board's declared schemes, and an `isDirectory` flag; `size` and ISO `mtime` are
-optional. `stat(config, path, { signal })` returns `{ exists, isDirectory, size?, mtime? }`.
+optional. `stat(config, path, { signal })` returns `{ exists, isDirectory, size?, mtime? }`, plus
+three optional fields that file transfers rely on (set `minBridgeVersion: "1.66.0"` when returning them):
+
+- `href`: the item's content href, in one of the board's schemes. Return it also when `exists` is
+  `false`: a copy or move asks for the destination's href before the file exists. Without it the tree
+  cannot be a transfer destination and does not offer **New File** ("cannot resolve a destination href").
+- `linkKind`: `"file"`, `"directory"`, `"file-symlink"`, or `"directory-symlink"`. It defaults from
+  `isDirectory` and must agree with it. Transfers skip folder symlinks and never delete a symlink after a move.
+- `deleteMode`: for an existing folder only. `"recursive"` means `delete(config, path)` removes the
+  folder with its contents; `"empty-only"` means it removes only an empty folder, so Persephone deletes
+  the children first. Without it, a folder moved out of the tree is copied but stays in place.
+
 Optional `mkdir(config, path)`, `rename(config, oldPath, newPath)`, and `delete(config, path)`
 enable those Explorer actions. Listing and stat support cancellation and have no timer deadline;
 mutations use the service request deadline. Search within a board-provided tree is not available.

@@ -131,6 +131,38 @@ export default [
         }
     }),
 
+    test("Board Info opened from a board page is restored after a restart", async (ctx) => {
+        const root = fixtureBoard(ctx, "permissions/info-board");
+        let pageId;
+        try {
+            await resetBoardFile(ctx, root, "board-manifest.json", INFO_MANIFEST_TEXT);
+            await trustFixtureBoard(ctx, root);
+            const page = await openBoardPage(ctx, root);
+            pageId = page.id;
+            await activatePage(ctx, pageId);
+            await ctx.app.window.screen.click('[data-name="board-toolbar-more"]');
+            await ctx.app.window.screen.click('text="Board properties"');
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[pageId].editor.id,
+                (editorId) => editorId === "board-info",
+            );
+
+            await ctx.restartApp();
+            // US-2303: the page came back with no editor ("Empty").
+            const restored = await ctx.waitFor(
+                (activeContext) => activeContext.app.pages.all,
+                (entries) => entries.some((entry) => entry.id === pageId),
+            );
+            ctx.expect(restored.find((entry) => entry.id === pageId).editor).toBe("board-info");
+            await ctx.app.pages.showPage(pageId);
+            ctx.expect((await ctx.app.pages[pageId].editor.properties).root).toBe(root);
+        } finally {
+            await bestEffort(() => closeBoardPage(ctx, pageId));
+            await bestEffort(() => resetBoardFile(ctx, root, "board-manifest.json", INFO_MANIFEST_TEXT));
+            await bestEffort(() => untrustBoard(ctx, root));
+        }
+    }, { requires: ["launch"] }),
+
     test("Board Info reports a refused link-handler claim with its owner", async (ctx) => {
         const handler = fixtureBoard(ctx, "link-handler");
         const source = fixtureBoard(ctx, "link-handler-source");

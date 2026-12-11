@@ -39,6 +39,13 @@ export default [
             const before = new Set(await treePageIds(ctx, "test/tree"));
             await board.editor.evaluate('async () => await window.persephone.openTree({ type: "test/tree", config: { conn: "a" }, rootPath: "/_test/service-vars" })');
             treeId = await ctx.waitFor(async (active) => (await treePageIds(active, "test/tree")).find((id) => !before.has(id)) ?? null, Boolean);
+            // A tree page has no main editor; its tab and agent title still name the tree (US-2353).
+            const treeTitle = "test/tree — /_test/service-vars";
+            ctx.expect(await ctx.app.pages[treeId].title).toBe(treeTitle);
+            // The label also holds the encryption icon element; read only its text node.
+            const tabLabel = `[data-name="page-tab"][data-page-id=${JSON.stringify(treeId)}] [data-part="title-label"]`;
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => Array.from(document.querySelector(${JSON.stringify(tabLabel)})?.childNodes ?? [])
+                .filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data).join("")`)).toBe(treeTitle);
             await closeBoardPage(ctx, board.id);
             board = undefined;
             const items = await ctx.waitFor((active) => active.app.pages[treeId].panels.explorer.listItems(), (values) => values.length === 4);

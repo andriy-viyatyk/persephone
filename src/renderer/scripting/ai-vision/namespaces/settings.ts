@@ -122,6 +122,7 @@ const SETTINGS_ELEMENT_MEMBERS: readonly IAiMember[] = settingsElements.members.
 
 const SETTINGS_MEMBERS: readonly IAiMember[] = [
     { name: "theme", kind: "property", summary: "Current theme name." },
+    { name: "language", kind: "property", summary: "Application language code; \"auto\" follows the system. Change it with set(\"language\", code); windows apply it after a reload." },
     { name: "get", kind: "method", signature: "get(key)", summary: "Read a setting; unknown keys return undefined." },
     { name: "set", kind: "method", signature: "set(key, value)", summary: "Persist a setting. A WHERE question is not a request to change it: use highlight(key) and leave the value.", help: "Saved after a debounce. Keys that would disconnect this MCP session (mcp.enabled off, mcp.port) are refused.", caution: "persists a setting; may start or stop services" },
     { name: "onChanged", kind: "property", summary: "Change event (script use; not a node)." },

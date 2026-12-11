@@ -36,14 +36,19 @@ class ScriptEngine {
             // Try as expression first (for simple cases like "5 + 5" or "'hello'")
             const expressionScript = `return (async function() {\n${SCRIPT_PREFIX}return (${script});\n}).call(this);`;
 
+            // Only a compile error means "not an expression". A runtime error must reach the
+            // caller: falling through would run the script a second time (US-2370).
+            let fn: ((this: ScriptContext) => unknown) | undefined;
             try {
-                const fn = new Function(expressionScript);
+                fn = new Function(expressionScript) as (this: ScriptContext) => unknown;
+            } catch {
+                // Not an expression: fall through to statement handling
+            }
+            if (fn) {
                 const scriptResult = fn.call(context);
                 return this.isPromiseLike(scriptResult)
                     ? await scriptResult
                     : scriptResult;
-            } catch (expressionError) {
-                // Fall through to statement handling
             }
         }
 

@@ -57,7 +57,22 @@ const NAMESPACE_PAIRS = [
     { interface: "ISiteExtensions", types: `${TYPES}/site-extensions.d.ts`, file: `${NAMESPACES}/site-extensions.ts`, members: { fn: "describeSiteExtensions" } },
     { interface: "IProc", types: `${TYPES}/proc.d.ts`, file: `${NAMESPACES}/proc.ts`, members: { fn: "describeProcess" } },
     { interface: "IUserInterface", types: `${TYPES}/ui.d.ts`, file: `${NAMESPACES}/ui.ts`, members: { fn: "describeUserInterface" } },
+    { interface: "IAlerts", types: `${TYPES}/ui.d.ts`, file: `${NAMESPACES}/ui-alerts.ts`, members: { const: "ALERTS_MEMBERS" } },
+    { interface: "ISettings", types: `${TYPES}/settings.d.ts`, file: `${NAMESPACES}/settings.ts`, members: { const: "SETTINGS_MEMBERS" } },
+    { interface: "ICapabilities", types: `${TYPES}/capabilities.d.ts`, file: `${NAMESPACES}/capabilities.ts`, members: { const: "CAPABILITIES_MEMBERS" } },
+    { interface: "ITools", types: `${TYPES}/tools.d.ts`, file: `${NAMESPACES}/tools.ts`, members: { const: "TOOLS_MEMBERS" } },
+    { interface: "IToolsets", types: `${TYPES}/tools.d.ts`, file: `${NAMESPACES}/tools.ts`, members: { const: "TOOLSETS_MEMBERS" } },
 ];
+
+// Files in the namespaces folder that no pair names, each with its reason (US-2409). Every other file must be named by
+// a pair, so a new namespace is either checked or decided here; a stale entry fails.
+const NAMESPACE_FILES_WITHOUT_INTERFACE = {
+    "index.ts": "registration only (registerAiVision / registerAiVisionFor); no descriptor rows",
+    "events.ts": "agent-only event log (recent / since / count / wait); the script's app.events channels are a different surface",
+    "clipboard.ts": "agent-only clipboard history node; no script API, so no .d.ts interface",
+    "ui-elements.ts": "element declarations for ui.elements; ai-vision generates their members",
+    "ui-guide.ts": "agent-only walkthrough node behind ui.guide (see the IUserInterface.guide allow-list entry)",
+};
 
 // Call-policy table (US-2325 / US-2326): every key must be carried by a descriptor row on its host(s), and every
 // row takes `wait` / `sensitive` only through the helper call with the table key.
@@ -77,6 +92,12 @@ const MEMBER_ALLOWLIST = {
     "IBoards.manifestUrl": "descriptor-provided constant (provide in namespaces/boards.ts); not on the runtime IBoards object",
     "IDownloads.init": "internal bootstrap method (app.ts starts the service); typed in downloads.d.ts but not an agent member",
     "IUserInterface.guide": "agent-only walkthrough node (provide in namespaces/ui.ts returns ui-guide.ts); not on the script IUserInterface",
+    "ICapabilities.get": "script lookup; an agent reaches a capability as capabilities[\"<id>\"] (index children)",
+    "ICapabilities.providers": "script lookup; an agent pins one with capabilities[\"<id>\"].providers",
+    "ICapabilities.invoke": "script call; an agent calls capabilities[\"<id>\"].<method>(...)",
+    "ISettings.browserProfiles": "agent-only row (provide in namespaces/settings.ts reads browser-profiles); not on the script ISettings",
+    "ISettings.defaultBrowserProfile": "agent-only row (provide in namespaces/settings.ts reads browser-default-profile); not on the script ISettings",
+    "ISettings.sections": "agent-only row (provide in namespaces/settings.ts serves the Settings page catalog); not on the script ISettings",
 };
 
 const diagnostics = [];
@@ -180,6 +201,19 @@ function rowFromObject(element, file, label, output) {
     }, label);
 }
 
+/**
+ * `<x>.members` where `<x>` is a `createElements(...)` result (a function-local `elements`, or a top-level constant
+ * initialized by the call): ai-vision generates those element rows (highlight, elements), so they are not compared.
+ */
+function isElementMembers(expression, file) {
+    if (!ts.isPropertyAccessExpression(expression) || expression.name.text !== "members" || !ts.isIdentifier(expression.expression)) return false;
+    const name = expression.expression.text;
+    if (name === "elements") return true;
+    const initializer = unwrap(declarationsByName(file).get(name));
+    return !!initializer && ts.isCallExpression(initializer) && ts.isIdentifier(initializer.expression)
+        && initializer.expression.text === "createElements";
+}
+
 /** Collects the statically readable rows of a member-table expression into `output` (name -> row record). */
 function collectMembers(expression, file, label, output, active = new Set()) {
     if (!expression) {
@@ -190,6 +224,7 @@ function collectMembers(expression, file, label, output, active = new Set()) {
         collectMembers(expression.expression, file, label, output, active);
         return;
     }
+    if (isElementMembers(expression, file)) return;
     // `[...].map(member => ({ ...member, group }))` and `.map(toAgentMember)` keep each entry's name and kind.
     if (ts.isCallExpression(expression) && ts.isPropertyAccessExpression(expression.expression)
         && expression.expression.name.text === "map") {
@@ -204,7 +239,7 @@ function collectMembers(expression, file, label, output, active = new Set()) {
         for (const element of expression.elements) {
             if (ts.isSpreadElement(element)) {
                 const spread = element.expression;
-                if (ts.isPropertyAccessExpression(spread) && spread.name.text === "members" && spread.expression.getText() === "elements") continue;
+                if (isElementMembers(spread, file)) continue;
                 collectMembers(spread, file, label, output, active);
             } else if (ts.isObjectLiteralExpression(element)) {
                 rowFromObject(element, file, label, output);
@@ -712,12 +747,30 @@ function describedSubFacades() {
     return found;
 }
 
+/** Every namespaces/*.ts file is named by a pair or listed in NAMESPACE_FILES_WITHOUT_INTERFACE (US-2409). */
+function checkNamespaceCoverage() {
+    const paired = new Set(NAMESPACE_PAIRS.map((pair) => pair.file));
+    const files = readdirSync(resolve(ROOT, NAMESPACES)).filter((entry) => entry.endsWith(".ts")).sort();
+    for (const name of files) {
+        const listed = Object.hasOwn(NAMESPACE_FILES_WITHOUT_INTERFACE, name);
+        if (paired.has(`${NAMESPACES}/${name}`)) {
+            if (listed) diagnostics.push(`scripts/describe-tables-check.mjs: ${name}: listed without an interface but a pair names it`);
+        } else if (!listed) {
+            diagnostics.push(`${NAMESPACES}/${name}: no namespace pair; add one to NAMESPACE_PAIRS or a reason to NAMESPACE_FILES_WITHOUT_INTERFACE`);
+        }
+    }
+    for (const name of Object.keys(NAMESPACE_FILES_WITHOUT_INTERFACE)) {
+        if (!files.includes(name)) diagnostics.push(`scripts/describe-tables-check.mjs: ${name}: stale NAMESPACE_FILES_WITHOUT_INTERFACE entry`);
+    }
+}
+
 // ---- Run ----
 
 const facades = [...registeredFacades(), ...describedSubFacades()];
 checkAutomationNames();
 for (const facade of facades) checkClass(facade);
 for (const pair of NAMESPACE_PAIRS) checkNamespacePair(pair);
+checkNamespaceCoverage();
 const policyKeys = checkCallPolicy();
 checkBrowserTiers(facades);
 for (const key of Object.keys(MEMBER_ALLOWLIST)) {

@@ -7,7 +7,7 @@ import { parseApplicationProfile } from "./main/application-profile";
 // could miss. No module in its graph reads userData at load time (data paths resolve lazily), so
 // the profile's setPath below still takes effect for everything.
 import { setupMainProcess } from "./main/main-setup";
-import { parseInitSuiteArguments, parseTestControllerArguments } from "./main/test-mode/arguments";
+import { hasTestControllerArguments, parseInitSuiteArguments, parseTestControllerArguments } from "./main/test-mode/arguments";
 import { startTestController } from "./main/test-mode/controller";
 import { initializeTestSuite } from "./main/test-mode/init-suite";
 import { errMessage } from "./shared/utils";
@@ -33,8 +33,8 @@ function startWithProfile(profile: ReturnType<typeof parseApplicationProfile>): 
 }
 
 let profile: ReturnType<typeof parseApplicationProfile> | undefined;
+const startupArguments = process.argv.slice(process.defaultApp ? 2 : 1);
 try {
-    const startupArguments = process.argv.slice(process.defaultApp ? 2 : 1);
     profile = parseApplicationProfile(startupArguments);
     const initArgumentsPresent = profile.remainingArgs.some((argument) => argument === "--init" || argument.startsWith("--init="));
     const initArguments = initArgumentsPresent ? parseInitSuiteArguments(profile.remainingArgs, process.cwd()) : undefined;
@@ -51,7 +51,9 @@ try {
     if (initArgumentsPresent) {
         console.error(`Test suite init arguments: ${errMessage(error)}`);
         app.exit(1);
-    } else if (process.argv.some((argument) => argument === "--test" || argument.startsWith("--test="))) {
+    } else if (hasTestControllerArguments(startupArguments)) {
+        // Any controller flag, not only --test: "--log x.txt" alone is a test-runner mistake to report on
+        // the console and exit, not a reason for a modal dialog the command line would wait on (US-2405).
         console.error(`Test runner arguments: ${errMessage(error)}`);
         app.exit(1);
     } else {

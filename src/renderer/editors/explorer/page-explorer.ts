@@ -70,13 +70,19 @@ export function pageExplorer(page: PageModel): ExplorerEditor | undefined {
     return explorer instanceof ExplorerEditor ? explorer : undefined;
 }
 
+/** The title of a page with no main editor, when its Explorer shows a board tree (`persephone.openTree`);
+ *  undefined for any other editor-less page, which is titled "Empty". */
+export function editorlessPageTitle(page: PageModel): string | undefined {
+    if (page.mainEditor) return undefined;
+    const explorer = pageExplorer(page);
+    const tree = explorer?.state.get().tree;
+    return tree && tree.type.includes("/") ? explorer.displayTitle : undefined;
+}
+
 /** Select a display title for a page without changing local folder or main-editor titles. */
 export function pageDisplayTitle(page: PageModel): string {
     if (page.mainEditor) return page.mainEditor.displayTitle;
-    const explorer = pageExplorer(page);
-    const tree = explorer?.state.get().tree;
-    if (tree && tree.type.includes("/")) return explorer.displayTitle;
-    return "Empty";
+    return editorlessPageTitle(page) ?? "Empty";
 }
 
 export function ensureBoardsPanel(page: PageModel): BoardsPanelEditor {

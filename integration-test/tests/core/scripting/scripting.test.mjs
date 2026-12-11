@@ -120,6 +120,28 @@ export default [
         }
     }),
 
+    test("a failing expression script runs once and reports its error", async (ctx) => {
+        const openedPageIds = [];
+        try {
+            const page = await ctx.app.pages.addEmptyPage();
+            openedPageIds.push(page.id);
+            await ctx.app.pages.showPage(page.id);
+            // A statement-free script is tried as an expression first; its runtime error must not
+            // send it through the statement path a second time (US-2370).
+            const failure = await ctx.app.script.execute(
+                '(async () => { page.data.us2370Runs = (page.data.us2370Runs ?? 0) + 1; const p = undefined; return p.x; })()',
+                page.id,
+                "javascript",
+            );
+
+            ctx.expect(failure.isError).toBe(true);
+            ctx.expect(failure.text).toContain("Cannot read properties of undefined");
+            ctx.expect(await ctx.app.pages[page.id].data.us2370Runs).toBe(1);
+        } finally {
+            await closePages(ctx, openedPageIds);
+        }
+    }),
+
     test("an inline script input dialog can be answered through the dialog-aware call", async (ctx) => {
         const openedPageIds = [];
         try {

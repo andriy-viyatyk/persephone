@@ -6,13 +6,17 @@ import {
 import { BoardInfoEditorView } from "./BoardInfoEditorView";
 import { defineEditorModule } from "../base/editorRegistry";
 
-const createEditor = () => new BoardInfoEditorModel(new TComponentState(getDefaultBoardInfoEditorState()));
+/** `id` is the persisted instance id on restore: the page finds its main editor by it (US-2303). */
+const createEditor = (id?: string) => new BoardInfoEditorModel(new TComponentState({
+    ...getDefaultBoardInfoEditorState(),
+    ...(id ? { id } : {}),
+}));
 
 export const boardInfoModule = defineEditorModule(BoardInfoEditorModel, {
-    createEditor,
+    createEditor: () => createEditor(),
     View: BoardInfoEditorView,
     restoreFromDescriptor: async (descriptor) => {
-        const editor = createEditor();
+        const editor = createEditor(descriptor.id);
         try {
             editor.applyRestoreData(descriptor as unknown as Parameters<typeof editor.applyRestoreData>[0]);
             await editor.restore();
