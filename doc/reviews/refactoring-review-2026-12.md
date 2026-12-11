@@ -362,6 +362,12 @@ The order puts shared primitives before the epics that consume them.
   the full-screen / pointer-lock notice state, and `BrowserNavigationModel` (`editor.navigation`) address resolution,
   search engines and nav history (`BrowserEditor.ts` 577 → 424 lines).
 - **5.2 Tree transfer:** TREE-8.
+  **Done** (EPIC-248, 2026-12-11): `TreeTransfer` stays the owner and entry point (482 → 27 lines); a per-call
+  `TransferRun` runs the plan, copy, delete-moved-sources and cancel-finalize phases with the cancel rule written once;
+  `copyPipeContent(sourcePipe, targetPipe, { signal, onBytes })` owns the byte copy (it stats the source itself, so no
+  `size` option); `runTreeTransfer` takes an options object. A thrown item now keeps the counters and the apply-to-all
+  choice. US-2354 fixed: `treeStatLinkKind` derives a missing `linkKind` from `isDirectory` for the host and the
+  renderer.
 - **5.3 Test host and test mode:** AUT-3, AUT-8, AUT-9, AUT-10, AUT-11.
 
 ### Phase 6: Lock it in

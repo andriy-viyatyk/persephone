@@ -208,6 +208,10 @@ export interface TreeProviderRequest {
 
 export const PROVIDER_TREE_LINK_KINDS = ["file", "directory", "file-symlink", "directory-symlink"] as const;
 export type ProviderTreeLinkKind = (typeof PROVIDER_TREE_LINK_KINDS)[number];
+/** The link kind of a tree stat: its `linkKind`, or `directory` / `file` from `isDirectory` when the provider gives none. */
+export function treeStatLinkKind(stat: Pick<ProviderTreeStat, "isDirectory" | "linkKind">): ProviderTreeLinkKind {
+    return stat.linkKind ?? (stat.isDirectory ? "directory" : "file");
+}
 /** Which optional mutations a tree provider implements; announced in `ProviderCapabilities.tree`. */
 export interface ProviderTreeCapabilities { mkdir: boolean; rename: boolean; delete: boolean }
 

@@ -1,5 +1,6 @@
 import {
     PROVIDER_TREE_LINK_KINDS,
+    treeStatLinkKind,
     type ProviderResult,
     type ProviderTreeCapabilities,
     type ProviderTreeItem,
@@ -109,12 +110,18 @@ function copyTreeStat(value: unknown): ProviderTreeStat | undefined {
         || (value.linkKind !== undefined && !(PROVIDER_TREE_LINK_KINDS as readonly unknown[]).includes(value.linkKind))
         || (value.href !== undefined && (typeof value.href !== "string" || !validTreeHref(value.href)))
         || (value.deleteMode !== undefined && value.deleteMode !== "recursive" && value.deleteMode !== "empty-only")
-        || (value.deleteMode !== undefined && (!value.exists || !String(value.linkKind).startsWith("directory")))
-        || (value.linkKind !== undefined && (String(value.linkKind).startsWith("directory") !== value.isDirectory))) return undefined;
+        || (value.linkKind !== undefined && (String(value.linkKind).startsWith("directory") !== value.isDirectory))
+        || (value.deleteMode !== undefined && (!value.exists || !treeStatLinkKind({
+            isDirectory: value.isDirectory,
+            linkKind: value.linkKind as ProviderTreeStat["linkKind"],
+        }).startsWith("directory")))) return undefined;
+    const givenLinkKind = value.linkKind as ProviderTreeStat["linkKind"];
     return {
         exists: value.exists,
         isDirectory: value.isDirectory,
-        ...(typeof value.linkKind === "string" ? { linkKind: value.linkKind as ProviderTreeStat["linkKind"] } : {}),
+        ...(value.exists
+            ? { linkKind: treeStatLinkKind({ isDirectory: value.isDirectory, linkKind: givenLinkKind }) }
+            : typeof value.linkKind === "string" ? { linkKind: givenLinkKind } : {}),
         ...(typeof value.href === "string" ? { href: value.href } : {}),
         ...(typeof value.deleteMode === "string" ? { deleteMode: value.deleteMode as ProviderTreeStat["deleteMode"] } : {}),
         ...copyMetadata<Pick<ProviderTreeStat, "size" | "mtime">>(value),

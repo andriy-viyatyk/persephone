@@ -2,9 +2,10 @@ import type { ICategorySegment, ILink, ITreeProvider, ITreeStat } from "../../ap
 import { moduleService } from "../../api/module-service";
 import { ui } from "../../api/ui";
 import { fpExtname } from "../../core/utils/file-path";
-import type {
-    ProviderTreeItem,
-    TreeProviderOperation,
+import {
+    treeStatLinkKind,
+    type ProviderTreeItem,
+    type TreeProviderOperation,
 } from "../../../ipc/module-service-channels";
 import type { ProviderSuccess } from "../../../ipc/provider-wire";
 import { BoardRoot } from "../../../shared/board/board-root";
@@ -221,16 +222,14 @@ export class ProxyTreeProvider implements ITreeProvider {
             this.pathToHref.delete(path);
             return { stat: result.stat, kind: "file" };
         }
-        if (!result.stat.linkKind) {
-            throw new Error(`Board tree link metadata is missing for "${path}".`);
-        }
+        const kind = treeStatLinkKind(result.stat);
         if (result.stat.href) this.assertOwnedHref(accepted, result.stat.href, "treeStat");
         if (result.stat.href) {
             this.hrefToPath.set(result.stat.href, path);
             this.pathToHref.set(path, result.stat.href);
         }
         if (result.stat.deleteMode) this.deleteModes.set(path, result.stat.deleteMode);
-        return { stat: result.stat, kind: result.stat.linkKind };
+        return { stat: result.stat, kind };
     }
 
     private async resolveTransferHref(path: string): Promise<string> {

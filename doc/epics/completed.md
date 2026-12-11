@@ -1,3 +1,21 @@
+## EPIC-248 — Tree transfer phases
+
+Completed 2026-12-11. Roadmap item 5.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(TREE-8), plus US-2354: `TreeTransfer` stays the owner and entry point (482 → 27 lines); a per-call `TransferRun`
+runs the plan, copy, delete-moved-sources and cancel-finalize phases (the "cancelled, source retained" rule is written
+once), and `copyPipeContent` owns the byte copy. No board-facing change (no bridge bump), no new catalog messages. One
+deliberate behaviour change: after a failed or cancelled item the copied count and progress include files already
+written, and an apply-to-all conflict choice is not asked again. Investigated and implemented by Sonnet agents, plans
+reviewed and results verified by Claude, completion skills by Sonnet agents. [Epic doc](EPIC-248.md).
+
+- [x] US-2354: `treeStatLinkKind(stat)` (`src/ipc/module-service-channels.ts`) derives a missing `linkKind` from
+  `isDirectory`; the host `copyTreeStat` and `ProxyTreeProvider.statTransferPath` use it, so a board tree whose
+  `stat()` omits `linkKind` (the Demo board's `demo/mem`) can be copied out of, and a directory `deleteMode` without
+  `linkKind` is accepted.
+- [x] US-2397: `TransferRun.ts` (state and phases, `copyNode` with three parameters), `copy-pipe-content.ts`
+  (`copyPipeContent(sourcePipe, targetPipe, { signal, onBytes })`; the caller owns the pipes),
+  `tree-transfer-model.ts` (public types, re-exported by `TreeTransfer.ts`); `runTreeTransfer` takes an options object.
+
 ## EPIC-247 — Browser editor collaborators
 
 Completed 2026-12-11. Roadmap item 5.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

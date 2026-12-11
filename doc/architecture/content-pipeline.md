@@ -243,12 +243,23 @@ provider that does not implement the complete chunked-write contract keeps the b
 operation to finish before cleanup.
 
 Cross-tree file copy and move are owned by `TreeTransfer` in
-`content/tree-providers/TreeTransfer.ts`. It walks and validates source trees, creates destination
-folders, copies pipe content, resolves conflicts, reports per-item outcomes, and deletes move
-sources only after their complete copy succeeds. Tree UI entry points use this engine for
-different-tree operations; same-tree rename and local-to-local copy keep their provider fast
-paths. When the target provider supports chunked writes, files stream through bounded reads and
-writes; otherwise the existing bounded write path applies.
+`content/tree-providers/TreeTransfer.ts`, the entry point. Each call creates a `TransferRun`
+(`TransferRun.ts`), which holds the per-call state and runs the phases: plan (walk and validate
+source trees), copy (resolve name conflicts, create destination folders and copy files), delete moved
+sources (only after their complete copy succeeded), and cancel finalization. Per-file content
+copying lives in `copyPipeContent(sourcePipe, targetPipe, { signal, onBytes })`
+(`copy-pipe-content.ts`): size check, range chunking, buffered fallback, and write-session commit or
+abort; the caller owns both pipes. Public types and small helpers are in `tree-transfer-model.ts`.
+Tree UI entry points call `runTreeTransfer` (`components/tree-provider/tree-drop-actions.ts`, which
+takes an options object) for different-tree operations; same-tree rename and local-to-local copy keep
+their provider fast paths. When the target provider supports chunked writes, files stream through
+bounded reads and writes; otherwise the existing bounded write path applies.
+
+A transfer source needs `stat()` to report whether an entry is a directory. `treeStatLinkKind(stat)`
+(`src/ipc/module-service-channels.ts`) is the one rule for the stat's `linkKind`: it uses the reported
+`linkKind` and otherwise derives it from `isDirectory`. The host (`copyTreeStat`) and
+`ProxyTreeProvider.statTransferPath` both use it, so a board tree `stat()` without `linkKind` works as a
+source, and a `deleteMode` on a directory without `linkKind` is accepted.
 
 ### Conditional capabilities
 

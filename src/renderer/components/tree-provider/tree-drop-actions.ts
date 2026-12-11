@@ -198,7 +198,8 @@ export async function transferTreeFiles(
                 else aggregate.push({ source: fileLinkResultSource(file), status: "failed", failures: [t("dialogs.treeTransferSourceUnavailable", { name: filePath })] });
             }
             if (!sourceItems.length) continue;
-            const result = await runTreeTransfer(sourceProvider, targetProvider, sourceItems, target, mode, sharedChoice, false, true, operationController);
+            const result = await runTreeTransfer(sourceProvider, targetProvider, sourceItems, target, mode,
+                { sharedChoice, showSummary: false, skipConfirmation: true, controller: operationController });
             aggregate.push(...result);
         } catch (error: unknown) {
             aggregate.push(...batch.map((file) => ({ source: fileLinkResultSource(file), status: "failed" as const, failures: [errMessage(error)] })));
@@ -220,17 +221,26 @@ function fileLinkResultSource(file: IFileLink): ILink {
     };
 }
 
+interface TreeTransferRunOptions {
+    /** Apply-to-all conflict choice shared by several runs of one drop. */
+    sharedChoice?: { action?: TreeConflictAction };
+    /** Show the per-item summary dialog when the run ends. Default true. */
+    showSummary?: boolean;
+    /** The caller already asked the user to confirm. Default false. */
+    skipConfirmation?: boolean;
+    /** Aborted when the user cancels the confirmation or the progress dialog; lets a multi-batch drop stop. */
+    controller?: AbortController;
+}
+
 async function runTreeTransfer(
     sourceProvider: ITreeProvider,
     targetProvider: ITreeProvider,
     items: ILink[],
     target: DropTarget,
     mode: TreeDropMode,
-    sharedChoice?: { action?: TreeConflictAction },
-    showSummary = true,
-    skipConfirmation = false,
-    externalController?: AbortController,
+    options: TreeTransferRunOptions = {},
 ): Promise<TreeTransferResult["items"]> {
+    const { sharedChoice, showSummary = true, skipConfirmation = false, controller: externalController } = options;
     const moveLabel = mode === "move" ? DialogButton.move : DialogButton.copy;
     if (!skipConfirmation) {
         const confirmed = await ui.confirm(t("dialogs.treeTransferConfirm", {
