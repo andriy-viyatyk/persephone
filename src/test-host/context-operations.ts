@@ -1,6 +1,5 @@
 import path from "node:path";
-import type { McpClient, Timeouts } from "./client.js";
-import type { TestLauncher } from "./launcher.js";
+import type { RunSession } from "./run-session.js";
 import { errMessage } from "../shared/utils.js";
 import { asHandle, createAppProxy, type CallOptions, type HandleMetadata } from "./app-proxy.js";
 import { formatStep } from "./step-format.js";
@@ -9,8 +8,8 @@ import { resultPreview, stepEventArguments, type TestLog } from "./test-log.js";
 import { createExpect, safePreview } from "./expect.js";
 import { runHostPoll } from "./poll.js";
 import { createContextExpect, type Expect } from "./poll-expect.js";
-import type { TestWindowOwner } from "./test-window.js";
 import type { TestLifetime } from "./test-timeout.js";
+import { scaleTimeout } from "./timeouts.js";
 import { pathWithoutCallArguments, SENSITIVE_KIND_RULES, sensitiveKindOfPath, summarizeSensitive, type SensitiveMemberKind } from "../shared/ai-vision-call-policy.js";
 import { copyCapturedDownload, type CapturedDownload, type DownloadAttachment } from "./captured-downloads.js";
 import { EnvironmentStopError } from "./attention-policy.js";
@@ -41,7 +40,9 @@ export interface TestContext {
     _state: { step: string; error?: string; stepOf(error: unknown): string; ownedPages: Set<string>; sessionPages: Set<string>; attachments: DownloadAttachment[]; pagesUnderTest(): ReadonlySet<string> };
 }
 
-export function createContext(client: McpClient, launcher: TestLauncher, timeouts: Timeouts, attach: boolean, testWindow: TestWindowOwner, lifetime: TestLifetime, log?: TestLog, identity?: { file: string; test: string; profileDirectory?: string }, outputDirectory?: string): TestContext {
+export function createContext(session: RunSession, lifetime: TestLifetime, identity?: { file: string; test: string; profileDirectory?: string }): TestContext {
+    const { timeouts, log, outputDirectory, launcher, testWindow } = session;
+    const { attach } = session.configuration;
     const failedSteps = new WeakMap<object, string>();
     const state: TestContext["_state"] = {
         step: "starting",
@@ -62,7 +63,6 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
         state.step = step;
         try { return assertion(); } catch (error) { markFailure(error); throw error; }
     };
-    let active = client;
     let proxyPath: string | undefined;
     let proxyArgs: unknown;
     /** Above zero while a host poll runs: nested calls are logged as one wait, not once per sample. */
@@ -75,12 +75,12 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
     };
     const call = async (apiPath?: string, args?: unknown, options: CallOptions = {}, prestarted = false) => {
         lifetime.assertActive();
-        if (log) active.setStorageStateRedactor(log.redactor);
+        session.client.setStorageStateRedactor(log.redactor);
         state.step = formatStep("call", apiPath, args);
         if (!prestarted) logStep("step-start", "call", apiPath, args);
         registerSensitiveCall(apiPath, args);
         try {
-            let result = await testWindow.call(active, apiPath, args, { ...options, timeout: options.timeout ?? timeouts.request });
+            let result = await testWindow.call(session.client, apiPath, args, { ...options, timeout: options.timeout ?? timeouts.request });
             lifetime.assertActive();
             if (apiPath?.endsWith(".waitForDownload") || apiPath === "waitForDownload") {
                 if (!outputDirectory) throw new Error("Captured downloads require a test output directory.");
@@ -106,12 +106,12 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
     };
     const callText = async (apiPath?: string, args?: unknown, options: CallOptions = {}) => {
         lifetime.assertActive();
-        if (log) active.setStorageStateRedactor(log.redactor);
+        session.client.setStorageStateRedactor(log.redactor);
         state.step = formatStep("callText", apiPath, args);
         logStep("step-start", "callText", apiPath, args);
         registerSensitiveCall(apiPath, args);
         try {
-            const result = await testWindow.callText(active, apiPath, args, { ...options, timeout: options.timeout ?? timeouts.request });
+            const result = await testWindow.callText(session.client, apiPath, args, { ...options, timeout: options.timeout ?? timeouts.request });
             lifetime.assertActive();
             logStep("step-result", "callText", apiPath, args, { ok: true, result: resultPreview(result, apiPath, log?.redactor) });
             return result;
@@ -124,12 +124,12 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
     };
     const set = async (apiPath: string, value: unknown, options: { timeout?: number } = {}) => {
         lifetime.assertActive();
-        if (log) active.setStorageStateRedactor(log.redactor);
+        session.client.setStorageStateRedactor(log.redactor);
         state.step = formatStep("set", apiPath, value);
         logStep("step-start", "set", apiPath, value);
         registerSensitiveCall(apiPath, value);
         try {
-            const result = await testWindow.set(active, apiPath, value, { timeout: options.timeout ?? timeouts.request });
+            const result = await testWindow.set(session.client, apiPath, value, { timeout: options.timeout ?? timeouts.request });
             lifetime.assertActive();
             logStep("step-result", "set", apiPath, value, { ok: true, result: resultPreview(result, apiPath, log?.redactor) });
             return result;
@@ -171,8 +171,8 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
     const app = createAppProxy(proxyCall, beforeProxyCall, onProxyError);
     const rootCall = async (apiPath?: string, args?: unknown, options: CallOptions = {}) => {
         lifetime.assertActive();
-        if (log) active.setStorageStateRedactor(log.redactor);
-        const result = await active.call(apiPath, args, { ...options, timeout: options.timeout ?? timeouts.request });
+        session.client.setStorageStateRedactor(log.redactor);
+        const result = await session.client.call(apiPath, args, { ...options, timeout: options.timeout ?? timeouts.request });
         lifetime.assertActive();
         return result;
     };
@@ -184,18 +184,17 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
             lifetime.assertActive();
             return openBrowserHelper(context, url, options, timeouts.wait, timeouts.request,
                 (pageId) => { lifetime.assertActive(); state.ownedPages.add(pageId); }, identity?.file,
-                (pageId, id) => testWindow.call(launcher.client ?? active, `pages[${JSON.stringify(pageId)}].editor.removeInitScript`, [id], { timeout: timeouts.cleanup ?? timeouts.request }));
+                (pageId, id) => testWindow.call(session.client, `pages[${JSON.stringify(pageId)}].editor.removeInitScript`, [id], { timeout: timeouts.cleanup }));
         },
         async usePage(options) {
             lifetime.assertActive();
-            const current = launcher.client ?? active;
-            const result = await usePageHelper(context, options, testWindow, () => launcher.client ?? current, timeouts.request, state.sessionPages, lifetime.assertActive);
+            const result = await usePageHelper(context, options, testWindow, () => session.client, timeouts.request, state.sessionPages, lifetime.assertActive);
             lifetime.assertActive();
             return result;
         },
         handle(node, metadata) { return asHandle(node, proxyCall, beforeProxyCall, onProxyError, metadata, rootProxyCall); },
         async waitFor(pathOrCallback, predicate, options = {}) {
-            const timeout = options.timeout === undefined ? timeouts.wait : Math.max(1, Math.round(options.timeout * (timeouts.scale ?? 1)));
+            const timeout = options.timeout === undefined ? timeouts.wait : scaleTimeout(options.timeout, timeouts.scale);
             const target = typeof pathOrCallback === "string" ? pathOrCallback : "callback";
             const result = await runHostPoll({
                 target, timeout, interval: timeouts.poll, timeouts, log, identity,
@@ -240,10 +239,9 @@ export function createContext(client: McpClient, launcher: TestLauncher, timeout
             lifetime.assertActive();
             if (attach) throw new Error('restartApp is unavailable with --attach; declare requires: ["launch"].');
             const restarted = lifetime.trackRestart(launcher.restart());
-            const next = await restarted;
+            await restarted;
             lifetime.assertActive();
-            active = next;
-            if (log) active.setStorageStateRedactor(log.redactor);
+            session.client.setStorageStateRedactor(log.redactor);
         },
         async launchSecondInstance(args = []) {
             lifetime.assertActive();

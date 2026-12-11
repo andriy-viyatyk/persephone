@@ -1,6 +1,6 @@
+/** Init scripts, request routes, storage state and download capture for browser pages: attach hooks, restore and IPC handlers. */
 import type { WebContents } from "electron";
 import type {
-    CdpAttachOptions,
     BrowserDownloadWaitRequest,
     BrowserInitScriptRemovalRequest,
     BrowserInitScriptRequest,
@@ -13,17 +13,20 @@ import type {
 import { browserGuests } from "../browser/BrowserGuestRegistry";
 import { downloadCapture } from "../download-capture";
 import type { BoardFrameRegistration } from "../board-host/BoardFrameRegistry";
-import type { CdpFeatureTarget } from "./CdpTarget";
-import * as cdpAiVisionBinding from "./cdp-ai-vision-binding";
+import type { CdpFeatureTarget, CdpTarget } from "./CdpTarget";
 import * as cdpInitScripts from "./cdp-init-scripts";
 import * as cdpPageEvents from "./cdp-page-events";
 import * as cdpRequestRoutes from "./cdp-request-routes";
 import * as cdpStorageState from "./cdp-storage-state";
 
-type TargetResolver = (key: string, sender: WebContents | undefined, scope?: "all" | "browser-only") => CdpFeatureTarget;
-type BoardSessionResolver = (registration: BoardFrameRegistration) => Promise<string | undefined>;
+export type TargetResolver = (key: string, sender: WebContents | undefined, scope?: "all" | "browser-only") => CdpFeatureTarget;
+export type BoardSessionResolver = (registration: BoardFrameRegistration) => Promise<string | undefined>;
+
+interface RestoreRecord { cdp: CdpTarget; generation: number; done: Promise<void> }
+const restores = new Map<string, RestoreRecord>();
 
 export function clearBrowserTestCdpState(key: string): void {
+    restores.delete(key);
     cdpInitScripts.clearKey(key);
     cdpRequestRoutes.clearKey(key);
 }
@@ -39,66 +42,30 @@ export function onBrowserTestTargetDetached(webContents: WebContents): void {
     cdpRequestRoutes.onTargetDetached(webContents);
 }
 
+/**
+ * Re-arm init scripts and routes once per attach session of the target; later calls in the same session
+ * share the result. A re-attach changes `attachGeneration`, so the next call restores again.
+ */
 export async function restoreBrowserTestTargetState(
     key: string,
     webContents: WebContents,
     target: CdpFeatureTarget,
     resolveBoardSession: BoardSessionResolver,
 ): Promise<void> {
-    const cdp = target.attach(webContents);
-    await cdpInitScripts.restoreInitScripts({ key, webContents, cdp },
-        () => cdpPageEvents.preparePageErrorCapture(key, target, resolveBoardSession));
-    await cdpRequestRoutes.restoreRoutes(key, webContents, cdp);
-}
-
-export function createCdpLifecycleMethods(
-    resolveTarget: TargetResolver,
-    resolveBoardSession: BoardSessionResolver,
-    // A getter, not the callback itself: cdp-service builds these methods at module load, before
-    // startCdpService() supplies the callback.
-    getAiVisionSignal: () => ((webContents: WebContents, payload: string, executionContextId: number, mainContext: boolean) => void) | undefined,
-    clearTransientTargetState: (key: string) => void,
-) {
-    return {
-        async cdpAttach(event: Electron.IpcMainInvokeEvent, key: string, options?: CdpAttachOptions): Promise<boolean> {
-            const onAiVisionSignal = getAiVisionSignal();
-            const target = resolveTarget(key, event.sender);
-            if (target.kind === "app") {
-                const wc = target.webContents;
-                if (!wc || wc.isDestroyed()) return false;
-                try { target.attach(wc); return true; } catch { return false; }
-            }
-            if (target.kind === "board") {
-                if (target.registration.host.isDestroyed()) return false;
-                try { target.attach(target.registration.host); return true; } catch { return false; }
-            }
-            const wc = target.webContents;
-            if (!wc || wc.isDestroyed()) return false;
-            if (options?.aiVisionBinding === true && !onAiVisionSignal) return false;
-            try {
-                target.attach(wc);
-                await restoreBrowserTestTargetState(key, wc, target, resolveBoardSession);
-                if (options?.aiVisionBinding === true && onAiVisionSignal) {
-                    await cdpAiVisionBinding.ensureAiVisionBinding(wc, target.attach, onAiVisionSignal);
-                }
-                return true;
-            } catch { return false; }
-        },
-        async cdpDetach(key: string): Promise<void> {
-            const target = resolveTarget(key, undefined);
-            if (target.kind === "app") return;
-            if (target.kind === "board") {
-                target.registration.sessionId = undefined;
-                clearTransientTargetState(key);
-                return;
-            }
-            const wc = target.webContents;
-            if (!wc || wc.isDestroyed() || !target.cdp?.attached) return;
-            target.cdp.detach();
-            cdpAiVisionBinding.clearAiVisionBinding(wc);
-            clearTransientTargetState(key);
-        },
-    };
+    const cdp = target.attach(webContents); // may attach, so read the generation after it
+    const generation = cdp.attachGeneration;
+    const current = restores.get(key);
+    if (current && current.cdp === cdp && current.generation === generation) return current.done;
+    const done = (async () => {
+        await cdpInitScripts.restoreInitScripts({ key, webContents, cdp },
+            () => cdpPageEvents.preparePageErrorCapture(key, target, resolveBoardSession));
+        await cdpRequestRoutes.restoreRoutes(key, webContents, cdp);
+    })();
+    const record: RestoreRecord = { cdp, generation, done };
+    restores.set(key, record);
+    // A failed restore is retried by the next command.
+    done.catch((): void => { if (restores.get(key) === record) restores.delete(key); });
+    return done;
 }
 
 function browserTarget(resolveTarget: TargetResolver, key: string, sender: WebContents | undefined) {

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
+import { KeyedSerialQueue } from "../../shared/serial-queue";
 import type { CdpTarget } from "./CdpTarget";
 
 const MAX_INIT_SCRIPT_SOURCE_CHARS = 1_000_000;
@@ -19,15 +20,8 @@ interface InitScriptTarget {
 
 const scriptsByKey = new Map<string, InitScriptRecord[]>();
 const keysByWebContents = new Map<WebContents, Set<string>>();
-const operationsByKey = new Map<string, Promise<void>>();
-const attachGenerations = new WeakMap<WebContents, number>();
+const operations = new KeyedSerialQueue();
 const keyEpochs = new Map<string, number>();
-
-function advanceAttachGeneration(webContents: WebContents): number {
-    const generation = (attachGenerations.get(webContents) ?? 0) + 1;
-    attachGenerations.set(webContents, generation);
-    return generation;
-}
 
 function associateTarget(key: string, webContents: WebContents): void {
     let keys = keysByWebContents.get(webContents);
@@ -38,20 +32,9 @@ function associateTarget(key: string, webContents: WebContents): void {
     keys.add(key);
 }
 
-function withTargetLock<T>(key: string, operation: () => Promise<T>): Promise<T> {
-    const previous = operationsByKey.get(key) ?? Promise.resolve();
-    const current = previous.catch((): undefined => undefined).then(operation);
-    const settled = current.then((): undefined => undefined, (): undefined => undefined);
-    operationsByKey.set(key, settled);
-    void settled.finally(() => {
-        if (operationsByKey.get(key) === settled) operationsByKey.delete(key);
-    });
-    return current;
-}
-
 async function installRecord(target: InitScriptTarget, record: InitScriptRecord): Promise<void> {
     if (record.cdpIdentifier) return;
-    const generation = attachGenerations.get(target.webContents) ?? 0;
+    const generation = target.cdp.attachGeneration;
     await target.cdp.enableDomain("Page");
     const result = await target.webContents.debugger.sendCommand("Page.addScriptToEvaluateOnNewDocument", {
         source: record.source,
@@ -59,32 +42,32 @@ async function installRecord(target: InitScriptTarget, record: InitScriptRecord)
     if (typeof result?.identifier !== "string" || !result.identifier) {
         throw new Error("CDP did not return an init script identifier.");
     }
-    if (attachGenerations.get(target.webContents) === generation && target.cdp.attached) {
+    if (target.cdp.attachGeneration === generation && target.cdp.attached) {
         record.cdpIdentifier = result.identifier;
     }
 }
 
 async function ensureRestored(target: InitScriptTarget, preparePageErrors: () => Promise<void>): Promise<void> {
     associateTarget(target.key, target.webContents);
-    await withTargetLock(target.key, async () => {
+    await operations.run(target.key, async () => {
         const records = scriptsByKey.get(target.key) ?? [];
         if (records.length > 0) await preparePageErrors();
         for (const record of records) await installRecord(target, record);
     });
 }
 
-export function onTargetAttached(webContents: WebContents): void {
-    advanceAttachGeneration(webContents);
+function forgetInstalledIdentifiers(webContents: WebContents): void {
     for (const key of keysByWebContents.get(webContents) ?? []) {
         for (const record of scriptsByKey.get(key) ?? []) record.cdpIdentifier = undefined;
     }
 }
 
+export function onTargetAttached(webContents: WebContents): void {
+    forgetInstalledIdentifiers(webContents);
+}
+
 export function onTargetDetached(webContents: WebContents): void {
-    advanceAttachGeneration(webContents);
-    for (const key of keysByWebContents.get(webContents) ?? []) {
-        for (const record of scriptsByKey.get(key) ?? []) record.cdpIdentifier = undefined;
-    }
+    forgetInstalledIdentifiers(webContents);
 }
 
 export function clearKey(key: string): void {
@@ -109,7 +92,7 @@ export function registerInitScript(
     }
     associateTarget(target.key, target.webContents);
     const epoch = keyEpochs.get(target.key) ?? 0;
-    return withTargetLock(target.key, async () => {
+    return operations.run(target.key, async () => {
         if ((keyEpochs.get(target.key) ?? 0) !== epoch) throw new Error("Browser tab closed before the init script could be registered.");
         const records = scriptsByKey.get(target.key) ?? [];
         if (records.length >= MAX_INIT_SCRIPTS_PER_TARGET) {
@@ -127,7 +110,7 @@ export function registerInitScript(
 
 export function removeInitScript(target: InitScriptTarget, id: string): Promise<boolean> {
     associateTarget(target.key, target.webContents);
-    return withTargetLock(target.key, async () => {
+    return operations.run(target.key, async () => {
         const records = scriptsByKey.get(target.key) ?? [];
         const index = records.findIndex(record => record.id === id);
         if (index < 0) return false;
@@ -145,7 +128,7 @@ export function removeInitScript(target: InitScriptTarget, id: string): Promise<
 
 export function clearInitScripts(target: InitScriptTarget): Promise<number> {
     associateTarget(target.key, target.webContents);
-    return withTargetLock(target.key, async () => {
+    return operations.run(target.key, async () => {
         const records = scriptsByKey.get(target.key) ?? [];
         const removedCount = records.length;
         while (records.length > 0) {

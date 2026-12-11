@@ -31,6 +31,7 @@ export class CdpTarget {
     }
 
     private isAttached = false;
+    private generation = 0;
     private dispatcher?: CdpEventDispatcher;
     private readonly enabledDomains = new Map<string, Set<string>>();
     private readonly enablingDomains = new Map<string, Map<string, Promise<void>>>();
@@ -43,10 +44,16 @@ export class CdpTarget {
         return this.isAttached;
     }
 
+    /** Counts attach sessions of this target; it changes every time the debugger attaches again. */
+    public get attachGeneration(): number {
+        return this.generation;
+    }
+
     public ensureAttached(): boolean {
         if (this.isAttached) return false;
         this.webContents.debugger.attach("1.3");
         this.isAttached = true;
+        this.generation++;
         this.detachCallbacks = new Set();
         const detachHandler = () => this.handleDetach(detachHandler);
         this.detachHandler = detachHandler;

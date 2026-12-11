@@ -8,8 +8,9 @@ import type { CallOptions } from "./app-proxy.js";
 import { classifyAttention, classifyAttentionItems, EnvironmentStopError, UnexpectedAttentionError } from "./attention-policy.js";
 import { sensitiveKindOfPath, summarizeSensitive } from "../shared/ai-vision-call-policy.js";
 import { StorageStateRedactor } from "./storage-state-redaction.js";
+import { CONNECT_RETRY_MAX_MS } from "./timeouts.js";
 
-export interface Timeouts { startup: number; request: number; wait: number; poll: number; shutdown: number; scale?: number; cleanup?: number; screenshot?: number; secondInstance?: number; }
+export interface Timeouts { startup: number; request: number; wait: number; poll: number; shutdown: number; scale: number; cleanup: number; screenshot: number; secondInstance: number; }
 export interface McpImage { mimeType: string; data: string; }
 /** `CallOptions` plus the window the runner routes to (attention in another window stops the run). */
 export interface ClientCallOptions extends CallOptions { testWindowIndex?: number }
@@ -53,7 +54,7 @@ export class McpClient {
                 try { await Promise.race(attempts); }
                 finally { if (timer) clearTimeout(timer); }
                 return;
-            } catch (error) { lastError = error; await this.close(); await new Promise((resolve) => setTimeout(resolve, Math.min(this.timeouts.poll, 200))); }
+            } catch (error) { lastError = error; await this.close(); await new Promise((resolve) => setTimeout(resolve, Math.min(this.timeouts.poll, CONNECT_RETRY_MAX_MS))); }
         }
         throw new Error(`MCP did not become ready: ${errMessage(lastError)}`);
     }

@@ -241,6 +241,19 @@ written; the doc carries the research notes.
   prefixes); it should read the `call` result `_meta` (`persephone/blocks`, via the shared reader's key names) like
   `src/test-host/client.ts`.
 
+### Automation timeout follow-ups (found in EPIC-249, US-2400)
+
+Each fix changes behaviour, which the US-2400 constants refactor did not allow. Size S each.
+
+- A `NaN` timeout (reachable only from an in-app script, not from JSON `call` arguments) makes `resolveActionablePoint`
+  (`src/renderer/automation/locator.ts`) and `waitFor` loop without a deadline; `clampAutomationTimeout`
+  (`src/shared/automation-timeouts.ts`) keeps `NaN` as `NaN`. Reject it or treat it as the kind's default.
+- `waitForResponse` (`armResponseWait` in `src/main/cdp/cdp-waits.ts`) prints the requested timeout in its error, not the
+  clamped one: a 700_000 ms wait reports "after 700000 ms" though it times out at 595_000.
+- The test host's `ctx.openBrowser({ timeout })` (`src/test-host/browser-helpers.ts`) passes the caller's timeout raw,
+  while `ctx.waitFor({ timeout })` and `expect.poll` scale it by `--timeout-scale`. Decide which is intended and
+  document it in the test-runner guide.
+
 ### Board env vars are renderer-owned state that main depends on (BRT-7, recorded by EPIC-243)
 
 The var store (`src/renderer/api/board-vars/BoardEnvStore.ts`, decryption included) lives per renderer window, and a

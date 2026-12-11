@@ -10,12 +10,12 @@ persephone/
 │   ├── main/               # Electron main process
 │   ├── renderer/           # Native VanillaView frontend
 │   ├── ipc/                # IPC communication layer
-│   ├── shared/             # Shared types, constants, cross-process helpers (including `disposable-store.ts`, the cleanup store used by renderer and main), board manifest/value objects and service-channel protocol, plus i18n runtime/catalogs
+│   ├── shared/             # Shared types, constants, cross-process helpers (including `disposable-store.ts`, the cleanup store used by renderer and main), board manifest/value objects and service-channel protocol, plus i18n runtime/catalogs and `automation-timeouts.ts`, the automation wait limits tied to the `call` bridge ceiling
 │   ├── module-service-host/ # Typed utility-process host, split into lifecycle, request, provider, capability, and service-API modules
 │   ├── node-script-host/    # Typed entry point for Node-style scripts executed in an Electron utility process
 │   ├── terminal-host/       # Utility-process PTY host for local terminal sessions
-│   ├── test-host/           # Web-app and UI test host, context APIs, app proxy, runner, and reports; json-lines-reporter.ts owns JSONL stdout formatting
-│   ├── ipc/                # Cross-process contracts, including test-host startup and test-instance options
+│   ├── test-host/           # Web-app and UI test host, context APIs, app proxy, and reports; runner.ts drives a RunSession/RunPlan, scoped-phase.ts is the setup/capture skeleton shared by test attempts and file hooks, run-summary.ts owns totals and exit code, json-lines-reporter.ts and human-reporter.ts own the two output formats, attached-session.ts owns `--attach` unseen-mode restore and test-window teardown
+│   ├── ipc/                # Cross-process contracts, including test-host startup configuration, test-instance option builders/parser and run options
 │   ├── renderer.ts          # Locale/NLS and synchronous theme preflight; app bootstrap and mount
 │   ├── preload.ts          # Preload script (main renderer)
 │   ├── board-shim.ts       # Browser IIFE composition root; installs collaborators and assigns window.persephone
@@ -1347,7 +1347,9 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── cdp-service.ts          # CDP composition and target routing for call-path automation
 ├── cdp/                    # Per-WebContents CDP target and feature owners
 │   ├── CdpTarget.ts        # Debugger lifecycle, enabled domains, and event dispatch
-│   ├── cdp-browser-test-methods.ts # Test-power CDP handlers and attach/detach lifecycle wiring
+│   ├── cdp-page-test-features.ts # Init scripts, routes, storage state, downloads; once-per-attach restore
+│   ├── cdp-lifecycle.ts    # Debugger attach/detach lifecycle and cdpAttach/cdpDetach
+│   ├── url-pattern.ts      # Shared URL-pattern compiler (exact, glob, regex descriptor)
 │   ├── cdp-init-scripts.ts # Per-target document-start script registration
 │   ├── cdp-storage-state.ts # Cookie state capture and application
 │   ├── cdp-request-routes.ts # Page-scoped Fetch request interception

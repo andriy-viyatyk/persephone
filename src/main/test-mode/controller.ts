@@ -1,7 +1,7 @@
 import { app, utilityProcess, type UtilityProcess } from "electron";
 import fs from "node:fs/promises";
 import { mkdtempSync } from "node:fs";
-import { TEST_HOST_CONFIG_MARKER } from "../../ipc/test-host-protocol";
+import { encodeHostConfiguration, TEST_HOST_CONFIG_MARKER, type HostConfiguration, type TestRunOptions } from "../../ipc/test-host-protocol";
 import os from "node:os";
 import path from "node:path";
 import { parseApplicationProfile } from "../application-profile";
@@ -39,34 +39,17 @@ export async function startTestController(profileArgs: ReturnType<typeof parseAp
         if (options.desktop !== undefined) {
             virtualDesktopManager.resolveSelector(options.desktop);
         }
-        const configuration = {
-            testPath: options.testPath,
-            cwd: options.cwd,
+        const runOptions: TestRunOptions = options;
+        const configuration: HostConfiguration = {
+            ...runOptions,
             profile: profileArgs.name,
             profileDirectory: targetProfile,
             port: mcp.port,
-            attach: options.attach,
-            window: options.window,
-            windowName: options.windowName,
-            desktop: options.desktop,
-            logFile: options.logFile,
-            logDirectory: options.logDirectory,
-            rerunFailed: options.rerunFailed,
-            testSelection: options.testSelection,
-            testSetup: options.testSetup,
-            with: options.with,
-            timeoutScale: options.timeoutScale,
-            keepOpen: options.keepOpen,
-            retries: options.retries,
-            testTimeout: options.testTimeout,
-            grep: options.grep,
-            reporter: options.reporter,
-            summaryOnly: options.summaryOnly,
             executable: process.execPath,
             devMain: app.isPackaged ? undefined : path.resolve(__dirname, "main.js"),
             packaged: app.isPackaged,
         };
-        host = utilityProcess.fork(getNodeHostEntryPath("test-host.mjs", "test-host"), [TEST_HOST_CONFIG_MARKER, JSON.stringify(configuration)], {
+        host = utilityProcess.fork(getNodeHostEntryPath("test-host.mjs", "test-host"), [TEST_HOST_CONFIG_MARKER, encodeHostConfiguration(configuration)], {
             cwd: options.cwd,
             stdio: "pipe",
             serviceName: "Persephone test runner",

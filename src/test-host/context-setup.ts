@@ -10,7 +10,9 @@ export interface TestSetupDetails extends TestIdentity { profileDirectory: strin
 export interface TestMcpAdapter { rawCall(path?: string, args?: unknown, options?: { timeout?: number; maxLength?: number }): Promise<unknown>; listTools(): Promise<unknown>; }
 type SetupModule = (input: { context: TestContext; test: TestSetupDetails; getClient(): TestMcpAdapter }) => Record<string, unknown> | Promise<Record<string, unknown>>;
 
-export async function loadContextSetup(modulePath: string | undefined): Promise<((context: TestContext, test: TestSetupDetails, getClient: () => McpClient, testWindow: TestWindowOwner, lifetime: TestLifetime) => Promise<TestContext>) | undefined> {
+export type ContextSetup = (context: TestContext, test: TestSetupDetails, getClient: () => McpClient, testWindow: TestWindowOwner, lifetime: TestLifetime) => Promise<TestContext>;
+
+export async function loadContextSetup(modulePath: string | undefined): Promise<ContextSetup | undefined> {
     if (!modulePath) return undefined;
     const absolute = path.resolve(modulePath);
     const imported = await import(pathToFileURL(absolute).href) as { default?: unknown; setup?: unknown };

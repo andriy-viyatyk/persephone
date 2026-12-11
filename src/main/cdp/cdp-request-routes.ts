@@ -4,11 +4,21 @@ import { isRecord } from "../../shared/utils";
 import type { BrowserRouteAbortReason, BrowserRouteAction, BrowserRouteRequest, BrowserRouteRemovalRequest, BrowserRouteResponse } from "../../ipc/browser-ipc";
 import type { CdpTarget } from "./CdpTarget";
 import { recordRoutedRequest } from "../network-logger";
+import { KeyedSerialQueue } from "../../shared/serial-queue";
+import { compileWirePattern, type CompiledWirePattern, type WirePatternOptions } from "./url-pattern";
 
 const MAX_ROUTES_PER_TARGET = 50;
 const MAX_ROUTE_BODY_BYTES = 1_048_576;
 const MAX_ROUTE_DELAY_MS = 30_000;
 const MAX_ROUTE_URL_PATTERN_CHARS = 2_000;
+const ROUTE_PATTERN_OPTIONS: WirePatternOptions = {
+    stringMode: "glob", flags: "required", strictKeys: true, limit: { max: MAX_ROUTE_URL_PATTERN_CHARS },
+    errors: {
+        shape: "A route pattern must be a URL glob or a regular expression descriptor.",
+        invalidRegex: "The route regular expression or its flags are invalid.",
+        length: `Route URL patterns must contain 1 to ${MAX_ROUTE_URL_PATTERN_CHARS} characters.`,
+    },
+};
 const RESOURCE_TYPES = new Set(["Document", "Stylesheet", "Image", "Media", "Font", "Script", "TextTrack", "XHR", "Fetch", "Prefetch", "EventSource", "WebSocket", "Manifest", "SignedExchange", "Ping", "CSPViolationReport", "Preflight", "Other"]);
 const ABORT_REASONS = new Set<BrowserRouteAbortReason>([
     "Failed", "Aborted", "TimedOut", "AccessDenied", "ConnectionClosed", "ConnectionReset", "ConnectionRefused",
@@ -16,10 +26,9 @@ const ABORT_REASONS = new Set<BrowserRouteAbortReason>([
     "BlockedByClient", "BlockedByResponse",
 ]);
 
-interface CompiledPattern { kind: "glob" | "regex"; source: string; flags: string; matcher: RegExp; key: string; }
 interface RouteRecord {
     id: string;
-    pattern: CompiledPattern;
+    pattern: CompiledWirePattern;
     response: BrowserRouteAction;
     options: { times?: number; methods?: Set<string>; resourceTypes?: Set<string> };
     order: number;
@@ -38,11 +47,11 @@ interface TargetState {
 
 const routesByKey = new Map<string, RouteRecord[]>();
 const targetsByKey = new Map<string, TargetState>();
-const operationQueues = new Map<string, Promise<unknown>>();
+const operations = new KeyedSerialQueue();
 let nextOrder = 1;
 
 export async function addRoute(key: string, wc: WebContents, cdp: CdpTarget, request: BrowserRouteRequest): Promise<string> {
-    return serialize(key, async () => {
+    return operations.run(key, async () => {
         if (!isRecord(request) || Object.keys(request).some((name) => !["registrationKey", "pattern", "response", "options"].includes(name))) {
             throw new Error("The browser route request contains unsupported fields.");
         }
@@ -60,7 +69,7 @@ export async function addRoute(key: string, wc: WebContents, cdp: CdpTarget, req
 }
 
 export async function removeRoutes(key: string, wc: WebContents, cdp: CdpTarget, request: BrowserRouteRemovalRequest): Promise<number> {
-    return serialize(key, async () => {
+    return operations.run(key, async () => {
         if (!isRecord(request) || Object.keys(request).some((name) => !["registrationKey", "pattern", "id"].includes(name))) {
             throw new Error("The browser route removal request contains unsupported fields.");
         }
@@ -89,7 +98,7 @@ export async function removeRoutes(key: string, wc: WebContents, cdp: CdpTarget,
 
 export function onTargetAttached(key: string, wc: WebContents, cdp: CdpTarget): void {
     if (!routesByKey.has(key)) return;
-    void serialize(key, async () => {
+    void operations.run(key, async () => {
         await activateTarget(key, wc, cdp);
         await refreshPatterns(key);
     }).catch((): undefined => undefined);
@@ -108,12 +117,11 @@ export function clearKey(key: string): void {
     const state = targetsByKey.get(key);
     if (state) clearTransient(state);
     targetsByKey.delete(key);
-    operationQueues.delete(key);
 }
 
 export async function restoreRoutes(key: string, wc: WebContents, cdp: CdpTarget): Promise<void> {
     if (!routesByKey.has(key)) return;
-    await serialize(key, async () => {
+    await operations.run(key, async () => {
         await activateTarget(key, wc, cdp);
         await refreshPatterns(key);
     });
@@ -183,7 +191,7 @@ async function onRequestPaused(key: string, state: TargetState, raw: PausedReque
             const current = routesByKey.get(key) ?? [];
             const remaining = current.filter((candidate) => candidate !== route);
             if (remaining.length) routesByKey.set(key, remaining); else routesByKey.delete(key);
-            void serialize(key, () => refreshPatterns(key)).catch((): undefined => undefined);
+            void operations.run(key, () => refreshPatterns(key)).catch((): undefined => undefined);
         }
     }
     try {
@@ -266,40 +274,12 @@ function clearTransient(state: TargetState): void {
 function matches(route: RouteRecord, request: PausedRequest): boolean {
     if (route.options.methods && !route.options.methods.has(request.method.toUpperCase())) return false;
     if (route.options.resourceTypes && !route.options.resourceTypes.has(request.resourceType)) return false;
-    route.pattern.matcher.lastIndex = 0;
-    return route.pattern.matcher.test(request.url);
+    return route.pattern.test(request.url);
 }
 
-function compilePattern(value: unknown): CompiledPattern {
-    if (typeof value === "string") {
-        if (!value.length || value.length > MAX_ROUTE_URL_PATTERN_CHARS) throw new Error(`Route URL patterns must contain 1 to ${MAX_ROUTE_URL_PATTERN_CHARS} characters.`);
-        return { kind: "glob", source: value, flags: "", matcher: new RegExp(globToRegex(value)), key: JSON.stringify(["glob", value, ""]) };
-    }
-    if (!isRecord(value) || Object.keys(value).some((key) => key !== "source" && key !== "flags") || typeof value.source !== "string" || typeof value.flags !== "string") {
-        throw new Error("A route pattern must be a URL glob or a regular expression descriptor.");
-    }
-    if (!value.source.length || value.source.length > MAX_ROUTE_URL_PATTERN_CHARS) throw new Error(`Route URL patterns must contain 1 to ${MAX_ROUTE_URL_PATTERN_CHARS} characters.`);
-    try {
-        const matcher = new RegExp(value.source, value.flags);
-        return { kind: "regex", source: matcher.source, flags: matcher.flags, matcher, key: JSON.stringify(["regex", matcher.source, matcher.flags]) };
-    } catch { throw new Error("The route regular expression or its flags are invalid."); }
+function compilePattern(value: unknown): CompiledWirePattern {
+    return compileWirePattern(value, ROUTE_PATTERN_OPTIONS);
 }
-
-function globToRegex(glob: string): string {
-    let source = "^";
-    for (let index = 0; index < glob.length; index++) {
-        const char = glob[index];
-        if (char === "\\" && index + 1 < glob.length && (glob[index + 1] === "*" || glob[index + 1] === "\\")) {
-            source += escapeRegex(glob[++index]);
-        } else if (char === "*") {
-            if (glob[index + 1] === "*") { index++; source += ".*"; }
-            else source += "[^/]*";
-        } else source += escapeRegex(char);
-    }
-    return `${source}$`;
-}
-
-function escapeRegex(value: string): string { return value.replace(/[|\\{}()[\]^$+?.]/g, "\\$&"); }
 
 function validateResponse(value: unknown): BrowserRouteAction {
     if (value === "abort") return value;
@@ -356,10 +336,3 @@ function validateOptions(value: unknown): RouteRecord["options"] {
 
 function isAbortAction(action: BrowserRouteAction): action is { abort: BrowserRouteAbortReason } { return typeof action === "object" && action !== null && "abort" in action; }
 function isDelayOnly(action: BrowserRouteResponse): boolean { return Object.keys(action).every((key) => key === "delayMs"); }
-
-function serialize<T>(key: string, operation: () => Promise<T>): Promise<T> {
-    const previous = operationQueues.get(key) ?? Promise.resolve();
-    const current = previous.catch((): undefined => undefined).then(operation);
-    operationQueues.set(key, current);
-    return current.finally(() => { if (operationQueues.get(key) === current) operationQueues.delete(key); });
-}

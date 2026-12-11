@@ -1,17 +1,18 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { HostConfiguration } from "./launcher.js";
+import type { HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
 import { normalizeTestFile, testIdentityKey } from "./test-identity.js";
 import { EnvironmentStopError } from "./attention-policy.js";
 import type { StorageStateRedactor } from "./storage-state-redaction.js";
 import type { DownloadAttachment } from "./captured-downloads.js";
+import { isFailing, totals, type TestStatus } from "./run-summary.js";
 
 export interface TestResult {
     file: string;
     name: string;
-    status: "passed" | "failed" | "skipped" | "expected-failure" | "unexpected-pass" | "flaky" | "not-run";
+    status: TestStatus;
     durationMs: number;
     step?: string;
     error?: string;
@@ -91,28 +92,22 @@ export async function writeReports(
     options: { directory: string; target: string; startedAt: string; stale: FailedIdentity[]; setupFailure?: unknown; retainedApp?: { pid: number; url: string }; environmentStop?: string; redactor?: StorageStateRedactor },
 ): Promise<void> {
     await fs.mkdir(options.directory, { recursive: true });
-    const failed = results.filter((result) => result.status === "failed");
-    const failedForRerun = results.filter((result) => result.status === "failed" || result.status === "unexpected-pass" || (options.environmentStop && result.status === "not-run"));
-    const passed = results.filter((result) => result.status === "passed");
-    const skipped = results.filter((result) => result.status === "skipped");
-    const expectedFailure = results.filter((result) => result.status === "expected-failure");
-    const unexpectedPass = results.filter((result) => result.status === "unexpected-pass");
-    const flaky = results.filter((result) => result.status === "flaky");
-    const notRun = results.filter((result) => result.status === "not-run");
+    const summary = totals(results, Boolean(options.setupFailure));
+    const failedForRerun = results.filter((result) => isFailing(result) || (options.environmentStop && result.status === "not-run"));
     const sanitizedResults = options.redactor?.redact(results) as TestResult[] | undefined ?? results;
     const setupFailureText = options.setupFailure ? options.redactor?.scrub(errMessage(options.setupFailure)) ?? errMessage(options.setupFailure) : undefined;
     const environmentStopText = options.environmentStop ? options.redactor?.scrub(options.environmentStop) ?? options.environmentStop : undefined;
     const payload = {
         runAt: options.startedAt,
         target: options.target,
-        summary: { passed: passed.length, failed: failed.length + (options.setupFailure ? 1 : 0), skipped: skipped.length, expectedFailure: expectedFailure.length, unexpectedPass: unexpectedPass.length, flaky: flaky.length, notRun: notRun.length },
+        summary,
         ...(environmentStopText ? { environmentStop: environmentStopText } : {}),
         stale: options.stale,
         ...(setupFailureText ? { setupFailure: setupFailureText } : {}),
         ...(options.retainedApp ? { retainedApp: options.retainedApp } : {}),
         results: sanitizedResults,
     };
-    const lines = ["# Persephone test report", "", `Run: ${markdown(options.startedAt)}`, `Target: ${markdown(options.target)}`, "", `Passed: ${passed.length}  Failed: ${failed.length + (options.setupFailure ? 1 : 0)}  Skipped: ${skipped.length}  Not run: ${notRun.length}  Expected failure: ${expectedFailure.length}  Unexpected pass: ${unexpectedPass.length}  Flaky: ${flaky.length}`, ...(environmentStopText ? ["", `Environment stop: ${markdown(environmentStopText)}`, "A not-run test may already have changed state."] : []), ""];
+    const lines = ["# Persephone test report", "", `Run: ${markdown(options.startedAt)}`, `Target: ${markdown(options.target)}`, "", `Passed: ${summary.passed}  Failed: ${summary.failed}  Skipped: ${summary.skipped}  Not run: ${summary.notRun}  Expected failure: ${summary.expectedFailure}  Unexpected pass: ${summary.unexpectedPass}  Flaky: ${summary.flaky}`, ...(environmentStopText ? ["", `Environment stop: ${markdown(environmentStopText)}`, "A not-run test may already have changed state."] : []), ""];
     for (const result of sanitizedResults) {
         lines.push(`## ${markdown(result.status.toUpperCase())}: ${markdown(result.name)}`, "", `File: \`${markdown(result.file)}\``, `Duration: ${result.durationMs} ms`);
         if (result.step) lines.push(`Step: ${markdown(result.step)}`);

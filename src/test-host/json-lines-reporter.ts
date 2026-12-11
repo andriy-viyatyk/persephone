@@ -1,24 +1,18 @@
 import { Console } from "node:console";
 import type { TestLogEvent } from "./test-log.js";
 import { displayPath } from "./source-location.js";
-
-type TestStatus = "passed" | "failed" | "skipped" | "expected-failure" | "unexpected-pass" | "flaky" | "not-run";
-
-export interface RunTotals {
-    passed: number;
-    failed: number;
-    skipped: number;
-    expectedFailure: number;
-    unexpectedPass: number;
-    flaky: number;
-    notRun: number;
-}
+import { isTestStatus, type RunTotals } from "./run-summary.js";
+import type { TestResult } from "./results.js";
+import { testIdentityKey } from "./test-identity.js";
 
 export function redirectGlobalConsoleToStderr(): void {
     globalThis.console = new Console({ stdout: process.stderr, stderr: process.stderr });
 }
 
 export class JsonLinesReporter {
+    private readonly startedKeys = new Set<string>();
+    private readonly endedKeys = new Set<string>();
+
     constructor(private readonly cwd: string) {}
 
     runStart(startedAt: string, fileCount: number, testCount: number, testWindow?: { index: number; windowId: number; name?: string }): void {
@@ -26,6 +20,30 @@ export class JsonLinesReporter {
     }
 
     testEvent(event: TestLogEvent): void {
+        this.track(event);
+        this.emit(event);
+    }
+
+    /** Stream-only events for selected descriptors the run never reached; results and tests.log stay as in the default mode.
+     *  `redact` is the run log's redactor (identity when there is no log). */
+    completeUnreached(selected: ReadonlyArray<{ file: string; name: string }>, results: ReadonlyArray<TestResult>, reason: string | undefined, redact: (event: TestLogEvent) => TestLogEvent): void {
+        for (const descriptor of selected) {
+            const key = testIdentityKey(descriptor);
+            const result = results.find((item) => testIdentityKey(item) === key)
+                ?? { ...descriptor, status: "not-run" as const, durationMs: 0, ...(reason ? { error: reason, reason } : {}) };
+            if (!this.startedKeys.has(key)) this.emit(redact({ event: "test-start", file: descriptor.file, test: descriptor.name }));
+            if (!this.endedKeys.has(key)) this.emit(redact({ event: "test-outcome", file: descriptor.file, test: descriptor.name, status: result.status, durationMs: result.durationMs, ...(result.error ? { error: result.error } : {}), ...(result.cleanupErrors?.length ? { cleanupErrors: result.cleanupErrors } : {}), ...(result.attempts ? { attempts: result.attempts } : {}) }));
+        }
+    }
+
+    private track(event: TestLogEvent): void {
+        if (event.file && event.test && (event.event === "test-start" || event.event === "test-outcome")) {
+            const key = testIdentityKey({ file: String(event.file), name: String(event.test) });
+            (event.event === "test-start" ? this.startedKeys : this.endedKeys).add(key);
+        }
+    }
+
+    private emit(event: TestLogEvent): void {
         if (event.event === "test-start") {
             const identity = this.identity(event);
             if (identity) this.write({ version: 1, event: "test-start", ...identity });
@@ -54,10 +72,6 @@ export class JsonLinesReporter {
     private write(event: Record<string, unknown>): void {
         process.stdout.write(`${JSON.stringify(event)}\n`);
     }
-}
-
-function isTestStatus(value: unknown): value is TestStatus {
-    return value === "passed" || value === "failed" || value === "skipped" || value === "expected-failure" || value === "unexpected-pass" || value === "flaky" || value === "not-run";
 }
 
 function isHookName(value: unknown): value is "beforeAll" | "beforeEach" | "afterEach" | "afterAll" | "file cleanup" {

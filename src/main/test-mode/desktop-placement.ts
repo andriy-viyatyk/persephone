@@ -1,12 +1,11 @@
 import { app, BrowserWindow } from "electron";
 import { virtualDesktopManager, type ResolvedVirtualDesktop } from "../virtual-desktop-manager";
-import { desktopAwareness } from "../desktop-awareness";
-import { isTestInstance, parseTestInstanceOptions } from "./instance-options";
 import { errMessage } from "../../shared/utils";
 import { getPlatformFeature } from "../../shared/platform-features";
 
 /** Owns pre-show placement and activation suppression for an owned desktop-selected run. */
 export class DesktopPlacementService {
+    private selector: string | undefined;
     private target: ResolvedVirtualDesktop | undefined;
     private started = false;
     private readonly placedWindows = new WeakSet<BrowserWindow>();
@@ -37,11 +36,14 @@ export class DesktopPlacementService {
         }
     }
 
+    configure(selector: string | undefined): void {
+        this.selector = selector;
+    }
+
     start(): void {
         if (this.started) return;
         this.started = true;
-        const options = parseTestInstanceOptions(process.argv.slice(1)).options;
-        if (isTestInstance() && options?.desktop) {
+        if (this.selector) {
             const availability = getPlatformFeature("desktop.virtualPlacement");
             if (availability.available === false) {
                 console.error(`[test-desktop] --test-desktop: ${availability.reason}`);
@@ -49,31 +51,20 @@ export class DesktopPlacementService {
                 return;
             }
             try {
-                this.target = virtualDesktopManager.resolveSelector(options.desktop);
+                this.target = virtualDesktopManager.resolveSelector(this.selector);
             } catch (error) {
-                console.error(`[test-desktop] Could not resolve ${options.desktop}: ${errMessage(error)}`);
+                console.error(`[test-desktop] Could not resolve ${this.selector}: ${errMessage(error)}`);
                 app.exit(1);
                 return;
             }
             app.on("browser-window-created", this.onBrowserWindowCreated);
         }
-        if (getPlatformFeature("desktop.virtualPlacement").available) desktopAwareness.setVirtualDesktopProbe({
-            isOnCurrentDesktop: (window) => {
-                try {
-                    return virtualDesktopManager.isOnCurrentDesktop(window);
-                } catch (error) {
-                    console.warn(`[test-desktop] Visibility probe failed; using lock/minimized/shown fallback: ${errMessage(error)}`);
-                    return true;
-                }
-            },
-        });
     }
 
     dispose(): void {
         if (this.started) app.removeListener("browser-window-created", this.onBrowserWindowCreated);
         this.started = false;
         this.target = undefined;
-        desktopAwareness.setVirtualDesktopProbe(undefined);
     }
 
     showPlacedWindow(window: BrowserWindow): void {

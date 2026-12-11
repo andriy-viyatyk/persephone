@@ -5,6 +5,7 @@ import { browserGuests, type BrowserContentsAttachment } from "../browser/Browse
 import { browserPopups } from "../browser/BrowserPopupRegistry";
 import { openWindows } from "../open-windows";
 import { subscribeNetworkLog, type NetworkOutcome } from "../network-logger";
+import { TEST_MODE_LOG_FILES } from "../../ipc/test-host-protocol";
 
 const MAX_CONSOLE_MESSAGE_CHARS = 8_192;
 const MAX_SOURCE_CHARS = 2_048;
@@ -31,7 +32,7 @@ export class TestModeLog {
 
     start(): void {
         fs.mkdirSync(this.directory, { recursive: true });
-        for (const name of ["app-console.log", "site-console.log", "network.log"]) {
+        for (const name of Object.values(TEST_MODE_LOG_FILES)) {
             this.descriptors.set(name, fs.openSync(path.join(this.directory, name), "a"));
         }
         this.unsubscribers.push(
@@ -54,7 +55,7 @@ export class TestModeLog {
         this.attachConsole(window.webContents, (details) => {
             const message = bounded(details.message, MAX_CONSOLE_MESSAGE_CHARS);
             const source = bounded(details.sourceId, MAX_SOURCE_CHARS);
-            this.write("app-console.log", {
+            this.write(TEST_MODE_LOG_FILES.appConsole, {
                 event: "console-message", windowId: window.id, level: details.level, message: message.value,
                 source: source.value, line: details.lineNumber,
                 ...(message.truncated || source.truncated ? { truncated: true } : {}),
@@ -71,7 +72,7 @@ export class TestModeLog {
         this.attachConsole(webContents, (details) => {
             const message = bounded(details.message, MAX_CONSOLE_MESSAGE_CHARS);
             const source = bounded(details.sourceId, MAX_SOURCE_CHARS);
-            this.write("site-console.log", {
+            this.write(TEST_MODE_LOG_FILES.siteConsole, {
                 event: "console-message", pageId: pageId ?? null, editorId,
                 ...(popupId === undefined ? {} : { popupId }),
                 level: details.level, message: message.value, source: source.value, line: details.lineNumber,
@@ -102,7 +103,7 @@ export class TestModeLog {
     private writeNetwork(outcome: NetworkOutcome): void {
         const url = bounded(outcome.url, MAX_URL_CHARS);
         const error = outcome.error === undefined ? undefined : bounded(outcome.error, MAX_ERROR_CHARS);
-        this.write("network.log", {
+        this.write(TEST_MODE_LOG_FILES.network, {
             event: outcome.error === undefined ? "request-completed" : "request-failed",
             pageId: outcome.pageId, editorId: outcome.editorId,
             ...(outcome.popupId === undefined ? {} : { popupId: outcome.popupId }),

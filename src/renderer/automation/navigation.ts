@@ -47,7 +47,7 @@ export async function waitForNavigationEvents(
     const cdp = target.cdp(options.tabId);
     const token = await cdp.armNavigationWait({
         waitUntil: options.waitUntil ?? "load",
-        timeout: options.timeout ?? 10_000,
+        timeout: options.timeout,
         kind: options.kind ?? "navigation",
         adoptInProgress: options.adoptInProgress === true,
         ...(pattern !== undefined ? { urlPattern: pattern } : {}),

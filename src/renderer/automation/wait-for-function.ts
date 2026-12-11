@@ -2,6 +2,7 @@ import { cdpExceptionMessage } from "./CdpSession";
 import { isAutomationContextLoss } from "./context-loss";
 import { isJsonValue, type JsonValue } from "./json-value";
 import type { IAutomationTarget } from "./types";
+import { AUTOMATION_RAF_FALLBACK_MS, AUTOMATION_TIMEOUTS, clampAutomationTimeout } from "../../shared/automation-timeouts";
 
 export interface WaitForFunctionOptions {
     args?: JsonValue[];
@@ -10,18 +11,15 @@ export interface WaitForFunctionOptions {
     tabId?: string;
 }
 
-const DEFAULT_TIMEOUT = 10_000;
-const MAX_TIMEOUT = 28_000;
-
 function validateOptions(args: JsonValue[], options: WaitForFunctionOptions): { timeout: number; polling: "raf" | number } {
     if (!Array.isArray(args) || !args.every(value => isJsonValue(value))) throw new Error("waitForFunction args must contain only JSON-safe values.");
-    const rawTimeout = options.timeout ?? DEFAULT_TIMEOUT;
+    const rawTimeout = options.timeout ?? AUTOMATION_TIMEOUTS.function.defaultMs;
     if (typeof rawTimeout !== "number" || !Number.isFinite(rawTimeout) || rawTimeout < 0) throw new Error("waitForFunction timeout must be a finite non-negative number.");
     const rawPolling = options.polling ?? "raf";
     if (rawPolling !== "raf" && (typeof rawPolling !== "number" || !Number.isFinite(rawPolling) || rawPolling < 10 || rawPolling > 10_000)) {
         throw new Error("waitForFunction polling must be 'raf' or a finite interval from 10 to 10000 ms.");
     }
-    return { timeout: Math.min(rawTimeout, MAX_TIMEOUT), polling: rawPolling };
+    return { timeout: clampAutomationTimeout("function", rawTimeout), polling: rawPolling };
 }
 
 export async function waitForFunction(
@@ -47,7 +45,7 @@ export async function waitForFunction(
             if (poll === 'raf') {
                 let settled = false;
                 let frame = 0;
-                const timer = setTimeout(() => { if (settled) return; settled = true; cancelAnimationFrame(frame); resolve(); }, 100);
+                const timer = setTimeout(() => { if (settled) return; settled = true; cancelAnimationFrame(frame); resolve(); }, ${AUTOMATION_RAF_FALLBACK_MS});
                 frame = requestAnimationFrame(() => { if (settled) return; settled = true; clearTimeout(timer); resolve(); });
             } else setTimeout(resolve, poll);
         });

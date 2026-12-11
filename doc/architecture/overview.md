@@ -141,7 +141,14 @@ are documented in [UI integration tests](../standards/integration-tests.md) and 
 
 `persephone-test --reporter json-lines` streams versioned run, test, hook-failure, and completion
 events to stdout while keeping ordinary diagnostics on stderr; `report.json` remains the detailed
-per-run artifact. `persephone-test --init <folder>` copies the offline starter suite from
+per-run artifact.
+
+Inside the host, `RunSession` holds the per-run state (configuration, timeouts, launcher, log, test window) and follows the current MCP
+client across restarts, `RunPlan` selects and orders files and tests, and `ScopedPhase` is the timeout, setup and
+failure-capture skeleton shared by test attempts and file hooks.
+The human and JSON Lines reporters are separate classes fed by the same run summary. Automation wait limits live in
+`src/shared/automation-timeouts.ts`, derived from the `call` bridge ceiling, so clamps in the renderer, main and call
+policy follow one number. `persephone-test --init <folder>` copies the offline starter suite from
 `assets/test-suite-template/` and exits without starting an app window.
 
 ### Main-process persistence

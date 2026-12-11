@@ -6,7 +6,7 @@ import type { LaunchInput } from "../shared/launch-input";
 import { BoardRoot } from "../shared/board/board-root";
 import { BOARD_MANIFEST_FILE } from "../shared/board/board-manifest-schema";
 import { isKeyInside, resolvedPathCompareKey, type PathContainmentOptions } from "../shared/path-containment";
-import { stripTestInstanceOptions } from "./test-mode/instance-options";
+import { stripTestInstanceOptions } from "../ipc/test-host-protocol";
 import { launchOperandToLocalPath } from "./launch-operand";
 
 /** Comparison key for non-board paths. Board roots use BoardRoot.key. */

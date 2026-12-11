@@ -3,40 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { McpClient, type Timeouts } from "./client.js";
-import { isTestInstanceOption } from "../ipc/test-host-protocol.js";
+import { buildTestInstanceOptions, isTestInstanceOption, TEST_APP_LOG_FILE, type HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
 import { isLinux, isWindows } from "../shared/platform.js";
 import { normalizeTestFile } from "./test-identity.js";
 
 const MAX_MAIN_OUTPUT_LINE_CHARS = 8_192;
 
-export interface HostConfiguration {
-    executable: string;
-    devMain?: string;
-    packaged: boolean;
-    cwd: string;
-    profile?: string;
-    profileDirectory: string;
-    port: number;
-    attach: boolean;
-    window?: string;
-    windowName?: string;
-    desktop?: string;
-    testPath: string;
-    logFile?: string;
-    logDirectory?: string;
-    rerunFailed: boolean;
-    testSelection?: string;
-    testSetup?: string;
-    with: string[];
-    timeoutScale: number;
-    keepOpen: boolean;
-    retries?: number;
-    testTimeout?: number;
-    grep?: string;
-    reporter: "human" | "json-lines";
-    summaryOnly: boolean;
-}
 /** Whether the promise settled (resolved or rejected) within the time limit. */
 async function settlesWithin(promise: Promise<unknown> | undefined, ms: number): Promise<boolean> {
     if (!promise) return true;
@@ -66,9 +39,7 @@ export class TestLauncher {
     private arguments(): string[] {
         const args = this.configuration.packaged ? [] : [this.developmentMain()];
         if (this.configuration.profile) args.push("--profile", this.configuration.profile, "--profile-dir", this.configuration.profileDirectory);
-        args.push("--test-instance", `--test-mcp-port=${this.configuration.port}`);
-        if (this.configuration.logDirectory) args.push(`--test-log-dir=${this.configuration.logDirectory}`);
-        if (this.configuration.desktop) args.push(`--test-desktop=${this.configuration.desktop}`);
+        args.push(...buildTestInstanceOptions({ port: this.configuration.port, logDirectory: this.configuration.logDirectory, desktop: this.configuration.desktop }));
         return args;
     }
     private developmentMain(): string {
@@ -94,7 +65,7 @@ export class TestLauncher {
             return this.client;
         }
         if (this.configuration.logDirectory && this.mainLogDescriptor === undefined) {
-            this.mainLogDescriptor = fs.openSync(path.join(this.configuration.logDirectory, "app-main.log"), "a");
+            this.mainLogDescriptor = fs.openSync(path.join(this.configuration.logDirectory, TEST_APP_LOG_FILE), "a");
         }
         // Not windowsHide: on Windows it hides the app's first window (SW_HIDE in its startup info),
         // and tests run against a real, visible window.
@@ -222,7 +193,7 @@ export class TestLauncher {
         const environment = this.appEnvironment();
         const child = spawn(this.configuration.executable, childArgs, { cwd: this.configuration.cwd, stdio: "ignore", windowsHide: true, ...(environment ? { env: environment } : {}) });
         return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => { child.kill(); reject(new Error(`Second instance did not exit within ${this.timeouts.secondInstance ?? 15000} ms.`)); }, this.timeouts.secondInstance ?? 15000);
+            const timer = setTimeout(() => { child.kill(); reject(new Error(`Second instance did not exit within ${this.timeouts.secondInstance} ms.`)); }, this.timeouts.secondInstance);
             child.once("error", (error) => { clearTimeout(timer); reject(error); });
             child.once("exit", (code, signal) => {
                 clearTimeout(timer);

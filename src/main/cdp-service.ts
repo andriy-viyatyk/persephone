@@ -1,7 +1,8 @@
 /**
  * Chrome DevTools Protocol session management for browser webviews and board frames.
  *
- * The service owns target resolution, debugger lifecycle composition, and the stable IPC facade.
+ * The service owns target resolution, board-frame routing, and the stable IPC facade; the debugger
+ * attach/detach lifecycle lives in `cdp/cdp-lifecycle.ts`.
  * CDP feature state and algorithms live in the feature modules under `cdp/`.
  */
 import type { WebContents } from "electron";
@@ -15,49 +16,23 @@ import {
 import { APP_WINDOW_CDP_KEY } from "../ipc/api-types";
 import { createNetworkResponseBodyResolver } from "./cdp-network-response-bodies";
 import { CdpTarget, type CdpFeatureTarget } from "./cdp/CdpTarget";
-import * as cdpAiVisionBinding from "./cdp/cdp-ai-vision-binding";
 import * as cdpDragIntercept from "./cdp/cdp-drag-intercept";
 import * as cdpNetworkCollector from "./cdp/cdp-network-collector";
 import * as cdpPageEvents from "./cdp/cdp-page-events";
 import * as cdpWaits from "./cdp/cdp-waits";
-import * as cdpBrowserTestFeatures from "./cdp/cdp-browser-test-methods";
+import * as cdpPageTestFeatures from "./cdp/cdp-page-test-features";
+import { attachTarget, createCdpLifecycleMethods } from "./cdp/cdp-lifecycle";
+
+export { clearCdpTargetState } from "./cdp/cdp-lifecycle";
 
 const BOARD_FRAME_REPLACEMENT_TIMEOUT_MS = 5000;
 
 let getWebContents: ((key: string) => WebContents | undefined) | undefined;
 let onAiVisionSignalCallback: ((webContents: WebContents, payload: string, executionContextId: number, mainContext: boolean) => void) | undefined;
 
-export function clearCdpTargetState(key: string): void {
-    clearTransientTargetState(key);
-    cdpBrowserTestFeatures.clearBrowserTestCdpState(key);
-}
-
-function clearTransientTargetState(key: string): void {
-    cdpWaits.clearKey(key);
-    cdpNetworkCollector.clearKey(key);
-    cdpPageEvents.clearKey(key);
-}
-
 /** Whether browser automation (its dialog policy or the agent) answers a JavaScript dialog the page opens now. */
 export function automationAnswersPageDialog(wc: WebContents): boolean {
     return cdpPageEvents.automationAnswersDialog(wc);
-}
-
-function attachTarget(wc: WebContents): CdpTarget {
-    const target = CdpTarget.for(wc);
-    if (!target.ensureAttached()) return target;
-    cdpAiVisionBinding.onTargetAttached(wc);
-    cdpBrowserTestFeatures.onBrowserTestTargetAttached(wc, {
-        kind: "browser", webContents: wc, cdp: target, attach: () => target,
-    });
-    target.onDetached(() => {
-        cdpAiVisionBinding.onTargetDetached(wc);
-        cdpBrowserTestFeatures.onBrowserTestTargetDetached(wc);
-        cdpNetworkCollector.onTargetDetached(wc);
-        cdpWaits.onTargetDetached(wc);
-        cdpPageEvents.onTargetDetached(wc);
-    });
-    return target;
 }
 
 /**
@@ -320,7 +295,7 @@ export const cdpService = {
             () => resolveTarget(key, event.sender), resolveBoardSession);
     },
     awaitResponseWait(token: string) { return cdpWaits.awaitResponseWait(token); },
-    ...cdpBrowserTestFeatures.createBrowserTestCdpMethods(resolveTarget, resolveBoardSession),
+    ...cdpPageTestFeatures.createBrowserTestCdpMethods(resolveTarget, resolveBoardSession),
     async armDragIntercept(event: Electron.IpcMainInvokeEvent, key: string, sessionId?: string): Promise<string> {
         const route = resolveTarget(key, event.sender);
         await cdpPageEvents.getPageEvents(key, route, resolveBoardSession);
@@ -328,7 +303,7 @@ export const cdpService = {
         return cdpDragIntercept.armDragIntercept({ ...context, isBoard: route.kind === "board" }, key, sessionId);
     },
     takeDragIntercept(token: string, waitMs: number) { return cdpDragIntercept.takeDragIntercept(token, waitMs); },
-    ...cdpBrowserTestFeatures.createCdpLifecycleMethods(resolveTarget, resolveBoardSession, () => onAiVisionSignalCallback, clearTransientTargetState),
+    ...createCdpLifecycleMethods(resolveTarget, resolveBoardSession, () => onAiVisionSignalCallback),
     async cdpSend(event: Electron.IpcMainInvokeEvent, key: string, method: string, params?: object, sessionId?: string) {
         const target = resolveTarget(key, event.sender);
         if (target.kind === "app") {
@@ -343,7 +318,7 @@ export const cdpService = {
         if (!wc || wc.isDestroyed()) throw new Error("WebContents not found or destroyed");
         if (!target.cdp?.attached) { try { attachTarget(wc); } catch { throw new Error("Failed to attach CDP debugger"); } }
         const cdp = target.cdp ?? attachTarget(wc);
-        await cdpBrowserTestFeatures.restoreBrowserTestTargetState(key, wc, target, resolveBoardSession);
+        await cdpPageTestFeatures.restoreBrowserTestTargetState(key, wc, target, resolveBoardSession);
         await cdpNetworkCollector.ensureNetworkCollector(key, wc, cdp);
         return wc.debugger.sendCommand(method, params, sessionId);
     },

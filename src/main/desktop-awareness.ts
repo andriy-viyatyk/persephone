@@ -3,12 +3,29 @@ import { openWindows } from "./open-windows";
 import { unseenMode } from "./unseen-mode";
 import { isLinux } from "../shared/platform";
 import { watchLinuxSessionLock } from "./desktop-awareness-linux";
+import { virtualDesktopManager } from "./virtual-desktop-manager";
+import { getPlatformFeature } from "../shared/platform-features";
+import { errMessage } from "../shared/utils";
 
 /** Idle threshold passed to getSystemIdleState; only its "locked" answer is used. */
 const IDLE_THRESHOLD_SECONDS = 60;
 
-export interface VirtualDesktopVisibilityProbe {
+interface VirtualDesktopVisibilityProbe {
     isOnCurrentDesktop(window: BrowserWindow): boolean;
+}
+
+function createProductionDesktopProbe(): VirtualDesktopVisibilityProbe | undefined {
+    if (!getPlatformFeature("desktop.virtualPlacement").available) return undefined;
+    return {
+        isOnCurrentDesktop: (window) => {
+            try {
+                return virtualDesktopManager.isOnCurrentDesktop(window);
+            } catch (error) {
+                console.warn(`[test-desktop] Visibility probe failed; using lock/minimized/shown fallback: ${errMessage(error)}`);
+                return true;
+            }
+        },
+    };
 }
 
 /** Owns the process-wide session lock state and derives each window's desktop visibility live. */
@@ -32,6 +49,7 @@ export class DesktopAwarenessService {
     start(): void {
         if (this.started) return;
         this.started = true;
+        this.virtualDesktopProbe = createProductionDesktopProbe();
         this.lockedValue = this.sampleLocked();
         if (isLinux) {
             this.stopLinuxWatch = watchLinuxSessionLock(() => this.sampleLocked(), (locked) => this.setLocked(locked));
@@ -48,14 +66,11 @@ export class DesktopAwarenessService {
             powerMonitor.removeListener("lock-screen", this.onLockScreen);
             powerMonitor.removeListener("unlock-screen", this.onUnlockScreen);
         }
+        this.virtualDesktopProbe = undefined;
         this.started = false;
     }
 
-    /** Without a probe, visibility covers lock, minimized, and shown state only. */
-    setVirtualDesktopProbe(probe: VirtualDesktopVisibilityProbe | undefined): void {
-        this.virtualDesktopProbe = probe;
-    }
-
+    /** Without a probe (feature unavailable), visibility covers lock, minimized, and shown state only. */
     isDesktopVisible(window: BrowserWindow | undefined): boolean {
         if (!window || window.isDestroyed() || this.lockedValue || window.isMinimized() || !window.isVisible()) {
             return false;

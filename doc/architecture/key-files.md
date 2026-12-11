@@ -512,7 +512,9 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Safe file name for captured downloads (automation capture, test host) | `/src/shared/safe-download-filename.ts` |
 | Fullscreen / pointer-lock notice (origin + Esc; top-layer popover over a full-screen webview) and the guest pointer-lock reporter | `/src/renderer/editors/browser/BrowserExclusiveAccessModel.ts`, `/src/renderer/editors/browser/BrowserExclusiveAccessNotice.ts`, `/src/preload-webview/exclusive-access-reporter.ts` |
 | CDP service composition and target routing, including bounded retry against a replaced board frame | `/src/main/cdp-service.ts` |
-| CDP browser test-power composition and lifecycle wiring | `/src/main/cdp/cdp-browser-test-methods.ts` |
+| CDP page test features (init scripts, routes, storage state, downloads) and once-per-attach restore | `/src/main/cdp/cdp-page-test-features.ts` |
+| CDP debugger attach/detach lifecycle (attach hooks, `cdpAttach` / `cdpDetach`) | `/src/main/cdp/cdp-lifecycle.ts` |
+| URL-pattern rules for waits and routes (`compileWirePattern`) | `/src/main/cdp/url-pattern.ts` |
 | Per-WebContents lifecycle subscriptions sharing one native listener per WebContents and event | `/src/main/webcontents-lifetime.ts` |
 | Per-WebContents CDP debugger lifecycle, domain state, and event dispatch | `/src/main/cdp/CdpTarget.ts` |
 | CDP page events and dialogs | `/src/main/cdp/cdp-page-events.ts` |
@@ -606,7 +608,13 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Process-wide unseen-mode throttling and attached browser guest lifecycle | `/src/main/unseen-mode.ts`, `/src/main/browser/PageVisibilityOverride.ts` |
 | Product test-suite initializer (`--init` argument handling and starter-suite asset copying) | `/src/main/test-mode/arguments.ts`, `/src/main/test-mode/init-suite.ts`, `/assets/test-suite-template/` |
 | Product test host (MCP client, test-window ownership and path scoping, session pages, failure bundles, context and matchers, test selection and retries, file hooks, isolated attempt lifecycle, cleanup, status reports and logs) | `/src/test-host/` |
-| Product test-host JSON Lines reporter (stdout event stream and stream-only run fallback events) | `/src/test-host/json-lines-reporter.ts`, `/src/test-host/runner.ts` |
+| Product test-host run orchestration (`RunSession` holds the run's configuration, timeouts, launcher, log, output folder, `--test-setup` module and test window, and is the one place that follows the current MCP client across restarts; `RunPlan` selects and orders files and tests; `runner.ts` drives them) | `/src/test-host/run-session.ts`, `/src/test-host/run-plan.ts`, `/src/test-host/runner.ts` |
+| Product test-host scoped phase (what a test attempt and a file hook share: scaled timeout, lifetime, context, page-ownership baseline, `--test-setup`, restart wait and failure capture, source location) | `/src/test-host/scoped-phase.ts` |
+| Product test-host run summary (status set, labels, totals, failing check and exit code) | `/src/test-host/run-summary.ts` |
+| Product test-host reporters (`json-lines-reporter.ts` owns the stdout event stream, including stream-only fallback events; `human-reporter.ts` owns the console summary) | `/src/test-host/json-lines-reporter.ts`, `/src/test-host/human-reporter.ts` |
+| Product test-host attached session (`--attach` runs: saves and restores the app's unseen mode, disposes the created test window or checks the selected window's identity) | `/src/test-host/attached-session.ts` |
+| Automation timeout limits (default bridge window, short-wait 28 s and long-wait 595 s ceilings tied to the `call` limit, per-kind default/min/max, poll intervals) | `/src/shared/automation-timeouts.ts`, `/src/shared/ai-vision-call-policy.ts` |
+| Test-instance option builders and parser, host configuration encode/decode, reporter names and run options | `/src/ipc/test-host-protocol.ts` |
 | Product test-host matcher implementation and safe assertion previews | `/src/test-host/expect.ts` |
 | Product test-host shared polling loop (deadline, samples, quiet logging and final wait diagnostics) | `/src/test-host/poll.ts` |
 | Product test-host async polling matcher adapter and `Expect` / `PollMatchers` types | `/src/test-host/poll-expect.ts` |

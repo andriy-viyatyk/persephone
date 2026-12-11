@@ -7,7 +7,9 @@ import { moduleServiceSupervisor } from "./module-service-supervisor";
 import { openWindows } from "./open-windows";
 import { handleSecondInstance } from "./launch-dispatch";
 import { disposeMainServices, startMainServices } from "./main-services";
-import { hasTestInstanceOptions, parseTestInstanceOptions, stripTestInstanceOptions } from "./test-mode/instance-options";
+import { hasTestInstanceOptions, stripTestInstanceOptions } from "../ipc/test-host-protocol";
+import { testInstanceOptions } from "./test-mode/instance-options";
+import { desktopPlacement } from "./test-mode/desktop-placement";
 import { configureTestModeMcp, startTestModeMcp } from "./test-mode/mcp";
 import { configureTestModeLog } from "./test-mode/TestModeLog";
 import { installTestCertificateTrust } from "./test-mode/certificates";
@@ -33,13 +35,14 @@ export function setupMainProcess(): void {
         openWindows.doQuit = true;
         liftGpuCrashLimitForQuit();
     });
-    let testInstance: ReturnType<typeof parseTestInstanceOptions>["options"];
-    try { testInstance = parseTestInstanceOptions(process.argv.slice(process.defaultApp ? 2 : 1)).options; }
+    let testInstance: ReturnType<typeof testInstanceOptions>;
+    try { testInstance = testInstanceOptions(); }
     catch (error) { console.error(error); app.exit(1); return; }
     installTestModeMediaCapture();
     redirectTestInstanceLocalAppData();
     configureTestModeMcp(testInstance);
     configureTestModeLog(testInstance?.logDirectory);
+    desktopPlacement.configure(testInstance?.desktop);
     installTestCertificateTrust();
     void startMainServices("setup-before-certificate");
 

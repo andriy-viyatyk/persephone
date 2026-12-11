@@ -25,6 +25,13 @@ export async function readTestSelection(file: string): Promise<Set<string>> {
     return new Set(keys);
 }
 
+/** A manifest naming a test that discovery did not find is a configuration error. */
+export function assertManifestIdentitiesExist(files: Array<{ file: string; tests: Array<{ name: string }> }>, selected: Set<string>, testPath: string): void {
+    const found = new Set(files.flatMap((group) => group.tests.map((descriptor) => testIdentityKey({ file: group.file, name: descriptor.name }))));
+    const missing = [...selected].filter((key) => !found.has(key));
+    if (missing.length) throw new Error(`Test selection contains ${missing.length} identities outside ${testPath}.`);
+}
+
 export function selectedByManifest(file: string, name: string, selected: Set<string> | undefined): boolean {
     return selected === undefined || selected.has(testIdentityKey({ file, name }));
 }

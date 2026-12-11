@@ -5,6 +5,7 @@ import { EnvironmentStopError } from "./attention-policy.js";
 import { runHostPoll, type PollOutcome } from "./poll.js";
 import type { Timeouts } from "./client.js";
 import type { TestLog } from "./test-log.js";
+import { scaleTimeout } from "./timeouts.js";
 import type { TestContext } from "./context.js";
 
 export interface PollOptions { timeout?: number; interval?: number; message?: string; }
@@ -36,7 +37,7 @@ export function createContextExpect(dependencies: ContextExpectOptions): Expect 
 }
 
 async function runPoll(dependencies: ContextExpectOptions, callback: (ctx: TestContext) => unknown | Promise<unknown>, matcher: PreparedMatcher, options: PollOptions, stack: string): Promise<void> {
-    const timeout = options.timeout === undefined ? dependencies.timeouts.wait : Math.max(1, Math.round(options.timeout * (dependencies.timeouts.scale ?? 1)));
+    const timeout = options.timeout === undefined ? dependencies.timeouts.wait : scaleTimeout(options.timeout, dependencies.timeouts.scale);
     const interval = options.interval ?? dependencies.timeouts.poll;
     const target = `expect.poll ${matcher.expectedText}`;
     await runHostPoll({

@@ -6,7 +6,7 @@ import path from "node:path";
 import type { DownloadItem, WebContents } from "electron";
 import type { BrowserDownloadResult, BrowserDownloadWaitOptions } from "../ipc/browser-ipc";
 import { PendingRequests } from "../shared/pending-requests";
-import { AUTOMATION_WAIT_MAX_MS } from "../shared/ai-vision-call-policy";
+import { AUTOMATION_TIMEOUTS, clampAutomationTimeout } from "../shared/automation-timeouts";
 import { applicationProfileName } from "./application-profile";
 import { onWebContentsGone } from "./webcontents-lifetime";
 import { safeDownloadFilename } from "../shared/safe-download-filename";
@@ -14,8 +14,6 @@ import { safeDownloadFilename } from "../shared/safe-download-filename";
 const CAPTURE_MAX_BYTES = 32 * 1024 * 1024;
 const CAPTURE_ORPHAN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const CAPTURE_TEMP_FOLDER = "persephone-test-downloads";
-const DEFAULT_DOWNLOAD_WAIT_TIMEOUT_MS = 10_000;
-const MAX_DOWNLOAD_WAIT_TIMEOUT_MS = AUTOMATION_WAIT_MAX_MS;
 
 interface CaptureWaiter { webContents: WebContents; partPath?: string; item?: DownloadItem; claimed?: boolean; completed?: boolean; }
 
@@ -41,9 +39,9 @@ function ensureCaptureRoot(): void {
 
 function validateTimeout(options?: BrowserDownloadWaitOptions): number {
     if (options !== undefined && (!options || typeof options !== "object" || Array.isArray(options))) throw new TypeError("waitForDownload options must be an object.");
-    if (options?.timeout === undefined) return DEFAULT_DOWNLOAD_WAIT_TIMEOUT_MS;
+    if (options?.timeout === undefined) return AUTOMATION_TIMEOUTS.download.defaultMs;
     if (typeof options.timeout !== "number" || !Number.isFinite(options.timeout) || options.timeout <= 0) throw new TypeError("waitForDownload timeout must be a positive finite number.");
-    return Math.min(MAX_DOWNLOAD_WAIT_TIMEOUT_MS, Math.max(1, Math.round(options.timeout)));
+    return clampAutomationTimeout("download", Math.round(options.timeout));
 }
 
 class DownloadCapture {

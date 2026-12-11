@@ -516,7 +516,9 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/browser-dom-snapshot.ts` | Main | DOM and loaded-resource collection, including iframe content |
 | `src/main/host-fullscreen-controller.ts` | Main | Per-window host fullscreen intent and registered-guest coordination |
 | `src/main/cdp-service.ts` | Main | CDP service composition and app, board, and browser target routing |
-| `src/main/cdp/cdp-browser-test-methods.ts` | Main | Test-power CDP handler composition and attach/detach lifecycle |
+| `src/main/cdp/cdp-page-test-features.ts` | Main | Init scripts, routes, storage state and downloads for browser pages; once-per-attach restore |
+| `src/main/cdp/cdp-lifecycle.ts` | Main | Debugger attach/detach lifecycle: attach hooks, transient state cleanup, `cdpAttach` / `cdpDetach` |
+| `src/main/cdp/url-pattern.ts` | Main | One owner of URL-pattern rules (`compileWirePattern`): wire shape, exact-vs-glob strings, glob grammar, match |
 | `src/main/cdp/CdpTarget.ts` and feature modules | Main | Per-WebContents debugger state and page-event, wait, network, drag, and AiVision owners |
 | `src/main/cdp/cdp-init-scripts.ts` | Main | Per-target document-start script registrations and cleanup |
 | `src/main/cdp/cdp-storage-state.ts` | Main | Cookie storage-state capture and application through CDP |

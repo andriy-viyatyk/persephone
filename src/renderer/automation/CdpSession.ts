@@ -92,7 +92,7 @@ export class CdpSession {
 
     armNavigationWait(options: {
         waitUntil: "load" | "domcontentloaded" | "networkidle";
-        timeout: number;
+        timeout?: number;
         kind: "navigation" | "url";
         adoptInProgress?: boolean;
         urlPattern?: string | { source: string; flags: string };

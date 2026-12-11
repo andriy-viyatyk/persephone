@@ -102,7 +102,7 @@ async function captureDiagnostics(client: McpClient, page: BrowserPage, started:
 
 async function captureTarget(target: string, apiPath: string, prefix: string, client: McpClient, directory: string, identity: { file: string; name: string }, screenshots: string[], captureErrors: string[], log: TestLog, testWindow: TestWindowOwner): Promise<string | null> {
     try {
-        const image = await testWindow.image(client, apiPath, [], client.timeouts.screenshot ?? 5000);
+        const image = await testWindow.image(client, apiPath, [], client.timeouts.screenshot);
         if (!image) throw new Error("MCP returned no image content block.");
         const extension = image.mimeType === "image/png" ? ".png" : image.mimeType === "image/jpeg" ? ".jpg" : undefined;
         if (!extension) throw new Error(`Unsupported screenshot MIME type: ${image.mimeType}`);

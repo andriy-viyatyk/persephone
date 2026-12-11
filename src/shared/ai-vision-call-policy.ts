@@ -1,11 +1,8 @@
 import { formatPath, parsePath, type IAiMember, type PathSegment } from "ai-vision";
 
-/** The renderer's own ceiling for an automation wait; cdp-waits, download-capture and automation/queries clamp to it. */
-export const AUTOMATION_WAIT_MAX_MS = 595_000;
-/** main's renderer RPC deadline when a call names none (src/main/renderer-rpc.ts). */
-export const DEFAULT_BRIDGE_TIMEOUT_MS = 30_000;
-/** Time the bridge allows beyond the requested wait for the renderer to answer with its own result. */
-export const AUTOMATION_BRIDGE_ALLOWANCE_MS = 5_000;
+import {
+    AUTOMATION_BRIDGE_ALLOWANCE_MS, AUTOMATION_TIMEOUTS, AUTOMATION_WAIT_MAX_MS, DEFAULT_BRIDGE_TIMEOUT_MS, MAX_CALL_BRIDGE_MS,
+} from "./automation-timeouts";
 
 export type CallPolicyHost = "browser" | "board" | "screen";
 
@@ -20,7 +17,7 @@ export interface ICallWaitPolicy {
     readonly read: "value" | readonly ICallWaitField[];
     /** The renderer's own default when no wait is given. */
     readonly defaultMs: number;
-    /** The renderer's own clamp, when it is below AUTOMATION_WAIT_MAX_MS. Omit for the shared ceiling. */
+    /** The renderer's own clamp, when it is below `AUTOMATION_WAIT_MAX_MS`. Omit for the shared ceiling. */
     readonly maxMs?: number;
 }
 
@@ -78,22 +75,29 @@ export interface IMemberCallPolicy {
     readonly sensitive?: SensitiveMemberKind;
 }
 
-const NAV_WAIT: ICallWaitPolicy = { argIndex: 1, read: [{ name: "timeout", unit: "ms" }], defaultMs: 10_000 };
-const NAV_WAIT_FIRST: ICallWaitPolicy = { ...NAV_WAIT, argIndex: 0 };   // back, forward, reload, waitForNavigation
+const waitFields: readonly ICallWaitField[] = [{ name: "timeout", unit: "ms" }];
+const navWait = (kind: "navigation" | "wait" | "response" | "download", argIndex: number): ICallWaitPolicy =>
+    ({ argIndex, read: waitFields, defaultMs: AUTOMATION_TIMEOUTS[kind].defaultMs });
+const NAV_WAIT = navWait("navigation", 1);
+const NAV_WAIT_FIRST = navWait("navigation", 0);          // back, forward, reload, waitForNavigation
+const SELECTOR_WAIT = navWait("wait", 1);                 // waitForSelector
+const RESPONSE_WAIT = navWait("response", 1);             // waitForResponse
+const DOWNLOAD_WAIT = navWait("download", 0);             // waitForDownload
 const SLEEP: ICallWaitPolicy = { argIndex: 0, read: "value", defaultMs: 0 };
 
 /**
  * Forwarded-call facts per member, keyed by the member path under its host (`waitFor`). Aliases share the
  * target's policy object, so they cannot diverge.
  *
- * Members bounded by a 28 s renderer clamp (`waitForFunction`, the locator actions' `timeout`) are not listed
- * because the 30 s default bridge deadline covers them; raising either clamp past 25 s means adding it here.
+ * Members bounded by the short renderer ceiling (`AUTOMATION_SHORT_WAIT_MAX_MS`, 28 s: `waitForFunction`, the
+ * locator actions' `timeout`) are not listed because the 30 s default bridge deadline covers them; raising either
+ * ceiling past `DEFAULT_BRIDGE_TIMEOUT_MS` means adding it here.
  */
 export const CALL_MEMBER_POLICY: Readonly<Record<string, IMemberCallPolicy>> = {
-    waitFor:           { hosts: ["browser", "board", "screen"], wait: { argIndex: 0, read: [{ name: "time", unit: "s" }, { name: "timeout", unit: "ms" }], defaultMs: 10_000 } },
-    waitForSelector:   { hosts: ["browser"], wait: NAV_WAIT },
+    waitFor:           { hosts: ["browser", "board", "screen"], wait: { argIndex: 0, read: [{ name: "time", unit: "s" }, { name: "timeout", unit: "ms" }], defaultMs: AUTOMATION_TIMEOUTS.wait.defaultMs } },
+    waitForSelector:   { hosts: ["browser"], wait: SELECTOR_WAIT },
     waitForURL:        { hosts: ["browser"], wait: NAV_WAIT },
-    waitForResponse:   { hosts: ["browser", "board", "screen"], wait: NAV_WAIT },
+    waitForResponse:   { hosts: ["browser", "board", "screen"], wait: RESPONSE_WAIT },
     navigateAndWait:   { hosts: ["browser"], wait: NAV_WAIT },
     goto:              { hosts: ["browser"], wait: NAV_WAIT },          // alias of navigateAndWait
     waitForNavigation: { hosts: ["browser"], wait: NAV_WAIT_FIRST },
@@ -102,7 +106,7 @@ export const CALL_MEMBER_POLICY: Readonly<Record<string, IMemberCallPolicy>> = {
     forward:           { hosts: ["browser"], wait: NAV_WAIT_FIRST },
     goForward:         { hosts: ["browser"], wait: NAV_WAIT_FIRST },    // alias of forward
     reload:            { hosts: ["browser"], wait: NAV_WAIT_FIRST },
-    waitForDownload:   { hosts: ["browser"], wait: NAV_WAIT_FIRST },
+    waitForDownload:   { hosts: ["browser"], wait: DOWNLOAD_WAIT },
     wait:              { hosts: ["browser"], wait: SLEEP },
     waitForTimeout:    { hosts: ["browser"], wait: SLEEP },             // alias of wait
     // Sensitive members: sign-in or clipboard material (kinds and their summaries: SENSITIVE_KIND_RULES).
@@ -221,10 +225,7 @@ function bridgeTimeoutFor(afterHost: readonly PathSegment[], args: readonly unkn
     if (!effectiveArgs) return undefined;
     const wait = CALL_MEMBER_POLICY[names.join(".")]?.wait;
     if (!wait) return undefined;
-    const bridge = Math.min(
-        requestedWaitMs(wait, effectiveArgs) + AUTOMATION_BRIDGE_ALLOWANCE_MS,
-        AUTOMATION_WAIT_MAX_MS + AUTOMATION_BRIDGE_ALLOWANCE_MS,
-    );
+    const bridge = Math.min(requestedWaitMs(wait, effectiveArgs) + AUTOMATION_BRIDGE_ALLOWANCE_MS, MAX_CALL_BRIDGE_MS);
     return bridge > DEFAULT_BRIDGE_TIMEOUT_MS ? bridge : undefined;
 }
 

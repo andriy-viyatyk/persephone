@@ -1,23 +1,26 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { McpClient, Timeouts } from "./client.js";
-import { TestLauncher, type HostConfiguration } from "./launcher.js";
+import type { Timeouts } from "./client.js";
+import { TestLauncher } from "./launcher.js";
+import { TEST_LOG_FILE_NAMES, type HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
-import { matchesSelection, prepareLogDirectory, readFailedSelection, resolveLogDirectory, selectForRerun, writeReports, type TestResult } from "./results.js";
-import { TestLog } from "./test-log.js";
+import { prepareLogDirectory, readFailedSelection, resolveLogDirectory, selectForRerun, writeReports, type TestResult } from "./results.js";
+import { TestLog, type TestLogEvent } from "./test-log.js";
 import { createHostTimeouts } from "./timeouts.js";
 import { loadContextSetup } from "./context-setup.js";
-import { readTestSelection, selectedByGrep, selectedByManifest } from "./test-selection.js";
-import { testIdentityKey } from "./test-identity.js";
+import { assertManifestIdentitiesExist, readTestSelection } from "./test-selection.js";
+import { RunPlan } from "./run-plan.js";
+import { RunSession } from "./run-session.js";
 import type { TestDescriptor } from "./test-api.js";
-import { displayPath } from "./source-location.js";
-import { TestWindowOwner } from "./test-window.js";
 import { EnvironmentStopError } from "./attention-policy.js";
 import { validateTestDescriptors } from "./test-descriptor-validation.js";
 import { readFileHooks } from "./file-hooks.js";
 import { runSelectedFiles, type DiscoveredFile } from "./test-file-run.js";
-import { JsonLinesReporter, type RunTotals } from "./json-lines-reporter.js";
+import { JsonLinesReporter } from "./json-lines-reporter.js";
+import { exitCode, isFailing, totals } from "./run-summary.js";
+import { HumanReporter } from "./human-reporter.js";
+import { AttachedSession } from "./attached-session.js";
 
 async function discover(target: string): Promise<DiscoveredFile[]> {
     const stat = await fs.stat(target);
@@ -57,24 +60,16 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
     const launcher = new TestLauncher(configuration, timeouts);
     const started = new Date().toISOString();
     const startedAtMs = Date.now();
-    const reporter = configuration.reporter === "json-lines" ? new JsonLinesReporter(configuration.cwd) : undefined;
+    const jsonLines = configuration.reporter === "json-lines" ? new JsonLinesReporter(configuration.cwd) : undefined;
+    const onLogEvent = jsonLines ? (event: TestLogEvent) => jsonLines.testEvent(event) : undefined;
     const results: TestResult[] = [];
-    let selectedDescriptors: Array<{ file: string; name: string }> = [];
+    let plan: RunPlan | undefined, session: RunSession | undefined;
     let outputDirectory: string | undefined, log: TestLog | undefined, setupFailure: unknown;
+    const human = new HumanReporter({ cwd: configuration.cwd, summaryOnly: configuration.summaryOnly, scrub: (value) => log?.redactor.scrub(value) ?? value });
     let discoveredFileCount = 0, selectedTestCount = 0, runStartEmitted = false;
-    const startedTestKeys = new Set<string>(), endedTestKeys = new Set<string>();
-    const forwardLogEvent = (event: import("./test-log.js").TestLogEvent): void => {
-        if (event.file && event.test && (event.event === "test-start" || event.event === "test-outcome")) {
-            const key = testIdentityKey({ file: String(event.file), name: String(event.test) });
-            if (event.event === "test-start") startedTestKeys.add(key);
-            else endedTestKeys.add(key);
-        }
-        reporter?.testEvent(event);
-    };
-    let stale: Array<{ file: string; name: string }> = [], client: McpClient | undefined;
-    let testWindow: TestWindowOwner | undefined, retainedApp: { pid: number; url: string } | undefined, environmentStop: string | undefined;
-    let attachedUnseenModeBaseline: boolean | undefined;
-    let attachedUnseenModeRestorePending = false;
+    let stale: Array<{ file: string; name: string }> = [];
+    let retainedApp: { pid: number; url: string } | undefined, environmentStop: string | undefined;
+    const attached = configuration.attach ? new AttachedSession() : undefined;
     try {
         if (attachPort !== undefined) configuration.port = attachPort;
         let rerunSelection;
@@ -83,145 +78,58 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
             if (configuration.rerunFailed) rerunSelection = await readFailedSelection(outputDirectory);
             await prepareLogDirectory(outputDirectory, !configuration.logDirectory);
             if (!configuration.attach) {
-                for (const name of ["app-main.log", "app-console.log", "site-console.log", "network.log"]) await fs.writeFile(path.join(outputDirectory, name), "", "utf8");
+                for (const name of TEST_LOG_FILE_NAMES) await fs.writeFile(path.join(outputDirectory, name), "", "utf8");
                 configuration.logDirectory = outputDirectory;
             }
-            log = new TestLog(path.join(outputDirectory, "tests.log"), reporter ? forwardLogEvent : undefined);
-        } else log = new TestLog(configuration.logFile, reporter ? forwardLogEvent : undefined);
-        log.write({ event: "run-start", startedAt: started, outputDirectory: outputDirectory ?? configuration.logFile, configuration: { testPath: configuration.testPath, cwd: configuration.cwd, attach: configuration.attach, profile: configuration.profile, logFile: configuration.logFile, logDirectory: configuration.logDirectory, rerunFailed: configuration.rerunFailed, retries: configuration.retries ?? 0, testTimeout: configuration.testTimeout ?? 300_000, grep: configuration.grep } });
+            log = new TestLog(path.join(outputDirectory, "tests.log"), onLogEvent);
+        } else log = new TestLog(configuration.logFile, onLogEvent);
+        log.write({ event: "run-start", startedAt: started, outputDirectory: outputDirectory ?? configuration.logFile, configuration: { testPath: configuration.testPath, cwd: configuration.cwd, attach: configuration.attach, profile: configuration.profile, logFile: configuration.logFile, logDirectory: configuration.logDirectory, rerunFailed: configuration.rerunFailed, retries: configuration.retries ?? 0, testTimeout: configuration.testTimeout, grep: configuration.grep } });
 
         const files = await discover(configuration.testPath);
         discoveredFileCount = files.length;
         const selected = configuration.testSelection ? await readTestSelection(configuration.testSelection) : undefined;
         const setup = await loadContextSetup(configuration.testSetup);
-        if (selected) {
-            const found = new Set(files.flatMap((group) => group.tests.map((descriptor) => testIdentityKey({ file: group.file, name: descriptor.name }))));
-            const missing = [...selected].filter((key) => !found.has(key));
-            if (missing.length) throw new Error(`Test selection contains ${missing.length} identities outside ${configuration.testPath}.`);
-        }
+        if (selected) assertManifestIdentitiesExist(files, selected, configuration.testPath);
         const rerun = selectForRerun(files, rerunSelection);
         stale = rerun.stale;
         for (const identity of stale) log.write({ event: "rerun-stale", ...identity });
         if (configuration.rerunFailed && rerun.selected?.size === 0) console.warn("No saved failed tests were discovered; see stale identities in report.md.");
-        const grep = configuration.grep === undefined ? undefined : new RegExp(configuration.grep);
-        for (const group of files) group.tests = group.tests.filter((descriptor) => selectedByManifest(group.file, descriptor.name, selected) && selectedByGrep(descriptor.name, grep));
-        const focusSelected = files.flatMap((group) => group.tests.filter((descriptor) => matchesSelection(group.file, descriptor.name, rerun.selected)));
-        const hasOnly = focusSelected.some((descriptor) => descriptor.mode === "only");
-        selectedTestCount = files.reduce((total, group) => total + group.tests.filter((descriptor) => matchesSelection(group.file, descriptor.name, rerun.selected) && (!hasOnly || descriptor.mode === "only")).length, 0);
-        selectedDescriptors = files.flatMap((group) => group.tests.filter((descriptor) => matchesSelection(group.file, descriptor.name, rerun.selected) && (!hasOnly || descriptor.mode === "only")).map((descriptor) => ({ file: group.file, name: descriptor.name })));
-        if (hasOnly) console.log("Focused run: executing test.only descriptors only.");
-        client = await launcher.start();
-        if (log) client.setStorageStateRedactor(log.redactor);
-        if (configuration.attach) {
-            const previousState = await client.call("main.unseenMode.enabled");
-            if (typeof previousState !== "boolean") throw new Error("main.unseenMode.enabled did not return a boolean.");
-            attachedUnseenModeBaseline = previousState;
-            attachedUnseenModeRestorePending = true;
-            await client.call("main.unseenMode.enable", []);
-        }
-        testWindow = await TestWindowOwner.start(client, configuration.attach, configuration.window, configuration.windowName);
-        reporter?.runStart(started, discoveredFileCount, selectedTestCount, testWindow.identityInfo);
-        runStartEmitted = Boolean(reporter);
-        if (testWindow.identityInfo) {
-            const { index, windowId, name } = testWindow.identityInfo;
-            console.log(`Test window: [${index}]${name ? ` \"${name}\"` : ""} (windowId ${windowId})`);
-        }
-        const fileState = await runSelectedFiles({ files, configuration, launcher, timeouts, setup, log, outputDirectory, results, selected: rerun.selected, hasOnly, testWindow, client });
-        client = fileState.client;
+        plan = RunPlan.build(files, { manifest: selected, rerun: rerun.selected, grep: configuration.grep });
+        selectedTestCount = plan.selectedCount;
+        if (plan.hasOnly) console.log("Focused run: executing test.only descriptors only.");
+        session = new RunSession({ configuration, timeouts, launcher, log, outputDirectory, setup });
+        await session.startApp();
+        await attached?.start(session.client);
+        const testWindow = await session.openTestWindow();
+        jsonLines?.runStart(started, discoveredFileCount, selectedTestCount, testWindow.identityInfo);
+        runStartEmitted = Boolean(jsonLines);
+        if (testWindow.identityInfo) human.testWindow(testWindow.identityInfo);
+        const fileState = await runSelectedFiles(session, plan, results);
         environmentStop = fileState.environmentStop;
     } catch (error) {
         if (error instanceof EnvironmentStopError) environmentStop = error.message;
         else setupFailure = error;
     } finally {
-        const scrub = (value: string | undefined): string | undefined => value === undefined ? undefined : log?.redactor.scrub(value) ?? value;
-        if (testWindow && configuration.attach) {
-            try {
-                const attachedClient = launcher.client ?? client;
-                if (!attachedClient) setupFailure ??= new Error("MCP client was not initialized during test-window teardown.");
-                else if (testWindow.mode === "attached-created") await testWindow.disposeCreatedWindow(attachedClient);
-                else await testWindow.assertIdentity(attachedClient);
-            } catch (error) { if (error instanceof EnvironmentStopError) environmentStop ??= error.message; else setupFailure ??= error; }
-        }
-        if (attachedUnseenModeRestorePending) {
-            const attachedClient = launcher.client ?? client;
-            if (!attachedClient) {
-                const restoreError = new Error("Attached unseen-mode restoration failed: MCP client was not initialized.");
-                setupFailure = setupFailure
-                    ? new Error(`${errMessage(setupFailure)}\n${restoreError.message}`, { cause: setupFailure })
-                    : restoreError;
-            } else try {
-                await attachedClient.call(attachedUnseenModeBaseline ? "main.unseenMode.enable" : "main.unseenMode.disable", []);
-            } catch (error) {
-                const restoreError = new Error(`Attached unseen-mode restoration failed: ${errMessage(error)}`, { cause: error });
-                setupFailure = setupFailure
-                    ? new Error(`${errMessage(setupFailure)}\n${restoreError.message}`, { cause: setupFailure })
-                    : restoreError;
-            }
-        }
+        if (attached) ({ setupFailure, environmentStop } = await attached.dispose({ client: session?.currentClient, testWindow: session?.hasTestWindow ? session.testWindow : undefined }, { setupFailure, environmentStop }));
         try {
-            if (configuration.keepOpen && !configuration.attach && (results.some((result) => result.status === "failed" || result.status === "unexpected-pass") || setupFailure)) retainedApp = await launcher.retain();
+            if (configuration.keepOpen && !configuration.attach && (results.some(isFailing) || setupFailure)) retainedApp = await launcher.retain();
             else await launcher.stop();
         } catch (error) { setupFailure ??= error; }
         try { launcher.close(); } catch (error) { setupFailure ??= error; }
-        if (reporter) {
-            if (!runStartEmitted) reporter.runStart(started, discoveredFileCount, selectedTestCount);
-            const reason = setupFailure ? errMessage(setupFailure) : environmentStop;
-            for (const descriptor of selectedDescriptors) {
-                const key = testIdentityKey(descriptor);
-                // Stream-only events for descriptors the run never reached; results and tests.log stay as in the default mode.
-                const result = results.find((item) => testIdentityKey(item) === key)
-                    ?? { ...descriptor, status: "not-run" as const, durationMs: 0, ...(reason ? { error: reason, reason } : {}) };
-                const scrubbed = (event: import("./test-log.js").TestLogEvent) => (log ? log.redactor.redact(event) : event) as import("./test-log.js").TestLogEvent;
-                if (!startedTestKeys.has(key)) reporter.testEvent(scrubbed({ event: "test-start", file: descriptor.file, test: descriptor.name }));
-                if (!endedTestKeys.has(key)) reporter.testEvent(scrubbed({ event: "test-outcome", file: descriptor.file, test: descriptor.name, status: result.status, durationMs: result.durationMs, ...(result.error ? { error: result.error } : {}), ...(result.cleanupErrors?.length ? { cleanupErrors: result.cleanupErrors } : {}), ...(result.attempts ? { attempts: result.attempts } : {}) }));
-            }
+        if (jsonLines) {
+            if (!runStartEmitted) jsonLines.runStart(started, discoveredFileCount, selectedTestCount);
+            const redact = (event: TestLogEvent) => (log ? log.redactor.redact(event) : event) as TestLogEvent;
+            jsonLines.completeUnreached(plan?.identities() ?? [], results, setupFailure ? errMessage(setupFailure) : environmentStop, redact);
         }
         if (outputDirectory) {
             try { await writeReports(results, { directory: outputDirectory, target: configuration.testPath, startedAt: started, stale, setupFailure, retainedApp, environmentStop, redactor: log?.redactor }); }
             catch (error) { setupFailure ??= error; }
         }
-        const count = (status: TestResult["status"]) => results.filter((result) => result.status === status).length;
-        const totals: RunTotals = { passed: count("passed"), failed: count("failed") + (setupFailure ? 1 : 0), skipped: count("skipped"), expectedFailure: count("expected-failure"), unexpectedPass: count("unexpected-pass"), flaky: count("flaky"), notRun: count("not-run") };
-        try { log?.write({ event: "run-summary", startedAt: started, passed: count("passed"), failed: count("failed") + (setupFailure ? 1 : 0), skipped: count("skipped"), expectedFailure: count("expected-failure"), unexpectedPass: count("unexpected-pass"), flaky: count("flaky"), notRun: count("not-run"), ...(environmentStop ? { environmentStop } : {}), ...(setupFailure ? { setupFailure: errMessage(setupFailure) } : {}) }); }
+        const runTotals = totals(results, Boolean(setupFailure));
+        try { log?.write({ event: "run-summary", startedAt: started, ...runTotals, ...(environmentStop ? { environmentStop } : {}), ...(setupFailure ? { setupFailure: errMessage(setupFailure) } : {}) }); }
         finally { log?.close(); }
-        if (reporter) {
-            const error = setupFailure ? errMessage(setupFailure) : environmentStop;
-            reporter.runEnd(started, new Date().toISOString(), Date.now() - startedAtMs, totals, outputDirectory ?? null, log?.redactor.scrub(error ?? ""));
-        }
-        console.log(`Test run ${started}: ${count("passed")} passed, ${count("failed") + (setupFailure ? 1 : 0)} failed, ${count("skipped")} skipped, ${count("not-run")} not run, ${count("expected-failure")} expected failure, ${count("unexpected-pass")} unexpected passes, ${count("flaky")} flaky.${environmentStop ? ` Environment stop: ${scrub(environmentStop)}` : ""}`);
-        if (!configuration.summaryOnly) {
-            for (const result of results.filter((item) => item.status !== "passed")) {
-                console.log(`${result.status.toUpperCase()} ${displayPath(configuration.cwd, result.file)} — ${result.name}${result.step ? ` — ${scrub(result.step)}` : ""}${result.reason ? ` — ${scrub(result.reason)}` : ""}${result.error ? `\n${scrub(result.error)}` : ""}`);
-                for (const cleanupError of result.cleanupErrors ?? []) console.error(`CLEANUP ${scrub(cleanupError)}`);
-                for (const screenshot of result.screenshots ?? []) console.log(`Screenshot: ${outputDirectory ? path.join(outputDirectory, screenshot) : screenshot}`);
-                for (const captureError of result.captureErrors ?? []) console.error(`CAPTURE ${scrub(captureError)}`);
-            }
-        }
-        for (const identity of stale) console.log(`STALE ${displayPath(configuration.cwd, identity.file)} — ${identity.name} (saved as failed, no longer exists; skipped)`);
-        if (outputDirectory) console.log(`Results: ${outputDirectory}`); else if (configuration.logFile) console.log(`Log: ${configuration.logFile}`);
-        if (setupFailure) console.error(`Test runner setup failed: ${scrub(errMessage(setupFailure))}`);
-        if (retainedApp) console.log(`Owned app retained after failure (PID ${retainedApp.pid}, MCP ${retainedApp.url}).`);
-        const summary = results.filter((result) => result.status !== "passed");
-        if (summary.length) {
-            console.log("Summary:");
-            const labels: Record<TestResult["status"], string> = { passed: "PASSED", failed: "FAILED", skipped: "SKIPPED", "expected-failure": "EXPECTED FAILURE", "unexpected-pass": "UNEXPECTED PASS", flaky: "FLAKY", "not-run": "NOT RUN" };
-            for (const result of summary) {
-                const location = result.location ?? displayPath(configuration.cwd, result.file);
-                const attemptError = result.attempts?.find((attempt) => attempt.error)?.error;
-                const detail = result.status === "skipped" ? result.skipReason : result.status === "expected-failure" ? result.reason : firstErrorLine(result.error ?? attemptError, result.step) ?? result.reason;
-                const step = result.step ? compactStep(scrub(result.step)) : undefined;
-                console.log(`${labels[result.status]} — ${result.name} — ${location}${step ? ` — ${step}` : ""}${detail ? ` — ${scrub(detail)}` : ""}`);
-            }
-        }
+        jsonLines?.runEnd(started, new Date().toISOString(), Date.now() - startedAtMs, runTotals, outputDirectory ?? null, log?.redactor.scrub((setupFailure ? errMessage(setupFailure) : environmentStop) ?? ""));
+        human.runEnd({ started, results, stale, outputDirectory, logFile: configuration.logFile, setupFailure, environmentStop, retainedApp });
     }
-    return environmentStop ? 3 : results.some((result) => result.status === "failed" || result.status === "unexpected-pass") || setupFailure ? 1 : 0;
-}
-
-function firstErrorLine(error: string | undefined, step: string | undefined): string | undefined {
-    return error?.split(/\r?\n/).map((line) => line.trim()).find((line) => line && line !== step);
-}
-
-function compactStep(value: string): string {
-    const singleLine = value.replaceAll(/[\r\n\t]+/g, " ").replaceAll(/\s{2,}/g, " ").trim();
-    return singleLine.length <= 120 ? singleLine : `${singleLine.slice(0, 119)}…`;
+    return exitCode(results, Boolean(setupFailure), environmentStop);
 }

@@ -3,9 +3,10 @@ import type { BrowserResponsePattern, BrowserResponseResult, BrowserResponseWait
 import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
 import { boardFrameRegistry } from "../board-host/BoardFrameRegistry";
 import { errMessage, isRecord } from "../../shared/utils";
-import { AUTOMATION_WAIT_MAX_MS } from "../../shared/ai-vision-call-policy";
+import { AUTOMATION_TIMEOUTS, NETWORK_IDLE_QUIET_MS, clampAutomationTimeout } from "../../shared/automation-timeouts";
 import { boundedResponseBody, ensureNetworkCollector, forgetOwnedFrameSession, getNetworkCollector, getOwnedTargetSessions } from "./cdp-network-collector";
 import type { CdpEventHandler, CdpFeatureTarget } from "./CdpTarget";
+import { compileWirePattern } from "./url-pattern";
 
 interface NavigationWaitState { key: string; wc: WebContents; sessionId?: string; promise: Promise<{ url: string; status: number | null }>; cancel: () => void }
 interface ResponseWaitState { key: string; wc: WebContents; promise: Promise<BrowserResponseResult>; cancel: () => void }
@@ -29,15 +30,14 @@ export async function armResponseWait(
     resolveRoute: () => CdpFeatureTarget,
     resolveBoardSession: (registration: Extract<CdpFeatureTarget, { kind: "board" }>['registration']) => Promise<string | undefined>,
 ): Promise<string> {
-    let matches: (url: string) => boolean;
-    if (typeof pattern === "string") matches = url => url === pattern;
-    else if (isRecord(pattern) && typeof pattern.source === "string" && typeof pattern.flags === "string") {
-        let expression: RegExp;
-        try { expression = new RegExp(pattern.source, pattern.flags); }
-        catch { throw new Error("waitForResponse received an invalid regular expression."); }
-        matches = url => { expression.lastIndex = 0; return expression.test(url); };
-    } else throw new Error("waitForResponse requires a URL string or RegExp.");
-    const timeout = options.timeout === undefined ? 10_000 : options.timeout;
+    const matches = compileWirePattern(pattern, {
+        stringMode: "exact", flags: "required",
+        errors: {
+            shape: "waitForResponse requires a URL string or RegExp.",
+            invalidRegex: "waitForResponse received an invalid regular expression.",
+        },
+    }).test;
+    const timeout = options.timeout === undefined ? AUTOMATION_TIMEOUTS.response.defaultMs : options.timeout;
     if (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout <= 0) throw new Error("waitForResponse timeout must be a positive finite number.");
     const includeBody = options.includeBody === true;
     const requestedBytes = options.maxBodyBytes ?? 64 * 1024;
@@ -71,7 +71,7 @@ export async function armResponseWait(
         cleanupRegistration();
         if (error) reject(error); else if (result) resolve(result);
     };
-    const timer = setTimeout(() => finish(new Error(`Timed out waiting for response after ${timeout} ms (timeout ${timeout} ms).`)), Math.min(timeout, AUTOMATION_WAIT_MAX_MS));
+    const timer = setTimeout(() => finish(new Error(`Timed out waiting for response after ${timeout} ms (timeout ${timeout} ms).`)), clampAutomationTimeout("response", timeout));
     cleanupEvent = cdp.subscribeCdpEvents((method, raw, sessionId) => {
         if (!sessions.has(sessionId) || !isRecord(raw) || typeof raw.requestId !== "string") return;
         const id = `${sessionId ?? ""}\u0000${raw.requestId}`;
@@ -153,21 +153,16 @@ export async function armNavigationWait(
     const kind = request.kind ?? "navigation";
     if (kind !== "navigation" && kind !== "url") throw new Error("Navigation wait kind is invalid.");
     const timeout = typeof request.timeout === "number" && Number.isFinite(request.timeout)
-        ? Math.max(1, Math.min(request.timeout, AUTOMATION_WAIT_MAX_MS)) : 10_000;
+        ? clampAutomationTimeout("navigation", request.timeout) : AUTOMATION_TIMEOUTS.navigation.defaultMs;
     let urlMatches: (url: string) => boolean = () => true;
     if (kind === "url") {
-        if (typeof request.urlPattern === "string") {
-            urlMatches = url => url === request.urlPattern;
-        } else if (isRecord(request.urlPattern)
-            && typeof request.urlPattern.source === "string"
-            && (request.urlPattern.flags === undefined || typeof request.urlPattern.flags === "string")) {
-            let expression: RegExp;
-            try { expression = new RegExp(request.urlPattern.source, request.urlPattern.flags as string | undefined); }
-            catch { throw new Error("waitForURL received an invalid regular expression."); }
-            urlMatches = url => { expression.lastIndex = 0; return expression.test(url); };
-        } else {
-            throw new Error("waitForURL requires a string or RegExp URL pattern.");
-        }
+        urlMatches = compileWirePattern(request.urlPattern, {
+            stringMode: "exact", flags: "optional",
+            errors: {
+                shape: "waitForURL requires a string or RegExp URL pattern.",
+                invalidRegex: "waitForURL received an invalid regular expression.",
+            },
+        }).test;
     }
     const target = resolveRoute();
     const wc = target.kind === "browser" ? target.webContents : undefined;
@@ -211,7 +206,7 @@ export async function armNavigationWait(
             if (inFlight.size === 0) {
                 idleTimer = setTimeout(() => {
                     if (committed && urlMatches(currentUrl) && inFlight.size === 0) finish();
-                }, 500);
+                }, NETWORK_IDLE_QUIET_MS);
             }
         }
     };

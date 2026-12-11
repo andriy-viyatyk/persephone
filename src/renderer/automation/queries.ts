@@ -1,4 +1,4 @@
-import { AUTOMATION_WAIT_MAX_MS } from "../../shared/ai-vision-call-policy";
+import { AUTOMATION_POLL_INTERVAL_MS, AUTOMATION_TIMEOUTS, clampAutomationTimeout } from "../../shared/automation-timeouts";
 import { cdpExceptionMessage, type CdpSession } from "./CdpSession";
 import { VISIBLE_FN } from "./page-scripts";
 import { evaluateWithCandidates } from "./selector-execution";
@@ -141,7 +141,7 @@ export interface WaitForOptions {
 
 /** Wait using one of the browser_wait_for modes, without wrapping the result in an MCP response. */
 export async function waitFor(target: IAutomationTarget, options: WaitForOptions): Promise<void> {
-    const timeout = Math.max(0, Math.min(options.timeout ?? 10_000, AUTOMATION_WAIT_MAX_MS));
+    const timeout = clampAutomationTimeout("wait", options.timeout ?? AUTOMATION_TIMEOUTS.wait.defaultMs);
     const { mode } = options;
     if (mode.kind === "time") {
         await new Promise(resolve => setTimeout(resolve, Math.round(mode.seconds * 1000)));
@@ -173,7 +173,7 @@ export async function waitFor(target: IAutomationTarget, options: WaitForOptions
                     : `${mode.kind === "text" ? "text" : "text to disappear"} ${JSON.stringify(mode.text)}`;
                 throw new Error(`Timed out waiting for ${condition} after ${elapsed} ms (timeout ${timeout} ms).`);
             }
-            await new Promise(resolve => setTimeout(resolve, Math.min(100, timeout - elapsed)));
+            await new Promise(resolve => setTimeout(resolve, Math.min(AUTOMATION_POLL_INTERVAL_MS, timeout - elapsed)));
         }
     }
 }

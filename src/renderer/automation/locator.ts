@@ -8,6 +8,7 @@ import {
 } from "../../shared/locator-grammar";
 import { evaluateCandidateObject, evaluateWithCandidates } from "./selector-execution";
 import type { JsonValue } from "./json-value";
+import { AUTOMATION_POLL_INTERVAL_MS, AUTOMATION_TIMEOUTS, clampAutomationTimeout } from "../../shared/automation-timeouts";
 
 
 export interface RefLocator {
@@ -85,10 +86,6 @@ export interface ActionablePoint {
     /** The hover reveal ran, so `nth` indexed all matches (the list the reveal used), not only the visible ones. */
     selectedAmongAll?: boolean;
 }
-
-const DEFAULT_ACTION_TIMEOUT = 5000;
-const MAX_ACTION_TIMEOUT = 28000;
-const RETRY_INTERVAL = 100;
 
 function actionabilityFunction(): string {
     // checkHit=false (programmatic operations such as select) keeps the other checks but skips
@@ -221,7 +218,7 @@ export async function resolveActionablePoint(
     const baseCdp = target.cdp(options.tabId);
     const sessionId = "ref" in locator ? getRefSessionId(baseCdp, locator.ref) : undefined;
     const input = target.inputCdp(options.tabId, sessionId);
-    const timeout = Math.min(Math.max(0, options.timeout ?? DEFAULT_ACTION_TIMEOUT), MAX_ACTION_TIMEOUT);
+    const timeout = clampAutomationTimeout("action", options.timeout ?? AUTOMATION_TIMEOUTS.action.defaultMs);
     const deadline = Date.now() + timeout;
     let lastReason: string;
     let triedNotVisibleAction = false;
@@ -257,7 +254,7 @@ export async function resolveActionablePoint(
                     : "";
                 throw new Error(`Timed out after ${timeout} ms: ${lastReason}${hoverHint}`, { cause: error });
             }
-            await new Promise(resolve => setTimeout(resolve, Math.min(RETRY_INTERVAL, deadline - Date.now())));
+            await new Promise(resolve => setTimeout(resolve, Math.min(AUTOMATION_POLL_INTERVAL_MS, deadline - Date.now())));
         }
     }
 }

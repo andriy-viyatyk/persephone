@@ -8,12 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { BrowserCookie } from "../ipc/browser-ipc.js";
 import { isBrowserTestRunRelease } from "../shared/browser-test-run-release.js";
-
-// Adopting a page the user opened waits for their answer to a consent prompt in the app.
-/** How often the runner asks again while the user has not answered. */
-const ADOPTION_POLL_INTERVAL_MS = 500;
-/** How long the runner waits for the user's answer before the test fails. */
-const ADOPTION_PROMPT_TIMEOUT_MS = 120_000;
+import { ADOPTION_POLL_INTERVAL_MS, ADOPTION_PROMPT_TIMEOUT_MS, NAVIGATION_CALL_SLACK_MS } from "./timeouts.js";
 
 type LogHostEvent = (event: string, details: Record<string, unknown>) => void;
 export interface BrowserPage extends IBrowserAccessFlags { id: string; editor: string; title?: string; url?: string; }
@@ -60,7 +55,7 @@ export async function openBrowser(
         initScriptId = await context.call(`pages[${JSON.stringify(created.id)}].editor.applyStorageStateForTestRun`, [state]);
     }
     try {
-        await context.call(`pages[${JSON.stringify(created.id)}].editor.navigateAndWait`, [url, { waitUntil: "domcontentloaded", timeout: navigationTimeout }], { timeout: Math.max(requestTimeout, navigationTimeout + 1000) });
+        await context.call(`pages[${JSON.stringify(created.id)}].editor.navigateAndWait`, [url, { waitUntil: "domcontentloaded", timeout: navigationTimeout }], { timeout: Math.max(requestTimeout, navigationTimeout + NAVIGATION_CALL_SLACK_MS) });
     } finally {
         if (typeof initScriptId === "string") {
             try {
@@ -221,19 +216,19 @@ export async function closePagesOpenedSince(client: McpClient, baseline: Ownersh
 }
 
 export async function snapshotOwnedPages(client: McpClient, baseline: OwnershipSnapshot, _log: LogHostEvent, testWindow: TestWindowOwner): Promise<BrowserPage[]> {
-    const current = pageList(await readWithAttentionRetry(client, "pages.all", undefined, client.timeouts.cleanup ?? 3000, testWindow));
+    const current = pageList(await readWithAttentionRetry(client, "pages.all", undefined, client.timeouts.cleanup, testWindow));
     const known = new Set(baseline.pages.map((page) => page.id));
     return current.filter((page) => page.editor === "browser-view" && !known.has(page.id));
 }
 
 export async function listBrowserPages(client: McpClient, testWindow: TestWindowOwner): Promise<BrowserPage[]> {
-    return pageList(await readWithAttentionRetry(client, "pages.all", undefined, client.timeouts.cleanup ?? 3000, testWindow))
+    return pageList(await readWithAttentionRetry(client, "pages.all", undefined, client.timeouts.cleanup, testWindow))
         .filter((page) => page.editor === "browser-view");
 }
 
 async function readSnapshot(client: McpClient, phase: string, log: LogHostEvent, testWindow: TestWindowOwner): Promise<OwnershipSnapshot> {
     log("cleanup", { action: "snapshot-start", phase });
-    const pages = pageList(await readWithAttentionRetry(client, "pages.all", undefined, client.timeouts.cleanup ?? 3000, testWindow));
+    const pages = pageList(await readWithAttentionRetry(client, "pages.all", undefined, client.timeouts.cleanup, testWindow));
     const browserPages = pages.filter((page) => page.editor === "browser-view");
     const popups = new Map<string, Set<string>>();
     const untrackablePopups = new Set<string>();
@@ -247,7 +242,7 @@ async function readSnapshot(client: McpClient, phase: string, log: LogHostEvent,
             continue;
         }
         try {
-            const values = await readWithAttentionRetry(client, `pages[${JSON.stringify(page.id)}].editor.popups`, undefined, client.timeouts.cleanup ?? 3000, testWindow);
+            const values = await readWithAttentionRetry(client, `pages[${JSON.stringify(page.id)}].editor.popups`, undefined, client.timeouts.cleanup, testWindow);
             popups.set(page.id, new Set(Array.isArray(values) ? values.flatMap((popup) =>
                 popup && typeof popup === "object" && "id" in popup && typeof popup.id === "string" ? [popup.id] : []) : []));
         } catch (error) {

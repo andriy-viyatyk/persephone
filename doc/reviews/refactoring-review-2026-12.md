@@ -369,6 +369,14 @@ The order puts shared primitives before the epics that consume them.
   choice. US-2354 fixed: `treeStatLinkKind` derives a missing `linkKind` from `isDirectory` for the host and the
   renderer.
 - **5.3 Test host and test mode:** AUT-3, AUT-8, AUT-9, AUT-10, AUT-11.
+  **Done** (EPIC-249, 2026-12-11): the CDP test features share `KeyedSerialQueue`, one `compileWirePattern` keeps the
+  exact-vs-glob rule, and route/init-script state is restored once per debugger attach (`CdpTarget.attachGeneration`;
+  lifecycle in `cdp-lifecycle.ts`, `cdp-service.ts` 350 → 325 lines). `src/shared/automation-timeouts.ts` states the
+  28 s / 595 s limits once; test-host `Timeouts` are required and user timeouts go through `scaleTimeout`.
+  `src/ipc/test-host-protocol.ts` owns the test-instance options, log file names and host configuration; main parses
+  them once and one option table drives controller-flag detection and parsing. `RunSession` / `RunPlan` /
+  `ScopedPhase` replace the threaded run fields, and `run-summary.ts`, `HumanReporter` and `AttachedSession` empty the
+  runner's `finally` (`runner.ts` 227 → 135 lines).
 
 ### Phase 6: Lock it in
 

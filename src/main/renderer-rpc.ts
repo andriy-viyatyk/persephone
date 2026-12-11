@@ -5,7 +5,7 @@ import { PendingRequests } from "../shared/pending-requests";
 import { codedError } from "../shared/coded-error";
 import { fromWireError } from "../shared/wire-error";
 import { errMessage } from "../shared/utils";
-import { DEFAULT_BRIDGE_TIMEOUT_MS } from "../shared/ai-vision-call-policy";
+import { DEFAULT_BRIDGE_TIMEOUT_MS } from "../shared/automation-timeouts";
 import { openWindows } from "./open-windows";
 import { guardedIpcOn } from "./ipc-sender-guard";
 import { onWebContentsGone } from "./webcontents-lifetime";

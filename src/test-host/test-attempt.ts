@@ -1,41 +1,30 @@
-import { createContext } from "./context.js";
-import type { McpClient, Timeouts } from "./client.js";
-import type { HostConfiguration, TestLauncher } from "./launcher.js";
 import type { TestDescriptor } from "./test-api.js";
 import { errMessage } from "../shared/utils.js";
-import { beginPageOwnership, closePagesOpenedSince } from "./browser-helpers.js";
-import { captureFailure, type FailureCapture } from "./failure-bundle.js";
-import type { loadContextSetup } from "./context-setup.js";
-import { displayPath, testFileLocation } from "./source-location.js";
-import type { TestLog } from "./test-log.js";
-import type { TestWindowOwner } from "./test-window.js";
+import { closePagesOpenedSince } from "./browser-helpers.js";
+import type { FailureCapture } from "./failure-bundle.js";
+import type { RunSession } from "./run-session.js";
+import { openPhase } from "./scoped-phase.js";
 import { EnvironmentStopError } from "./attention-policy.js";
-import { createTestLifetime, TestTimeoutError } from "./test-timeout.js";
-import { scaleTimeout } from "./timeouts.js";
+import { TestTimeoutError } from "./test-timeout.js";
 import { invokeHook, logHookResult, logHookStart } from "./file-hooks.js";
 import type { DownloadAttachment } from "./captured-downloads.js";
 
 export interface AttemptInput {
-    descriptor: TestDescriptor; file: string; client: McpClient; launcher: TestLauncher; timeouts: Timeouts;
-    configuration: HostConfiguration; setup?: Awaited<ReturnType<typeof loadContextSetup>>; log: TestLog;
-    outputDirectory?: string; attempt: number; testWindow: TestWindowOwner;
+    descriptor: TestDescriptor; file: string; attempt: number;
     hooks?: { beforeEach?: (context: import("./context.js").TestContext) => unknown | Promise<unknown>; afterEach?: (context: import("./context.js").TestContext) => unknown | Promise<unknown> };
 }
 export interface AttemptResult {
-    client: McpClient; durationMs: number; error?: string; thrown?: unknown; step?: string; cleanupErrors: string[];
+    durationMs: number; error?: string; thrown?: unknown; step?: string; cleanupErrors: string[];
     screenshots: string[]; captureErrors: string[]; failureBundle?: string; location?: string;
     attachments: DownloadAttachment[];
 }
 
-export async function runAttempt(input: AttemptInput): Promise<AttemptResult> {
-    const { descriptor, file, configuration, launcher, timeouts, log } = input;
+export async function runAttempt(session: RunSession, input: AttemptInput): Promise<AttemptResult> {
+    const { descriptor, file } = input;
+    const { log } = session;
     const identity = { file, test: descriptor.name };
-    const started = Date.now();
-    const timeout = scaleTimeout(descriptor.timeout ?? configuration.testTimeout ?? 300_000, timeouts.scale ?? 1);
-    const lifetime = createTestLifetime(timeout);
-    let client = launcher.client ?? input.client;
-    const context = createContext(client, launcher, timeouts, configuration.attach, input.testWindow, lifetime, log, { ...identity, profileDirectory: configuration.profileDirectory }, input.outputDirectory);
-    let baseline: Awaited<ReturnType<typeof beginPageOwnership>> | undefined;
+    const phaseScope = openPhase(session, { file, name: descriptor.name, attempt: input.attempt, timeoutOverride: descriptor.timeout, lifetimeOwner: "test" });
+    const { lifetime, context, timeout, started } = phaseScope;
     let thrown: unknown;
     let error: string | undefined;
     let step: string | undefined;
@@ -43,32 +32,16 @@ export async function runAttempt(input: AttemptInput): Promise<AttemptResult> {
     let capture: FailureCapture = { screenshots: [], captureErrors: [] };
     const cleanupErrors: string[] = [];
     const capturePrimary = async (caught: unknown): Promise<void> => {
-        try { await lifetime.waitForRestart(); }
-        catch (restartError) {
-            if (restartError instanceof EnvironmentStopError) throw restartError;
-            cleanupErrors.push(`App restart did not finish after test failure: ${errMessage(restartError)}`);
-        }
-        client = launcher.client ?? client;
-        if (!(caught instanceof EnvironmentStopError) && baseline && input.outputDirectory) {
-            try { capture = await captureFailure(client, baseline, input.outputDirectory, { file, name: descriptor.name }, input.attempt, started, context._state.pagesUnderTest(), context._state.sessionPages, log, input.testWindow, context._state.attachments); }
-            catch (captureError) {
-                if (captureError instanceof EnvironmentStopError) throw captureError;
-                capture.captureErrors.push(`Failure capture failed: ${errMessage(captureError)}`);
-            }
-        }
+        const captured = await phaseScope.waitRestartThenCapture(caught, input.attempt, "test failure");
+        if (captured.note) cleanupErrors.push(captured.note);
+        capture = captured.capture;
+        if (captured.captureError) capture.captureErrors.push(captured.captureError);
     };
     try {
-        await input.testWindow.assertIdentity(client);
-        baseline = await beginPageOwnership(client, (event, details) => log.write({ event, ...identity, attempt: input.attempt, ...details }), input.testWindow);
-        const getClient = (): McpClient => {
-            const current = launcher.client ?? client;
-            if (!current) throw new Error("MCP client is not available during test setup.");
-            return current;
-        };
+        await phaseScope.begin();
         let contextSetup = context;
-        const setup = input.setup;
         try {
-            if (setup) contextSetup = await lifetime.runSetup("test setup", () => setup(context, { file, name: descriptor.name, profileDirectory: configuration.profileDirectory, attach: configuration.attach }, getClient, input.testWindow, lifetime));
+            contextSetup = await phaseScope.setup("test setup", "test setup");
         } catch (caught) {
             thrown = caught; error = errMessage(caught); step = `test setup: ${context._state.stepOf(caught)}`;
             await capturePrimary(caught);
@@ -113,9 +86,8 @@ export async function runAttempt(input: AttemptInput): Promise<AttemptResult> {
                 if (caught instanceof EnvironmentStopError) throw caught;
                 const innerStep = context._state.stepOf(caught);
                 const afterStep = caught instanceof TestTimeoutError ? caught.step : innerStep === "afterEach" ? innerStep : `afterEach: ${innerStep}`;
-                const absolute = testFileLocation(caught, file);
-                const location = absolute ? ` (${displayPath(configuration.cwd, file)}:${/:(\d+)$/.exec(absolute)?.[1]})` : "";
-                const note = `${afterStep}: ${errMessage(caught)}${location}`;
+                const afterLocation = phaseScope.locationOf(caught);
+                const note = `${afterStep}: ${errMessage(caught)}${afterLocation ? ` (${afterLocation})` : ""}`;
                 if (previousFailure) cleanupErrors.push(note);
                 else {
                     thrown = caught; error = errMessage(caught); step = afterStep;
@@ -128,16 +100,14 @@ export async function runAttempt(input: AttemptInput): Promise<AttemptResult> {
         if (caught instanceof EnvironmentStopError) thrown = caught;
         else if (thrown === undefined) { thrown = caught; error = errMessage(caught); step = context._state.stepOf(caught); }
     } finally {
-        client = launcher.client ?? client;
+        const baseline = phaseScope.baseline;
         if (baseline && !(thrown instanceof EnvironmentStopError)) {
-            try { await input.testWindow.assertIdentity(client); }
+            try { await session.testWindow.assertIdentity(session.client); }
             catch (identityError) { if (identityError instanceof EnvironmentStopError) thrown = identityError; }
         }
-        if (baseline && !(thrown instanceof EnvironmentStopError)) cleanupErrors.push(...await closePagesOpenedSince(client, baseline, (event, details) => log.write({ event, ...identity, attempt: input.attempt, ...details }), timeouts.cleanup ?? 3000, input.testWindow.mode === "attached-selected" ? context._state.ownedPages : undefined, context._state.sessionPages, input.testWindow));
+        if (baseline && !(thrown instanceof EnvironmentStopError)) cleanupErrors.push(...await closePagesOpenedSince(session.client, baseline, (event, details) => log.write({ event, ...identity, attempt: input.attempt, ...details }), session.timeouts.cleanup, session.testWindow.mode === "attached-selected" ? context._state.ownedPages : undefined, context._state.sessionPages, session.testWindow));
     }
     if (thrown instanceof EnvironmentStopError) throw thrown;
-    const absoluteLocation = testFileLocation(thrown, file);
-    const line = absoluteLocation ? /:(\d+)$/.exec(absoluteLocation)?.[1] : undefined;
-    const location = line ? `${displayPath(configuration.cwd, file)}:${line}` : undefined;
-    return { client, durationMs: Date.now() - started, ...(error !== undefined ? { error } : {}), ...(thrown !== undefined ? { thrown } : {}), ...(step ? { step } : {}), ...(location ? { location } : {}), cleanupErrors, screenshots: capture.screenshots, captureErrors: capture.captureErrors, attachments: context._state.attachments, ...(capture.failureBundle ? { failureBundle: capture.failureBundle } : {}) };
+    const location = phaseScope.locationOf(thrown);
+    return { durationMs: Date.now() - started, ...(error !== undefined ? { error } : {}), ...(thrown !== undefined ? { thrown } : {}), ...(step ? { step } : {}), ...(location ? { location } : {}), cleanupErrors, screenshots: capture.screenshots, captureErrors: capture.captureErrors, attachments: context._state.attachments, ...(capture.failureBundle ? { failureBundle: capture.failureBundle } : {}) };
 }

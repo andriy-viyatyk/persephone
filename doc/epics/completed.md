@@ -1,3 +1,26 @@
+## EPIC-249 — Test host and test mode
+
+Completed 2026-12-11. Roadmap item 5.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(AUT-3, AUT-8, AUT-9, AUT-10, AUT-11): the CDP test features use `KeyedSerialQueue`, one URL-pattern compiler and a
+restore that runs once per debugger attach; automation timeouts have one shared, commented module; the test-instance
+options and host configuration live in `src/ipc/test-host-protocol.ts`; the runner is split into `RunSession`,
+`RunPlan`, `ScopedPhase`, a run summary, two reporters and an attached session (`runner.ts` 227 → 135 lines). No
+board-facing change (no bridge bump), no new catalog messages. Two deliberate behaviour changes: `ctx.waitFor` /
+`expect.poll` timeouts go through `scaleTimeout`, and `--log`, `--log-dir`, `--rerun-failed` count as controller
+flags. Investigated and implemented by Sonnet agents, plans reviewed and results verified by Claude, completion skills
+by Sonnet agents. [Epic doc](EPIC-249.md).
+
+- [x] US-2399: `compileWirePattern` (`src/main/cdp/url-pattern.ts`), `KeyedSerialQueue` in init scripts and routes,
+  restore once per `CdpTarget.attachGeneration`, lifecycle in `cdp-lifecycle.ts`, `cdp-browser-test-methods.ts` renamed
+  `cdp-page-test-features.ts`.
+- [x] US-2400: `src/shared/automation-timeouts.ts` (28 s / 595 s limits tied to the `call` window), required test-host
+  `Timeouts`, no unscaled fallbacks.
+- [x] US-2401: test-instance build/parse, log file names and `HostConfiguration` in `src/ipc/test-host-protocol.ts`;
+  main parses instance options once; one controller option table; the virtual-desktop probe moved to
+  `desktop-awareness.ts`.
+- [x] US-2402: `RunSession`, `RunPlan`, `openPhase` / `ScopedPhase` shared by test attempts and file hooks.
+- [x] US-2403: `run-summary.ts`, `HumanReporter`, `AttachedSession`, `JsonLinesReporter.completeUnreached`.
+
 ## EPIC-248 — Tree transfer phases
 
 Completed 2026-12-11. Roadmap item 5.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

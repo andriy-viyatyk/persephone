@@ -1,5 +1,5 @@
 import { setMcpEnabled } from "../mcp-http-server";
-import type { TestInstanceOptions } from "./instance-options";
+import type { TestInstanceOptions } from "../../ipc/test-host-protocol";
 
 export class TestModeMcp {
     private forcedPort?: number;
