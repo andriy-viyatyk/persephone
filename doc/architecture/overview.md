@@ -56,13 +56,31 @@ persephone is an **Electron desktop application** — a Windows Notepad replacem
 `isWindows`, `isLinux`, and `isMac` predicates. It has no Electron dependency, so main and
 renderer code can use the same identity helpers. `src/shared/platform-features.ts` owns the
 static availability matrix for platform-specific features; callers use
-`getPlatformFeature(id)` for an `{ available, reason? }` result. An unavailable result also carries a `reasonMessage` catalog key, and `translatedUnavailableReason(feature)` renders it in the UI language (`reason` stays English for MCP and scripting). UI surfaces hide unavailable
-features, while MCP and scripting entry points return the shared reason. This matrix describes
-implemented availability, not runtime helper discovery.
+`getPlatformFeature(id)` for an `{ available, reason? }` result. An unavailable result also carries a `reasonMessage` catalog key. `featureUnavailableReason(id)` returns the English reason (MCP, scripting, logs, thrown errors) and `translatedFeatureUnavailableReason(id)` the same reason in the UI language. Settings sections, quick-settings entries and creatable items declare a `requiresFeature` id, which `isFeatureRequirementMet` evaluates. UI surfaces hide unavailable
+features, while MCP and scripting entry points return the shared reason. The matrix describes
+implemented availability. A slot may also be `"probed"` (`desktop.tray` on Linux): the static
+answer is "unavailable", `platformFeatureSupport(id)` reports `"yes" | "probed" | "no"`, and the
+backend decides at run time.
 
-The ESLint platform-check rule in `eslint.config.mjs` limits new direct `process.platform`
-checks to the shared platform module and documented per-platform collaborators. Keep the
-existing-check allowlist shrinking as call sites move to the shared predicates.
+**Per-concern platform backends.** Each OS-facing concern (file clipboard, tray, default-browser
+registration, board shortcut, executable lookup, terminal launcher, browser file-access roots) has
+an owner module that declares a backend interface and selects the implementation with
+`selectPlatformBackend(featureId, slots)` in `src/shared/platform-backend.ts`. The backends are
+`*-windows.ts` and `*-linux.ts` files beside the owner. Selection is tied to the feature table:
+when the feature is available the slot's factory runs once at selection (a missing slot throws, so
+the table and the backends cannot disagree); when it is unavailable the selected backend is an
+unsupported one whose every method throws `codedError("unsupported-platform", reason)`. Backend
+interfaces hold methods only (no data members, no member named `then` or `toJSON`). Because the
+unsupported backend throws synchronously, an owner with promise-returning backends wraps the call
+in an `async` function. A caller that wants a soft answer on an unsupported platform asks the
+feature table first. The renderer cannot load main-process backends, which is why the link between
+table and backends runs through selection and not through the table reading the backends.
+
+The ESLint platform-check rule in `eslint.config.mjs` counts `process.platform`, `os.platform()`
+and `isLinux` / `isWindows` / `isMac` uses outside the platform modules and backends. A remaining
+use is listed in the `platformChecks` allowlist as `{ max, reason }`; the budget must match the real count
+and shrinks as call sites move into backends. `toForwardSlashPath` in `src/shared/platform.ts`
+is the shared native-to-forward-slash path conversion.
 
 Renderer paths go through `src/renderer/core/utils/file-path.ts`, which uses the current
 platform's native path semantics. Backslashes are separators on Windows and ordinary filename

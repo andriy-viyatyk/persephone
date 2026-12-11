@@ -16,6 +16,9 @@ import { startScreenSnip } from "../../main/snip-service";
 import { readClipboardFiles, writeClipboardFiles } from "../../main/clip-service";
 import { startOsFileDrag } from "../../main/os-drag-service";
 import { getPlatformFeature } from "../../shared/platform-features";
+import type { ClipboardFileList } from "../clipboard-ipc";
+
+const isClipboardFilesAvailable = (): boolean => getPlatformFeature("clipboard.files").available;
 
 export function initClipboardHandlers(): void {
     bindDomain<ClipboardApi>({
@@ -37,9 +40,10 @@ export function initClipboardHandlers(): void {
         clipboardWriteText: async (_event: IpcMainEvent, text: string) => writeClipboardText(text),
         clipboardReadText: async () => readClipboardText(),
         clipboardWritePng: async (_event: IpcMainEvent, bytes: Uint8Array) => writeClipboardPng(bytes),
-        clipboardReadFilePaths: async () => readClipboardFiles(),
+        clipboardReadFilePaths: async (): Promise<ClipboardFileList> =>
+            isClipboardFilesAvailable() ? readClipboardFiles() : { paths: [], dropEffect: "none" },
         clipboardWriteFilePaths: async (_event: IpcMainEvent, paths: string[], cut: boolean) =>
-            writeClipboardFiles(paths, cut),
+            isClipboardFilesAvailable() ? writeClipboardFiles(paths, cut) : false,
         startOsFileDrag: async (event: IpcMainEvent, paths: string[]) =>
             startOsFileDrag(event.sender, paths),
     });

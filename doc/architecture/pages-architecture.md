@@ -811,6 +811,6 @@ Its locked board page cannot be closed or moved out of the window.
 
 **Implementation:** [`/src/main/open-window.ts`](../../src/main/open-window.ts),
 [`/src/main/open-windows.ts`](../../src/main/open-windows.ts),
-[`/src/main/tray-setup.ts`](../../src/main/tray-setup.ts),
+[`/src/main/tray-service.ts`](../../src/main/tray-service.ts),
 [`/src/main/window-states.ts`](../../src/main/window-states.ts),
 [`/src/renderer/api/window.ts`](../../src/renderer/api/window.ts) (`signalReadyToQuit`)

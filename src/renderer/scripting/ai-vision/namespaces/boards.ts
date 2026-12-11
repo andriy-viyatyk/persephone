@@ -6,13 +6,12 @@ import {
 } from "../../../api/boards";
 import type { IAiChild, IAiMember, IAiVisionDescriptor } from "ai-vision";
 import { getPlatformFeature } from "../../../../shared/platform-features";
-import { isLinux } from "../../../../shared/platform";
+import { boardShortcutExtension } from "../../../../shared/platform";
 
 const boardShortcutAvailability = getPlatformFeature("desktop.boardShortcut");
 const boardShortcutUnavailableHelp = boardShortcutAvailability.available === false
     ? ` ${boardShortcutAvailability.reason}`
     : "";
-const boardShortcutExtension = isLinux ? ".desktop" : ".lnk";
 const boardShortcutPlatformLabel = boardShortcutExtension === ".desktop" ? "Linux .desktop launcher" : "Windows .lnk shortcut";
 
 const BOARDS_MEMBERS: readonly IAiMember[] = [

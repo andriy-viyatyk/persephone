@@ -142,7 +142,7 @@ rejects if the route cannot be used. SOCKS5 sends the target host name to the pr
 resolution, so host names are not looked up locally and `.onion` addresses work through Tor.
 The first Tor request can wait for the daemon to start and bootstrap (up to 90 seconds). On
 Linux, an empty `tor.exe-path` setting searches PATH for `tor`; on Windows, configure the setting
-with the Tor executable path.
+with the Tor executable path. A configured path that does not exist is reported as not found.
 
 ```javascript
 // Use Persephone's Tor daemon; Linux can detect tor from PATH when tor.exe-path is empty

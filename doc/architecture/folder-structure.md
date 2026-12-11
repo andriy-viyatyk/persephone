@@ -1225,7 +1225,9 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── media-grants.ts         # One-shot recording, voice-typing, transcript and audio-window grant instances
 ├── one-shot-frame-grant.ts # Reusable one-shot grant lifecycle and optional frame binding
 ├── site-permission-store.ts # Persistent profile decisions and in-memory private-session decisions
-├── file-system-access-policy.ts # Browser File System Access rule: sensitive-path blocklist, same-origin requester, prompt data
+├── file-system-access-policy.ts # Browser File System Access rule: containment engine, same-origin requester, prompt data
+├── file-system-access-policy-windows.ts # Windows sensitive-folder roots
+├── file-system-access-policy-linux.ts # Linux sensitive-folder roots
 ├── browser-service-composition.ts # Injects shared guest lookup into browser/CDP/network services
 ├── browser/                # Browser guest registration and per-guest policies
 │   ├── page-owner.ts       # pageOwnerOf: the one "whose page is this WebContents" answer (tab/popup/pending, lazy isPrivate) plus guest-IPC policy
@@ -1253,9 +1255,16 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   └── page-translation-agent.ts # Guest-frame text discovery, mutation tracking, and reversible translated DOM updates
 ├── browser-registration.ts # Default browser registration orchestration
 ├── linux-desktop-entry.ts  # Linux desktop-entry Exec/value serialization and app invocation
-├── linux-browser-registration.ts # Linux default-browser handler and XDG association management
+├── browser-registration-windows.ts # Windows default-browser registry backend
+├── browser-registration-linux.ts # Linux default-browser handler and XDG association backend
 ├── linux-executable-lookup.ts # Linux executable discovery on PATH
-├── linux-board-shortcut.ts # Verified Linux board .desktop launcher creation
+├── board-shortcut.ts       # Board shortcut owner: backend selection and launch-argument pairs
+├── board-shortcut-windows.ts # Windows board .lnk backend
+├── board-shortcut-linux.ts # Verified Linux board .desktop launcher backend
+├── launcher-path.ts        # Launcher executable path for shortcuts and registration
+├── external-executable.ts  # Executable lookup owner (Tor, VLC, terminal): resolution, detection, detached launch
+├── external-executable-windows.ts # Windows executable lookup backend
+├── external-executable-linux.ts # Linux executable lookup backend
 ├── ipc-sender-guard.ts     # Shared authorization for every ipcMain registration; accepts only the app's live main frame
 ├── html-preview-protocol.ts # Isolated html-preview:// origin, folder-confined sibling resources, and per-preview storage cleanup
 ├── sidecar-process.ts      # Shared sidecar lifecycle (spawn → stdout-readiness sentinel → stop) used by tor-service and mneme-service: start dedupe, readiness timeout, stale-child guard, unexpected-death callback, stop-and-wait before respawn
@@ -1342,7 +1351,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── snip-service.ts         # Screen snip (spawns the platform-named helper, reads PNG from stdout; exports getSnipToolPath for clipboard services)
 ├── recording-service.ts    # Per-webContents video recording files, ordered chunk writes, permission grants, and seven-day cleanup
 ├── clipboard-service.ts    # Opt-in clipboard history — shared storage and available platform capture backend
-├── clipboard-history-persistence.ts # Clipboard history payload/index persistence
+├── clipboard-history-store.ts # Clipboard history items, index file and payload files
 ├── clip-service.ts         # Platform dispatch for file clipboard read/write
 ├── clip-service-linux.ts   # Linux text/uri-list and GNOME cut/copy file clipboard interop
 ├── clip-service-windows.ts # Windows file clipboard (CF_HDROP) via snip executable
@@ -1353,10 +1362,12 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── video-stream-server.ts  # Local HTTP streaming server (shared range handling, faststart MP4 relocation, session management)
 ├── vlc-launcher.ts         # VLC process launcher (spawn + auto-detect VLC path)
 ├── terminal-launcher.ts    # Platform-dispatched terminal launcher for "Open Terminal here"
-├── linux-terminal-launcher.ts # Linux terminal detection and working-directory command launch
+├── terminal-launcher-windows.ts # Windows console launch backend
+├── terminal-launcher-linux.ts # Linux terminal detection and working-directory command launch backend
 ├── desktop-awareness-linux.ts # Linux session-lock polling
-├── tray-availability-linux.ts # Linux StatusNotifier host probe for tray and close-to-tray availability
-├── tray-setup.ts           # System tray
+├── tray-service.ts         # System tray owner and the one answer to "can the last window hide to the tray"
+├── tray-service-windows.ts # Windows tray backend (always available)
+├── tray-service-linux.ts   # Linux tray backend (StatusNotifier host probe)
 ├── drag-model.ts           # Tab drag between windows
 ├── page-move.ts            # Generic cross-window page move (hands board owners off through BoardOwnerLifetime)
 ├── e-store.ts              # Electron store wrapper

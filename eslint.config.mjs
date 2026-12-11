@@ -275,20 +275,80 @@ const vanillaViewPlugin = {
     },
 };
 
-// Existing checks only; this allowlist is a shrinking baseline after path policy migrations.
-const existingPlatformChecks = {
-    "src/main/board-file-access.ts": 4,
-    "src/main/command-runner.ts": 2,
-    "src/main/download-service.ts": 1,
-    "src/main/main-setup.ts": 1,
-    "src/main/module-service/record.ts": 1,
-    "src/main/open-windows.ts": 1,
-    "src/main/test-mode/controller.ts": 1,
-    "src/main/virtual-desktop-manager.ts": 2,
-    "src/main/windows-env.ts": 1,
-    "src/main/windows-sso.ts": 1,
-    "src/test-host/launcher.ts": 1,
+// Platform checks outside platform modules and backends (guardrail 12). Platform branches live in backends
+// (src/shared/platform-backend.ts) or the feature table. Each entry is a stated exception: `max` counts
+// process.platform / os.platform() reads plus isLinux / isWindows / isMac references in that file, and `reason` says why
+// the file branches on the platform. Lower `max` as uses go away; a budget larger than the real count fails lint.
+const platformChecks = {
+    // Path separators, case and name semantics (Windows paths are different strings, not a different feature).
+    "src/main/path-watch-service.ts": { max: 4, reason: "Separator class in the archive-boundary regex, trailing-separator trimming, device-prefix refusal and the trailing-separator folder test differ between Windows (both slashes) and POSIX (forward slash only)." },
+    "src/renderer/core/utils/file-path.ts": { max: 2, reason: "Archive inner paths: Windows uses path.basename / path.extname (both separators), POSIX uses path.posix (a backslash is a name character)." },
+    "src/renderer/content/tree-providers/FileTreeProvider.ts": { max: 1, reason: "Windows reserved device names, forbidden characters and trailing dot or space in new file names." },
+    "src/renderer/content/link-utils.ts": { max: 2, reason: "file:///C:/... strips 8 characters on Windows and 7 on POSIX (leading slash kept); a leading slash is a plausible local path only off Windows." },
+    "src/renderer/api/boards/board-file-masks.ts": { max: 1, reason: "A backslash separates path parts only on Windows." },
+    "src/renderer/components/icons/language-icon-resolver.ts": { max: 1, reason: "A backslash separates path parts only on Windows; same rule as board-file-masks, for icon lookup by file name." },
+    "src/renderer/components/tree-provider/tree-drop-os-source.ts": { max: 1, reason: "OS drop root: Windows drive or UNC share, a single slash on POSIX." },
+    "src/renderer/core/utils/text-encoding.ts": { max: 1, reason: "Last-resort codec: windows-1251 on Windows, locale-derived elsewhere." },
+
+    // Windows-only native API (nothing to branch to on Linux; a backend would hold one real and one empty method).
+    "src/main.ts": { max: 1, reason: "app.setAppUserModelId (taskbar grouping) exists on Windows only." },
+    "src/main/open-window.ts": { max: 2, reason: "BrowserWindow.setAppDetails (taskbar relaunch command and name for board windows) is a Windows-only Electron API." },
+    "src/main/download-service.ts": { max: 1, reason: "Mark-of-the-Web (Zone.Identifier stream) is an NTFS feature." },
+    "src/main/virtual-desktop-manager.ts": { max: 2, reason: "Windows virtual-desktop COM API; the class throws elsewhere." },
+    "src/main/native-dialog-tracker.ts": { max: 3, reason: "Dialog title and cancellation go through the Windows helper process and HWND; other platforms report the dialog kind only." },
+    "src/main/mcp/ai-vision/main-root.ts": { max: 3, reason: "Member descriptions for the native-dialog API state what works on this platform (Windows-only title and cancel)." },
+    "src/main/module-service/record.ts": { max: 1, reason: "taskkill /T for the child tree is needed on Windows only; POSIX kills the process group." },
+    "src/main/board-file-access.ts": { max: 4, reason: "normalizeWindowsComponents (trailing dots and spaces, 8.3 names) runs before realpath; POSIX uses path.normalize." },
+    "src/main/command-runner.ts": { max: 3, reason: "taskkill tree kill and detached spawn mode on Windows vs POSIX process groups; Linux direct-command parsing when shell is false." },
+
+    // Process, IPC and session model (different OS mechanism for the same job inside one small file, or a pick between existing modules).
+    "src/main/pipe-server.ts": { max: 3, reason: "Named pipe on Windows, Unix socket with stale-file cleanup on Linux." },
+    "src/main/os-drag-service.ts": { max: 3, reason: "Windows drags through Electron files; Linux delegates to os-drag-service-linux.ts; other platforms do nothing." },
+    "src/main/desktop-awareness.ts": { max: 1, reason: "Electron powerMonitor lock events are not delivered on Linux; the Linux watcher (desktop-awareness-linux.ts) is started instead." },
+    "src/main/module-service/process-environment.ts": { max: 1, reason: "Selects the Linux or Windows environment-key table, both already in -linux.ts / -windows.ts files." },
+    "src/main/test-mode/board-process-sandbox.ts": { max: 2, reason: "Selects board-process-sandbox-windows.ts or board-process-sandbox-linux.ts." },
+    "src/main/board-process-environment.ts": { max: 1, reason: "Board data root is under LOCALAPPDATA on Windows (existing installs) and userData/board-data on Linux." },
+    "src/main/window-platform-policy.ts": { max: 3, reason: "The policy table itself: Linux compositors restrict window positioning and ready-to-show." },
+    "src/main/main-setup.ts": { max: 1, reason: "window-all-closed quits except on macOS (Electron convention)." },
+    "src/main/git-binary.ts": { max: 11, reason: "One owner of the bundled Git layout: cmd/git.exe plus MSYS ucrt64 PATH on Windows, bin/git plus GIT_CONFIG_SYSTEM / GIT_TEMPLATE_DIR on Linux, x64 win32 or linux bundles only." },
+    "src/renderer/components/tree-provider/os-clipboard.ts": { max: 2, reason: "Linux re-reads clipboard file paths because the clipboard file-copy flag has no effect there." },
+    "src/renderer/api/external-executable-settings.ts": { max: 1, reason: "The renderer's platform-keyed text table for the Tor, VLC and terminal settings (platformKey): the one ternary for them (US-2385)." },
+    "src/renderer/editors/board/board-shortcut.ts": { max: 1, reason: "Linux uses a custom save dialog (linux-board-shortcut-options.ts) because .desktop files need a name and location choice; Windows uses the native save dialog." },
+    "src/renderer/editors/browser/BrowserEditor.ts": { max: 1, reason: "Windows needs a configured tor.exe (existence check); Linux resolves Tor from PATH." },
+
+    // Presentation and key labels.
+    "src/renderer/theme/p-vars.ts": { max: 4, reason: "Font stacks per OS (Consolas / Segoe UI vs Ubuntu Mono / DejaVu). theme/ may import only shared/platform.ts, so no backend." },
+    "src/shared/keymap.ts": { max: 1, reason: "primaryModifier label: Cmd on macOS, Ctrl elsewhere." },
+
+    // Separate processes (cannot load main-process backends).
+    "src/terminal-host/session-kill.ts": { max: 2, reason: "Windows pty.kill() vs Linux process-group signals." },
+    "src/terminal-host/session-launch.ts": { max: 2, reason: "Absolute-path test (path.win32 vs path) and the POSIX executable-bit check for the selected shell." },
+    "src/terminal-host/shells.ts": { max: 2, reason: "PATHEXT executable extensions and the Windows shell list." },
+    "src/test-host/launcher.ts": { max: 2, reason: "taskkill tree kill on Windows; Linux removes CHROME_DESKTOP from the app environment (US-2203)." },
+    "src/test-host/file-hooks.ts": { max: 1, reason: "Windows-only test requirements are skipped off Windows (automaticRequirementReason)." },
 };
+for (const [file, entry] of Object.entries(platformChecks)) {
+    if (!entry.reason?.trim() || !(entry.max > 0)) throw new Error(`platformChecks["${file}"] needs max > 0 and a reason`);
+}
+
+const platformIdentityNames = new Set(["isLinux", "isWindows", "isMac"]);
+const platformModuleSource = /(^|[/])platform([.]js)?$/;
+const platformExemptFiles = new Set([
+    "src/shared/platform.ts", "src/shared/platform-features.ts", "src/shared/platform-backend.ts",
+]);
+
+// Backends (`*-linux.ts`, `*-windows.ts`) and older platform modules (`linux-*.ts`, `windows-*.ts`). `open-windows.ts` is
+// the window registry, not a backend.
+function isPlatformModule(filePath) {
+    if (platformExemptFiles.has(filePath)) return true;
+    if (filePath === "src/main/open-windows.ts") return false;
+    const name = filePath.slice(filePath.lastIndexOf("/") + 1);
+    return /-(linux|windows)[.]ts$/.test(name) || /^(linux|windows)-.+[.]ts$/.test(name);
+}
+for (const file of Object.keys(platformChecks)) {
+    if (isPlatformModule(file)) throw new Error(`platformChecks["${file}"] is an exempt platform module; remove the entry`);
+}
+
 
 const platformCheckPlugin = {
     rules: {
@@ -296,21 +356,55 @@ const platformCheckPlugin = {
             meta: {
                 type: "problem",
                 schema: [],
-                messages: { scattered: "Direct platform checks are limited to the existing shrinking baseline; use src/shared/platform.ts." },
+                messages: {
+                    scattered: "Platform branches live in backends (src/shared/platform-backend.ts) or the feature table; a remaining check needs an allowlist entry with a reason (platformChecks in eslint.config.mjs).",
+                    unused: "platformChecks allows {{max}} platform checks in this file but {{count}} remain; lower the entry (or delete it) in eslint.config.mjs.",
+                },
             },
             create(context) {
                 const normalizedFilename = context.filename.replace(/\\/g, "/");
                 const srcIndex = normalizedFilename.lastIndexOf("/src/");
                 const filePath = srcIndex >= 0 ? normalizedFilename.slice(srcIndex + 1) : normalizedFilename;
                 if (!filePath.startsWith("src/")) return {};
-                if (filePath === "src/shared/platform.ts" || filePath === "src/shared/platform-features.ts") return {};
-                const maximum = existingPlatformChecks[filePath] ?? 0;
+                if (isPlatformModule(filePath)) return {};
+                const maximum = platformChecks[filePath]?.max ?? 0;
                 let occurrenceCount = 0;
                 const countOccurrence = (node) => {
                     occurrenceCount += 1;
                     if (occurrenceCount > maximum) context.report({ node, messageId: "scattered" });
                 };
+                const importedName = (specifier) => specifier.imported?.name ?? specifier.imported?.value;
                 return {
+                    ImportDeclaration(node) {
+                        if (!platformModuleSource.test(node.source.value)) return;
+                        for (const specifier of node.specifiers) {
+                            if (specifier.type === "ImportSpecifier" && platformIdentityNames.has(importedName(specifier))) {
+                                for (const variable of context.sourceCode.getDeclaredVariables(specifier)) {
+                                    for (const reference of variable.references) countOccurrence(reference.identifier);
+                                }
+                            } else if (specifier.type === "ImportNamespaceSpecifier") {
+                                for (const variable of context.sourceCode.getDeclaredVariables(specifier)) {
+                                    for (const reference of variable.references) {
+                                        const parent = reference.identifier.parent;
+                                        if (parent?.type === "MemberExpression" && !parent.computed
+                                            && platformIdentityNames.has(parent.property.name)) countOccurrence(parent);
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    ExportNamedDeclaration(node) {
+                        if (!node.source || !platformModuleSource.test(node.source.value)) return;
+                        for (const specifier of node.specifiers) {
+                            if (platformIdentityNames.has(specifier.local.name)) countOccurrence(specifier);
+                        }
+                    },
+                    "Program:exit"() {
+                        const entry = platformChecks[filePath];
+                        if (entry && occurrenceCount < entry.max) {
+                            context.report({ loc: { line: 1, column: 0 }, messageId: "unused", data: { max: entry.max, count: occurrenceCount } });
+                        }
+                    },
                     MemberExpression(node) {
                         if (node.computed || node.property.type !== "Identifier" || node.property.name !== "platform") return;
                         const object = node.object;

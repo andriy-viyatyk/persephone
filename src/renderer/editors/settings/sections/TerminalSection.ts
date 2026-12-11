@@ -1,10 +1,9 @@
-import { isLinux } from "../../../../shared/platform";
 import { t } from "../../../../shared/i18n/t";
-import { settings } from "../../../api/settings";
+import { externalExecutableSetting } from "../../../api/external-executable-settings";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
 import { ChoiceField } from "../fields/ChoiceField";
-import { InputView } from "../../../uikit/Input/InputView";
+import { CommandField } from "../fields/CommandField";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { createSectionRoot, panel } from "./settings-native";
 
@@ -21,27 +20,24 @@ export class TerminalSectionView extends VanillaView<Record<string, never>> {
 
     protected onMount(): void {
         const host = panel({ maxWidth: 360 });
-        if (isLinux) {
-            const input = this.child(new InputView({
-                "aria-label": t("settings.groupTitleTerminal"),
-                placeholder: t("settings.autoDetect"),
-                defaultValue: settings.get<string>("terminal.command"),
-                onChange: (value) => { void appSettingsStore.set("terminal.command", value); },
-            }));
-            host.append(input.root);
-            input.mount();
-            this.own(settings.watch("terminal.command", (value) => { input.inputElement.value = value; }));
-        } else {
-            const field = this.child(new ChoiceField({
+        const text = externalExecutableSetting("terminal.command");
+        const field = text.entry === "command-text"
+            ? new CommandField({
+                store: appSettingsStore as SettingsStore<string>,
+                id: "terminal.command",
+                ariaLabel: t(text.fieldLabelKey),
+                placeholder: t(text.emptyTextKey),
+            })
+            : new ChoiceField({
                 store: appSettingsStore as SettingsStore<string>,
                 id: "terminal.command",
                 items: TERMINAL_ITEMS.map((item) => ({ value: item.value, label: t(item.key) })),
-                ariaLabel: t("settings.groupTitleTerminal"),
+                ariaLabel: t(text.fieldLabelKey),
                 keepUnknownValue: true,
-            }));
-            host.append(field.root);
-            field.mount();
-        }
+            });
+        this.child(field);
+        host.append(field.root);
+        field.mount();
         this.root.append(host);
     }
 }

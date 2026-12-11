@@ -9,7 +9,7 @@ import type { PathWatchBatch } from "../../ipc/api-types";
 import { subscribe } from "./path-watch";
 import { api } from "../../ipc/renderer/api";
 import { t } from "../../shared/i18n/t";
-import { isWindows } from "../../shared/platform";
+import { toForwardSlashPath } from "../../shared/platform";
 
 // =============================================================================
 // Types
@@ -187,7 +187,7 @@ class LibraryService extends TModel<LibraryServiceState> {
                     const ext = fpExtname(dirent.name).toLowerCase();
                     if (ext === ".ts" || ext === ".js") {
                         const nativeRelativePath = fpRelative(baseDir, fullPath);
-                        const relativePath = isWindows ? nativeRelativePath.replace(/\\/g, "/") : nativeRelativePath;
+                        const relativePath = toForwardSlashPath(nativeRelativePath);
                         result.push(relativePath);
                     }
                 }

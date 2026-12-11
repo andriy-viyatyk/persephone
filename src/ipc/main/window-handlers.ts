@@ -3,10 +3,11 @@ import type { CreateBoardShortcutRequest, WindowApi, WindowCloseResolution } fro
 import type { WindowDisplayTarget } from "../api-param-types";
 import type { PageDragData } from "../../shared/types";
 import { openWindows } from "../../main/open-windows";
+import { trayService } from "../../main/tray-service";
 import { openBoardWindowRequest, openNewWindow } from "../../main/launch-dispatch";
 import { dragModel } from "../../main/drag-model";
 import { capabilityRegistry } from "../../main/capability-registry";
-import { createBoardShortcut } from "../../main/board-window-identity";
+import { createBoardShortcut } from "../../main/board-shortcut";
 import { getDisplays, getFullScreen, moveToDisplay, setFullScreen } from "../../main/window-display-service";
 import { zoom, resetZoom } from "../../main/window-zoom-service";
 import { requireAppWindow } from "../../main/ipc-sender-policies";
@@ -15,7 +16,7 @@ import { bindDomain } from "./endpoint-registry";
 
 export function initWindowHandlers(): void {
     bindDomain<WindowApi>({
-        getTrayAvailability: async () => openWindows.getTrayAvailabilitySnapshot(),
+        getTrayAvailability: async () => ({ closeToTrayAvailable: trayService.closeToTrayAvailable() }),
         setBoardWindowIdentity: async (event: IpcMainEvent, request: { displayName: string; iconDataUrl: string }) =>
             openWindows.updateBoardIdentity(BrowserWindow.fromWebContents(event.sender), request),
         createBoardShortcut: async (event: IpcMainEvent, request: CreateBoardShortcutRequest) =>

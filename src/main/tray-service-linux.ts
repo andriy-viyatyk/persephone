@@ -1,24 +1,22 @@
 import { execFile } from "node:child_process";
-import { isLinux } from "../shared/platform";
+import type { TrayBackend } from "./tray-service";
 
-export interface TrayAvailabilitySnapshot {
-    trayAvailable: boolean;
-    closeToTrayAvailable: boolean;
-}
-
-export class TrayAvailabilityLinux {
+export class LinuxTrayBackend implements TrayBackend {
     private trayCreated = false;
     private hostRegistered = false;
     private pendingRefresh?: Promise<void>;
 
-    setTrayCreated(created: boolean): void {
-        this.trayCreated = created;
-        if (!created) this.hostRegistered = false;
+    onTrayCreated(): void {
+        this.trayCreated = true;
     }
 
-    snapshot(): TrayAvailabilitySnapshot {
-        const available = this.trayCreated && this.hostRegistered;
-        return { trayAvailable: available, closeToTrayAvailable: available };
+    onTrayCreateFailed(): void {
+        this.trayCreated = false;
+        this.hostRegistered = false;
+    }
+
+    available(): boolean {
+        return this.trayCreated && this.hostRegistered;
     }
 
     /** Start a probe, or join the one already running. */
@@ -35,7 +33,7 @@ export class TrayAvailabilityLinux {
     }
 
     private async probe(): Promise<void> {
-        if (!isLinux || !this.trayCreated) {
+        if (!this.trayCreated) {
             this.hostRegistered = false;
             return;
         }

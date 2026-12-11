@@ -1,8 +1,5 @@
-import { execFileSync } from "child_process";
 import fs from "node:fs";
-import path from "node:path";
 import { codedError } from "../shared/coded-error";
-import { isLinux, isWindows } from "../shared/platform";
 
 export const MAX_TERMINAL_ARGV_COUNT = 128;
 export const MAX_TERMINAL_ARGV_LENGTH = 32_768;
@@ -15,6 +12,9 @@ export function hasControlCharacters(value: string): boolean {
 }
 
 export type TerminalShell = "default" | "pwsh" | "powershell" | "cmd";
+
+/** A terminal request after the shared checks. */
+export interface TerminalRequest { cwd: string; argv?: string[]; shell?: TerminalShell }
 
 export function validateTerminalArgv(value: unknown): string[] | undefined {
     if (value === undefined) return undefined;
@@ -61,25 +61,6 @@ export function posixInteractiveCommand(argv: string[]): string {
     return `${invocation}; exec "\${SHELL:-/bin/sh}" -i`;
 }
 
-export function findWindowsExecutable(command: string): string | undefined {
-    if (!command) return undefined;
-    const hasPath = command.includes("\\") || command.includes("/");
-    if (hasPath) {
-        try {
-            const resolved = path.resolve(command);
-            return fs.statSync(resolved).isFile() ? resolved : undefined;
-        } catch {
-            return undefined;
-        }
-    }
-    try {
-        const result = execFileSync("where", [command], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-        return result.split(/\r?\n/).find((line) => line.trim())?.trim();
-    } catch {
-        return undefined;
-    }
-}
-
 export function commandKind(command: string): string {
     const base = command.replace(/\\/g, "/").split("/").pop() ?? command;
     return base.toLowerCase().replace(/\.exe$/, "");
@@ -93,17 +74,4 @@ export function validateTerminalCwd(cwd: unknown): string {
     catch { throw codedError("not-found", `Folder not found: ${cwd}`); }
     if (!stats.isDirectory()) throw codedError("not-directory", `Path is not a folder: ${cwd}`);
     return cwd;
-}
-
-export function validateWindowsStartupCwd(cwd: string): void {
-    if (isWindows && (cwd.includes('"') || cwd.includes("%"))) {
-        throw codedError("invalid-argument", 'Windows startup commands do not support cwd paths containing " or %.');
-    }
-}
-
-export function validateStartupPlatform(shell: TerminalShell | undefined): void {
-    if (isLinux && shell && shell !== "default") {
-        throw codedError("unsupported-platform", `The ${shell} shell selector is available only on Windows.`);
-    }
-    if (!isLinux && !isWindows) throw codedError("unsupported-platform", "Opening terminals is unsupported on this platform.");
 }

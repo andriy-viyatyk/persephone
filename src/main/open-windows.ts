@@ -1,4 +1,4 @@
-import { BrowserWindow, type WebContents } from "electron";
+import { app, BrowserWindow, type WebContents } from "electron";
 import type { EventApi, WindowCloseResolution } from "../ipc/api-types";
 import type { EventPayload } from "../ipc/event-types";
 import { OpenWindow, type BoardHostRootLookup } from "./open-window";
@@ -9,9 +9,7 @@ import { WindowPages } from "../shared/types";
 import { BoardRoot } from "../shared/board/board-root";
 import { isTestInstance } from "./test-mode/instance-options";
 import { WindowNames, normalizePersistedWindowNames } from "./window-names";
-import { isLinux } from "../shared/platform";
-import { getPlatformFeature } from "../shared/platform-features";
-import type { TrayAvailabilityLinux, TrayAvailabilitySnapshot } from "./tray-availability-linux";
+import { trayService } from "./tray-service";
 
 export interface OpenWindowData {
     window?: OpenWindow;
@@ -47,7 +45,6 @@ class OpenWindows {
     private readonly windowListeners = new Set<(window: BrowserWindow) => void>();
     private readonly focusHistory = new WindowFocusHistory();
     private boardHostRootLookup?: BoardHostRootLookup;
-    private trayAvailability?: TrayAvailabilityLinux;
     private readonly windowNames = new WindowNames(this);
 
     subscribeWindowCreated(listener: (window: BrowserWindow) => void): () => void {
@@ -67,29 +64,21 @@ class OpenWindows {
         this.boardHostRootLookup = lookup;
     }
 
-    setTrayAvailability(availability: TrayAvailabilityLinux): void {
-        this.trayAvailability = availability;
-    }
-
-    /** The resolved answer: the feature table on every platform, plus the live probe on Linux. */
-    getTrayAvailabilitySnapshot = (): TrayAvailabilitySnapshot => {
-        const probe = this.trayAvailability?.snapshot() ?? { trayAvailable: false, closeToTrayAvailable: false };
-        return {
-            trayAvailable: getPlatformFeature("desktop.tray", { "desktop.tray": probe.trayAvailable }).available,
-            closeToTrayAvailable: getPlatformFeature("desktop.closeToTray", { "desktop.closeToTray": probe.closeToTrayAvailable }).available,
-        };
-    };
-
-    private refreshTrayAvailabilityForClose = (window: OpenWindow): void => {
-        if (!isLinux || isTestInstance() || !this.trayAvailability) return;
+    private refreshTrayForClose = (window: OpenWindow): void => {
         const record = this.findWindowDataByOpenWindow(window);
         if (!record || record.boardRoot) return;
         const isLastNormalWindow = !this.windows.some((item) => item !== record && !item.boardRoot && item.window);
-        if (isLastNormalWindow) void this.trayAvailability.refresh();
+        if (isLastNormalWindow) trayService.refreshForClose();
+    };
+
+    /** Tray -> Quit: `doQuit` overrides close-to-tray, then the app quits. */
+    requestQuit = (): void => {
+        this.doQuit = true;
+        app.quit();
     };
 
     private registerWindowCloseStart(window: OpenWindow): void {
-        window.onCloseStart = () => this.refreshTrayAvailabilityForClose(window);
+        window.onCloseStart = () => this.refreshTrayForClose(window);
     }
 
     private trackRendererAvailability = (window: OpenWindow): void => {
@@ -307,7 +296,7 @@ class OpenWindows {
             win.quitTimeout = null;
             return;
         }
-        this.setCanQuit(browserWindow, data.boardRoot || isTestInstance() ? true : result.canQuit);
+        void this.setCanQuit(browserWindow, data.boardRoot || isTestInstance() ? true : result.canQuit);
     };
 
     /**
@@ -324,24 +313,19 @@ class OpenWindows {
      *
      * Only the LAST window is ever hidden; any other window really closes. And
      * `doQuit` (set only by tray → Quit) overrides the setting entirely.
+     * The hide/quit decision comes from `trayService` (it waits for a pending tray-host probe).
      */
-    setCanQuit = (
+    setCanQuit = async (
         browserWindow: BrowserWindow | null | undefined,
         canQuit: boolean
-    ) => {
-        const pendingTrayProbe = isLinux ? this.trayAvailability?.pending : undefined;
-        if (pendingTrayProbe) {
-            void pendingTrayProbe.then(() => this.setCanQuit(browserWindow, canQuit));
-            return;
-        }
+    ): Promise<void> => {
+        const closeResult = await trayService.resolveLastWindowClose(canQuit);
         const openWindowData = this.findWindowDataByWindow(browserWindow);
         const openWindow = openWindowData?.window;
         if (openWindowData?.boardRoot) { openWindow?.close(); return; }
         const isLastWindow = !this.windows.some(w => w !== openWindowData && !w.boardRoot && w.window);
-        const trayAvailable = this.getTrayAvailabilitySnapshot().closeToTrayAvailable;
-        const effectiveCanQuit = canQuit || (isLinux && !trayAvailable);
-        if (isLastWindow && effectiveCanQuit && process.platform !== "darwin") this.doQuit = true;
-        if (isLastWindow && !this.doQuit && !effectiveCanQuit) {
+        if (isLastWindow && closeResult === "quit") this.doQuit = true;
+        if (isLastWindow && !this.doQuit) {
             if (openWindow.quitTimeout) {
                 clearTimeout(openWindow.quitTimeout);
                 openWindow.quitTimeout = null;

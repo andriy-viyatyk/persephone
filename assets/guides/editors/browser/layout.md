@@ -166,7 +166,7 @@ page's site, which is the site the choice is saved for.
 When a site asks to edit files in a folder you picked, view the files in a folder, or save changes
 to a file, the bar names the site and the path. **Allow** and **Block** answer that one request and
 are not saved. Sites can't pick a drive root, your user folder, AppData, Windows, Program Files, or
-Persephone's own folders — those picks fail without a prompt.
+Persephone's own folders, or a folder that a link or junction leads into one of these — those picks fail without a prompt.
 
 When a site asks to open a link in a board (a link whose scheme a trusted board registered), the bar
 names the site, the scheme and the board; hover the text to see the link. The answer is kept for that

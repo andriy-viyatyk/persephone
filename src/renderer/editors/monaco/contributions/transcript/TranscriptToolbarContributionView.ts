@@ -5,7 +5,7 @@ import { VanillaView } from "../../../../uikit/shared/vanilla-view";
 import { api } from "../../../../../ipc/renderer/api";
 import { boardRegistry } from "../../../../api/boards/board-registry";
 import { t } from "../../../../../shared/i18n/t";
-import { getPlatformFeature, translatedUnavailableReason } from "../../../../../shared/platform-features";
+import { translatedFeatureUnavailableReason } from "../../../../../shared/platform-features";
 import { TranscriptController, type TranscriptSource, type TranscriptState } from "./TranscriptController";
 import "./TranscriptToolbarContributionView.css";
 
@@ -32,13 +32,13 @@ export class TranscriptToolbarContributionView extends VanillaView<TranscriptToo
         this.meter.setAttribute("aria-label", t("transcript.audioLevel"));
         this.meter.setAttribute("aria-valuemin", "0");
         this.meter.setAttribute("aria-valuemax", "100");
-        const computerCapture = getPlatformFeature("audio.computerCapture");
-        const unavailableLabel = (label: string): string => "reasonMessage" in computerCapture
-            ? t("transcript.unavailableMode", { label, reason: translatedUnavailableReason(computerCapture) })
-            : label;
+        const captureReason = translatedFeatureUnavailableReason("audio.computerCapture");
+        const unavailableLabel = (label: string): string => captureReason === undefined
+            ? label
+            : t("transcript.unavailableMode", { label, reason: captureReason });
         this.items = [
-            { id: "transcript-mode-both", label: unavailableLabel(t("transcript.both")), onClick: () => this.start("both"), disabled: !computerCapture.available },
-            { id: "transcript-mode-computer-audio", label: unavailableLabel(t("transcript.computerAudio")), onClick: () => this.start("computer"), disabled: !computerCapture.available },
+            { id: "transcript-mode-both", label: unavailableLabel(t("transcript.both")), onClick: () => this.start("both"), disabled: captureReason !== undefined },
+            { id: "transcript-mode-computer-audio", label: unavailableLabel(t("transcript.computerAudio")), onClick: () => this.start("computer"), disabled: captureReason !== undefined },
             { id: "transcript-mode-microphone-me", label: t("transcript.microphoneMe"), onClick: () => this.start("microphone") },
         ];
         this.button = this.child(new IconButtonView(this.buttonProps()));

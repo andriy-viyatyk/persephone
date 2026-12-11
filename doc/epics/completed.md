@@ -1,3 +1,29 @@
+## EPIC-246 — Per-concern platform backends
+
+Completed 2026-12-11. Roadmap item 4.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(PLT-1, PLT-3, PLT-4, PLT-7, PLT-8, PLT-10, BRW-6): every platform-specific feature is an owner plus `*-windows.ts` /
+`*-linux.ts` backends selected by its feature id, the feature table has one reason rule, and the ESLint platform rule
+covers `isLinux` / `isWindows` / `isMac` with a reason for every remaining use (guardrail 12). No board-facing change
+(no bridge bump). Behaviour changes: configured Tor and VLC paths are validated (a missing file reports "not found");
+Windows junctions into protected folders are refused by File System Access; macOS creates no tray. Investigated and
+implemented by Sonnet agents, plans reviewed and results verified by Claude (Windows and the Ubuntu VM), completion
+skills by Sonnet agents. [Epic doc](EPIC-246.md).
+
+- [x] US-2383: `selectPlatformBackend` (`src/shared/platform-backend.ts`); `featureUnavailableReason`,
+  `translatedFeatureUnavailableReason`, `isFeatureRequirementMet`; `requiresFeature` on settings sections, quick
+  settings and creatable items; clipboard files backend; two unused feature ids removed.
+- [x] US-2384: default-browser registration and board-shortcut backends (`board-shortcut.ts`, `launcher-path.ts`), one
+  `formatDesktopEntry`, `boardLaunchArguments` as flag/value pairs, `boardRelaunchCommand`.
+- [x] US-2385: `external-executable.ts` (`desktop.executableLookup`) for Tor, VLC and the terminal; terminal launcher
+  backends with `validateTerminalRequest`; shared settings fields for executable paths.
+- [x] US-2386: `TrayService` (`tray-service.ts` + backends) owns tray availability and the last-window-close decision;
+  `"probed"` table slot; `desktop.closeToTray` removed; `tray-setup.ts` gone.
+- [x] US-2387: `ClipboardHistoryStore` (`clipboard-history-store.ts`); `clipboard-service.ts` 948 → 623 lines.
+- [x] US-2388: one containment engine in `file-system-access-policy.ts` with Windows/Linux root backends
+  (`browser.fileSystemAccess`).
+- [x] US-2389: `platformChecks` `{ max, reason }` allowlist (37 files, 78 uses) with a stale-budget check;
+  `toForwardSlashPath` replaces 19 copies.
+
 ## EPIC-245 — Window layer
 
 Completed 2026-12-11. Roadmap item 3.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

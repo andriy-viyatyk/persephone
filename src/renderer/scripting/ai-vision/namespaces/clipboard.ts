@@ -5,7 +5,7 @@ import type {
     ClipboardHistorySnapshot,
 } from "../../../../ipc/clipboard-ipc";
 import type { AppWrapper } from "../../api-wrapper/AppWrapper";
-import { getPlatformFeature } from "../../../../shared/platform-features";
+import { featureUnavailableReason } from "../../../../shared/platform-features";
 import {
     choiceRule,
     numberRule,
@@ -156,10 +156,7 @@ export class ClipboardHistoryNode implements IAiVisible {
             summary: "Stored clipboard history, newest first (not the live OS clipboard).",
             members: CLIPBOARD_MEMBERS,
             help: CLIPBOARD_HELP,
-            restricted: () => {
-                const availability = getPlatformFeature("clipboard.history");
-                return "reason" in availability ? availability.reason : undefined;
-            },
+            restricted: () => featureUnavailableReason("clipboard.history"),
             summarize: async () => {
                 const snapshot = await this.clipboardHistory.getSnapshot();
                 return {

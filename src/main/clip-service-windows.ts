@@ -1,11 +1,12 @@
 import { spawn } from "child_process";
 import { getSnipToolPath } from "./snip-service";
 import type { ClipboardFileList } from "../ipc/clipboard-ipc";
+import type { ClipboardFilesBackend } from "./clip-service";
 
 const EMPTY: ClipboardFileList = { paths: [], dropEffect: "none" };
 
 /** Read Windows file clipboard data through the native helper. */
-export async function readWindowsClipboardFiles(): Promise<ClipboardFileList> {
+async function readWindowsClipboardFiles(): Promise<ClipboardFileList> {
     return new Promise((resolve) => {
         const child = spawn(getSnipToolPath(), ["clipboard-read"], {
             stdio: ["ignore", "pipe", "pipe"],
@@ -42,7 +43,7 @@ export async function readWindowsClipboardFiles(): Promise<ClipboardFileList> {
 }
 
 /** Write Windows CF_HDROP data through the native helper. */
-export async function writeWindowsClipboardFiles(paths: string[], cut: boolean): Promise<boolean> {
+async function writeWindowsClipboardFiles(paths: string[], cut: boolean): Promise<boolean> {
     return new Promise((resolve) => {
         const args = cut ? ["clipboard-write", "--cut"] : ["clipboard-write"];
         const child = spawn(getSnipToolPath(), args, {
@@ -62,4 +63,8 @@ export async function writeWindowsClipboardFiles(paths: string[], cut: boolean):
         if (paths.length) child.stdin.write(paths.join("\r\n") + "\r\n", "utf8");
         child.stdin.end();
     });
+}
+
+export function createWindowsClipboardFilesBackend(): ClipboardFilesBackend {
+    return { readFiles: readWindowsClipboardFiles, writeFiles: writeWindowsClipboardFiles };
 }

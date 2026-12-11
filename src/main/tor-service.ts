@@ -14,7 +14,7 @@ import { SidecarProcess } from "./sidecar-process";
 import { errMessage } from "../shared/utils";
 import { applySessionProxy, lookupGeo } from "./session-proxy";
 import { onWebContentsGone } from "./webcontents-lifetime";
-import { isWindows } from "../shared/platform";
+import { toForwardSlashPath } from "../shared/platform";
 import { resolveTorExecutable } from "./tor-executable";
 
 const TOR_BOOTSTRAP_TIMEOUT_MS = 90_000;
@@ -410,7 +410,7 @@ class TorService {
         if (!fs.existsSync(torrcPath)) {
             const content = [
                 `SocksPort ${socksPort}`,
-                `DataDirectory ${isWindows ? dataDir.replace(/\\/g, "/") : dataDir}`,
+                `DataDirectory ${toForwardSlashPath(dataDir)}`,
             ].join("\n");
             fs.writeFileSync(torrcPath, content, "utf-8");
         }

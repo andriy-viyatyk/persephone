@@ -4,11 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { app } from "electron";
-import { applicationProfileName } from "./application-profile";
 import { findLinuxExecutable } from "./linux-executable-lookup";
-import { linuxDesktopInvocation, serializeDesktopEntryValue, serializeDesktopExec } from "./linux-desktop-entry";
-import { t } from "../shared/i18n/t";
+import { formatDesktopEntry, linuxDesktopInvocation } from "./linux-desktop-entry";
 import { errMessage } from "../shared/utils";
+import type { BrowserRegistrationBackend } from "./browser-registration";
 
 const execFile = promisify(execFileCallback);
 export const LINUX_BROWSER_HANDLER_ID = "com.viyatyk.persephone-url-handler.desktop";
@@ -35,33 +34,33 @@ function requiredExecutable(name: string): string {
     return executable;
 }
 
-async function run(name: string, args: string[]): Promise<string> {
+async function runExecutable(executable: string, name: string, args: string[]): Promise<string> {
     try {
-        const result = await execFile(requiredExecutable(name), args, { encoding: "utf8", windowsHide: true });
+        const result = await execFile(executable, args, { encoding: "utf8", windowsHide: true });
         return result.stdout.trim();
     } catch (error) {
         throw new Error(`Linux command ${name} failed: ${errMessage(error)}`, { cause: error });
     }
 }
 
+function run(name: string, args: string[]): Promise<string> {
+    return runExecutable(requiredExecutable(name), name, args);
+}
+
 async function writeHandlerEntry(): Promise<void> {
     const directory = applicationsDirectory();
     await fs.mkdir(directory, { recursive: true });
-    const exec = serializeDesktopExec(linuxDesktopInvocation());
-    const content = [
-        "[Desktop Entry]",
-        "Type=Application",
-        "NoDisplay=true",
-        `Name=${serializeDesktopEntryValue("Persephone")}`,
-        `Exec=${exec} %u`,
-        `MimeType=${BROWSER_MIME_TYPES.join(";")};`,
-        "",
-    ].join("\n");
+    const content = formatDesktopEntry({
+        name: "Persephone",
+        noDisplay: true,
+        execArguments: linuxDesktopInvocation(),
+        execFieldCode: "%u",
+        mimeTypes: BROWSER_MIME_TYPES,
+    });
     await fs.writeFile(path.join(directory, LINUX_BROWSER_HANDLER_ID), content, "utf8");
 }
 
-export async function registerLinuxDefaultBrowser(): Promise<void> {
-    if (applicationProfileName()) throw new Error(t("settings.profileBrowserRegistration"));
+async function registerLinuxDefaultBrowser(): Promise<void> {
     await writeHandlerEntry();
     await run("xdg-settings", ["set", "default-web-browser", LINUX_BROWSER_HANDLER_ID]);
     for (const mimeType of BROWSER_MIME_TYPES) {
@@ -88,8 +87,7 @@ function removeHandlerFromMimeApps(text: string): string {
     }).join("");
 }
 
-export async function unregisterLinuxDefaultBrowser(): Promise<void> {
-    if (applicationProfileName()) throw new Error(t("settings.profileBrowserRegistration"));
+async function unregisterLinuxDefaultBrowser(): Promise<void> {
     const entryPath = path.join(applicationsDirectory(), LINUX_BROWSER_HANDLER_ID);
     await fs.rm(entryPath, { force: true });
     const mimeAppsPath = path.join(configDirectory(), "mimeapps.list");
@@ -104,16 +102,26 @@ export async function unregisterLinuxDefaultBrowser(): Promise<void> {
     if (updateDatabase) await run("update-desktop-database", [applicationsDirectory()]);
 }
 
-export async function isLinuxDefaultBrowserSelected(): Promise<boolean> {
-    const selected = await run("xdg-settings", ["get", "default-web-browser"]);
-    const check = findLinuxExecutable("xdg-settings");
-    if (!check) throw new Error("Required Linux command was not found on PATH: xdg-settings");
+async function isLinuxDefaultBrowserSelected(): Promise<boolean> {
+    const xdgSettings = requiredExecutable("xdg-settings");
+    const selected = await runExecutable(xdgSettings, "xdg-settings", ["get", "default-web-browser"]);
     try {
-        await execFile(check, ["check", "default-web-browser", LINUX_BROWSER_HANDLER_ID], { encoding: "utf8", windowsHide: true });
+        await execFile(xdgSettings, ["check", "default-web-browser", LINUX_BROWSER_HANDLER_ID], { encoding: "utf8", windowsHide: true });
         return selected === LINUX_BROWSER_HANDLER_ID;
     } catch (error) {
         const code: unknown = (error as NodeJS.ErrnoException).code;
         if (code === 1 || code === "1") return false;
         throw new Error(`Linux command xdg-settings failed: ${errMessage(error)}`, { cause: error });
     }
+}
+
+export function createLinuxBrowserRegistration(): BrowserRegistrationBackend {
+    return {
+        register: registerLinuxDefaultBrowser,
+        unregister: unregisterLinuxDefaultBrowser,
+        isRegistered: isLinuxDefaultBrowserSelected,
+        openDefaultAppsSettings() {
+            // Linux has no equivalent settings page.
+        },
+    };
 }

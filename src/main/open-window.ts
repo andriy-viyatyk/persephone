@@ -10,7 +10,7 @@ import type { EventPayload } from "../ipc/event-types";
 import { sendRendererEvent } from "../ipc/main/renderer-event-sender";
 import { debounce } from "../shared/utils";
 import { getAssetPath } from "./utils";
-import { boardAppId, boardProfileArgument, boardRootForLaunchArgs, boardWindowIconPath, getBoardLauncherPath, writeBoardWindowIcon } from "./board-window-identity";
+import { boardAppId, boardRelaunchCommand, boardWindowIconPath, writeBoardWindowIcon } from "./board-window-identity";
 import { VoiceTypingController, type VoiceTypingState } from "./voice-typing-controller";
 import { isWindows } from "../shared/platform";
 import { WindowGeometry } from "./window-geometry";
@@ -56,7 +56,7 @@ export class OpenWindow {
         const iconPath = await writeBoardWindowIcon(this.boardRoot, image.toPNG());
         if (isWindows) this.window.setAppDetails({
             appId: boardAppId(this.boardRoot),
-            relaunchCommand: `"${getBoardLauncherPath()}" --board "${boardRootForLaunchArgs(this.boardRoot)}"${boardProfileArgument()}`,
+            relaunchCommand: boardRelaunchCommand(this.boardRoot),
             relaunchDisplayName: displayName.trim(),
             appIconPath: iconPath,
         });
@@ -84,7 +84,7 @@ export class OpenWindow {
             const displayName = path.basename(boardRoot);
             if (isWindows) this.window.setAppDetails({
                 appId: boardAppId(boardRoot),
-                relaunchCommand: `"${getBoardLauncherPath()}" --board "${boardRootForLaunchArgs(boardRoot)}"${boardProfileArgument()}`,
+                relaunchCommand: boardRelaunchCommand(boardRoot),
                 relaunchDisplayName: displayName,
             });
         }

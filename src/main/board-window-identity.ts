@@ -1,14 +1,12 @@
 import { applicationProfileDirectory, applicationProfileName } from "./application-profile";
-import { app, nativeImage, shell } from "electron";
+import { app } from "electron";
 import path from "node:path";
 import fs from "node:fs/promises";
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { getLauncherPath } from "./browser-registration";
+import { getLauncherPath } from "./launcher-path";
 import { BoardRoot } from "../shared/board/board-root";
 import { boardWindowKey } from "./board-root-hashes";
-import { isLinux } from "../shared/platform";
-import { createLinuxBoardShortcut } from "./linux-board-shortcut";
 
 /** electron-builder's uninstall key for appId `com.viyatyk.persephone` (a UUID v5 of the appId). */
 const INSTALLED_UNINSTALL_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\de6947fe-4b42-50ca-ab55-d20f314ae2b2";
@@ -51,21 +49,42 @@ export function boardAppId(boardRoot: string): string {
     return `Persephone.Board.${name ? name + "." : ""}${boardWindowKey(BoardRoot.from(boardRoot))}`;
 }
 
-export function boardProfileArgument(): string {
-    const name = applicationProfileName();
-    const directory = applicationProfileDirectory();
-    return name ? ` --profile ${name}${directory ? ` --profile-dir "${boardRootForLaunchArgs(directory)}"` : ""}` : "";
-}
-
 export function boardWindowIconPath(boardRoot: string): string {
     return path.join(app.getPath("userData"), "board-icons", `${boardWindowKey(BoardRoot.from(boardRoot))}.ico`);
 }
 
 /** Resolve board roots and profile directories for quoted launch arguments, preserving root separators. */
-export function boardRootForLaunchArgs(boardRoot: string): string {
+function boardRootForLaunchArgs(boardRoot: string): string {
     const resolved = path.resolve(boardRoot);
     const root = path.parse(resolved).root;
     return resolved.length > root.length ? resolved.replace(/[\\/]+$/, "") : resolved.replace(/\\+$/, (slashes) => slashes + slashes);
+}
+
+/** Board root plus the profile options, as `flag, value` pairs. Platforms render these (Windows: quoted command
+ *  line; Linux: `--flag=value` desktop-entry arguments). `directory` implies `name` (parseApplicationProfile). */
+export function boardLaunchArguments(boardRoot: string): string[] {
+    const args = ["--board", path.resolve(boardRoot)];
+    const name = applicationProfileName();
+    const directory = applicationProfileDirectory();
+    if (name) args.push("--profile", name);
+    if (name && directory) args.push("--profile-dir", directory);
+    return args;
+}
+
+/** Windows launch string for `.lnk` args and `setAppDetails`: path values quoted and normalized, profile name bare. */
+export function boardLaunchCommandLine(boardRoot: string): string {
+    const tokens = boardLaunchArguments(boardRoot);
+    const parts: string[] = [];
+    for (let index = 0; index < tokens.length; index += 2) {
+        const [flag, value] = [tokens[index], tokens[index + 1]];
+        parts.push(flag === "--profile" ? `${flag} ${value}` : `${flag} "${boardRootForLaunchArgs(value)}"`);
+    }
+    return parts.join(" ");
+}
+
+/** `setAppDetails.relaunchCommand` for a board window: the launcher plus the board launch string. */
+export function boardRelaunchCommand(boardRoot: string): string {
+    return `"${getBoardLauncherPath()}" ${boardLaunchCommandLine(boardRoot)}`;
 }
 
 function pngBackedIco(png: Buffer): Buffer {
@@ -89,54 +108,4 @@ export async function writeBoardWindowIcon(boardRoot: string, png: Buffer): Prom
     await fs.mkdir(path.dirname(iconPath), { recursive: true });
     await fs.writeFile(iconPath, pngBackedIco(png));
     return iconPath;
-}
-
-export async function createBoardShortcut(request: {
-    boardRoot: string;
-    linkPath: string;
-    displayName: string;
-    iconDataUrl: string;
-    overwrite?: boolean;
-}): Promise<boolean> {
-    if (!request || typeof request.boardRoot !== "string" || !request.boardRoot.trim()
-        || typeof request.linkPath !== "string" || !request.linkPath.trim()
-        || typeof request.displayName !== "string" || !request.displayName.trim() || request.displayName.length > 256) {
-        throw new Error("Invalid board shortcut details.");
-    }
-    if (!path.isAbsolute(request.linkPath)) throw new Error("linkPath must be absolute.");
-    const resolvedLinkPath = path.resolve(request.linkPath);
-    const extension = isLinux ? ".desktop" : ".lnk";
-    if (path.extname(resolvedLinkPath).toLowerCase() !== extension) throw new Error(`linkPath must end in ${extension}.`);
-    const parentPath = path.dirname(resolvedLinkPath);
-    if (!existsSync(parentPath) || !statSync(parentPath).isDirectory()) throw new Error("linkPath parent directory does not exist.");
-    if (existsSync(resolvedLinkPath) && request.overwrite !== true) throw new Error("File exists; pass overwrite: true.");
-
-    const match = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(request.iconDataUrl);
-    if (!match || match[1].length > 7_000_000) throw new Error("Invalid board icon data URL.");
-    const image = nativeImage.createFromDataURL(request.iconDataUrl);
-    const size = image.getSize();
-    if (image.isEmpty() || size.width !== 256 || size.height !== 256) throw new Error("Board icons must be 256x256 PNG images.");
-
-    if (isLinux) return createLinuxBoardShortcut(request, image.toPNG());
-
-    const iconPath = await writeBoardWindowIcon(request.boardRoot, image.toPNG());
-    const details: Electron.ShortcutDetails = {
-        target: getBoardLauncherPath(),
-        args: `--board "${boardRootForLaunchArgs(request.boardRoot)}"${boardProfileArgument()}`,
-        description: request.displayName,
-        icon: iconPath,
-        iconIndex: 0,
-        appUserModelId: boardAppId(request.boardRoot),
-    };
-    if (!shell.writeShortcutLink(resolvedLinkPath, "create", details)) throw new Error("Failed to create board shortcut.");
-    const written = shell.readShortcutLink(resolvedLinkPath);
-    const normalizePath = (value: unknown): string | null => typeof value === "string"
-        ? path.normalize(path.resolve(value)).replace(/[\\/]+$/, "").toLowerCase()
-        : null;
-    const verified = normalizePath(written.target) === normalizePath(details.target)
-        && written.args === details.args && written.description === details.description
-        && normalizePath(written.icon) === normalizePath(details.icon)
-        && written.appUserModelId === details.appUserModelId;
-    if (!verified) throw new Error("Board shortcut verification failed.");
-    return true;
 }

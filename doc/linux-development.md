@@ -75,7 +75,7 @@ npm run dist:linux
 first. The desktop entry `com.viyatyk.persephone.desktop` (from `desktopName`, `syncDesktopName`) offers
 "Open With" for plain text and folders and passes `%U`; `file://` operands are converted to paths in
 `src/main/launch-operand.ts`. URL handling stays with the app's own handler entry
-(`linux-browser-registration.ts`). The `afterSign` hook (`scripts/vmp-sign.mjs`) does not run for Linux
+(`browser-registration-linux.ts`). The `afterSign` hook (`scripts/vmp-sign.mjs`) does not run for Linux
 targets, and returns early on Linux if it ever does: VMP signing exists only for Windows and macOS.
 
 - **glibc floor.** The packages need the build machine's glibc: on Ubuntu 26.04 (glibc 2.43) `mneme` links

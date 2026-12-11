@@ -43,7 +43,7 @@ export class WindowBehaviorSectionView extends VanillaView<Record<string, never>
             currentRow.hidden = !snapshot.closeToTrayAvailable;
         }).catch(() => {
             if (this.isDisposed || generation !== this.availabilityGeneration) return;
-            if (this.row) this.row.hidden = !getPlatformFeature("desktop.closeToTray").available;
+            if (this.row) this.row.hidden = !getPlatformFeature("desktop.tray").available;
         });
     }
 

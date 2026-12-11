@@ -9,11 +9,30 @@ For translated UI strings, catalog keys, and language-pack conventions, see the
 
 Use `isWindows`, `isLinux`, or `isMac` from `src/shared/platform.ts` for OS-specific
 branches. Use `getPlatformFeature(id)` from `src/shared/platform-features.ts` when deciding
-whether a feature is offered; do not duplicate availability rules at call sites. Direct
-`process.platform` checks are restricted by the `platform-check/no-scattered-platform-checks`
-ESLint rule to the shared owner and the existing per-platform collaborators. Keep its allowlist
-to reviewed legacy checks that are being removed, not a permanent registry for new call sites.
-The platform modules stay pure and do not import Electron or probe runtime helper binaries.
+whether a feature is offered; do not duplicate availability rules at call sites. Read an
+unavailable reason with `featureUnavailableReason(id)` (English, for MCP, logs and thrown errors)
+or `translatedFeatureUnavailableReason(id)` (UI language); never read `"reason" in feature`. A
+settings section, quick-settings entry or creatable item that needs a feature declares it with
+`requiresFeature` instead of being matched by string id.
+
+An OS-facing concern gets one backend interface in its owner file and a `*-windows.ts` and a
+`*-linux.ts` implementation beside it. The owner selects with
+`selectPlatformBackend(featureId, { win32, linux })` from `src/shared/platform-backend.ts`; the
+platform branch lives in the backend, not in the owner or its callers. An unsupported platform
+gets a backend whose methods throw `codedError("unsupported-platform", reason)`; a caller that
+needs a softer answer asks the feature table first. The second backend is extracted from the
+first, so the interface is not invented ahead of need.
+
+The `platform-check/no-scattered-platform-checks` ESLint rule counts `process.platform`,
+`os.platform()` and every `isLinux` / `isWindows` / `isMac` use outside the platform modules
+(`src/shared/platform*.ts`) and backends (`*-linux.ts`, `*-windows.ts`, `linux-*.ts`,
+`windows-*.ts`). A remaining use needs a `platformChecks` entry in `eslint.config.mjs` with
+`{ max, reason }`: `max` is the number of uses and must be lowered as they go away (a budget
+larger than the real count fails lint), and `reason` says why the file branches. The allowlist is
+for path semantics, Windows-only native APIs and process/IPC mechanisms, not for new feature
+branches. To convert a native path to the stored forward-slash form use `toForwardSlashPath` from
+`src/shared/platform.ts` rather than a local `isWindows` replace. The platform modules stay pure
+and do not import Electron or probe runtime helper binaries.
 
 For centrally owned application shortcuts, define the shared descriptor in
 `src/shared/keymap.ts`. Match events and render shortcut labels from that descriptor so the key,

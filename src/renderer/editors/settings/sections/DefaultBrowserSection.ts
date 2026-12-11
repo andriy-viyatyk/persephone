@@ -7,7 +7,7 @@ import { SubtreeSwap } from "../../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { t } from "../../../../shared/i18n/t";
 import { createSectionRoot, panel, text } from "./settings-native";
-import { isLinux } from "../../../../shared/platform";
+import { defaultBrowserDescriptor, type DefaultBrowserDescriptor } from "../default-browser-descriptor";
 import { getPlatformFeature } from "../../../../shared/platform-features";
 import { errMessage } from "../../../../shared/utils";
 import { ui } from "../../../api/ui";
@@ -20,28 +20,30 @@ const defaultDefaultBrowserSectionState = {
 type DefaultBrowserSectionState = typeof defaultDefaultBrowserSectionState;
 type DefaultBrowserStatus = DefaultBrowserSectionState["registered"];
 
-class DefaultBrowserStatusView extends VanillaView<{ registered: DefaultBrowserStatus; busy: boolean; onRegister: () => void; onUnregister: () => void; onOpenSettings: () => void }> {
+class DefaultBrowserStatusView extends VanillaView<{ descriptor: DefaultBrowserDescriptor; registered: DefaultBrowserStatus; busy: boolean; onRegister: () => void; onUnregister: () => void; onOpenSettings: () => void }> {
     private readonly statusPanel: HTMLDivElement;
     private readonly controls: ButtonView[] = [];
 
-    public constructor(props: { registered: DefaultBrowserStatus; busy: boolean; onRegister: () => void; onUnregister: () => void; onOpenSettings: () => void }) {
+    public constructor(props: { descriptor: DefaultBrowserDescriptor; registered: DefaultBrowserStatus; busy: boolean; onRegister: () => void; onUnregister: () => void; onOpenSettings: () => void }) {
         const statusPanel = panel({ direction: "row", align: "center", gap: "md", wrap: true });
         super(props, statusPanel);
         this.statusPanel = statusPanel;
     }
 
     protected onMount(): void {
+        const d = this.props.descriptor;
+        const link = { variant: "link", size: "sm", background: "light" } as const;
         if (this.props.registered === null) {
             this.statusPanel.append(text(t("settings.defaultBrowserChecking"), { size: "sm", color: "light" }));
         } else if (this.props.registered) {
-            this.statusPanel.append(text(t(isLinux ? "settings.defaultBrowserSelected" : "settings.defaultBrowserRegistered"), { size: "sm", color: "success" }));
-            if (isLinux) this.appendButton({ variant: "link", size: "sm", background: "light", disabled: this.props.busy, onClick: this.props.onRegister }, t("settings.setDefaultBrowser"));
-            this.appendButton({ variant: "link", size: "sm", background: "light", disabled: this.props.busy, onClick: this.props.onUnregister }, t("settings.unregister"));
+            this.statusPanel.append(text(t(d.registeredStatusKey), { size: "sm", color: "success" }));
+            if (d.reapplyKey) this.appendButton({ ...link, disabled: this.props.busy, onClick: this.props.onRegister }, t(d.reapplyKey));
+            this.appendButton({ ...link, disabled: this.props.busy, onClick: this.props.onUnregister }, t("settings.unregister"));
         } else {
-            if (isLinux) this.statusPanel.append(text(t("settings.defaultBrowserNotSelected"), { size: "sm", color: "light" }));
-            this.appendButton({ variant: "link", size: "sm", background: "light", disabled: this.props.busy, onClick: this.props.onRegister }, t(isLinux ? "settings.setDefaultBrowser" : "settings.registerDefaultBrowser"));
+            if (d.notRegisteredStatusKey) this.statusPanel.append(text(t(d.notRegisteredStatusKey), { size: "sm", color: "light" }));
+            this.appendButton({ ...link, disabled: this.props.busy, onClick: this.props.onRegister }, t(d.registerKey));
         }
-        if (!isLinux) this.appendButton({ variant: "link", size: "sm", background: "light", onClick: this.props.onOpenSettings }, t("settings.openWindowsDefaultApps"));
+        if (d.systemSettingsKey) this.appendButton({ ...link, onClick: this.props.onOpenSettings }, t(d.systemSettingsKey));
     }
 
     protected onUpdate(): void {}
@@ -62,6 +64,7 @@ export class DefaultBrowserSectionView extends VanillaView<Record<string, never>
     private readonly state = new TComponentState(defaultDefaultBrowserSectionState);
     private statusSwap: SubtreeSwap<string> | undefined;
     private live = true;
+    private descriptor: DefaultBrowserDescriptor | undefined;
 
     public constructor(props: Record<string, never>) {
         super(props, createSectionRoot("settings-section"));
@@ -69,6 +72,8 @@ export class DefaultBrowserSectionView extends VanillaView<Record<string, never>
 
     protected onMount(): void {
         if (!getPlatformFeature("desktop.defaultBrowser").available) return;
+        const descriptor = defaultBrowserDescriptor();
+        if (!descriptor) return;
         if (rendererProfileName()) {
             this.root.append(text(t("settings.profileBrowserRegistration"), { size: "sm", color: "light" }));
             return;
@@ -77,6 +82,7 @@ export class DefaultBrowserSectionView extends VanillaView<Record<string, never>
         statusHost.style.display = "contents";
         this.root.append(statusHost);
         this.statusSwap = new SubtreeSwap(statusHost);
+        this.descriptor = descriptor;
         this.own(() => this.statusSwap?.dispose());
 
         this.bind(this.state, (state) => state, (state) => this.syncStatus(state));
@@ -90,10 +96,12 @@ export class DefaultBrowserSectionView extends VanillaView<Record<string, never>
 
     private syncStatus(state: DefaultBrowserSectionState): void {
         const statusSwap = this.statusSwap;
-        if (!statusSwap) return;
+        const descriptor = this.descriptor;
+        if (!statusSwap || !descriptor) return;
         const key = state.registered === null ? "checking" : `${state.registered}-${state.busy}`;
         statusSwap.set(key, () => {
             const view = new DefaultBrowserStatusView({
+                descriptor,
                 registered: state.registered,
                 busy: state.busy,
                 onRegister: this.handleRegister,

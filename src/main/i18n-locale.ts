@@ -9,7 +9,7 @@ import { getActiveLocale, setActiveLocale } from "../shared/i18n/active-locale";
 import { setLocalePacks } from "../shared/i18n/t";
 import type { LanguagePack } from "../shared/i18n/pack";
 import { getAssetPath, getDataFolder } from "./utils";
-import { rebuildTray } from "./tray-setup";
+import { trayService } from "./tray-service";
 import { moduleServiceSupervisor } from "./module-service-supervisor";
 
 function readPacks(directory: string): LanguagePack[] {
@@ -44,6 +44,6 @@ export function setMainLocale(reportedCode: string): void {
     const userPack = userPacks.find((pack) => pack.code.toLowerCase() === locale.toLowerCase());
     setActiveLocale(locale);
     setLocalePacks(locale === "en-XA" ? createPseudoLocalePack() : userPack, builtInPack);
-    rebuildTray();
+    trayService.rebuildMenu();
     if (localeChanged) moduleServiceSupervisor.updateLocale(locale);
 }

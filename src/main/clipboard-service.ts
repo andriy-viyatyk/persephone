@@ -1,43 +1,34 @@
-import { promises as fs } from "node:fs";
 import path from "node:path";
 import { app, clipboard, ClipboardItem, nativeImage, webContents } from "electron";
 import type {
     ClipboardDropEffect,
     ClipboardFlavor,
-    ClipboardHistoryChanged,
     ClipboardHistorySnapshot,
     ClipboardStatus,
 } from "../ipc/clipboard-ipc";
 import { errMessage } from "../shared/utils";
 import { SerialQueue } from "../shared/serial-queue";
-import { resolvedPathCompareKey } from "../shared/path-containment";
 import { writeClipboardFiles } from "./clip-service";
 import { getSnipToolPath } from "./snip-service";
 import { openWindows } from "./open-windows";
 import { SidecarProcess } from "./sidecar-process";
 import { getPlatformFeature } from "../shared/platform-features";
-import { persistClipboardSample, type ClipboardCapturedPayload, type ClipboardHistoryFileList, type ClipboardHistoryStoredItem } from "./clipboard-history-persistence";
+import {
+    ClipboardHistoryStore,
+    isDropEffect,
+    LEGACY_FILES_SUFFIX,
+    PAYLOAD_FLAVORS,
+    type ClipboardCapturedPayload,
+    type ClipboardHistoryStoredItem,
+} from "./clipboard-history-store";
 
 const READINESS_TIMEOUT_MS = 20_000;
 const PING_INTERVAL_MS = 1_000;
 const PONG_TIMEOUT_INTERVALS = 3;
 const DEAF_AHEAD_PONG_THRESHOLD = 3;
 const UINT32_HALF_RANGE = 0x80000000;
-const MAX_INDEX_ITEMS = 1000;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-// A file-list payload is written as one absolute path per line so that selecting the item
-// opens a readable list in the text editor. It cannot share the plain `txt` suffix: a copy
-// can carry both a file list and text, and both payloads of one item would collide on a
-// single file name. `json` is still recognized for cleanup and still readable on load —
-// it is the suffix earlier builds used for file lists.
-const PAYLOAD_SUFFIXES: Record<ClipboardFlavor, string> = {
-    text: "txt",
-    html: "html",
-    image: "png",
-    files: "files.txt",
-};
-const LEGACY_FILES_SUFFIX = "json";
-const RECOGNIZED_PAYLOAD_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:files\.txt|txt|html|png|json)$/;
+/** `clipboard.history` is a per-OS constant; read it once here. */
+const historyAvailable = getPlatformFeature("clipboard.history").available;
 
 interface ClipboardFormat {
     id: number;
@@ -74,13 +65,6 @@ interface ClipboardPong {
     lastEmittedSequence: number | null;
 }
 
-type ClipboardIndexItem = ClipboardHistoryStoredItem;
-
-interface ClipboardIndexFile {
-    version: 1;
-    items: ClipboardIndexItem[];
-}
-
 type CapturedPayload = ClipboardCapturedPayload;
 
 interface LoadedPayloads {
@@ -89,12 +73,6 @@ interface LoadedPayloads {
     files?: ClipboardFileListWire;
 }
 
-const payloadFlavors: ClipboardFlavor[] = ["text", "html", "image", "files"];
-
-let historyLoaded = false;
-let historyItems: ClipboardIndexItem[] = [];
-let maxItems = 100;
-let revision = 0;
 const mutationQueue = new SerialQueue();
 
 let enabled = false;
@@ -140,12 +118,14 @@ function getClipboardDirectory(): string {
     return path.join(app.getPath("userData"), "data", "clipboard");
 }
 
-function getIndexPath(): string {
-    return path.join(getClipboardDirectory(), "index.json");
-}
+const history = new ClipboardHistoryStore({
+    directory: getClipboardDirectory,
+    log,
+    onChanged: (change) => openWindows.send("eClipboardHistoryChanged", change),
+});
 
 function getStatus(): ClipboardStatus {
-    if (!getPlatformFeature("clipboard.history").available) {
+    if (!historyAvailable) {
         return { enabled: false, running: false, health: "disabled", monitoring: false };
     }
     return {
@@ -161,34 +141,8 @@ function broadcastStatus(): void {
     openWindows.send("eClipboardStatusChanged", getStatus());
 }
 
-function broadcastHistory(reason: ClipboardHistoryChanged["reason"]): void {
-    revision += 1;
-    openWindows.send("eClipboardHistoryChanged", {
-        revision,
-        reason,
-    } satisfies ClipboardHistoryChanged);
-}
-
-function snapshot(): ClipboardHistorySnapshot {
-    return {
-        revision,
-        items: historyItems.map(({ hash: _hash, ...item }) => ({
-            ...item,
-            payloads: { ...item.payloads },
-        })),
-    };
-}
-
 function enqueue<T>(operation: () => Promise<T>): Promise<T> {
     return mutationQueue.run(operation);
-}
-
-function isClipboardFlavor(value: unknown): value is ClipboardFlavor {
-    return value === "text" || value === "html" || value === "image" || value === "files";
-}
-
-function isDropEffect(value: unknown): value is ClipboardDropEffect {
-    return value === "copy" || value === "cut" || value === "none";
 }
 
 function isValidFilePath(filePath: unknown): filePath is string {
@@ -258,199 +212,6 @@ function isClipboardPong(value: unknown): value is ClipboardPong {
         (candidate.lastEmittedSequence === null || isUint32(candidate.lastEmittedSequence));
 }
 
-function getPayloadPath(id: string, suffix: string): string {
-    return path.join(getClipboardDirectory(), `${id}.${suffix}`);
-}
-
-function isSamePath(left: string, right: string): boolean {
-    return resolvedPathCompareKey(path.resolve(left)) === resolvedPathCompareKey(path.resolve(right));
-}
-
-function isExpectedPayloadPath(filePath: string, id: string, flavor: ClipboardFlavor): boolean {
-    if (!UUID_PATTERN.test(id) || !path.isAbsolute(filePath)) return false;
-    if (isSamePath(filePath, getPayloadPath(id, PAYLOAD_SUFFIXES[flavor]))) return true;
-    return flavor === "files" && isSamePath(filePath, getPayloadPath(id, LEGACY_FILES_SUFFIX));
-}
-
-function isValidIndexItem(value: unknown): value is ClipboardIndexItem {
-    if (!value || typeof value !== "object") return false;
-    const item = value as Partial<ClipboardIndexItem>;
-    if (!UUID_PATTERN.test(item.id ?? "") ||
-        typeof item.capturedAt !== "number" ||
-        !Number.isFinite(item.capturedAt) ||
-        !isClipboardFlavor(item.primary) ||
-        typeof item.preview !== "string" ||
-        typeof item.hash !== "string" ||
-        !/^[0-9a-f]{64}$/.test(item.hash) ||
-        (item.dropEffect !== undefined && !isDropEffect(item.dropEffect)) ||
-        !item.payloads ||
-        typeof item.payloads !== "object") {
-        return false;
-    }
-
-    for (const [flavor, filePath] of Object.entries(item.payloads)) {
-        if (!isClipboardFlavor(flavor) || typeof filePath !== "string" ||
-            !isExpectedPayloadPath(filePath, item.id, flavor)) {
-            return false;
-        }
-    }
-    return !!item.payloads[item.primary];
-}
-
-function isValidIndex(value: unknown): value is ClipboardIndexFile {
-    if (!value || typeof value !== "object") return false;
-    const index = value as Partial<ClipboardIndexFile>;
-    if (index.version !== 1 || !Array.isArray(index.items) || index.items.length > MAX_INDEX_ITEMS) return false;
-    const ids = new Set<string>();
-    return index.items.every((item) => {
-        if (!isValidIndexItem(item) || ids.has(item.id)) return false;
-        ids.add(item.id);
-        return true;
-    });
-}
-
-async function pathExists(filePath: string): Promise<boolean> {
-    try {
-        await fs.access(filePath);
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-async function removeFile(filePath: string): Promise<void> {
-    try {
-        await fs.unlink(filePath);
-    } catch (err) {
-        const code = (err as { code?: string }).code;
-        if (code !== "ENOENT") {
-            log(`Failed to remove ${filePath}: ${errMessage(err)}`);
-        }
-    }
-}
-
-async function writeIndex(items: ClipboardIndexItem[]): Promise<void> {
-    const directory = getClipboardDirectory();
-    await fs.mkdir(directory, { recursive: true });
-    const temporaryPath = path.join(directory, `index.json.tmp-${process.pid}-${Date.now()}`);
-    try {
-        await fs.writeFile(
-            temporaryPath,
-            `${JSON.stringify({ version: 1, items } satisfies ClipboardIndexFile, null, 2)}\n`,
-            "utf8",
-        );
-        await fs.rename(temporaryPath, getIndexPath());
-    } catch (err) {
-        await removeFile(temporaryPath);
-        throw err;
-    }
-}
-
-async function sweepOrphans(referencedNames: Set<string>): Promise<boolean> {
-    let changed = false;
-    let names: string[];
-    try {
-        names = await fs.readdir(getClipboardDirectory());
-    } catch (err) {
-        const code = (err as { code?: string }).code;
-        if (code === "ENOENT") return false;
-        throw err;
-    }
-
-    for (const name of names) {
-        if (RECOGNIZED_PAYLOAD_PATTERN.test(name) && !referencedNames.has(name)) {
-            await removeFile(path.join(getClipboardDirectory(), name));
-            changed = true;
-        }
-    }
-    return changed;
-}
-
-async function reconcileIndex(index: ClipboardIndexFile): Promise<{ items: ClipboardIndexItem[]; changed: boolean }> {
-    const items: ClipboardIndexItem[] = [];
-    let changed = false;
-
-    for (const item of index.items) {
-        const primaryPath = item.payloads[item.primary];
-        if (!primaryPath || !(await pathExists(primaryPath))) {
-            for (const filePath of Object.values(item.payloads)) {
-                if (filePath) await removeFile(filePath);
-            }
-            changed = true;
-            continue;
-        }
-
-        const payloads = { ...item.payloads };
-        for (const flavor of payloadFlavors) {
-            const filePath = payloads[flavor];
-            if (filePath && !(await pathExists(filePath))) {
-                delete payloads[flavor];
-                changed = true;
-            }
-        }
-        items.push({ ...item, payloads });
-    }
-
-    const referencedNames = new Set(
-        items.flatMap((item) => Object.values(item.payloads)
-            .filter((filePath): filePath is string => !!filePath)
-            .map((filePath) => path.basename(filePath))),
-    );
-    if (await sweepOrphans(referencedNames)) changed = true;
-    return { items, changed };
-}
-
-async function ensureHistoryLoaded(): Promise<void> {
-    if (historyLoaded) return;
-    historyLoaded = true;
-
-    let parsed: unknown;
-    try {
-        parsed = JSON.parse(await fs.readFile(getIndexPath(), "utf8"));
-    } catch (err) {
-        const code = (err as { code?: string }).code;
-        if (code === "ENOENT") {
-            log("Clipboard history index is absent; starting with empty history.");
-        } else {
-            log(`Clipboard history index could not be read; starting empty: ${errMessage(err)}`);
-        }
-        historyItems = [];
-        return;
-    }
-
-    if (!isValidIndex(parsed)) {
-        log("Clipboard history index is malformed; starting empty without deleting files.");
-        historyItems = [];
-        return;
-    }
-
-    try {
-        const repaired = await reconcileIndex(parsed);
-        historyItems = repaired.items;
-        if (repaired.changed) {
-            await writeIndex(historyItems);
-            broadcastHistory("reconciled");
-        }
-    } catch (err) {
-        log(`Clipboard history reconciliation failed: ${errMessage(err)}`);
-        historyItems = parsed.items;
-    }
-}
-
-async function deleteItemFiles(item: ClipboardIndexItem): Promise<void> {
-    await Promise.all(Object.values(item.payloads).filter((filePath): filePath is string => !!filePath).map(removeFile));
-}
-
-async function trimHistory(): Promise<boolean> {
-    if (historyItems.length <= maxItems) return false;
-    const kept = historyItems.slice(0, maxItems);
-    const evicted = historyItems.slice(maxItems);
-    await writeIndex(kept);
-    historyItems = kept;
-    await Promise.all(evicted.map(deleteItemFiles));
-    return true;
-}
-
 function hasFormat(formats: ClipboardFormat[], ids: number[], name?: string): boolean {
     const wantedName = name?.toLowerCase();
     return formats.some((format) =>
@@ -458,63 +219,6 @@ function hasFormat(formats: ClipboardFormat[], ids: number[], name?: string): bo
         (wantedName !== undefined && format.name?.toLowerCase() === wantedName),
     );
 }
-
-function compactHtmlPreview(html: string): string {
-    return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
-}
-
-function getPreview(payloads: CapturedPayload[], files: ClipboardFileListWire | null): string {
-    const text = payloads.find((payload) => payload.flavor === "text");
-    if (text) return text.bytes.toString("utf8").replace(/\s+/g, " ").trim().slice(0, 240);
-    const html = payloads.find((payload) => payload.flavor === "html");
-    if (html) return compactHtmlPreview(html.bytes.toString("utf8"));
-    if (files) return `${files.paths.length} file(s)`;
-    return "Image";
-}
-
-function getPrimary(payloads: CapturedPayload[]): ClipboardFlavor {
-    for (const flavor of ["files", "html", "image", "text"] as ClipboardFlavor[]) {
-        if (payloads.some((payload) => payload.flavor === flavor)) return flavor;
-    }
-    throw new Error("Clipboard capture has no payload");
-}
-
-async function stagePayloads(id: string, payloads: CapturedPayload[]): Promise<Record<ClipboardFlavor, string>> {
-    const paths: Record<string, string> = {};
-    const staged: string[] = [];
-    const committed: string[] = [];
-    try {
-        await fs.mkdir(getClipboardDirectory(), { recursive: true });
-        for (const payload of payloads) {
-            const target = getPayloadPath(id, PAYLOAD_SUFFIXES[payload.flavor]);
-            const temporaryPath = `${target}.tmp`;
-            await fs.writeFile(temporaryPath, payload.bytes);
-            staged.push(temporaryPath);
-            await fs.rename(temporaryPath, target);
-            committed.push(target);
-            paths[payload.flavor] = target;
-        }
-        return paths as Record<ClipboardFlavor, string>;
-    } catch (err) {
-        await Promise.all([...staged, ...committed].map(removeFile));
-        throw err;
-    }
-}
-
-const historyPersistence = {
-    isEnabled: () => enabled,
-    maxItems: () => maxItems,
-    items: () => historyItems,
-    setItems: (items: ClipboardIndexItem[]) => { historyItems = items; },
-    stage: stagePayloads,
-    writeIndex,
-    deleteItem: deleteItemFiles,
-    primary: getPrimary,
-    preview: (payloads: CapturedPayload[], files: ClipboardHistoryFileList | null) => getPreview(payloads, files),
-    broadcast: broadcastHistory,
-    log,
-    removeFile,
-};
 
 async function captureChange(event: ClipboardChangeEvent): Promise<void> {
     if (!enabled || event.exclusion.excluded) return;
@@ -563,7 +267,8 @@ async function captureChange(event: ClipboardChangeEvent): Promise<void> {
         }
     }
 
-    await persistClipboardSample(payloads, files, event.timestampMs, historyPersistence);
+    if (!enabled) return;
+    await history.capture(payloads, files, event.timestampMs);
 }
 
 function markEmittedSequence(sequence: number): void {
@@ -751,17 +456,22 @@ async function stopWatcher(): Promise<void> {
     broadcastStatus();
 }
 
+function markDisabled(): void {
+    enabled = false;
+    lastError = undefined;
+    health = "disabled";
+    stopPingMonitoring();
+}
+
+/** The feature is off on this OS: nothing runs, nothing is stored, the status says "disabled". */
+function disableUnsupported(): ClipboardStatus {
+    markDisabled();
+    return getStatus();
+}
+
 async function setEnabledInternal(value: boolean, cap: number): Promise<ClipboardStatus> {
-    if (!getPlatformFeature("clipboard.history").available) {
-        enabled = false;
-        lastError = undefined;
-        health = "disabled";
-        stopPingMonitoring();
-        return getStatus();
-    }
-    maxItems = cap;
-    await ensureHistoryLoaded();
-    if (await trimHistory()) broadcastHistory("removed");
+    if (!historyAvailable) return disableUnsupported();
+    await history.setLimit(cap);
 
     if (!value) {
         enabled = false;
@@ -784,42 +494,17 @@ export function getClipboardStatus(): ClipboardStatus {
 
 export function getClipboardHistory(): Promise<ClipboardHistorySnapshot> {
     return enqueue(async () => {
-        await ensureHistoryLoaded();
-        return snapshot();
+        await history.load();
+        return history.snapshot();
     });
 }
 
 export function removeClipboardItem(id: string): Promise<void> {
-    return enqueue(async () => {
-        await ensureHistoryLoaded();
-        const item = historyItems.find((candidate) => candidate.id === id);
-        if (!item) return;
-        const nextItems = historyItems.filter((candidate) => candidate.id !== id);
-        await writeIndex(nextItems);
-        historyItems = nextItems;
-        await deleteItemFiles(item);
-        broadcastHistory("removed");
-    });
+    return enqueue(() => history.remove(id));
 }
 
 export function clearClipboardHistory(): Promise<void> {
-    return enqueue(async () => {
-        await ensureHistoryLoaded();
-        const oldItems = historyItems;
-        await writeIndex([]);
-        historyItems = [];
-        let removedPayload = false;
-        try {
-            const names = await fs.readdir(getClipboardDirectory());
-            const payloadNames = names.filter((name) => RECOGNIZED_PAYLOAD_PATTERN.test(name));
-            removedPayload = payloadNames.length > 0;
-            await Promise.all(payloadNames.map((name) => removeFile(path.join(getClipboardDirectory(), name))));
-        } catch (err) {
-            const code = (err as { code?: string }).code;
-            if (code !== "ENOENT") log(`Failed to clear clipboard payloads: ${errMessage(err)}`);
-        }
-        if (oldItems.length > 0 || removedPayload) broadcastHistory("cleared");
-    });
+    return enqueue(() => history.clear());
 }
 
 async function decodeUtf8(bytes: Buffer): Promise<string> {
@@ -848,13 +533,14 @@ function parseFileListPayload(
     return isValidFileList(candidate) ? candidate : null;
 }
 
-async function loadPayloads(item: ClipboardIndexItem): Promise<LoadedPayloads | null> {
+async function loadPayloads(item: ClipboardHistoryStoredItem): Promise<LoadedPayloads | null> {
     const loaded: LoadedPayloads = { bytes: {}, images: {} };
     try {
-        for (const flavor of payloadFlavors) {
+        for (const flavor of PAYLOAD_FLAVORS) {
             const filePath = item.payloads[flavor];
             if (!filePath) continue;
-            const bytes = await fs.readFile(filePath);
+            const bytes = await history.readPayload(item, flavor);
+            if (!bytes) continue;
             loaded.bytes[flavor] = bytes;
             if (flavor === "text" || flavor === "html") {
                 await decodeUtf8(bytes);
@@ -877,8 +563,8 @@ async function loadPayloads(item: ClipboardIndexItem): Promise<LoadedPayloads | 
 
 export function copyClipboardItem(id: string): Promise<boolean> {
     return enqueue(async () => {
-        await ensureHistoryLoaded();
-        const item = historyItems.find((candidate) => candidate.id === id);
+        await history.load();
+        const item = history.find(id);
         if (!item) return false;
         const payloads = await loadPayloads(item);
         if (!payloads) return false;
@@ -912,7 +598,7 @@ export function copyClipboardItem(id: string): Promise<boolean> {
 export function setClipboardHealthMonitoring(ownerId: number, active: boolean): ClipboardStatus {
     if (active) {
         registerOwner(ownerId);
-        if (getPlatformFeature("clipboard.history").available) startPingMonitoring();
+        if (historyAvailable) startPingMonitoring();
     } else {
         unregisterOwner(ownerId);
     }
@@ -922,16 +608,8 @@ export function setClipboardHealthMonitoring(ownerId: number, active: boolean): 
 
 export function restartClipboard(cap: number): Promise<ClipboardStatus> {
     return enqueue(async () => {
-        if (!getPlatformFeature("clipboard.history").available) {
-            enabled = false;
-            lastError = undefined;
-            health = "disabled";
-            stopPingMonitoring();
-            return getStatus();
-        }
-        maxItems = cap;
-        await ensureHistoryLoaded();
-        if (await trimHistory()) broadcastHistory("removed");
+        if (!historyAvailable) return disableUnsupported();
+        await history.setLimit(cap);
         enabled = true;
         stopPingMonitoring();
         await sidecar.stopAndWaitGracefully();
@@ -940,9 +618,6 @@ export function restartClipboard(cap: number): Promise<ClipboardStatus> {
 }
 
 export function shutdownClipboard(): void {
-    stopPingMonitoring();
     sidecar.stop();
-    enabled = false;
-    health = "disabled";
-    lastError = undefined;
+    markDisabled();
 }

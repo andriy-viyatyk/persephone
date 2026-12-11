@@ -2,7 +2,10 @@ import { powerMonitor, type BrowserWindow } from "electron";
 import { openWindows } from "./open-windows";
 import { unseenMode } from "./unseen-mode";
 import { isLinux } from "../shared/platform";
-import { isSessionLocked, watchLinuxSessionLock } from "./desktop-awareness-linux";
+import { watchLinuxSessionLock } from "./desktop-awareness-linux";
+
+/** Idle threshold passed to getSystemIdleState; only its "locked" answer is used. */
+const IDLE_THRESHOLD_SECONDS = 60;
 
 export interface VirtualDesktopVisibilityProbe {
     isOnCurrentDesktop(window: BrowserWindow): boolean;
@@ -22,12 +25,16 @@ export class DesktopAwarenessService {
         return this.lockedValue;
     }
 
+    private sampleLocked(): boolean {
+        return powerMonitor.getSystemIdleState(IDLE_THRESHOLD_SECONDS) === "locked";
+    }
+
     start(): void {
         if (this.started) return;
         this.started = true;
-        this.lockedValue = isSessionLocked();
+        this.lockedValue = this.sampleLocked();
         if (isLinux) {
-            this.stopLinuxWatch = watchLinuxSessionLock((locked) => this.setLocked(locked));
+            this.stopLinuxWatch = watchLinuxSessionLock(() => this.sampleLocked(), (locked) => this.setLocked(locked));
             return;
         }
         powerMonitor.on("lock-screen", this.onLockScreen);

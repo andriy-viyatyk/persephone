@@ -3,17 +3,13 @@ import { defaultSearchableExtensions, defaultMaxFileSize, defaultExcludePatterns
 import type { BrowserNetwork } from "../../ipc/browser-network-ipc";
 import { normalizeVoiceTypingShortcut } from "../../shared/voice-typing-shortcut";
 import { MICROPHONE_NOTCH_FREQUENCY_RANGE, MICROPHONE_TUNING, normalizeMicrophoneSetting, type MicrophoneNotch } from "../../shared/microphone-cleaning-types";
-import { isLinux } from "../../shared/platform";
-import { getPlatformFeature } from "../../shared/platform-features";
+import { externalExecutableSetting } from "./external-executable-settings";
+import { featureUnavailableReason } from "../../shared/platform-features";
 
-const clipboardHistoryAvailability = getPlatformFeature("clipboard.history");
-const clipboardHistoryAvailabilityDescription = "reason" in clipboardHistoryAvailability
-    ? clipboardHistoryAvailability.reason
-    : "available on this platform";
-const computerCancellationAvailability = getPlatformFeature("audio.computerCancellation");
-const computerCancellationAvailabilityDescription = computerCancellationAvailability.available
-    ? "Computer-audio cancellation is available on this platform."
-    : "reason" in computerCancellationAvailability ? computerCancellationAvailability.reason : "";
+const clipboardHistoryAvailabilityDescription = featureUnavailableReason("clipboard.history")
+    ?? "available on this platform";
+const computerCancellationAvailabilityDescription = featureUnavailableReason("audio.computerCancellation")
+    ?? "Computer-audio cancellation is available on this platform.";
 
 export interface BrowserProfile { name: string; color: string; bookmarksFile?: string; network?: BrowserNetwork }
 export interface EditorCategory { id: string; name: string; items: string[] }
@@ -55,11 +51,11 @@ export const SETTINGS_SCHEMA = {
     "site-extensions.path": { default: "", comment: "Absolute path to the site extensions folder: one sub-folder per extension, each with\nmanifest.json and its script. Empty means the default, <userData>/data/site-extensions.\nChanging it revokes trust for every extension: each one in the new folder asks to be trusted again.\nPages that already ran an extension keep it until they reload or navigate." },
     "editor-categories": { default: [{ id: "top", name: "", items: [...DEFAULT_PINNED_EDITORS] }] as EditorCategory[], comment: "Ordered editor categories for the '+' new-page menu. Each entry has id, name, and item refs; Top is fixed first and Other is derived from eligible items not assigned to a category.", normalize: normalizeEditorCategories },
     "disabled-bundled-boards": { default: [] as string[], comment: "Bundled boards disabled in Tools & Editors.\nArray of stable bundled board folder ids; changes apply live without restarting. Default: []." },
-    "tor.exe-path": { default: "", comment: isLinux ? "Tor executable path for Browser (Tor) mode; empty searches PATH for tor.\nUse a compatible Tor binary; it must support the configured SOCKS port and Tor readiness reporting." : "Absolute path to tor.exe. Required for Browser (Tor) mode; empty disables it.\nGet it from the Tor Expert Bundle, or reuse the tor.exe inside a Tor Browser installation." },
+    "tor.exe-path": { default: "", comment: externalExecutableSetting("tor.exe-path").comment },
     "tor.socks-port": { default: rendererProfileName() ? 9052 : 9050, comment: "SOCKS proxy port for Tor.\nNumber. Default: 9050; named application profiles (--profile): 9052.\nChange if the port is already in use on this machine.", range: { min: 1024, max: 65535 } as const },
     "tor.bookmarks-file": { default: "", comment: "Path to the .link.json bookmarks file for Browser (Tor) mode." },
-    "vlc-path": { default: "", comment: isLinux ? "Path to the VLC executable used for formats Chromium cannot decode (AVI, MKV, WMA).\nLeave empty to search PATH for vlc." : "Absolute path to vlc.exe, used for formats Chromium cannot decode (AVI, MKV, WMA).\nLeave empty to auto-detect C:\\Program Files\\VideoLAN\\VLC\\vlc.exe." },
-    "terminal.command": { default: "", comment: isLinux ? "Terminal launched by \"Open Terminal here\".\nExecutable name or absolute path only; use a wrapper script when extra arguments are needed.\nLeave empty to auto-detect an installed terminal on first use." : "Terminal launched by \"Open Terminal here\".\nCommand name or absolute path — pwsh, powershell, cmd, or wt.\nLeave empty to auto-detect on first use (pwsh -> powershell -> cmd)." },
+    "vlc-path": { default: "", comment: externalExecutableSetting("vlc-path").comment },
+    "terminal.command": { default: "", comment: externalExecutableSetting("terminal.command").comment },
     "video-stream.port": { default: profileDefaultPort(7866, rendererProfileName()), comment: "Port for the local video streaming server, which serves media to the player and to VLC.\nNumber. Default: 7866; named application profiles (--profile): 7966 (+100).\nChange if the port is already in use.", range: { min: 1024, max: 65535 } as const },
     "git.enabled": { default: true, comment: "Enable Git integration for the Git Tree and Git Diff editors.\nBoolean. Default: true. Persephone ships Git for working-copy operations. Disabling this stops all Git activity.\nThe selected working-copy executable is controlled by \"git.binary\"." },
     "git.binary": { default: "auto" as "auto" | "system" | "bundled", options: ["auto", "system", "bundled"] as const, comment: "Git executable used for working-copy operations.\nOne of: \"auto\" (system Git >= 2.23.0, then bundled Git), \"system\" (system Git only), or \"bundled\" (bundled Git only). Default: auto.", normalize: normalizeGitBinaryPreference },

@@ -1,4 +1,4 @@
-import { isWindows } from "../../../shared/platform";
+import { isWindows, toForwardSlashPath } from "../../../shared/platform";
 
 /**
  * Archive-aware path utility module.
@@ -155,7 +155,7 @@ export function isAsarFile(filePath: string): boolean {
  * isAsarPath("D:/normal/file.js")            → false
  */
 export function isAsarPath(filePath: string): boolean {
-    const normalized = isWindows ? filePath.replace(/\\/g, "/") : filePath;
+    const normalized = toForwardSlashPath(filePath);
     return normalized.includes(".asar/");
 }
 

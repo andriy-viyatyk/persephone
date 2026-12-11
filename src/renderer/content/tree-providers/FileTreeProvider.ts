@@ -16,7 +16,7 @@ import { subscribe } from "../../api/path-watch";
 import { fs } from "../../api/fs";
 import { fpBasename, fpDirname, fpIsInside, fpJoin, fpNormalizeForCompare, isArchivePath, isAsarPath } from "../../core/utils/file-path";
 import { isKeyInside } from "../../../shared/path-containment";
-import { isWindows } from "../../../shared/platform";
+import { isWindows, toForwardSlashPath } from "../../../shared/platform";
 import { isValidTreeEntryName } from "../../../shared/board/board-tree-path";
 import { LOCAL_PATH_SEMANTICS } from "./tree-path-semantics";
 import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTransferCapability } from "./tree-provider-capabilities";
@@ -175,8 +175,8 @@ export class FileTreeProvider implements ITreeProvider {
 
         // Add ".." entry to navigate to parent (unless at root)
         const result: ITreeProviderItem[] = [];
-        const normalized = isWindows ? dirPath.replace(/\\/g, "/") : dirPath;
-        const rootNormalized = isWindows ? this.sourceUrl.replace(/\\/g, "/") : this.sourceUrl;
+        const normalized = toForwardSlashPath(dirPath);
+        const rootNormalized = toForwardSlashPath(this.sourceUrl);
         if (normalized !== rootNormalized) {
             const parentItem: ParentRowItem = {
                 title: "..",
@@ -282,8 +282,8 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     getCategorySegments(category: string): ICategorySegment[] {
-        const root = (isWindows ? this.rootPath.replace(/\\/g, "/") : this.rootPath).replace(/\/+$/, "");
-        const cur = (isWindows ? category.replace(/\\/g, "/") : category).replace(/\/+$/, "");
+        const root = toForwardSlashPath(this.rootPath).replace(/\/+$/, "");
+        const cur = toForwardSlashPath(category).replace(/\/+$/, "");
         if (!cur || cur === root) return [];
         const rel = cur.startsWith(root + "/") ? cur.slice(root.length + 1) : cur;
         const parts = rel.split("/").filter(Boolean);

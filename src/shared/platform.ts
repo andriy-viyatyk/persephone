@@ -17,5 +17,13 @@ export function helperExecutableName(baseName: "persephone-snip" | "mneme"): str
     return isWindows ? `${baseName}.exe` : baseName;
 }
 
+/** Board shortcut file extension: a `.desktop` launcher on Linux, a `.lnk` shortcut elsewhere. */
+export const boardShortcutExtension: ".desktop" | ".lnk" = isLinux ? ".desktop" : ".lnk";
+
 /** Windows path identity follows its case-insensitive filesystem behavior. */
 export const pathsAreCaseInsensitive = isWindows;
+
+/** Native Windows paths use "\\"; the rest of the code stores and compares "/". POSIX paths keep "\\" (a legal name character). */
+export function toForwardSlashPath(nativePath: string): string {
+    return isWindows ? nativePath.replace(/\\/g, "/") : nativePath;
+}

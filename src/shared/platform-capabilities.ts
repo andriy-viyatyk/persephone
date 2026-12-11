@@ -1,11 +1,11 @@
 import { EditorId } from "./editor-ids";
 import { PLATFORM_AUDIO_CAPABILITY_ID, PLATFORM_CAPABILITY_IDS, PLATFORM_TERMINAL_CAPABILITY_ID } from "./capability-constants";
 import type { CapabilityMethod } from "./capability-contract";
-import { getPlatformFeature } from "./platform-features";
-const computerCaptureFeature = getPlatformFeature("audio.computerCapture");
-const computerCancellationFeature = getPlatformFeature("audio.computerCancellation");
-const computerCaptureAvailability = computerCaptureFeature.available ? "Computer audio capture is available on this platform." : "reason" in computerCaptureFeature ? computerCaptureFeature.reason : "";
-const computerCancellationAvailability = computerCancellationFeature.available ? "Computer-audio cancellation is available on this platform." : "reason" in computerCancellationFeature ? computerCancellationFeature.reason : "";
+import { featureUnavailableReason } from "./platform-features";
+const computerCaptureAvailability = featureUnavailableReason("audio.computerCapture")
+    ?? "Computer audio capture is available on this platform.";
+const computerCancellationAvailability = featureUnavailableReason("audio.computerCancellation")
+    ?? "Computer-audio cancellation is available on this platform.";
 /** Built-in capability metadata in editor registration order. */
 export const PLATFORM_CAPABILITIES = [
     { editorId: EditorId.monaco, id: PLATFORM_CAPABILITY_IDS.textOpen, version: 1, priority: 50 },

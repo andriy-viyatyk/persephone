@@ -338,6 +338,17 @@ The order puts shared primitives before the epics that consume them.
 ### Phase 4: Platform backends
 
 - **4.1 Per-concern platform backends** (§3.7): PLT-1, PLT-3, PLT-4, PLT-7, PLT-8, PLT-10, BRW-6.
+  **Done** (EPIC-246, 2026-12-11): `selectPlatformBackend(featureId, { win32, linux })` (`src/shared/platform-backend.ts`)
+  selects every backend by its feature id; a missing slot fails at load and an unsupported platform gets one backend that
+  throws `unsupported-platform` with the table's reason. The table gains a `"probed"` slot (`desktop.tray` on Linux) and
+  one reason rule (`featureUnavailableReason` / `translatedFeatureUnavailableReason`, `requiresFeature` on settings
+  sections, quick settings and creatable items). Owner + `*-windows.ts` / `*-linux.ts` backends for clipboard files,
+  default-browser registration (one `formatDesktopEntry`), board shortcuts, external executables (Tor, VLC, terminal;
+  configured paths are validated), the terminal launcher, the tray (`TrayService` owns availability and the
+  last-window-close decision) and file-access roots (one containment engine; Windows junctions into protected folders
+  are now refused). `ClipboardHistoryStore` owns history persistence (`clipboard-service.ts` 948 → 623 lines). The
+  ESLint platform rule counts `isLinux` / `isWindows` / `isMac` too, every remaining use has a `{ max, reason }` entry,
+  and `toForwardSlashPath` replaces 19 copies of the separator ternary.
 
 ### Phase 5: File splits and test-host plumbing
 

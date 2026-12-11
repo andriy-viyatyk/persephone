@@ -16,7 +16,7 @@ import { DEFAULT_BROWSER_COLOR, MEMORY_ICON_COLOR } from "../theme/palette-color
 import { createFolderIconElement } from "../components/icons/icon-elements";
 import { createIconElement } from "../uikit/shared/slots";
 import { englishMessage, t } from "../../shared/i18n/t";
-import { getPlatformFeature } from "../../shared/platform-features";
+import { isFeatureRequirementMet, type PlatformFeatureId } from "../../shared/platform-features";
 import type { MessageKey } from "../../shared/i18n/en";
 
 // =============================================================================
@@ -33,6 +33,8 @@ export interface CreatableItem {
     labelParams?: Record<string, string | number>;
     /** A fresh icon node per call; DOM nodes are single-use. */
     createIcon?: () => Node;
+    /** The platform feature this item needs; the item is not offered when it is unavailable. */
+    requiresFeature?: PlatformFeatureId;
     /** Create the page/tab. */
     create: () => void;
     /** Category for grouping in the sidebar list. */
@@ -90,6 +92,7 @@ const staticItems: CreatableItem[] = [
     },
     {
         id: "clipboard",
+        requiresFeature: "clipboard.history",
         labelKey: "shell.clipboard",
         label: englishMessage("shell.clipboard"),
         createIcon: () => createIconElement("paste"),
@@ -237,7 +240,7 @@ export function getCreatableItems(
         });
 
     return [
-        ...staticItems.filter((item) => item.id !== "clipboard" || getPlatformFeature("clipboard.history").available),
+        ...staticItems.filter((item) => isFeatureRequirementMet(item.requiresFeature)),
         ...bundledItems,
         ...profileItems,
     ];

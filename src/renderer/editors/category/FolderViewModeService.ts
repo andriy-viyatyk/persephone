@@ -1,6 +1,6 @@
 import type { CategoryViewMode } from "../../components/tree-provider/CategoryViewModel";
 import { fs } from "../../api/fs";
-import { isWindows, pathsAreCaseInsensitive } from "../../../shared/platform";
+import { pathsAreCaseInsensitive, toForwardSlashPath } from "../../../shared/platform";
 
 const FILE_NAME = "folderViewMode.json";
 
@@ -64,7 +64,7 @@ class FolderViewModeService {
 
 /** Normalize path separators to forward slashes and lowercase for consistent lookup. */
 function normalizePath(p: string): string {
-    const normalized = isWindows ? p.replace(/\\/g, "/") : p;
+    const normalized = toForwardSlashPath(p);
     return pathsAreCaseInsensitive ? normalized.toLowerCase() : normalized;
 }
 

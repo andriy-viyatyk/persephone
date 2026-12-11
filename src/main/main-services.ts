@@ -48,7 +48,8 @@ import { initPermissionPolicy } from "./permission-policy-service";
 import { reconstructWindowsEnv } from "./windows-env";
 import { registerSessionSrcProtocol } from "./session-src-protocol";
 import { registerTorSrcProtocol } from "./tor-src-protocol";
-import { setupTray } from "./tray-setup";
+import { trayService } from "./tray-service";
+import { getAudioCaptureCount, subscribeAudioCaptureCount } from "./audio-capture-state";
 import { startPipeServer, stopPipeServer } from "./pipe-server";
 import { stopVideoStreamServer } from "./video-stream-server";
 import { torService } from "./tor-service";
@@ -334,7 +335,16 @@ const mainServiceTable: readonly MainServiceRow[] = [
     },
     {
         name: "tray setup",
-        service: { start: setupTray },
+        service: {
+            start: () => trayService.start({
+                anyVisible: openWindows.anyVisible,
+                hideWindows: openWindows.hideWindows,
+                showWindows: openWindows.showWindows,
+                requestQuit: openWindows.requestQuit,
+                audioCaptureCount: () => getAudioCaptureCount().count,
+                subscribeAudioCaptureCount,
+            }),
+        },
         startPhase: "ready",
     },
     {

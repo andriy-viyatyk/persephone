@@ -3,7 +3,6 @@ import { settings } from "./settings";
 import { ui } from "./ui";
 import { errMessage } from "../../shared/utils";
 import { t } from "../../shared/i18n/t";
-import { isLinux } from "../../shared/platform";
 
 /** Resolve and persist the configured terminal command; never accepts a board-supplied program. */
 export async function resolveTerminalCommand(): Promise<string> {
@@ -12,7 +11,7 @@ export async function resolveTerminalCommand(): Promise<string> {
         command = await api.detectTerminal();
         if (command) settings.set("terminal.command", command);
     }
-    return isLinux ? command : command || "powershell";
+    return command;
 }
 
 /** Open a terminal window rooted at `dirPath`, retaining the existing UI notification behavior. */

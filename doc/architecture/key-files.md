@@ -14,12 +14,13 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Purpose                  | File                                              |
 |--------------------------|---------------------------------------------------|
 | Shared types (IEditorState)| `/src/shared/types.ts`                            |
-| Shared platform identity, OS predicates, and helper executable filenames | `/src/shared/platform.ts` |
+| Shared platform identity, OS predicates, helper executable filenames, and `toForwardSlashPath` | `/src/shared/platform.ts` |
+| Per-concern backend selection by feature id (`selectPlatformBackend`; unsupported backend throws `unsupported-platform`; missing slot throws) | `/src/shared/platform-backend.ts` |
 | Shared application shortcut identities, matching and labels | `/src/shared/keymap.ts` |
 | Automatic integration-test platform requirements | `/src/shared/test-requirements.ts` |
-| Static platform feature availability table and reason lookup | `/src/shared/platform-features.ts` |
+| Static platform feature availability table (`getPlatformFeature`, the `"probed"` slot via `platformFeatureSupport`) and reason lookup (`featureUnavailableReason`, `translatedFeatureUnavailableReason`, `isFeatureRequirementMet`) | `/src/shared/platform-features.ts` |
 | Platform-specific window readiness, position restore and position persistence policy | `/src/main/window-platform-policy.ts` |
-| ESLint platform-check restriction and existing-check allowlist | `/eslint.config.mjs` |
+| ESLint platform-check rule (`process.platform`, `os.platform()`, `isLinux` / `isWindows` / `isMac`; `platformChecks` allowlist of `{ max, reason }`; backend exemptions) | `/eslint.config.mjs` |
 | Cross-process file, URL, and diff launch-input contract | `/src/shared/launch-input.ts` |
 | ILinkData helpers (pipeline fields and persistence-safe `cleanForStorage()` boundary) | `/src/shared/link-data.ts` |
 | Cross-process helpers (`debounce` with idempotent `cancel()`; `concatChunks`; `errMessage(e, fallback?)` — the one way to turn a caught `unknown` into a message, in `shared/` because main, renderer and the board shim all need it) | `/src/shared/utils.ts` |
@@ -85,7 +86,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Service channel port delivery and receiver ownership routing | `/src/main/channel-delivery.ts`, `/src/renderer/api/service-channel-ports.ts` |
 | One-shot app media grants and frame-bound hidden audio-window grants | `/src/main/one-shot-frame-grant.ts`, `/src/main/media-grants.ts` |
 | Browser site permission policy and persistent/private decision store | `/src/main/permission-policy-service.ts`, `/src/main/site-permission-store.ts` |
-| Browser File System Access requests (sensitive-path blocklist, same-origin requester, one-shot prompt data) | `/src/main/file-system-access-policy.ts`, `/src/main/file-system-access-policy-linux.ts` |
+| Browser File System Access requests (one containment engine, same-origin requester, one-shot prompt data; per-OS sensitive-folder roots in the backends) | `/src/main/file-system-access-policy.ts`, `/src/main/file-system-access-policy-windows.ts`, `/src/main/file-system-access-policy-linux.ts` |
 | Capability declarations, normalization and shared contract | `/src/shared/capability-contract.ts` |
 | Capability deadlines, payload and concurrency limits | `/src/shared/capability-limits.ts` |
 | Named capability proxy builder | `/src/shared/capability-client.ts` |
@@ -118,9 +119,10 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Page/editor descriptor migrations (dated migrations for legacy editor IDs, board paths/links, pin state, legacy Explorer panel ownership and Markdown-only page history) | `/src/renderer/api/pages/descriptor-migrations.ts` |
 | Browser page opening (`showBrowserPage` — Tor gate + arm-before-mount fail-closed sequence; `openUrlInBrowserTab` — address-input resolution, profile matching + nearest-tab reuse, skipping board-owned Run pages. Lives beside the browser editor so the startup-loaded pages model has no static import of the browser chunk; the lifecycle reaches it via dynamic import) | `/src/renderer/editors/browser/browser-pages.ts` |
 | Board browser-session page renderer | `/src/renderer/ui/app/SessionWindowView.ts`, `/src/renderer/editors/browser/session/` |
-| Linux default-browser desktop entry serialization and XDG registration/check/removal | `/src/main/linux-desktop-entry.ts`, `/src/main/linux-browser-registration.ts` |
-| Default-browser registration orchestration and platform delegation | `/src/main/browser-registration.ts` |
-| Linux board `.desktop` shortcut creation and verification | `/src/main/linux-board-shortcut.ts`, `/src/renderer/editors/board/linux-board-shortcut-options.ts` |
+| Linux desktop entry serialization (shared by the browser handler and board shortcuts) | `/src/main/linux-desktop-entry.ts` |
+| Default-browser registration owner and backends (Windows registry; Linux XDG registration/check/removal) | `/src/main/browser-registration.ts`, `/src/main/browser-registration-windows.ts`, `/src/main/browser-registration-linux.ts` |
+| Board shortcut owner and backends (`createBoardShortcut`; launch arguments as `flag, value` pairs, rendered as a quoted `.lnk` command line or `--flag=value`; verified Linux `.desktop` launcher) | `/src/main/board-shortcut.ts`, `/src/main/board-shortcut-windows.ts`, `/src/main/board-shortcut-linux.ts`, `/src/renderer/editors/board/linux-board-shortcut-options.ts` |
+| Launcher executable path (`getLauncherPath`, shared by shortcuts and registration) | `/src/main/launcher-path.ts` |
 | Editor switch dispatch (catalog candidate selection plus first-match strategy dispatch; reached via dynamic import from `PageModel`) | `/src/renderer/editors/base/editor-switch.ts`, `/src/renderer/editors/base/editor-switch-strategies.ts` |
 | Explorer provisioning for a page (`toggleNavigator`, auto-init of an Explorer beside a mandatory sidebar, root-folder derivation from panel editors, and explicit root option for board pages) | `/src/renderer/editors/explorer/page-explorer.ts` |
 | Explorer model's file-tree provider, navigation state, search state, listing/open operations, and tree-host trait | `/src/renderer/editors/explorer/ExplorerEditorModel.ts`, `/src/renderer/editors/base/tree-provider-host.ts` |
@@ -626,8 +628,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Voice Typing target ownership and shortcut/session routing (main; per-window shortcut handling including right Ctrl tap detection, and captured-WebContents insertion with clipboard fallback) | `/src/main/voice-typing-controller.ts` |
 | Window close / hide / quit arbitration and test-window lifecycle (main; the `eBeforeQuit` round-trip, close-to-tray, persistent normal-window names, and test-window creation, selection, identity, and disposal) | `/src/main/open-windows.ts`, `/src/main/window-names.ts`, `/src/main/mcp/ai-vision/test-window-operations.ts` |
 | Board-window and shortcut identity (root hash, stable ICO path, launcher selection for packaged/dev builds, and quoted launch-root normalization) | `/src/main/board-window-identity.ts` |
-| System tray and Linux host availability (Show App / Quit menu, tray-click visibility, availability snapshot used by close-to-tray arbitration) | `/src/main/tray-setup.ts`, `/src/main/tray-availability-linux.ts`, `/src/main/open-windows.ts` |
-| Default-browser registration orchestration (Windows registry and Linux XDG handler) | `/src/main/browser-registration.ts`, `/src/main/linux-browser-registration.ts` |
+| System tray service (Show App / Quit menu, tray-click visibility, the single answer to "can the last window hide to the tray"; Windows always available, Linux probes for a StatusNotifier host) | `/src/main/tray-service.ts`, `/src/main/tray-service-windows.ts`, `/src/main/tray-service-linux.ts`, `/src/main/open-windows.ts` |
 | MCP HTTP listener policy and lifecycle | `/src/main/mcp-http-server.ts`, `/src/main/mcp/private-session-endpoints.ts` |
 | Shared MCP transport-session lifecycle and request helpers | `/src/main/mcp/mcp-session-host.ts` |
 | Shared Tor/profile routed-URL parsing and fetch response handling | `/src/main/routed-fetch-protocol.ts` |
@@ -655,7 +656,9 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Video playback view (native media controls; hls.js for HLS; stable media nodes) | `/src/renderer/editors/video/VPlayer.ts` |
 | Video streaming server (main-side HTTP range sessions for local, HTTP, and renderer-pipe sources; shares range response handling with faststart and plain-file paths) | `/src/main/video-stream-server.ts` |
 | VLC launcher             | `/src/main/vlc-launcher.ts`                       |
-| Terminal launcher (main; platform dispatch, Windows console launch and Linux terminal detection/command execution) | `/src/main/terminal-launcher.ts`, `/src/main/linux-terminal-launcher.ts`, `/src/main/terminal-startup-command.ts` |
+| External executable lookup (Tor, VLC, terminal: configured path validation, default install locations and PATH search, `desktop.executableLookup` backend; detached launch) | `/src/main/external-executable.ts`, `/src/main/external-executable-windows.ts`, `/src/main/external-executable-linux.ts`, `/src/main/tor-executable.ts` |
+| External executable settings (renderer; setting keys and descriptors for `tor.exe-path`, `vlc-path`, `terminal.command`) | `/src/renderer/api/external-executable-settings.ts` |
+| Terminal launcher (main; owner with request validation, plus Windows console and Linux terminal backends) | `/src/main/terminal-launcher.ts`, `/src/main/terminal-launcher-windows.ts`, `/src/main/terminal-launcher-linux.ts`, `/src/main/terminal-startup-command.ts` |
 | Terminal open helper (renderer; reads and persists `terminal.command`, then launches — drives the "Open Terminal here" folder menu item and supplies the configured terminal to the board bridge) | `/src/renderer/api/terminal.ts`, `/src/renderer/api/terminal-rpc.ts` |
 | Guide AiVision node (guide tree, page reads, layout extraction, and text search) | `/src/main/mcp/ai-vision/guides.ts` |
 | Main-process board guide mounts (trusted-board discovery and isolated guide roots for MCP) | `/src/main/mcp/ai-vision/board-guide-mounts.ts` |
@@ -700,7 +703,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Rust screen snip, clipboard, and Windows SSO helper (Linux interactive Screenshot portal capture; Windows GDI snip and `clipboard-read`/`clipboard-write`/`clipboard-watch`/`sso-cookies` subcommands; CF_HDROP interop, JSON-lines watcher protocol, and proof-of-possession cookie retrieval) | `/snip-tool/src/main.rs`, `/snip-tool/src/screenshot_linux.rs`, `/snip-tool/src/clipboard.rs`, `/snip-tool/src/clipboard_watch.rs`, `/snip-tool/src/sso_cookies.rs` |
 | Screen snip service (main; spawns the platform-named helper, returns PNG data URL; optionally hides windows for the capture) | `/src/main/snip-service.ts`, `/src/shared/platform.ts` |
 | Window recording file service (main; owner-checked sessions, serialized chunk writes, one-shot media permission grant, finalization, and seven-day cleanup) | `/src/main/recording-service.ts`, `/src/main/media-grants.ts` |
-| Clipboard history service (main; persistent payload store and platform capture backend; unavailable on Linux) | `/src/main/clipboard-service.ts`, `/src/main/clipboard-history-persistence.ts`, `/src/shared/platform-features.ts` |
+| Clipboard history service (main; platform capture backend and serialized operations; unavailable on Linux) | `/src/main/clipboard-service.ts`, `/src/main/clipboard-history-store.ts`, `/src/shared/platform-features.ts` |
 | File-clipboard service (main; Windows CF_HDROP via snip and Linux `text/uri-list` plus GNOME cut convention) | `/src/main/clip-service.ts`, `/src/main/clip-service-linux.ts`, `/src/main/clip-service-windows.ts` |
 | Native file drag-out backend (Linux Electron `startDrag`) | `/src/main/os-drag-service.ts`, `/src/main/os-drag-service-linux.ts` |
 | Shared notification-click observation and browser/board focus restoration | `/src/shared/notification-click-observer.ts`, `/src/preload-webview/notification-click.ts`, `/src/renderer/editors/browser/browser-notification-focus.ts`, `/src/renderer/editors/board/frame/board-notification-focus.ts` |

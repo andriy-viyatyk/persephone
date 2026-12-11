@@ -49,3 +49,28 @@ export function serializeDesktopExec(arguments_: readonly string[], fieldCode?: 
     const execLine = [...arguments_.map(serializeDesktopExecArgument), ...(fieldCode ? [fieldCode] : [])].join(" ");
     return serializeDesktopEntryValue(execLine);
 }
+
+export interface DesktopEntryFields {
+    readonly name: string;
+    /** Absolute executable plus fixed arguments, e.g. `linuxDesktopInvocation()`. */
+    readonly execArguments: readonly string[];
+    readonly execFieldCode?: "%u";
+    readonly icon?: string;
+    readonly noDisplay?: boolean;
+    readonly mimeTypes?: readonly string[];
+}
+
+/** The `[Desktop Entry]` text. Key order is fixed (Type, NoDisplay, Name, Icon, Exec, MimeType): existing entries and
+ *  the board shortcut's read-back verification compare the written bytes. */
+export function formatDesktopEntry(fields: DesktopEntryFields): string {
+    return [
+        "[Desktop Entry]",
+        "Type=Application",
+        ...(fields.noDisplay ? ["NoDisplay=true"] : []),
+        `Name=${serializeDesktopEntryValue(fields.name)}`,
+        ...(fields.icon !== undefined ? [`Icon=${serializeDesktopEntryValue(fields.icon)}`] : []),
+        `Exec=${serializeDesktopExec(fields.execArguments, fields.execFieldCode)}`,
+        ...(fields.mimeTypes ? [`MimeType=${fields.mimeTypes.join(";")};`] : []),
+        "",
+    ].join("\n");
+}

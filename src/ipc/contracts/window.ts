@@ -4,7 +4,6 @@ import type { IWindowDisplay, IWindowMoveResult, WindowDisplayTarget } from "../
 import type { EventObject } from "./event-object";
 
 export interface TrayAvailabilitySnapshot {
-    trayAvailable: boolean;
     closeToTrayAvailable: boolean;
 }
 

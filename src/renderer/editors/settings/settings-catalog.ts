@@ -1,13 +1,17 @@
 import type { MessageKey } from "../../../shared/i18n/en";
 import type { AppSettingsKey } from "../../api/settings-schema";
 import type { IOwnedView } from "../../uikit/shared/vanilla-view";
-import { isLinux } from "../../../shared/platform";
-import { getPlatformFeature } from "../../../shared/platform-features";
+import { externalExecutableSetting } from "../../api/external-executable-settings";
+import { defaultBrowserDescriptor } from "./default-browser-descriptor";
+import {
+    featureUnavailableReason,
+    getPlatformFeature,
+    isFeatureRequirementMet,
+    type PlatformFeatureId,
+} from "../../../shared/platform-features";
 
-const computerCancellationFeature = getPlatformFeature("audio.computerCancellation");
-const computerCancellationDescription = computerCancellationFeature.available
-    ? "Computer-audio cancellation is available on this platform."
-    : "reason" in computerCancellationFeature ? computerCancellationFeature.reason : "";
+const computerCancellationDescription = featureUnavailableReason("audio.computerCancellation")
+    ?? "Computer-audio cancellation is available on this platform.";
 
 export interface SettingsCatalogRow {
     readonly key: AppSettingsKey | "site-extensions" | "board-catalogs";
@@ -25,6 +29,8 @@ export interface SettingsCatalogSection {
     readonly elementName: string;
     readonly panelName: string;
     readonly where: string;
+    /** The platform feature this section needs; the section is hidden (UI and agent `settings`) when it is unavailable. */
+    readonly requiresFeature?: PlatformFeatureId;
     readonly rows: readonly SettingsCatalogRow[];
 }
 
@@ -49,14 +55,14 @@ export const SETTINGS_SECTION_HEADER_METADATA: Readonly<Record<string, SettingsS
     "voice-typing": { titleKey: "settings.voiceTypingSettingTitle", helpKey: "settings.voiceTypingSettingDescription", headerPlacement: "section" },
     "microphone-audio": { titleKey: "settings.microphoneTitle", helpKey: "settings.microphoneDescription", headerPlacement: "section" },
     clipboard: { titleKey: "settings.groupTitleClipboard", helpKey: "settings.clipboardDescription", headerPlacement: "section" },
-    terminal: { titleKey: "settings.groupTitleTerminal", helpKey: isLinux ? "settings.terminalLinuxDescription" : "settings.terminalDescription", headerPlacement: "section" },
+    terminal: { titleKey: "settings.groupTitleTerminal", helpKey: externalExecutableSetting("terminal.command").helpKey, headerPlacement: "section" },
     "file-search": { titleKey: "settings.groupTitleFileSearch", headerPlacement: "section" },
     "editor-behavior": { titleKey: "settings.groupTitleEditorBehavior", helpKey: "settings.editorBehaviorDescription", headerPlacement: "section" },
     "script-library": { titleKey: "settings.groupTitleScriptLibrary", helpKey: "settings.scriptLibraryDescription", headerPlacement: "section" },
     "video-player": { titleKey: "settings.groupTitleVideoPlayer", helpKey: "settings.videoPlayerDescription", headerPlacement: "section" },
     "site-extensions": { titleKey: "settings.groupTitleSiteExtensions", helpKey: "settings.siteExtensionsAgentDescription", headerPlacement: "section" },
     "browser-profiles": { titleKey: "settings.groupTitleBrowserProfiles", helpKey: "settings.browserProfilesDescription", headerPlacement: "section" },
-    "default-browser": { titleKey: "settings.groupTitleDefaultBrowser", helpKey: isLinux ? "settings.defaultBrowserLinuxDescription" : "settings.defaultBrowserDescription", headerPlacement: "wrapper" },
+    "default-browser": { titleKey: "settings.groupTitleDefaultBrowser", helpKey: defaultBrowserDescriptor()?.helpKey, headerPlacement: "wrapper" },
     "link-behavior": { titleKey: "settings.groupTitleLinks", helpKey: "settings.linksIntroduction", headerPlacement: "wrapper" },
     mcp: { titleKey: "settings.mcpTitle", helpKey: "settings.mcpDescription", headerPlacement: "section" },
     "git-integration": { titleKey: "settings.groupTitleGitIntegration", helpKey: "settings.gitHelp", headerPlacement: "section" },
@@ -77,11 +83,7 @@ export function createSettingsSectionDescriptors(
 }
 
 export function getAvailableSettingsCatalog(): readonly SettingsCatalogSection[] {
-    return SETTINGS_CATALOG.filter((catalog) => {
-        if (catalog.id === "default-browser") return getPlatformFeature("desktop.defaultBrowser").available;
-        if (catalog.id === "clipboard") return getPlatformFeature("clipboard.history").available;
-        return true;
-    });
+    return SETTINGS_CATALOG.filter((catalog) => isFeatureRequirementMet(catalog.requiresFeature));
 }
 
 export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
@@ -162,6 +164,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         elementName: "settings-section-clipboard",
         panelName: "settings-panel-clipboard",
         where: "Settings > General > Clipboard",
+        requiresFeature: "clipboard.history",
         rows: [
             { key: "clipboard.enabled", label: "Clipboard history", purpose: "Whether copied clipboard content is recorded for the history feature; disabled by default." },
             { key: "clipboard.max-items", label: "Maximum clipboard items", purpose: "The number of clipboard history items to retain, from 1 through 1000; invalid stored values fall back to 100." },
@@ -172,12 +175,12 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         groupTitleKey: "settings.groupGeneral",
         id: "terminal",
         titleKey: "settings.groupTitleTerminal",
-        description: isLinux ? "Choose the executable used by Open Terminal here." : "Choose the command used by Open Terminal here.",
+        description: externalExecutableSetting("terminal.command").sectionDescription,
         elementName: "settings-section-terminal",
         panelName: "settings-panel-terminal",
         where: "Settings > General > Terminal",
         rows: [
-            { key: "terminal.command", label: "Terminal command", purpose: isLinux ? "Executable name or absolute path used by Open Terminal here; empty detects the first installed terminal." : "The command used by Open Terminal here; empty auto-detects pwsh, powershell, or cmd." },
+            { key: "terminal.command", label: "Terminal command", purpose: externalExecutableSetting("terminal.command").purpose },
         ],
     },
     {
@@ -230,7 +233,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         panelName: "settings-panel-video-player",
         where: "Settings > Editors > Video Player",
         rows: [
-            { key: "vlc-path", label: "VLC path", purpose: isLinux ? "The VLC executable path for formats Chromium cannot decode; empty searches PATH for vlc." : "The vlc.exe path used for formats Chromium cannot decode; empty enables auto-detection." },
+            { key: "vlc-path", label: "VLC path", purpose: externalExecutableSetting("vlc-path").purpose },
             { key: "video-stream.port", label: "Video stream port", purpose: "The local port used by the video streaming server." },
         ],
     },
@@ -266,7 +269,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
             ...(getPlatformFeature("browser.windowsSso").available
                 ? [{ key: "browser-windows-sso", label: "Windows single sign-on", purpose: "Send this device's Windows sign-in to Microsoft sign-in pages from browser profiles (not Incognito or Tor); off by default." } satisfies SettingsCatalogRow]
                 : []),
-            { key: "tor.exe-path", label: "Tor executable", purpose: isLinux ? "The Tor executable for Browser (Tor) mode; empty searches PATH for tor." : "The tor.exe path required for Browser (Tor) mode; empty disables it." },
+            { key: "tor.exe-path", label: "Tor executable", purpose: externalExecutableSetting("tor.exe-path").purpose },
             { key: "tor.socks-port", label: "Tor SOCKS port", purpose: "The SOCKS proxy port used by Tor." },
             { key: "tor.bookmarks-file", label: "Tor bookmarks", purpose: "The .link.json bookmarks file used for Browser (Tor) mode." },
         ],
@@ -276,12 +279,11 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         groupTitleKey: "settings.groupBrowser",
         id: "default-browser",
         titleKey: "settings.groupTitleDefaultBrowser",
-        description: isLinux
-            ? "Set Persephone as the Linux default browser for HTTP, HTTPS and HTML, inspect current selection, or remove its handler."
-            : "Register Persephone as a Windows default browser and inspect registration status.",
+        description: defaultBrowserDescriptor()?.catalogDescription ?? "",
         elementName: "settings-section-default-browser",
         panelName: "settings-panel-default-browser",
         where: "Settings > Browser > Default Browser",
+        requiresFeature: "desktop.defaultBrowser",
         rows: [],
     },
     {

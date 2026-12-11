@@ -2,6 +2,7 @@ import { clipboard, ClipboardItem } from "electron";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 import type { ClipboardFileList } from "../ipc/clipboard-ipc";
+import type { ClipboardFilesBackend } from "./clip-service";
 
 const EMPTY: ClipboardFileList = { paths: [], dropEffect: "none" };
 const GNOME_FORMAT = 'electron application/osclipboard;format="x-special/gnome-copied-files"';
@@ -23,7 +24,7 @@ function parseUriList(value: string): string[] {
     return paths;
 }
 
-export async function readLinuxClipboardFiles(): Promise<ClipboardFileList> {
+async function readLinuxClipboardFiles(): Promise<ClipboardFileList> {
     try {
         const items = await clipboard.read();
         for (const item of items) {
@@ -45,7 +46,7 @@ export async function readLinuxClipboardFiles(): Promise<ClipboardFileList> {
     return EMPTY;
 }
 
-export async function writeLinuxClipboardFiles(paths: string[], cut: boolean): Promise<boolean> {
+async function writeLinuxClipboardFiles(paths: string[], cut: boolean): Promise<boolean> {
     try {
         if (!paths.length) {
             clipboard.clear();
@@ -61,4 +62,8 @@ export async function writeLinuxClipboardFiles(paths: string[], cut: boolean): P
         console.error("Failed to write Linux file clipboard:", err);
         return false;
     }
+}
+
+export function createLinuxClipboardFilesBackend(): ClipboardFilesBackend {
+    return { readFiles: readLinuxClipboardFiles, writeFiles: writeLinuxClipboardFiles };
 }

@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import { app as electronApp } from "electron";
 import { getAssetPath } from "../utils";
-import { getPlatformFeature } from "../../shared/platform-features";
+import { featureUnavailableReason } from "../../shared/platform-features";
 
-const clipboardHistoryAvailability = getPlatformFeature("clipboard.history");
+const clipboardHistoryUnavailableReason = featureUnavailableReason("clipboard.history");
 
 // ——— Server identity ————————————————————————————————————————————————————————
 
@@ -26,9 +26,9 @@ export const SERVER_INSTRUCTIONS = [
     "- `page` and `pages.activePage` stay the active work page while a right-pinned popover is open; the popover page is `pages.popoverPage`.",
     "- Browser and board pages: `pages[i].editor`; Persephone's own window: `window.screen`.",
     "- Documentation: `guides`; to show a guide to the user, open it (never copy its text into a page), see `guides.$help`. The `persephone://guides/*` resources are the same files.",
-    clipboardHistoryAvailability.available
+    clipboardHistoryUnavailableReason === undefined
         ? "- Clipboard history: `clipboard`, present only when `clipboard.enabled` is true; it is stored history, never the live OS clipboard."
-        : `- Clipboard history is unavailable: ${"reason" in clipboardHistoryAvailability ? clipboardHistoryAvailability.reason : ""}`,
+        : `- Clipboard history is unavailable: ${clipboardHistoryUnavailableReason}`,
 ].join("\n");
 
 // ——— Guides ————————————————————————————————————————————————————————————————

@@ -1,12 +1,8 @@
 import type { BoardOpenTerminalRequest } from "../../../ipc/board-bridge/port-protocol";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { codedError } from "../../../shared/coded-error";
-import { isWindows } from "../../../shared/platform";
 import { boardTrustService } from "../../board-trust-service";
-import { openTerminalAt } from "../../terminal-launcher";
-import {
-    validateStartupPlatform, validateTerminalArgv, validateTerminalCwd, validateTerminalShell, validateWindowsStartupCwd,
-} from "../../terminal-startup-command";
+import { openTerminalAt, validateTerminalRequest } from "../../terminal-launcher";
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 import { hostRequest } from "./context";
 import { BoardRpcError, asBoardRpcError } from "./errors";
@@ -21,12 +17,7 @@ function validateRequest(value: unknown): BoardOpenTerminalRequest {
     if (Object.keys(request).some((key) => !["cwd", "argv", "shell"].includes(key))) {
         throw new BoardRpcError("invalid-argument", "Terminal request accepts only cwd, argv, and shell.");
     }
-    const cwd = validateTerminalCwd(request.cwd);
-    const argv = validateTerminalArgv(request.argv);
-    const shell = validateTerminalShell(request.shell);
-    validateStartupPlatform(shell);
-    if (isWindows && argv) validateWindowsStartupCwd(cwd);
-    return { cwd, ...(argv ? { argv } : {}), ...(shell ? { shell } : {}) };
+    return validateTerminalRequest(request);
 }
 
 function requireExecutionGrant(entry: BoardBridgeConnection): void {
@@ -61,8 +52,7 @@ export function createTerminalHandlers() {
                     throw new BoardRpcError("cancelled", "The board host changed before the terminal could launch.");
                 }
                 requireExecutionGrant(entry);
-                validateTerminalCwd(request.cwd);
-                if (isWindows && request.argv) validateWindowsStartupCwd(request.cwd);
+                validateTerminalRequest(request);
                 try {
                     await openTerminalAt(request.cwd, command, request);
                 } catch (error: unknown) {

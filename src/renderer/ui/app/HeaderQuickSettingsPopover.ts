@@ -1,6 +1,6 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { englishMessage, t } from "../../../shared/i18n/t";
-import { getPlatformFeature } from "../../../shared/platform-features";
+import { getPlatformFeature, isFeatureRequirementMet, type PlatformFeatureId } from "../../../shared/platform-features";
 import { settings } from "../../api/settings";
 import { PopoverView, type PopoverViewProps } from "../../uikit/Popover/PopoverView";
 import { SwitchView } from "../../uikit/Switch/SwitchView";
@@ -24,14 +24,16 @@ export interface QuickServiceEntry {
     /** Registry name, not a node: an icon element is single-use, so each row builds its own. */
     icon: IconName;
     iconColor?: string;
+    /** The platform feature this entry needs; the entry is hidden when it is unavailable. */
+    requiresFeature?: PlatformFeatureId;
 }
 
 const QUICK_SERVICE_ENTRIES: readonly QuickServiceEntry[] = [
     // The same icons these services carry in Tools & Editors, so one service reads the same
     // wherever it appears.
     { key: "mcp.enabled", labelKey: "shell.mCP", icon: "mcp" },
-    { key: "mneme.enabled", labelKey: "shell.mneme", icon: "memory", iconColor: MEMORY_ICON_COLOR },
-    { key: "clipboard.enabled", labelKey: "shell.clipboardListener", icon: "paste" },
+    { key: "mneme.enabled", labelKey: "shell.mneme", icon: "memory", iconColor: MEMORY_ICON_COLOR, requiresFeature: "memory.mnemeSidecar" },
+    { key: "clipboard.enabled", labelKey: "shell.clipboardListener", icon: "paste", requiresFeature: "clipboard.history" },
 ];
 
 function quickServiceLabel(entry: QuickServiceEntry): string {
@@ -64,10 +66,7 @@ class HeaderQuickSettingsContentView extends VanillaView<HeaderQuickSettingsCont
 
     protected onMount(): void {
         const snipAvailable = getPlatformFeature("screen.snip").available;
-        const visibleServices = QUICK_SERVICE_ENTRIES.filter((entry) =>
-            entry.key === "mneme.enabled"
-                ? getPlatformFeature("memory.mnemeSidecar").available
-                : entry.key !== "clipboard.enabled" || getPlatformFeature("clipboard.history").available);
+        const visibleServices = QUICK_SERVICE_ENTRIES.filter((entry) => isFeatureRequirementMet(entry.requiresFeature));
         this.root.append(
             ...(snipAvailable ? [
                 this.createSnipRow(t("shell.snipScreen"), true),

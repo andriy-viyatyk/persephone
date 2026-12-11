@@ -1,13 +1,7 @@
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { isKeyInside } from "../shared/path-containment";
-import { comparePathKey } from "./utils";
-
-interface SensitiveFolders {
-    blockAll: string[];
-    blockSelf: string[];
-}
+import type { FileAccessRoots, SensitiveFolders } from "./file-system-access-policy";
 
 let rootLibraryEntries: string[] | undefined;
 
@@ -55,54 +49,12 @@ function sensitiveFolders(): SensitiveFolders {
             path.join(home, ".mozilla"),
             path.join(home, ".pki"),
         ]),
-        blockSelf: definedPaths(["/", home]),
+        // The engine refuses the filesystem root itself.
+        blockSelf: definedPaths([home]),
     };
 }
 
-function protectedPathKeys(folders: SensitiveFolders): SensitiveFolders {
-    const withResolvedIdentities = (values: string[]): string[] => {
-        const keys = new Set<string>();
-        for (const folder of values) {
-            keys.add(comparePathKey(folder));
-            try {
-                keys.add(comparePathKey(fs.realpathSync.native(folder)));
-            } catch { /* Keep the lexical identity when it does not resolve. */ }
-        }
-        return [...keys];
-    };
-
-    return {
-        blockAll: withResolvedIdentities(folders.blockAll),
-        blockSelf: withResolvedIdentities(folders.blockSelf),
-    };
-}
-
-function candidatePaths(filePath: string): string[] {
-    const candidates = [comparePathKey(filePath)];
-    try {
-        candidates.push(comparePathKey(fs.realpathSync.native(filePath)));
-    } catch {
-        try {
-            const parent = fs.realpathSync.native(path.dirname(filePath));
-            candidates.push(comparePathKey(path.join(parent, path.basename(filePath))));
-        } catch { /* Neither target nor immediate parent resolves; retain the supplied path. */ }
-    }
-    return candidates;
-}
-
-function isSensitive(candidateKey: string, folders: SensitiveFolders): boolean {
-    // resolvedPathCompareKey removes the slash from `/`, so its empty key must be handled first.
-    if (candidateKey === "") return true;
-    for (const folderKey of folders.blockAll) {
-        if (folderKey !== "" && (isKeyInside(folderKey, candidateKey) || isKeyInside(candidateKey, folderKey))) return true;
-    }
-    return folders.blockSelf.some((folderKey) =>
-        folderKey !== "" && (candidateKey === folderKey || isKeyInside(candidateKey, folderKey)));
-}
-
-/** Classify an absolute Linux target without changing the path shown in the browser prompt. */
-export function fileSystemAccessToPromptLinux(filePath: string): boolean {
-    if (!path.isAbsolute(filePath)) return false;
-    const folders = protectedPathKeys(sensitiveFolders());
-    return !candidatePaths(filePath).some((candidateKey) => isSensitive(candidateKey, folders));
-}
+export const linuxFileAccessRoots: FileAccessRoots = {
+    precheck: (filePath) => path.isAbsolute(filePath),
+    sensitiveFolders,
+};

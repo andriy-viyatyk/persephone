@@ -1,4 +1,4 @@
-import { isWindows } from "./platform";
+import { toForwardSlashPath } from "./platform";
 
 const MIME_TYPES: Record<string, string> = {
     ".aac": "audio/aac",
@@ -63,7 +63,7 @@ const MIME_TYPES: Record<string, string> = {
 export function mimeTypeForPath(name: string): string {
     const inputPath = name.split(/[?#]/, 1)[0];
     const isUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(name);
-    const pathName = isWindows || isUrl ? inputPath.replace(/\\/g, "/") : inputPath;
+    const pathName = isUrl ? inputPath.replace(/\\/g, "/") : toForwardSlashPath(inputPath);
     const basename = pathName.slice(pathName.lastIndexOf("/") + 1);
     const dot = basename.lastIndexOf(".");
     if (dot <= 0) return "application/octet-stream";

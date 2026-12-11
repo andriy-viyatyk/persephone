@@ -15,7 +15,7 @@ import { ui } from "../../api/ui";
 import { settings } from "../../api/settings";
 import { createLinkData } from "../../../shared/link-data";
 import { fpBasename, fpJoin } from "../../core/utils/file-path";
-import { isWindows } from "../../../shared/platform";
+import { toForwardSlashPath } from "../../../shared/platform";
 import { toClipboard } from "../../api/clipboard";
 import { DirectoryWatcher } from "../../api/file-watcher";
 import { decodeGitTreeLink, encodeGitTreeLink } from "../../content/git-tree-link";
@@ -508,7 +508,7 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
         // diff itself is still valid (HEAD vs empty). Left ungated for now —
         // the common M/A/?/staged cases work; revisit if it proves problematic.
         const absPath = fpJoin(repoRoot, change.path);
-        const norm = (p?: string | null) => p && (isWindows ? p.replace(/\\/g, "/") : p);
+        const norm = (p?: string | null) => p && toForwardSlashPath(p);
         // Skip redundant navigation. The file's diff is already the
         // page's main editor → nothing to do (also covers slow repeat clicks).
         if (norm(this.page.mainEditor?.getNavigatorTarget?.()?.filePath) === norm(absPath)) {

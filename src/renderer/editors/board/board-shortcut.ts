@@ -8,7 +8,7 @@ import { boardDisplayText, boardMetadataKeys, ensureBoardDisplayText } from "../
 import { readBoardManifest } from "../../api/boards/board-manifest-io";
 import { renderBoardIconDataUrl } from "./board-window-icon";
 import { getPlatformFeature } from "../../../shared/platform-features";
-import { isLinux } from "../../../shared/platform";
+import { boardShortcutExtension, isLinux } from "../../../shared/platform";
 import { getLinuxBoardShortcutDialogOptions } from "./linux-board-shortcut-options";
 
 function safeShortcutName(name: string): string {
@@ -40,8 +40,8 @@ export async function createBoardShortcutCore(
         : isLinux
             ? await getLinuxBoardShortcutDialogOptions(fileName)
             : {
-                defaultPath: fpJoin(root, `${fileName}.lnk`),
-                filters: [{ name: t("shell.boardShortcutFileType"), extensions: ["lnk"] }],
+                defaultPath: fpJoin(root, `${fileName}${boardShortcutExtension}`),
+                filters: [{ name: t("shell.boardShortcutFileType"), extensions: [boardShortcutExtension.slice(1)] }],
             };
     const dialogPath = shortcutOptions ? await fs.showSaveDialog(shortcutOptions) : undefined;
     const linkPath = options?.linkPath ?? dialogPath;

@@ -13,7 +13,7 @@ import { t } from "../../../../shared/i18n/t";
 import type { AudioProcessingStatus } from "../../../../ipc/audio-channels";
 import { MICROPHONE_TUNING, type MicrophoneNotch } from "../../../../shared/microphone-cleaning-types";
 import { microphoneSettings } from "../../../api/speech/microphone-settings";
-import { getPlatformFeature, translatedUnavailableReason } from "../../../../shared/platform-features";
+import { translatedFeatureUnavailableReason } from "../../../../shared/platform-features";
 import { NumberField } from "../fields/NumberField";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
@@ -45,10 +45,9 @@ export class MicrophoneAudioSectionView extends VanillaView<Record<string, never
         this.cleanCheckbox.mount();
         this.root.append(cleanRow);
 
-        const cancellation = getPlatformFeature("audio.computerCancellation");
-        if ("reasonMessage" in cancellation) {
-            const reason = translatedUnavailableReason(cancellation);
-            this.root.append(panel({ paddingBottom: "md" }, text(t("settings.microphoneCancellationUnavailable", { reason }), { color: "light", size: "xs" })));
+        const cancellationReason = translatedFeatureUnavailableReason("audio.computerCancellation");
+        if (cancellationReason !== undefined) {
+            this.root.append(panel({ paddingBottom: "md" }, text(t("settings.microphoneCancellationUnavailable", { reason: cancellationReason }), { color: "light", size: "xs" })));
         }
 
         const attenuationRow = panel({ direction: "row", align: "center", gap: "md", paddingBottom: "md" });
