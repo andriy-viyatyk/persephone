@@ -23,6 +23,7 @@ export interface SiteExtensionSource {
     readonly host: string;
     readonly hosts: string[];
     readonly fetchHosts: string[];
+    readonly requestRules: SiteExtensionRecord["requestRules"];
     /** JSON text injected as `params`. */
     readonly params: string;
     /** Equal identity means "the same extension". */
@@ -52,6 +53,7 @@ export class SavedSiteExtensionSource implements SiteExtensionSource {
     readonly name: string;
     readonly hosts: string[];
     readonly fetchHosts: string[];
+    readonly requestRules: SiteExtensionRecord["requestRules"];
     readonly params = "{}";
     readonly claimsUnownedPageExtension = false;
     readonly retainsFailedDocument = false;
@@ -65,6 +67,7 @@ export class SavedSiteExtensionSource implements SiteExtensionSource {
         this.name = extension.name;
         this.hosts = [...extension.hosts];
         this.fetchHosts = [...extension.fetchHosts];
+        this.requestRules = extension.requestRules.map((rule) => ({ ...rule }));
     }
 
     get identity(): string { return `saved:${this.id}`; }
@@ -91,6 +94,7 @@ export class TemporarySiteExtensionSource implements SiteExtensionSource {
     readonly host: string;
     readonly hosts: string[];
     readonly fetchHosts: string[] = [];
+    readonly requestRules: SiteExtensionRecord["requestRules"] = [];
     readonly params: string;
     readonly claimsUnownedPageExtension = true;
     readonly retainsFailedDocument = true;

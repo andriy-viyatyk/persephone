@@ -150,7 +150,9 @@ board-pipe IPC chunk and fallback-buffer limits. `/src/shared/board-network-guar
 shared private-address check and DNS-pinned lookup used for board network requests. `/src/shared/origin-label.ts`
 builds the origin label shown on host-drawn browser surfaces and `/src/shared/safe-download-filename.ts`
 sanitizes the file names of downloads captured for automation. `/src/shared/mime-types.ts` maps filename
-extensions to MIME types for main and renderer consumers. The main-process
+extensions to MIME types for main and renderer consumers. `/src/shared/site-extension-request-rules.ts`
+owns the process-neutral manifest/trust rule validation, ordered equality, and bounded matcher compiler.
+The main-process
 `/src/main/board-pipe-range-reader.ts` owns board-pipe range resolution, reply validation, and
 bounded continuation reads for both board protocol and video-stream responses.
 
@@ -214,7 +216,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── settings-effects.ts # Settings-driven process and feature side effects
 │   ├── browser-profiles.ts # Internal browser-profile rules, partition lookup, and permission IPC
 │   ├── browser-sessions/    # Renderer clients for board-owned browser-session IPC and page state
-│   ├── site-extensions.ts  # Site-extension validation, listings, and trust summary
+│   ├── site-extensions.ts  # Site-extension manifests, listings, trust summary, and active request-rule snapshots
+│   ├── site-extension-request-rules.ts # Ordered request-rule snapshot publisher and first-navigation readiness
 │   ├── speech/             # Shared speech provider, typed session and microphone services
 │   │   ├── SpeechTranscriptionProvider.ts
 │   │   ├── SpeechSessionClient.ts
@@ -1232,6 +1235,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   ├── tools/              # Advertised tool definitions — call, the whole manifest
 │   └── ai-vision/          # Main-process AiVision roots, service descriptors, and gated main scripting
 ├── browser-service.ts      # Browser composition and IPC-facing service surface
+├── site-extension-request-service.ts # Per-session saved-extension request blocking and snapshot compilation
 ├── browser-session/         # Board-owned session windows, profile routing, and host navigation policy
 ├── media-grants.ts         # One-shot recording, voice-typing, transcript and audio-window grant instances
 ├── one-shot-frame-grant.ts # Reusable one-shot grant lifecycle and optional frame binding
@@ -1241,6 +1245,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── file-system-access-policy-linux.ts # Linux sensitive-folder roots
 ├── browser-service-composition.ts # Injects shared guest lookup into browser/CDP/network services
 ├── browser/                # Browser guest registration and per-guest policies
+│   ├── browser-partition-policy.ts # Persistent browser-profile partition predicate shared with request-rule registration
 │   ├── page-owner.ts       # pageOwnerOf: the one "whose page is this WebContents" answer (tab/popup/pending, lazy isPrivate) plus guest-IPC policy
 │   ├── BrowserGuestRegistry.ts # Key/WebContents lookup and guest registration ownership
 │   ├── BrowserPopupRegistry.ts # Real popup ownership, metadata (findByWebContents), events, and teardown

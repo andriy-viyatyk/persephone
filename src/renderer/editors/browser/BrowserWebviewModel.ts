@@ -19,6 +19,7 @@ export class BrowserWebviewModel {
     private readonly detachGuest = new Map<string, () => void>();
     private readonly registeredGuests = new Set<string>();
     private readonly pendingLoads = new Map<string, string>();
+    private readonly initialNavigationHeld = new Set<string>();
     /** Fired after a guest is removed from a tab (tab closed, view unmounted, editor disposed). Not "tab released": the tab may live on. */
     readonly guestDetached = new Subscription<string>();
     readonly guestMessages: BrowserGuestMessageRouter;
@@ -42,7 +43,7 @@ export class BrowserWebviewModel {
             this.readiness.markLoaded(tabId);
             this.registeredGuests.add(tabId);
             const pendingUrl = this.pendingLoads.get(tabId);
-            if (pendingUrl !== undefined) {
+            if (pendingUrl !== undefined && !this.initialNavigationHeld.has(tabId)) {
                 this.pendingLoads.delete(tabId);
                 this.loadReady(webview, pendingUrl);
             }
@@ -54,11 +55,25 @@ export class BrowserWebviewModel {
         webview.addEventListener("dom-ready", onDomReady);
         this.detachGuest.set(tabId, () => webview.removeEventListener("dom-ready", onDomReady));
     }
+    holdInitialNavigation(tabId: string): void { this.initialNavigationHeld.add(tabId); }
+    private isInitialNavigationHeld(tabId: string): boolean { return this.initialNavigationHeld.has(tabId); }
+    releaseInitialNavigation(tabId: string, intendedUrl: string): void {
+        this.initialNavigationHeld.delete(tabId);
+        const url = this.pendingLoads.get(tabId) ?? intendedUrl;
+        const webview = this.get(tabId);
+        if (!webview) { this.pendingLoads.set(tabId, url); return; }
+        this.pendingLoads.delete(tabId);
+        // A held webview was created without `src`, and a guest with no `src` never fires
+        // `dom-ready`, so the first navigation is the `src` assignment itself.
+        if (this.isReady(tabId)) this.loadReady(webview, url);
+        else webview.src = url;
+    }
     /** Remove the exact guest owned by a view, then announce it on `guestDetached`. */
     detach(tabId: string, webview: Electron.WebviewTag): boolean {
         if (this.get(tabId) !== webview) return false;
         this.webviewRefs.delete(tabId);
         this.pendingLoads.delete(tabId);
+        this.initialNavigationHeld.delete(tabId);
         this.detachGuest.get(tabId)?.();
         this.detachGuest.delete(tabId);
         if (this.registeredGuests.delete(tabId)) this.model.guest.unregister(tabId);
@@ -76,6 +91,7 @@ export class BrowserWebviewModel {
         const webview = this.get(tabId);
         if (!webview) return;
         this.model.guest.noteNavigation(tabId, { kind: "load", url });
+        if (this.initialNavigationHeld.has(tabId)) { this.pendingLoads.set(tabId, url); return; }
         if (!this.isReady(tabId)) { this.pendingLoads.set(tabId, url); return; }
         this.loadReady(webview, url);
     }
@@ -105,7 +121,7 @@ export class BrowserWebviewModel {
         this.model = model;
         this.guestMessages = new BrowserGuestMessageRouter(model);
         this.exclusiveAccess = new BrowserExclusiveAccessModel(model);
-        model.tabReleased.subscribe((tabId) => { this.pendingLoads.delete(tabId); });
+        model.tabReleased.subscribe((tabId) => { this.pendingLoads.delete(tabId); this.initialNavigationHeld.delete(tabId); });
     }
 
     /** Get the active tab's webview element. */
@@ -115,18 +131,23 @@ export class BrowserWebviewModel {
     };
 
     goBack = () => {
-        this.model.guest.noteNavigation(this.model.state.get().activeTabId, { kind: "back" });
+        const tabId = this.model.state.get().activeTabId;
+        if (this.isInitialNavigationHeld(tabId)) return;
+        this.model.guest.noteNavigation(tabId, { kind: "back" });
         this.getActiveWebview()?.goBack();
     };
 
     goForward = () => {
-        this.model.guest.noteNavigation(this.model.state.get().activeTabId, { kind: "forward" });
+        const tabId = this.model.state.get().activeTabId;
+        if (this.isInitialNavigationHeld(tabId)) return;
+        this.model.guest.noteNavigation(tabId, { kind: "forward" });
         this.getActiveWebview()?.goForward();
     };
 
     reloadOrStop = () => {
         const wv = this.getActiveWebview();
         if (!wv) return;
+        if (this.isInitialNavigationHeld(this.model.state.get().activeTabId)) return;
         if (this.model.activeTab?.loading) {
             this.resetTranslationForReload();
             wv.stop();
@@ -140,6 +161,7 @@ export class BrowserWebviewModel {
      *  armed atomically with the reload (see browser-service.ts). */
     hardReload = () => {
         const { activeTabId } = this.model.state.get();
+        if (this.isInitialNavigationHeld(activeTabId)) return;
         if (!this.get(activeTabId)) return;
         this.resetTranslationForReload(activeTabId);
         this.model.siteExtensions.onNavigationStarted(activeTabId, true, false);
@@ -166,7 +188,7 @@ export class BrowserWebviewModel {
     /** Reload the active tab, even while it is still loading (unlike `reloadOrStop`). */
     reload = () => {
         const wv = this.getActiveWebview();
-        if (!wv) return;
+        if (!wv || this.isInitialNavigationHeld(this.model.state.get().activeTabId)) return;
         this.resetTranslationForReload();
         this.model.siteExtensions.onNavigationStarted(this.model.state.get().activeTabId, true, false);
         this.model.guest.noteNavigation(this.model.state.get().activeTabId, { kind: "reload" });
@@ -210,7 +232,7 @@ export class BrowserWebviewModel {
     ): void {
         if (!this.model.state.get().tabs.some((tab) => tab.id === internalTabId)) return;
         const webview = this.get(internalTabId);
-        if (webview && this.isReady(internalTabId)) {
+        if (webview && this.isReady(internalTabId) && !this.isInitialNavigationHeld(internalTabId)) {
             let canGoBack: boolean;
             try {
                 canGoBack = webview.canGoBack();

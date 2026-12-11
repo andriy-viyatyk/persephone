@@ -1,7 +1,13 @@
+export interface SiteExtensionRequestRule {
+    match: string;
+    action: "block";
+}
+
 export interface SiteExtensionCreateOptions {
     name: string;
     hosts: string[];
     fetchHosts?: string[];
+    requestRules?: SiteExtensionRequestRule[];
     description?: string;
 }
 
@@ -27,12 +33,14 @@ export interface SiteExtensionAgentListing {
     version?: string;
     hosts?: string[];
     fetchHosts?: string[];
+    requestRules?: SiteExtensionRequestRule[];
     scriptPath?: string;
     status: "valid" | "invalid" | "conflict";
     reason?: string;
     conflictingHosts?: string[];
     trustState: "untrusted" | "trusted" | "disabled";
     hostsChangedSinceTrust: boolean | undefined;
+    requestRulesChangedSinceTrust: boolean | undefined;
 }
 
 export interface SiteExtensionReloadResult {

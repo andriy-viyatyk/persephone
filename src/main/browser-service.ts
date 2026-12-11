@@ -36,13 +36,8 @@ import { clearCdpTargetState } from "./cdp-service";
 import { appPartition, fileAccessPersistPartition } from "./constants";
 import { clearProfilePermissionDecisions, getSitePermissionEntries, hasSavedProfilePermissionDecisions, listProfilePermissionDecisions, removeProfilePermissionDecision, resetSitePermissionDecisions, setSitePermissionDecision } from "./site-permission-store";
 import { resolvePermissionRequest, settlePermissionRequestsForWebContents } from "./permission-policy-service";
-
-function isPersistentBrowserProfilePartition(partition: unknown): partition is string {
-    return typeof partition === "string"
-        && partition.startsWith("persist:browser-")
-        && partition.length > "persist:browser-".length
-        && partition.length <= 256;
-}
+import { isPersistentBrowserProfilePartition } from "./browser/browser-partition-policy";
+import { registerSiteExtensionRequestSession } from "./site-extension-request-service";
 
 // Track sessions whose User-Agent has already been cleaned
 const cleanedSessions = new WeakSet<Electron.Session>();
@@ -185,6 +180,7 @@ export function initializeBrowserService(): void {
                 }
                 return;
             }
+            registerSiteExtensionRequestSession(params.partition);
             if (!argumentsList.includes("--persephone-webmcp-enabled")) {
                 webPreferences.additionalArguments = [...argumentsList, "--persephone-webmcp-enabled"];
             }

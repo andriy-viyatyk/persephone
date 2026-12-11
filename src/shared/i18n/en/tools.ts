@@ -102,6 +102,8 @@ export const toolsCatalog = {
     removeExtension: { message: "Remove extension" },
     hosts: { message: "Hosts:" },
     fetchHosts: { message: "Fetch hosts:" },
+    requestRules: { message: "Request block rules:" },
+    noRequestRules: { message: "None" },
     noFetchHosts: { message: "None" },
     problem: { message: "Problem:" },
     conflict: { message: "Conflict:" },
@@ -109,7 +111,7 @@ export const toolsCatalog = {
     folder: { message: "Folder:" },
     deletedFolderTrust: { message: "deleted outside Persephone; revoke the leftover trust" },
     trust: { message: "Trust:" },
-    trustChanged: { message: "the host list changed since you trusted it; the browser will ask again" },
+    trustChanged: { message: "the hosts or request rules changed since you trusted it; the browser will ask again" },
     extensionReloadRequired: { message: "Trust or enabled state changed. Pages that already ran an extension keep their current code and model until you reload or navigate." },
 
     storybookDark: { message: "Dark" },

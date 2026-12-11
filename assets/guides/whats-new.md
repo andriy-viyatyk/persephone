@@ -15,6 +15,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 ### New Features
 
 - **Quickly switch between chosen dark and light themes.** Set either default from a theme tile's context menu in Settings, then apply it from the header's quick settings. The two slots are independent and can point to the same theme.
+- **Saved site extensions can block matching browser requests.** Declare block-only request rules in an extension manifest; the Trust bar lists each pattern, and rules apply to later requests on the extension's HTTPS hosts.
 - **Git works without a separate installation:** Git integration is on by default and Persephone includes Git. Working-copy features use a suitable system Git when available or the bundled Git, with a selector and status in Settings.
 - **Published boards install and update from Git releases.** Board Info lists releases, branches, and commits, shows local changes, and lets you discard tracked edits. Check out a branch or commit to pin a board, then use **Back to the latest release** to resume stable updates.
 - **Publish, push and release boards from Board Info.** A local board can be published to a registered Git catalog (folder `boards/<id>`, files reviewed first, data and logs left out by default) and becomes a Git board where it is, keeping its trust and data. **Push** sends later changes and **Release** bumps the manifest version and pushes the commit with its `<id>-v<version>` tag. Changes someone else made to other files of the board are brought in first; a protected branch gets a pull request on GitHub.

@@ -1,4 +1,5 @@
 import { validateSiteExtensionFetchHosts } from "../../shared/site-extension-hosts";
+import { validateSiteExtensionRequestRules, sameSiteExtensionRequestRules } from "../../shared/site-extension-request-rules";
 import { fpJoin } from "../core/utils/file-path";
 import { pages } from "./pages";
 import { fs } from "./fs";
@@ -65,6 +66,7 @@ async function list(): Promise<SiteExtensionAgentListing[]> {
                 version: listing.version,
                 hosts: [...listing.hosts],
                 fetchHosts: [...listing.fetchHosts],
+                requestRules: listing.requestRules.map((rule) => ({ ...rule })),
                 scriptPath: listing.scriptPath,
             } : {}),
             status: listing.status,
@@ -74,6 +76,9 @@ async function list(): Promise<SiteExtensionAgentListing[]> {
             hostsChangedSinceTrust: grant && hasHostList
                 ? (!sameSiteExtensionHostSet(grant.hosts, listing.hosts) || !sameSiteExtensionHostSet(grant.fetchHosts, listing.fetchHosts))
                 : undefined,
+            requestRulesChangedSinceTrust: grant && hasHostList
+                ? !sameSiteExtensionRequestRules(grant.requestRules, listing.requestRules)
+                : undefined,
         };
     });
 }
@@ -82,7 +87,7 @@ async function create(id: string, options: SiteExtensionCreateOptions): Promise<
     const [validId, rawOptions] = validateCallArguments("siteExtensions.create", [id, options], CREATE_ARGUMENTS, { maxArgs: 2 });
     if (typeof validId !== "string" || !isValidSiteExtensionId(validId)) throw new Error("Invalid site extension id; use lower-case letters, digits, and hyphens.");
     if (!isObject(rawOptions)) throw new Error("Site extension options must be an object.");
-    const allowedKeys = new Set(["name", "hosts", "fetchHosts", "description"]);
+    const allowedKeys = new Set(["name", "hosts", "fetchHosts", "requestRules", "description"]);
     const unknownKeys = Object.keys(rawOptions).filter((key) => !allowedKeys.has(key));
     if (unknownKeys.length) throw new Error(`Unknown site extension option${unknownKeys.length === 1 ? "" : "s"}: ${unknownKeys.join(", ")}.`);
 
@@ -99,6 +104,8 @@ async function create(id: string, options: SiteExtensionCreateOptions): Promise<
     if (!hosts) throw new Error("Site extension hosts must contain exact lower-case hostnames.");
     const fetchHosts = validateSiteExtensionFetchHosts(rawOptions.fetchHosts === undefined ? [] : rawOptions.fetchHosts);
     if (!fetchHosts) throw new Error("fetchHosts must contain at most 32 exact lower-case DNS hostnames.");
+    const requestRules = validateSiteExtensionRequestRules(rawOptions.requestRules === undefined ? [] : rawOptions.requestRules);
+    if (!requestRules) throw new Error('requestRules must contain at most 32 rules using action "block" and ||hostname^ or an http(s) URL prefix with * wildcards.');
     const description = rawOptions.description;
     if (description !== undefined && typeof description !== "string") throw new Error("Site extension description must be a string when provided.");
 
@@ -125,6 +132,7 @@ async function create(id: string, options: SiteExtensionCreateOptions): Promise<
             : `Site extension for ${name.trim()}.`,
         hosts,
         fetchHosts,
+        requestRules,
         script: "extension.js",
     };
     await fs.write(manifestPath, JSON.stringify(manifest, null, 2));

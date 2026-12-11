@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Request rule probe</title>
+<output id="top">waiting</output>
+<output id="frame">waiting</output>
+<iframe id="probe-frame"></iframe>
+<script>
+const run = crypto.randomUUID();
+const topOutput = document.querySelector("#top");
+const frameOutput = document.querySelector("#frame");
+window.__requestRuleResults = { top: "waiting", frame: "waiting" };
+window.addEventListener("message", (event) => {
+    if (event.origin !== "https://localhost:17868" || event.data?.run !== run) return;
+    window.__requestRuleResults.frame = event.data.result;
+});
+const image = new Image();
+image.onload = () => { window.__requestRuleResults.top = "loaded"; topOutput.textContent = "loaded"; };
+image.onerror = () => { window.__requestRuleResults.top = "blocked"; topOutput.textContent = "blocked"; };
+image.src = `http://127.0.0.1:17867/browser/site-extensions/request-probe.svg?run=${run}-top`;
+document.querySelector("#probe-frame").src = `https://localhost:17868/browser/site-extensions/request-rules-frame.html?run=${run}`;
+</script>

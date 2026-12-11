@@ -2,6 +2,7 @@ import { siteExtensionStore } from "../../api/site-extensions";
 import type { SiteExtensionRecord } from "../../api/site-extensions";
 import type { SiteExtensionReloadResult, SiteActionOutcome } from "../../api/types/site-extensions";
 import { siteExtensionTrust, sameSiteExtensionHostSet } from "../../api/site-extension-trust";
+import { sameSiteExtensionRequestRules } from "../../../shared/site-extension-request-rules";
 import { api } from "../../../ipc/renderer/api";
 import type { SiteActionItem } from "../../../shared/site-extension-actions";
 import { SiteExtensionTrustPrompt, SiteExtensionTrustPrompts } from "./site-extension-trust-prompt";
@@ -170,12 +171,13 @@ export class BrowserSiteExtensionController {
         const current = await siteExtensionStore.findForHost(prompt.host).catch((): undefined => undefined);
         if (!documentCurrent()) return "not-current";
         if (!current || current.id !== prompt.id || !sameSiteExtensionHostSet(current.hosts, prompt.hosts)
-            || !sameSiteExtensionHostSet(current.fetchHosts, prompt.fetchHosts)) {
+            || !sameSiteExtensionHostSet(current.fetchHosts, prompt.fetchHosts)
+            || !sameSiteExtensionRequestRules(current.requestRules, prompt.requestRules)) {
             if (current) this.prompts.set(SiteExtensionTrustPrompt.from(current, tabId, documentId, prompt.host));
             else this.prompts.set({ ...prompt, available: false });
             return current ? "changed" : "unavailable";
         }
-        await siteExtensionTrust.trust(current.id, prompt.hosts, prompt.fetchHosts);
+        await siteExtensionTrust.trust(current.id, prompt.hosts, prompt.fetchHosts, prompt.requestRules);
         if (!documentCurrent()) return "trusted";
         this.prompts.clear(tabId, documentId);
         await this.injectSource(this.savedSource(current, prompt.host), tabId, documentId);

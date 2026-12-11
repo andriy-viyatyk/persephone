@@ -128,6 +128,7 @@ export const browserCatalog = {
     siteExtensionTrustPromptSingleHost: { message: "Site extension {name} wants to run on {host}. This script can do anything available to your signed-in site session.", note: "Trust prompt; `{name}` is the extension name and `{host}` is a site hostname." },
     siteExtensionFetchDisclosure: { message: "Cookieless HTTPS fetch access: {hosts}.", note: "Trusted cross-host fetch destinations." },
     siteExtensionNoFetchDisclosure: { message: "Cookieless cross-host fetch access: none." },
+    siteExtensionRequestRulesDisclosure: { message: { one: "It will block {count} request pattern: {rules}. Reload to affect requests already made.", other: "It will block {count} request patterns: {rules}. Reload to affect requests already made." }, note: "Trust prompt, shown only when the extension declares block rules; `{count}` is their number and `{rules}` lists their match patterns." },
     siteExtensionTrustPromptInvalid: { message: "Site extension {name} is no longer valid for {host}; no trust was granted.", note: "Trust warning; `{name}` is the extension name and `{host}` is a site hostname." },
     torStatusConnecting: { message: "Connecting to Tor network..." },
     torStatusConnected: { message: "Connected to Tor" },
@@ -150,4 +151,4 @@ export const browserCatalog = {
     profileColorLimeGreen: { message: "Lime Green" },
     profileColorCornflowerBlue: { message: "Cornflower Blue" },
     profileColorSienna: { message: "Sienna" },
-} satisfies Record<string, EnglishCatalogEntry>;
+} as const satisfies Record<string, EnglishCatalogEntry>;

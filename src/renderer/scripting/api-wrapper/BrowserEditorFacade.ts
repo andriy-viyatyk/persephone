@@ -13,6 +13,7 @@ import { resolveElementLocator } from "../../automation/locator";
 import { createRemoteProxy, DEFAULT_MAX_LENGTH, type IAiNodeShape, type IAiVisible, type IAiVisionDescriptor, type IAiVisionShape } from "ai-vision";
 import type { IBrowserEditor, IBrowserElementLocator, IBrowserTab, IBrowserDialogPolicy, IBrowserViewportOptions, ITemporarySiteExtensionOptions, ITemporarySiteExtensionAttachResult, ITemporarySiteExtensionDetachResult, ITemporarySiteExtensionListItem, IBrowserStorage, IBrowserStorageState, IBrowserClipboard, IBrowserClock, BrowserRouteAction as BrowserRouteApiAction, BrowserRouteOptions as BrowserRouteApiOptions, BrowserUrlPattern } from "../../api/types/browser-editor";
 import type { BrowserTestRunRelease, BrowserTestRunStatus } from "../../../shared/browser-test-run-release";
+import type { SiteExtensionRequestRule } from "../../../shared/site-extension-request-rules";
 import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../ai-vision/browser-automation-members";
 import { BROWSER_PLAYWRIGHT_ALIAS_MEMBERS, provideBrowserPlaywrightAlias, suggestBrowserPlaywrightName } from "../ai-vision/browser-playwright-aliases";
 import { remoteAppTimeout } from "../ai-vision/remote-app-call";
@@ -482,12 +483,12 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
         } : undefined;
     }
 
-    async trustSiteExtension(): Promise<{ status: "trusted" | "changed" | "unavailable" | "not-current" | "no-prompt"; id?: string; hosts?: string[]; fetchHosts?: string[] }> {
+    async trustSiteExtension(): Promise<{ status: "trusted" | "changed" | "unavailable" | "not-current" | "no-prompt"; id?: string; hosts?: string[]; fetchHosts?: string[]; requestRules?: SiteExtensionRequestRule[] }> {
         this.requireTier("trustSiteExtension");
         const prompt = this.model.siteExtensions.activePrompt();
         if (!prompt) return { status: "no-prompt" };
         const status = await this.model.siteExtensions.trustPrompt(prompt.internalTabId, prompt.documentId);
-        return status === "trusted" ? { status, id: prompt.id, hosts: [...prompt.hosts], fetchHosts: [...prompt.fetchHosts] } : { status };
+        return status === "trusted" ? { status, id: prompt.id, hosts: [...prompt.hosts], fetchHosts: [...prompt.fetchHosts], requestRules: prompt.requestRules.map((rule) => ({ ...rule })) } : { status };
     }
 
     dismissSiteExtensionTrustPrompt(): { status: "dismissed" | "no-prompt" } {

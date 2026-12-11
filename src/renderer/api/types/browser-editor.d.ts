@@ -342,13 +342,13 @@ export interface IBrowserEditor extends IAutomationMethods {
     /** Resolve a pending page-authored JavaScript dialog. */
     handleDialog(accept: boolean, promptText?: string, options?: { tabId?: string }): Promise<void>;
     /** Current document trust prompt, including separately requested fetch hosts. */
-    readonly siteExtensionTrustPrompt: { status: "waiting-for-user"; name: string; id: string; host: string; otherHosts: string[]; fetchHosts: string[]; note: string } | undefined;
+    readonly siteExtensionTrustPrompt: { status: "waiting-for-user"; name: string; id: string; host: string; otherHosts: string[]; fetchHosts: string[]; requestRules: import("./site-extensions").SiteExtensionRequestRule[]; note: string } | undefined;
     /**
      * Answer the active document's site-extension trust bar with Trust, as its button does.
      * Call it yourself for an extension you built on the user's request; any other extension
      * is the user's decision unless they ask you to review and trust it.
      */
-    trustSiteExtension(): Promise<{ status: "trusted" | "changed" | "unavailable" | "not-current" | "no-prompt"; id?: string; hosts?: string[]; fetchHosts?: string[] }>;
+    trustSiteExtension(): Promise<{ status: "trusted" | "changed" | "unavailable" | "not-current" | "no-prompt"; id?: string; hosts?: string[]; fetchHosts?: string[]; requestRules?: import("./site-extensions").SiteExtensionRequestRule[] }>;
     /** Answer the active document's site-extension trust bar with Not now. */
     dismissSiteExtensionTrustPrompt(): { status: "dismissed" | "no-prompt" };
     // --- Wait methods ---

@@ -1,5 +1,6 @@
 import { fetchSiteExtensionText, cancelSiteExtensionFetches } from "../../main/site-extension-fetch-service";
 import { siteExtensionTrustService } from "../../main/site-extension-trust-service";
+import { siteExtensionRequestService } from "../../main/site-extension-request-service";
 import type { SiteExtensionsApi } from "../contracts/site-extensions";
 import { bindDomain } from "./endpoint-registry";
 
@@ -11,8 +12,9 @@ export function initSiteExtensionsHandlers(): void {
         cancelSiteExtensionFetches: async (event, tab) => cancelSiteExtensionFetches(event.sender.id, tab),
         getSiteExtensionTrust: () => siteExtensionTrustService.getSnapshot(),
         bindSiteExtensionFolder: (_event, folder: string) => siteExtensionTrustService.bindFolder(folder),
-        trustSiteExtension: (_event, id: string, hosts: string[], fetchHosts: string[], folder: string) =>
-            siteExtensionTrustService.trust(id, hosts, fetchHosts, folder),
+        trustSiteExtension: (_event, id: string, hosts: string[], fetchHosts: string[], requestRules, folder: string) =>
+            siteExtensionTrustService.trust(id, hosts, fetchHosts, requestRules, folder),
+        publishSiteExtensionRequestRules: async (_event, snapshot) => siteExtensionRequestService.replaceSnapshot(snapshot),
         revokeSiteExtensionTrust: (_event, id: string) => siteExtensionTrustService.revoke(id),
         setSiteExtensionEnabled: (_event, id: string, enabled: boolean) =>
             siteExtensionTrustService.setEnabled(id, enabled),

@@ -11,6 +11,7 @@ import { BrowserBookmarks } from "./BrowserBookmarks";
 import { LinkActionView, LinkBreadcrumbView } from "../link-editor/LinkToolbarViews";
 import { LinkBodyView } from "../link-editor/LinkBody";
 import { BrowserExclusiveAccessNotice } from "./BrowserExclusiveAccessNotice";
+import { requestRulesReady } from "../../api/site-extension-request-rules";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const WEBVIEW_PRELOAD_URL = (window as any).webviewPreloadUrl as string;
 const isBlankUrl = (url: string | undefined): boolean => !url || url === "about:blank";
@@ -30,6 +31,7 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
     /** Names the origin and Esc when this page goes full screen or locks the pointer. */
     private readonly notice: BrowserExclusiveAccessNotice;
     private htmlFullscreen = false;
+    private initialLoadPending = true;
 
     public constructor(props: BrowserWebviewItemProps) {
         const wrapper = document.createElement("div");
@@ -40,7 +42,7 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
         this.model = props.model;
         this.tabId = props.tab.id;
         this.webview = webview;
-        this.webview.src = props.tab.url;
+        this.model.webview.holdInitialNavigation(this.tabId);
         this.webview.partition = props.partition;
         this.webview.preload = WEBVIEW_PRELOAD_URL;
         this.webview.setAttribute("allowpopups", "true");
@@ -62,6 +64,19 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
         }
         this.model.webview.attach(this.tabId, this.webview);
         this.own(() => { this.model.webview.detach(this.tabId, this.webview); });
+        // The first load waits for the site-extension request rules, so a trusted extension's
+        // blocking covers it. The rules are a convenience, not a security boundary: when they
+        // fail to initialize, the page still loads, without them.
+        const releaseInitialLoad = (): void => {
+            if (this.isDisposed || !this.initialLoadPending) return;
+            this.initialLoadPending = false;
+            const latest = this.model.findTab(this.tabId)?.url ?? this.props.tab.url;
+            this.model.webview.releaseInitialNavigation(this.tabId, latest);
+        };
+        void requestRulesReady().then(releaseInitialLoad, (error: unknown) => {
+            console.error("Site-extension request rules did not initialize; loading without them.", error);
+            releaseInitialLoad();
+        });
 
         // Focus can reach the guest without a press in it (keyboard traversal, a
         // programmatic focus), so this is a second dismissal trigger alongside the
@@ -107,7 +122,10 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
         this.listenNative("found-in-page", onFoundInPage);
     }
 
-    protected onUpdate(props: BrowserWebviewItemProps): void { this.updateBackground(props.tab); }
+    protected onUpdate(props: BrowserWebviewItemProps): void {
+        this.updateBackground(props.tab);
+        if (this.initialLoadPending) this.props = props;
+    }
 
     private setHtmlFullscreen(fullscreen: boolean): void {
         if (fullscreen && !this.htmlFullscreen) this.model.webview.exclusiveAccess.show(this.tabId, "fullscreen");

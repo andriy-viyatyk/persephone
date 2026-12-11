@@ -89,7 +89,7 @@ export class SiteExtensionTrustPromptBarView extends VanillaView<{ model: Browse
     protected onMount(): void { this.trust.mount(); this.notNow.mount(); this.sync(); }
     protected onUpdate(props: { model: BrowserEditor; prompt: SiteExtensionTrustPromptData }): void { this.props = props; this.sync(); }
     private sync(): void {
-        const { name, host, hosts, fetchHosts, available } = this.props.prompt;
+        const { name, host, hosts, fetchHosts, requestRules, available } = this.props.prompt;
         const otherHosts = hosts.filter((item) => item !== host);
         this.copy.textContent = !available
             ? t("browser.siteExtensionTrustPromptInvalid", { name, host })
@@ -99,6 +99,10 @@ export class SiteExtensionTrustPromptBarView extends VanillaView<{ model: Browse
         if (available) this.copy.textContent += " " + (fetchHosts.length
             ? t("browser.siteExtensionFetchDisclosure", { hosts: fetchHosts.join(", ") })
             : t("browser.siteExtensionNoFetchDisclosure"));
+        if (available && requestRules.length) this.copy.textContent += " " + t("browser.siteExtensionRequestRulesDisclosure", {
+            count: requestRules.length,
+            rules: requestRules.map((rule) => rule.match).join(", "),
+        });
         this.copy.dataset.name = "site-extension-trust-prompt-copy";
         this.trust.root.hidden = !available;
     }

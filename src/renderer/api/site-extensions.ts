@@ -2,6 +2,7 @@ import { isValidSiteExtensionId, isExactSiteExtensionHost } from "../../shared/s
 export { isValidSiteExtensionId, isExactSiteExtensionHost } from "../../shared/site-extension-validation";
 import type { SiteExtensionTrustGrant } from "../../ipc/api-types";
 import { validateSiteExtensionFetchHosts } from "../../shared/site-extension-hosts";
+import { validateSiteExtensionRequestRules, type SiteExtensionRequestRule } from "../../shared/site-extension-request-rules";
 import { fpIsInside, fpJoin, fpResolve } from "../core/utils/file-path";
 import { fs } from "./fs";
 import { settings } from "./settings";
@@ -15,6 +16,7 @@ interface SiteExtensionManifest {
     description: string;
     hosts: string[];
     fetchHosts: string[];
+    requestRules: SiteExtensionRequestRule[];
     scriptPath: string;
 }
 
@@ -31,6 +33,7 @@ export interface SiteExtensionRecord {
     description: string;
     hosts: string[];
     fetchHosts: string[];
+    requestRules: SiteExtensionRequestRule[];
     scriptPath: string;
 }
 
@@ -81,6 +84,8 @@ function validateManifest(raw: unknown, extensionDir: string): SiteExtensionMani
     if (!hosts) return "hosts must contain exact lower-case hostnames";
     const fetchHosts = validateSiteExtensionFetchHosts(raw.fetchHosts === undefined ? [] : raw.fetchHosts);
     if (!fetchHosts) return "fetchHosts must contain at most 32 exact lower-case DNS hostnames";
+    const requestRules = validateSiteExtensionRequestRules(raw.requestRules === undefined ? [] : raw.requestRules);
+    if (!requestRules) return "requestRules must contain at most 32 rules with a non-empty match and action \"block\"; use ||hostname^ or an http(s) URL prefix with * wildcards";
 
     const script = raw.script === undefined ? "extension.js" : raw.script;
     if (!nonEmptyString(script)) return "script must be a non-empty relative path";
@@ -96,6 +101,7 @@ function validateManifest(raw: unknown, extensionDir: string): SiteExtensionMani
         description: raw.description,
         hosts,
         fetchHosts,
+        requestRules,
         scriptPath,
     };
 }
@@ -105,6 +111,9 @@ class SiteExtensionStore {
     private defaultRootPromise: Promise<string> | undefined;
     private cachedRoot: string | undefined;
     private folderBinding: Promise<void> | undefined;
+    private publishRules: ((snapshot: Record<string, SiteExtensionRequestRule[]>) => Promise<void>) | undefined;
+
+    setRequestRulesPublisher(publish: (snapshot: Record<string, SiteExtensionRequestRule[]>) => Promise<void>): void { this.publishRules = publish; }
 
     /** `<userData>/data/site-extensions`, used while the "site-extensions.path" setting is empty. */
     getDefaultRoot(): Promise<string> {
@@ -134,7 +143,7 @@ class SiteExtensionStore {
         return root;
     }
 
-    private async refresh(): Promise<{ listings: SiteExtensionListing[]; hostMap: Map<string, SiteExtensionRecord> }> {
+    private async refresh(publish = true): Promise<{ listings: SiteExtensionListing[]; hostMap: Map<string, SiteExtensionRecord> }> {
         const root = await this.getRoot();
         const entries = await fs.listDirWithTypes(root);
         const directories = entries.filter((entry) => entry.isDirectory);
@@ -249,7 +258,33 @@ class SiteExtensionStore {
                 ? { ...record, status: "conflict", conflictingHosts: [...conflictingHosts].sort() }
                 : { ...record, status: "valid" });
         }
-        return { listings, hostMap };
+        const result = { listings, hostMap };
+        if (publish && this.publishRules) await this.publishRules(await this.requestRulesSnapshotFrom(result));
+        return result;
+    }
+
+    /** Build the current trusted host snapshot without recursively publishing it. */
+    async activeRequestRulesSnapshot(): Promise<Record<string, SiteExtensionRequestRule[]>> {
+        const result = await this.refresh(false);
+        return this.requestRulesSnapshotFrom(result);
+    }
+
+    private async requestRulesSnapshotFrom(
+        result: { listings: SiteExtensionListing[]; hostMap: Map<string, SiteExtensionRecord> },
+    ): Promise<Record<string, SiteExtensionRequestRule[]>> {
+        await siteExtensionTrust.load();
+        const snapshot = Object.create(null) as Record<string, SiteExtensionRequestRule[]>;
+        for (const listing of result.listings) {
+            if (listing.status !== "valid") continue;
+            const record = listing;
+            if (!siteExtensionTrust.isGranted(record)) continue;
+            for (const host of record.hosts) {
+                if (result.hostMap.get(host)?.id === record.id) {
+                    snapshot[host] = record.requestRules.map((rule) => ({ ...rule }));
+                }
+            }
+        }
+        return snapshot;
     }
 
     /** Find a valid extension by exact HTTPS hostname, omitting conflicted hosts. */

@@ -109,6 +109,7 @@ export default [
             const manifest = JSON.parse(await ctx.callText("fs.read", [result.manifestPath]));
             ctx.expect(manifest.hosts).toEqual([HOST]);
             ctx.expect(manifest.fetchHosts).toEqual([]);
+            ctx.expect(manifest.requestRules).toEqual([]);
             ctx.expect(manifest.script).toBe("extension.js");
             ctx.expect(await ctx.callText("fs.read", [result.scriptPath])).toContain("runtime.expose");
             let rejected = false;
@@ -153,7 +154,7 @@ export default [
             const extension = await create(ctx, state, "trust-api");
             page = await openFixture(ctx, "trust.html");
             const outcome = await trust(ctx, page.id);
-            ctx.expect(outcome).toEqual({ status: "trusted", id: extension.id, hosts: [HOST], fetchHosts: [] });
+            ctx.expect(outcome).toEqual({ status: "trusted", id: extension.id, hosts: [HOST], fetchHosts: [], requestRules: [] });
             ctx.expect(await browser(ctx, page.id).trustSiteExtension()).toEqual({ status: "no-prompt" });
         } finally { await close(ctx, page); await finish(ctx, state); }
     }),
@@ -367,7 +368,7 @@ runtime.setActions([{ id: "valid", label: "Valid", run: () => ({ kind: "message"
             ctx.expect(await browser(ctx, page.id).trustSiteExtension()).toEqual({ status: "changed" });
             const refreshed = await ctx.app.pages[page.id].editor.siteExtensionTrustPrompt;
             ctx.expect(refreshed.otherHosts).toEqual(["site-extension-extra.example", "site-extension-third.example"]);
-            ctx.expect(await browser(ctx, page.id).trustSiteExtension()).toEqual({ status: "trusted", id: extension.id, hosts: [HOST, "site-extension-extra.example", "site-extension-third.example"], fetchHosts: [] });
+            ctx.expect(await browser(ctx, page.id).trustSiteExtension()).toEqual({ status: "trusted", id: extension.id, hosts: [HOST, "site-extension-extra.example", "site-extension-third.example"], fetchHosts: [], requestRules: [] });
         } finally { await close(ctx, page); await finish(ctx, state); }
     }),
 

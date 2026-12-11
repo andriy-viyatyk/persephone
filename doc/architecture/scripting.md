@@ -348,8 +348,13 @@ and authoring/removal operations. Its browser-page `trustSiteExtension()` and
 `dismissSiteExtensionTrustPrompt()` methods may answer an active bar under the same trust policy.
 
 Trust for saved extensions is owned by the main process and bound to the configured extension
-folder and the extension's exact host list. Editing the script does not invalidate consent;
-changing its hosts does. Saved extensions do not run in Incognito or Tor. An agent may attach a
+folder, the extension's exact host list, fetch-host list, and ordered `requestRules`. Editing the
+script does not invalidate consent; changing any of those granted lists does. `requestRules` accept
+only the `block` action and use the syntax documented in the
+[site-extension request-rules guide](../../assets/guides/agents/site-extension-request-rules.md).
+Rules apply to subsequent requests from matching HTTPS browser tabs, including frame requests;
+they do not cover Incognito, Tor, popup windows, or requests without tab attribution. Saved
+extensions do not run in Incognito or Tor. An agent may attach a
 temporary extension to an agent-accessible private browser page; it remains page-scoped and has no
 privileged fetch broker. Its `scriptPath` may name one file, an explicitly ordered list of files, or
 a folder whose direct `.js` files are loaded in name order. See

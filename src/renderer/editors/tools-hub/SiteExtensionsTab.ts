@@ -3,6 +3,7 @@ import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import { siteExtensionStore, type SiteExtensionListingWithTrust } from "../../api/site-extensions";
 import { sameSiteExtensionHostSet, siteExtensionTrust } from "../../api/site-extension-trust";
+import { sameSiteExtensionRequestRules } from "../../../shared/site-extension-request-rules";
 import { confirmAndRemoveSiteExtension, siteExtensionFolder } from "../../api/site-extension-management";
 import { settings } from "../../api/settings";
 import { ui } from "../../api/ui";
@@ -173,11 +174,14 @@ export class SiteExtensionsTabView extends VanillaView<Record<string, never>> {
         if (usable) {
             row.append(detail(t("tools.hosts"), usable.hosts.join(", ")));
             row.append(detail(t("tools.fetchHosts"), usable.fetchHosts.join(", ") || t("tools.noFetchHosts")));
+            row.append(detail(t("tools.requestRules"), usable.requestRules.map((rule) => rule.match).join(", ") || t("tools.noRequestRules")));
         }
         if (listing?.status === "invalid") row.append(detail(t("tools.problem"), listing.reason, "error"));
         if (listing?.status === "conflict") row.append(detail(t("tools.conflict"), t("tools.extensionConflict", { hosts: listing.conflictingHosts.join(", ") }), "warning"));
         if (!listing) row.append(detail(t("tools.folder"), t("tools.deletedFolderTrust")));
-        if (entry.grant && usable && (!sameSiteExtensionHostSet(entry.grant.hosts, usable.hosts) || !sameSiteExtensionHostSet(entry.grant.fetchHosts, usable.fetchHosts))) {
+        if (entry.grant && usable && (!sameSiteExtensionHostSet(entry.grant.hosts, usable.hosts)
+            || !sameSiteExtensionHostSet(entry.grant.fetchHosts, usable.fetchHosts)
+            || !sameSiteExtensionRequestRules(entry.grant.requestRules, usable.requestRules))) {
             row.append(detail(t("tools.trust"), t("tools.trustChanged"), "warning"));
         }
         return row;
@@ -209,8 +213,8 @@ export class SiteExtensionsTabView extends VanillaView<Record<string, never>> {
 function matches(entry: SiteExtensionListingWithTrust, query: string): boolean {
     const listing = entry.listing;
     const texts = [entry.id];
-    if (listing && listing.status !== "invalid") texts.push(listing.name, ...listing.hosts, ...listing.fetchHosts);
-    if (entry.grant) texts.push(...entry.grant.hosts, ...entry.grant.fetchHosts);
+    if (listing && listing.status !== "invalid") texts.push(listing.name, ...listing.hosts, ...listing.fetchHosts, ...listing.requestRules.map((rule) => rule.match));
+    if (entry.grant) texts.push(...entry.grant.hosts, ...entry.grant.fetchHosts, ...entry.grant.requestRules.map((rule) => rule.match));
     return texts.some((value) => value.toLowerCase().includes(query));
 }
 

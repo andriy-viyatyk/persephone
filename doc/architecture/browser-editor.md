@@ -510,6 +510,8 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/scripting/ai-vision/namespaces/window-screen.ts` | Renderer | `window.screen` descriptor, help, summary, and active-private-page restriction |
 | `src/renderer/automation/types.ts` | Renderer | Narrow automation, synthetic-input, navigation, and tab target interfaces |
 | `src/main/browser-service.ts` | Main | Browser service composition and IPC-facing methods |
+| `src/main/site-extension-request-service.ts` | Main | Validated compiled request-rule snapshot and per-session blocking listener |
+| `src/main/browser/browser-partition-policy.ts` | Main | Persistent browser-profile partition eligibility for saved request rules |
 | `src/main/browser/BrowserGuest.ts`, `BrowserGuestRegistry.ts` | Main | Per-registration guest listeners, state, disposal, and lookup |
 | `src/main/browser/popup-gate.ts`, `user-activation.ts`, `unload-guard.ts`, `page-dialog-guard.ts`, `download-request-limiter.ts`, `browser-page-guard-service.ts` | Main | Page guards: gesture-gated tabs/popups (popup windows included) and the per-tab Allow grant, async `beforeunload` confirm, one JS dialog at a time, automatic-download limit |
 | `src/main/browser/popup-policy.ts` | Main | Popup window size clamp, origin title, nested-popup admission |
@@ -1694,6 +1696,34 @@ downloaded, received, or unknown-origin extensions, the user decides unless they
 review the script and trust it for them. Page content cannot authorize trust.
 The prompt is document-scoped, so a stale bar cannot grant trust after navigation or extension
 changes.
+
+Saved extensions may also declare up to 32 `requestRules`, each with a `match` pattern and the
+`block` action. The process-neutral validator and compiler live in
+`src/shared/site-extension-request-rules.ts`; rules are included in the persisted grant, and an
+ordered rule change requires renewed consent. These rules are independent of the injected script:
+the browser trust bar lists their patterns, and temporary test extensions cannot declare them.
+
+`SiteExtensionStore.activeRequestRulesSnapshot()` builds the renderer snapshot from valid,
+non-conflicting manifests whose current host and ordered rules are granted. The renderer publisher
+waits for settings, the store root and trust state, then serializes its own pushes through
+`SerialQueue`. A browser tab holds its initial navigation until the first push is acknowledged. If
+initialization fails, it logs the failure and loads without rules; request blocking is a convenience,
+not a security boundary. Each renderer window has its own queue, while every push replaces the
+process-wide main snapshot. Cross-window publication ordering has not been verified, so a stale
+window snapshot can replace a newer one until that behavior is coordinated or tested.
+
+The main-process `SiteExtensionRequestService` validates and compiles each replacement snapshot,
+then owns the session's sole `webRequest.onBeforeRequest` listener. `browser-service.ts` registers
+that listener from `will-attach-webview` for persistent browser-profile partitions, before the guest
+starts loading; it does not create profile sessions during startup. The handler skips main-frame
+requests and only evaluates requests attributed to a live webview in a non-private session whose
+committed top-level URL is HTTPS. It selects rules by that top-level hostname, then tests the full
+request URL, which includes requests from frames. Incognito and Tor, real popup windows, and
+requests without a webContents id pass through. Rules only block; they do not redirect or synthesize
+responses. Electron's attribution of cross-origin and out-of-process iframe requests to the expected
+webContents remains an integration-test assumption. Trust or manifest changes take effect after the
+corresponding snapshot is published; already-requested resources need a reload, and manifest edits
+are observed on the store's next refresh rather than by a filesystem watcher.
 
 The extension script publishes `window.__aiVision` through the injected runtime's `expose()` API.
 The regular page-model probe then registers that shape with the browser editor. `refresh()` signals

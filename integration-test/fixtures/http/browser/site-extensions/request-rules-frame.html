@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Request rule frame probe</title>
+<script>
+const run = new URL(location.href).searchParams.get("run");
+const image = new Image();
+image.onload = () => parent.postMessage({ run, result: "loaded" }, "*");
+image.onerror = () => parent.postMessage({ run, result: "blocked" }, "*");
+image.src = `http://127.0.0.1:17867/browser/site-extensions/request-probe.svg?run=${run}-frame`;
+</script>

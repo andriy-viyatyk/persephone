@@ -196,6 +196,12 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         start: async () => {
             const { siteExtensionTrust } = await import("./site-extension-trust");
             siteExtensionTrust.start();
+            // Not awaited: browser tabs wait for the first rule publication themselves, and a
+            // failure here must not stop the rest of startup.
+            const { startSiteExtensionRequestRules } = await import("./site-extension-request-rules");
+            void startSiteExtensionRequestRules().catch((error: unknown) => {
+                console.error("Site-extension request rules did not initialize.", error);
+            });
             const { initBoardNavigationReturn } = await import("./board-navigation-return");
             initBoardNavigationReturn();
             const { initAlertEventFeed } = await import("../scripting/ai-vision/alert-watch");

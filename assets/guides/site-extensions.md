@@ -23,9 +23,17 @@ to run. When you ask an agent to build an extension, the agent trusts its own ex
 that request and tells you which hosts it covers. For an extension you downloaded or received,
 choose **Trust** yourself, or ask an agent to check the script and trust it for you.
 
-The trust decision applies to the extension's listed hosts. If that host list changes, Persephone
-asks again before the extension runs on the changed set. The prompt also appears again if you change
-the site extensions folder in Settings.
+The trust decision applies to the extension's listed hosts, fetch hosts, and request rules. If any
+of them changes, Persephone asks again before granting the updated scope. The prompt also appears
+again if you change the site extensions folder in Settings.
+
+An extension can also declare request block rules. The Trust bar shows their count and patterns.
+After you trust it, subsequent matching requests are blocked on its HTTPS hosts, including eligible
+iframe requests. Reload the page to affect ads that were already requested. Rules do not apply to
+incognito or Tor pages, pop-up windows, or service-worker requests without tab attribution. The
+[request rules guide](./agents/site-extension-request-rules.md) describes the supported syntax;
+`respond` rules are not supported. These rules are a convenience filter, not a security boundary:
+if they cannot initialize, the page still loads without request filtering.
 
 Temporary test extensions are separate from saved extensions. They add no extra controls to the
 page; like a saved extension, an injected one shows the site-extension indicator in the address bar

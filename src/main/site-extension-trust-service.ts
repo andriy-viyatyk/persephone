@@ -1,5 +1,6 @@
 import { isValidSiteExtensionId, isExactSiteExtensionHost } from "../shared/site-extension-validation";
 import { validateSiteExtensionFetchHosts } from "../shared/site-extension-hosts";
+import { validateSiteExtensionRequestRules } from "../shared/site-extension-request-rules";
 import path from "node:path";
 import type { SiteExtensionTrustSnapshot } from "../ipc/api-types";
 import { openWindows } from "./open-windows";
@@ -25,12 +26,14 @@ function parseTrustFile(parsed: unknown): SiteExtensionTrustFile {
     const snapshot: SiteExtensionTrustSnapshot = {};
     for (const [id, raw] of Object.entries(root.extensions)) {
         if (!isValidSiteExtensionId(id) || !raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid site extension trust record.");
-        const record = raw as { hosts?: unknown; fetchHosts?: unknown; enabled?: unknown };
+        const record = raw as { hosts?: unknown; fetchHosts?: unknown; requestRules?: unknown; enabled?: unknown };
         if (!Array.isArray(record.hosts) || record.hosts.length === 0 || !record.hosts.every(isExactSiteExtensionHost)
             || typeof record.enabled !== "boolean") throw new Error("Invalid site extension trust record.");
         const fetchHosts = validateSiteExtensionFetchHosts(record.fetchHosts === undefined ? [] : record.fetchHosts);
         if (!fetchHosts) throw new Error("Invalid site extension trust record.");
-        snapshot[id] = { hosts: [...new Set(record.hosts)].sort(), fetchHosts: fetchHosts.sort(), enabled: record.enabled };
+        const requestRules = validateSiteExtensionRequestRules(record.requestRules === undefined ? [] : record.requestRules);
+        if (!requestRules) throw new Error("Invalid site extension request rules in trust record.");
+        snapshot[id] = { hosts: [...new Set(record.hosts)].sort(), fetchHosts: fetchHosts.sort(), requestRules, enabled: record.enabled };
     }
     return { version: 1, folder: root.folder as string | undefined, extensions: snapshot };
 }
@@ -73,16 +76,18 @@ class SiteExtensionTrustService {
             return true;
         }, folder);
     }
-    async trust(id: string, hosts: string[], fetchHosts: string[], folder: string): Promise<SiteExtensionTrustSnapshot> {
+    async trust(id: string, hosts: string[], fetchHosts: string[], requestRules: unknown, folder: string): Promise<SiteExtensionTrustSnapshot> {
         await this.init();
         return this.mutate((next) => {
             this.validateInput(id, hosts);
             const validatedFetchHosts = validateSiteExtensionFetchHosts(fetchHosts);
             if (!validatedFetchHosts) throw new Error("Invalid site extension fetch host list.");
+            const validatedRequestRules = validateSiteExtensionRequestRules(requestRules);
+            if (!validatedRequestRules) throw new Error("Invalid site extension request rules.");
             if (this.folder === undefined || typeof folder !== "string" || folderKey(folder) !== folderKey(this.folder)) {
                 throw new Error("The site extensions folder changed. Reload the page and trust the extension again.");
             }
-            next[id] = { hosts: [...new Set(hosts)].sort(), fetchHosts: validatedFetchHosts.sort(), enabled: true };
+            next[id] = { hosts: [...new Set(hosts)].sort(), fetchHosts: validatedFetchHosts.sort(), requestRules: validatedRequestRules, enabled: true };
         });
     }
     async revoke(id: string): Promise<SiteExtensionTrustSnapshot> {
@@ -120,7 +125,10 @@ class SiteExtensionTrustService {
         if (!Array.isArray(hosts) || hosts.length === 0 || !hosts.every(isExactSiteExtensionHost)) throw new Error("Invalid site extension host list.");
     }
     private copy(): SiteExtensionTrustSnapshot {
-        return Object.fromEntries(Object.entries(this.snapshot).map(([id, grant]) => [id, { hosts: [...grant.hosts], fetchHosts: [...grant.fetchHosts], enabled: grant.enabled }]));
+        return Object.fromEntries(Object.entries(this.snapshot).map(([id, grant]) => [id, {
+            hosts: [...grant.hosts], fetchHosts: [...grant.fetchHosts],
+            requestRules: grant.requestRules.map((rule) => ({ ...rule })), enabled: grant.enabled,
+        }]));
     }
 }
 
