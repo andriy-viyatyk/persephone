@@ -18,6 +18,7 @@ app.settings.set("theme", "monokai");
 | Property | Type | Description |
 |----------|------|-------------|
 | `theme` | `string` | Current theme name. Read-only (use `set("theme", ...)` to change). |
+| `language` | `string` | Application language code; `"auto"` follows the system. Change it with `set("language", code)`; windows apply it after a reload. |
 | `onChanged` | `IEvent<{ key, value }>` | Fires when any setting changes. |
 
 ## Methods

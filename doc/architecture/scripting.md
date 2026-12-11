@@ -1318,7 +1318,7 @@ canonical separators; URL schemes and archive inner paths keep their own spellin
 
 Located in `/src/renderer/scripting/script-engine.ts`.
 
-The stateless `scriptEngine` takes a `ScriptContext` parameter and does not create or own context. `compile(script)` classifies statement-leading input while retaining the original script. `execute(compiled, context)` tries expressions first and falls through to implicit-return statement handling if expression construction, execution, or awaiting throws. The leaf `script-globals.ts` owns the ordered `SCRIPT_GLOBALS` list and generates `SCRIPT_PREFIX` and `MODULE_CONTEXT_PREFIX`; the engine owns the expression and implicit-return heuristics. The `execute(compiled, context)` signature remains unchanged.
+The stateless `scriptEngine` takes a `ScriptContext` parameter and does not create or own context. `compile(script)` classifies statement-leading input while retaining the original script. `execute(compiled, context)` tries expressions first and falls through to implicit-return statement handling only when the expression wrapper does not compile. A runtime error or rejection of the expression reaches the caller: falling through then would run the script a second time. The leaf `script-globals.ts` owns the ordered `SCRIPT_GLOBALS` list and generates `SCRIPT_PREFIX` and `MODULE_CONTEXT_PREFIX`; the engine owns the expression and implicit-return heuristics. The `execute(compiled, context)` signature remains unchanged.
 
 ### Script library
 

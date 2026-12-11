@@ -34,6 +34,12 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **The launcher pipe opens only real boards.** A request to open a board window now needs a folder with a board manifest.
 - **Text and dialogs are easier to read.** Plain text and Markdown pages no longer flag ambiguous or invisible Unicode characters or highlight every copy of the word under the caret; code pages keep those aids. Centered dialogs stand out more clearly with an accent edge and shadow.
 
+### Bug Fixes
+
+- **Board Info pages survive a restart.** A Board Info page no longer comes back as an empty tab after the app restarts.
+- **Board tree pages show their name.** A tree a board opens in its own page shows the tree's title on the tab instead of "Empty".
+- **A failing one-line script runs once.** A script written as a single expression that failed while running was run a second time, repeating anything it did before the error.
+
 ---
 
 ## Version 5.0.24
