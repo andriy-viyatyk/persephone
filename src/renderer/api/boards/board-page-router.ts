@@ -268,7 +268,7 @@ export class BoardPageRouter implements PageOpenInterceptor {
             const browserState = browser.state.get();
             const activeTab = browserState.tabs.find((tab) => tab.id === browserState.activeTabId);
             if (activeTab && this.runUrlKey(activeTab.url) === this.runUrlKey(url)) browser.webview.hardReload();
-            else browser.navigate(url);
+            else browser.navigation.navigate(url);
             this.runPageOwners.set(page, { boardRoot: normalizedRoot, reuseKey: normalizedKey, url });
         }
         this.model.navigation.showPage(page.id);

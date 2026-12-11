@@ -134,9 +134,9 @@ export class BrowserUrlBarModel {
             label: engine.label,
             onClick: () => {
                 if (detected) {
-                    this.model.switchSearchEngine(engine.id);
+                    this.model.navigation.switchSearchEngine(engine.id);
                 } else {
-                    this.model.setSearchEngine(engine.id);
+                    this.model.navigation.setSearchEngine(engine.id);
                 }
             },
         }));
@@ -172,7 +172,7 @@ export class BrowserUrlBarModel {
                             st.urlInput = value;
                             st.suggestionsOpen = false;
                         });
-                        this.model.navigate(value);
+                        this.model.navigation.navigate(value);
                         this.urlInputRef?.blur();
                         return;
                     }
@@ -190,7 +190,7 @@ export class BrowserUrlBarModel {
             this.state.update((st) => {
                 st.suggestionsOpen = false;
             });
-            this.model.navigate(s.urlInput);
+            this.model.navigation.navigate(s.urlInput);
             this.urlInputRef?.blur();
         } else if (e.key === "Escape") {
             const currentUrl = stripUrlUserinfo(this.model.currentUrl || "");
@@ -207,7 +207,7 @@ export class BrowserUrlBarModel {
             s.suggestionsOpen = false;
         });
         const { urlInput } = this.state.get();
-        this.model.navigate(urlInput);
+        this.model.navigation.navigate(urlInput);
         this.urlInputRef?.blur();
     };
 
@@ -223,7 +223,7 @@ export class BrowserUrlBarModel {
                     this.state.update((s) => {
                         s.urlInput = text;
                     });
-                    this.model.navigate(text);
+                    this.model.navigation.navigate(text);
                 }
             },
         });
@@ -261,7 +261,7 @@ export class BrowserUrlBarModel {
             s.urlInput = value;
             s.suggestionsOpen = false;
         });
-        this.model.navigate(value);
+        this.model.navigation.navigate(value);
         this.urlInputRef?.blur();
     };
 

@@ -78,7 +78,7 @@ export class BrowserTargetModel implements IAutomationTarget, ISyntheticInputHos
     }
 
     navigate(url: string): void {
-        this.model.navigate(url);
+        this.model.navigation.navigate(url);
     }
 
     back(): void {

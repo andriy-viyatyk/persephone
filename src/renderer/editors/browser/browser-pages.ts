@@ -32,7 +32,7 @@ export async function showBrowserPage(
 /** A Tor page navigates only after its Tor process is up (`createNew` skips the initial navigation for Tor). */
 export function startTorNavigation(editor: BrowserEditor, url: string | undefined): void {
     void editor.tor.init().then((result) => {
-        if (result.success && url) editor.navigate(url);
+        if (result.success && url) editor.navigation.navigate(url);
     });
 }
 
@@ -67,10 +67,10 @@ export async function openUrlInBrowserTab(
         if (!(editor instanceof BrowserEditor)) return undefined;
         const tabs = editor.state.get().tabs;
         if (tabs?.length === 1 && tabs[0].url === "about:blank") {
-            editor.navigate(url);
+            editor.navigation.navigate(url);
         } else {
             // Search text ("big buck bunny") must become a search URL here too, not a raw tab URL.
-            editor.addTab(editor.resolveAddressInput(url) || undefined);
+            editor.addTab(editor.navigation.resolveAddressInput(url) || undefined);
         }
         model.navigation.showPage(page.id);
         return page.id;

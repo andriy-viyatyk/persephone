@@ -42,19 +42,14 @@ export type GuestMessage =
     | { channel: typeof BrowserGuestMessageChannel.clickedImages; payload: string[] }
     | { channel: typeof BrowserGuestMessageChannel.translationUnits; payload: TranslationUnitsMessage }
     | { channel: typeof BrowserGuestMessageChannel.translationReady; payload: { scope: TranslationFrameScope } }
-    | { channel: typeof BrowserGuestMessageChannel.pointerLock; payload: { locked: boolean } };
-
-export interface NotificationClickGuestMessage {
-    channel: typeof BrowserGuestMessageChannel.notificationClick;
-}
-
-export type ParsedGuestMessage = GuestMessage | NotificationClickGuestMessage;
+    | { channel: typeof BrowserGuestMessageChannel.pointerLock; payload: { locked: boolean } }
+    | { channel: typeof BrowserGuestMessageChannel.notificationClick };
 
 export interface GuestMessageTransport {
     sendToHost(channel: string, ...args: unknown[]): void;
 }
 
-export function sendToHost(transport: GuestMessageTransport, msg: ParsedGuestMessage): void {
+export function sendToHost(transport: GuestMessageTransport, msg: GuestMessage): void {
     if (msg.channel === BrowserGuestMessageChannel.pointerDown
         || msg.channel === BrowserGuestMessageChannel.showFindBar
         || msg.channel === BrowserGuestMessageChannel.hideFindBar
@@ -65,7 +60,7 @@ export function sendToHost(transport: GuestMessageTransport, msg: ParsedGuestMes
     }
 }
 
-export function parseGuestMessage(channel: string, args: unknown[]): ParsedGuestMessage | undefined {
+export function parseGuestMessage(channel: string, args: unknown[]): GuestMessage | undefined {
     const payload = args[0];
     const record = payload as { scope?: { document?: unknown }; items?: unknown } | undefined;
     switch (channel) {

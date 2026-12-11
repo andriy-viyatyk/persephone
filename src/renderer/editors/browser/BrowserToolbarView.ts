@@ -266,7 +266,7 @@ export class BrowserToolbarView extends VanillaView<BrowserToolbarProps> {
         const active = this.model.activeTab;
         return { name: "toolbar-home", size: "sm" as const, icon: "home" as const,
             title: active?.homeUrl ? t("browser.toolbarGoToHome", { url: active.homeUrl }) : t("browser.toolbarHome"),
-            onClick: this.model.goHome, disabled: !active?.homeUrl };
+            onClick: this.model.navigation.goHome, disabled: !active?.homeUrl };
     }
     private backProps(_state: BrowserEditorState) {
         const active = this.model.activeTab;

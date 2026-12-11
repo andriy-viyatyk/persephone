@@ -46,6 +46,8 @@ export class BrowserTranslationController {
 
     public constructor(editor: import("./BrowserEditor").BrowserEditor) {
         this.editor = editor;
+        editor.webview.guestDetached.subscribe((tabId) => this.releaseGuest(tabId));
+        editor.tabReleased.subscribe((tabId) => this.onTabReleased(tabId));
         void this.refreshAvailability();
     }
 
@@ -126,12 +128,21 @@ export class BrowserTranslationController {
         this.onPageNavigation(tabId);
     };
 
-    public onTabReleased = (tabId: string): void => {
+    /** The tab is gone for good: cancel its work and drop every per-tab record. */
+    private onTabReleased(tabId: string): void {
+        this.invalidate(tabId);
+        this.releaseGuest(tabId);
+        this.generations.delete(tabId); // an in-flight activate() now sees isCurrent() === false and stops
+        this.state.update((states) => { delete states[tabId]; });
+    }
+
+    /** The guest went (tab closed, view unmounted, editor disposed): stop its page controller. */
+    private releaseGuest(tabId: string): void {
         const controller = this.pageControllers.get(tabId);
         if (controller) void controller.stop(true);
         for (const dispose of [...(this.tabViewSubscriptions.get(tabId) ?? [])]) dispose();
         this.pageControllers.delete(tabId);
-    };
+    }
 
     public handleFrame = (tabId: string, frameId: [number, number], kind: "translation-ready" | "translation-units", payload: unknown): void => {
         this.pageController(tabId).handleFrame(frameId, kind, payload);

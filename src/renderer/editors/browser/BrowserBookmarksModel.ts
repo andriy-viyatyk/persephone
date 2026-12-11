@@ -56,6 +56,7 @@ export class BrowserBookmarksModel {
 
     constructor(model: BrowserEditor) {
         this.model = model;
+        model.tabReleased.subscribe((tabId) => { this.trackedImagesRef.delete(tabId); });
         const generation = this.bookmarkLifecycleGeneration;
         this.bookmarkPreloadTimer = setTimeout(() => {
             this.bookmarkPreloadTimer = undefined;

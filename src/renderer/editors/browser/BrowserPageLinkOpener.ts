@@ -18,7 +18,7 @@ export type PageLinkOrigin = "menu" | "page";
  * Opens URLs that came from a web page's data — link targets and image sources — on the page's behalf.
  * They follow the page-open policy (`getPageOpenAction`), never the address-bar path, so a page cannot
  * open a local file or a `data:` document as a top-level tab. Trusted sources (address bar, restore,
- * scripts, bookmarks) use `BrowserEditor.navigate()` / `addTab()` directly.
+ * scripts, bookmarks) use `BrowserEditor.navigation.navigate()` / `addTab()` directly.
  */
 export class BrowserPageLinkOpener {
     constructor(private readonly model: BrowserEditor) {}

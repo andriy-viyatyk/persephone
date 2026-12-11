@@ -601,7 +601,16 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── BrowserPageClock.ts       # Page fake-clock registration and controls
 │   │   ├── browser-clock-script.ts   # Document-start clock and timer patch
 │   │   ├── BrowserSiteExtensionController.ts # Saved/temporary extension selection, injection, actions, and fetch routing
-│   │   ├── SiteExtensionInjection.ts  # Shared guarded injection and in-document teardown expressions
+│   │   ├── site-extension-source.ts   # SiteExtensionSource: saved and temporary implementations
+│   │   ├── site-extension-result.ts   # Injection results and extension error normalisation
+│   │   ├── site-extension-trust-prompt.ts # Document-scoped trust prompt state
+│   │   ├── SiteActionResults.ts       # Site-action result handling
+│   │   ├── TemporarySiteExtensionAttacher.ts # Attach/detach/re-inject temporary test extensions
+│   │   ├── site-runtime-calls.ts      # Every host-to-runtime call expression
+│   │   ├── BrowserNavigationModel.ts  # editor.navigation: address resolution, search engines, navigate, Home, history
+│   │   ├── BrowserGuestMessageRouter.ts # Exhaustive guest-message dispatch (owned by the webview model)
+│   │   ├── BrowserExclusiveAccessModel.ts # Fullscreen / pointer-lock notice state and timer
+│   │   ├── BrowserPageRemoteTabState.ts # Per-tab page-remote state record
 │   │   ├── TemporarySiteExtensions.ts # Page-memory test-extension registry, validation, and outcomes
 │   │   ├── BrowserPopupModel.ts       # Page-local live popup projection and browser event lifecycle
 │   │   ├── BrowserPageLinkOpener.ts   # Opens page-supplied URLs (context menu, target=_blank) under the page-open policy

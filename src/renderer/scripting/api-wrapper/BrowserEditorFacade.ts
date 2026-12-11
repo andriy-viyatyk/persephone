@@ -224,7 +224,7 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
 
     navigate(url: string): Promise<void> {
         return this.automation.runHostOperation("navigate", undefined, () => {
-            this.model.navigate(url);
+            this.model.navigation.navigate(url);
         }, { passive: false, tip: false });
     }
 

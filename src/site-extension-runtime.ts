@@ -8,6 +8,7 @@ import { AI_VISION_HOST_SIGNAL, getAiVision } from "ai-vision";
 import { validateSiteActions } from "./shared/site-extension-actions";
 import type { SiteActionDefinition } from "./shared/site-extension-actions";
 import { createSiteExtensionHelpers } from "./site-extension-helpers";
+import { SITE_RUNTIME_GLOBAL, SITE_RUNTIME_HOST_MEMBER, SITE_RUNTIME_PRIVATE_MEMBER } from "./shared/site-runtime-contract";
 
 interface SiteRuntime {
     readonly schemaVersion: number;
@@ -22,11 +23,16 @@ interface SiteRuntime {
     readonly createElements: (declarations: readonly IAiElementDeclaration[]) => ReturnType<typeof createElements>;
 }
 
+// Renaming a host-called member breaks the build here (the host builds its calls from the contract).
+type HostMember = (typeof SITE_RUNTIME_HOST_MEMBER)[keyof typeof SITE_RUNTIME_HOST_MEMBER];
+const hostMembersExist: HostMember extends keyof SiteRuntime ? true : never = true;
+void hostMembersExist;
+
 // The host's injected expression supplies this lexical value before evaluating the bundle.
 declare const params: Readonly<Record<string, unknown>>;
 
-const target = window as unknown as { __persephoneSiteRuntime?: SiteRuntime };
-if (!target.__persephoneSiteRuntime) {
+const target = window as unknown as Record<string, SiteRuntime | undefined>;
+if (!target[SITE_RUNTIME_GLOBAL]) {
     let remote: ReturnType<typeof expose> | undefined;
     let exposedRoot: object | undefined;
     const cleanups: Array<() => void> = [];
@@ -126,13 +132,13 @@ if (!target.__persephoneSiteRuntime) {
     };
     Object.assign(runtime, helpers.publicApi);
     Object.defineProperties(runtime, {
-        __lookupElement: { value: helpers.lookupElement },
-        __ownsRemote: { value: helpers.ownsRemote },
-        __beginInvocation: { value: helpers.beginInvocation },
-        __finishInvocation: { value: helpers.finishInvocation },
+        [SITE_RUNTIME_PRIVATE_MEMBER.lookupElement]: { value: helpers.lookupElement },
+        [SITE_RUNTIME_PRIVATE_MEMBER.ownsRemote]: { value: helpers.ownsRemote },
+        [SITE_RUNTIME_PRIVATE_MEMBER.beginInvocation]: { value: helpers.beginInvocation },
+        [SITE_RUNTIME_PRIVATE_MEMBER.finishInvocation]: { value: helpers.finishInvocation },
         // Board site-script calls: the declared method runs directly, so the result is not shaped, capped or JSON-encoded.
-        __hasModel: { value: (): boolean => exposedRoot !== undefined },
-        __callExposed: {
+        [SITE_RUNTIME_PRIVATE_MEMBER.hasModel]: { value: (): boolean => exposedRoot !== undefined },
+        [SITE_RUNTIME_PRIVATE_MEMBER.callExposed]: {
             value: async (name: string, args: readonly unknown[]): Promise<unknown> => {
                 const root = exposedRoot;
                 if (!root) throw Object.assign(new Error("No site model is exposed."), { code: "no-model" });
@@ -153,5 +159,5 @@ if (!target.__persephoneSiteRuntime) {
             },
         },
     });
-    target.__persephoneSiteRuntime = Object.freeze(runtime);
+    target[SITE_RUNTIME_GLOBAL] = Object.freeze(runtime);
 }

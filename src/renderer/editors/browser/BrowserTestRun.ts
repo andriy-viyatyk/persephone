@@ -36,7 +36,7 @@ export class BrowserTestRun {
     private releasing: Promise<BrowserTestRunRelease> | undefined;
 
     constructor(private readonly model: BrowserEditor) {
-        model.onTabReleased((tabId) => { this.tabs.delete(tabId); });
+        model.tabReleased.subscribe((tabId) => { this.tabs.delete(tabId); });
     }
 
     get isActive(): boolean { return this.active; }

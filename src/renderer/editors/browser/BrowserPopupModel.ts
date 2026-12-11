@@ -13,9 +13,11 @@ export class BrowserPopupModel {
     private readonly closedPopups = new Set<string>();
     private readonly releasedTabs = new Set<string>();
     private readonly unsubscribe: () => void;
+    private readonly pendingInputReleases = new Set<Promise<void>>();
     private disposed = false;
 
     constructor(private readonly model: BrowserEditor) {
+        model.tabReleased.subscribe((tabId) => this.releaseTab(tabId));
         this.unsubscribe = model.guest.onEvent((_event, browserEvent) => {
             if (browserEvent.tabId !== model.id || !this.hasRootTab(browserEvent.internalTabId)) return;
             const popup = browserEvent.data.popup;
@@ -31,7 +33,7 @@ export class BrowserPopupModel {
                 if (current && current.rootTabId === browserEvent.internalTabId) this.popups.set(popup.id, { ...popup, rootTabId: current.rootTabId });
             } else if (browserEvent.type === "popup-closed") {
                 this.closedPopups.add(popup.id);
-                void releaseAutomationInputs([this.model.guest.key(popup.id)]).catch((): undefined => undefined);
+                this.releaseInputs([this.model.guest.key(popup.id)]);
                 const current = this.popups.get(popup.id);
                 if (current?.rootTabId === browserEvent.internalTabId) {
                     this.popups.delete(popup.id);
@@ -71,24 +73,31 @@ export class BrowserPopupModel {
         return this.model.guest.insertPopupText(this.model.guest.key(popup.rootTabId), id, text);
     }
 
-    releaseTab(tabId: string): void {
-        this.releasedTabs.add(tabId);
-        void releaseAutomationInputs([...this.popups.values()]
-            .filter(popup => popup.rootTabId === tabId).map(popup => this.model.guest.key(popup.id)))
-            .catch((): undefined => undefined);
-        this.dropForTab(tabId);
-        void this.model.guest.closeOwnedPopups(this.model.guest.key(tabId)).catch((): void => undefined);
+    /** Resolves once every automation input release started so far has finished. */
+    async inputsReleased(): Promise<void> {
+        await Promise.all([...this.pendingInputReleases]);
     }
 
     dispose(): void {
         this.disposed = true;
         this.unsubscribe();
-        void releaseAutomationInputs(this.list().map(popup => this.model.guest.key(popup.id))).catch((): undefined => undefined);
-        for (const tab of this.model.state.get().tabs) {
-            this.dropForTab(tab.id);
-            void this.model.guest.closeOwnedPopups(this.model.guest.key(tab.id)).catch((): void => undefined);
-        }
         this.popups.clear();
+    }
+
+    private releaseInputs(keys: string[]): void {
+        if (!keys.length) return;
+        const finish = (): void => { this.pendingInputReleases.delete(release); };
+        const release: Promise<void> = releaseAutomationInputs(keys).then(finish, finish);
+        this.pendingInputReleases.add(release);
+    }
+
+    /** A tab is going: release inputs held in its guest and its popups, then drop the popups. */
+    private releaseTab(tabId: string): void {
+        this.releasedTabs.add(tabId);
+        this.releaseInputs([this.model.guest.key(tabId), ...[...this.popups.values()]
+            .filter((popup) => popup.rootTabId === tabId).map((popup) => this.model.guest.key(popup.id))]);
+        this.dropForTab(tabId);
+        void this.model.guest.closeOwnedPopups(this.model.guest.key(tabId)).catch((): void => undefined);
     }
 
     private async load(tabId: string): Promise<void> {

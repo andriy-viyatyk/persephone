@@ -21,7 +21,7 @@ export class PageInitFeature implements ReleasableTestRunFeature {
 
     constructor(private readonly model: BrowserEditor, private readonly options: PageInitFeatureOptions) {
         this.kind = options.kind;
-        model.onTabReleased((tabId) => this.dropTab(tabId));
+        model.tabReleased.subscribe((tabId) => this.dropTab(tabId));
     }
 
     has(tabId: string): boolean { return this.ids.has(tabId); }

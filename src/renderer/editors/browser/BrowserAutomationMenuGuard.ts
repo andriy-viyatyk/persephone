@@ -1,3 +1,5 @@
+import type { BrowserEditor } from "./BrowserEditor";
+
 interface PendingMenuRequest {
     released: boolean;
     consumed: boolean;
@@ -11,6 +13,10 @@ const AUTOMATION_MENU_GRACE_MS = 500;
 export class BrowserAutomationMenuGuard {
     private readonly requests = new Map<string, PendingMenuRequest[]>();
     private disposed = false;
+
+    constructor(model: BrowserEditor) {
+        model.tabReleased.subscribe((tabId) => this.clearTab(tabId));
+    }
 
     arm(tabId: string): void {
         if (this.disposed) return;

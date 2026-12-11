@@ -21,6 +21,8 @@ import { convertSiteModelRefs } from "./page-model-refs";
 import { withTimeout } from "../../core/utils/utils";
 import type { BrowserEditor } from "./BrowserEditor";
 import type { BrowserEditorState } from "./browser-state";
+import { createRemoteHandleExpression } from "./site-runtime-calls";
+import { PageRemoteTabState } from "./BrowserPageRemoteTabState";
 
 const AI_VISION_PROBE = `(() => {
     const site = window.${AI_VISION_PAGE_GLOBAL};
@@ -69,31 +71,35 @@ interface BrowserAiVisionProbeResult {
 export class BrowserPageRemote {
     readonly changed = new Subscription<void>();
 
-    private readonly registrations = new Map<string, BrowserAiVisionRegistration>();
-    private readonly registeredTabs = new Set<string>();
-    private readonly generations = new Map<string, number>();
-    private readonly warnedShapes = new Set<string>();
-    private readonly probedGenerations = new Set<string>();
-    private readonly activeProbes = new Map<string, Promise<void>>();
+    /** One record per live inner tab; deleted when the tab is released. */
+    private readonly states = new Map<string, PageRemoteTabState>();
     private readonly notifyTimes: number[] = [];
-    private readonly lateProbeTimes = new Map<string, number>();
-    private readonly lateProbeTimers = new Map<string, ReturnType<typeof setTimeout>>();
-    private readonly pendingShapeComparisons = new Map<string, { generation: number; shape: string }>();
-    private readonly liveModelAtLoadStart = new Map<string, boolean>();
     private token = 0;
     private bindingVersion = 0;
     private disposed = false;
 
-    constructor(private readonly model: BrowserEditor) {}
+    constructor(private readonly model: BrowserEditor) {
+        model.tabReleased.subscribe((tabId) => this.onTabReleased(tabId));
+    }
+
+    /** The tab's record, created on first write and only for a tab still in `state.tabs` (a late event for a released tab must not recreate it). */
+    private tabState(tabId: string): PageRemoteTabState | undefined {
+        let state = this.states.get(tabId);
+        if (!state && this.model.state.get().tabs.some((tab) => tab.id === tabId)) {
+            state = new PageRemoteTabState();
+            this.states.set(tabId, state);
+        }
+        return state;
+    }
 
     getRegistration = (tabId = this.model.state.get().activeTabId): BrowserAiVisionRegistration | undefined =>
-        this.registrations.get(tabId);
+        this.states.get(tabId)?.registration;
 
     /** True while the tab has a model or a probe that may register one is running. */
     mayHaveRegistration = (tabId = this.model.state.get().activeTabId): boolean => {
         if (this.getRegistration(tabId)) return true;
         const generation = this.documentGeneration(tabId);
-        return generation !== undefined && this.activeProbes.has(`${tabId}:${generation}`);
+        return generation !== undefined && this.states.get(tabId)?.activeProbe?.generation === generation;
     };
 
     waitForRegistration = async (tabId = this.model.state.get().activeTabId): Promise<BrowserAiVisionRegistration | undefined> => {
@@ -101,17 +107,17 @@ export class BrowserPageRemote {
         if (registration) return registration;
         const generation = this.documentGeneration(tabId);
         if (generation === undefined) return undefined;
-        const probe = this.activeProbes.get(`${tabId}:${generation}`);
-        if (!probe) return undefined;
-        await withTimeout(probe, PAGE_MODEL_PROBE_WAIT_MS, undefined);
+        const probe = this.states.get(tabId)?.activeProbe;
+        if (probe?.generation !== generation) return undefined;
+        await withTimeout(probe.promise, PAGE_MODEL_PROBE_WAIT_MS, undefined);
         return this.getRegistration(tabId);
     };
 
-    hasRegisteredTab = (tabId: string): boolean => this.registeredTabs.has(tabId);
+    hasRegisteredTab = (tabId: string): boolean => this.states.get(tabId)?.everRegistered === true;
 
     documentGeneration = (tabId: string): number | undefined => {
         if (!this.model.state.get().tabs.some((tab) => tab.id === tabId)) return undefined;
-        return this.generations.get(tabId) ?? 0;
+        return this.states.get(tabId)?.generation ?? 0;
     };
 
     getBindingVersion = (): number => this.bindingVersion;
@@ -128,7 +134,9 @@ export class BrowserPageRemote {
         webMcpNamespace?: string,
     ): boolean => {
         if (this.disposed || this.documentGeneration(tabId) !== generation) return false;
-        this.registrations.set(tabId, {
+        const state = this.tabState(tabId);
+        if (!state) return false;
+        state.registration = {
             internalTabId: tabId,
             shape,
             version,
@@ -139,15 +147,20 @@ export class BrowserPageRemote {
             webMcpNamespace,
             generation,
             token: ++this.token,
-        });
-        this.registeredTabs.add(tabId);
+        };
+        state.everRegistered = true;
         this.notifyChanged();
         return true;
     };
 
     clear = (tabId: string): void => {
-        this.generations.set(tabId, (this.generations.get(tabId) ?? 0) + 1);
-        if (this.registrations.delete(tabId)) this.notifyChanged();
+        const state = this.tabState(tabId);
+        if (!state) return;
+        state.generation++;
+        if (state.registration) {
+            state.registration = undefined;
+            this.notifyChanged();
+        }
     };
 
     clearIfCurrent = (tabId: string, generation: number): void => {
@@ -159,8 +172,7 @@ export class BrowserPageRemote {
     };
 
     clearAll = (): void => {
-        for (const tabId of this.registrations.keys()) this.clear(tabId);
-        this.registrations.clear();
+        for (const [tabId, state] of this.states) if (state.registration) this.clear(tabId);
     };
 
     canAccessPage = (): boolean => this.model.agentGate.mayAccess();
@@ -179,8 +191,11 @@ export class BrowserPageRemote {
     onNavigation(tabId: string): boolean {
         const touched = this.hasRegisteredTab(tabId);
         this.clear(tabId);
-        this.pendingShapeComparisons.delete(tabId);
-        this.liveModelAtLoadStart.delete(tabId);
+        const state = this.states.get(tabId);
+        if (state) {
+            state.pendingShapeComparison = undefined;
+            state.liveModelAtLoadStart = undefined;
+        }
         return touched;
     }
 
@@ -191,14 +206,15 @@ export class BrowserPageRemote {
     }
 
     onInPageNavigation(tabId: string, url: string | undefined): void {
-        const modelWasLive = !!this.getRegistration(tabId) || this.liveModelAtLoadStart.get(tabId) === true;
+        const modelWasLive = !!this.getRegistration(tabId) || this.states.get(tabId)?.liveModelAtLoadStart === true;
         if (this.hasRegisteredTab(tabId) && !modelWasLive && url !== "about:blank" && this.model.page?.id) {
             logBrowserNavigated(this.model.page.id);
         }
     }
 
     onLoadStart(tabId: string): void {
-        this.liveModelAtLoadStart.set(tabId, !!this.getRegistration(tabId));
+        const state = this.tabState(tabId);
+        if (state) state.liveModelAtLoadStart = !!state.registration;
     }
 
     onLoadStop(tabId: string): void {
@@ -209,38 +225,18 @@ export class BrowserPageRemote {
         void this.probe(tabId);
     }
 
-    onTabReleased(tabId: string): void {
-        this.clear(tabId);
+    private onTabReleased(tabId: string): void {
+        this.clear(tabId); // notifies once, as before
         if (this.model.state.get().activeTabId === tabId) this.invalidateBinding();
-        this.pendingShapeComparisons.delete(tabId);
-        this.liveModelAtLoadStart.delete(tabId);
-        this.lateProbeTimes.delete(tabId);
-        const timer = this.lateProbeTimers.get(tabId);
-        if (timer) clearTimeout(timer);
-        this.lateProbeTimers.delete(tabId);
-        // The tab is leaving state.tabs in the same tick (BrowserTabsModel), so documentGeneration() answers undefined
-        // for any late probe; ids are never reused, so nothing can compare against a deleted generation.
-        this.generations.delete(tabId);
-        this.registeredTabs.delete(tabId);
-        for (const key of this.probedGenerations) if (key.startsWith(`${tabId}:`)) this.probedGenerations.delete(key);
-    }
-
-    clearViewLifecycle(): void {
-        for (const timer of this.lateProbeTimers.values()) clearTimeout(timer);
-        this.lateProbeTimers.clear();
-        this.pendingShapeComparisons.clear();
-        this.liveModelAtLoadStart.clear();
+        // The tab leaves state.tabs in the same tick (BrowserTabsModel); ids are never reused.
+        this.states.get(tabId)?.dispose();
+        this.states.delete(tabId);
     }
 
     dispose(): void {
         this.disposed = true;
-        this.clearViewLifecycle();
-        for (const tabId of this.registrations.keys()) {
-            this.generations.set(tabId, (this.generations.get(tabId) ?? 0) + 1);
-        }
-        this.registrations.clear();
-        this.generations.clear();
-        this.registeredTabs.clear();
+        for (const state of this.states.values()) state.dispose();
+        this.states.clear();
         this.changed.dispose();
     }
 
@@ -248,10 +244,13 @@ export class BrowserPageRemote {
         if (this.canAccessPage()) void this.probe(tabId);
     }
 
-    resetForSiteExtensionReload(tabId: string): void {
-        this.lateProbeTimes.delete(tabId);
-        const generation = this.documentGeneration(tabId);
-        if (generation !== undefined) this.probedGenerations.delete(`${tabId}:${generation}`);
+    /** The page's model is gone (extension torn down or replaced): drop its registration and let the next probe run fresh. */
+    resetPageModel(tabId: string): void {
+        this.clear(tabId);
+        const state = this.states.get(tabId);
+        if (!state) return;
+        state.lateProbeTime = undefined;
+        if (state.probedGeneration === state.generation) state.probedGeneration = undefined;
     }
 
     probeForSiteExtensionReload(tabId: string): Promise<void> {
@@ -259,9 +258,9 @@ export class BrowserPageRemote {
     }
 
     probeAfterSiteExtensionInjection(tabId: string): void {
-        const generation = this.documentGeneration(tabId);
-        if (generation === undefined) return;
-        this.probedGenerations.delete(`${tabId}:${generation}`);
+        const state = this.states.get(tabId);
+        if (!state || this.documentGeneration(tabId) === undefined) return;
+        if (state.probedGeneration === state.generation) state.probedGeneration = undefined;
         void this.probe(tabId);
     }
 
@@ -274,7 +273,8 @@ export class BrowserPageRemote {
             const shape = registration.webMcpShape
                 ? registration.siteShape ? JSON.stringify(registration.siteShape) : ""
                 : JSON.stringify(registration.shape);
-            this.pendingShapeComparisons.set(tabId, { generation: probeGeneration, shape });
+            const state = this.tabState(tabId);
+            if (state) state.pendingShapeComparison = { generation: probeGeneration, shape };
         }
         void this.probe(tabId);
     }
@@ -352,22 +352,13 @@ export class BrowserPageRemote {
         const missingRemoteError = JSON.stringify(this.aiVisionMissingRefusal());
         const isModelCall = request.action === "ai:get" || request.action === "ai:invoke";
         const isMethodCall = request.action === "ai:invoke";
-        const expression = `(async () => {
-    const remote = window[${JSON.stringify(remoteExpression)}];
-    if (!remote) return JSON.stringify({ runtimeOwned: false, response: { ok: false, error: ${missingRemoteError} } });
-    const runtime = window.__persephoneSiteRuntime;
-    const runtimeOwned = !${webMcp} && !!runtime && typeof runtime.__ownsRemote === "function" && runtime.__ownsRemote(remote);
-    const invocation = runtimeOwned && ${isMethodCall} ? runtime.__beginInvocation() : undefined;
-    try {
-        const response = await remote.handle(JSON.parse(${JSON.stringify(JSON.stringify(routedRequest))}));
-        const serialized = JSON.stringify({ runtimeOwned, response });
-        if (invocation !== undefined) runtime.__finishInvocation(invocation, true);
-        return serialized;
-    } catch (error) {
-        if (invocation !== undefined) runtime.__finishInvocation(invocation, false);
-        throw error;
-    }
-})()`;
+        const expression = createRemoteHandleExpression({
+            remoteGlobal: remoteExpression,
+            missingRemoteError,
+            webMcp,
+            isMethodCall,
+            routedRequest,
+        });
         let timer: ReturnType<typeof setTimeout> | undefined;
         let evaluating = false;
         try {
@@ -460,17 +451,17 @@ export class BrowserPageRemote {
         const generation = this.documentGeneration(tabId);
         const webview = this.model.webview.get(tabId);
         if (generation === undefined || !webview || !this.model.webview.isReady(tabId)) return Promise.resolve();
-        const probeKey = `${tabId}:${generation}`;
-        const activeProbe = this.activeProbes.get(probeKey);
-        if (activeProbe) return activeProbe;
-        if (this.probedGenerations.has(probeKey)) return Promise.resolve();
-        this.probedGenerations.add(probeKey);
+        const state = this.tabState(tabId);
+        if (!state) return Promise.resolve();
+        if (state.activeProbe?.generation === generation) return state.activeProbe.promise;
+        if (state.probedGeneration === generation) return Promise.resolve();
+        state.probedGeneration = generation;
         const probe = this.probeGeneration(tabId, generation, webview);
-        const active = probe.finally(() => {
-            if (this.activeProbes.get(probeKey) === active) this.activeProbes.delete(probeKey);
-        });
-        this.activeProbes.set(probeKey, active);
-        return active;
+        const entry = { generation, promise: probe.finally(() => {
+            if (state.activeProbe === entry) state.activeProbe = undefined;
+        }) };
+        state.activeProbe = entry;
+        return entry.promise;
     }
 
     private async probeGeneration(
@@ -494,9 +485,9 @@ export class BrowserPageRemote {
             return;
         }
         if (new TextEncoder().encode(serialized).byteLength > MAX_AI_VISION_SHAPE_BYTES) {
-            const warningKey = `${tabId}:${generation}`;
-            if (!this.warnedShapes.has(warningKey)) {
-                this.warnedShapes.add(warningKey);
+            const state = this.tabState(tabId);
+            if (state && state.warnedGeneration !== generation) {
+                state.warnedGeneration = generation;
                 console.warn(`[browser] AiVision shape exceeded ${MAX_AI_VISION_SHAPE_BYTES} UTF-8 bytes for tab ${tabId}.`);
             }
             this.clearIfCurrent(tabId, generation);
@@ -534,27 +525,29 @@ export class BrowserPageRemote {
     }
 
     private settleShapeComparison(tabId: string, generation: number, shape: string | undefined): void {
-        const pending = this.pendingShapeComparisons.get(tabId);
-        if (!pending || pending.generation !== generation) return;
-        this.pendingShapeComparisons.delete(tabId);
+        const state = this.states.get(tabId);
+        const pending = state?.pendingShapeComparison;
+        if (!state || !pending || pending.generation !== generation) return;
+        state.pendingShapeComparison = undefined;
         if (pending.shape === "") return;
         const pageId = this.model.page?.id;
         if (pageId && shape !== pending.shape) logBrowserShapeChanged(pageId);
     }
 
     private scheduleLateProbe(tabId: string): void {
-        if (this.lateProbeTimers.has(tabId)) return;
-        const wait = (this.lateProbeTimes.get(tabId) ?? 0) + AI_VISION_LATE_PROBE_INTERVAL_MS - Date.now();
+        const state = this.tabState(tabId);
+        if (!state || state.lateProbeTimer) return;
+        const wait = (state.lateProbeTime ?? 0) + AI_VISION_LATE_PROBE_INTERVAL_MS - Date.now();
         const probe = (): void => {
-            this.lateProbeTimers.delete(tabId);
-            this.lateProbeTimes.set(tabId, Date.now());
+            state.lateProbeTimer = undefined;
+            state.lateProbeTime = Date.now();
             if (!this.getRegistration(tabId)) this.probeAfterSiteExtensionInjection(tabId);
         };
         if (wait <= 0) {
             probe();
             return;
         }
-        this.lateProbeTimers.set(tabId, setTimeout(probe, wait));
+        state.lateProbeTimer = setTimeout(probe, wait);
     }
 
     private accessRefusal(): string | undefined {

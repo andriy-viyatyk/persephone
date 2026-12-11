@@ -37,7 +37,9 @@ export class BrowserPromptsModel {
     /** Answer callbacks of the prompts the renderer raised itself (board-scheme hand-offs), by request id. */
     private readonly localResolvers = new Map<string, (decision: BrowserPromptDecision) => void>();
 
-    constructor(private readonly model: BrowserEditor) {}
+    constructor(private readonly model: BrowserEditor) {
+        model.tabReleased.subscribe((tabId) => this.clearTab(tabId));
+    }
 
     countBlockedPopup = (internalTabId: string): void => {
         this.state.update((state) => {

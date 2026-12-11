@@ -1,3 +1,23 @@
+## EPIC-247 — Browser editor collaborators
+
+Completed 2026-12-11. Roadmap item 5.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(BRW-2, BRW-3, BRW-4, BRW-9, BRW-10): the browser editor's site-extension, tab-lifetime, guest-message and navigation
+rules each get one owner. `BrowserEditor.ts` 577 → 424 lines, `BrowserSiteExtensionController.ts` 821 → 434.
+Behaviour-preserving; no board-facing change (no bridge bump), no new catalog messages. Investigated and implemented by
+Sonnet agents, plans reviewed and results verified by Claude, completion skills by Sonnet agents.
+[Epic doc](EPIC-247.md).
+
+- [x] US-2392: `src/shared/site-runtime-contract.ts` spells the page-visible runtime names and the ref marker once;
+  every host-to-runtime call expression lives in `site-runtime-calls.ts`; `SiteExtensionInjection.ts` removed.
+- [x] US-2393: `SiteExtensionSource` with saved and temporary implementations (`site-extension-source.ts`), one
+  `injectSource` path; `SiteActionDocument` runs itself; trust-prompt state and temporary attach have their own files.
+- [x] US-2394: one `tabReleased` Subscription (emitted per tab on dispose) plus `guestDetached`; collaborators
+  subscribe in their constructors; `BrowserPageRemote` keeps one `PageRemoteTabState` per tab.
+- [x] US-2395: `BrowserGuestMessageRouter` (one exhaustive switch, `notificationClick` folded into `GuestMessage`) and
+  `BrowserExclusiveAccessModel` (notice state and timer; the notice view only renders).
+- [x] US-2396: `BrowserNavigationModel` (`editor.navigation`): address resolution, search engines, navigate, Home and
+  nav history; callers use it directly.
+
 ## EPIC-246 — Per-concern platform backends
 
 Completed 2026-12-11. Roadmap item 4.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

@@ -1,6 +1,6 @@
 import type { BrowserEditor } from "./BrowserEditor";
 import type { BrowserTabData } from "./browser-state";
-import { BrowserGuestMessageChannel, parseGuestMessage } from "../../../ipc/browser-guest-messages";
+import { parseGuestMessage } from "../../../ipc/browser-guest-messages";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
@@ -11,8 +11,6 @@ import { BrowserBookmarks } from "./BrowserBookmarks";
 import { LinkActionView, LinkBreadcrumbView } from "../link-editor/LinkToolbarViews";
 import { LinkBodyView } from "../link-editor/LinkBody";
 import { BrowserExclusiveAccessNotice } from "./BrowserExclusiveAccessNotice";
-import { originLabel } from "../../../shared/origin-label";
-import { BrowserNotificationFocus } from "./browser-notification-focus";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const WEBVIEW_PRELOAD_URL = (window as any).webviewPreloadUrl as string;
 const isBlankUrl = (url: string | undefined): boolean => !url || url === "about:blank";
@@ -31,7 +29,6 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
     private readonly webview: Electron.WebviewTag;
     /** Names the origin and Esc when this page goes full screen or locks the pointer. */
     private readonly notice: BrowserExclusiveAccessNotice;
-    private readonly notificationFocus: BrowserNotificationFocus;
     private htmlFullscreen = false;
 
     public constructor(props: BrowserWebviewItemProps) {
@@ -43,7 +40,6 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
         this.model = props.model;
         this.tabId = props.tab.id;
         this.webview = webview;
-        this.notificationFocus = new BrowserNotificationFocus(this.model);
         this.webview.src = props.tab.url;
         this.webview.partition = props.partition;
         this.webview.preload = WEBVIEW_PRELOAD_URL;
@@ -55,6 +51,7 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
 
     protected onMount(): void {
         this.notice.mount();
+        this.bind(this.model.webview.exclusiveAccess.state, (state) => state.byTab[this.tabId], (notice) => this.notice.render(notice));
         const existing = this.model.webview.get(this.tabId);
         if (existing && existing !== this.webview && existing.isConnected) {
             // Preserve the duplicate-connected-webview warning verbatim in meaning.
@@ -76,17 +73,7 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
 
         const onIpcMessage = (event: Electron.IpcMessageEvent): void => {
             const msg = parseGuestMessage(event.channel, event.args);
-            if (!msg) return;
-            if (msg.channel === BrowserGuestMessageChannel.pointerLock) {
-                if (msg.payload.locked) this.notice.show("pointer-lock", originLabel(this.props.tab.url));
-                else this.notice.hide("pointer-lock");
-                return;
-            }
-            if (msg.channel === BrowserGuestMessageChannel.notificationClick) {
-                this.notificationFocus.show(this.tabId, this.webview);
-                return;
-            }
-            this.model.webview.handleGuestMessage(this.tabId, msg, event.frameId);
+            if (msg) this.model.webview.guestMessages.handle(this.tabId, msg, event.frameId, this.webview);
         };
         this.listenNative("ipc-message", onIpcMessage);
 
@@ -123,8 +110,8 @@ class BrowserWebviewItemView extends VanillaView<BrowserWebviewItemProps> {
     protected onUpdate(props: BrowserWebviewItemProps): void { this.updateBackground(props.tab); }
 
     private setHtmlFullscreen(fullscreen: boolean): void {
-        if (fullscreen && !this.htmlFullscreen) this.notice.show("fullscreen", originLabel(this.props.tab.url));
-        else if (!fullscreen) this.notice.hide("fullscreen");
+        if (fullscreen && !this.htmlFullscreen) this.model.webview.exclusiveAccess.show(this.tabId, "fullscreen");
+        else if (!fullscreen) this.model.webview.exclusiveAccess.hide(this.tabId, "fullscreen");
         this.htmlFullscreen = fullscreen;
         this.root.toggleAttribute("data-html-fullscreen", fullscreen);
     }

@@ -22,10 +22,14 @@ normalization, keyboard shortcuts, and popup policy while composing focused subm
 - `BrowserTabsModel` owns internal-tab lifecycle, committed URL and favicon state, active-tab history,
   and mute/panel operations. `BrowserBookmarksModel` owns the bookmark resource lifecycle and UI.
 - `BrowserEditor` owns the resolved Electron session partition and its stable incognito/Tor IDs,
-  composes the focused feature models, and fans tab release out to each owner.
+  composes the focused feature models, and announces tab release on `tabReleased`; each owner subscribes in
+  its own constructor (the ordering rules are documented in the `BrowserEditor` constructor).
 - `BrowserTorModel` owns proxy arming, Tor listeners and reconnect lifecycle, and window-close cleanup.
-- `BrowserWebviewModel` owns the private guest registry, readiness and navigation commands, and routes
-  guest events to `BrowserSiteExtensionController`, `BrowserPageRemote`, `BrowserFindModel`, and
+- `BrowserNavigationModel` (`editor.navigation`) owns address resolution, search engines, tab navigation,
+  Home, and per-tab navigation history.
+- `BrowserWebviewModel` owns the private guest registry, readiness and navigation commands, announces
+  guest removal on `guestDetached`, and routes guest events through `BrowserGuestMessageRouter` (its
+  `guestMessages`, one exhaustive switch over the guest message union) to `BrowserSiteExtensionController`, `BrowserPageRemote`, `BrowserFindModel`, and
   `BrowserTranslationController` in lifecycle order. Those models own site-extension injection and
   actions, page-authored AiVision/WebMCP registration and requests, find-in-page state, and translation
   workflow plus per-tab translation respectively.
@@ -113,7 +117,7 @@ fit is cut on the left (an rtl box around an isolated `<bdi>`), so its registrab
 `127/8`, `[::1]`) and other schemes get none, as in Chrome. Error pages need no rule: Persephone has
 no certificate-error bypass, so an `https:` URL never commits content without a valid certificate.
 
-Address input is normalized by `BrowserEditor.resolveAddressInput()` before navigation or tab
+Address input is normalized by `BrowserNavigationModel.resolveAddressInput()` (`editor.navigation`) before navigation or tab
 creation: blank input stays blank, Windows drive/UNC paths become `file://` URLs, bare hosts gain
 `https://`, and other scheme-less text becomes a URL from the selected search engine. The resolver
 also records search history. Browser page creation and `openUrlInBrowserTab()` use this same
@@ -213,7 +217,7 @@ is disposed.
 
 ### dom-ready Gating
 
-The `BrowserEditor.navigate()` command forwards active-tab URL requests to
+The `BrowserNavigationModel.navigate()` command forwards active-tab URL requests to
 `BrowserWebviewModel.load()`. The model calls `loadURL()` only when the registered webview
 has reached its `dom-ready` state. Automation readiness waiters are separate: they resolve after the
 guest is registered with main, or after a bounded timeout, so a targeted background tab can be used
@@ -252,7 +256,7 @@ webContents events (main)          IPC                    Renderer
                                                   → URL bar reads committed active-tab URL
 ```
 
-**Navigation state:** `BrowserTabData.url` stores the committed URL. `BrowserEditor.navigate()` is an
+**Navigation state:** `BrowserTabData.url` stores the committed URL. `BrowserNavigationModel.navigate()` is an
 explicit command that asks `BrowserWebviewModel` to load a URL; navigation events commit the observed
 URL to the tab. The URL bar and page summary read the active tab, so there is no top-level URL mirror
 to go stale.
@@ -325,7 +329,7 @@ The creation-time guards exist because the renderer registers a guest only after
 so guards attached at registration would miss them.
 
 **Trusted sources skip the page-open rule.** The address bar, Home, session restore, scripts/MCP,
-the open pipeline and bookmarks call `BrowserEditor.navigate()` / `addTab()` directly. Those loads are
+the open pipeline and bookmarks call `editor.navigation.navigate()` / `addTab()` directly. Those loads are
 embedder-initiated (`webview.src` / `loadURL`), which `will-navigate` never sees, so a user can still
 open a local `file:` page or a `data:` URL from the address bar, as in Chrome. **Page-supplied URLs must
 never reach `navigate()` / `addTab()` except through `BrowserPageLinkOpener`.**
@@ -460,9 +464,16 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/BrowserTorModel.ts` | Renderer | Tor proxy arming, daemon listeners/reconnect, and cleanup |
 | `src/renderer/editors/browser/BrowserWebviewModel.ts` | Renderer | Private webview registry, readiness and navigation commands, guest event routing, and automation menu suppression |
 | `src/renderer/editors/browser/BrowserAutomationMenuGuard.ts` | Renderer | Per-tab consume-once suppression entries for trusted automation right-click menus |
-| `src/renderer/editors/browser/BrowserSiteExtensionController.ts` | Renderer | Site-extension trust, source selection, injection, actions, fetch routing, and reload lifecycle |
+| `src/renderer/editors/browser/BrowserNavigationModel.ts` | Renderer | `editor.navigation`: address resolution, search engines, navigate, Home, and per-tab navigation history |
+| `src/renderer/editors/browser/BrowserGuestMessageRouter.ts` | Renderer | Single exhaustive dispatch of guest messages, owned by the webview model |
+| `src/renderer/editors/browser/BrowserSiteExtensionController.ts` | Renderer | Site-extension selection, trust, one injection path, actions, fetch routing, and reload lifecycle |
+| `src/renderer/editors/browser/site-extension-source.ts` | Renderer | `SiteExtensionSource` with saved and temporary implementations (host match, script load, attach and teardown expressions) |
+| `src/renderer/editors/browser/site-extension-result.ts`, `SiteActionResults.ts` | Renderer | Injection result types and error normalisation; site-action result handling |
+| `src/renderer/editors/browser/site-extension-trust-prompt.ts` | Renderer | Document-scoped trust prompt state |
+| `src/renderer/editors/browser/TemporarySiteExtensionAttacher.ts` | Renderer | Attach, detach and live re-injection of temporary test extensions |
+| `src/shared/site-runtime-contract.ts`, `src/renderer/editors/browser/site-runtime-calls.ts` | Shared / Renderer | Page-visible runtime names and the ref marker (spelled once); every host-to-runtime call expression |
 | `src/renderer/editors/browser/temporary-extension-sources.ts` | Renderer | Temporary extension path validation, ordered file loading, combined-source construction, and error-location mapping |
-| `src/renderer/editors/browser/BrowserPageRemote.ts` | Renderer | Page/WebMCP model registration, probing, privacy checks, revalidation, and remote requests |
+| `src/renderer/editors/browser/BrowserPageRemote.ts`, `BrowserPageRemoteTabState.ts` | Renderer | Page/WebMCP model registration, probing, privacy checks, revalidation, and remote requests; one state record per tab |
 | `src/renderer/editors/browser/page-model-reply.ts` | Renderer | Page-model reply length normalization, truncation errors, and navigation-loss detection |
 | `src/renderer/editors/browser/BrowserFindModel.ts` | Renderer | Find-in-page state and commands |
 | `src/renderer/editors/browser/BrowserPromptsModel.ts` | Renderer | Transient blocked-popup and permission-prompt state and actions |
@@ -483,7 +494,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/TorStatusOverlay.ts` | Renderer | Native Tor connection overlay with spinner, log, reconnect button |
 | `src/renderer/editors/browser/network-log-links.ts` | Renderer | Network log → ILink[] conversion for Show Resources; builds shell-safe cURL commands (every word single-quoted, entries with control characters dropped) |
 | `src/renderer/editors/browser/url-display.ts`, `BrowserUrlDisplayView.ts` | Renderer | URL-bar presentation rules (userinfo stripped, security marker, host/scheme/path parts) and the unfocused URL rendering plus "Not secure" chip |
-| `src/renderer/editors/browser/BrowserExclusiveAccessNotice.ts` | Renderer | Host notice naming the origin and Esc when a page goes full screen or locks the pointer |
+| `src/renderer/editors/browser/BrowserExclusiveAccessModel.ts`, `BrowserExclusiveAccessNotice.ts` | Renderer | Notice state and timer; host notice naming the origin and Esc when a page goes full screen or locks the pointer |
 | `src/preload-webview/exclusive-access-reporter.ts` | Guest | Reports pointer lock from every frame (`pointer-lock` guest message) |
 | `src/renderer/automation/locator.ts`, `mouse.ts`, `focus.ts`, `keyboard.ts`, `forms.ts`, `queries.ts`, `page-events.ts`, `navigation.ts`, `page-state.ts`, `synthetic.ts` | Renderer | Shared target-neutral automation operations grouped by job |
 | `src/renderer/automation/selector-execution.ts`, `page-scripts.ts` | Renderer | Single host entry for candidate execution; page-side `resolveCandidates` owns selector grammar and matching |
@@ -1374,14 +1385,13 @@ When a page enters HTML fullscreen (for example, through a video's fullscreen co
 makes the host `BrowserWindow` fullscreen but keeps the guest `<webview>` inside its editor-sized
 box. `BrowserWebviewItemView` marks its wrapper and CSS stretches it across the app window, covering
 the browser chrome. Because a full-screen page could then draw fake Persephone chrome or a fake
-system prompt, `BrowserWebviewItemView` shows a `BrowserExclusiveAccessNotice` ("`<origin>` is now full
+system prompt, `BrowserWebviewItemView` renders a `BrowserExclusiveAccessNotice` driven by `BrowserExclusiveAccessModel` ("`<origin>` is now full
 screen. Press Esc to exit full screen.") for `EXCLUSIVE_ACCESS_NOTICE_MS` (4 s), as Chrome's exit
 bubble does. In HTML fullscreen the `<webview>` element is the host document's fullscreen element
 and sits in the top layer, so the notice joins the top layer as a manual popover while it is shown.
 Pointer lock gets the same notice ("… has hidden your mouse pointer. Press Esc to show it."): the
 preload's `exclusive-access-reporter.ts` reports `pointerlockchange` from every frame as the
-`pointer-lock` guest message, which `BrowserWebviewItemView` consumes itself (it never reaches
-`BrowserWebviewModel.handleGuestMessage`). Chromium releases pointer lock on Escape. The wrapper also opts out of Electron's drag region while fullscreen. A
+`pointer-lock` guest message, which `BrowserGuestMessageRouter` routes to `BrowserExclusiveAccessModel`. Chromium releases pointer lock on Escape. The wrapper also opts out of Electron's drag region while fullscreen. A
 capturing `document` keydown listener in `BrowserWebviewItemView` sends the fullscreen-exit request
 when Escape is pressed while focus is in Persephone chrome, so this path does not depend on the
 guest page receiving the key.
@@ -1661,7 +1671,9 @@ folder. This is a lexical check; a symlink inside the extension folder can still
 so this path check is not a filesystem sandbox.
 
 `BrowserSiteExtensionController` coordinates saved and temporary extension injection for each
-completed document. Temporary source resolution is delegated to `temporary-extension-sources.ts`,
+completed document through one path over `SiteExtensionSource` (saved and temporary implementations in
+`site-extension-source.ts`); the page-visible runtime names and every host-to-runtime call expression live in
+`shared/site-runtime-contract.ts` and `site-runtime-calls.ts`. Temporary source resolution is delegated to `temporary-extension-sources.ts`,
 which validates absolute paths and reads either one script, an explicitly ordered file list, or the
 direct `.js` files in a folder sorted by name. It also records each source's line range so an
 injection error can be mapped back to its original file. Saved and temporary selection, privacy and
@@ -1955,7 +1967,7 @@ Additionally, `LinkViewModel.onGetLinkMenuItems` is an optional callback that al
 
 ## Common Pitfalls
 
-1. **Keep tab URLs committed.** `BrowserTabData.url` is updated by navigation events. Use `BrowserEditor.navigate(url)` to request navigation; do not mirror the URL into a separate top-level field.
+1. **Keep tab URLs committed.** `BrowserTabData.url` is updated by navigation events. Use `editor.navigation.navigate(url)` to request navigation; do not mirror the URL into a separate top-level field.
 
 2. **The webview's `src` attribute is set once at creation.** The initial URL is assigned when `BrowserWebviewItemView` constructs the element. Subsequent navigations use `webview.loadURL()` from `BrowserWebviewModel.load()`, gated by `BrowserWebviewModel.isReady()`.
 

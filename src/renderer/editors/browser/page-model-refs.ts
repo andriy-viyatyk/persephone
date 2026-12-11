@@ -1,7 +1,7 @@
 import { cdpExceptionMessage, type CdpSession } from "../../automation/CdpSession";
+import { REF_MARKER_PATTERN, REF_MARKER_PREFIX } from "../../../shared/site-runtime-contract";
+import { createLookupElementExpression } from "./site-runtime-calls";
 
-const MARKER_PATTERN = /^persephone-ref:(\d{1,16}):x{32}$/;
-const MARKER_PREFIX = "persephone-ref:";
 const MAX_DISTINCT_REFS = 500;
 
 /** Replace runtime-private model markers with the ordinary refs consumed by automation. */
@@ -21,9 +21,9 @@ export async function convertSiteModelRefs(
         if (!value || typeof value !== "object") return value;
         const record = value as Record<string, unknown>;
         const keys = Object.keys(record);
-        if (keys.includes("ref") && typeof record.ref === "string" && record.ref.startsWith(MARKER_PREFIX)) {
+        if (keys.includes("ref") && typeof record.ref === "string" && record.ref.startsWith(REF_MARKER_PREFIX)) {
             const marker = record.ref;
-            const markerMatch = MARKER_PATTERN.exec(marker);
+            const markerMatch = REF_MARKER_PATTERN.exec(marker);
             if (!markerMatch || markerMatch[0] !== marker) throw new Error("The page model returned an invalid element ref marker.");
             let ref = refs.get(marker);
             if (!ref) {
@@ -47,11 +47,7 @@ export async function convertSiteModelRefs(
 }
 
 async function resolveMarker(cdp: CdpSession, marker: string): Promise<string> {
-    const expression = `(() => {
-    const runtime = window.__persephoneSiteRuntime;
-    if (!runtime || typeof runtime.__lookupElement !== "function") throw new Error("The site-extension ref registry is unavailable.");
-    return runtime.__lookupElement(${JSON.stringify(marker)});
-})()`;
+    const expression = createLookupElementExpression(marker);
     const evaluated = await cdp.send("Runtime.evaluate", { expression, returnByValue: false, awaitPromise: true });
     if (evaluated.exceptionDetails) throw new Error(cdpExceptionMessage(evaluated.exceptionDetails, "Could not resolve the page model element ref."));
     const remote = evaluated.result ?? {};

@@ -353,6 +353,14 @@ The order puts shared primitives before the epics that consume them.
 ### Phase 5: File splits and test-host plumbing
 
 - **5.1 Browser editor:** BRW-2, BRW-3, BRW-4, BRW-9, BRW-10.
+  **Done** (EPIC-247, 2026-12-11): `src/shared/site-runtime-contract.ts` spells the page-visible runtime names and the
+  ref marker once and `site-runtime-calls.ts` builds every host-to-runtime call; `SiteExtensionSource` (saved and
+  temporary) feeds one `injectSource` path and `SiteActionDocument` runs itself (controller 821 → 434 lines).
+  `BrowserEditor.tabReleased` is one Subscription that every per-tab collaborator joins in its constructor (emitted per
+  tab on dispose; `guestDetached` for a guest that goes while its tab stays), and `BrowserPageRemote` keeps one
+  `PageRemoteTabState` per tab. `BrowserGuestMessageRouter` owns guest-message routing, `BrowserExclusiveAccessModel`
+  the full-screen / pointer-lock notice state, and `BrowserNavigationModel` (`editor.navigation`) address resolution,
+  search engines and nav history (`BrowserEditor.ts` 577 → 424 lines).
 - **5.2 Tree transfer:** TREE-8.
 - **5.3 Test host and test mode:** AUT-3, AUT-8, AUT-9, AUT-10, AUT-11.
 

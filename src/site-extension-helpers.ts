@@ -1,8 +1,7 @@
 import { isVisibleElement, setNativeInputValue } from "./shared/automation-page-primitives";
+import { formatRefMarker, parseRefMarker } from "./shared/site-runtime-contract";
 
 const MAX_REF_ENTRIES = 10_000;
-const REF_PADDING = "x".repeat(32);
-const REF_PREFIX = "persephone-ref:";
 
 export interface SiteExtensionHelpers {
     readonly publicApi: {
@@ -44,7 +43,7 @@ export function createSiteExtensionHelpers(): SiteExtensionHelpers {
             if (!Number.isSafeInteger(nextRef) || nextRef >= Number.MAX_SAFE_INTEGER) throw new Error("The page model ref registry counter is exhausted.");
             const id = ++nextRef;
             elements.set(id, new WeakRef(element));
-            return { ref: `${REF_PREFIX}${id}:${REF_PADDING}` };
+            return { ref: formatRefMarker(id) };
         },
         visible(element: Element): boolean {
             if (!(element instanceof Element)) throw new TypeError("visible() requires an Element.");
@@ -120,9 +119,8 @@ export function createSiteExtensionHelpers(): SiteExtensionHelpers {
     return {
         publicApi,
         lookupElement(marker) {
-            const match = /^persephone-ref:(\d+):x{32}$/.exec(marker);
-            if (!match || match[0] !== marker) throw new Error("Invalid or expired page model ref marker.");
-            const id = Number(match[1]);
+            const id = parseRefMarker(marker);
+            if (id === undefined) throw new Error("Invalid or expired page model ref marker.");
             const reference = elements.get(id);
             elements.delete(id);
             const element = reference?.deref();

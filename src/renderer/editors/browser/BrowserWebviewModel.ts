@@ -1,11 +1,11 @@
 import { PAGE_ZOOM_DEFAULT, PAGE_ZOOM_STEP, clampPageZoom, isValidPageZoom } from "../../../shared/browser-zoom";
 import { type BrowserEvent, type BrowserPermissionPromptData, type BrowserRegisterRequest } from "../../../ipc/browser-ipc";
-import { BrowserGuestMessageChannel, type GuestMessage } from "../../../ipc/browser-guest-messages";
-import { browserUrlChanged, type BrowserUrlEvent } from "../../core/state/events";
+import { Subscription, browserUrlChanged, type BrowserUrlEvent } from "../../core/state/events";
 import { DEFAULT_URL } from "./browser-state";
 import type { BrowserEditor } from "./BrowserEditor";
 import { showBrowserContextMenu } from "./webview-context-menu";
-import { dismissOverlays } from "../../uikit/shared/overlayLayer";
+import { BrowserGuestMessageRouter } from "./BrowserGuestMessageRouter";
+import { BrowserExclusiveAccessModel } from "./BrowserExclusiveAccessModel";
 import { BrowserWebviewReadiness } from "./BrowserWebviewReadiness";
 
 /**
@@ -19,6 +19,10 @@ export class BrowserWebviewModel {
     private readonly detachGuest = new Map<string, () => void>();
     private readonly registeredGuests = new Set<string>();
     private readonly pendingLoads = new Map<string, string>();
+    /** Fired after a guest is removed from a tab (tab closed, view unmounted, editor disposed). Not "tab released": the tab may live on. */
+    readonly guestDetached = new Subscription<string>();
+    readonly guestMessages: BrowserGuestMessageRouter;
+    readonly exclusiveAccess: BrowserExclusiveAccessModel;
     attach(tabId: string, webview: Electron.WebviewTag): void {
         this.detachGuest.get(tabId)?.();
         this.detachGuest.delete(tabId);
@@ -50,7 +54,7 @@ export class BrowserWebviewModel {
         webview.addEventListener("dom-ready", onDomReady);
         this.detachGuest.set(tabId, () => webview.removeEventListener("dom-ready", onDomReady));
     }
-    /** Remove the exact guest owned by a view, then release its tab-scoped collaborators. */
+    /** Remove the exact guest owned by a view, then announce it on `guestDetached`. */
     detach(tabId: string, webview: Electron.WebviewTag): boolean {
         if (this.get(tabId) !== webview) return false;
         this.webviewRefs.delete(tabId);
@@ -58,8 +62,7 @@ export class BrowserWebviewModel {
         this.detachGuest.get(tabId)?.();
         this.detachGuest.delete(tabId);
         if (this.registeredGuests.delete(tabId)) this.model.guest.unregister(tabId);
-        this.model.siteExtensions.onTabReleased(tabId);
-        this.model.translation.onTabReleased(tabId);
+        this.guestDetached.send(tabId);
         this.readiness.release(tabId);
         return true;
     }
@@ -69,7 +72,6 @@ export class BrowserWebviewModel {
     isReady(tabId: string): boolean {
         return this.readiness.isReady(tabId);
     }
-    clearPendingLoad(tabId: string): void { this.pendingLoads.delete(tabId); }
     load(tabId: string, url: string): void {
         const webview = this.get(tabId);
         if (!webview) return;
@@ -101,6 +103,9 @@ export class BrowserWebviewModel {
 
     constructor(model: BrowserEditor) {
         this.model = model;
+        this.guestMessages = new BrowserGuestMessageRouter(model);
+        this.exclusiveAccess = new BrowserExclusiveAccessModel(model);
+        model.tabReleased.subscribe((tabId) => { this.pendingLoads.delete(tabId); });
     }
 
     /** Get the active tab's webview element. */
@@ -153,7 +158,7 @@ export class BrowserWebviewModel {
         this.eventUnsubscribe?.();
         this.eventUnsubscribe = undefined;
         for (const [tabId, webview] of this.webviewRefs) this.detach(tabId, webview);
-        this.model.pageRemote.clearViewLifecycle();
+        this.guestDetached.dispose();
     };
 
     private eventUnsubscribe?: () => void;
@@ -182,7 +187,7 @@ export class BrowserWebviewModel {
         if (internalTabId === this.model.state.get().activeTabId) {
             if (!inPage && this.model.find.state.get().findBarVisible) this.model.find.close();
         }
-        this.model.commitNavigation(internalTabId, url, {
+        this.model.navigation.commitNavigation(internalTabId, url, {
             canGoBack: data.canGoBack,
             canGoForward: data.canGoForward,
             ...(!inPage ? { favicon: this.model.tabs.getCachedFavicon(url) } : {}),
@@ -194,7 +199,7 @@ export class BrowserWebviewModel {
             handled = !!event.handled;
             if (handled) this.restoreClaimedNavigation(internalTabId, previousUrl, data.canGoBack);
         }
-        if (!handled) this.model.addNavHistory(internalTabId, url);
+        if (!handled) this.model.navigation.addNavHistory(internalTabId, url);
         if (!inPage) this.model.bookmarks.shiftTrackedImages(internalTabId);
     };
 
@@ -225,7 +230,7 @@ export class BrowserWebviewModel {
         }
         const safeUrl = previousUrl || DEFAULT_URL;
         if (webview) this.load(internalTabId, safeUrl);
-        else this.model.setFutureUrl(internalTabId, safeUrl);
+        else this.model.navigation.setFutureUrl(internalTabId, safeUrl);
     }
 
     setTabZoom = (internalTabId: string, zoomPercent: number): void => {
@@ -234,36 +239,6 @@ export class BrowserWebviewModel {
         this.model.updateTab(internalTabId, { zoomPercent });
         void this.model.guest.setZoom(internalTabId, zoomPercent);
     };
-
-    handleGuestMessage(tabId: string, msg: Exclude<GuestMessage, { channel: "pointer-lock" }>, frameId: [number, number]): void {
-        switch (msg.channel) {
-            case BrowserGuestMessageChannel.pageTitle:
-                this.model.updateTab(tabId, { pageTitle: msg.payload }); return;
-            case BrowserGuestMessageChannel.pageFavicon: {
-                const pageUrl = this.get(tabId)?.getURL() || this.model.findTab(tabId)?.url || "";
-                this.model.tabs.onFavicon(tabId, pageUrl, msg.payload);
-                return;
-            }
-            case BrowserGuestMessageChannel.pointerDown: {
-                const webview = this.get(tabId);
-                if (webview) dismissOverlays(webview);
-                return;
-            }
-            case BrowserGuestMessageChannel.showFindBar:
-                this.model.find.open(); return;
-            case BrowserGuestMessageChannel.hideFindBar:
-                if (this.model.find.state.get().findBarVisible) this.model.find.close(); return;
-            case BrowserGuestMessageChannel.clickedImages:
-                this.model.bookmarks.trackClickedImages(tabId, msg.payload); return;
-            case BrowserGuestMessageChannel.translationUnits:
-            case BrowserGuestMessageChannel.translationReady:
-                this.model.translation.handleFrame(tabId, frameId, msg.channel, msg.payload); return;
-            default: {
-                const exhaustive: never = msg;
-                return exhaustive;
-            }
-        }
-    }
 
     private handleBrowserEvent = async (
         _event: Electron.IpcRendererEvent,

@@ -25,7 +25,7 @@ export async function openBrowserAction(
             if (editor instanceof BrowserEditor) {
                 const tabMode = data.browserTabMode ?? "addTab";
                 // Browser actions are routed with a resolved URL.
-                if (tabMode === "navigate") editor.navigate(data.url!);
+                if (tabMode === "navigate") editor.navigation.navigate(data.url!);
                 else editor.addTab(data.url);
             }
         }

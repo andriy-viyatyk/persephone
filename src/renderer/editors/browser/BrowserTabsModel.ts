@@ -32,6 +32,7 @@ export class BrowserTabsModel {
     private readonly faviconCache = new Map<string, string>();
     private activeTabHistory: string[] = [];
     constructor(readonly model: BrowserEditor) {
+        model.tabReleased.subscribe((tabId) => this.removeMaterialized(tabId));
         this.materialized.add(model.state.get().activeTabId);
     }
     cacheFavicon = (url: string, favicon: string) => {
@@ -87,7 +88,6 @@ export class BrowserTabsModel {
     closeTab = (internalTabId: string) => {
         const state = this.model.state.get();
         if (!state.tabs.some((tab) => tab.id === internalTabId)) return;
-        this.removeMaterialized(internalTabId);
         this.model.releaseTab(internalTabId);
         this.model.state.update((s) => {
             const idx = s.tabs.findIndex((t) => t.id === internalTabId);
@@ -135,7 +135,6 @@ export class BrowserTabsModel {
         if (!tab) return;
         for (const candidate of state.tabs) {
             if (candidate.id !== internalTabId) {
-                this.removeMaterialized(candidate.id);
                 this.model.releaseTab(candidate.id);
             }
         }
@@ -155,7 +154,6 @@ export class BrowserTabsModel {
         if (idx < 0 || idx >= state.tabs.length - 1) return;
         const removed = state.tabs.slice(idx + 1);
         for (const tab of removed) {
-            this.removeMaterialized(tab.id);
             this.model.releaseTab(tab.id);
         }
         this.model.state.update((s) => {

@@ -9,12 +9,11 @@ import {
     type RestoreData,
 } from "../base/EditorModel";
 import type { EditorDescriptor } from "../../../shared/persistence";
-import { globalKeyDown } from "../../core/state/events";
+import { Subscription, globalKeyDown } from "../../core/state/events";
 import { pages } from "../../api/pages";
 import { IncognitoIcon, TorIcon } from "../../theme/language-icons";
 import { GlobeIcon } from "../../theme/icons";
 import { settings } from "../../api/settings";
-import { searchHistoryManager } from "./browser-search-history";
 import { errMessage } from "../../../shared/utils";
 import { BrowserWebviewModel } from "./BrowserWebviewModel";
 import { BrowserTranslationController } from "./BrowserTranslationController";
@@ -37,7 +36,7 @@ import {
     browserPageTitle,
     getDefaultBrowserPageState,
 } from "./browser-state";
-import { SEARCH_ENGINES, detectSearchEngine, type SearchEngine } from "./search-engines";
+import { BrowserNavigationModel } from "./BrowserNavigationModel";
 import { isPrivateBrowserSession } from "./agent-access";
 import { BrowserPageRemote } from "./BrowserPageRemote";
 import { BrowserFindModel } from "./BrowserFindModel";
@@ -49,7 +48,6 @@ import { BrowserTestRun } from "./BrowserTestRun";
 import { BrowserGuestChannel } from "./BrowserGuestChannel";
 import { BrowserAgentGate } from "./BrowserAgentGate";
 import { BrowserPopupModel } from "./BrowserPopupModel";
-import { releaseAutomationInputs } from "../../automation/input";
 import { BrowserSitePermissionsModel } from "./BrowserSitePermissionsModel";
 import { BrowserPageLinkOpener } from "./BrowserPageLinkOpener";
 import { fs as appFs } from "../../api/fs";
@@ -80,8 +78,8 @@ export class BrowserEditor extends EditorModel<
         }
         const editor = new BrowserEditor(new TComponentState(getDefaultBrowserPageState()));
         try {
-            editor.configureMode(options); editor.applyRememberedSearchEngine();
-            if (options.url && !options.tor) editor.navigate(options.url);
+            editor.configureMode(options); editor.navigation.applyRememberedSearchEngine();
+            if (options.url && !options.tor) editor.navigation.navigate(options.url);
             await editor.restore({ retryTorOnFailure: true });
             const networkError = editor.state.get().networkError;
             if (networkError) throw new Error(t("browser.browserProxyOpenFailed", { error: networkError }));
@@ -130,9 +128,10 @@ export class BrowserEditor extends EditorModel<
     readonly siteExtensions: BrowserSiteExtensionController;
     readonly pageRemote: BrowserPageRemote;
     readonly urlBar: BrowserUrlBarModel;
+    readonly navigation: BrowserNavigationModel;
     readonly bookmarks: BrowserBookmarksModel;
     readonly target: BrowserTargetModel;
-    readonly automationMenuGuard = new BrowserAutomationMenuGuard();
+    readonly automationMenuGuard: BrowserAutomationMenuGuard;
     readonly tabs: BrowserTabsModel;
     readonly tor: BrowserTorModel;
     readonly network: BrowserProfileNetworkModel;
@@ -144,7 +143,8 @@ export class BrowserEditor extends EditorModel<
     readonly testRun: BrowserTestRun;
     readonly pageClock: BrowserPageClock;
     readonly pageClipboard: BrowserClipboardRecorder;
-    private readonly tabReleaseHandlers = new Set<(tabId: string) => void>();
+    /** "This inner tab is being released" (tab closed, or the editor is disposing). Runs before the tab leaves `state.tabs` and before its guest goes. Subscribers run in constructor order; see the ordering note in the constructor. Handlers must not assume the tab is the last one. */
+    readonly tabReleased = new Subscription<string>();
     private readonly shortcuts: BrowserShortcutTable;
     private keyDownSub: () => void;
     private readonly incognitoId = crypto.randomUUID();
@@ -152,10 +152,17 @@ export class BrowserEditor extends EditorModel<
 
     constructor(state: TComponentState<BrowserEditorState>) {
         super(state);
+        this.automationMenuGuard = new BrowserAutomationMenuGuard(this);
+        this.own(() => this.automationMenuGuard.dispose());
+        // Tab release order (subscribers run in the order constructed below). Two rules only:
+        //  A. automation input release (BrowserPopupModel) runs before the guest goes (it sits before every guest-touching subscriber);
+        //  B. siteExtensions is constructed before pageRemote, so extensions cancel before the page model clears.
+        // Everything else is independent. A new per-tab collaborator subscribes in its own constructor.
         this.guest = new BrowserGuestChannel(() => this.id);
         this.agentGate = new BrowserAgentGate(this);
         this.popups = new BrowserPopupModel(this);
         this.tabs = new BrowserTabsModel(this);
+        this.navigation = new BrowserNavigationModel(this);
         this.bookmarks = new BrowserBookmarksModel(this);
         this.tor = new BrowserTorModel(this);
         this.network = new BrowserProfileNetworkModel(this);
@@ -173,7 +180,7 @@ export class BrowserEditor extends EditorModel<
             openDevTools: () => this.webview.openDevTools(),
             goBack: () => this.webview.goBack(),
             goForward: () => this.webview.goForward(),
-            goHome: () => this.goHome(),
+            goHome: () => this.navigation.goHome(),
             isFocused: () => pages.query.focusedPage === this.page,
         });
         let activeActionTab = state.get().activeTabId;
@@ -182,8 +189,8 @@ export class BrowserEditor extends EditorModel<
             if (next !== activeActionTab) this.siteExtensions.onActiveTabChanged(activeActionTab);
             activeActionTab = next;
         }));
-        this.translation = new BrowserTranslationController(this);
         this.siteExtensions = new BrowserSiteExtensionController(this);
+        this.translation = new BrowserTranslationController(this);
         this.pageRemote = new BrowserPageRemote(this);
         this.urlBar = new BrowserUrlBarModel(this);
         this.target = new BrowserTargetModel(this);
@@ -193,7 +200,7 @@ export class BrowserEditor extends EditorModel<
         this.testRun = new BrowserTestRun(this);
         this.pageClock = new BrowserPageClock(this);
         this.pageClipboard = new BrowserClipboardRecorder(this);
-        this.own(() => this.tabReleaseHandlers.clear());
+        this.own(() => this.tabReleased.dispose());
         this.own(() => this.testRun.dispose());
         this.webview.init();
         this.keyDownSub = globalKeyDown.subscribe((event) => this.handleBrowserShortcut(event, "global"));
@@ -211,28 +218,11 @@ export class BrowserEditor extends EditorModel<
     armProfileNetwork = async (): Promise<void> => this.network.armProxy();
     showNetworkInfoDialog = async (): Promise<void> => this.network.showInfoDialog();
     retryProfileNetwork = async (): Promise<void> => { try { await this.network.armProxy(); } catch { /* `networkError` carries the error-panel reason. */ } };
-    /** Subscribe to "this inner tab is being released" (runs before its guest goes). Handlers must not throw. Lives as long as the editor. */
-    onTabReleased(handler: (tabId: string) => void): void { this.tabReleaseHandlers.add(handler); }
-    releaseTab = (internalTabId: string): void => {
-        const registrationKeys = [this.guest.key(internalTabId), ...this.popups.list()
-            .filter(popup => popup.openerId === internalTabId).map(popup => this.guest.key(popup.id))];
-        void releaseAutomationInputs(registrationKeys).catch((): undefined => undefined);
-        for (const handler of this.tabReleaseHandlers) handler(internalTabId);
-        this.automationMenuGuard.clearTab(internalTabId);
-        this.popups.releaseTab(internalTabId);
-        this.webview.clearPendingLoad(internalTabId);
-        this.siteExtensions.onTabReleased(internalTabId);
-        this.translation.onTabReleased(internalTabId);
-        this.pageRemote.onTabReleased(internalTabId);
-    };
+    releaseTab = (internalTabId: string): void => this.tabReleased.send(internalTabId);
 
     async dispose(): Promise<void> {
-        const registrationKeys = [
-            ...this.state.get().tabs.map(tab => this.guest.key(tab.id)),
-            ...this.popups.list().map(popup => this.guest.key(popup.id)),
-        ];
-        await releaseAutomationInputs(registrationKeys).catch((): undefined => undefined);
-        this.automationMenuGuard.dispose();
+        for (const tab of this.state.get().tabs) this.tabReleased.send(tab.id);
+        await this.popups.inputsReleased(); // inputs released before any guest goes
         this.popups.dispose();
         this.webview.dispose();
         this.translation.dispose();
@@ -393,128 +383,6 @@ export class BrowserEditor extends EditorModel<
         return GlobeIcon.createElement({ color: resolveBrowserProfile(s).color });
     }
 
-    getSearchEngine(): SearchEngine {
-        const id = this.state.get().searchEngineId;
-        return SEARCH_ENGINES.find((e) => e.id === id) || SEARCH_ENGINES[0];
-    }
-
-    private get searchEngineSettingKey(): "browser-search-engine" | "browser-private-search-engine" {
-        const s = this.state.get();
-        return isPrivateBrowserSession(s) ? "browser-private-search-engine" : "browser-search-engine";
-    }
-
-    applyRememberedSearchEngine(): void {
-        const engineId = settings.get(this.searchEngineSettingKey);
-        this.state.update((s) => { s.searchEngineId = engineId; });
-    }
-
-    setSearchEngine = (engineId: string) => {
-        this.state.update((s) => { s.searchEngineId = engineId; });
-        settings.set(this.searchEngineSettingKey, engineId);
-    };
-
-    switchSearchEngine = (engineId: string) => {
-        const s = this.state.get();
-        const currentUrl = this.currentUrl || "";
-        const detected = detectSearchEngine(currentUrl);
-        this.setSearchEngine(engineId);
-        const query = detected?.query || s.lastSearchQuery;
-        if (detected && query) {
-            const newEngine = SEARCH_ENGINES.find((e) => e.id === engineId);
-            if (newEngine) {
-                const newUrl = newEngine.searchUrl.replace("%s", encodeURIComponent(query));
-                this.navigate(newUrl);
-            }
-        }
-    };
-
-    navigate = (url: string) => {
-        const normalizedUrl = this.resolveAddressInput(url);
-        if (!normalizedUrl) return;
-
-        const tab = this.activeTab;
-        if (!tab) return;
-        this.state.update((state) => {
-            const active = state.tabs.find((item) => item.id === tab.id);
-            if (active) active.homeUrl = normalizedUrl;
-        });
-        if (!this.webview.get(tab.id)) this.setFutureUrl(tab.id, normalizedUrl);
-        this.urlBar.syncFromUrl(normalizedUrl);
-        this.webview.load(tab.id, normalizedUrl);
-    };
-
-    /** Set the URL that a tab without a guest will use as its future webview source. */
-    setFutureUrl = (internalTabId: string, url: string): void => {
-        if (this.webview.get(internalTabId)) return;
-        this.state.update((state) => {
-            const tab = state.tabs.find((item) => item.id === internalTabId);
-            if (tab) tab.url = url;
-        });
-    };
-
-    /** Commit the URL reported by Chromium, the only runtime URL write for an attached guest. */
-    commitNavigation = (internalTabId: string, url: string, updates: Partial<Pick<BrowserTabData, "canGoBack" | "canGoForward" | "favicon">>): void => {
-        let active = false;
-        this.state.update((state) => {
-            const tab = state.tabs.find((item) => item.id === internalTabId);
-            if (!tab) return;
-            tab.url = url;
-            if (updates.canGoBack !== undefined) tab.canGoBack = updates.canGoBack;
-            if (updates.canGoForward !== undefined) tab.canGoForward = updates.canGoForward;
-            if (updates.favicon !== undefined) tab.favicon = updates.favicon;
-            active = internalTabId === state.activeTabId;
-        });
-        if (active) this.urlBar.syncFromUrl(url);
-    };
-
-    /** Normalize address input and record searches; blank input resolves to an empty string. */
-    resolveAddressInput = (url: string): string => {
-        let normalizedUrl = url.trim();
-        if (!normalizedUrl) return "";
-
-        // Convert pasted Windows paths to file URLs.
-        if (
-            /^[a-zA-Z]:[\\/]/.test(normalizedUrl) ||
-            normalizedUrl.startsWith("\\\\")
-        ) {
-            try {
-                const { pathToFileURL } = require("url") as typeof import("url");
-                normalizedUrl = pathToFileURL(normalizedUrl).href;
-            } catch {
-                // Fall through to the existing search/scheme heuristic.
-            }
-        }
-
-        const isHostWithPort = /^[^:/\s]+:\d+(?:\/|$)/.test(normalizedUrl);
-        const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(normalizedUrl) && !isHostWithPort;
-
-        if (!hasScheme) {
-            if (
-                normalizedUrl.includes(".") &&
-                !normalizedUrl.includes(" ")
-            ) {
-                normalizedUrl = "https://" + normalizedUrl;
-            } else {
-                const engine = this.getSearchEngine();
-                this.state.update((s) => { s.lastSearchQuery = normalizedUrl; });
-                searchHistoryManager.forSession(this.state.get())?.add(normalizedUrl);
-                normalizedUrl = engine.searchUrl.replace(
-                    "%s",
-                    encodeURIComponent(normalizedUrl),
-                );
-            }
-        }
-        return normalizedUrl;
-    };
-
-    /** Navigate the active tab to its home URL. */
-    goHome = () => {
-        const tab = this.activeTab;
-        if (tab?.homeUrl) {
-            this.navigate(tab.homeUrl);
-        }
-    };
-
     /** Update tab metadata other than its committed URL. */
     updateTab = (
         internalTabId: string,
@@ -536,27 +404,6 @@ export class BrowserEditor extends EditorModel<
             if (internalTabId === s.activeTabId && updates.pageTitle !== undefined)
                 s.title = browserPageTitle(s, tab.pageTitle);
         });
-    };
-
-    /** Record a navigation in the tab's history and add hostname to search history. */
-    addNavHistory = (internalTabId: string, url: string) => {
-        if (!url || url === DEFAULT_URL) return;
-        this.state.update((s) => {
-            const tab = s.tabs.find((item) => item.id === internalTabId);
-            if (!tab) return;
-            tab.navHistory = [
-                url,
-                ...tab.navHistory.filter((u) => u !== url),
-            ].slice(0, 100);
-        });
-        // Add hostname to the profile's search history; a private session has none.
-        const storage = searchHistoryManager.forSession(this.state.get());
-        if (storage) {
-            try {
-                const hostname = new URL(url).hostname;
-                if (hostname) void storage.add(hostname);
-            } catch { /* invalid URL */ }
-        }
     };
 
     /** Add a new internal tab and switch to it.
