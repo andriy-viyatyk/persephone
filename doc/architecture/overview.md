@@ -91,8 +91,10 @@ The instance endpoint is a Windows named pipe on Windows and a Unix-domain socke
 start and profile probing fails closed. On Linux, startup probes an existing socket before reclaiming
 a stale socket path, and shutdown removes the socket owned by that process. Linux launches hand off
 through Electron's single-instance lock and `second-instance` event; the Rust named-pipe launcher
-remains Windows-only. A `BOARD <path>` message goes through `openWindows.openBoardWindowFromRequest`,
-which requires a folder with a board manifest, so the pipe cannot open a window for any other path.
+remains Windows-only. Every pipe message, the
+`second-instance` handler and the startup launch row go through `src/main/launch-dispatch.ts`; a `BOARD <path>`
+message is parsed by `parseLaunchArguments` like any other launch input. One `resolveBoardRoot` rule (a folder
+with a board manifest) decides board paths, so the pipe cannot open a window for any other path.
 
 Main passes the profile name to renderer windows at creation. Unconfigured named profiles use
 ports 7965 (MCP), 7800 (Mneme), 7966 (video streaming), and 9052 (Tor); explicit settings
@@ -135,7 +137,7 @@ catalog service keeps its partial `catalog.git` clone beside the refresh result.
 
 **electron-store** (`src/main/e-store.ts`, one shared `config.json` in `userData`) holds only machine-local,
 loss-tolerant scalars and caches that nothing validates, migrates or reasons about for security:
-window geometry (`open-window.ts`, keys `windowState` and `boardWindowState.<key>`), update-check timestamps
+window geometry (owned by `window-geometry.ts`, keys `windowState` and `boardWindowState.<key>`), update-check timestamps
 (`version-service.ts`), the published-boards catalog cache and its timestamp (`published-boards-service.ts`), and the
 last-used folder per dialog kind (`dialog-folder-memory.ts`, `dialog.lastDir.<kind>`). The wrapper creates its
 store on first access so Electron has already applied the active profile's `userData` path. Anything with a versioned

@@ -217,8 +217,7 @@ export class ServiceBoardSettingsAdapter {
     private async reinstall(subscription: BoardSettingsSubscription, previous: WebContents): Promise<void> {
         if (subscription.record.current !== subscription.process
             || this.subscriptions.get(subscription.record.key) !== subscription) return;
-        const others = openWindows.windows.some((entry) => entry.window && !entry.window.window.isDestroyed()
-            && !entry.window.window.webContents.isDestroyed() && entry.window.window.webContents !== previous);
+        const others = openWindows.liveRenderers({ includeBoardMode: true, readyOnly: false }).some((webContents) => webContents !== previous);
         if (!others && !previous.isDestroyed()) {
             previous.once("did-finish-load", (): void => {
                 void this.install(subscription).catch((error: unknown): void => console.error(`Board settings subscription reinstall failed: ${errMessage(error)}`));

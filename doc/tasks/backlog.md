@@ -259,6 +259,17 @@ open leaves the dialog on screen with no parent, and the download stays pending 
 EPIC-244 with an Incognito popup; the code is the same before the epic. A fix could parent the dialog to the page's host
 window (the owner's `host` from `pageOwnerOf`) or cancel the download's dialog when its popup closes. Size S.
 
+### "The default normal window" is spelled in two places (found in EPIC-245)
+
+`requestRenderer` (`src/main/renderer-rpc.ts`) sends to the first normal window record when no target is given, and the
+`call` tool (`src/main/mcp/tools/call-tools.ts`) re-derives the same `allWindowData().find(!boardRoot && window)` to key
+its event cursor; the two must stay in step. `selectBoardSettingsRenderer` (`module-service-supervisor.ts`) picks yet
+another "first live window" in registry order. EPIC-245 gave `openWindows` named queries (`byRecentFocus`,
+`liveRenderers`, `readyWindowFor`) but left these three, because they need the record (to await `whenReady`) and
+changing their order would change which window services and agents talk to. A small task could add one
+`openWindows.defaultNormalWindow()` used by the first two and decide whether the third should follow focus order.
+Size S.
+
 ### `script.execute` can drop an async IIFE's value and its rejection (found in EPIC-242; Planned as US-2370)
 
 `ScriptEngine.execute` (`src/renderer/scripting/script-engine.ts`) first runs a statement-free script as an expression,

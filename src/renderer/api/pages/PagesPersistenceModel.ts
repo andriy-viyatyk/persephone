@@ -81,7 +81,11 @@ export class PagesPersistenceModel {
         await this.applyState({ ...data, pages: data.pages.filter(isPersistedPage) } as WindowState);
     };
 
-    createRestoreFailedPage = (descriptor: PageDescriptor, error: unknown): PageModel => {
+    createRestoreFailedPage = (
+        descriptor: PageDescriptor,
+        error: unknown,
+        retry: (page: PageModel) => Promise<void> = (failed) => this.model.pageRecovery.retry(failed.id),
+    ): PageModel => {
         const page = new PageModel(descriptor.id);
         page.pinSide = normalizePinSide(descriptor);
         const main = descriptor.editors.find((editor) => editor.id === descriptor.mainEditorId);
@@ -91,12 +95,12 @@ export class PagesPersistenceModel {
         let id = crypto.randomUUID();
         while (originalIds.has(id.toLowerCase())) id = crypto.randomUUID();
         const editor = new RestoreFailedEditor(id, title, errMessage(error, t("editors.restoreFailedTitle")));
-        editor.retry = () => this.model.lifecycle.recoverPage(page.id);
+        editor.retry = () => retry(page);
         editor.closePage = () => page.close();
         page.attach(editor);
         page.mainEditor = editor;
         page.recovery = new RecoveryPlaceholder(descriptor);
-        page.restore.retry = () => this.model.lifecycle.recoverPage(page.id);
+        page.restore.retry = () => retry(page);
         return page;
     };
 
@@ -104,12 +108,12 @@ export class PagesPersistenceModel {
         const ids = descriptor.editors.map((editor) => editor.id).filter(Boolean);
         appFs.protectCacheIds(ids);
         try {
-            const page = this.createRestoreFailedPage(descriptor, new Error(t("editors.restoreFailedTitle")));
+            const page = this.createRestoreFailedPage(descriptor, new Error(t("editors.restoreFailedTitle")),
+                (placeholder) => this.model.startupRestore.retryPage(placeholder));
             page.restore.state.update((state) => {
                 state.status = "loading";
                 state.error = undefined;
             });
-            page.restore.retry = () => this.model.startupRestore.retryPage(page);
             return page;
         } catch (error) {
             appFs.releaseCacheIds(ids);

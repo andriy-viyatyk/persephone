@@ -136,9 +136,10 @@ predicate to keep a failed-restoration placeholder from being edited, moved, or 
 available through `recovery.descriptor` and `getDescriptor()` so the placeholder can survive another restart.
 
 There are two distinct retry operations. `PagesLifecycleModel.retryOpen(page, options)` rebuilds content after a
-deferred open failed and is installed as `page.restore.retry` for the loading shell. `PagesLifecycleModel.recoverPage`
+deferred open failed and is installed as `page.restore.retry` for the loading shell. `PageRecovery.retry`
 reconstructs a page from `page.recovery.descriptor` after session restore failed; `RestoreFailedEditor` invokes this
-path. The former retries an editor restore on an existing page, while the latter replaces the recovery placeholder.
+path by default, but a startup placeholder retries through `StartupPageRestore.retryPage` from both of its buttons.
+The former retries an editor restore on an existing page, while the latter replaces the recovery placeholder.
 `PageWrapper.ready` remains the script-facing readiness name and forwards to `page.restore.ready`.
 
 `PageModel`'s attached-editor operations are typed: `releaseEditor(editor, { dispose })` detaches before optionally

@@ -308,9 +308,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
             }
             try {
                 const { autoloadService } = await import("./autoload-service");
-                const startupRestore = context.getPages().startupRestore;
-                await Promise.all([startupRestore.settled, startupRestore.ready]);
-                if (startupRestore.isClosed) return;
+                if (!(await context.getPages().startupRestore.whenRestored())) return;
                 await autoloadService.loadScripts();
             } catch (error) {
                 context.reportBackgroundFailure("autoload-startup", error);
@@ -351,8 +349,8 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
             const { api } = await import("../../ipc/renderer/api");
             const startupInputs = await api.getStartupInputs();
             const pages = context.getPages();
-            void Promise.all([pages.startupRestore.settled, pages.startupRestore.ready]).then(async () => {
-                if (pages.startupRestore.isClosed) return;
+            void pages.startupRestore.whenRestored().then(async (restored) => {
+                if (!restored) return;
                 for (const input of startupInputs) await context.openStartupInput(input);
                 context.checkEmptyPage();
                 const events = context.getRendererEventsService();

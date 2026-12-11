@@ -326,6 +326,14 @@ The order puts shared primitives before the epics that consume them.
   `originLabel`, one guest key builder/parser, one download filename sanitizer. `PageVisibilityOverride` delivers
   unseen-mode visibility to every frame from main (sender-guarded `guardedGuestIpcOn`); the renderer relay is gone.
 - **3.3 Window layer** (§3.6): PLT-2, PLT-5, PLT-6, PLT-9, BRT-5.
+  **Done** (EPIC-245, 2026-12-11): `openWindows` owns one focus history (`WindowFocusHistory`) and the named queries
+  `byRecentFocus` / `liveRenderers` / `readyWindowFor`, and `reveal` ends in `OpenWindow.focus()` (now also `moveTop`);
+  the link router, "open in browser tab" and tree refresh use them. `src/main/launch-dispatch.ts` is the one launch
+  dispatcher (second instance, pipe, startup row, `openBoardWindow` / `openNewWindow` IPC); pipe `BOARD` goes through
+  `parseLaunchArguments`, and one `resolveBoardRoot` (folder + manifest) serves every path, CLI `--board` included.
+  `WindowGeometry` owns bounds and the Linux policy; `open-windows.ts` 529 → 450 lines, `open-window.ts` 470 → 335.
+  `StartupPageRestore` owns the startup gate (`whenRestored`, `acknowledgeWindowReady`) and each placeholder has one
+  retry entry.
 
 ### Phase 4: Platform backends
 

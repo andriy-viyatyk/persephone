@@ -5,8 +5,8 @@ import path from "node:path";
 import { isWindows } from "../shared/platform";
 import { profileSocketName } from "../shared/profile-socket";
 import { applicationProfileName } from "./application-profile";
-import { errMessage } from "../shared/utils";
 import { openWindows } from "./open-windows";
+import { dispatchLaunchInputs } from "./launch-dispatch";
 import { parseLaunchArguments } from "./utils";
 
 export function getPipePath(profile = applicationProfileName()): string | undefined {
@@ -29,8 +29,11 @@ function handleMessage(message: string): void {
         dispatchInputs(parseLaunchArguments([argument], process.cwd()));
     } else if (trimmed.startsWith("BOARD ")) {
         const root = trimmed.substring(6).trim();
-        // The pipe is reachable by any process of this user: only a real board folder opens a window.
-        if (root) void openWindows.openBoardWindowFromRequest(root).catch((error: unknown) => console.warn("Pipe BOARD request refused: " + errMessage(error)));
+        if (!root) return;
+        // The pipe is reachable by any process of this user: parseLaunchArguments keeps only a real board folder.
+        const inputs = parseLaunchArguments(["--board", root], process.cwd());
+        if (!inputs.length) console.warn(`Pipe BOARD request refused: "${root}" is not a board folder.`);
+        dispatchInputs(inputs);
     } else if (trimmed === "SHOW") {
         openWindows.bringToFront();
     } else if (trimmed.startsWith("DIFF ")) {
@@ -46,7 +49,7 @@ function handleMessage(message: string): void {
 }
 
 function dispatchInputs(inputs: ReturnType<typeof parseLaunchArguments>): void {
-    if (inputs.length) openWindows.dispatchLaunchInputs(inputs);
+    if (inputs.length) dispatchLaunchInputs(inputs);
 }
 
 function handleConnection(socket: net.Socket): void {

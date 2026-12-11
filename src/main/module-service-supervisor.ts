@@ -93,8 +93,7 @@ class ModuleServiceSupervisor {
     readonly boardSettings = new ServiceBoardSettingsAdapter({
         isAllowed: (record) => this.isBoardSettingsAllowed(record),
         selectRenderer: (excluded) => this.selectBoardSettingsRenderer(excluded),
-        isRendererReady: () => openWindows.windows.some((entry) => !entry.boardRoot && entry.rendererReady === true
-            && !!entry.window && !entry.window.window.isDestroyed()),
+        isRendererReady: () => openWindows.liveRenderers({ includeBoardMode: false, readyOnly: true }).length > 0,
     });
     private readonly mcpEndpoints = new ServiceMcpEndpointAdapter({
         isRunningAndTrusted: (record) => record.state === "running" && !record.stopRequested && this.isEffectivelyTrusted(record.boardRoot),

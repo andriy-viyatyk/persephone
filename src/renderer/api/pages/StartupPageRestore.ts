@@ -3,6 +3,18 @@ import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
 import { errMessage } from "../../../shared/utils";
 import { codedError } from "../../../shared/coded-error";
+import { appWindow } from "../window";
+
+/** Resolves after the first paint, or after 1 second when the window is hidden or never paints. */
+function waitForFirstPaint(): Promise<void> {
+    return new Promise<void>((resolve) => {
+        const fallback = setTimeout(resolve, 1000);
+        if (document.visibilityState === "hidden") return;
+        requestAnimationFrame(() => {
+            setTimeout(() => { clearTimeout(fallback); resolve(); }, 0);
+        });
+    });
+}
 
 /** Per-renderer gate for persisted startup page construction and page-dependent work. */
 export class StartupPageRestore {
@@ -15,10 +27,6 @@ export class StartupPageRestore {
     private readyPromise = new Promise<void>((resolve) => { this.readyResolve = resolve; });
     private retryReadiness?: () => Promise<void>;
     private readonly readinessFailedPages = new Set<string>();
-
-    get settled(): Promise<void> { return this.settledPromise; }
-    get ready(): Promise<void> { return this.readyPromise; }
-    get isClosed(): boolean { return this.closed; }
 
     constructor(private readonly model: PagesModel) {
     }
@@ -46,11 +54,26 @@ export class StartupPageRestore {
         return [...this.placeholders.values()];
     }
 
-    createPlaceholder(descriptor: PageDescriptor): PageModel {
-        return this.model.persistence.createStartupPlaceholder(descriptor);
+    /** Resolves when restore settled and the window was acknowledged; false when the window closed first. */
+    async whenRestored(): Promise<boolean> {
+        await Promise.all([this.settledPromise, this.readyPromise]);
+        return !this.closed;
     }
 
-    release(): void {
+    /** The window-ready handshake: main learns the renderer can take work after the first paint. Not used by a
+     *  browser-session window (it signals `browser-session-ready` instead and has no restore). */
+    async acknowledgeWindowReady(windowReady: () => Promise<void>): Promise<void> {
+        if (appWindow.isSessionMode) return;
+        this.retryReadiness = windowReady;
+        try {
+            await Promise.all([windowReady(), waitForFirstPaint()]);
+            this.release();
+        } catch (error) {
+            this.acknowledgementFailed(error);
+        }
+    }
+
+    private release(): void {
         this.releaseRequested = true;
         this.markReady();
         if (this.closed) return;
@@ -70,10 +93,9 @@ export class StartupPageRestore {
         if (!this.placeholders.size) this.finish();
     }
 
-    acknowledgementFailed(error: unknown): void {
+    private acknowledgementFailed(error: unknown): void {
         for (const page of this.placeholders.values()) {
             this.readinessFailedPages.add(page.id);
-            page.restore.retry = () => this.retryPage(page);
             page.restore.state.update((state) => {
                 state.status = "error";
                 state.error = errMessage(error, "Window readiness failed.");
@@ -82,11 +104,7 @@ export class StartupPageRestore {
         this.finish();
     }
 
-    setReadinessRetry(retry: () => Promise<void>): void {
-        this.retryReadiness = retry;
-    }
-
-    async waitForReadinessRetry(): Promise<void> {
+    private async waitForReadinessRetry(): Promise<void> {
         if (!this.retryReadiness) throw new Error("Window readiness retry is unavailable.");
         await this.retryReadiness();
         this.markReady();

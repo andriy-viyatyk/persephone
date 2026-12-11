@@ -322,9 +322,7 @@ class CapabilityRouter {
         const callerTarget = context.target ?? context.owner
             ?? (invocation.originatingWindowId !== undefined ? openWindows.getRendererByWindowId(invocation.originatingWindowId) : undefined)
             ?? (bound.caller.kind === "board-service" ? openWindows.getLastFocusedNormalRenderer() : undefined);
-        const callerWindow = callerTarget && !callerTarget.isDestroyed() ? BrowserWindow.fromWebContents(callerTarget) : null;
-        const callerWindowData = callerWindow ? openWindows.findWindowDataByWindow(callerWindow) : undefined;
-        if (!callerTarget || !callerWindowData?.rendererReady) throw codedError("no-handler");
+        if (!callerTarget || !openWindows.readyWindowFor(callerTarget)) throw codedError("no-handler");
         const board = registration.origin === "board" ? capabilityRegistry.board(registration.provider) : undefined;
         if (registration.origin === "board" && !board) throw codedError("untrusted");
         const deadlineAt = Math.min(Date.now() + (context.deadlineMs ?? registration.methods[method].timeoutMs), context.deadlineAt ?? Infinity);
@@ -367,7 +365,7 @@ class CapabilityRouter {
             let outcome: CapabilityOutcome | undefined;
             try {
                 this.authorize(bound, method);
-                boardLinkWindowRouter.reveal(target, callerTarget);
+                if (target !== callerTarget) openWindows.reveal(target);
                 outcome = await requestRenderer("capabilityOpen", dispatch, { webContents: target }, RENDERER_REQUEST_NO_TIMEOUT, signal);
             } catch (error) { throw toOpenError(error); }
             return checkedJson({ ...(typeof outcome?.pageId === "string" ? { pageId: outcome.pageId } : {}), result: outcome?.result ?? null });

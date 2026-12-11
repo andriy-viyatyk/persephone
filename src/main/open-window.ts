@@ -1,7 +1,7 @@
 import { globalMuteService } from "./global-mute-service";
 import { browserGuests, reapplyBrowserGuestZoom } from "./browser/BrowserGuestRegistry";
 import { HostFullscreenController } from "./host-fullscreen-controller";
-import { BrowserWindow, nativeImage, screen, type WebContents } from "electron";
+import { BrowserWindow, nativeImage, type WebContents } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,22 +9,12 @@ import type { EventApi } from "../ipc/api-types";
 import type { EventPayload } from "../ipc/event-types";
 import { sendRendererEvent } from "../ipc/main/renderer-event-sender";
 import { debounce } from "../shared/utils";
-import { electronStore } from "./e-store";
 import { getAssetPath } from "./utils";
 import { boardAppId, boardProfileArgument, boardRootForLaunchArgs, boardWindowIconPath, getBoardLauncherPath, writeBoardWindowIcon } from "./board-window-identity";
-import { BoardRoot } from "../shared/board/board-root";
-import { boardWindowStateKey } from "./board-root-hashes";
 import { VoiceTypingController, type VoiceTypingState } from "./voice-typing-controller";
 import { isWindows } from "../shared/platform";
-import { windowPlatformPolicy } from "./window-platform-policy";
+import { WindowGeometry } from "./window-geometry";
 import { appRendererWebPreferences, loadRendererDocument } from "./renderer-window";
-
-interface WindowState {
-    width: number;
-    height: number;
-    x?: number;
-    y?: number;
-}
 
 export type BoardHostRootLookup = (host: string) => string | undefined;
 
@@ -44,6 +34,7 @@ export class OpenWindow {
     onRendererUnavailable?: (window: OpenWindow) => void;
     private readonly voiceTypingController = new VoiceTypingController((eventName, data) => this.send(eventName, data));
     private readonly boardHostRootLookup?: BoardHostRootLookup;
+    private readonly geometry: WindowGeometry;
 
     boardRoot?: string;
 
@@ -74,26 +65,12 @@ export class OpenWindow {
     constructor(position?: { x: number; y: number }, boardRoot?: string, options: OpenWindowOptions = {}) {
         this.boardRoot = boardRoot;
         this.boardHostRootLookup = options.boardHostRootLookup;
-        const boardKey = boardRoot ? boardWindowStateKey(BoardRoot.from(boardRoot)) : "windowState";
-        let windowState: WindowState = electronStore.get(boardKey, {
-            width: 1024,
-            height: 680,
-            x: undefined as number | undefined,
-            y: undefined as number | undefined,
-        });
-
-        if (position && windowPlatformPolicy.useWindowPosition) {
-            windowState.x = position.x - Math.floor(windowState.width / 2);
-            windowState.y = position.y - 16;
-        }
-
-        if (windowPlatformPolicy.useWindowPosition) windowState = this.ensureVisiblePosition(windowState);
+        this.geometry = new WindowGeometry(boardRoot);
+        const bounds = this.geometry.initialBounds(position);
 
         this.window = new BrowserWindow({
             show: false,
-            height: windowState.height,
-            width: windowState.width,
-            ...(windowPlatformPolicy.useWindowPosition ? { x: windowState.x, y: windowState.y } : {}),
+            ...this.geometry.windowOptions(bounds),
             icon: getAssetPath("icon.png"),
             frame: false,
             webPreferences: appRendererWebPreferences(boardRoot ? [`--persephone-board-root=${encodeURIComponent(boardRoot)}`] : []),
@@ -112,12 +89,7 @@ export class OpenWindow {
             });
         }
 
-        if (windowPlatformPolicy.waitForReadyToShow) {
-            this.window.once("ready-to-show", () => {
-                this.window?.setSize(windowState.width, windowState.height);
-                this.window?.show();
-            });
-        }
+        this.geometry.deferShowUntilReady(this.window, bounds);
 
         this.window.webContents.on("render-process-gone", () => this.onRendererUnavailable?.(this));
         // A new document replaces the renderer only when a main-frame navigation commits.
@@ -306,7 +278,7 @@ export class OpenWindow {
         });
 
         loadRendererDocument(this.window);
-        if (!windowPlatformPolicy.waitForReadyToShow) this.window.show();
+        this.geometry.showIfNotDeferred(this.window);
 
         // this.window.webContents.openDevTools();
     }
@@ -318,6 +290,7 @@ export class OpenWindow {
         sendRendererEvent(this.window.webContents, eventName, data);
     }
 
+    /** The one reveal of an app window: show, restore, re-fit to the display, raise, focus. */
     focus = () => {
         if (this.window) {
             if (!this.window.isVisible()) {
@@ -326,18 +299,8 @@ export class OpenWindow {
             if (this.window.isMinimized()) {
                 this.window.restore();
             }
-            if (windowPlatformPolicy.useWindowPosition) {
-                // Re-check position against current display layout (display may have
-                // changed since window was last shown, e.g. VM disconnect, dock/undock)
-                const currentBounds = this.window.getBounds();
-                const fixed = this.ensureVisiblePosition(currentBounds);
-                if (
-                    fixed.x !== currentBounds.x || fixed.y !== currentBounds.y ||
-                    fixed.width !== currentBounds.width || fixed.height !== currentBounds.height
-                ) {
-                    this.window.setBounds(fixed);
-                }
-            }
+            this.geometry.refit(this.window);
+            this.window.moveTop();
             this.window.focus();
         }
     };
@@ -352,27 +315,7 @@ export class OpenWindow {
         }
     };
 
-    saveWindowSize = debounce(() => {
-        // A fullscreen window (a video in a browser page) has the display's size; saving it
-        // would restore the next launch as a screen-sized ordinary window.
-        if (this.window && !this.window.isMaximized() && !this.window.isFullScreen()) {
-            const bounds = this.window?.getBounds();
-            if (bounds) {
-                const key = this.boardRoot ? boardWindowStateKey(BoardRoot.from(this.boardRoot)) : "windowState";
-                if (windowPlatformPolicy.saveWindowPosition) {
-                    electronStore.set(key, {
-                        width: bounds.width,
-                        height: bounds.height,
-                        x: bounds.x,
-                        y: bounds.y,
-                    });
-                } else {
-                    const previous = electronStore.get<WindowState>(key, { width: 1024, height: 680 });
-                    electronStore.set(key, { ...previous, width: bounds.width, height: bounds.height });
-                }
-            }
-        }
-    }, 500);
+    saveWindowSize = debounce(() => this.geometry.save(this.window), 500);
 
     setVoiceTypingShortcuts(shortcut: string, translateShortcut: string): void {
         this.voiceTypingController.setShortcuts(shortcut, translateShortcut);
@@ -389,82 +332,4 @@ export class OpenWindow {
     async insertVoiceTypingText(sessionId: string, text: string, deferClipboard = false): Promise<{ copied: boolean }> {
         return this.voiceTypingController.insertText(sessionId, text, deferClipboard);
     }
-
-    ensureVisiblePosition = (bounds: WindowState): WindowState => {
-        if (bounds.x === undefined || bounds.y === undefined) {
-            return bounds;
-        }
-
-        const displays = screen.getAllDisplays();
-        const headerHeight = 40;
-        const minVisibleArea = 100;
-
-        // Find which display the window is on (based on center point)
-        const centerX = bounds.x + Math.floor(bounds.width / 2);
-        const centerY = bounds.y + Math.floor(bounds.height / 2);
-
-        let targetDisplay = displays.find((display) => {
-            const { x, y, width, height } = display.bounds;
-            return (
-                centerX >= x &&
-                centerX < x + width &&
-                centerY >= y &&
-                centerY < y + height
-            );
-        });
-
-        // If center is not on any display, use primary display
-        if (!targetDisplay) {
-            targetDisplay = screen.getPrimaryDisplay();
-        }
-
-        const {
-            x: displayX,
-            y: displayY,
-            width: displayWidth,
-            height: displayHeight,
-        } = targetDisplay.workArea;
-
-        let newX = bounds.x;
-        let newY = bounds.y;
-        let newWidth = bounds.width;
-        let newHeight = bounds.height;
-
-        // If window is too large for the display, shrink it to fit
-        if (newWidth > displayWidth) {
-            newWidth = displayWidth;
-            newX = displayX;
-        }
-        if (newHeight > displayHeight) {
-            newHeight = displayHeight;
-            newY = displayY;
-        }
-
-        // Ensure header is visible (top of window must be below top of work area)
-        if (newY < displayY) {
-            newY = displayY;
-        }
-
-        // Ensure header doesn't go below the bottom of the screen
-        if (newY + headerHeight > displayY + displayHeight) {
-            newY = displayY + displayHeight - headerHeight;
-        }
-
-        // Ensure enough of the window is visible horizontally (left side)
-        if (newX + minVisibleArea > displayX + displayWidth) {
-            newX = displayX + displayWidth - minVisibleArea;
-        }
-
-        // Ensure enough of the window is visible horizontally (right side)
-        if (newX + newWidth < displayX + minVisibleArea) {
-            newX = displayX + minVisibleArea - newWidth;
-        }
-
-        return {
-            x: newX,
-            y: newY,
-            width: newWidth,
-            height: newHeight,
-        };
-    };
 }

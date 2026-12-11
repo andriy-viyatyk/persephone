@@ -86,7 +86,7 @@ class AudioService {
     updateStatus(status: unknown): void {
         if (!status || typeof status !== "object" || !("mode" in status) || typeof status.mode !== "string") return;
         this.microphoneStatus.set(status.mode.startsWith("reference-") ? "reference" : "cleaning", status);
-        for (const item of openWindows.windows) if (!item.boardRoot && item.window && !item.window.window.isDestroyed()) item.window.window.webContents.send(AUDIO_STATUS, status);
+        openWindows.liveRenderers({ includeBoardMode: false, readyOnly: false }).forEach((webContents) => webContents.send(AUDIO_STATUS, status));
     }
 
     getStatus(): unknown[] {
@@ -95,7 +95,7 @@ class AudioService {
 
     retry(): void {
         if (this.window && !this.window.isDestroyed()) this.window.webContents.send(AUDIO_RETRY);
-        for (const item of openWindows.windows) if (!item.boardRoot && item.window && !item.window.window.isDestroyed()) item.window.window.webContents.send(AUDIO_RETRY);
+        openWindows.liveRenderers({ includeBoardMode: false, readyOnly: false }).forEach((webContents) => webContents.send(AUDIO_RETRY));
     }
 
     async getDevices(): Promise<AudioDevice[]> {

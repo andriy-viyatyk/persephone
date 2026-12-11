@@ -3,6 +3,8 @@ import path from 'path';
 import fs from 'fs';
 import { app } from 'electron';
 import type { LaunchInput } from "../shared/launch-input";
+import { BoardRoot } from "../shared/board/board-root";
+import { BOARD_MANIFEST_FILE } from "../shared/board/board-manifest-schema";
 import { isKeyInside, resolvedPathCompareKey, type PathContainmentOptions } from "../shared/path-containment";
 import { stripTestInstanceOptions } from "./test-mode/instance-options";
 import { launchOperandToLocalPath } from "./launch-operand";
@@ -148,6 +150,20 @@ export function launchOperands(argv: string[]): string[] {
     return operands;
 }
 
+/** The one board-folder rule for every launch entry point and the openBoardWindow IPC: the path resolves to a
+ *  directory that holds board-manifest.json. The pipe is reachable by any process of this user, so a path that
+ *  fails this never opens a window. */
+export function resolveBoardRoot(candidate: string, cwd: string): BoardRoot | undefined {
+    const root = BoardRoot.tryFrom(path.resolve(cwd, candidate));
+    if (!root) return undefined;
+    try {
+        if (!fs.statSync(root.path).isDirectory()) return undefined;
+        return fs.existsSync(path.join(root.path, BOARD_MANIFEST_FILE)) ? root : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 /** Parse ordered launch operands using the caller's working directory for relative paths. */
 export function parseLaunchArguments(operands: string[], cwd: string): LaunchInput[] {
     const inputs: LaunchInput[] = [];
@@ -158,10 +174,9 @@ export function parseLaunchArguments(operands: string[], cwd: string): LaunchInp
             const boardPath = operands[index + 1];
             index += 1;
             if (!boardPath) continue;
-            const resolvedPath = path.resolve(cwd, boardPath);
-            try {
-                if (fs.statSync(resolvedPath).isDirectory()) inputs.push({ kind: "board", path: resolvedPath });
-            } catch { /* Invalid board roots are ignored like invalid file inputs. */ }
+            const boardRoot = resolveBoardRoot(boardPath, cwd);
+            // Invalid board roots are ignored like invalid file inputs.
+            if (boardRoot) inputs.push({ kind: "board", path: boardRoot.path });
             continue;
         }
         if (index === 0 && operand.toLowerCase() === "diff") {

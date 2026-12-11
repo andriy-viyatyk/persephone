@@ -57,7 +57,7 @@ import { applicationProfileName } from "./application-profile";
 import { publishedBoardsService } from "./published-boards-service";
 import { errMessage } from "../shared/utils";
 import { appPartition, fileAccessPersistPartition } from "./constants";
-import { takeBoardStartupInput, takeStartupInputsForMain } from "./launch-inputs";
+import { dispatchStartupLaunch } from "./launch-dispatch";
 import { siteExtensionTrustService } from "./site-extension-trust-service";
 import { capabilityBackendRegistry, type CapabilityBackendRegistryStartDependencies } from "./capability-backend-registry";
 import type { PermissionPolicyStartDependencies } from "./permission-policy-service";
@@ -328,14 +328,7 @@ const mainServiceTable: readonly MainServiceRow[] = [
     {
         name: "window restoration",
         service: {
-            start: () => {
-                const boardStartupInput = takeBoardStartupInput();
-                openWindows.restoreState(!boardStartupInput);
-                if (boardStartupInput) {
-                    openWindows.openBoardWindow(boardStartupInput.path);
-                    void openWindows.dispatchNormalInputs(takeStartupInputsForMain());
-                }
-            },
+            start: dispatchStartupLaunch,
         },
         startPhase: "ready",
     },

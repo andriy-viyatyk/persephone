@@ -3,19 +3,14 @@ import type { EventApi, WindowCloseResolution } from "../ipc/api-types";
 import type { EventPayload } from "../ipc/event-types";
 import { OpenWindow, type BoardHostRootLookup } from "./open-window";
 import { windowStates } from "./window-states";
+import { WindowFocusHistory } from "./window-focus-history";
 import { JsonFileStore } from "./json-file-store";
 import { WindowPages } from "../shared/types";
-import type { LaunchInput } from "../shared/launch-input";
 import { BoardRoot } from "../shared/board/board-root";
-import { BOARD_MANIFEST_FILE } from "../shared/board/board-manifest-schema";
-import { parseLaunchInputs } from "./launch-inputs";
 import { isTestInstance } from "./test-mode/instance-options";
-import fs from "node:fs";
-import path from "node:path";
 import { WindowNames, normalizePersistedWindowNames } from "./window-names";
 import { isLinux } from "../shared/platform";
 import { getPlatformFeature } from "../shared/platform-features";
-import { errMessage } from "../shared/utils";
 import type { TrayAvailabilityLinux, TrayAvailabilitySnapshot } from "./tray-availability-linux";
 
 export interface OpenWindowData {
@@ -27,6 +22,9 @@ export interface OpenWindowData {
     rendererReady?: boolean;
     name?: string;
 }
+
+type LiveWindowData = OpenWindowData & { window: OpenWindow };
+interface QueryOptions { includeBoardMode: boolean; readyOnly: boolean }
 
 interface PersistedOpenWindow { index: number; name?: string }
 
@@ -47,7 +45,7 @@ class OpenWindows {
     doQuit = false;
     private nextWindowIndexValue = 0;
     private readonly windowListeners = new Set<(window: BrowserWindow) => void>();
-    private lastFocusedNormalWindow: number | undefined;
+    private readonly focusHistory = new WindowFocusHistory();
     private boardHostRootLookup?: BoardHostRootLookup;
     private trayAvailability?: TrayAvailabilityLinux;
     private readonly windowNames = new WindowNames(this);
@@ -112,17 +110,36 @@ class OpenWindows {
         return this.windows.find((w) => !w.boardRoot && w.window)?.window;
     }
 
-    getLastFocusedNormalRenderer(): Electron.WebContents | undefined {
-        const candidates = this.windows.filter((item) => !item.boardRoot && item.rendererReady && item.window && !item.window.window.isDestroyed());
-        const selected = candidates.find((item) => item.window?.window.id === this.lastFocusedNormalWindow)
-            ?? candidates.find((item) => item.window?.window.isFocused());
-        return selected?.window?.window.webContents;
-    }
+    focusRank = (windowId: number): number => this.focusHistory.rank(windowId);
 
-    getNormalRendererByWindowId(windowId: number): Electron.WebContents | undefined {
-        const record = this.windows.find((item) => !item.boardRoot && item.window?.window.id === windowId
-            && item.rendererReady && !item.window.window.isDestroyed());
-        return record?.window?.window.webContents;
+    /** Live app windows, most recently focused first; never-focused windows follow in registry order (stable sort). */
+    byRecentFocus = (options: QueryOptions): LiveWindowData[] => this.windows
+        .filter((item): item is LiveWindowData => !!item.window && !item.window.window.isDestroyed()
+            && (options.includeBoardMode || !item.boardRoot) && (!options.readyOnly || !!item.rendererReady))
+        .sort((a, b) => this.focusRank(b.window.window.id) - this.focusRank(a.window.window.id));
+
+    /** The renderers of `byRecentFocus`, destroyed webContents skipped. */
+    liveRenderers = (options: QueryOptions): WebContents[] => this.byRecentFocus(options)
+        .map((item) => item.window.window.webContents).filter((contents) => !contents.isDestroyed());
+
+    /** The renderer-ready app window record that owns `webContents`. */
+    readyWindowFor = (webContents: WebContents): OpenWindowData | undefined => {
+        if (webContents.isDestroyed()) return undefined;
+        const record = this.findWindowDataByWindow(BrowserWindow.fromWebContents(webContents));
+        return record?.rendererReady && record.window && !record.window.window.isDestroyed() ? record : undefined;
+    };
+
+    /** Reveal the app window that owns `webContents` (see `OpenWindow.focus`); one this registry does not own is ignored. */
+    reveal = (webContents: WebContents): void => {
+        if (webContents.isDestroyed()) return;
+        const window = BrowserWindow.fromWebContents(webContents);
+        if (window && !window.isDestroyed()) this.findByWindow(window)?.focus();
+    };
+
+    getLastFocusedNormalRenderer(): WebContents | undefined {
+        const ready = this.byRecentFocus({ includeBoardMode: false, readyOnly: true });
+        return (ready.find((item) => this.focusRank(item.window.window.id) > 0) ?? ready.find((item) => item.window.window.isFocused()))
+            ?.window.window.webContents;
     }
 
     getRendererByWindowId(windowId: number): Electron.WebContents | undefined {
@@ -141,29 +158,31 @@ class OpenWindows {
         const wIndex = index ?? this.nextWindowIndex();
         this.nextWindowIndexValue = Math.max(this.nextWindowIndexValue, wIndex + 1);
         const newWindow = new OpenWindow(dropPosition, undefined, { boardHostRootLookup: this.boardHostRootLookup });
-        newWindow.index = wIndex;
-        newWindow.onClose = this.windowOnClose;
-        this.registerWindowCloseStart(newWindow);
-        this.trackRendererAvailability(newWindow);
-        newWindow.window.on("focus", () => { if (!newWindow.boardRoot) this.lastFocusedNormalWindow = newWindow.window.id; });
         let windowData = this.windows.find((w) => w.index === index);
         if (!windowData) {
             windowData = { index: wIndex };
             this.windows.push(windowData);
         }
-        windowData.window = newWindow;
-        this.windowNames.applyTitle(windowData);
-        this.notifyWindowCreated(newWindow);
-        windowData.whenReady = new Promise<void>((resolve) => {
-            windowData.ready = () => {
-                resolve();
-                windowData.ready = undefined;
-            };
-        });
+        this.attachWindow(windowData, newWindow);
 
         this.saveState();
         return windowData;
     };
+
+    /** A freshly created OpenWindow becomes the registered window of `data`: callbacks, tracking, notification, ready promise. */
+    private attachWindow(data: OpenWindowData, win: OpenWindow): void {
+        win.index = data.index;
+        win.onClose = this.windowOnClose;
+        this.registerWindowCloseStart(win);
+        this.trackRendererAvailability(win);
+        this.focusHistory.track(win.window);
+        data.window = win;
+        this.windowNames.applyTitle(data);
+        this.notifyWindowCreated(win);
+        data.whenReady = new Promise<void>((resolve) => {
+            data.ready = () => { resolve(); data.ready = undefined; };
+        });
+    }
 
     private nextWindowIndex = (): number => {
         this.nextWindowIndexValue = Math.max(this.nextWindowIndexValue, ...this.windows.map((window) => window.index + 1), 0);
@@ -200,24 +219,15 @@ class OpenWindows {
         if (existing?.window) { existing.window.focus(); return existing.window; }
         const data: OpenWindowData = { index: this.nextWindowIndex(), boardRoot: root };
         const win = new OpenWindow(undefined, root, { boardHostRootLookup: this.boardHostRootLookup });
-        win.index = data.index;
-        win.onClose = this.windowOnClose;
-        this.registerWindowCloseStart(win);
-        this.trackRendererAvailability(win);
-        win.window.on("focus", () => { if (!win.boardRoot) this.lastFocusedNormalWindow = win.window.id; });
-        data.window = win;
-        this.notifyWindowCreated(win);
-        data.whenReady = new Promise<void>((resolve) => { data.ready = () => { resolve(); data.ready = undefined; }; });
         this.windows.push(data);
+        this.attachWindow(data, win);
         return win;
     };
 
-    openBoardWindowFromRequest = async (boardRoot: string): Promise<void> => {
-        if (typeof boardRoot !== "string" || !boardRoot.trim()) throw new Error("Invalid board root.");
-        const resolvedRoot = path.resolve(boardRoot);
-        const identity = BoardRoot.from(resolvedRoot);
-        if (!fs.existsSync(path.join(identity.path, BOARD_MANIFEST_FILE))) throw new Error(`Not a board folder: "${resolvedRoot}" is missing or has no board-manifest.json.`);
-        this.openBoardWindow(identity.path);
+    /** The normal window, created if none is open, once its renderer can receive events (BUG-8). */
+    whenNormalWindowReady = async (): Promise<void> => {
+        const data = this.findWindowDataByOpenWindow(this.ensureNormalWindow());
+        if (data?.whenReady) await data.whenReady;
     };
 
     updateBoardIdentity = async (browserWindow: BrowserWindow | null | undefined, request: { displayName: string; iconDataUrl: string }): Promise<void> => {
@@ -226,55 +236,20 @@ class OpenWindows {
         await boardWindow.updateBoardIdentity(request?.displayName, request?.iconDataUrl);
     };
 
-    handleSecondInstance = (commandLine: string[], workingDirectory: string): void => {
-        const inputs = parseLaunchInputs(commandLine, workingDirectory);
-        if (inputs.length === 0) this.bringToFront();
-        this.dispatchLaunchInputs(inputs);
-    };
-
-    /** Open launch inputs from a second instance or the launcher pipe: boards at once, the rest once the window's renderer is ready. */
-    dispatchLaunchInputs = (inputs: LaunchInput[]): void => {
-        if (inputs.some((input) => input.kind !== "board")) this.bringToFront();
-        inputs.filter((input) => input.kind === "board").forEach((input) => this.handleLaunchInput(input));
-        // A launch that arrives while the window is still loading waits for its renderer, or the file is lost.
-        void this.dispatchNormalInputs(inputs).catch((error: unknown) => console.warn("Launch input failed: " + errMessage(error)));
-    };
-
     windowAction = (window: BrowserWindow | null, action: "maximize" | "minimize" | "restore" | "close"): void => {
         window?.[action]();
     };
 
     getWindowIndex = (window: BrowserWindow | null): number => this.findByWindow(window)?.index ?? -1;
 
-    openNewWindow = async (filePath?: string): Promise<number> => {
-        return filePath ? (await this.openPathInNewWindow(filePath)) ?? -1 : this.createWindow().index;
-    };
-
-    setVoiceTypingConfig = (webContents: WebContents, request: { shortcut: string; translateShortcut: string }): void => {
-        if (!request || typeof request.shortcut !== "string" || !request.shortcut || typeof request.translateShortcut !== "string" || !request.translateShortcut) throw new TypeError("Normalized voice typing shortcuts are required.");
+    /** The registered app window that owns this sender; throws "permission-denied" for any other sender. */
+    requireOpenWindow = (webContents: WebContents): OpenWindow => {
         const window = BrowserWindow.fromWebContents(webContents);
         const openWindow = window && this.findByWindow(window);
         if (!openWindow) throw new Error("permission-denied");
-        openWindow.setVoiceTypingShortcuts(request.shortcut, request.translateShortcut);
+        return openWindow;
     };
 
-    setVoiceTypingState = (webContents: WebContents, request: { state: "idle" | "recording" | "transcribing" }): void => {
-        if (!request || !["idle", "recording", "transcribing"].includes(request.state)) throw new TypeError("Invalid voice typing state.");
-        const window = BrowserWindow.fromWebContents(webContents);
-        const openWindow = window && this.findByWindow(window);
-        if (!openWindow) throw new Error("permission-denied");
-        openWindow.setVoiceTypingState(request.state);
-    };
-
-    insertVoiceTypingText = (
-        webContents: WebContents,
-        request: { sessionId: string; text: string; deferClipboard?: boolean },
-    ): Promise<{ copied: boolean }> => {
-        const window = BrowserWindow.fromWebContents(webContents);
-        const openWindow = window && this.findByWindow(window);
-        if (!openWindow) throw new Error("permission-denied");
-        return openWindow.insertVoiceTypingText(request.sessionId, request.text, request.deferClipboard);
-    };
     windowOnClose = (window: OpenWindow) => {
         const record = this.findWindowDataByOpenWindow(window);
         if (record) record.rendererReady = false;
@@ -379,50 +354,6 @@ class OpenWindows {
         }
     };
 
-    handleOpenFile = (filePath: string) => {
-        const mainWin = this.ensureNormalWindow();
-        mainWin.send("eOpenFile", filePath);
-        mainWin.focus();
-    };
-
-    handleOpenDiff = (firstPath: string, secondPath: string) => {
-        const mainWin = this.ensureNormalWindow();
-        mainWin.send("eOpenDiff", { firstPath, secondPath });
-        mainWin.focus();
-    }
-
-    handleOpenUrl = (url: string) => {
-        const mainWin = this.ensureNormalWindow();
-        mainWin.send("eOpenExternalUrl", url);
-        mainWin.focus();
-    }
-
-    handleLaunchInput = (input: LaunchInput) => {
-        switch (input.kind) {
-            case "file":
-                this.handleOpenFile(input.path);
-                break;
-            case "url":
-                this.handleOpenUrl(input.url);
-                break;
-            case "diff":
-                this.handleOpenDiff(input.firstPath, input.secondPath);
-                break;
-            case "board":
-                this.openBoardWindow(input.path);
-                break;
-        }
-    };
-
-    dispatchNormalInputs = async (inputs: LaunchInput[]): Promise<void> => {
-        const normalInputs = inputs.filter((input) => input.kind !== "board");
-        if (!normalInputs.length) return;
-        const normalWindow = this.ensureNormalWindow();
-        const data = this.findWindowDataByOpenWindow(normalWindow);
-        if (data?.whenReady) await data.whenReady;
-        normalInputs.forEach((input) => this.handleLaunchInput(input));
-    };
-
     saveWindowNames = (): void => {
         this.saveState();
     };
@@ -478,16 +409,6 @@ class OpenWindows {
             openWindowData.window?.send("eShowPage", pageId);
         }
     };
-
-    openPathInNewWindow = async (filePath?: string): Promise<number> => {
-        if (!filePath) { return; }
-
-        const newWindow = this.createWindow();
-        await newWindow.whenReady;
-        newWindow.window?.send("eOpenFile", filePath);
-        newWindow.window?.focus();
-        return newWindow.index;
-    }
 
     hideWindows = (): void => {
         this.windows.filter((w) => !w.boardRoot).forEach((w) => {

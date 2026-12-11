@@ -478,10 +478,6 @@ export class PagesLifecycleModel {
 
     // ── Multi-window operations ──────────────────────────────────────
 
-    recoverPage = async (pageId: string): Promise<void> => {
-        await this.model.pageRecovery.retry(pageId);
-    };
-
     /**
      * Restores a page moved from another window. Returns the ids of the board owners present in the
      * restored page, or null when no page was restored (or only a recovery placeholder was).

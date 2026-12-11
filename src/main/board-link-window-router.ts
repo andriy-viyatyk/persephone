@@ -1,4 +1,4 @@
-import { BrowserWindow, type WebContents } from "electron";
+import type { WebContents } from "electron";
 import { BoardRoot } from "../shared/board/board-root";
 import { boardFrameRegistry } from "./board-host/BoardFrameRegistry";
 import { boardHost } from "./board-root-hashes";
@@ -24,7 +24,7 @@ interface LiveBoardPage {
 }
 
 /**
- * Chooses which window receives a board link-handler intent. It is target selection only: the bound
+ * Chooses which window receives a board link-handler intent (`openWindows` owns focus order and reveal). It is target selection only: the bound
  * provider is still authorized by the capability router, and delivery still travels the `capabilityOpen` RPC.
  *
  * Order: the caller's window when it already shows the board; else the most recently focused window that
@@ -33,17 +33,7 @@ interface LiveBoardPage {
  * request is in flight.
  */
 class BoardLinkWindowRouter {
-    private focusSequence = 0;
-    private readonly focusOrder = new Map<number, number>();
     private readonly pending = new Map<string, PendingTarget>();
-
-    constructor() {
-        openWindows.subscribeWindowCreated((window) => {
-            const id = window.id;
-            window.on("focus", () => this.focusOrder.set(id, ++this.focusSequence));
-            window.once("closed", () => this.focusOrder.delete(id));
-        });
-    }
 
     acquire(boardRoot: string, caller: WebContents): LinkWindowLease {
         const root = BoardRoot.from(boardRoot);
@@ -53,21 +43,11 @@ class BoardLinkWindowRouter {
             return { target: caller, release: () => undefined };
         }
         const selected = [...live].sort((a, b) =>
-            (this.focusOrder.get(b.windowId) ?? 0) - (this.focusOrder.get(a.windowId) ?? 0)
+            openWindows.focusRank(b.windowId) - openWindows.focusRank(a.windowId)
             || a.windowId - b.windowId
             || (a.pageId < b.pageId ? -1 : a.pageId > b.pageId ? 1 : 0))[0];
         if (selected) return { target: selected.host, pageId: selected.pageId, release: () => undefined };
         return this.reserve(root.key, caller);
-    }
-
-    /** Restore and focus the chosen window when it is not the caller's. */
-    reveal(target: WebContents, caller: WebContents): void {
-        if (target === caller || target.isDestroyed()) return;
-        const window = BrowserWindow.fromWebContents(target);
-        if (!window || window.isDestroyed()) return;
-        if (window.isMinimized()) window.restore();
-        window.show();
-        window.focus();
     }
 
     private reserve(key: string, caller: WebContents): LinkWindowLease {
@@ -106,10 +86,7 @@ class BoardLinkWindowRouter {
 
     /** The id of the renderer-ready app window that owns `webContents`, or undefined when it is gone or not ready. */
     private windowIdOf(webContents: WebContents): number | undefined {
-        if (webContents.isDestroyed()) return undefined;
-        const window = BrowserWindow.fromWebContents(webContents);
-        if (!window || window.isDestroyed()) return undefined;
-        return openWindows.findWindowDataByWindow(window)?.rendererReady ? window.id : undefined;
+        return openWindows.readyWindowFor(webContents)?.window?.window.id;
     }
 }
 

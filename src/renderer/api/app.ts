@@ -19,6 +19,7 @@ import { readBrowserSessionId } from "../../shared/browser-session/session-windo
 // Note: IApp (.d.ts) is the script-facing interface for Monaco IntelliSense.
 // App class has additional internal methods and rich internal types.
 class App {
+    private readonly _isSessionWindow = readBrowserSessionId(process.argv) !== undefined;
     private _version = "";
     private _initialized = false;
     private _setupInitialized = false;
@@ -115,7 +116,7 @@ class App {
             }
 
             this._serviceValues[descriptor.key] = value;
-            if (!descriptor.initialize || (descriptor.skipInitializeInSessionWindow && readBrowserSessionId(process.argv) !== undefined)) continue;
+            if (!descriptor.initialize || (descriptor.skipInitializeInSessionWindow && this._isSessionWindow)) continue;
             try {
                 await descriptor.initialize(value as never);
             } catch (error) {
@@ -157,7 +158,7 @@ class App {
     private _startupContext(rendererIndex: Promise<unknown>): AppStartupContext {
         return {
             rendererIndex,
-            isSessionWindow: readBrowserSessionId(process.argv) !== undefined,
+            isSessionWindow: this._isSessionWindow,
             init: () => this.init(),
             initSetup: () => this.initSetup(),
             loadAppServices: () => this._loadServices(),

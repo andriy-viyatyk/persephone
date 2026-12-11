@@ -300,7 +300,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── IPageHost.ts            # IPageHost interface — editor↔owner contract (PageModel + BrowserPanelHost)
 │   │   ├── PageRestore.ts          # Deferred restore state, cancellation, readiness and typed retry
 │   │   ├── RecoveryPlaceholder.ts  # Failed-restore descriptor, retry/close coordination and cache protection
-│   │   ├── StartupPageRestore.ts    # Startup placeholders, renderer-ready gate, retry and completion signals
+│   │   ├── StartupPageRestore.ts    # Startup placeholders, renderer-ready gate (acknowledgeWindowReady), retryPage, whenRestored
 │   │   ├── PageRecovery.ts          # Identity-checked recovery-page reconstruction and replacement
 │   │   ├── SecondaryViewsModel.ts  # Reactive sidebar layout state (open, width, activePanel)
 │   │   ├── panel-key.ts            # Composite panel-key helpers (`${editorId}::${panelId}`)
@@ -1195,6 +1195,9 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── window-platform-policy.ts # Compositor-aware window readiness and bounds persistence policy
 ├── voice-typing-controller.ts # Per-window voice-typing shortcuts, session state and captured-target text insertion
 ├── open-windows.ts         # Multi-window management and broadcasting
+├── window-focus-history.ts # Window focus order used for reveal and target selection
+├── window-geometry.ts      # Window bounds persistence and visible-position rules
+├── launch-dispatch.ts      # Single dispatcher for pipe, second-instance, startup and window-open launch requests
 ├── global-mute-service.ts  # Main-owned mute leases and effective audio state across managed application contents
 ├── window-states.ts        # Window state persistence
 ├── pipe-server.ts          # Platform-specific instance endpoint (launcher integration)

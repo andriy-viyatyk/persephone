@@ -3,7 +3,7 @@ import type { BoardRefreshTreeRequest } from "../../../shared/board/board-tree-r
 import { openWindows } from "../../open-windows";
 import { requestRenderer } from "../../renderer-rpc";
 
-/** Ask the caller renderer first for authorization, then refresh every other live renderer. */
+/** Ask the caller renderer first for authorization, then refresh every other live, renderer-ready window. */
 export async function refreshBoardTrees(
     entry: BoardBridgeConnection,
     request: BoardRefreshTreeRequest,
@@ -11,13 +11,8 @@ export async function refreshBoardTrees(
     const params = { ...request, boardRoot: entry.root };
     const caller = { webContents: entry.hostWebContents };
     const callerCount = await requestRenderer("refreshTree", params, caller);
-    const otherRenderers = openWindows.windows.flatMap((windowData) => {
-        if (windowData.boardRoot || !windowData.window) return [];
-        const window = windowData.window.window;
-        if (window.isDestroyed() || window.webContents.isDestroyed()
-            || window.webContents === entry.hostWebContents) return [];
-        return [window.webContents];
-    });
+    const otherRenderers = openWindows.liveRenderers({ includeBoardMode: false, readyOnly: true })
+        .filter((webContents) => webContents !== entry.hostWebContents);
     const counts = await Promise.all(otherRenderers.map((webContents) =>
         requestRenderer("refreshTree", params, { webContents }),
     ));

@@ -5,6 +5,7 @@ import { SERVICE_QUIT_GATE_TIMEOUT_MS } from "../ipc/module-service-channels";
 import { errMessage } from "../shared/utils";
 import { moduleServiceSupervisor } from "./module-service-supervisor";
 import { openWindows } from "./open-windows";
+import { handleSecondInstance } from "./launch-dispatch";
 import { disposeMainServices, startMainServices } from "./main-services";
 import { hasTestInstanceOptions, parseTestInstanceOptions, stripTestInstanceOptions } from "./test-mode/instance-options";
 import { configureTestModeMcp, startTestModeMcp } from "./test-mode/mcp";
@@ -104,6 +105,6 @@ export function setupMainProcess(): void {
 
     app.on("second-instance", (_event, commandLine, workingDirectory) => {
         if (hasTestInstanceOptions(commandLine)) return;
-        openWindows.handleSecondInstance(stripTestInstanceOptions(commandLine), workingDirectory);
+        handleSecondInstance(stripTestInstanceOptions(commandLine), workingDirectory);
     });
 }

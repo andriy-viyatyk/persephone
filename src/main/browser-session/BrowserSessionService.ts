@@ -1,4 +1,4 @@
-import { BrowserWindow, webContents as electronWebContents, type WebContents } from "electron";
+import { webContents as electronWebContents, type WebContents } from "electron";
 import { codedError } from "../../shared/coded-error";
 import { errMessage } from "../../shared/utils";
 import type { BoardFrameSessionId } from "../../shared/board/board-ids";
@@ -200,13 +200,7 @@ export class BrowserSessionService {
         }
         if (!target || target.isDestroyed()) throw sessionError("not-found", "No Persephone window is available.");
         const result = await requestRenderer("browserSessionOpenBrowserTab", { url: state.url, profile: state.profile }, { webContents: target });
-        const window = BrowserWindow.fromWebContents(target);
-        if (window && !window.isDestroyed()) {
-            if (window.isMinimized()) window.restore();
-            window.show();
-            window.moveTop();
-            window.focus();
-        }
+        openWindows.reveal(target);
         return result;
     }
 

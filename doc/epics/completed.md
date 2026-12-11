@@ -1,3 +1,24 @@
+## EPIC-245 — Window layer
+
+Completed 2026-12-11. Roadmap item 3.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+(PLT-2, PLT-5, PLT-6, PLT-9, BRT-5): `openWindows` owns window choice and reveal, one launch dispatcher serves every
+launch path, geometry and launch handling left the window registry, and the renderer startup gate has one owner. No
+board-facing change (no bridge bump). Behaviour changes: every app-window reveal also raises (`moveTop`) and re-fits;
+`--board` on any launch path needs a folder with `board-manifest.json`; a cold start opens every `--board` operand;
+board tree refresh skips windows that are still loading. Investigated and implemented by Sonnet agents, plans reviewed
+and results verified by Claude, completion skills by Sonnet agents. [Epic doc](EPIC-245.md).
+
+- [x] US-2379: `WindowFocusHistory` (`src/main/window-focus-history.ts`); `openWindows.focusRank`, `byRecentFocus`,
+  `liveRenderers`, `readyWindowFor`, `reveal`; the link router, "open in browser tab" and tree refresh use them;
+  `OpenWindow.focus()` is the one reveal.
+- [x] US-2380: `src/main/launch-dispatch.ts` (second instance, pipe, startup row, `openBoardWindow` / `openNewWindow`
+  IPC); pipe `BOARD` through `parseLaunchArguments`; one `resolveBoardRoot` rule.
+- [x] US-2381: `WindowGeometry` (`src/main/window-geometry.ts`); `OpenWindows.attachWindow`; voice-typing request checks
+  in `voice-typing-handlers.ts` with one `requireOpenWindow`. `open-windows.ts` 529 → 450 lines, `open-window.ts`
+  470 → 335.
+- [x] US-2382: `StartupPageRestore.whenRestored()` and `acknowledgeWindowReady()`; one retry entry per placeholder;
+  `recoverPage` and `createPlaceholder` removed.
+
 ## EPIC-244 — Browser page ownership in main
 
 Completed 2026-12-11. Roadmap item 3.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)

@@ -13,10 +13,19 @@ import { bindDomain } from "./endpoint-registry";
 
 export function initVoiceTypingHandlers(): void {
     bindDomain<VoiceTypingApi>({
-        setVoiceTypingConfig: async (event: IpcMainEvent, request: { shortcut: string; translateShortcut: string }) =>
-            openWindows.setVoiceTypingConfig(event.sender, request),
-        setVoiceTypingState: async (event: IpcMainEvent, request: { state: "idle" | "recording" | "transcribing" }) =>
-            openWindows.setVoiceTypingState(event.sender, request),
+        setVoiceTypingConfig: async (event: IpcMainEvent, request: { shortcut: string; translateShortcut: string }) => {
+            if (!request || typeof request.shortcut !== "string" || !request.shortcut
+                || typeof request.translateShortcut !== "string" || !request.translateShortcut) {
+                throw new TypeError("Normalized voice typing shortcuts are required.");
+            }
+            openWindows.requireOpenWindow(event.sender).setVoiceTypingShortcuts(request.shortcut, request.translateShortcut);
+        },
+        setVoiceTypingState: async (event: IpcMainEvent, request: { state: "idle" | "recording" | "transcribing" }) => {
+            if (!request || !["idle", "recording", "transcribing"].includes(request.state)) {
+                throw new TypeError("Invalid voice typing state.");
+            }
+            openWindows.requireOpenWindow(event.sender).setVoiceTypingState(request.state);
+        },
         armVoiceTypingMicrophone: async (event: IpcMainEvent) => armVoiceTypingMediaGrant(event.sender.id),
         clearVoiceTypingMicrophone: async (event: IpcMainEvent) => clearVoiceTypingMediaGrant(event.sender.id),
         armTranscriptLoopback: async (event: IpcMainEvent) => {
@@ -31,7 +40,8 @@ export function initVoiceTypingHandlers(): void {
             if (!request || typeof request.sessionId !== "string" || typeof request.text !== "string") {
                 throw new TypeError("Invalid voice typing result.");
             }
-            return openWindows.insertVoiceTypingText(event.sender, request);
+            return openWindows.requireOpenWindow(event.sender)
+                .insertVoiceTypingText(request.sessionId, request.text, request.deferClipboard);
         }
     }, {
         setVoiceTypingConfig: { policy: requireAppWindow, deny: () => new Error("permission-denied") },

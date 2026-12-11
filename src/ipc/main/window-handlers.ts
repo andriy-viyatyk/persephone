@@ -3,6 +3,7 @@ import type { CreateBoardShortcutRequest, WindowApi, WindowCloseResolution } fro
 import type { WindowDisplayTarget } from "../api-param-types";
 import type { PageDragData } from "../../shared/types";
 import { openWindows } from "../../main/open-windows";
+import { openBoardWindowRequest, openNewWindow } from "../../main/launch-dispatch";
 import { dragModel } from "../../main/drag-model";
 import { capabilityRegistry } from "../../main/capability-registry";
 import { createBoardShortcut } from "../../main/board-window-identity";
@@ -19,8 +20,7 @@ export function initWindowHandlers(): void {
             openWindows.updateBoardIdentity(BrowserWindow.fromWebContents(event.sender), request),
         createBoardShortcut: async (event: IpcMainEvent, request: CreateBoardShortcutRequest) =>
             createBoardShortcut(request),
-        openBoardWindow: async (_event: IpcMainEvent, boardRoot: string) =>
-            openWindows.openBoardWindowFromRequest(boardRoot),
+        openBoardWindow: async (_event: IpcMainEvent, boardRoot: string) => openBoardWindowRequest(boardRoot),
         getDisplays: async (event: IpcMainEvent) => getDisplays(event),
         getFullScreen: async (event: IpcMainEvent) => getFullScreen(event),
         setFullScreen: async (event: IpcMainEvent, on: boolean) => setFullScreen(event, on),
@@ -46,7 +46,7 @@ export function initWindowHandlers(): void {
         windowReady: async (event: IpcMainEvent) => capabilityRegistry.rendererReady(event.sender),
         getWindowIndex: async (event: IpcMainEvent) =>
             openWindows.getWindowIndex(BrowserWindow.fromWebContents(event.sender)),
-        openNewWindow: async (event: IpcMainEvent, filePath?: string) => openWindows.openNewWindow(filePath),
+        openNewWindow: async (_event: IpcMainEvent, filePath?: string) => openNewWindow(filePath),
         getWindowPages: async () => openWindows.getWindowPages(),
         showWindowPage: async (_event: IpcMainEvent, windowIndex: number, pageId: string) =>
             openWindows.showWindowPage(windowIndex, pageId),
