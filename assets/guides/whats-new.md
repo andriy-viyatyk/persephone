@@ -19,6 +19,8 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Published boards install and update from Git releases.** Board Info lists releases, branches, and commits, shows local changes, and lets you discard tracked edits. Check out a branch or commit to pin a board, then use **Back to the latest release** to resume stable updates.
 - **Publish, push and release boards from Board Info.** A local board can be published to a registered Git catalog (folder `boards/<id>`, files reviewed first, data and logs left out by default) and becomes a Git board where it is, keeping its trust and data. **Push** sends later changes and **Release** bumps the manifest version and pushes the commit with its `<id>-v<version>` tag. Changes someone else made to other files of the board are brought in first; a protected branch gets a pull request on GitHub.
 - **Boards can set a clean title for their page.** A board can show a title that reflects its current view; clearing it restores the board name. File and folder pages keep their source title. Placeholder pages no longer show a misleading content-source badge in the footer.
+- **Markdown blocks have a hover toolbar.** Code blocks, Mermaid diagrams, images and tables show Copy and Open at their top-right corner. Table Copy pastes as a formatted table into Word, Teams and Outlook and as cells into Excel; **Open in Grid editor** shows a table in a grid page. Code-block Copy keeps line breaks.
+- **Expand or collapse all Markdown sections.** Documents with `<details>` sections get Expand All Sections and Collapse All Sections buttons in the toolbar, including nested sections.
 - **Terminal sessions stay with their page.** Move a Terminal page to another window or reload the board and supported providers reconnect the running session with its screen and scrollback. Closing the tab or page still ends it.
 - **Agent Chat can open Claude sessions in your terminal.** Choose **Open in Terminal** for a supported session to resume it in your configured terminal at its working folder; the board transcript continues following the terminal session.
 
@@ -38,6 +40,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 - **Board Info pages survive a restart.** A Board Info page no longer comes back as an empty tab after the app restarts.
 - **Board tree pages show their name.** A tree a board opens in its own page shows the tree's title on the tab instead of "Empty".
+- **CSV columns keep their header order.** Number-like column names such as `2024` no longer jump to the front of the grid.
 - **A failing one-line script runs once.** A script written as a single expression that failed while running was run a second time, repeating anything it did before the error.
 
 ---

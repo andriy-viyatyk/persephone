@@ -109,6 +109,8 @@
     "api.toolsetTemplateCopyFailed": "Az eszközkészlet létrejött, de nem sikerült másolni a sablont: {error}",
     "api.testAccessConfirmation": "Egy tesztfuttatás tesztelési hozzáférést kér a(z) „{title}” oldalhoz ({host}). Olvashatja az oldal sütijeit, a bejelentkezési sütiket is, elfoghatja a kéréseit, és módosíthatja a tárolóját. Csak akkor engedélyezze, ha Ön indította ezt a tesztfuttatást.",
     "api.testAccessTitle": "Tesztelési hozzáférés engedélyezése",
+    "editors.markdownCollapseAll": "Összes szakasz összecsukása",
+    "editors.markdownExpandAll": "Összes szakasz kibontása",
     "main.downloadPrivateOwnerUnknown": "Ennek a privát oldalnak a letöltését nem sikerült az oldalhoz rendelni, ezért megszakadt. Próbálja újra, miután az oldal betöltődött.",
     "api.triggerSuggestion": "Eseményindító",
     "api.tsProjectTruncated": {
@@ -2238,6 +2240,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

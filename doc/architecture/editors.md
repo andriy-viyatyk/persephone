@@ -144,6 +144,19 @@ codecs own their text formats, while the CSV codec also detects delimiter and he
 `GridEditor` selects the codec from its editor id, owns the active options, and publishes parsed
 rows to the view; the view reads that grid state directly.
 
+Rows are plain objects, and JavaScript lists integer-like keys (`"2024"`) before all others, so the
+column order cannot be read back from the rows. A codec whose format has a source order returns it
+as `GridParseResult.columnOrder` (the CSV codec does, from the header row), and column detection
+seeds the columns in that order before it discovers any others from the rows. Serialization follows
+the column order, so a CSV file with year columns saves in its original order too.
+
+A page can start with editor settings already chosen: `PagesLifecycleModel.addEditorPage` takes an
+optional internal `editorSettings` argument and stores it on the new host, as if the user had chosen
+those settings earlier. The Markdown table's **Open in Grid editor** uses it to open a CSV grid with
+the first row as column names. The scripting wrapper passes four arguments, so scripts cannot seed
+settings. Boards reach the same path only through `openContent({ csvHeaderRow: true })`, which
+`board-open-content.ts` maps to that one setting for `grid-csv`.
+
 ## Rendering Architecture
 
 The board editor follows the same native page path: `BoardEditorView` owns the board's four-way

@@ -112,6 +112,8 @@
     "api.toolsetTemplateCopyFailed": "Setul de instrumente a fost creat, dar șablonul nu s-a putut copia: {error}",
     "api.testAccessConfirmation": "O rulare de testare solicită acces de testare la pagina „{title}” ({host}). Poate citi cookie-urile paginii, inclusiv cookie-urile de autentificare, poate intercepta cererile acesteia și poate modifica spațiul ei de stocare. Permiteți doar dacă ați pornit această rulare de testare.",
     "api.testAccessTitle": "Permiteți accesul de testare",
+    "editors.markdownCollapseAll": "Restrângerea tuturor secțiunilor",
+    "editors.markdownExpandAll": "Extinderea tuturor secțiunilor",
     "main.downloadPrivateOwnerUnknown": "Descărcarea acestei pagini private nu a putut fi atribuită paginii și a fost anulată. Încercați din nou după ce pagina s-a încărcat.",
     "api.triggerSuggestion": "Declanșator",
     "api.tsProjectTruncated": {
@@ -2288,6 +2290,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

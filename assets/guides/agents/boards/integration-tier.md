@@ -92,7 +92,9 @@ page. Persephone closes the tab the return created and leaves the tab the user w
   the content lives in the board's memory rather than in a file `openRawLink` could point at (a
   rendered Markdown summary, an extracted subgraph, a table to open in the JSON grid). `editor` is a
   registered editor id (`"md-view"`, `"grid-json"`, `"monaco"`, `"mermaid-view"`, …);
-  `language` defaults to `"plaintext"`, `title` to `"untitled"`.
+  `language` defaults to `"plaintext"`, `title` to `"untitled"`. For `editor: "grid-csv"`, pass
+  `csvHeaderRow: true` when the first CSV row holds the column names (bridge 1.77.0; older versions
+  ignore it and show the row as data).
   ```js
   const pageId = await persephone.openContent({
       editor: "md-view", language: "markdown", title: "Node report", content: markdown,

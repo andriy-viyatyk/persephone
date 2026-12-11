@@ -6,6 +6,8 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.77.0` adds the `csvHeaderRow` option to `persephone.openContent()`: with `editor: "grid-csv"`, `csvHeaderRow: true` makes the new grid page take its column names from the first CSV row. Older versions ignore the option and show that row as data, so a board can pass it without declaring `minBridgeVersion`.
+
 Bridge `1.76.0` makes scripts that a board runs through `window.persephone.call()` (`script.execute`, and `pages[i].runScript()`) agent-origin everywhere: they can no longer read or drive a browser page the user opened in Incognito or Tor mode (the call fails with the `private-page` error), and `app.window.screen` refuses while such a page is visible, as the `call` tree already did. Pages the board's own script opens in Incognito or Tor mode stay readable. `window.persephone` itself is unchanged, so no `minBridgeVersion` is needed.
 
 Bridge `1.75.0` makes locator selection one rule: actions (click, hover, type, check and the rest) fail on more than one visible match unless `{ nth }` picks one, and reads (`count`, `isVisible`, `innerText`, `allInnerTexts`, `boundingBox`, `query`) count all matches, hidden ones included, with `{ nth }` indexing all of them. `hover` and `click` with `{ nth }` now reveal and hold `:hover` on the nth match (the forced hover was silently dropped before). Releasing input (`releaseFromTestRun()`) now leaves no `:hover` on the page. `window.persephone` is unchanged and no `minBridgeVersion` is needed unless a board depends on `hover({ nth })`.

@@ -423,7 +423,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
             this.initEmptyPage();
             return;
         }
-        const parsed = this.parseContent(content);
+        const { rows: parsed, columnOrder } = this.parseContent(content);
         // A single JSON object renders as a one-row grid (wrap into array).
         // Primitives and null fall through to the empty branch.
         let rowsInput: unknown[] | null = null;
@@ -433,7 +433,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
             rowsInput = [parsed];
         }
         if (rowsInput) {
-            const data = getGridDataWithColumns(rowsInput);
+            const data = getGridDataWithColumns(rowsInput, undefined, columnOrder);
             this._maxRowId = data.rows.length;
             const columns = resetColumns
                 ? data.columns
@@ -503,12 +503,12 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         return { csvDelimiter, csvWithColumns };
     }
 
-    private parseContent(content: string): unknown {
+    private parseContent(content: string): GridParseResult {
         const result: GridParseResult = this.codec.parse(content, this.codecOptions());
         this.state.update((s) => {
             s.error = result.error ? result.error.message + "\n" + result.error.stack : undefined;
         });
-        return result.rows;
+        return result;
     }
 
     // ── av-grid callbacks  ─────────────────────────

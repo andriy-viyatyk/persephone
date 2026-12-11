@@ -27,11 +27,17 @@ export function createBridgeActionsApi(deps: { mainPort: MainPortChannel; hostFr
         openRawLink,
         openTree,
         refreshTree,
-        openContent(options: { editor: string; language?: string; title?: string; content?: string }): Promise<string> {
+        openContent(options: { editor: string; language?: string; title?: string; content?: string; csvHeaderRow?: boolean }): Promise<string> {
             if (!options || typeof options !== "object") {
                 return Promise.reject(new Error('openContent() expects an options object, e.g. { editor: "md-view" }.'));
             }
-            return openContentRpc({ editor: options.editor, language: options.language, title: options.title, content: options.content });
+            return openContentRpc({
+                editor: options.editor,
+                language: options.language,
+                title: options.title,
+                content: options.content,
+                csvHeaderRow: options.csvHeaderRow === true ? true : undefined,
+            });
         },
         call(path: string, options?: { args?: unknown[]; value?: unknown; maxLength?: number; timeoutMs?: number }): Promise<unknown> {
             return mainPort.call(path, options);

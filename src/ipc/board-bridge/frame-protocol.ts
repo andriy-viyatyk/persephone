@@ -19,6 +19,8 @@ export interface BoardOpenContentRequest {
     language?: string;
     title?: string;
     content?: string;
+    /** `"grid-csv"` only: the first CSV row holds the column names. */
+    csvHeaderRow?: boolean;
 }
 
 /** Host init handshake; the transferred port is in `event.ports[0]`. */

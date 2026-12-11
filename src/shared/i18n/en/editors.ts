@@ -74,6 +74,8 @@ export const editorsCatalog = {
     toggleWordWrap: { message: "Toggle Word Wrap" },
     openInEditor: { message: "Open in Editor" },
     mermaidDiagram: { message: "Mermaid Diagram" },
+    markdownExpandAll: { message: "Expand All Sections", note: "Markdown view toolbar button that opens every collapsible <details> section" },
+    markdownCollapseAll: { message: "Collapse All Sections", note: "Markdown view toolbar button that closes every collapsible <details> section" },
     openInNewTab: { message: "Open in New Tab" },
     copyLink: { message: "Copy Link" },
     openInNewTabLower: { message: "Open in new tab" },

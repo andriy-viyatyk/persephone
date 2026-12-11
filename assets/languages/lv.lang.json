@@ -112,6 +112,8 @@
     "api.toolsetTemplateCopyFailed": "Rīku kopa ir izveidota, taču neizdevās kopēt veidni: {error}",
     "api.testAccessConfirmation": "Testa palaišana pieprasa testēšanas piekļuvi lapai “{title}” ({host}). Tā var lasīt lapas sīkfailus, tostarp pieteikšanās sīkfailus, pārtvert tās pieprasījumus un mainīt tās krātuvi. Atļaujiet tikai tad, ja šo testa palaišanu sākāt jūs.",
     "api.testAccessTitle": "Atļaut testēšanas piekļuvi",
+    "editors.markdownCollapseAll": "Sakļaut visas sadaļas",
+    "editors.markdownExpandAll": "Izvērst visas sadaļas",
     "main.downloadPrivateOwnerUnknown": "Šīs privātās lapas lejupielādi neizdevās saistīt ar lapu, un tā tika atcelta. Mēģiniet vēlreiz, kad lapa būs ielādēta.",
     "api.triggerSuggestion": "Aktivizētājs",
     "api.tsProjectTruncated": {
@@ -2288,6 +2290,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

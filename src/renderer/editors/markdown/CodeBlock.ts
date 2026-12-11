@@ -3,13 +3,12 @@ import { createComponentModelDriver, TComponentModel, type ComponentModelDriver 
 import { monacoLanguages } from "../../core/utils/monaco-languages";
 import { toClipboard } from "../../api/clipboard";
 import { app } from "../../api/app";
-import { guard } from "../../core/utils/guard";
-import { CopyIcon, OpenLinkIcon } from "../../theme/icons";
 import { renderMermaidSvg, svgToDataUrl } from "../mermaid/render-mermaid";
 import { copyPngBlobToClipboard } from "../shared/image-actions";
 import { ColorizedCodeView, type ColorizedCodeProps } from "../shared/ColorizedCodeView";
 import { errMessage } from "../../../shared/utils";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { MarkdownBlockActionsView } from "./MarkdownBlockActionsView";
 import { hastText } from "./hast-dom";
 import type { Element } from "hast";
 import type { MarkdownRenderContext } from "./MarkdownBlockView";
@@ -100,10 +99,9 @@ interface MermaidBlockProps {
 interface MermaidState {
     svgUrl: string | null;
     error: string;
-    copied: boolean;
 }
 
-const defaultMermaidState: MermaidState = { svgUrl: null, error: "", copied: false };
+const defaultMermaidState: MermaidState = { svgUrl: null, error: "" };
 
 class MermaidModel extends TComponentModel<MermaidState, MermaidBlockProps> {
     private renderGeneration = 0;
@@ -111,7 +109,6 @@ class MermaidModel extends TComponentModel<MermaidState, MermaidBlockProps> {
 
     setSvgUrl = (svgUrl: string | null): void => this.state.update((s) => { s.svgUrl = svgUrl; });
     setError = (error: string): void => this.state.update((s) => { s.error = error; });
-    setCopied = (copied: boolean): void => this.state.update((s) => { s.copied = copied; });
 
     setProps = (props: MermaidBlockProps): void => {
         if (this.started) this.render(props);
@@ -151,9 +148,7 @@ type MermaidMode = "error" | "loading" | "diagram";
 export class MermaidBlockView extends VanillaView<MermaidBlockProps> {
     private readonly driver: ComponentModelDriver<MermaidState, MermaidBlockProps, MermaidModel>;
     private image: HTMLImageElement | undefined;
-    private copyButton: HTMLButtonElement | undefined;
-    private readonly toolbar = document.createElement("div");
-    private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+    private actions: MarkdownBlockActionsView | undefined;
     private mode: MermaidMode | undefined;
 
     public constructor(props: MermaidBlockProps) {
@@ -173,7 +168,6 @@ export class MermaidBlockView extends VanillaView<MermaidBlockProps> {
     }
 
     protected onDispose(): void {
-        if (this.copiedTimer !== undefined) clearTimeout(this.copiedTimer);
         this.driver.dispose();
     }
 
@@ -199,54 +193,36 @@ export class MermaidBlockView extends VanillaView<MermaidBlockProps> {
 
         if (this.mode !== "diagram") {
             const image = this.image;
-            if (!image) return;
+            const actions = this.actions;
+            if (!image || !actions) return;
             this.mode = "diagram";
             this.root.className = "mermaid-diagram";
-            this.root.replaceChildren();
-
-            this.root.append(image, this.toolbar);
+            this.root.replaceChildren(image, actions.root);
         }
 
         if (this.image && this.image.src !== state.svgUrl) this.image.src = state.svgUrl;
-        this.copyButton?.classList.toggle("copied", state.copied);
     }
 
     private createControls(): void {
         const image = document.createElement("img");
         image.alt = t("editors.mermaidDiagram");
-        const openButton = document.createElement("button");
-        openButton.className = "toolbar-btn";
-        openButton.title = t("editors.openInEditor");
-        const openIcon = OpenLinkIcon.createElement({ width: 14, height: 14 });
-        if (openIcon) openButton.append(openIcon);
-        const copyButton = document.createElement("button");
-        copyButton.className = "toolbar-btn";
-        copyButton.title = t("menus.copy");
-        const copyIcon = CopyIcon.createElement({ width: 14, height: 14 });
-        if (copyIcon) copyButton.append(copyIcon);
-        this.toolbar.className = "diagram-toolbar";
-        this.toolbar.append(openButton, copyButton);
-        this.listen(openButton, "click", this.onOpenClick);
-        this.listen(copyButton, "click", this.onCopyClick);
         this.image = image;
-        this.copyButton = copyButton;
+        this.actions = this.child(new MarkdownBlockActionsView({
+            actions: [
+                { kind: "copy", title: t("menus.copy"), run: () => copyImageToClipboard(image) },
+                { kind: "open", title: t("editors.openInEditor"), run: this.openInEditor },
+            ],
+        }));
+        this.actions.mount();
     }
 
-    private readonly onOpenClick = (): void => {
-        void guard("Failed to open Mermaid editor", () => app.capabilities.invoke("content.view", {
+    private readonly openInEditor = async (): Promise<void> => {
+        await app.capabilities.invoke("content.view", {
             representation: "mermaid",
             content: this.props.code,
             language: "mermaid",
             title: t("editors.mermaidDiagram"),
-        }));
-    };
-
-    private readonly onCopyClick = (): void => {
-        if (!this.image) return;
-        void copyImageToClipboard(this.image);
-        this.driver.model.setCopied(true);
-        if (this.copiedTimer !== undefined) clearTimeout(this.copiedTimer);
-        this.copiedTimer = setTimeout(() => this.driver.model.setCopied(false), 750);
+        });
     };
 }
 
@@ -255,29 +231,12 @@ interface CodePreBlockProps {
     context: MarkdownRenderContext;
 }
 
-interface CodePreState {
-    copied: boolean;
-}
-
-const defaultCodePreState: CodePreState = { copied: false };
-
-class CodePreModel extends TComponentModel<CodePreState, Record<string, never>> {
-    setCopied = (copied: boolean): void => this.state.update((s) => { s.copied = copied; });
-}
-
-/** Fenced code wrapper with the existing copy-to-clipboard affordance. */
+/** Fenced code wrapper with a hover Copy button. */
 class CodePreBlockView extends VanillaView<CodePreBlockProps> {
-    private readonly driver: ComponentModelDriver<CodePreState, Record<string, never>, CodePreModel>;
-    private pre: HTMLPreElement | undefined;
-    private copyButton: HTMLButtonElement | undefined;
-    private copiedTimer: ReturnType<typeof setTimeout> | undefined;
-
     public constructor(props: CodePreBlockProps) {
         const root = document.createElement("div");
         root.className = "code-block-wrapper";
         super(props, root);
-        this.driver = createComponentModelDriver({}, CodePreModel, defaultCodePreState);
-        this.own(() => this.driver.dispose());
     }
 
     protected onMount(): void {
@@ -285,30 +244,12 @@ class CodePreBlockView extends VanillaView<CodePreBlockProps> {
         this.props.context.applyProperties(pre, this.props.node.properties, "html");
         const codeNode = this.props.node.children.find((child): child is Element => child.type === "element");
         if (codeNode) pre.append(this.props.context.renderNode(codeNode, "html"));
-        const copyButton = document.createElement("button");
-        copyButton.className = "copy-btn";
-        copyButton.title = t("menus.copy");
-        const copyIcon = CopyIcon.createElement({ width: 14, height: 14 });
-        if (copyIcon) copyButton.append(copyIcon);
-        this.pre = pre;
-        this.copyButton = copyButton;
-        this.root.append(pre, copyButton);
-        this.driver.mount();
-        this.bind(this.driver.model.state, (state) => state.copied, (copied) => {
-            this.copyButton?.classList.toggle("copied", copied);
-        });
-        this.listen(copyButton, "click", () => {
-            const pre = this.pre;
-            if (!pre) return;
-            toClipboard(pre.textContent || "");
-            this.driver.model.setCopied(true);
-            if (this.copiedTimer !== undefined) clearTimeout(this.copiedTimer);
-            this.copiedTimer = setTimeout(() => this.driver.model.setCopied(false), 750);
-        });
-    }
-
-    protected onDispose(): void {
-        if (this.copiedTimer !== undefined) clearTimeout(this.copiedTimer);
+        const actions = this.child(new MarkdownBlockActionsView({
+            // Copy the fenced source: the highlighted DOM breaks lines with <br>, which textContent drops.
+            actions: [{ kind: "copy", title: t("menus.copy"), run: () => toClipboard(codeNodeText(codeNode)) }],
+        }));
+        actions.mount();
+        this.root.append(pre, actions.root);
     }
 }
 

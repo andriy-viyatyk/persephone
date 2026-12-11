@@ -71,7 +71,8 @@ const pageId = await persephone.openContent({
 
 `editor` is a registered content-host editor such as `"monaco"`, `"grid-json"`, `"md-view"`,
 `"mermaid-view"`, or another registered content-host editor. `language` defaults to `"plaintext"` and `title` to
-`"untitled"`. The call creates the page and returns its id; it does not provide a way for the
+`"untitled"`. For `"grid-csv"`, add `csvHeaderRow: true` when the first row holds the column names;
+without it the grid shows that row as data. The call creates the page and returns its id; it does not provide a way for the
 board to read, navigate, close, or modify other pages. It rejects for an unknown editor or
 language, a standalone editor, another board, or content over 16 million characters, so handle
 the returned Promise.

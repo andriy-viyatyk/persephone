@@ -23,7 +23,7 @@ page, choose **Markdown** from the tab's language menu and then choose **Preview
 
 ```
 +---------------------------------------------------------------------+
-| [Nav] [Back][Forward] [Compare]          [Compact] [Switch]          |  toolbar: history and shared actions at left, compact and switch right
+| [Nav] [Back][Forward] [Compare]  [Expand][Collapse][Compact] [Switch] |  toolbar: history and shared actions at left, section, compact and switch right
 +---------------------------------------------------------------------+
 | [Markdown preview] [scroll]                                         |  Markdown preview and scroll region below the toolbar
 +---------------------------------------------------------------------+
@@ -32,6 +32,8 @@ page, choose **Markdown** from the tab's language menu and then choose **Preview
 ### User-facing label → `elements` name
 
 - Compare → `text-compare-left`
+- Expand All Sections → `markdown-expand-all` (only when the document has `<details>` sections)
+- Collapse All Sections → `markdown-collapse-all` (only when the document has `<details>` sections)
 - Compact → `markdown-compact-toggle`
 - Find field → `find-input`
 - Previous → `find-prev`
@@ -63,9 +65,18 @@ page, choose **Markdown** from the tab's language menu and then choose **Preview
 
 ## Reading and navigation
 
-Use `Ctrl+F`, `F3`, and `Shift+F3` to search. Code blocks have Monaco highlighting and copy buttons;
-YAML front matter is shown as code. Relative images resolve from disk and their hover toolbar can
-copy a PNG or open the Image Viewer. Links to local Markdown files navigate in the same tab and use
+Use `Ctrl+F`, `F3`, and `Shift+F3` to search. Code blocks have Monaco highlighting;
+YAML front matter is shown as code. Relative images resolve from disk.
+
+Code blocks, Mermaid diagrams, images, and tables show a small toolbar at the block's top-right
+corner when you hover over them. **Copy** shows a check mark once done; code-block Copy keeps line
+breaks. **Open** shows a code block or diagram in its own editor and an image in the Image Viewer.
+A table's **Copy** puts an HTML table on the clipboard for Word, Teams, and Outlook, plus
+tab-separated text that Excel splits into cells; **Open in Grid editor** opens the table as a
+`table.csv` grid page with the first row as column names.
+
+When the document has `<details>` sections, **Expand All Sections** and **Collapse All Sections**
+appear in the toolbar and open or close every section, nested ones included. Links to local Markdown files navigate in the same tab and use
 the page Back and Forward buttons on the toolbar; see
 [Tabs & Navigation](../tabs-and-navigation/index.md#page-history). Stable anchor links work within
 and across documents. Azure DevOps wiki links and
@@ -74,7 +85,7 @@ and across documents. Azure DevOps wiki links and
 ## Agent API
 
 The Markdown facade exposes the preview state. Its verified elements include `text-compare-left`,
-`markdown-compact-toggle`, `find-input`, `find-prev`, `find-next`, and `find-close`. Use
+`markdown-expand-all`, `markdown-collapse-all`, `markdown-compact-toggle`, `find-input`, `find-prev`, `find-next`, and `find-close`. Use
 `page.history.back()` for page-wide navigation; `page.editor.navigateBack()` remains as a
 compatibility alias. See the [Page API](../scripting/api/page.md#pagehistory). Local guide links
 should use relative `.md` paths so they work in both GitHub and the guide browser.

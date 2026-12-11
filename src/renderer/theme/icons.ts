@@ -331,6 +331,20 @@ export const CopyIcon = createIcon(24)(
     "<path d=\"M6 11C6 8.17157 6 6.75736 6.87868 5.87868C7.75736 5 9.17157 5 12 5H15C17.8284 5 19.2426 5 20.1213 5.87868C21 6.75736 21 8.17157 21 11V16C21 18.8284 21 20.2426 20.1213 21.1213C19.2426 22 17.8284 22 15 22H12C9.17157 22 7.75736 22 6.87868 21.1213C6 20.2426 6 18.8284 6 16V11Z\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"none\" /><path d=\"M6 19C4.34315 19 3 17.6569 3 16V10C3 6.22876 3 4.34315 4.17157 3.17157C5.34315 2 7.22876 2 11 2H15C16.6569 2 18 3.34315 18 5\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"none\" />",
 );
 
+// Thin-stroke 16px set for small hover toolbars over content blocks (Markdown code blocks,
+// diagrams, images); drawn to match the Agent Chat board's message buttons.
+export const CopyThinIcon = createIcon(16)(
+    "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5.5\" y=\"5.5\" width=\"8\" height=\"8\" rx=\"1.5\" /><path d=\"M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5\" /></g>",
+);
+
+export const OpenExternalThinIcon = createIcon(16)(
+    "<path d=\"M8.5 2.5h5v5M13.5 2.5L7 9M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />",
+);
+
+export const CheckThinIcon = createIcon(16)(
+    "<path d=\"M3 8.5l3 3 7-7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />",
+);
+
 export const CursorIcon = createIcon(24)(
     "<path d=\"M16.5744 19.1999L12.6361 15.2616L11.4334 16.4643C10.2022 17.6955 9.58656 18.3111 8.92489 18.1658C8.26322 18.0204 7.96225 17.2035 7.3603 15.5696L5.3527 10.1205C4.15187 6.86106 3.55146 5.23136 4.39141 4.39141C5.23136 3.55146 6.86106 4.15187 10.1205 5.35271L15.5696 7.3603C17.2035 7.96225 18.0204 8.26322 18.1658 8.92489C18.3111 9.58656 17.6955 10.2022 16.4643 11.4334L15.2616 12.6361L19.1999 16.5744C19.6077 16.9821 19.8116 17.186 19.9058 17.4135C20.0314 17.7168 20.0314 18.0575 19.9058 18.3608C19.8116 18.5882 19.6077 18.7921 19.1999 19.1999C18.7921 19.6077 18.5882 19.8116 18.3608 19.9058C18.0575 20.0314 17.7168 20.0314 17.4135 19.9058C17.186 19.8116 16.9821 19.6077 16.5744 19.1999Z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" />",
 );
@@ -501,6 +515,17 @@ export const ClearListIcon = createIcon(24)(
 
 export const CollapseAllIcon = createIcon(16)(
     "<path d=\"M3 1.5L6.5 4.5L3 7.5\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" /><path d=\"M7 4.5H14\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\" /><path d=\"M3 8.5L6.5 11.5L3 14.5\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" /><path d=\"M7 11.5H14\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\" />",
+);
+
+// A mini tree named for the state it shows: the root's box holds "-" and its children are
+// drawn in full (expanded), or the box holds "+" and the children are dimmed (collapsed).
+// A button showing one of them produces that state (Markdown view: Expand All / Collapse All).
+export const TreeExpandedIcon = createIcon(16)(
+    "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"1\" y=\"1\" width=\"7\" height=\"7\" rx=\"1.2\" /><path d=\"M2.75 4.5h3.5\" /><path d=\"M10.5 4.5h4\" /><path d=\"M4.5 8v6h2.5M4.5 11h2.5M9 11h5.5M9 14h5.5\" /></g>",
+);
+
+export const TreeCollapsedIcon = createIcon(16)(
+    "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"1\" y=\"1\" width=\"7\" height=\"7\" rx=\"1.2\" /><path d=\"M2.75 4.5h3.5M4.5 2.75v3.5\" /><path d=\"M10.5 4.5h4\" /><g opacity=\"0.4\"><path d=\"M4.5 8v6h2.5M4.5 11h2.5M9 11h5.5M9 14h5.5\" /></g></g>",
 );
 
 export const ExpandAllIcon = createIcon(16)(

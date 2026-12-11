@@ -115,6 +115,8 @@
     "api.toolsetTemplateCopyFailed": "Набор інструментаў створаны, але не ўдалося скапіраваць шаблон: {error}",
     "api.testAccessConfirmation": "Тэставы запуск запытвае доступ для тэсціравання да старонкі «{title}» ({host}). Ён можа чытаць файлы cookie старонкі, у тым ліку файлы cookie для ўваходу, перахопліваць яе запыты і змяняць яе сховішча. Дазваляйце, толькі калі вы самі запусцілі гэты тэставы запуск.",
     "api.testAccessTitle": "Дазволіць доступ для тэсціравання",
+    "editors.markdownCollapseAll": "Згарнуць усе раздзелы",
+    "editors.markdownExpandAll": "Разгарнуць усе раздзелы",
     "main.downloadPrivateOwnerUnknown": "Спампоўку з гэтай прыватнай старонкі не ўдалося суаднесці са старонкай, і яе скасавалі. Паўтарыце спробу пасля загрузкі старонкі.",
     "api.triggerSuggestion": "Трыгер",
     "api.tsProjectTruncated": {
@@ -2338,6 +2340,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

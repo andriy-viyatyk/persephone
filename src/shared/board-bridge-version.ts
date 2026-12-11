@@ -11,4 +11,5 @@
 // 1.74.0 makes browser init scripts (addInitScript, removeInitScript, clearInitScripts) and the page clock (clock.install, clock.fastForward, clock.uninstall) test powers of persephone.call(); window.persephone is unchanged.
 // 1.75.0 makes locator selection one rule: hover and click with { nth } now reveal and hold :hover on the nth match (was silently dropped); reads count all matches, as documented; window.persephone is unchanged.
 // 1.76.0 makes persephone.call() script.execute and page-script runs agent-origin everywhere: a user-opened Incognito or Tor browser page, and window.screen while one is visible, now refuse them as they already refused the call tree; window.persephone is unchanged.
-export const BOARD_BRIDGE_VERSION = "1.76.0";
+// 1.77.0 adds the csvHeaderRow option to persephone.openContent(): a "grid-csv" page takes its column names from the first row.
+export const BOARD_BRIDGE_VERSION = "1.77.0";

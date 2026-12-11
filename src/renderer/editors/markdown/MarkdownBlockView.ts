@@ -21,6 +21,7 @@ import { createRehypeHighlight } from "./rehypeHighlight";
 import { rehypeMarkdownOverrides } from "./rehypeMarkdownOverrides";
 import { createCodeBlockNode, createPreBlockNode } from "./CodeBlock";
 import { createMarkdownImageNode } from "./MarkdownImage";
+import { createTableBlockNode } from "./TableBlock";
 import {
     applyHastProperties,
     toDomProperties,
@@ -45,6 +46,8 @@ export interface MarkdownBlockProps {
     style?: NativeCSSProperties;
     /** Called when the number of search highlight matches changes. */
     onMatchCountChange?: (count: number) => void;
+    /** Called when the number of collapsible `<details>` sections changes. */
+    onDetailsCountChange?: (count: number) => void;
     commandQueue?: MarkdownBodyQueue;
 }
 
@@ -138,6 +141,7 @@ function renderNode(
     const namespace = elementNamespace(parentNamespace, node.tagName);
     if (node.tagName === "code") return createCodeBlockNode(node, context);
     if (node.tagName === "pre") return createPreBlockNode(node, mermaidLightMode, context);
+    if (node.tagName === "table") return createTableBlockNode(node, context);
     if (node.tagName === "img") {
         const view = createMarkdownImageNode(toDomProperties(node.properties, "html"));
         context.track(view);
@@ -181,6 +185,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
     private renderedHasMermaid = false;
     private hasRendered = false;
     private totalMatches = 0;
+    private detailsCount = 0;
 
     public constructor(props: MarkdownBlockProps) {
         super(props, document.createElement("div"));
@@ -252,6 +257,11 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
                         span.scrollIntoView({ block: "center", behavior: "smooth" });
                     });
                 }
+                return true;
+            }
+
+            if (request.type === "setDetailsOpen") {
+                for (const details of this.root.querySelectorAll("details")) details.open = request.open;
                 return true;
             }
 
@@ -377,6 +387,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
         }
 
         this.updateMatchCount();
+        this.updateDetailsCount();
     }
 
     private createRenderContext(mermaidLightMode: boolean): MarkdownRenderContext {
@@ -416,6 +427,13 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
         if (count === this.totalMatches) return;
         this.totalMatches = count;
         this.props.onMatchCountChange?.(count);
+    }
+
+    private updateDetailsCount(): void {
+        const count = this.root.querySelectorAll("details").length;
+        if (count === this.detailsCount) return;
+        this.detailsCount = count;
+        this.props.onDetailsCountChange?.(count);
     }
 
     private disposeTransientViews(): void {

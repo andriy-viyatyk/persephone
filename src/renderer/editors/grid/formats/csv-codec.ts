@@ -7,6 +7,21 @@ import { rowsToCsvText } from "../../../uikit/DataGrid";
 
 export type { CsvCodecOptions } from "./GridCodec";
 
+/**
+ * The text of the first CSV record, which may span lines inside quotes. Ends at the first line
+ * break outside quotes; a stray quote only makes the slice longer, and the parser reads its
+ * first record either way.
+ */
+function firstCsvRecord(content: string): string {
+    let quoted = false;
+    for (let index = 0; index < content.length; index++) {
+        const char = content[index];
+        if (char === "\"") quoted = !quoted;
+        else if (!quoted && (char === "\n" || char === "\r")) return content.slice(0, index);
+    }
+    return content;
+}
+
 export const csvCodec: GridCodec<CsvCodecOptions> = {
     parse(content, options) {
         let error: Error | undefined;
@@ -16,6 +31,12 @@ export const csvCodec: GridCodec<CsvCodecOptions> = {
             options.csvDelimiter,
             (caught) => { error = toGridCodecError(caught); },
         );
+        let columnOrder: string[] | undefined;
+        if (options.csvWithColumns && !error) {
+            // The record parser keys rows by header name; read the header itself for its order.
+            const header = csvToRecords(firstCsvRecord(content), false, options.csvDelimiter)[0];
+            if (header) columnOrder = header;
+        }
         if (Array.isArray(rows) && !options.csvWithColumns) {
             const headerlessRows = rows as string[][];
             const keys = columnLetters(
@@ -29,7 +50,7 @@ export const csvCodec: GridCodec<CsvCodecOptions> = {
                 return record;
             });
         }
-        return { rows, error };
+        return { rows, error, columnOrder };
     },
     serialize(rows: readonly unknown[], columns: readonly Column[], options): string {
         return rowsToCsvText(rows, [...columns], options.csvWithColumns, options.csvDelimiter);

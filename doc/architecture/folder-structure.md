@@ -566,6 +566,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── MarkdownBlock.css         # Scoped stylesheet for generated Markdown DOM
 │   │   ├── CodeBlock.ts              # Code block + inline Mermaid (+ copyImageToClipboard helper)
 │   │   ├── MarkdownImage.ts          # Rendered image + hover toolbar (Copy / Open in new tab)
+│   │   ├── MarkdownBlockActionsView.ts # Shared hover toolbar (Copy / Open) of code blocks, diagrams, images, tables
+│   │   ├── TableBlock.ts             # Table wrapper: Copy (HTML + tab-separated) and Open in Grid editor (CSV)
 │   │   ├── hast-dom.ts               # HAST properties and namespace conversion
 │   │   ├── rehypeMarkdownOverrides.ts # HAST rewrites for links and task-list inputs
 │   │   ├── rehypeHighlight.ts        # Search text highlighting

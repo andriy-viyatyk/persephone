@@ -96,7 +96,8 @@ function sameBlockProps(a: MarkdownBlockProps | undefined, b: MarkdownBlockProps
         && a.highlightText === b.highlightText
         && a.compact === b.compact
         && a.filePath === b.filePath
-        && a.onMatchCountChange === b.onMatchCountChange;
+        && a.onMatchCountChange === b.onMatchCountChange
+        && a.onDetailsCountChange === b.onDetailsCountChange;
 }
 
 export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
@@ -198,6 +199,11 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
         }
     };
 
+    private readonly onDetailsCountChange = (count: number): void => {
+        if (!this.active) return;
+        this.model.setDetailsCount?.(count);
+    };
+
     public constructor(props: MarkdownBodyViewProps) {
         const root = createPanelElement(rootPanelProps());
 
@@ -225,6 +231,7 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
             compact,
             filePath: this.hostProjection.filePath,
             onMatchCountChange: this.onMatchCountChange,
+            onDetailsCountChange: this.onDetailsCountChange,
         }));
         this.scrollPanel.append(this.markdownBlock.root);
         this.findColumn.append(this.scrollPanel);
@@ -450,6 +457,7 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
             compact: state.compactMode,
             filePath: this.hostProjection.filePath,
             onMatchCountChange: this.onMatchCountChange,
+            onDetailsCountChange: this.onDetailsCountChange,
         };
     }
 

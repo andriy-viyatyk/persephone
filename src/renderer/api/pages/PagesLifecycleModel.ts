@@ -205,11 +205,17 @@ export class PagesLifecycleModel {
         return this.addPage(null, page);
     };
 
+    /**
+     * `editorSettings` (internal callers only; the scripting wrapper passes four arguments) seeds the
+     * editor's saved settings on the new page's host, as if a user had chosen them earlier, e.g.
+     * `{ csvWithColumns: true }` for a CSV grid whose first row holds the column names.
+     */
     addEditorPage = (
         editor: EditorView,
         language: string,
         title: string,
         content?: string,
+        editorSettings?: Record<string, unknown>,
     ): PageModel => {
         if (typeof editor !== "string") {
             throw new Error(
@@ -236,6 +242,9 @@ export class PagesLifecycleModel {
         });
         if (content) {
             editorModel.changeContent(content);
+        }
+        if (editorSettings) {
+            editorModel.setEditorState(editorModel.state.get().editor ?? editor, editorSettings);
         }
         editorModel.restore();
         return this.addPage(createEditorFromContentHost(editorModel));

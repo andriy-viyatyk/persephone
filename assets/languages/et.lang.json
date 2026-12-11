@@ -109,6 +109,8 @@
     "api.toolsetTemplateCopyFailed": "Tööriistakomplekt loodi, kuid malli kopeerimine nurjus: {error}",
     "api.testAccessConfirmation": "Testimiskäivitus taotleb testimiseks juurdepääsu lehele „{title}“ ({host}). See saab lugeda lehe küpsiseid, sealhulgas sisselogimisküpsiseid, pealt kuulata selle päringuid ja muuta selle salvestusruumi. Luba see ainult siis, kui käivitasid selle testimiskäivituse ise.",
     "api.testAccessTitle": "Luba testimiseks juurdepääs",
+    "editors.markdownCollapseAll": "Ahenda kõik jaotised",
+    "editors.markdownExpandAll": "Laienda kõik jaotised",
     "main.downloadPrivateOwnerUnknown": "Selle privaatse lehe allalaadimist ei õnnestunud lehega seostada ja see tühistati. Proovi uuesti pärast lehe laadimist.",
     "api.triggerSuggestion": "Käivitaja",
     "api.tsProjectTruncated": {
@@ -2238,6 +2240,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

@@ -115,6 +115,8 @@
     "api.toolsetTemplateCopyFailed": "Súprava nástrojov sa vytvorila, ale šablónu sa nepodarilo skopírovať: {error}",
     "api.testAccessConfirmation": "Testovacie spustenie žiada testovací prístup k stránke „{title}“ ({host}). Môže čítať súbory cookie stránky vrátane prihlasovacích súborov cookie, zachytávať jej požiadavky a meniť jej úložisko. Povoľte iba vtedy, ak ste toto testovacie spustenie spustili vy.",
     "api.testAccessTitle": "Povoliť testovací prístup",
+    "editors.markdownCollapseAll": "Zbaliť všetky sekcie",
+    "editors.markdownExpandAll": "Rozbaliť všetky sekcie",
     "main.downloadPrivateOwnerUnknown": "Sťahovanie z tejto súkromnej stránky sa nepodarilo priradiť k stránke a bolo zrušené. Skúste to znova po načítaní stránky.",
     "api.triggerSuggestion": "Spúšťač",
     "api.tsProjectTruncated": {
@@ -2338,6 +2340,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

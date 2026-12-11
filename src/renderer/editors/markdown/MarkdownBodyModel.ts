@@ -33,7 +33,9 @@ export type MarkdownQueueEvent =
 
 export type MarkdownQueueRequest =
     | { type: "scrollToMatch"; index: number }
-    | { type: "scrollToAnchor"; fragment: string };
+    | { type: "scrollToAnchor"; fragment: string }
+    /** Open or close every collapsible `<details>` section of the rendered document. */
+    | { type: "setDetailsOpen"; open: boolean };
 
 export interface MarkdownBodyQueue {
     send(event: MarkdownQueueEvent): void;
@@ -55,6 +57,8 @@ interface MarkdownBodyModelBase {
     closeSearch(): void;
     setSearchText(text: string): void;
     setMatchCount(count: number): void;
+    /** Number of collapsible `<details>` sections in the rendered document; optional for hosts without a toolbar. */
+    setDetailsCount?(count: number): void;
     nextMatch(): void;
     prevMatch(): void;
     attachViewPort?(port: MarkdownBodyViewPort): () => void;

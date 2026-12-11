@@ -36,6 +36,9 @@ export interface MarkdownEditorState extends EditorStateBase, MarkdownBodyState 
     searchText: string;
     currentMatchIndex: number;
     totalMatches: number;
+    // View-derived — collapsible <details> sections in the rendered document;
+    // the toolbar shows Expand/Collapse All only when there are any.
+    detailsCount: number;
 }
 
 export const defaultMarkdownEditorState: MarkdownEditorState = {
@@ -48,6 +51,7 @@ export const defaultMarkdownEditorState: MarkdownEditorState = {
     searchText: "",
     currentMatchIndex: 0,
     totalMatches: 0,
+    detailsCount: 0,
 };
 
 export class MarkdownEditor extends TextHostEditorModel<
@@ -134,6 +138,20 @@ export class MarkdownEditor extends TextHostEditorModel<
     /** Called from the view's `onMatchCountChange` bridge — clamps the index
      *  when the count changes (e.g., user types extra chars and total drops). */
     setMatchCount = (count: number): void => this.searchState.setMatchCount(count);
+
+    setDetailsCount = (count: number): void => {
+        this.state.update((s) => {
+            s.detailsCount = count;
+        });
+    };
+
+    expandAllDetails = (): void => {
+        void this.queue.execute({ type: "setDetailsOpen", open: true });
+    };
+
+    collapseAllDetails = (): void => {
+        void this.queue.execute({ type: "setDetailsOpen", open: false });
+    };
 
     nextMatch = (): void => this.searchState.next();
 

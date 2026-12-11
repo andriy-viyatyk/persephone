@@ -4,6 +4,12 @@ import { errMessage } from "../../../../shared/utils";
 export interface GridParseResult {
     rows: unknown;
     error?: Error;
+    /**
+     * Column keys in source order, when the format has one (a CSV header row). Rows are plain
+     * objects, and JavaScript lists integer-like keys ("2024") before the others, so the order
+     * cannot be read back from the rows themselves.
+     */
+    columnOrder?: string[];
 }
 
 export interface CsvCodecOptions {

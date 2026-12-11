@@ -112,6 +112,8 @@
     "api.toolsetTemplateCopyFailed": "Se creó el conjunto de herramientas, pero no se pudo copiar la plantilla: {error}",
     "api.testAccessConfirmation": "Una ejecución de prueba solicita acceso de prueba a la página «{title}» ({host}). Puede leer las cookies de la página, incluidas las cookies de inicio de sesión, interceptar sus solicitudes y modificar su almacenamiento. Permítalo solo si usted inició esta ejecución de prueba.",
     "api.testAccessTitle": "Permitir acceso de prueba",
+    "editors.markdownCollapseAll": "Contraer todas las secciones",
+    "editors.markdownExpandAll": "Expandir todas las secciones",
     "main.downloadPrivateOwnerUnknown": "La descarga de esta página privada no se pudo atribuir a la página y se canceló. Inténtelo de nuevo cuando la página haya terminado de cargarse.",
     "api.triggerSuggestion": "Activador",
     "api.tsProjectTruncated": {
@@ -2288,6 +2290,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

@@ -1,3 +1,4 @@
+import { t } from "../../../shared/i18n/t";
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownBodyView } from "./MarkdownBodyView";
@@ -7,9 +8,21 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 
 
 
+interface MarkdownToolbarState {
+    compactMode: boolean;
+    detailsCount: number;
+}
+
+const selectToolbarState = (state: MarkdownToolbarState): MarkdownToolbarState => ({
+    compactMode: state.compactMode,
+    detailsCount: state.detailsCount,
+});
+
 class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
     private model: MarkdownEditor;
-    private button: IconButtonView | undefined;
+    private expandButton: IconButtonView | undefined;
+    private collapseButton: IconButtonView | undefined;
+    private compactButton: IconButtonView | undefined;
     private stateSubscription: (() => void) | undefined;
 
     public constructor(props: { model: MarkdownEditor }) {
@@ -18,9 +31,14 @@ class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
     }
 
     protected onMount(): void {
-        this.button = this.child(new IconButtonView(this.buttonProps()));
-        this.root.append(this.button.root);
-        this.button.mount();
+        const state = selectToolbarState(this.model.state.get());
+        this.expandButton = this.child(new IconButtonView(this.expandProps(state)));
+        this.collapseButton = this.child(new IconButtonView(this.collapseProps(state)));
+        this.compactButton = this.child(new IconButtonView(this.compactProps(state)));
+        for (const button of [this.expandButton, this.collapseButton, this.compactButton]) {
+            this.root.append(button.root);
+            button.mount();
+        }
         this.bindState();
         this.own(() => {
             this.stateSubscription?.();
@@ -33,32 +51,58 @@ class MarkdownToolbarBitsView extends VanillaView<{ model: MarkdownEditor }> {
             this.model = props.model;
             this.bindState();
         }
-        this.sync(this.model.state.get().compactMode);
+        this.sync(selectToolbarState(this.model.state.get()));
     }
 
     protected onDispose(): void {
-        this.button = undefined;
+        this.expandButton = undefined;
+        this.collapseButton = undefined;
+        this.compactButton = undefined;
     }
 
     private bindState(): void {
         this.stateSubscription?.();
-        this.stateSubscription = this.model.state.subscribe<boolean>(
-            (compactMode) => this.sync(compactMode),
-            (state) => state.compactMode,
+        this.stateSubscription = this.model.state.subscribe<MarkdownToolbarState>(
+            (state) => this.sync(state),
+            selectToolbarState,
         );
     }
 
-    private sync(compactMode: boolean): void {
-        this.button?.update(this.buttonProps(compactMode));
+    private sync(state: MarkdownToolbarState): void {
+        this.expandButton?.update(this.expandProps(state));
+        this.collapseButton?.update(this.collapseProps(state));
+        this.compactButton?.update(this.compactProps(state));
     }
 
-    private buttonProps(compactMode = this.model.state.get().compactMode): IconButtonViewProps {
+    private expandProps(state: MarkdownToolbarState): IconButtonViewProps {
+        return {
+            name: "markdown-expand-all",
+            size: "sm",
+            hidden: state.detailsCount === 0,
+            title: t("editors.markdownExpandAll"),
+            icon: "tree-expanded",
+            onClick: this.model.expandAllDetails,
+        };
+    }
+
+    private collapseProps(state: MarkdownToolbarState): IconButtonViewProps {
+        return {
+            name: "markdown-collapse-all",
+            size: "sm",
+            hidden: state.detailsCount === 0,
+            title: t("editors.markdownCollapseAll"),
+            icon: "tree-collapsed",
+            onClick: this.model.collapseAllDetails,
+        };
+    }
+
+    private compactProps(state: MarkdownToolbarState): IconButtonViewProps {
         return {
             name: "markdown-compact-toggle",
             size: "sm",
-            active: compactMode,
-            title: compactMode ? "Normal View" : "Compact View",
-            icon: compactMode ? "normal-view" : "compact-view",
+            active: state.compactMode,
+            title: state.compactMode ? "Normal View" : "Compact View",
+            icon: state.compactMode ? "normal-view" : "compact-view",
             onClick: this.model.toggleCompact,
         };
     }

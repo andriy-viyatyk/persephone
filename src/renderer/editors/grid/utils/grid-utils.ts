@@ -56,9 +56,15 @@ const newColumnTypes = () => ({
     booleanCount: 0,
 })
 
-function detectColumns(data: any[]): Column[] {
+function detectColumns(data: any[], columnOrder?: readonly string[]): Column[] {
     const columnsMap = new Map<string, Column>();
     const columnTypes = new Map<string, ReturnType<typeof newColumnTypes>>();
+    // A known source order (a CSV header) comes first: object keys cannot carry it.
+    for (const key of columnOrder ?? []) {
+        if (columnsMap.has(key)) continue;
+        columnsMap.set(key, { name: key, key, width: 100, resizable: true });
+        columnTypes.set(key, newColumnTypes());
+    }
 
     // Sample ~1000 rows: first 200, last 200, 600 spread across the middle
     const lastCheck = data.length - 200;
@@ -164,13 +170,14 @@ export function getRowKey(row: any): string {
 
 function getGridData(
     jsonData: any,
+    columnOrder?: readonly string[],
 ): GridData {
     let columns: Column[] = [];
     let rows: any[] = [];
 
     if (jsonData) {
         if (Array.isArray(jsonData)) {
-            columns = detectColumns(jsonData);
+            columns = detectColumns(jsonData, columnOrder);
             rows = jsonData;
         } else if (jsonData instanceof Object) {
             columns = detectColumns([jsonData]);
@@ -189,8 +196,9 @@ function getGridData(
 export function getGridDataWithColumns(
     jsonData: any,
     columns?: GridColumn[],
+    columnOrder?: readonly string[],
 ): GridData {
-    const gridData = getGridData(jsonData);
+    const gridData = getGridData(jsonData, columnOrder);
 
     let data = gridData;
     if (columns && columns.length) {

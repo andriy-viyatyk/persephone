@@ -112,6 +112,8 @@
     "api.toolsetTemplateCopyFailed": "Conjunto de ferramentas criado, mas não foi possível copiar o modelo: {error}",
     "api.testAccessConfirmation": "Uma execução de teste está solicitando acesso de teste à página “{title}” ({host}). Ela pode ler os cookies da página, incluindo cookies de login, interceptar suas solicitações e alterar seu armazenamento. Permita somente se você iniciou esta execução de teste.",
     "api.testAccessTitle": "Permitir acesso de teste",
+    "editors.markdownCollapseAll": "Recolher todas as seções",
+    "editors.markdownExpandAll": "Expandir todas as seções",
     "main.downloadPrivateOwnerUnknown": "Não foi possível atribuir o download desta página privada à página, e ele foi cancelado. Tente novamente depois que a página for carregada.",
     "api.triggerSuggestion": "Gatilho",
     "api.tsProjectTruncated": {
@@ -2288,6 +2290,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

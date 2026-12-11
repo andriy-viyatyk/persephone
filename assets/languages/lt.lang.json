@@ -115,6 +115,8 @@
     "api.toolsetTemplateCopyFailed": "Įrankių rinkinys sukurtas, bet nepavyko nukopijuoti šablono: {error}",
     "api.testAccessConfirmation": "Testo paleidimas prašo testavimo prieigos prie puslapio „{title}“ ({host}). Jis gali skaityti puslapio slapukus, įskaitant prisijungimo slapukus, perimti jo užklausas ir keisti jo saugyklą. Leiskite tik tuo atveju, jei patys paleidote šį testo paleidimą.",
     "api.testAccessTitle": "Leisti testavimo prieigą",
+    "editors.markdownCollapseAll": "Sutraukti visas sekcijas",
+    "editors.markdownExpandAll": "Išskleisti visas sekcijas",
     "main.downloadPrivateOwnerUnknown": "Šio privataus puslapio atsisiuntimo nepavyko susieti su puslapiu, todėl jis buvo atšauktas. Bandykite dar kartą, kai puslapis bus įkeltas.",
     "api.triggerSuggestion": "Paleidiklis",
     "api.tsProjectTruncated": {
@@ -2338,6 +2340,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

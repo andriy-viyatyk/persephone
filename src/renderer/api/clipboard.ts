@@ -16,3 +16,8 @@ import { api } from "../../ipc/renderer/api";
 export function toClipboard(text: string): void {
     void api.clipboardWriteText(text).catch((error: unknown) => console.error("Failed to copy text:", error));
 }
+
+/** Copy rich content through the same native clipboard: HTML for apps that paste it, `text` for the rest. */
+export function htmlToClipboard(html: string, text: string): Promise<void> {
+    return api.clipboardWriteHtml(html, text);
+}

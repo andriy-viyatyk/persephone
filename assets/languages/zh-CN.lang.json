@@ -106,6 +106,8 @@
     "api.toolsetTemplateCopyFailed": "工具集已创建，但无法复制模板：{error}",
     "api.testAccessConfirmation": "测试运行正在请求对页面“{title}”（{host}）的测试访问权限。它可以读取该页面的 Cookie（包括登录 Cookie）、拦截其请求并更改其存储。仅当您启动了此测试运行时才允许。",
     "api.testAccessTitle": "允许测试访问",
+    "editors.markdownCollapseAll": "折叠所有部分",
+    "editors.markdownExpandAll": "展开所有部分",
     "main.downloadPrivateOwnerUnknown": "无法将此私有页面的下载归属到该页面，已取消。请在页面加载完成后重试。",
     "api.triggerSuggestion": "触发器",
     "api.tsProjectTruncated": {
@@ -2188,6 +2190,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",

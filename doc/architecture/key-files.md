@@ -137,7 +137,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Platform-native path utilities (archive-aware; POSIX backslashes remain filename characters) | `/src/renderer/core/utils/file-path.ts` |
 | Platform-aware application shortcut handling | `/src/renderer/api/internal/KeyboardService.ts`, `/src/shared/keymap.ts` |
 | Element-wise identity comparison for freshly allocated model arrays (`sameItems`) | `/src/renderer/core/utils/utils.ts` |
-| Renderer clipboard helpers (text and PNG via main-process IPC) | `/src/renderer/api/clipboard.ts`, `/src/renderer/editors/shared/image-actions.ts`, `/src/ipc/main/clipboard-handlers.ts`, `/src/ipc/main/media-handlers.ts` |
+| Renderer clipboard helpers (text, HTML + plain text, and PNG via main-process IPC; native writes in `system-clipboard.ts`) | `/src/renderer/api/clipboard.ts`, `/src/renderer/editors/shared/image-actions.ts`, `/src/ipc/main/clipboard-handlers.ts`, `/src/ipc/main/media-handlers.ts`, `/src/main/system-clipboard.ts` |
 | Native CSS property type contract shared by core and UIKit | `/src/renderer/core/native-css-properties.ts` |
 | File copy and move operations for local tree providers | `/src/renderer/api/copy-files.ts` |
 | Renderer file and directory watchers | `/src/renderer/api/file-watcher.ts` |
@@ -414,6 +414,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Markdown body host/model contract reused by embedded guide rendering; standalone body factory for the About guide | `/src/renderer/editors/markdown/MarkdownBodyModel.ts` |
 | Shared Markdown find-bar state transitions (open/close, text, match count, next/previous wrap-around) | `/src/renderer/editors/markdown/MarkdownSearchState.ts` |
 | Native Markdown block renderer (unified/remark pipeline, HAST overrides, and owned interactive nodes) | `/src/renderer/editors/markdown/MarkdownBlockView.ts` |
+| Markdown block hover toolbar shared by code blocks, Mermaid diagrams, images and tables (Copy with check-mark feedback, Open) | `/src/renderer/editors/markdown/MarkdownBlockActionsView.ts` |
+| Markdown table block (Copy as HTML + tab-separated text; Open as a CSV grid with the header row as column names) | `/src/renderer/editors/markdown/TableBlock.ts` |
 | Markdown `<details>` body wrapper for expanded-block styling | `/src/renderer/editors/markdown/rehypeDetailsBody.ts` |
 | Hand-written HAST-to-DOM property and namespace conversion | `/src/renderer/editors/markdown/hast-dom.ts` |
 | Log View editor and JSONL document (entry collection, rendering invalidation, tolerant parse, line count, and stable entry ID bookkeeping) | `/src/renderer/editors/log-view/LogViewEditor.ts`, `/src/renderer/editors/log-view/JsonlLogDocument.ts` |

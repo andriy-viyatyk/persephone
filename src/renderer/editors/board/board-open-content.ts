@@ -25,6 +25,7 @@ import { errMessage } from "../../../shared/utils";
 import type { BoardOpenContentRequest } from "../../../ipc/board-bridge/frame-protocol";
 import type { EditorView } from "../../../shared/types";
 import { parseBoardEditorId } from "../../../shared/board/board-editor-id";
+import { EditorId } from "../../../shared/editor-ids";
 
 export interface BoardOpenContentReply {
     /** Id of the created page. */
@@ -81,8 +82,13 @@ export function resolveBoardOpenContent(
     const rawTitle = typeof request.title === "string" ? request.title.trim() : "";
     const title = (rawTitle || "untitled").slice(0, MAX_TITLE_CHARS);
 
+    // The one editor setting a board may seed: a CSV grid that takes its column names from row one.
+    const editorSettings = request.csvHeaderRow === true && editor === EditorId.gridCsv
+        ? { csvWithColumns: true }
+        : undefined;
+
     try {
-        const page = pages.lifecycle.addEditorPage(editor as EditorView, language, title, content);
+        const page = pages.lifecycle.addEditorPage(editor as EditorView, language, title, content, editorSettings);
         return { pageId: page.id };
     } catch (error) {
         return { error: errMessage(error, "openContent() failed.") };

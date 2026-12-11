@@ -112,6 +112,8 @@
     "api.toolsetTemplateCopyFailed": "Set di strumenti creato, ma impossibile copiare il modello: {error}",
     "api.testAccessConfirmation": "Un’esecuzione di test richiede l’accesso di test alla pagina «{title}» ({host}). Può leggere i cookie della pagina, inclusi i cookie di accesso, intercettarne le richieste e modificarne l’archiviazione. Consenti solo se questa esecuzione di test è stata avviata da te.",
     "api.testAccessTitle": "Consenti l’accesso di test",
+    "editors.markdownCollapseAll": "Comprimi tutte le sezioni",
+    "editors.markdownExpandAll": "Espandi tutte le sezioni",
     "main.downloadPrivateOwnerUnknown": "Non è stato possibile attribuire alla pagina il download di questa pagina privata ed è stato annullato. Riprova quando la pagina è stata caricata.",
     "api.triggerSuggestion": "Trigger",
     "api.tsProjectTruncated": {
@@ -2288,6 +2290,8 @@
     "api.toolsetTemplateCopyFailed": "4e07bc12",
     "api.testAccessConfirmation": "b42259bf",
     "api.testAccessTitle": "86b001fc",
+    "editors.markdownCollapseAll": "44b3280f",
+    "editors.markdownExpandAll": "5fd0f13a",
     "main.downloadPrivateOwnerUnknown": "edb1aec3",
     "api.triggerSuggestion": "a5ea0da3",
     "api.tsProjectTruncated": "2088ef5a",
