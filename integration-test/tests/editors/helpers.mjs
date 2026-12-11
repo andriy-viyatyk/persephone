@@ -148,7 +148,15 @@ export async function waitForDrawingToastToClear(ctx) {
 }
 
 export async function openMermaidPage(ctx, folder, filename, content) {
-    return open(ctx, `${folder}/${filename}`, content, "mermaid-view");
+    const page = await open(ctx, `${folder}/${filename}`, content, "mermaid-view");
+    // Fixtures sit inside the repository, so the page offers Git Diff once its asynchronous repo
+    // check finishes. That adds a segment to the editor switch and shifts every toolbar button
+    // left; a click aimed before the shift lands on the empty toolbar instead of the button.
+    await ctx.waitFor(
+        (activeContext) => activeContext.app.pages[page.id].editorSwitches.options,
+        (options) => options.some((option) => option.id === "file-diff"),
+    );
+    return page;
 }
 
 export async function closeMermaidPage(ctx, page) {
