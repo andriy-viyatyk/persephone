@@ -9,20 +9,24 @@ import "../../uikit/Panel/Panel.css";
 
 /** 16:10 — the shape board authors are asked to capture. */
 const ASPECT = 0.625;
+const ASPECT_RATIO = "16 / 10";
 const DEFAULT_WIDTH = 200;
 
 export interface BoardScreenshotViewProps {
     /** Resolved screenshot URL from the catalog entry (`screenshotUrl`). */
     url?: string;
-    /** Rendered width in px; height follows the 16:10 aspect. */
-    width?: number;
+    /**
+     * Rendered width in px, or "fill" to take the parent's full width; height follows the
+     * 16:10 aspect either way.
+     */
+    width?: number | "fill";
 }
 
 function screenshotPanelProps(props: BoardScreenshotViewProps) {
     const width = props.width ?? DEFAULT_WIDTH;
     return {
-        width,
-        height: Math.round(width * ASPECT),
+        width: width === "fill" ? "100%" : width,
+        height: width === "fill" ? undefined : Math.round(width * ASPECT),
         shrink: false,
         border: true as const,
         borderColor: "default" as const,
@@ -43,6 +47,7 @@ export class BoardScreenshotView extends VanillaView<BoardScreenshotViewProps> {
     public constructor(props: BoardScreenshotViewProps) {
         super(props, createPanelElement(screenshotPanelProps(props)));
         this.root.dataset.type = "board-screenshot";
+        this.root.style.aspectRatio = ASPECT_RATIO;
     }
 
     protected onMount(): void {

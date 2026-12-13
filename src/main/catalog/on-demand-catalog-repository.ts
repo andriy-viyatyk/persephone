@@ -10,7 +10,6 @@ const toolsetRepository = new CatalogRepository({
     branchRef: boardBranchRef,
     privateCatalogRef: onDemandCatalogRef,
     catalogKind: toolsetCatalogKind,
-    catalogKinds: [toolsetCatalogKind],
     catalogEntryLabel: "toolset",
     maxManifestBytes: 4 * 1024 * 1024,
     parseCatalog: (text) => {
@@ -25,7 +24,6 @@ const siteExtensionRepository = new CatalogRepository({
     branchRef: boardBranchRef,
     privateCatalogRef: onDemandCatalogRef,
     catalogKind: siteExtensionCatalogKind,
-    catalogKinds: [siteExtensionCatalogKind],
     catalogEntryLabel: "site extension",
     maxManifestBytes: 4 * 1024 * 1024,
     parseCatalog: (text) => {

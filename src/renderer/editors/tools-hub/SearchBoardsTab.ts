@@ -254,7 +254,8 @@ class BoardGroupView extends VanillaView<BoardGroupProps> {
     private readonly cardViews = new Map<HTMLElement, BoardCardView>();
 
     protected onMount(): void {
-        const cardsHost = createPanelElement({ direction: "column", gap: "sm" });
+        const cardsHost = createPanelElement({ direction: "row", wrap: true, gap: "md", align: "stretch" });
+        cardsHost.dataset.part = "board-cards";
         this.root.append(cardsHost);
         this.cards = new KeyedList<PublishedBoardEntry, string, HTMLElement>(cardsHost, {
             keyOf: (entry) => publishedBoardIdentity(entry.board.sourceKey, entry.board.id),
@@ -304,16 +305,18 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
 
     public constructor(props: BoardCardProps) {
         const root = createPanelElement({
-            direction: "row",
-            align: "start",
+            direction: "column",
+            align: "stretch",
             gap: "md",
             padding: "md",
             border: true,
-            rounded: "md",
+            rounded: "xl",
+            background: "light",
         });
         root.dataset.type = "board-card";
+        root.dataset.tile = "catalog";
         super(props, root);
-        if (props.entry.board.screenshotUrl) this.screenshot = new BoardScreenshotView({ url: props.entry.board.screenshotUrl });
+        if (props.entry.board.screenshotUrl) this.screenshot = new BoardScreenshotView({ url: props.entry.board.screenshotUrl, width: "fill" });
     }
 
     protected onMount(): void {
@@ -394,18 +397,21 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         }
 
         const actions = createPanelElement({ direction: "row", gap: "sm", align: "center" });
+        actions.dataset.part = "tile-actions";
         if (entry.installedElsewhere) {
             details.append(createTextElement(t("tools.boardInstalledFromSource", {
                 source: entry.installedElsewhere.displayName,
             }), { size: "sm", color: "warning" }));
             this.addChild(actions, new ButtonView({
                 size: "sm",
+                variant: "link", background: "light",
                 disabled: true,
                 children: t("tools.install"),
             }));
         } else if (!installed) {
             this.addChild(actions, new ButtonView({
                 size: "sm",
+                variant: "link", background: "light",
                 disabled: !compatible,
                 onClick: () => this.openInstall(board),
                 children: t("tools.install"),
@@ -414,13 +420,14 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
             if (update) {
                 this.addChild(actions, new ButtonView({
                     size: "sm",
-                        onClick: () => this.openProperties(installed.root),
+                    variant: "link", background: "light",
+                    onClick: () => this.openProperties(installed.root),
                     children: t("tools.update"),
                 }));
             }
             this.addChild(actions, new ButtonView({
                 size: "sm",
-                variant: "ghost",
+                variant: "link", background: "light",
                 onClick: () => this.openProperties(installed.root),
                 children: t("tools.properties"),
             }));
@@ -438,10 +445,10 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
             return;
         }
         if (this.screenshot) {
-            this.screenshot.update({ url });
+            this.screenshot.update({ url, width: "fill" });
             return;
         }
-        this.screenshot = this.child(new BoardScreenshotView({ url }));
+        this.screenshot = this.child(new BoardScreenshotView({ url, width: "fill" }));
         this.root.insertBefore(this.screenshot.root, this.root.firstChild);
         this.screenshot.mount();
     }

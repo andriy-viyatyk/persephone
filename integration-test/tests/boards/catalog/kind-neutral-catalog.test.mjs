@@ -3,6 +3,7 @@ import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import {
     addSourceThroughSettings,
+    createEmptyRemote,
     createRemote,
     git,
     readRefs,
@@ -80,23 +81,40 @@ export default [
             });
     }, { requires: ["launch", "git"] }),
 
-    test("sources with no catalog blobs are rejected and staged data is rolled back", async (ctx) => {
+    test("a source with no catalog file is added and lists nothing", async (ctx) => {
         const slug = `us2416-empty-${randomUUID()}`;
         const fixtureSlug = slug;
         await createRemote(fixtureSlug, { "README.md": "no catalog" });
+        let source;
+        try {
+            source = await addSourceThroughSettings(ctx, slug, slug);
+            const status = await ctx.app.window.screen.evaluate("() => document.querySelector('[data-name=\\\"repositories-status\\\"]')?.textContent ?? ''");
+            ctx.expect(status).toContain("Added");
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="board-catalog-${source.key}-refresh"]'))`)).toBe(true);
+            for (const kind of ["tools", "siteExtensions"]) {
+                const own = (await ctx.call(`${kind === "tools" ? "tools" : "siteExtensions"}.catalog.search`, [])).find((item) => item.sourceKey === source.key);
+                ctx.expect(own).toMatchObject({ catalogPresent: false, entries: [], error: null });
+            }
+        } finally {
+            if (source) await removeSourceThroughSettings(ctx, source.key);
+            await removeFixture(fixtureSlug);
+        }
+    }, { requires: ["launch", "git"] }),
+
+    test("a repository with no commits is rejected with the first-commit hint", async (ctx) => {
+        const slug = `us2416-nocommits-${randomUUID()}`;
+        await createEmptyRemote(slug);
         const source = await addSourceThroughSettings(ctx, slug, slug);
         try {
             const failure = await ctx.waitFor(
                 (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-name=\\\"repositories-status\\\"]')?.textContent ?? ''"),
-                (text) => text.toLowerCase().includes("no catalog blob"),
+                (text) => text.includes("The repository has no commits yet."),
                 { timeout: 30000 },
             );
-            ctx.expect(failure.toLowerCase()).toContain("catalog");
+            ctx.expect(failure).not.toContain("Detail:");
             ctx.expect(await ctx.app.window.screen.evaluate(`() => !document.querySelector('[data-name="board-catalog-${source.key}-refresh"]')`)).toBe(true);
-            const profileDirectory = path.dirname(ctx.fixture("."));
-            ctx.expect(await ctx.app.fs.exists(path.join(profileDirectory, "data", "board-sources", source.key))).toBe(false);
         } finally {
-            await removeFixture(fixtureSlug);
+            await removeFixture(slug);
         }
     }, { requires: ["launch", "git"] }),
 

@@ -1,7 +1,6 @@
 import type { Catalog } from "../../shared/board/catalog-format";
 import { parseCatalog } from "../../shared/board/catalog-format";
 import { boardCatalogKind } from "../../shared/board/catalog-kind";
-import { siteExtensionCatalogKind, toolsetCatalogKind } from "../../shared/catalog/catalog-kinds";
 import { assertCatalogSourceKey, isValidCatalogBranch, type CatalogSource } from "../../shared/board/catalog-source";
 import type { CatalogRepositorySnapshot, CatalogTag, CatalogManifestLocation } from "../catalog/catalog-repository";
 import {
@@ -20,7 +19,6 @@ const engine = new CatalogRepositoryEngine({
     isValidBranch: isValidCatalogBranch,
     branchRef: boardBranchRef,
     catalogKind: boardCatalogKind,
-    catalogKinds: [boardCatalogKind, toolsetCatalogKind, siteExtensionCatalogKind],
     catalogEntryLabel: "board",
     maxManifestBytes: 4 * 1024 * 1024,
     parseCatalog: (text) => {

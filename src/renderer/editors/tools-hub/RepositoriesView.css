@@ -16,3 +16,19 @@
 [data-part="source-details"] {
     white-space: pre-line;
 }
+
+[data-part="repositories-footer"] {
+    min-height: var(--size-control-md, 26px);
+}
+
+[data-part="repositories-footer"] [data-part="status"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: pre-line;
+    font-size: var(--font-sm, 12px);
+    color: var(--color-text-light);
+}
+
+[data-part="repositories-footer"] [data-part="status"][data-tone="error"] {
+    color: var(--color-error-text);
+}

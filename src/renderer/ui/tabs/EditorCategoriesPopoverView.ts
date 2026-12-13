@@ -49,6 +49,8 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
         const showAll = this.child(new ButtonView({
             name: "editor-category-show-all",
             size: "sm",
+            icon: "tools-hub",
+            title: t("editors.toolsAndEditors"),
             children: t("shell.editorCategoryShowAll"),
             onClick: () => { void pages.standalonePages.show("tools-hub-page", { tab: "editors" }).then((): undefined => undefined); this.props.onClose(); },
         }));

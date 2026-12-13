@@ -4,6 +4,8 @@ import type { CatalogErrorCode } from "../../../shared/board/catalog-error";
 import type { CatalogSource } from "../../../shared/board/catalog-source";
 import type { CatalogKindId } from "../../../shared/catalog/catalog-kind";
 import { errMessage } from "../../../shared/utils";
+import { t } from "../../../shared/i18n/t";
+import type { MessageKey } from "../../../shared/i18n/en";
 import { boardGitCatalog } from "./board-git-catalog";
 import { BoardInstallRegistryChangedError } from "./board-install-registry";
 import { CatalogInstallRegistryChangedError } from "../catalog/catalog-install-registry";
@@ -15,6 +17,25 @@ export type AddSourceOutcome =
     | { kind: "declined" }
     | { kind: "added"; source: BoardCatalogSourceEntry }
     | { kind: "rejected"; code: CatalogErrorCode; message: string };
+
+const CATALOG_ERROR_MESSAGES: Record<CatalogErrorCode, MessageKey> = {
+    "sign-in-failed": "settings.boardCatalogErrorSignIn",
+    "repository-not-found": "settings.boardCatalogErrorRepository",
+    "repository-empty": "settings.boardCatalogErrorEmpty",
+    "branch-not-found": "settings.boardCatalogErrorBranch",
+    "invalid-catalog": "settings.boardCatalogErrorCatalog",
+    network: "settings.boardCatalogErrorNetwork",
+    other: "settings.boardCatalogErrorOther",
+};
+
+/** Codes whose sentence already says what to do; the Git detail adds nothing for them. */
+const SELF_EXPLAINING_ERRORS: ReadonlySet<CatalogErrorCode> = new Set(["repository-empty"]);
+
+/** The translated sentence for a catalog error code, followed by the sanitized detail when it helps. */
+export function catalogErrorText(code: CatalogErrorCode, detail: string): string {
+    const message = t(CATALOG_ERROR_MESSAGES[code]);
+    return SELF_EXPLAINING_ERRORS.has(code) || !detail ? message : t("settings.boardCatalogErrorWithDetail", { message, detail });
+}
 
 export type RemoveSourceOutcome =
     | { kind: "cancelled" }

@@ -18,7 +18,9 @@ repository URL, branch (usually `main`), and an optional name to show in Perseph
 repository when asked. Persephone fetches it only after you confirm; the first refresh may open a
 sign-in window if the Git host requires authentication.
 
-The repository must contain at least one valid catalog file described below. In Repositories, you
+The repository needs at least one commit; a new repository with only a README is enough. It does
+not need a catalog file yet: until it has one, it lists nothing, and publishing the first item of a
+kind creates that kind's catalog file described below. In Repositories, you
 can enable or disable a source, move it up or down, refresh it, or remove it. A refresh updates the
 board catalog and reloads the toolset and site-extension catalogs from enabled sources. The rows
 show the available item counts, the most recent load time, and any errors. Use Retry when a source

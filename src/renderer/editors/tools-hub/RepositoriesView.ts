@@ -23,10 +23,13 @@ export class RepositoriesView extends VanillaView<RepositoriesViewProps> {
     private readonly list = createPanelElement({ direction: "column", gap: "md", padding: "lg" });
     private readonly status = document.createElement("div");
     private readonly retryHolder = document.createElement("div");
+    /** Scrolls the header, form and rows; the footer bar stays below it. */
+    private readonly body = createPanelElement({ direction: "column", flex: 1, minHeight: 0, overflowY: "auto" });
+    private readonly footer = createPanelElement({ direction: "row", align: "center", gap: "sm", paddingX: "lg", paddingY: "sm", borderTop: true, background: "dark", shrink: false });
     private model?: RepositoriesModel;
 
     constructor(props: RepositoriesViewProps) {
-        const root = createPanelElement({ name: "repositories-view", direction: "column", flex: 1, minHeight: 0, overflowY: "auto" });
+        const root = createPanelElement({ name: "repositories-view", direction: "column", flex: 1, minHeight: 0 });
         root.dataset.part = "repositories-view";
         super(props, root);
         this.headerButton = this.child(new ButtonView({ name: "repositories-add-open", variant: "primary", children: t("tools.addRepository"), onClick: () => this.model?.setOpen(true) }));
@@ -54,12 +57,16 @@ export class RepositoriesView extends VanillaView<RepositoriesViewProps> {
         this.form.append(buttons);
         this.listen(this.form, "submit", (event) => { event.preventDefault(); void this.model?.add(); });
         this.status.dataset.name = "repositories-status";
+        this.status.dataset.part = "status";
         this.retryHolder.append(this.retryButton.root);
-        this.root.append(header, this.form, this.status, this.retryHolder, this.list);
+        this.footer.dataset.part = "repositories-footer";
+        this.footer.append(this.status, this.retryHolder);
+        this.body.append(header, this.form, this.list);
+        this.root.append(this.body, this.footer);
         this.headerButton.mount(); this.addButton.mount(); this.cancelButton.mount(); this.retryButton.mount();
         const driver = createComponentModelDriver({}, RepositoriesModel, {
             sources: [], loading: true, busy: false, open: this.props.initiallyOpen ?? false,
-            url: "", branch: "main", name: "", status: "", error: "", cacheRevision: 0, refreshErrors: {},
+            url: "", branch: "main", name: "", status: "", statusTone: "info", error: "", cacheRevision: 0, refreshErrors: {},
         });
         this.model = driver.model; this.own(() => driver.dispose());
         const model = this.model;
@@ -88,6 +95,7 @@ export class RepositoriesView extends VanillaView<RepositoriesViewProps> {
         this.addButton.update({ name: "board-catalog-add", variant: "primary", type: "submit", disabled: state.busy, children: t("settings.boardCatalogAdd") });
         this.cancelButton.update({ name: "repositories-add-cancel", disabled: state.busy, children: t("common.cancel"), onClick: () => this.model?.setOpen(false) });
         this.status.textContent = state.error || state.status || (state.loading ? t("settings.boardCatalogLoading") : "");
+        this.status.dataset.tone = state.error || (state.status && state.statusTone === "error") ? "error" : "info";
         this.retryHolder.hidden = !state.error;
         const active = new Set(state.sources.map((source) => source.key));
         for (const [key, row] of this.rows) if (!active.has(key)) { this.releaseChild(row); this.rows.delete(key); }

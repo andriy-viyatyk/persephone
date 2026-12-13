@@ -294,6 +294,7 @@ export const settingsCatalog = {
     boardCatalogErrorRepository: { message: "Repository not found." },
     boardCatalogErrorBranch: { message: "Branch not found." },
     boardCatalogErrorCatalog: { message: "The branch has no valid catalog." },
+    boardCatalogErrorEmpty: { message: "The repository has no commits yet. Add a first commit (for example, a README) and try again." },
     boardCatalogErrorNetwork: { message: "Network error while refreshing the catalog." },
     boardCatalogErrorOther: { message: "Could not refresh the catalog." },
     boardCatalogErrorWithDetail: { message: "{message} Detail: {detail}", note: "Shows a translated catalog error sentence followed by the sanitized Git or credential-manager detail." },

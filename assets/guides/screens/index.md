@@ -82,7 +82,7 @@ browser, tab switcher, and Settings entry point; its controls and destinations a
 
 ```
 +---------------------------------------------------------------------+
-| [Editors] [Search boards] [Tools] [Site extensions]                 |  Tools & Editors: tabs across the top
+| [Editors] [Tools] [Site extensions] [Search] [Repositories]         |  Tools & Editors: tabs across the top
 +---------------------------------------------------------------------+
 | [Editors tree] [splitter] [Categories]                              |  Editors tab: tree left, resizable Categories pane right
 +---------------------------------------------------------------------+
@@ -115,6 +115,9 @@ browser, tab switcher, and Settings entry point; its controls and destinations a
 - Open in tab → `about-guide-open-in-tab`
 - Guide body → `about-guide-body`
 - Tools Hub tabs → `tools-hub-tabs`
+- Repositories → `tools-hub-tab-repositories`
+- Search sub-tabs → `tools-hub-search-tabs`
+- Search boards / tools / site extensions → `tools-hub-search-tab-boards`, `tools-hub-search-tab-tools`, `tools-hub-search-tab-site-extensions`
 - Search boards filter → `search-boards-filter`
 - Search boards refresh → `search-boards-refresh`
 
@@ -132,7 +135,7 @@ browser, tab switcher, and Settings entry point; its controls and destinations a
 
 ```
 +---------------------------------------------------------------------+
-| [Editors] [Search boards] [Tools] [Site extensions]                 |  tab row; the name filter appears at the right on Editors only
+| [Editors] [Tools] [Site extensions] [Search] [Repositories]         |  hub tab row; the name filter appears on Editors and Search / Tools / Site extensions
 +---------------------------------------------------------------------+
 | [expanded Editors tree] [splitter] [Categories]                     |  Editors tab: tree left and category manager right
 +---------------------------------------------------------------------+
@@ -142,6 +145,22 @@ The splitter sets the Categories pane width in pixels and keeps it between 30% a
 hub width. The tree starts fully expanded. Its name filter keeps matching rows and their folders;
 matching a folder keeps all its boards. Tree rows can show a bordered category chip and an accent
 **Update** chip when a board update is available.
+
+The **Search** tab has **Boards**, **Tools**, and **Site extensions** sub-tabs. Boards has its own
+filter and catalog refresh button. Tools and Site extensions show catalog cards in a wrapping row,
+with a filter and refresh button beside the sub-tabs. The **Repositories** tab manages Git catalog
+sources; its rows show source links, item counts, refresh status, and errors above a fixed status
+footer. Use **Add repository** to open the inline source form.
+
+```
++---------------------------------------------------------------------+
+| [Repositories] [Add repository]                                     |  Repositories tab header
++---------------------------------------------------------------------+
+| [repository source rows: link, counts, status, actions]              |  scrollable source list
++---------------------------------------------------------------------+
+| [status text]                                                       |  fixed footer
++---------------------------------------------------------------------+
+```
 
 ### Drawn controls without `elements`
 
@@ -171,6 +190,15 @@ edge, the same one Markdown Preview uses, and has no scrollbar of its own.
 | What's New / Resources | `[data-name="about-whats-new"]`, `[data-name="about-resources"]` |
 | Guide page / breadcrumbs / body | `[data-name="about-guide-page"]`, `[data-name="about-guide-breadcrumbs"]`, `[data-name="about-guide-body"]` |
 | Back / Open in tab | `[data-name="about-guide-back"]`, `[data-name="about-guide-open-in-tab"]` |
+
+### Tools & Editors controls
+
+| Element | Selector |
+|---|---|
+| Hub tabs / Repositories tab | `[data-name="tools-hub-tabs"]`, `[data-name="tools-hub-tab-repositories"]` |
+| Search sub-tabs | `[data-name="tools-hub-search-tabs"]` |
+| Add repository / repository status | `[data-name="repositories-add-open"]`, `[data-name="repositories-status"]` |
+| Repository source row / error / retry | `[data-name^="repositories-source-"]` |
 
 The Menu Bar's **About** item and the global `F1` shortcut open this browser at guide
 contents. `F1` opens the guide matching the active editor when one is mapped; with no match it

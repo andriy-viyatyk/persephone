@@ -8,6 +8,7 @@ import type { CatalogDocument } from "../../shared/catalog/catalog-format";
 import { parseKindCatalogReleaseTag } from "../../shared/catalog/catalog-release";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { errMessage } from "../../shared/utils";
+import { classifyCatalogError } from "../../shared/board/catalog-error";
 import { getDataFolder } from "../utils";
 import { emptyTreeIdFor, parseBatchCheck, parseTreeEntry } from "../git/git-output";
 import { GIT_FETCH_DEADLINE_MS, runGit, runGitInDirectory, type GitRunOptions, type GitTarget } from "../git/git-runner";
@@ -58,6 +59,11 @@ export class InvalidCatalogError extends Error {
     readonly catalogErrorCode = "invalid-catalog" as const;
 }
 
+/** The remote repository has no commits, so no branch exists yet. */
+export class EmptyCatalogRepositoryError extends Error {
+    readonly catalogErrorCode = "repository-empty" as const;
+}
+
 export interface CatalogRepositorySource {
     readonly url: string;
     readonly branch: string;
@@ -68,7 +74,6 @@ export interface CatalogRepositoryPolicy {
     readonly isValidBranch: (branch: string) => boolean;
     readonly branchRef: (branch: string) => string;
     readonly catalogKind: CatalogKindDescription;
-    readonly catalogKinds: readonly CatalogKindDescription[];
     readonly catalogEntryLabel: string;
     readonly maxManifestBytes: number;
     readonly parseCatalog: (text: string) => CatalogDocument;
@@ -117,10 +122,17 @@ export class CatalogRepository {
         const parent = path.dirname(repoPath);
         await fs.mkdir(parent, { recursive: true });
         if (!(await this.exists(repoPath))) {
-            await runGitInDirectory(parent, [
-                "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
-                "--no-tags", "--", source.url, "catalog.git",
-            ], { noLazyFetch: true, deadlineMs });
+            try {
+                await runGitInDirectory(parent, [
+                    "clone", "-q", "--bare", "--filter=blob:none", "--single-branch", "--branch", source.branch,
+                    "--no-tags", "--", source.url, "catalog.git",
+                ], { noLazyFetch: true, deadlineMs });
+            } catch (error) {
+                if (classifyCatalogError(errMessage(error)) === "branch-not-found" && await this.remoteHasNoRefs(parent, source.url, deadlineMs)) {
+                    throw new EmptyCatalogRepositoryError("The repository has no commits yet.", { cause: error });
+                }
+                throw error;
+            }
         } else {
             await this.assertHealthy(repoPath);
         }
@@ -195,6 +207,15 @@ export class CatalogRepository {
         return tip;
     }
 
+    /** True when the remote answers but advertises no refs at all: a repository without any commit. */
+    private async remoteHasNoRefs(directory: string, url: string, deadlineMs: number): Promise<boolean> {
+        try {
+            return (await runGitInDirectory(directory, ["ls-remote", "--", url], { noLazyFetch: true, deadlineMs })).trim() === "";
+        } catch {
+            return false;
+        }
+    }
+
     private async exists(filePath: string): Promise<boolean> {
         try { await fs.access(filePath); return true; } catch { return false; }
     }
@@ -239,18 +260,10 @@ export class CatalogRepository {
     ): Promise<CatalogRepositorySnapshot> {
         const repo = this.repoTarget(key);
         const branchCommit = await this.resolveRefTip(this.repoPath(key), branchRef, source.branch);
-        const kindEntries = new Map<string, ReturnType<typeof parseTreeEntry>>();
-        for (const kind of mode === "board" ? this.policy.catalogKinds : [this.policy.catalogKind]) {
-            kindEntries.set(kind.kind, await this.lookupCatalogEntry(repo, branchCommit, kind.catalogFile));
-        }
         const kind = this.policy.catalogKind;
-        const entry = kindEntries.get(kind.kind);
+        const entry = await this.lookupCatalogEntry(repo, branchCommit, kind.catalogFile);
         if (entry && entry.type !== "blob") throw new InvalidCatalogError(`${kind.catalogFile} is not a blob.`);
-        const hasOtherCatalogBlob = mode === "board" && this.policy.catalogKinds.some((candidate) => candidate.kind !== kind.kind
-            && kindEntries.get(candidate.kind)?.type === "blob");
-        if (mode === "board" && entry?.type !== "blob" && !hasOtherCatalogBlob) {
-            throw new InvalidCatalogError(`Branch "${source.branch}" has no catalog blob at its tip.`);
-        }
+        // A branch with no catalog file is a valid, empty catalog: publishing creates the file.
         const catalog = entry?.type === "blob"
             ? await this.readCatalogDocument(repo, entry.object, kind, deadlineMs)
             : { schemaVersion: 1 as const, entries: [] };

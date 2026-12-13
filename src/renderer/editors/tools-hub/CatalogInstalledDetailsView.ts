@@ -16,6 +16,10 @@ export interface CatalogInstalledDetailsProps {
     onUpdate: () => void | Promise<void>;
     onRemove: () => void | Promise<void>;
     onRelease?: () => void | Promise<void>;
+    /** Background the buttons sit on, so their hover stays visible (default: the page background). */
+    background?: "default" | "light";
+    /** Button style (default: ghost). */
+    buttonVariant?: "ghost" | "link";
 }
 
 /** Shared presentation for an installed item whose lifecycle remains owned by its tab. */
@@ -37,26 +41,26 @@ export class CatalogInstalledDetailsView extends VanillaView<CatalogInstalledDet
     private render(): void {
         for (const button of this.buttons) this.releaseChild(button);
         this.buttons = [];
-        const { kind, id, source, installedVersion, updateVersion, onUpdate, onRemove, onRelease } = this.props;
+        const { kind, id, source, installedVersion, updateVersion, onUpdate, onRemove, onRelease, background, buttonVariant = "ghost" } = this.props;
         const sourceVersion = createTextElement(t("tools.catalogInstalledFrom", { source, version: installedVersion }), { color: "light", size: "xs" });
         sourceVersion.dataset.part = "source-version";
         this.root.replaceChildren(sourceVersion);
         if (onRelease) {
-            const release = this.child(new ButtonView({ name: `catalog-${kind}-release-${id}`, variant: "ghost", size: "sm",
+            const release = this.child(new ButtonView({ name: `catalog-${kind}-release-${id}`, variant: buttonVariant, background, size: "sm",
                 children: t(`tools.catalogRelease${kind === "toolset" ? "Toolset" : "SiteExtension"}`), onClick: () => { void onRelease(); } }));
             this.buttons.push(release);
             this.root.append(release.root);
             release.mount();
         }
         if (updateVersion) {
-            const update = this.child(new ButtonView({ name: `catalog-${kind}-update-${id}`, variant: "ghost", size: "sm", children: t("tools.updateToVersion", { version: updateVersion }), onClick: () => { void onUpdate(); } }));
-            const remove = this.child(new ButtonView({ name: `catalog-${kind}-remove-${id}`, variant: "ghost", size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
-            this.buttons = [update, remove];
+            const update = this.child(new ButtonView({ name: `catalog-${kind}-update-${id}`, variant: buttonVariant, background, size: "sm", children: t("tools.updateToVersion", { version: updateVersion }), onClick: () => { void onUpdate(); } }));
+            const remove = this.child(new ButtonView({ name: `catalog-${kind}-remove-${id}`, variant: buttonVariant, background, size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
+            this.buttons.push(update, remove);
             this.root.append(update.root, remove.root);
             update.mount(); remove.mount();
         } else {
-            const remove = this.child(new ButtonView({ name: `catalog-${kind}-remove-${id}`, variant: "ghost", size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
-            this.buttons = [remove];
+            const remove = this.child(new ButtonView({ name: `catalog-${kind}-remove-${id}`, variant: buttonVariant, background, size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
+            this.buttons.push(remove);
             this.root.append(remove.root); remove.mount();
         }
     }

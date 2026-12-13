@@ -31,6 +31,13 @@ export async function removeFixture(slug) {
     }
 }
 
+/** A bare remote with no commits, like a repository just created on GitHub. */
+export async function createEmptyRemote(slug) {
+    await mkdir(FIXTURE_ROOT, { recursive: true });
+    await removeFixture(slug);
+    git(["init", "--bare", path.join(FIXTURE_ROOT, `${slug}.git`)]);
+}
+
 export async function createRemote(slug, files, tags = []) {
     await mkdir(FIXTURE_ROOT, { recursive: true });
     await removeFixture(slug);

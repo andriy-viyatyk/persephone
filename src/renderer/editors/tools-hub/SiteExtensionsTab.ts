@@ -150,7 +150,7 @@ export class SiteExtensionsTabView extends VanillaView<Record<string, never>> {
     private createEntry(entry: SiteExtensionListingWithTrust): HTMLElement {
         const listing = entry.listing;
         const usable = listing && listing.status !== "invalid" ? listing : undefined;
-        const row = panel({ direction: "column", rounded: "sm", background: "dark" });
+        const row = panel({ direction: "column", rounded: "xl", background: "light", paddingY: "xs" });
         row.dataset.extensionId = entry.id;
 
         const header = panel({ direction: "row", align: "center", gap: "md", paddingX: "md", paddingY: "xs" });
@@ -173,7 +173,7 @@ export class SiteExtensionsTabView extends VanillaView<Record<string, never>> {
         if (catalogRecord) {
             const update = this.catalogSurface.updates.get(entry.id);
             const installed = this.child(new CatalogInstalledDetailsView({
-                kind: "siteExtension", id: entry.id,
+                kind: "siteExtension", id: entry.id, background: "light", buttonVariant: "link",
                 source: this.catalogSurface.sourceNames.get(catalogRecord.sourceKey) ?? catalogRecord.sourceKey,
                 installedVersion: catalogRecord.version, updateVersion: update?.release.version,
                 onUpdate: () => this.perform(async () => {
@@ -225,7 +225,7 @@ export class SiteExtensionsTabView extends VanillaView<Record<string, never>> {
     }
 
     private addButton(host: HTMLElement, name: string, label: string, action: () => Promise<void>): void {
-        this.addRowView(host, new ButtonView({ name, variant: "ghost", size: "sm", background: "light", children: label, onClick: () => void this.perform(action) }));
+        this.addRowView(host, new ButtonView({ name, variant: "link", size: "sm", background: "light", children: label, onClick: () => void this.perform(action) }));
     }
 
     private addRowView(host: HTMLElement, view: RowView): void {

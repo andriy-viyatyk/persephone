@@ -40,7 +40,7 @@ export const shellCatalog = {
     editorCategoryAddTo: { message: "Add to category" },
     editorCategoryNewAndAssign: { message: "New category…" },
     editorCategoryFilterPlaceholder: { message: "Filter editors…" },
-    editorCategoryShowAll: { message: "Show all…" },
+    editorCategoryShowAll: { message: "All…" },
     editorCategoryPopoverLabel: { message: "New editor" },
     enable: { message: "Enable" },
     encryptFile: { message: "Encrypt File" },

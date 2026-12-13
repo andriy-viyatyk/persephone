@@ -167,6 +167,13 @@ export const ToolsIcon = createIcon(24)(
     "<path d=\"M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z\" fill=\"currentColor\" />",
 );
 
+// Tools & Editors hub page tab — three editor tiles and a wrench in a 2x2 grid, each in a
+// theme accent color so the hub reads as "editors + tools" and stays distinct from the
+// plain wrench of a single toolset tab.
+export const ToolsHubIcon = createIcon(24)(
+    "<g><rect x=\"3\" y=\"3\" width=\"7.5\" height=\"7.5\" rx=\"1.75\" fill=\"var(--color-misc-blue)\" /><rect x=\"13.5\" y=\"3\" width=\"7.5\" height=\"7.5\" rx=\"1.75\" fill=\"var(--color-misc-green)\" /><rect x=\"3\" y=\"13.5\" width=\"7.5\" height=\"7.5\" rx=\"1.75\" fill=\"var(--color-misc-red)\" /><path transform=\"translate(12.6 12.6) scale(0.4)\" d=\"M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z\" fill=\"var(--color-misc-orange)\" /></g>",
+);
+
 export const WindowMaximizeIcon = createIcon(36)(
     "<path d=\"M27.89,9h-20a2,2,0,0,0-2,2V25a2,2,0,0,0,2,2h20a2,2,0,0,0,2-2V11A2,2,0,0,0,27.89,9Zm-20,16V11h20V25Z\" fill=\"currentColor\" /><rect x=\"0\" y=\"0\" width=\"36\" height=\"36\" fill-opacity=\"0\" />",
 );

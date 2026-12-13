@@ -168,6 +168,9 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
         const desired = new Set(this.entries.map((entry) => entry.id));
         for (const [id, card] of this.cards) if (!desired.has(id)) { this.releaseChild(card); this.cards.delete(id); }
         const nodes: Node[] = [];
+        const tiles = createPanelElement({ direction: "row", wrap: true, gap: "md", align: "stretch" });
+        tiles.dataset.part = "catalog-tiles";
+        if (this.entries.length) nodes.push(tiles);
         for (const entry of this.entries) {
             const source = this.sources.find((item) => item.sourceKey === entry.primarySourceKey);
             const record = this.surface.records.find((item) => item.id === entry.id);
@@ -185,7 +188,7 @@ export class CatalogSearchView extends VanillaView<CatalogSearchViewProps> {
             let card = this.cards.get(entry.id);
             if (!card) { card = this.child(new CatalogSearchCardView(props)); this.cards.set(entry.id, card); card.mount(); }
             else card.update(props);
-            nodes.push(card.root);
+            tiles.append(card.root);
         }
         if (!loading && this.entries.length === 0 && !this.error) {
             const enabledCount = catalogSources.getSources().filter((source) => source.enabled).length;

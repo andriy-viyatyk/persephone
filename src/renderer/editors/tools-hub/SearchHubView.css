@@ -1,4 +1,8 @@
 @layer app {
     [data-type="search-hub-view"] { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
     [data-type="search-hub-view"] > [data-part="search-body"] { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; flex-direction: column; }
+    /* Catalog tiles (boards, toolsets, site extensions): wrap into rows; each grows from 300px up to a 400px cap. */
+    [data-tile="catalog"] { flex: 1 1 300px; min-width: 260px; max-width: 400px; }
+    /* Actions sit on the tile's bottom edge so buttons line up across a row of tiles. */
+    [data-tile="catalog"] [data-part="tile-actions"] { margin-top: auto; }
 }

@@ -1,6 +1,7 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { EditorModel, type EditorStateBase } from "../base/EditorModel";
 import { untranslated } from "../../../shared/i18n/t";
+import { ToolsHubIcon } from "../../theme/icons";
 import { TOOLS_HUB_PAGE_ID } from "./tools-hub-page-id";
 
 export { TOOLS_HUB_PAGE_ID } from "./tools-hub-page-id";
@@ -50,6 +51,8 @@ export class ToolsHubEditor extends EditorModel<ToolsHubEditorState> {
     noLanguage = true;
     skipSave = true;
     showBackgroundOrnament = true;
+
+    getIconElement = (): SVGElement | undefined => ToolsHubIcon.createElement();
 
     setTab(tab: HubTab): void {
         if (!VALID_HUB_TABS.includes(tab)) {

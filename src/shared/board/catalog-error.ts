@@ -1,4 +1,7 @@
-export const CATALOG_ERROR_CODES = ["sign-in-failed", "repository-not-found", "branch-not-found", "invalid-catalog", "network", "other"] as const;
+/**
+ * `repository-empty`: the remote has no commits (a new GitHub repository is created without any branch).
+ */
+export const CATALOG_ERROR_CODES = ["sign-in-failed", "repository-not-found", "repository-empty", "branch-not-found", "invalid-catalog", "network", "other"] as const;
 export type CatalogErrorCode = (typeof CATALOG_ERROR_CODES)[number];
 
 export function isCatalogErrorCode(value: unknown): value is CatalogErrorCode {

@@ -63,6 +63,19 @@ export function catalogSourceDisplayName(source: CatalogSource, name?: string): 
     return source.branch === "main" ? label : `${label} · ${source.branch}`;
 }
 
+/**
+ * The repository's web page for a normalized source URL: an HTTPS remote without its `.git`
+ * suffix, or an SSH remote mapped to HTTPS on the same host. Undefined when no path is left.
+ */
+export function catalogSourceWebUrl(source: CatalogSource): string | undefined {
+    if (/^https:\/\//i.test(source.url)) return source.url.replace(/\.git$/i, "");
+    const parts = repositoryParts(source.url);
+    if (!parts.length) return undefined;
+    const host = hostName(source.url);
+    const authority = host.includes(":") ? `[${host}]` : host;
+    return `https://${authority}/${parts.map((part) => encodeURIComponent(part)).join("/")}`;
+}
+
 /** Validate the optional name used when registering a source. */
 export function normalizeCatalogSourceInput(value: unknown): CatalogSourceInput {
     const source = normalizeCatalogSource(value);
