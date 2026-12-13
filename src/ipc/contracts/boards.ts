@@ -12,7 +12,10 @@ import type { NormalizedBoardPermissions } from "../../shared/board/board-permis
 import type { EventObject } from "./event-object";
 import type { AddCatalogSourceResult, BoardAdoptionResult, BoardBranchEntry, BoardCatalogSourceEntry, BoardCheckoutRef, BoardCheckoutStatus, BoardCommitEntry, BoardReleaseEntry } from "../../shared/board/board-checkout";
 import type { CatalogRefreshState } from "../../shared/board/catalog-result";
+import type { OnDemandCatalogKind, OnDemandCatalogSourceResult } from "../../shared/catalog/catalog-result";
 import type { CatalogSourceInput } from "../../shared/board/catalog-source";
+import type { CatalogCheckoutStatus, CatalogInstallRequest, CatalogRecordedCheckoutRequest, CatalogReleaseCheckoutRequest } from "../../shared/catalog/catalog-checkout";
+import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseRequest, CatalogKindReleaseResult, CatalogPublishFile } from "../../shared/catalog/catalog-publish";
 import type { ListBoardPublishFilesRequest, PublishGitBoardRequest, PublishGitBoardResult, SetGitIdentityRequest, BoardPublishFile,
     ListBoardPushFilesRequest, BoardPushRequest, BoardPushResult, BoardReleaseRequest, BoardReleaseResult } from "../../shared/board/board-publish";
 
@@ -86,6 +89,11 @@ export interface BoardsApi {
     listGitBoardBranches: (request: GitBoardRequest) => Promise<BoardBranchEntry[]>;
     getBoardCatalogLastResult: (sourceKey?: string) => Promise<CatalogRefreshState>;
     refreshBoardCatalog: (sourceKey?: string) => Promise<CatalogRefreshState>;
+    loadOnDemandCatalog: (kind: OnDemandCatalogKind) => Promise<OnDemandCatalogSourceResult[]>;
+    installCatalogItem: (request: CatalogReleaseCheckoutRequest) => Promise<{ commit: string; treeHash: string; version: string }>;
+    getCatalogItemStatus: (request: CatalogRecordedCheckoutRequest) => Promise<CatalogCheckoutStatus>;
+    switchCatalogItem: (request: CatalogRecordedCheckoutRequest & { ref: CatalogReleaseCheckoutRequest["ref"] }) => Promise<{ commit: string; treeHash: string; version: string }>;
+    dropCatalogItemIndex: (request: CatalogInstallRequest) => Promise<void>;
     listBoardCatalogSources: () => Promise<BoardCatalogSourceEntry[]>;
     addBoardCatalogSource: (input: CatalogSourceInput) => Promise<AddCatalogSourceResult>;
     setBoardCatalogSourceEnabled: (key: string, enabled: boolean) => Promise<void>;
@@ -97,6 +105,9 @@ export interface BoardsApi {
     listBoardPushFiles: (request: ListBoardPushFilesRequest) => Promise<BoardPublishFile[]>;
     pushGitBoard: (request: BoardPushRequest) => Promise<BoardPushResult>;
     releaseGitBoard: (request: BoardReleaseRequest) => Promise<BoardReleaseResult>;
+    listCatalogPublishFiles: (request: CatalogKindPublishRequest) => Promise<CatalogPublishFile[]>;
+    publishCatalogItem: (request: CatalogKindPublishRequest) => Promise<CatalogKindPublishResult>;
+    releaseCatalogItem: (request: CatalogKindReleaseRequest) => Promise<CatalogKindReleaseResult>;
 }
 
 export interface BoardsEvents {
@@ -141,6 +152,11 @@ export const boardTimeoutExemptions = {
     listGitBoardBranches: "Branch listing performs an on-demand remote fetch.",
     listGitBoardCommits: "Reads capped Git history for the selected board path.",
     refreshBoardCatalog: "Catalog refresh can fetch a remote repository.",
+    loadOnDemandCatalog: "On-demand catalog loading can fetch enabled remote repositories.",
+    installCatalogItem: "Catalog checkout can materialize Git blobs and create an install folder.",
+    getCatalogItemStatus: "Waits for queued catalog checkout and index refresh.",
+    switchCatalogItem: "Queued catalog checkout can materialize Git blobs.",
+    dropCatalogItemIndex: "Waits for in-flight operations for the catalog folder and source.",
     addBoardCatalogSource: "Initial catalog clone, refresh, or rollback can take several minutes.",
     removeBoardCatalogSource: "Waits for refresh and removes catalog repository data.",
     listBoardPublishFiles: "Queued file enumeration and ignore checks are not request-bounded.",
@@ -149,4 +165,7 @@ export const boardTimeoutExemptions = {
     listBoardPushFiles: "Queued push review and tracked-file snapshot are not request-bounded.",
     pushGitBoard: "Queued Git snapshot, push and catalog refresh can take several minutes.",
     releaseGitBoard: "Queued atomic Git release push and catalog refresh can take several minutes.",
+    listCatalogPublishFiles: "Queued local file review and catalog fetch are not request-bounded.",
+    publishCatalogItem: "Publishing builds Git objects, pushes a catalog update, and reconciles the local mapped folder.",
+    releaseCatalogItem: "Release reconciliation, atomic branch and tag push, and local manifest update can take several minutes.",
 } satisfies TimeoutExemptions<BoardsApi>;

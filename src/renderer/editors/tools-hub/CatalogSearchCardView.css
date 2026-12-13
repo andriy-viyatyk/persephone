@@ -1,0 +1,9 @@
+@layer editor {
+    [data-type="catalog-search-card"] {
+        min-width: 0;
+    }
+
+    [data-type="catalog-search-card"] [data-part="title"] {
+        font-weight: 600;
+    }
+}

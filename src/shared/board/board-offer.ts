@@ -3,6 +3,7 @@ import { installedBoardRef, isPinnedBoardRef, hasMovedBoardTag } from "./board-c
 import type { BoardCheckoutRef, BoardReleaseEntry } from "./board-checkout";
 import { parseCatalogReleaseTag } from "./catalog-release";
 import { isGitObjectId } from "../git-object-id";
+import { selectNewerStableCatalogRelease } from "../catalog/catalog-update";
 import { compareVersions, parseStrictSemVer } from "../version-utils";
 
 export interface InstalledBoardOffer {
@@ -94,10 +95,8 @@ export function selectBoardOffer(
             target: currentTarget,
         };
         const board = result.boards.find((item) => item.id === installed.id);
-        const newest = board?.releases.find((item) => item.version === board.newestStable);
-        let targetRelease: CatalogRelease | undefined;
-        if (isValidCatalogRelease(newest) && compareVersions(installed.version, newest.version) > 0) targetRelease = newest;
-        else if (hasMovedBoardTag(installedTag, installedCommit, result.tagCommits)) {
+        let targetRelease = selectNewerStableCatalogRelease(installed.version, board?.releases ?? [], board?.newestStable, installed.id);
+        if (!targetRelease && hasMovedBoardTag(installedTag, installedCommit, result.tagCommits)) {
             targetRelease = board?.releases.find((item) => item.tag === installedTag);
             const movedCommit = installedTag ? result.tagCommits[installedTag] : undefined;
             if (!targetRelease && movedCommit && installedTag) targetRelease = { id: installed.id, version: installed.version,

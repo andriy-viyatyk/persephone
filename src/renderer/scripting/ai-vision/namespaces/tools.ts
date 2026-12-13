@@ -7,6 +7,7 @@ import { searchTools } from "../../../api/tools/tool-search";
 import { createToolsetWithConsent, refreshToolsets } from "../../../api/tools/toolset-operations";
 import type { IAiChild, IAiMember, IAiVisionDescriptor } from "ai-vision";
 import { choiceRule, stringRule, validateCallArguments } from "ai-vision";
+import { toolsetCatalog } from "../../../api/tools/toolset-catalog";
 
 const REGISTRY_NOT_INITIALIZED = "Agent Tools registry is not initialized.";
 
@@ -24,6 +25,7 @@ const TOOLS_UNREGISTER_ARGUMENTS = (registeredRoots: readonly string[]) => [
 ] as const;
 
 const TOOLS_MEMBERS: readonly IAiMember[] = [
+    { name: "catalog", kind: "property", node: true, summary: "Search toolsets available from enabled catalog sources.", help: "Open catalog.search to list releases; catalog.refresh reloads sources. This does not install or trust a toolset." },
     { name: "search", kind: "method", signature: "search(query?, maxResults?)", summary: "List or keyword-search registered tools; \"select:<toolset>/<tool>\" returns one full definition.", help: "A full definition has id, toolset, description, inputSchema?, requirements, env (variable NAMES only), timeoutMs and toolsetRoot." },
     { name: "execute", kind: "method", signature: "execute(toolId, args?) -> ToolRunResult", summary: "Run one registered tool; a failing process is reported in the result, not thrown.", help: "ToolRunResult: ok, error, result | resultText, logs, stderr, exitCode, timedOut, argWarnings, toolsetRoot. The last ##PERSEPHONE_RESULT##<json> stdout line becomes result; without a marker, stdout becomes resultText. inputSchema checks give advisory argWarnings only; the script validates its input. args may be recorded in local tool logs: keep credentials in the toolset's .env, whose values reach only the child process.", caution: "runs a script with the user's privileges" },
     { name: "toolsets", kind: "property", node: true, summary: "Registered toolsets, including invalid and shadowed ones." },
@@ -181,6 +183,7 @@ class ToolsetsNode {
 
 export class ToolsNode {
     private readonly toolsetsNode = new ToolsetsNode();
+    readonly catalog = toolsetCatalog;
 
     get toolsets(): ToolsetsNode {
         requireInitialized();

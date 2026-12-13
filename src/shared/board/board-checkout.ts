@@ -1,6 +1,7 @@
 import { parseCatalogReleaseTag } from "./catalog-release";
 import { parseBoardManifest, type NormalizedBoardManifest } from "./board-manifest-schema";
 import { parseStrictSemVer } from "../version-utils";
+import type { CatalogCheckoutStatus } from "../catalog/catalog-checkout";
 
 export type BoardCheckoutRef =
     | { kind: "release"; version: string; expectedCommit?: string }
@@ -15,13 +16,7 @@ export interface ResolvedBoardCheckout {
     pinned: boolean;
 }
 
-export interface BoardCheckoutStatus {
-    commit: string;
-    treeHash: string;
-    modified: string[];
-    deleted: string[];
-    untracked: string[];
-}
+export interface BoardCheckoutStatus extends CatalogCheckoutStatus {}
 
 export type BoardAdoptionResult =
     | { kind: "adopted"; tag: string; commit: string; treeHash: string; changes: BoardCheckoutStatus }

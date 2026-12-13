@@ -1,7 +1,6 @@
 import type { SiteExtensionRecord } from "../../api/site-extensions";
-import { sameSiteExtensionHostSet, type siteExtensionTrust } from "../../api/site-extension-trust";
+import { sameSiteExtensionPermissions, type siteExtensionTrust } from "../../api/site-extension-trust";
 import { TComponentState } from "../../core/state/state";
-import { sameSiteExtensionRequestRules } from "../../../shared/site-extension-request-rules";
 
 export interface SiteExtensionTrustPromptData {
     internalTabId: string;
@@ -112,9 +111,7 @@ export class SiteExtensionTrustPrompts {
         this.state.update((state) => {
             state.siteExtensionTrustPrompts = state.siteExtensionTrustPrompts.filter((prompt) => {
                 const grant = snapshot[prompt.id];
-                return !grant || !sameSiteExtensionHostSet(grant.hosts, prompt.hosts)
-                    || !sameSiteExtensionHostSet(grant.fetchHosts, prompt.fetchHosts)
-                    || !sameSiteExtensionRequestRules(grant.requestRules, prompt.requestRules);
+                return !sameSiteExtensionPermissions(grant, prompt);
             });
         });
     }

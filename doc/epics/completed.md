@@ -1,3 +1,27 @@
+## EPIC-251 — Tools and site extensions from git catalogs
+
+Completed 2026-12-13. Toolsets (Agent Tools) and site extensions now install, update, publish and release through the
+same git catalog repositories as boards, with no promotion: their catalogs load on demand when Search opens. One
+kind-neutral catalog engine serves all three kinds (separate catalog files, kind-prefixed tags `tools/<id>/v<semver>`
+and `extensions/<id>/v<semver>`); boards keep the daily refresh. Tools & Editors has Search sub-tabs for Boards, Tools
+and Site extensions and a Repositories tab that owns the source list. Publish adopts a local folder in place (a
+main-owned adoption record authorizes it; trust and registration stay as they were) and one dialog view serves Board
+Info, toolsets and site extensions. In-app guide `catalog-repositories`; 73 messages translated into all 17 packs.
+Planned, reviewed and implemented by Codex (Luna), plans reviewed and UI gates run and fixed by Claude; the publish gate
+also fixed three pre-existing Board Info dialog bugs (stuck "Working…", ignored input, one-shot dialog). Final gate
+`boards/catalog,tools/catalog,browser/site-extensions,tools/tools-hub --with git`: 74 passed, 0 failed, 1 skipped.
+The site page (US-2422) moved to the dashboard for the user. [Epic doc](EPIC-251.md).
+
+- [x] US-2416: kind-neutral catalog engine, per-kind descriptors, kind-prefixed tags, boards-only daily refresh.
+- [x] US-2417: on-demand catalog load for toolsets and site extensions (tag fetch, manifest batch, session cache).
+- [x] US-2418: install, update and remove site extensions from a catalog (install = trust).
+- [x] US-2419: install, update and remove toolsets from a catalog (install = registration, `.env` untouched).
+- [x] US-2420: Tools & Editors redesign with Search sub-tabs.
+- [x] US-2423: Repositories tab and Search empty states.
+- [x] US-2421: publish and release toolsets and site extensions; shared publish/release dialog; neutral publish code
+  extracted from the board flow. Open question left to the user: Remove on a toolset published from its own folder
+  deletes that folder.
+
 ## EPIC-250 — Lock in the refactoring guardrails
 
 Completed 2026-12-11. Phase 6, the last item of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md):

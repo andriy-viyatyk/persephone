@@ -1,22 +1,23 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { BoardRoot } from "../../shared/board/board-root";
-import { createHash } from "node:crypto";
 import { isSafeBoardId } from "../../shared/board/board-data-id";
 import { isCatalogSourceKey, isValidCatalogBranch } from "../../shared/board/catalog-source";
 import { BOARD_INCOMPATIBLE, BOARD_LOCAL_CHANGES, BOARD_TARGET_MOVED, MAX_BOARD_MANIFEST_BYTES, parseBoardCheckoutManifest, type BoardBranchEntry, type BoardCheckoutRef, type BoardCheckoutStatus, type BoardCommitEntry, type BoardReleaseEntry } from "../../shared/board/board-checkout";
 import { codedError } from "../../shared/coded-error";
 import { getBoardCompatibility, parseStrictSemVer } from "../../shared/version-utils";
 import { isGitObjectId } from "../../shared/git-object-id";
+import { hasTrackedCatalogChanges } from "../../shared/catalog/catalog-checkout";
 import { errMessage } from "../../shared/utils";
-import { catalogRepository, catalogRepositoryDirectory } from "./catalog-repository";
+import { catalogRepository } from "./catalog-repository";
+import { catalogRepositoryDirectory } from "../catalog/catalog-repository";
 import { boardCatalogService } from "./catalog-service";
 import { catalogOperationQueue } from "./catalog-operation-queue";
+import { catalogCheckoutService } from "../catalog/catalog-checkout";
 import { getAppVersion } from "../version-service";
-import { isPathInside } from "../utils";
-import { parseBatchCheck, parseNulList, parseTreeEntry, type GitObjectCheck } from "../git/git-output";
+import { parseNulList, parseTreeEntry } from "../git/git-output";
 import { GIT_FETCH_DEADLINE_MS, runGit } from "../git/git-runner";
-import { boardIndexLocation, boardIndexTarget, catalogGitTarget, installIndex, refreshIndex, resolveBoardIndexPin } from "./board-index-store";
+import { boardIndexLocation, boardIndexTarget, catalogGitTarget, installIndex, markBoardIndexOmissions, refreshIndex } from "./board-index-store";
 import { BOARD_BRANCH_FETCH_REFSPEC, BOARD_BRANCH_NAMESPACE, boardBranchRef } from "./board-branch-ref";
 
 interface RequestBase { sourceKey: string; boardId: string; root: string; }
@@ -46,7 +47,7 @@ export class BoardCheckoutService {
                 return { commit: resolved.commit, treeHash: resolved.treeHash, version: installed.version };
             } catch (error) {
                 const failures: string[] = [];
-                try { await this.cleanupCreatedInstall(location, !existing); } catch (cleanupError) { failures.push(errMessage(cleanupError)); }
+                try { await catalogCheckoutService.cleanupCreatedInstall(this.checkoutTarget(location), !existing); } catch (cleanupError) { failures.push(errMessage(cleanupError)); }
                 try { await fs.rm(location.index, { force: true }); } catch (cleanupError) { failures.push(errMessage(cleanupError)); }
                 if (failures.length) throw new Error(`${errMessage(error)} Cleanup also failed: ${failures.join("; ")}`, { cause: error });
                 throw error;
@@ -72,26 +73,10 @@ export class BoardCheckoutService {
             const target = await this.resolve(location, request.ref);
             const installed = await this.currentCheckout(location, request);
             const changes = await this.readStatus(location, installed.commit, installed.treeHash);
-            if (changes.modified.length || changes.deleted.length) {
+            if (hasTrackedCatalogChanges(changes)) {
                 throw codedError(BOARD_LOCAL_CHANGES, "Tracked board files have local changes. Discard them before switching.");
             }
-            try {
-                await this.raw(location, false, ["read-tree", "-u", "-m", installed.treeHash, target.treeHash]);
-            } catch (error) {
-                try { await this.raw(location, false, ["read-tree", "-u", "--reset", installed.treeHash]); }
-                catch (rollbackError) {
-                    throw new Error(`Switch failed: ${errMessage(error)} Rollback failed: ${errMessage(rollbackError)}`, { cause: rollbackError });
-                }
-                throw error;
-            }
-            try {
-                await this.raw(location, true, ["update-ref", location.pin, target.commit]);
-            } catch (error) {
-                const failures: string[] = [];
-                try { await this.raw(location, false, ["read-tree", "-u", "--reset", installed.treeHash]); } catch (rollbackError) { failures.push(`tree rollback: ${errMessage(rollbackError)}`); }
-                try { await this.raw(location, true, ["update-ref", location.pin, installed.commit]); } catch (pinError) { failures.push(`pin restore: ${errMessage(pinError)}`); }
-                throw new Error(`Could not pin selected commit: ${errMessage(error)}${failures.length ? `; ${failures.join("; ")}` : ""}`, { cause: error });
-            }
+            await catalogCheckoutService.switch(this.checkoutTarget(location), installed, target, changes, "Switch");
             return { commit: target.commit, treeHash: target.treeHash, version: target.version };
         });
     }
@@ -135,11 +120,7 @@ export class BoardCheckoutService {
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
             await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocationCurrent(location);
-            await fs.rm(location.index, { force: true });
-            try { await fs.access(location.repo); } catch { return; }
-            await this.raw(location, true, ["update-ref", "-d", location.pin]).catch((error: unknown) => {
-                if (!/could not lock|not found|cannot lock ref|reference does not exist/i.test(errMessage(error))) throw error;
-            });
+            await catalogCheckoutService.dropIndex(this.checkoutTarget(location));
         });
     }
 
@@ -218,21 +199,16 @@ export class BoardCheckoutService {
     }
 
     private async currentCheckout(location: BoardLocation, fallback: RecordedRequest): Promise<{ commit: string; treeHash: string }> {
-        const { commit, treeHash } = await resolveBoardIndexPin(boardIndexTarget(location), location.path, fallback);
-        await this.ensureIndex(location, commit, treeHash);
-        return { commit, treeHash };
+        return catalogCheckoutService.currentCheckout(this.checkoutTarget(location), fallback,
+            (commit, treeHash) => this.ensureIndex(location, commit, treeHash));
     }
 
     private async raw(location: BoardLocation, noLazyFetch: boolean, args: string[]): Promise<string> {
-        return this.runBounded(location, noLazyFetch, args);
+        return catalogCheckoutService.raw(this.checkoutTarget(location), noLazyFetch, args);
     }
 
     private async rawInput(location: BoardLocation, noLazyFetch: boolean, args: string[], input: string): Promise<string> {
-        return this.runBounded(location, noLazyFetch, args, input);
-    }
-
-    private async runBounded(location: BoardLocation, noLazyFetch: boolean, args: string[], input?: string): Promise<string> {
-        return runGit(catalogGitTarget(location), args, { noLazyFetch, ...(input === undefined ? {} : { input }) });
+        return catalogCheckoutService.rawInput(this.checkoutTarget(location), noLazyFetch, args, input);
     }
 
     private async networkRaw(location: BoardLocation, args: string[]): Promise<string> {
@@ -268,34 +244,22 @@ export class BoardCheckoutService {
             }
         }
         if (!isGitObjectId(commit)) throw new Error("Git did not resolve a full commit id.");
-        let treeHash: string;
-        try {
-            treeHash = (await this.raw(location, true, ["rev-parse", "--verify", `${commit}:${location.path}`])).trim();
-            if (!isGitObjectId(treeHash) || (await this.raw(location, true, ["cat-file", "-t", treeHash])).trim() !== "tree") throw new Error("Board path does not resolve to a tree.");
-        } catch (error) {
-            if (ref.kind !== "commit") throw error;
-            await this.networkRaw(location, ["fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none", "origin", commit]);
-            treeHash = (await this.raw(location, true, ["rev-parse", "--verify", `${commit}:${location.path}`])).trim();
-            if (!isGitObjectId(treeHash) || (await this.raw(location, true, ["cat-file", "-t", treeHash])).trim() !== "tree") throw error;
-        }
+        const treeHash = await catalogCheckoutService.resolveMappedTree(this.checkoutTarget(location), commit, location.path,
+            ref.kind === "commit" ? () => this.networkRaw(location, ["fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--filter=blob:none", "origin", commit]).then((): undefined => undefined) : undefined,
+            "Board");
         const entry = parseTreeEntry(await this.raw(location, true, ["ls-tree", "-z", treeHash, "--", "board-manifest.json"]));
         if (!entry || !["100644", "100755"].includes(entry.mode) || entry.type !== "blob" || !isGitObjectId(entry.object)) throw new Error("Board tree has no ordinary board-manifest.json blob.");
         const blobId = entry.object;
-        const blobSize = async (): Promise<number | undefined> => {
-            const check: GitObjectCheck | undefined = parseBatchCheck(await this.rawInput(location, true, ["cat-file", "--batch-check"], `${blobId}\n`)).get(blobId);
-            return check?.type === "blob" ? check.size : undefined;
-        };
-        let size = await blobSize();
-        if (size === undefined && fetchManifest && ref.kind !== "release") {
-            await catalogRepository.fetchObjectBlobs(location.sourceKey, [blobId], location.root.path);
-            size = await blobSize();
-        }
-        if (size === undefined) {
+        const rawManifest = await catalogCheckoutService.readMappedBlob(this.checkoutTarget(location), blobId,
+            MAX_BOARD_MANIFEST_BYTES, "board-manifest.json",
+            fetchManifest && ref.kind !== "release"
+                ? () => catalogRepository.fetchObjectBlobs(location.sourceKey, [blobId], location.root.path)
+                : undefined,
+            "board-manifest.json exceeds the 4 MiB size limit.");
+        if (rawManifest === undefined) {
             if (fetchManifest) throw new Error("board-manifest.json is unavailable locally.");
             return { commit, treeHash, version, ...(tag ? { tag } : {}) };
         }
-        if (size > MAX_BOARD_MANIFEST_BYTES) throw new Error("board-manifest.json exceeds the 4 MiB size limit.");
-        const rawManifest = await this.raw(location, true, ["cat-file", "blob", blobId]);
         const manifest = parseBoardCheckoutManifest(rawManifest);
         if (version && manifest.version !== version) throw new Error(`Manifest version does not match release ${version}.`);
         if (fetchManifest) this.assertCompatible(manifest.minAppVersion);
@@ -309,67 +273,20 @@ export class BoardCheckoutService {
     }
 
     private async ensureIndex(location: BoardLocation, commit: string, treeHash: string): Promise<void> {
-        if (!isGitObjectId(commit) || !isGitObjectId(treeHash)) throw new TypeError("Invalid recorded commit or tree hash.");
-        let indexExists = true;
-        try { await fs.access(location.index); } catch { indexExists = false; }
-        if (indexExists) {
-            const localCommit = (await this.raw(location, true, ["rev-parse", "--verify", `${commit}^{commit}`])).trim();
-            const localTree = (await this.raw(location, true, ["rev-parse", "--verify", `${localCommit}:${location.path}`])).trim();
-            if (localTree !== treeHash) throw new Error("Recorded commit no longer resolves to the recorded board tree.");
-            await this.raw(location, true, ["update-ref", location.pin, commit]);
-            return;
-        }
-        const resolved = await this.resolve(location, { kind: "commit", commit }, false);
-        if (resolved.treeHash !== treeHash) throw new Error("Recorded commit no longer resolves to the recorded board tree.");
-        const manifestText = resolved.rawManifest
-            ?? await fs.readFile(path.join(location.root.path, "board-manifest.json"), "utf8").catch(() => "");
-        await installIndex(boardIndexTarget(location), { commit, tree: treeHash, manifestText, refresh: true });
-    }
-
-    private async cleanupCreatedInstall(location: BoardLocation, removeRoot: boolean): Promise<void> {
-        const records = parseNulList(await this.raw(location, true, ["ls-files", "--stage", "-z"]));
-        const directories = new Set<string>(removeRoot ? [location.root.path] : []);
-        for (const record of records) {
-            const tab = record.indexOf("\t");
-            if (tab < 0) continue;
-            const relativePath = record.slice(tab + 1);
-            const target = path.resolve(location.root.path, relativePath);
-            if (!isPathInside(location.root.path, target, { allowSame: false })) continue;
-            const status = await fs.lstat(target).catch((): undefined => undefined);
-            if (!status) continue;
-            const [mode, objectId] = record.slice(0, tab).split(" ");
-            let content: Buffer;
-            if (status.isSymbolicLink()) content = Buffer.from(await fs.readlink(target), "utf8");
-            else if (status.isFile()) content = await fs.readFile(target);
-            else continue;
-            const algorithm = objectId.length === 64 ? "sha256" : "sha1";
-            const actualObjectId = createHash(algorithm).update(`blob ${content.length}\0`).update(content).digest("hex");
-            if (actualObjectId !== objectId || !/^(100644|100755|120000)$/.test(mode)) continue;
-            await fs.rm(target, { force: true });
-            let parent = path.dirname(target);
-            while (isPathInside(location.root.path, parent, { allowSame: false })) {
-                directories.add(parent);
-                parent = path.dirname(parent);
-            }
-        }
-        for (const directory of [...directories].sort((left, right) => right.length - left.length)) {
-            await fs.rmdir(directory).catch((): undefined => undefined);
-        }
+        return catalogCheckoutService.ensureIndex(this.checkoutTarget(location), commit, treeHash, async () => {
+            const resolved = await this.resolve(location, { kind: "commit", commit }, false);
+            const manifestText = resolved.rawManifest
+                ?? await fs.readFile(path.join(location.root.path, "board-manifest.json"), "utf8").catch(() => "");
+            return { treeHash: resolved.treeHash, manifestText };
+        }, (target, manifestText) => markBoardIndexOmissions(target, manifestText), "board");
     }
 
     private async readStatus(location: BoardLocation, commit: string, treeHash: string): Promise<BoardCheckoutStatus> {
-        await refreshIndex(boardIndexTarget(location));
-        const diff = parseNulList(await this.raw(location, true, ["diff-files", "--name-status", "-z"]));
-        const modified: string[] = [];
-        const deleted: string[] = [];
-        for (let index = 0; index < diff.length;) {
-            const status = diff[index++];
-            const filePath = diff[index++];
-            if (status === "D") deleted.push(filePath);
-            else if (status.startsWith("T") || status.startsWith("M") || status.startsWith("A") || status.startsWith("R")) modified.push(filePath);
-        }
-        const untracked = parseNulList(await this.raw(location, true, ["ls-files", "--others", "--directory", "--no-empty-directory", "-z"]));
-        return { commit, treeHash, modified, deleted, untracked };
+        return catalogCheckoutService.status(this.checkoutTarget(location), commit, treeHash, refreshIndex);
+    }
+
+    private checkoutTarget(location: BoardLocation) {
+        return { ...boardIndexTarget(location), sourceKey: location.sourceKey, itemId: location.boardId, itemPath: location.path };
     }
 }
 

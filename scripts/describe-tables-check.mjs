@@ -72,6 +72,7 @@ const NAMESPACE_FILES_WITHOUT_INTERFACE = {
     "clipboard.ts": "agent-only clipboard history node; no script API, so no .d.ts interface",
     "ui-elements.ts": "element declarations for ui.elements; ai-vision generates their members",
     "ui-guide.ts": "agent-only walkthrough node behind ui.guide (see the IUserInterface.guide allow-list entry)",
+    "catalog.ts": "shared child descriptor registered for OnDemandCatalog; its typed properties are checked on the tools and siteExtensions roots",
 };
 
 // Call-policy table (US-2325 / US-2326): every key must be carried by a descriptor row on its host(s), and every

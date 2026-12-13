@@ -11,6 +11,7 @@ Overview of all active and planned epics and tasks.
 ## Planned
 
 - *(no epic)*
+  - [ ] US-2422: Site page (andriy-viyatyk.github.io): adding your own catalog repos and publishing to them — the user writes it from the shipped UI; was the last task of EPIC-251 (completed 2026-12-13); the in-app guide `catalog-repositories` already covers the topic
   - [ ] [US-2269: Promotion follow-ups (tracking)](tasks/US-2269-promotion-follow-ups/README.md) — what US-2265 left open: 3 maintainer waits + Glama rating, Glama Auto-Release and ai-vision npm keywords (user), optional articles/pitches
   - [ ] US-2391: UI test `capabilities/audio` "computer capture delivers the fake loopback fixture" fails on Linux (Ubuntu VM) on the baseline (found by EPIC-246; also fails on a HEAD copy before EPIC-246, passed on the VM on 2026-11-27): `openCapture({ source: "computer" })` returns an id but the capture indicator never shows (audio.test.mjs:158); no error in the main or console logs — not investigated
   - [ ] [US-2139: Board hotkeys](tasks/US-2139-board-hotkeys/README.md) — recorded idea, not investigated: a board declares an action with a default hotkey, the user can rebind it, and it works with no board page open

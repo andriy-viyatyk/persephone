@@ -1,10 +1,10 @@
 import { validateSiteExtensionFetchHosts } from "../../shared/site-extension-hosts";
-import { validateSiteExtensionRequestRules, sameSiteExtensionRequestRules } from "../../shared/site-extension-request-rules";
+import { validateSiteExtensionRequestRules } from "../../shared/site-extension-request-rules";
 import { fpJoin } from "../core/utils/file-path";
 import { pages } from "./pages";
 import { fs } from "./fs";
 import { siteExtensionStore, isValidSiteExtensionId, validateSiteExtensionHosts } from "./site-extensions";
-import { sameSiteExtensionHostSet, siteExtensionTrust } from "./site-extension-trust";
+import { sameSiteExtensionHostPermissions, sameSiteExtensionRequestPermissions, siteExtensionTrust } from "./site-extension-trust";
 import { confirmAndRemoveSiteExtension } from "./site-extension-management";
 import type {
     ISiteExtensions,
@@ -14,6 +14,7 @@ import type {
     SiteExtensionReloadResult,
 } from "./types/site-extensions";
 import { stringRule, valueRule, validateCallArguments } from "ai-vision";
+import { siteExtensionCatalog } from "./site-extension-catalog";
 
 const CREATE_ARGUMENTS = [
     stringRule("id", 'app.siteExtensions.create("example-site", { name: "Example", hosts: ["example.com"] })'),
@@ -73,12 +74,8 @@ async function list(): Promise<SiteExtensionAgentListing[]> {
             ...(listing.status === "invalid" ? { reason: listing.reason } : {}),
             ...(listing.status === "conflict" ? { conflictingHosts: [...listing.conflictingHosts] } : {}),
             trustState: !grant ? "untrusted" : grant.enabled ? "trusted" : "disabled",
-            hostsChangedSinceTrust: grant && hasHostList
-                ? (!sameSiteExtensionHostSet(grant.hosts, listing.hosts) || !sameSiteExtensionHostSet(grant.fetchHosts, listing.fetchHosts))
-                : undefined,
-            requestRulesChangedSinceTrust: grant && hasHostList
-                ? !sameSiteExtensionRequestRules(grant.requestRules, listing.requestRules)
-                : undefined,
+            hostsChangedSinceTrust: grant && hasHostList ? !sameSiteExtensionHostPermissions(grant, listing) : undefined,
+            requestRulesChangedSinceTrust: grant && hasHostList ? !sameSiteExtensionRequestPermissions(grant, listing) : undefined,
         };
     });
 }
@@ -172,6 +169,7 @@ async function remove(id: string) {
 
 export const siteExtensions: ISiteExtensions = {
     get folder() { return siteExtensionStore.getRoot(); },
+    catalog: siteExtensionCatalog,
     list,
     create,
     reload,

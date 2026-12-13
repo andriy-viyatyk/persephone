@@ -9,6 +9,7 @@ import { nextActiveIndex } from "../shared/list-navigation";
 
 export interface ISegment {
     value: string;
+    name?: string;
     label?: SlotContent;
     icon?: IconRef;
     title?: string;
@@ -88,6 +89,7 @@ export class SegmentedControlView extends VanillaView<SegmentedControlViewProps>
         const selected = segment.value === this.props.value;
         const disabled = Boolean(this.props.disabled || segment.disabled);
         return {
+            name: segment.name,
             variant: selected ? "primary" : "link",
             size: this.props.size ?? "md",
             background: this.props.background ?? "default",

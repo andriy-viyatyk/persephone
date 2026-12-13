@@ -9,6 +9,7 @@ import { isLinux, isWindows } from "../shared/platform";
 import { compareVersions } from "../shared/version-utils";
 import { getAppRootPath } from "./utils";
 import { findLinuxExecutable } from "./linux-executable-lookup";
+import { getTestGitConfigGlobal } from "./test-mode/git-config";
 
 const execFile = promisify(execFileCallback);
 const MINIMUM_GIT_VERSION = "2.23.0";
@@ -225,7 +226,9 @@ function createGit(
 ): SimpleGit {
     const root = binary.source === "bundled" ? bundledRoot() : undefined;
     const isBundled = !!root;
+    const testGlobalConfig = catalog ? getTestGitConfigGlobal() : undefined;
     const allowEnvironment: string[] = [...BASE_ALLOWED_ENV];
+    if (testGlobalConfig) allowEnvironment.push("GIT_CONFIG_GLOBAL");
     if (noLazyFetch) allowEnvironment.push("GIT_NO_LAZY_FETCH");
     allowEnvironment.push("GIT_INDEX_FILE");
     if (isBundled) allowEnvironment.push("GIT_EXEC_PATH");
@@ -253,7 +256,9 @@ function createGit(
         ...(catalog ? { config: ["core.hooksPath=", "core.autocrlf=false"] } : {}),
     });
     // A fresh object per instance: later `.env(name, value)` calls in git-service.ts add to it.
-    git.env(root ? bundledEnvironment(root) : childEnvironment(process.env));
+    const environment = root ? bundledEnvironment(root) : childEnvironment(process.env);
+    if (testGlobalConfig) environment.GIT_CONFIG_GLOBAL = testGlobalConfig;
+    git.env(environment);
     return git;
 }
 

@@ -62,6 +62,7 @@ class SiteExtensionTrustService {
     }
 
     async getSnapshot(): Promise<SiteExtensionTrustSnapshot> { await this.init(); return this.copy(); }
+    async getBoundFolder(): Promise<string | undefined> { await this.init(); return this.folder; }
     /**
      * Records the folder the renderer reads extensions from. A different folder drops every grant,
      * so an extension there is trusted again. A file written before folders were recorded

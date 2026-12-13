@@ -1,6 +1,8 @@
 import { boardVarsAdmin } from "../../../api/board-vars/admin-api";
 import { boards } from "../../../api/boards";
 import { siteExtensions } from "../../../api/site-extensions-agent";
+import { siteExtensionCatalog } from "../../../api/site-extension-catalog";
+import { toolsetCatalog } from "../../../api/tools/toolset-catalog";
 import { downloads } from "../../../api/downloads";
 import { capabilities } from "../../../api/capabilities/CapabilitiesClient";
 import { editors } from "../../../api/editors";
@@ -39,9 +41,12 @@ import { describeTools, toolsNode } from "./tools";
 import { EventsNode, describeEvents } from "./events";
 import { ContentPipe } from "../../../content/ContentPipe";
 import { describeContentPipe } from "../content-pipe";
+import { OnDemandCatalog } from "../../../api/catalog/on-demand-catalog";
+import { describeCatalog } from "./catalog";
 
 registerAiVision(EventsNode, describeEvents);
 registerAiVision(ContentPipe, describeContentPipe);
+registerAiVision(OnDemandCatalog, describeCatalog);
 
 registerAiVisionFor(fs, describeFileSystem);
 registerAiVisionFor(settings, describeSettings);
@@ -58,6 +63,8 @@ registerAiVisionFor(appWindow.screen.recording, describeWindowRecording);
 registerAiVisionFor(proc, describeProcess);
 registerAiVisionFor(boards, describeBoards);
 registerAiVisionFor(siteExtensions, describeSiteExtensions);
+registerAiVisionFor(siteExtensionCatalog, describeCatalog);
+registerAiVisionFor(toolsetCatalog, describeCatalog);
 registerAiVisionFor(boardVarsAdmin, describeBoardVars);
 registerAiVisionFor(toolsNode, describeTools);
 registerAiVisionFor(editors, describeEditorRegistry);

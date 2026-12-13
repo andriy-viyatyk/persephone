@@ -1,18 +1,18 @@
 import { net } from "electron";
-import { parseGitHubRepositoryUrl } from "../../shared/board/board-publish";
+import { parseGitHubRepositoryUrl } from "../../shared/catalog/catalog-publish";
 import { GIT_PUSH_DEADLINE_MS, runGit } from "../git/git-runner";
 
-interface PullRequestInput {
+export interface CatalogPullRequestInput {
     repositoryUrl: string;
     gitDirectory: string;
     branch: string;
     base: string;
-    boardId: string;
-    version: string;
+    title: string;
+    body?: string;
 }
 
-/** Opens a GitHub PR using the credential Git Credential Manager already used for push. */
-export async function createBoardPullRequest(input: PullRequestInput): Promise<{ url?: string; reason?: string }> {
+/** Opens a GitHub PR with the credential Git Credential Manager already used for push. */
+export async function createCatalogPullRequest(input: CatalogPullRequestInput): Promise<{ url?: string; reason?: string }> {
     const repository = parseGitHubRepositoryUrl(input.repositoryUrl);
     if (!repository) return { reason: "PULL_REQUEST_UNSUPPORTED_HOST" };
     let token: string | undefined;
@@ -24,7 +24,7 @@ export async function createBoardPullRequest(input: PullRequestInput): Promise<{
         const response = await net.fetch(`https://api.github.com/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.repo)}/pulls`, {
             method: "POST",
             headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
-            body: JSON.stringify({ title: `${input.boardId} ${input.version}`, head: input.branch, base: input.base, body: "" }),
+            body: JSON.stringify({ title: input.title, head: input.branch, base: input.base, body: input.body ?? "" }),
             signal: AbortSignal.timeout(GIT_PUSH_DEADLINE_MS),
         });
         if (!response.ok) return { reason: response.status === 422 ? "PULL_REQUEST_ALREADY_EXISTS_OR_REJECTED" : `PULL_REQUEST_HTTP_${response.status}` };

@@ -2,6 +2,7 @@ import { errMessage } from "../../shared/utils";
 import { parseReleaseManifest } from "../../shared/board/board-checkout";
 import type { NormalizedBoardManifest } from "../../shared/board/board-manifest-schema";
 import { selectLatestCatalogReleases } from "../../shared/board/catalog-release";
+import { isNonBoardTagRef } from "../../shared/catalog/catalog-kinds";
 import { compareVersions } from "../../shared/version-utils";
 import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState, CatalogRelease } from "../../shared/board/catalog-result";
 import type { CatalogSource } from "../../shared/board/catalog-source";
@@ -79,10 +80,12 @@ export class CatalogRefreshFlow {
             });
 
             const oldTags = previous.result?.tagCommits;
-            const movedTags = oldTags ? Object.keys(data.tagCommits)
+            const oldBoardTags = oldTags ? Object.keys(oldTags).filter((tag) => !isNonBoardTagRef(tag)) : undefined;
+            const currentBoardTags = Object.keys(data.tagCommits).filter((tag) => !isNonBoardTagRef(tag));
+            const movedTags = oldTags && oldBoardTags ? currentBoardTags
                 .filter((tag) => Object.hasOwn(oldTags, tag) && oldTags[tag] !== data.tagCommits[tag])
                 .sort().map((tag) => ({ tag, previousCommit: oldTags[tag], commit: data.tagCommits[tag] })) : [];
-            const deletedTags = oldTags ? Object.keys(oldTags).filter((tag) => data.tagCommits[tag] === undefined)
+            const deletedTags = oldTags && oldBoardTags ? oldBoardTags.filter((tag) => data.tagCommits[tag] === undefined)
                 .sort().map((tag) => ({ tag, previousCommit: oldTags[tag] })) : [];
             const result: CatalogRefreshResult = {
                 sourceKey,

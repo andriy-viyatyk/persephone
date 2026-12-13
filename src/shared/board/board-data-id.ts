@@ -1,8 +1,9 @@
 import type { BoardRoot } from "./board-root";
+import { isSafeCatalogSegment } from "../catalog/catalog-format";
 
 /** Whether a board id is safe to use as one path segment. */
 export function isSafeBoardId(id: string): boolean {
-    return /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(id);
+    return isSafeCatalogSegment(id);
 }
 
 /**

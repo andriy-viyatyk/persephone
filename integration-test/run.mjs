@@ -14,6 +14,9 @@ import electronPath from "electron";
 import { isWindows } from "../src/shared/platform.ts";
 import { automaticRequirementReason, isAutomaticRequirement } from "../src/shared/test-requirements.ts";
 
+const TEST_GIT_CONFIG_GLOBAL_ENV = "PERSEPHONE_TEST_GIT_CONFIG_GLOBAL";
+const GIT_CATALOG_FIXTURE_ROOT = path.join(PROFILE_ROOT, "git-catalogs");
+
 function parseArguments(args) {
     const options = { target: "dev", app: undefined, area: undefined, test: undefined, keepOpen: false, rerunFailed: false, open: false, attach: false, list: false, help: false, with: [], timeoutScale: 1, baseline: undefined, desktop: undefined };
     const seen = new Set();
@@ -375,6 +378,7 @@ async function main() {
                     profilePath = await prepareProfile(timeouts, { ports: APP_PORTS });
                     await writeTestAudioCaptureWav(profilePath);
                 }
+                const testGitConfigFile = options.attach ? undefined : await prepareTestGitConfig(profilePath);
                 const testAudioCaptureFile = options.attach
                     ? undefined
                     : path.join(profilePath, "test-audio-capture.wav");
@@ -401,7 +405,7 @@ async function main() {
                     ? readCurrentVirtualDesktop()
                     : undefined;
                 try {
-                    exitCode = await runProduct(executable, args, (child) => { currentChild = child; }, !options.attach, testAudioCaptureFile);
+                    exitCode = await runProduct(executable, args, (child) => { currentChild = child; }, !options.attach, testAudioCaptureFile, testGitConfigFile);
                 } finally {
                     currentChild = undefined;
                     if (options.attach) {
@@ -516,7 +520,25 @@ async function writeTestAudioCaptureWav(profilePath) {
     await writeFile(path.join(profilePath, "test-audio-capture.wav"), wav);
 }
 
-async function runProduct(executable, args, onChild, owned, testAudioCaptureFile) {
+async function prepareTestGitConfig(profilePath) {
+    const configPath = path.join(profilePath, "test-gitconfig");
+    const fixtureDirectory = path.resolve(GIT_CATALOG_FIXTURE_ROOT);
+    await mkdir(fixtureDirectory, { recursive: true });
+    await writeFile(configPath, "", "utf8");
+    const fixtureUrl = pathToFileURL(`${fixtureDirectory}${path.sep}`).href;
+    const setUrl = (key, value) => execFileSync("git", ["config", "--file", configPath, "--add", key, value], { stdio: "ignore" });
+    setUrl(`url.${fixtureUrl}.insteadOf`, "https://catalog.test/");
+    // Safety net (2026-12-12): a test once published boards to the real default catalog on GitHub with the user's
+    // stored credentials. A test app may push only to the local fixtures: pushInsteadOf takes the longest matching
+    // prefix, so catalog.test pushes keep the fixture route and every other remote push goes to a path that does not
+    // exist and fails before any network access or credential lookup.
+    const blockedPush = pathToFileURL(path.join(profilePath, "push-blocked-outside-test-fixtures")).href;
+    setUrl(`url.${fixtureUrl}.pushInsteadOf`, "https://catalog.test/");
+    for (const prefix of ["https://", "http://", "ssh://", "git@"]) setUrl(`url.${blockedPush}.pushInsteadOf`, prefix);
+    return configPath;
+}
+
+async function runProduct(executable, args, onChild, owned, testAudioCaptureFile, testGitConfigFile) {
     // Owned test instances accept the HTTPS fixture's test certificate, and only that one.
     const env = {
         ...process.env,
@@ -525,6 +547,8 @@ async function runProduct(executable, args, onChild, owned, testAudioCaptureFile
         ...(owned && testAudioCaptureFile ? { PERSEPHONE_TEST_AUDIO_CAPTURE_FILE: testAudioCaptureFile } : {}),
     };
     if (!owned) delete env.PERSEPHONE_TEST_AUDIO_CAPTURE_FILE;
+    if (owned && testGitConfigFile) env[TEST_GIT_CONFIG_GLOBAL_ENV] = testGitConfigFile;
+    else delete env[TEST_GIT_CONFIG_GLOBAL_ENV];
     const child = spawn(executable, args, { cwd: REPOSITORY_ROOT, stdio: "inherit", windowsHide: true, env });
     onChild(child);
     return new Promise((resolve, reject) => {

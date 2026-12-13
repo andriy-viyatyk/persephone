@@ -1,0 +1,122 @@
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { test } from "../../../lib/context.mjs";
+import {
+    addSourceThroughSettings,
+    createRemote,
+    git,
+    readRefs,
+    removeFixture,
+    removeSourceThroughSettings,
+    repoPathFor,
+    withSource,
+    refreshSourceThroughSettings,
+} from "../../helpers/git-catalog.mjs";
+const RELEASE_MANIFEST = JSON.stringify({
+    schemaVersion: 1,
+    id: "fixture-board",
+    name: "Fixture board",
+    version: "1.0.0",
+    minBridgeVersion: "1.30.0",
+    permissions: { execute: false, service: false, fileSystem: false, openExternal: false, appScripting: false,
+        network: false, clipboardRead: false, camera: false, microphone: false, computerAudio: false,
+        geolocation: false, notifications: false, themes: false },
+}, null, 2);
+
+const emptyToolCatalog = JSON.stringify({ schemaVersion: 1, toolsets: [{ id: "fixture-tool", path: "tools/fixture-tool" }] });
+const emptyExtensionCatalog = JSON.stringify({ schemaVersion: 1, siteExtensions: [{ id: "fixture-extension", path: "site-extensions/fixture-extension" }] });
+
+export default [
+    test("tools-only catalogs are accepted and their tags stay out of the initial clone and board refresh", async (ctx) => {
+        const slug = `us2416-tools-${randomUUID()}`;
+        const fixtureSlug = slug;
+        const files = { "tools-catalog.json": emptyToolCatalog, "extensions-catalog.json": emptyExtensionCatalog, "README.md": "fixture" };
+        await withSource(ctx, slug, slug, fixtureSlug, files, ["tools/fixture-tool/v1.0.0", "extensions/fixture-extension/v1.0.0"], async (source) => {
+            const repo = repoPathFor(ctx, source.key);
+            const initialRefs = await readRefs(repo);
+            ctx.expect(initialRefs.filter((ref) => ref.includes("/tools/") || ref.includes("/extensions/")).sort()).toEqual([]);
+            const result = await refreshSourceThroughSettings(ctx, source.key);
+            const refs = await readRefs(repo);
+            ctx.expect(result.result.boards).toEqual([]);
+            ctx.expect(Object.keys(result.result.tagCommits).filter((tag) => tag.startsWith("tools/") || tag.startsWith("extensions/"))).toEqual([]);
+            ctx.expect(refs.filter((ref) => ref.startsWith("refs/tags/tools/") || ref.startsWith("refs/tags/extensions/"))).toEqual([]);
+            ctx.expect((await ctx.app.boards.searchPublished()).filter((entry) => entry.sourceKey === source.key)).toEqual([]);
+        });
+    }, { requires: ["launch", "git"] }),
+
+    test("board tags are fetched and pruned when the upstream release tag is removed", async (ctx) => {
+        const slug = `us2416-prune-${randomUUID()}`;
+        const fixtureSlug = slug;
+        const files = {
+            "catalog.json": JSON.stringify({ schemaVersion: 1, boards: [{ id: "fixture-board", path: "boards/fixture-board" }] }),
+            "boards/fixture-board/board-manifest.json": RELEASE_MANIFEST,
+            "boards/fixture-board/index.html": "fixture",
+        };
+        await withSource(ctx, slug, slug, fixtureSlug, files, ["fixture-board-v1.0.0"], async (source, remote) => {
+            const repo = repoPathFor(ctx, source.key);
+            ctx.expect(await readRefs(repo)).toContain("refs/tags/fixture-board-v1.0.0");
+            git(["--git-dir", remote.bare, "update-ref", "-d", "refs/tags/fixture-board-v1.0.0"]);
+            const result = await refreshSourceThroughSettings(ctx, source.key);
+            ctx.expect(await readRefs(repo)).not.toContain("refs/tags/fixture-board-v1.0.0");
+            ctx.expect(result.result.deletedTags.map((item) => item.tag)).toContain("fixture-board-v1.0.0");
+        });
+    }, { requires: ["launch", "git"] }),
+
+    test("pre-existing tools and extensions refs survive board refresh and stay out of results", async (ctx) => {
+        const slug = `us2416-preserve-${randomUUID()}`;
+        const fixtureSlug = slug;
+        await withSource(ctx, slug, slug, fixtureSlug,
+            { "tools-catalog.json": emptyToolCatalog, "extensions-catalog.json": emptyExtensionCatalog, "README.md": "fixture" },
+            ["tools/fixture-tool/v1.0.0", "extensions/fixture-extension/v1.0.0"], async (source, remote) => {
+                const repo = repoPathFor(ctx, source.key);
+                git(["--git-dir", repo, "update-ref", "refs/tags/tools/fixture-tool/v1.0.0", remote.commit]);
+                git(["--git-dir", repo, "update-ref", "refs/tags/extensions/fixture-extension/v1.0.0", remote.commit]);
+                const result = await refreshSourceThroughSettings(ctx, source.key);
+                const refs = await readRefs(repo);
+                ctx.expect(refs).toContain("refs/tags/tools/fixture-tool/v1.0.0");
+                ctx.expect(refs).toContain("refs/tags/extensions/fixture-extension/v1.0.0");
+                ctx.expect(Object.keys(result.result.tagCommits).filter((tag) => tag.startsWith("tools/") || tag.startsWith("extensions/"))).toEqual([]);
+                ctx.expect(result.result.boards).toEqual([]);
+            });
+    }, { requires: ["launch", "git"] }),
+
+    test("sources with no catalog blobs are rejected and staged data is rolled back", async (ctx) => {
+        const slug = `us2416-empty-${randomUUID()}`;
+        const fixtureSlug = slug;
+        await createRemote(fixtureSlug, { "README.md": "no catalog" });
+        const source = await addSourceThroughSettings(ctx, slug, slug);
+        try {
+            const failure = await ctx.waitFor(
+                (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-name=\\\"repositories-status\\\"]')?.textContent ?? ''"),
+                (text) => text.toLowerCase().includes("no catalog blob"),
+                { timeout: 30000 },
+            );
+            ctx.expect(failure.toLowerCase()).toContain("catalog");
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => !document.querySelector('[data-name="board-catalog-${source.key}-refresh"]')`)).toBe(true);
+            const profileDirectory = path.dirname(ctx.fixture("."));
+            ctx.expect(await ctx.app.fs.exists(path.join(profileDirectory, "data", "board-sources", source.key))).toBe(false);
+        } finally {
+            await removeFixture(fixtureSlug);
+        }
+    }, { requires: ["launch", "git"] }),
+
+    test("malformed board catalog remains an error when another catalog is present", async (ctx) => {
+        const slug = `us2416-malformed-${randomUUID()}`;
+        const fixtureSlug = slug;
+        await createRemote(fixtureSlug, { "catalog.json": "{ malformed", "tools-catalog.json": emptyToolCatalog });
+        const source = await addSourceThroughSettings(ctx, slug, slug);
+        try {
+            const failure = await ctx.waitFor(
+                (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-name=\\\"repositories-status\\\"]')?.textContent ?? ''"),
+                (text) => text.toLowerCase().includes("catalog.json is invalid"),
+                { timeout: 30000 },
+            );
+            ctx.expect(failure.toLowerCase()).toContain("invalid");
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => !document.querySelector('[data-name="board-catalog-${source.key}-refresh"]')`)).toBe(true);
+            const profileDirectory = path.dirname(ctx.fixture("."));
+            ctx.expect(await ctx.app.fs.exists(path.join(profileDirectory, "data", "board-sources", source.key))).toBe(false);
+        } finally {
+            await removeFixture(fixtureSlug);
+        }
+    }, { requires: ["launch", "git"] }),
+];

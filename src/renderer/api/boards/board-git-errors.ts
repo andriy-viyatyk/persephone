@@ -4,6 +4,7 @@ import { isCoded } from "../../../shared/coded-error";
 import type { MessageKey } from "../../../shared/i18n/en";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
+import { CATALOG_RELEASE_TAG_CONFLICT } from "../../../shared/catalog/catalog-publish";
 
 const GIT_BOARD_ERROR_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
     [BOARD_LOCAL_CHANGES, "board.gitTrackedChanges"],
@@ -14,6 +15,7 @@ const GIT_BOARD_ERROR_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, Me
     [BOARD_PUSH_REJECTED, "board.publishPushRejected"],
     [BOARD_PUSH_REFUSED, "board.publishPushRefused"],
     [BOARD_GIT_IDENTITY_MISSING, "board.publishIdentityMissing"],
+    [CATALOG_RELEASE_TAG_CONFLICT, "board.publishReleaseTagConflict"],
 ]);
 
 /** Translated text for a known checkout/publish error code; `undefined` for anything else. */

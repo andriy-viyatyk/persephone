@@ -63,6 +63,15 @@ export interface SiteExtensionReloadResult {
  * const result = await app.siteExtensions.reload(pageId);
  */
 export interface ISiteExtensions {
+    readonly catalog: {
+        search(query?: string): Promise<import("../../../shared/catalog/catalog-result").OnDemandCatalogSourceResult[]>;
+        refresh(): Promise<import("../../../shared/catalog/catalog-result").OnDemandCatalogSourceResult[]>;
+        install(id: string, options?: { sourceKey?: string; version?: string }): Promise<import("../site-extension-catalog-install").CatalogInstallResult>;
+        update(id: string): Promise<import("../site-extension-catalog-install").CatalogInstallResult>;
+        review(id: string, sourceKey: string): Promise<import("../../../shared/catalog/catalog-publish").CatalogPublishFile[]>;
+        publish(id: string): Promise<import("../../../shared/catalog/catalog-publish").CatalogKindPublishResult | undefined>;
+        release(id: string): Promise<import("../../../shared/catalog/catalog-publish").CatalogKindReleaseResult | undefined>;
+    };
     /** Effective site-extension root folder. Read-only; await the promise to get its path. */
     readonly folder: Promise<string>;
     /** List extension validation, conflict, and derived trust state. */

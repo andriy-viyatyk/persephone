@@ -1,6 +1,6 @@
 @layer app {
     [data-type="tools-hub"] > [data-part="tabs-row"] { align-items: center; gap: 8px; }
-    /* Right-aligned tree filter; shown on the Editors tab only. */
+    /* Right-aligned shared filter; the hub controls which tabs use it. */
     [data-type="tools-hub"] > [data-part="tabs-row"] > [data-part="editors-filter"] { width: 240px; margin-left: auto; }
     [data-type="tools-hub"] > [data-part="tabs-row"] > [data-part="editors-filter"][hidden] { display: none; }
     [data-type="tools-hub"] [data-part="body"] { display: flex; flex-direction: column; min-width: 0; }

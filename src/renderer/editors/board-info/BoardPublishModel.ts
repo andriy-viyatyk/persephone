@@ -53,6 +53,7 @@ export class BoardPublishModel {
     private generation = 0;
     private disposed = false;
     private dialogOpen = false;
+    private disposeWhenDialogEnds = false;
     private readonly unsubscribeGuard: () => void;
 
     constructor(private readonly options: BoardPublishModelOptions) {
@@ -65,7 +66,10 @@ export class BoardPublishModel {
     get catalogPath(): string | undefined { return this.boardId ? proposeBoardCatalogPath(this.boardId) : undefined; }
     get busy(): boolean { return this.options.guard.busy; }
     beginDialog(): boolean { if (this.dialogOpen || this.disposed || this.busy) return false; this.dialogOpen = true; return true; }
-    endDialog(): void { this.dialogOpen = false; }
+    endDialog(): void {
+        this.dialogOpen = false;
+        if (this.disposeWhenDialogEnds) this.dispose();
+    }
 
     async open(action: BoardPublishAction): Promise<void> {
         if (this.disposed || this.busy) return;
@@ -129,12 +133,13 @@ export class BoardPublishModel {
     setSelected(path: string, checked: boolean): void {
         this.state.update((state) => { state.selected = checked ? [...new Set([...state.selected, path])] : state.selected.filter((value) => value !== path); });
     }
-    setMessage(message: string): void { this.state.update((state) => { state.message = message; }); }
-    setPullRequest(pullRequest: boolean): void { this.state.update((state) => { state.pullRequest = pullRequest; }); }
-    setVersion(version: string): void { this.state.update((state) => { state.version = version; }); }
-    setNotes(notes: string): void { this.state.update((state) => { state.notes = notes; }); }
-    setIdentityName(identityName: string): void { this.state.update((state) => { state.identityName = identityName; }); }
-    setIdentityEmail(identityEmail: string): void { this.state.update((state) => { state.identityEmail = identityEmail; }); }
+    // Bound fields: the dialog view passes these straight to its inputs as onChange callbacks.
+    readonly setMessage = (message: string): void => { this.state.update((state) => { state.message = message; }); };
+    readonly setPullRequest = (pullRequest: boolean): void => { this.state.update((state) => { state.pullRequest = pullRequest; }); };
+    readonly setVersion = (version: string): void => { this.state.update((state) => { state.version = version; }); };
+    readonly setNotes = (notes: string): void => { this.state.update((state) => { state.notes = notes; }); };
+    readonly setIdentityName = (identityName: string): void => { this.state.update((state) => { state.identityName = identityName; }); };
+    readonly setIdentityEmail = (identityEmail: string): void => { this.state.update((state) => { state.identityEmail = identityEmail; }); };
 
     async submit(propagateError = false): Promise<PublishGitBoardResult | BoardPushResult | BoardReleaseResult | undefined> {
         if (this.disposed || this.busy) {
@@ -195,7 +200,15 @@ export class BoardPublishModel {
         } catch (error) { this.state.update((s) => { s.error = errMessage(error, t("board.publishIdentityFailed")); }); }
     }
 
-    dispose(): void { this.disposed = true; this.generation++; this.unsubscribeGuard(); }
+    /**
+     * An open dialog keeps using this model, so disposal waits until it closes. A first Publish records the board
+     * as catalog-installed, and the Board Info controller then swaps this local-mode model for a git-mode one while
+     * the dialog still waits for the outcome; disposing at once left the dialog on "Working…" with no result.
+     */
+    dispose(): void {
+        if (this.dialogOpen) { this.disposeWhenDialogEnds = true; return; }
+        this.disposed = true; this.generation++; this.unsubscribeGuard();
+    }
 
     /** Read the publish (local board, one source) or push (installed Git board) file list into state. A caller that can be
      *  superseded passes its generation and the state is left alone when it is stale. Returns copies. */

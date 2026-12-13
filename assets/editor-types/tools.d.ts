@@ -5,6 +5,17 @@
  * `app.call("tools.<member>")`.
  */
 export interface ITools {
+    readonly catalog: {
+        readonly kind: "toolset";
+        search(query?: string): Promise<import("../../../shared/catalog/catalog-result").OnDemandCatalogSourceResult[]>;
+        refresh(): Promise<import("../../../shared/catalog/catalog-result").OnDemandCatalogSourceResult[]>;
+        install(id: string, options?: { sourceKey?: string; version?: string }): Promise<unknown>;
+        update(id: string): Promise<unknown>;
+        uninstall(id: string): Promise<unknown>;
+        review(id: string, sourceKey: string): Promise<import("../../../shared/catalog/catalog-publish").CatalogPublishFile[]>;
+        publish(id: string): Promise<import("../../../shared/catalog/catalog-publish").CatalogKindPublishResult | undefined>;
+        release(id: string): Promise<import("../../../shared/catalog/catalog-publish").CatalogKindReleaseResult | undefined>;
+    };
     /** Search the currently registered tool definitions. */
     search(query?: string, maxResults?: number): Promise<unknown>;
 

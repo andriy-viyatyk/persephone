@@ -1,0 +1,23 @@
+@layer editor {
+    .catalog-publish-file-row,
+    .catalog-publish-field {
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+    }
+
+    .catalog-publish-file-row {
+        min-width: 0;
+        min-height: 28px;
+        overflow-wrap: anywhere;
+    }
+
+    .catalog-publish-field {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .catalog-publish-file-row input {
+        flex: 0 0 auto;
+    }
+}

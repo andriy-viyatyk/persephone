@@ -3,7 +3,7 @@ import { isSafeBoardId } from "../../shared/board/board-data-id";
 import { isCatalogSourceKey } from "../../shared/board/catalog-source";
 import { validateBoardPublishIdentity } from "../../shared/board/board-publish";
 import { isGitObjectId } from "../../shared/git-object-id";
-import { catalogRepositoryDirectory } from "./catalog-repository";
+import { catalogRepositoryDirectory } from "../catalog/catalog-repository";
 import { boardIndexLocation } from "./board-index-store";
 
 /** A local board folder mapped onto its catalog clone: where Git runs for Publish, Push and Release. */

@@ -40,6 +40,7 @@ editor when one is available, or the guide contents otherwise.
 - [Boards](./boards/index.md) - Build custom HTML-page apps inside a project folder, backed by local scripts and themed to match the app
 - [Agent audio capability](./agents/audio.md) - Capture and playback contract for board pages and services
 - [Agent Tools](./agent-tools.md) - Register reusable, parameterized tools (scripts in any language) that AI agents discover and run over MCP — executable memory for recurring integrations
+- [Catalog Repositories](./catalog-repositories.md) - Add Git repositories to publish and install boards, toolsets, and site extensions across computers
 - [Mneme Knowledge Base](./mneme.md) - Local full-text & semantic search over folders of Markdown — browsable in-app and MCP-accessible (optional, off by default)
 - [Tabs & Navigation](tabs-and-navigation/index.md) - Tab management, grouping, sidebar, and session restore
 - [Encryption](./encryption.md) - Password-based file encryption

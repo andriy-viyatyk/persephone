@@ -30,6 +30,9 @@ import { boardCheckoutService } from "../../main/board-catalog/board-checkout";
 import { boardCatalogService } from "../../main/board-catalog/catalog-service";
 import { boardPublishService } from "../../main/board-catalog/board-publish";
 import { boardReleaseService } from "../../main/board-catalog/board-release";
+import { onDemandCatalogService } from "../../main/catalog/on-demand-catalog-service";
+import { catalogInstallService } from "../../main/catalog/catalog-install-service";
+import { catalogPublishKindService } from "../../main/catalog/catalog-publish-kind-service";
 
 export function initBoardHandlers(): void {
     bindDomain<BoardsApi>({
@@ -229,6 +232,14 @@ export function initBoardHandlers(): void {
         listGitBoardBranches: async (_event, request) => boardCheckoutService.listBranches(request),
         getBoardCatalogLastResult: async (_event, sourceKey) => boardCatalogService.getLastResult(sourceKey),
         refreshBoardCatalog: async (_event, sourceKey) => boardCatalogService.refresh(sourceKey),
+        loadOnDemandCatalog: async (_event, kind) => {
+            if (kind !== "toolset" && kind !== "siteExtension") throw new TypeError("Invalid on-demand catalog kind.");
+            return onDemandCatalogService.load(kind);
+        },
+        installCatalogItem: async (_event, request) => catalogInstallService.install(request),
+        getCatalogItemStatus: async (_event, request) => catalogInstallService.status(request),
+        switchCatalogItem: async (_event, request) => catalogInstallService.switch(request),
+        dropCatalogItemIndex: async (_event, request) => catalogInstallService.drop(request),
         listBoardCatalogSources: async () => boardCatalogService.listBoardCatalogSources(),
         addBoardCatalogSource: async (_event, input) => boardCatalogService.addSource(input),
         setBoardCatalogSourceEnabled: async (_event, key, enabled) => boardCatalogService.setSourceEnabled(key, enabled),
@@ -240,5 +251,8 @@ export function initBoardHandlers(): void {
         listBoardPushFiles: async (_event, request) => boardReleaseService.listBoardPushFiles(request),
         pushGitBoard: async (_event, request) => boardReleaseService.push(request),
         releaseGitBoard: async (_event, request) => boardReleaseService.release(request),
+        listCatalogPublishFiles: async (_event, request) => catalogPublishKindService.listFiles(request),
+        publishCatalogItem: async (_event, request) => catalogPublishKindService.publish(request),
+        releaseCatalogItem: async (_event, request) => catalogPublishKindService.release(request),
     });
 }

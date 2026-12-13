@@ -346,6 +346,10 @@ preserving that page's navigation and form state. `remove(id)` asks the user to 
 deleting the extension and revoking its trust. The `siteExtensions` AiVision node exposes inventory
 and authoring/removal operations. Its browser-page `trustSiteExtension()` and
 `dismissSiteExtensionTrustPrompt()` methods may answer an active bar under the same trust policy.
+`app.siteExtensions.catalog` searches and refreshes enabled Git catalog sources on demand, and exposes
+confirmation-gated install and update plus review, publish, and release operations. Catalog install
+and update dialogs show the extension's requested permissions before trust is granted; publishing
+reviews the selected files before changing the source repository.
 
 Trust for saved extensions is owned by the main process and bound to the configured extension
 folder, the extension's exact host list, fetch-host list, and ordered `requestRules`. Editing the
@@ -1297,7 +1301,9 @@ strings and structured arrays/objects; structured truncation keeps complete entr
 
 The renderer root includes `boards` for local board inventory/lifecycle and published-catalog
 operations, plus a root-only `tools` namespace for registered Agent Tool search, execution, toolset
-inspection, refresh, user-mediated scaffolding, and unregistration. `unregisterToolset(root)` accepts
+inspection, refresh, user-mediated scaffolding, unregistration, and `tools.catalog`. The toolset
+catalog searches and refreshes enabled Git sources on demand and exposes confirmation-gated install,
+update, uninstall, review, publish, and release operations. `unregisterToolset(root)` accepts
 only a root currently listed by `tools.toolsets`, removes its persisted trust, awaits the registry
 rebuild, and leaves the folder on disk. Tool results expose environment-variable names, never
 values; absent optional fields are omitted during shaping rather than emitted as `undefined`.

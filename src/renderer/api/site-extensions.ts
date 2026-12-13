@@ -1,5 +1,6 @@
-import { isValidSiteExtensionId, isExactSiteExtensionHost } from "../../shared/site-extension-validation";
+import { isValidSiteExtensionId, validateSiteExtensionHosts } from "../../shared/site-extension-validation";
 export { isValidSiteExtensionId, isExactSiteExtensionHost } from "../../shared/site-extension-validation";
+export { validateSiteExtensionHosts } from "../../shared/site-extension-validation";
 import type { SiteExtensionTrustGrant } from "../../ipc/api-types";
 import { validateSiteExtensionFetchHosts } from "../../shared/site-extension-hosts";
 import { validateSiteExtensionRequestRules, type SiteExtensionRequestRule } from "../../shared/site-extension-request-rules";
@@ -62,15 +63,6 @@ function nonEmptyString(value: unknown): value is string {
     return typeof value === "string" && value.trim().length > 0;
 }
 
-/** Returns a deduplicated manifest host list, or undefined when the value is invalid. */
-export function validateSiteExtensionHosts(hosts: unknown): string[] | undefined {
-    if (!Array.isArray(hosts) || hosts.length === 0
-        || !hosts.every((host): host is string => typeof host === "string" && isExactSiteExtensionHost(host))) {
-        return undefined;
-    }
-    return [...new Set(hosts)];
-}
-
 function isAbsolutePath(value: string): boolean {
     return /^(?:[a-z]:[\\/]|[\\/]{1,2})/i.test(value);
 }
@@ -115,6 +107,17 @@ class SiteExtensionStore {
 
     setRequestRulesPublisher(publish: (snapshot: Record<string, SiteExtensionRequestRule[]>) => Promise<void>): void { this.publishRules = publish; }
 
+    invalidate(id: string): void { this.manifestCache.delete(id); }
+
+    /** Re-read and validate the installed manifest and script using the normal listing path. */
+    async validateInstalled(id: string): Promise<SiteExtensionRecord & { status: "valid" }> {
+        this.invalidate(id);
+        const listing = (await this.list()).find((entry) => entry.id === id);
+        if (!listing) throw new Error(`Site extension "${id}" is not installed.`);
+        if (listing.status !== "valid") throw new Error(listing.status === "invalid" ? listing.reason : "Site extension hosts conflict with another extension.");
+        return listing;
+    }
+
     /** `<userData>/data/site-extensions`, used while the "site-extensions.path" setting is empty. */
     getDefaultRoot(): Promise<string> {
         this.defaultRootPromise ??= fs.dataFileName("site-extensions");
@@ -141,6 +144,16 @@ class SiteExtensionStore {
         }
         await this.folderBinding;
         return root;
+    }
+
+    folderFor(id: string, root?: string): Promise<string> {
+        if (!isValidSiteExtensionId(id)) return Promise.reject(new Error("Invalid site extension id."));
+        return (async () => {
+            const parent = root ?? await this.getRoot();
+            const folder = fpResolve(parent, id);
+            if (!fpIsInside(parent, folder, { allowSame: false })) throw new Error("Extension folder is outside the site extensions directory.");
+            return folder;
+        })();
     }
 
     private async refresh(publish = true): Promise<{ listings: SiteExtensionListing[]; hostMap: Map<string, SiteExtensionRecord> }> {

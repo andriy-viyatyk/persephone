@@ -1,4 +1,5 @@
-export type HubTab = "editors" | "search" | "tools" | "site-extensions";
+export type HubTab = "editors" | "search" | "tools" | "site-extensions" | "repositories";
+export type SearchHubTab = "boards" | "tools" | "site-extensions";
 
 /** The model-backed facade for the Tools & Editors hub page. */
 export interface IToolsHubEditor {
@@ -6,4 +7,6 @@ export interface IToolsHubEditor {
     readonly name: string;
     readonly activeTab: HubTab | undefined;
     setTab(tab: HubTab): void;
+    readonly activeSearchTab: SearchHubTab | undefined;
+    setSearchTab(tab: SearchHubTab): void;
 }

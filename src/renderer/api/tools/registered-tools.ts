@@ -13,7 +13,7 @@
  */
 import { TModel } from "../../core/state/model";
 import { TGlobalState } from "../../core/state/state";
-import { fpBasename } from "../../core/utils/file-path";
+import { fpBasename, fpNormalizeForCompare } from "../../core/utils/file-path";
 import { toolsTrust } from "./tools-trust";
 import {
     ToolDef,
@@ -53,6 +53,17 @@ export interface RegisteredToolset {
     shadowed: boolean;
 }
 
+export function toolsetNameKey(name: string): string { return name.toLowerCase(); }
+
+export function findRegisteredToolsetNameConflict(
+    toolsets: readonly RegisteredToolset[], name: string, root: string,
+): RegisteredToolset | undefined {
+    const nameKey = toolsetNameKey(name);
+    return toolsets.find((toolset) => toolset.valid && !toolset.shadowed
+        && toolsetNameKey(toolset.name) === nameKey
+        && fpNormalizeForCompare(toolset.root) !== fpNormalizeForCompare(root));
+}
+
 interface RegisteredToolsState {
     /** Every registered root, in registration order (valid + invalid). */
     toolsets: RegisteredToolset[];
@@ -68,6 +79,8 @@ const defaultState: RegisteredToolsState = {
 class RegisteredTools extends TModel<RegisteredToolsState> {
     private initialized = false;
     private pathsSub: (() => void) | undefined;
+    private refreshGeneration = 0;
+    private latestRefresh: Promise<void> = Promise.resolve();
 
     constructor() {
         super(new TGlobalState(defaultState));
@@ -111,6 +124,15 @@ class RegisteredTools extends TModel<RegisteredToolsState> {
      * the collision outcome, so the flat list must be rebuilt from all toolsets anyway.
      */
     async refresh(_root?: string): Promise<void> {
+        const generation = ++this.refreshGeneration;
+        const run = this.enumerate(generation);
+        this.latestRefresh = run;
+        return run;
+    }
+
+    /** One enumeration pass. Overlapping refreshes finish in any order; a pass that a newer refresh has superseded
+     *  does not publish its (possibly stale) roots and instead waits for the newest pass. */
+    private async enumerate(generation: number): Promise<void> {
         const roots = toolsTrust.listPaths();
         const toolsets: RegisteredToolset[] = [];
         const tools: RegisteredTool[] = [];
@@ -128,7 +150,7 @@ class RegisteredTools extends TModel<RegisteredToolsState> {
             let shadowed = false;
 
             if (validation.ok && manifest) {
-                const nameKey = displayName.toLowerCase();
+                const nameKey = toolsetNameKey(displayName);
                 if (claimedNames.has(nameKey)) {
                     shadowed = true;
                     errors.push(
@@ -165,6 +187,7 @@ class RegisteredTools extends TModel<RegisteredToolsState> {
             });
         }
 
+        if (generation !== this.refreshGeneration) return this.latestRefresh;
         this.state.update((s) => {
             s.toolsets = toolsets;
             s.tools = tools;

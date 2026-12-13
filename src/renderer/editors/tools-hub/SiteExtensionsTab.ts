@@ -2,10 +2,10 @@ import { pages } from "../../api/pages";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import { siteExtensionStore, type SiteExtensionListingWithTrust } from "../../api/site-extensions";
-import { sameSiteExtensionHostSet, siteExtensionTrust } from "../../api/site-extension-trust";
-import { sameSiteExtensionRequestRules } from "../../../shared/site-extension-request-rules";
+import { sameSiteExtensionPermissions, siteExtensionTrust } from "../../api/site-extension-trust";
 import { confirmAndRemoveSiteExtension, siteExtensionFolder } from "../../api/site-extension-management";
 import { settings } from "../../api/settings";
+import { loadSiteExtensionCatalogSurface, type SiteExtensionCatalogSurface, updateSiteExtensionFromCatalog } from "../../api/site-extension-catalog-updates";
 import { ui } from "../../api/ui";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
@@ -13,6 +13,7 @@ import { InputView } from "../../uikit/Input/InputView";
 import { SwitchView } from "../../uikit/Switch/SwitchView";
 import { createPanelElement, type PanelStyleProps } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
+import { CatalogInstalledDetailsView } from "./CatalogInstalledDetailsView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Button/Button.css";
 import "../../uikit/IconButton/IconButton.css";
@@ -21,8 +22,11 @@ import "../../uikit/Panel/Panel.css";
 import "../../uikit/Switch/Switch.css";
 import "../../uikit/Text/Text.css";
 import "./SiteExtensionsTab.css";
+import { CatalogPublishSurface } from "./CatalogPublishSurface";
+import { siteExtensionCatalogKind } from "../../../shared/catalog/catalog-kinds";
+import { fpJoin } from "../../core/utils/file-path";
 
-type RowView = ButtonView | IconButtonView | SwitchView;
+type RowView = ButtonView | IconButtonView | SwitchView | CatalogInstalledDetailsView;
 
 /**
  * Tools & Editors hub tab listing every installed site extension: trust state,
@@ -36,9 +40,12 @@ export class SiteExtensionsTabView extends VanillaView<Record<string, never>> {
     private readonly rowViews: RowView[] = [];
     private input: InputView | undefined;
     private entries: SiteExtensionListingWithTrust[] = [];
+    private catalogSurface: SiteExtensionCatalogSurface = { records: [], updates: new Map(), sourceNames: new Map() };
     private query = "";
     private reloadRequired = false;
     private alive = false;
+    private readonly publishSurface = new CatalogPublishSurface(() => this.renderEntries());
+    private extensionRoot = "";
 
     public constructor(props: Record<string, never>) {
         const root = createPanelElement({ name: "site-extensions-tab", direction: "column", flex: 1, minHeight: 0 });
@@ -105,11 +112,14 @@ export class SiteExtensionsTabView extends VanillaView<Record<string, never>> {
 
     private async refresh(): Promise<void> {
         try {
-            const entries = await siteExtensionStore.listWithTrust();
-            const root = await siteExtensionStore.getRoot();
+            const [entries, catalogSurface, extensionRoot] = await Promise.all([
+                siteExtensionStore.listWithTrust(), loadSiteExtensionCatalogSurface(), siteExtensionStore.getRoot(),
+            ]);
             if (!this.alive) return;
             this.entries = entries;
-            this.folder.textContent = t("tools.folderPath", { path: root });
+            this.catalogSurface = catalogSurface;
+            this.extensionRoot = extensionRoot;
+            this.folder.textContent = t("tools.folderPath", { path: extensionRoot });
             this.status.textContent = "";
             this.renderEntries();
         } catch (error) {
@@ -159,7 +169,36 @@ export class SiteExtensionsTabView extends VanillaView<Record<string, never>> {
         if (listing) {
             this.addButton(header, `site-extension-open-folder-${entry.id}`, t("tools.openFolder"), async () => { await pages.lifecycle.addEmptyPageWithNavPanel(await siteExtensionFolder(entry.id)); });
         }
-        if (listing || entry.grant) {
+        const catalogRecord = this.catalogSurface.records.find((record) => record.id === entry.id);
+        if (catalogRecord) {
+            const update = this.catalogSurface.updates.get(entry.id);
+            const installed = this.child(new CatalogInstalledDetailsView({
+                kind: "siteExtension", id: entry.id,
+                source: this.catalogSurface.sourceNames.get(catalogRecord.sourceKey) ?? catalogRecord.sourceKey,
+                installedVersion: catalogRecord.version, updateVersion: update?.release.version,
+                onUpdate: () => this.perform(async () => {
+                    const result = await updateSiteExtensionFromCatalog(entry.id);
+                    if (result.installed) await siteExtensionStore.list();
+                }),
+                onRemove: () => this.perform(async () => {
+                    const displayName = listing && listing.status !== "invalid" ? listing.name : entry.id;
+                    const result = await confirmAndRemoveSiteExtension(entry.id, displayName);
+                    if (result.revokedTrust) this.reloadRequired = true;
+                }),
+                onRelease: () => this.publishSurface.open({ kind: "siteExtension", id: entry.id, root: catalogRecord.root,
+                    path: catalogRecord.path, action: "release", record: catalogRecord, onChanged: async () => { await this.refresh(); } }),
+            }));
+            this.rowViews.push(installed);
+            row.append(installed.root);
+            installed.mount();
+        } else if (listing?.status === "valid" && this.extensionRoot && !this.publishSurface.isBusy(fpJoin(this.extensionRoot, entry.id))) {
+            const localRoot = fpJoin(this.extensionRoot, entry.id);
+            this.addButton(header, `catalog-publish-site-extension-${entry.id}`, t("tools.catalogPublishSiteExtension"), async () => {
+                await this.publishSurface.open({ kind: "siteExtension", id: entry.id, root: localRoot,
+                    path: siteExtensionCatalogKind.defaultPath(entry.id), action: "publish", onChanged: async () => { await this.refresh(); } });
+            });
+        }
+        if ((listing || entry.grant) && !catalogRecord) {
             this.addRowView(header, new IconButtonView({
                 name: `site-extension-remove-${entry.id}`, size: "sm", icon: "close", title: t("tools.removeExtension"),
                 onClick: () => void this.perform(async () => {
@@ -179,9 +218,7 @@ export class SiteExtensionsTabView extends VanillaView<Record<string, never>> {
         if (listing?.status === "invalid") row.append(detail(t("tools.problem"), listing.reason, "error"));
         if (listing?.status === "conflict") row.append(detail(t("tools.conflict"), t("tools.extensionConflict", { hosts: listing.conflictingHosts.join(", ") }), "warning"));
         if (!listing) row.append(detail(t("tools.folder"), t("tools.deletedFolderTrust")));
-        if (entry.grant && usable && (!sameSiteExtensionHostSet(entry.grant.hosts, usable.hosts)
-            || !sameSiteExtensionHostSet(entry.grant.fetchHosts, usable.fetchHosts)
-            || !sameSiteExtensionRequestRules(entry.grant.requestRules, usable.requestRules))) {
+        if (entry.grant && usable && !sameSiteExtensionPermissions(entry.grant, usable)) {
             row.append(detail(t("tools.trust"), t("tools.trustChanged"), "warning"));
         }
         return row;

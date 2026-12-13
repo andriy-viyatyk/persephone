@@ -1,0 +1,3 @@
+@layer editor {
+    [data-part="catalog-search-view"] { min-width: 0; }
+}

@@ -6,20 +6,20 @@ import { TGlobalState } from "../../core/state/state";
 import { boardInstallRegistry, type InstalledBoardEntry } from "./board-install-registry";
 import { adoptDefaultSource } from "./board-git-adoption";
 import { errMessage } from "../../../shared/utils";
+import { catalogSources } from "../catalog/catalog-sources";
 
 interface CatalogMirrorState {
-    sources: BoardCatalogSourceEntry[];
     results: Record<string, CatalogRefreshState>;
     loaded: boolean;
+    sourceRevision: number;
 }
 
 class BoardGitCatalog {
-    private readonly state = new TGlobalState<CatalogMirrorState>({ sources: [], results: {}, loaded: false });
+    private readonly state = new TGlobalState<CatalogMirrorState>({ results: {}, loaded: false, sourceRevision: 0 });
     private started = false;
     private pulls = new Map<string, Promise<void>>();
     private adoptions = new Map<string, Promise<void>>();
     private pending = new Set<string>();
-    private sourceRevision = 0;
 
     private loading?: Promise<void>;
 
@@ -35,13 +35,13 @@ class BoardGitCatalog {
     async sync(): Promise<void> {
         await this.load();
         await this.reloadSources();
-        await Promise.all(this.state.get().sources.map((source) => this.pull(source.key)));
+        await Promise.all(catalogSources.getSources().map((source) => this.pull(source.key)));
     }
 
     private async loadOnce(): Promise<void> {
         this.start();
         await Promise.all([this.reloadSources(), boardInstallRegistry.load()]);
-        const sources = this.state.get().sources;
+        const sources = catalogSources.getSources();
         await Promise.all(sources.map((source) => this.pull(source.key)));
         this.state.update((state) => { state.loaded = true; });
         const defaultSource = sources.find((source) => source.isDefault && source.enabled);
@@ -52,10 +52,15 @@ class BoardGitCatalog {
     private start(): void {
         if (this.started) return;
         this.started = true;
-        rendererEvents.eBoardCatalogSourcesChanged.subscribe(() => {
-            void this.reloadSources().then(() => Promise.all(
-                this.state.get().sources.map((source) => this.pull(source.key)),
-            )).catch((error: unknown) => {
+        catalogSources.subscribe(() => {
+            const sources = catalogSources.getSources();
+            const retained = new Set(sources.map((source) => source.key));
+            this.state.update((state) => {
+                state.sourceRevision = catalogSources.getRevision();
+                state.results = Object.fromEntries(Object.entries(state.results).filter(([key]) => retained.has(key)));
+            });
+            if (!catalogSources.isLoaded()) return;
+            void Promise.all(sources.map((source) => this.pull(source.key))).catch((error: unknown) => {
                 console.error(`Git board source list handling failed: ${errMessage(error)}`);
             });
         });
@@ -68,20 +73,7 @@ class BoardGitCatalog {
 
     /** Re-read the source list now (TOCTOU re-check after an await). One IPC read; does not pull results. */
     async reloadSources(): Promise<void> {
-        const sources = await api.listBoardCatalogSources();
-        const current = this.state.get();
-        // An unchanged list must not notify: subscribers reload on change, and a notification per load fans out.
-        if (JSON.stringify(current.sources) === JSON.stringify(sources)) return;
-        const retained = new Set(sources.map((source) => source.key));
-        const results: Record<string, CatalogRefreshState> = {};
-        for (const [key, value] of Object.entries(current.results)) {
-            if (retained.has(key)) results[key] = value;
-        }
-        this.sourceRevision++;
-        this.state.update((state) => {
-            state.sources = sources;
-            state.results = results;
-        });
+        await catalogSources.reloadSources();
     }
 
     private async onRefreshed(sourceKey: string): Promise<void> {
@@ -116,9 +108,9 @@ class BoardGitCatalog {
         const operation = (async () => {
             do {
                 this.pending.delete(key);
-                const revision = this.sourceRevision;
+                const revision = catalogSources.getRevision();
                 const result = await api.getBoardCatalogLastResult(key);
-                if (revision !== this.sourceRevision) {
+                if (revision !== catalogSources.getRevision()) {
                     if (this.getSource(key)) this.pending.add(key);
                     continue;
                 }
@@ -134,14 +126,12 @@ class BoardGitCatalog {
     }
 
     get(sourceKey: string): CatalogRefreshState | undefined { return this.state.get().results[sourceKey]; }
-    getSource(sourceKey: string): BoardCatalogSourceEntry | undefined {
-        return this.state.get().sources.find((source) => source.key === sourceKey);
-    }
-    getSources(): BoardCatalogSourceEntry[] { return this.state.get().sources; }
+    getSource(sourceKey: string): BoardCatalogSourceEntry | undefined { return catalogSources.getSources().find((source) => source.key === sourceKey); }
+    getSources(): BoardCatalogSourceEntry[] { return catalogSources.getSources(); }
     getEnabledSources(): BoardCatalogSourceEntry[] {
-        return this.state.get().sources.filter((source) => source.enabled);
+        return catalogSources.getSources().filter((source) => source.enabled);
     }
-    private defaultKey(): string | undefined { return this.state.get().sources.find((source) => source.isDefault)?.key; }
+    private defaultKey(): string | undefined { return catalogSources.getSources().find((source) => source.isDefault)?.key; }
 
     /** Owning source of an installed board: its `source` for a Git install, the default source for a ZIP install (no
      *  `source`). undefined when there is no entry or no default source is known. */
@@ -172,10 +162,10 @@ class BoardGitCatalog {
     }
     /** Refresh one source and land its result in the mirror at once (the main-process event then re-pulls the same state). */
     async refreshSource(key: string): Promise<void> {
-        const revision = this.sourceRevision;
+        const revision = catalogSources.getRevision();
         const result = await api.refreshBoardCatalog(key);
         const source = this.getSource(key);
-        if (revision !== this.sourceRevision || !source?.enabled) return;
+        if (revision !== catalogSources.getRevision() || !source?.enabled) return;
         this.state.update((state) => { state.results = { ...state.results, [key]: result }; });
         if (source.isDefault && !result.lastError && result.result) await this.adopt(result.result);
     }
@@ -183,8 +173,8 @@ class BoardGitCatalog {
      *  changes on the source-list event, but a refresh only updates `results`; entries without a pulled result keep the
      *  values the list call returned. Same mapping as main's `toSourceEntry`. */
     getSourceEntries(): BoardCatalogSourceEntry[] {
-        const { sources, results } = this.state.get();
-        return sources.map((source) => {
+        const { results } = this.state.get();
+        return catalogSources.getSources().map((source) => {
             const state = results[source.key];
             if (!state) return source;
             const entry: BoardCatalogSourceEntry = { ...source };

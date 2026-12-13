@@ -8,6 +8,7 @@ import type { MenuItem } from "../../uikit/Menu";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
+import { ToolsetCatalogSurface } from "./ToolsetCatalogSurface";
 
 export interface TrustedToolsListProps {
     onClose?: () => void;
@@ -16,6 +17,7 @@ export interface TrustedToolsListProps {
 export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
     private tree: ToolsTreeView | undefined;
     private alive = false;
+    private readonly catalogSurface = new ToolsetCatalogSurface(() => this.refresh());
 
     public constructor(props: TrustedToolsListProps) {
         super(props);
@@ -32,6 +34,7 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
         tree.mount();
 
         this.own(registeredTools.subscribeToolsets(this.refresh));
+        void this.catalogSurface.load();
         this.refresh();
         void registeredTools.ensureInitialized().then(this.refreshIfAlive, this.refreshIfAlive);
     }
@@ -42,6 +45,7 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
 
     protected onDispose(): void {
         this.alive = false;
+        this.catalogSurface.dispose();
         this.tree = undefined;
     }
 
@@ -68,7 +72,11 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
         {
             label: t("common.remove"),
             icon: createIconElement("remove", { width: 14, height: 14 }),
-            onClick: () => { void this.removeToolset(root); },
+            onClick: () => {
+                const catalogRow = this.catalogSurface.row(root);
+                if (catalogRow) void catalogRow.remove();
+                else void this.removeToolset(root);
+            },
         },
     ];
 
@@ -81,7 +89,9 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
             })),
             onOpenToolset: this.openToolset,
             getContextMenu: this.getContextMenu,
+            renderTrailing: this.catalogSurface.renderTrailing,
             emptyMessage: createTextElement(t("shell.noRegisteredToolsYet"), { size: "sm", color: "light" }),
         };
     }
+
 }

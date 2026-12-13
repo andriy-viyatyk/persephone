@@ -2,9 +2,14 @@ import { api } from "../../../ipc/renderer/api";
 import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
 import type { CatalogErrorCode } from "../../../shared/board/catalog-error";
 import type { CatalogSource } from "../../../shared/board/catalog-source";
+import type { CatalogKindId } from "../../../shared/catalog/catalog-kind";
 import { errMessage } from "../../../shared/utils";
 import { boardGitCatalog } from "./board-git-catalog";
-import { boardInstallRegistry, BoardInstallRegistryChangedError } from "./board-install-registry";
+import { BoardInstallRegistryChangedError } from "./board-install-registry";
+import { CatalogInstallRegistryChangedError } from "../catalog/catalog-install-registry";
+import { detachRegisteredCatalogInstallsBySource, listRegisteredCatalogInstallsBySource, type CatalogInstallDetachMessageKey } from "../catalog/catalog-install-kinds";
+import { loadSiteExtensionCatalogInstalls } from "../site-extension-catalog-install";
+import { loadToolsetCatalogInstalls } from "../tools/toolset-catalog-install";
 
 export type AddSourceOutcome =
     | { kind: "declined" }
@@ -19,10 +24,6 @@ export type RemoveSourceOutcome =
 
 /** Installed boards that are tracked against this source. A ZIP install (no `source`) is not detached: it belongs to
  *  the default source, which cannot be removed (so `owningSourceKey` is deliberately not used here). */
-function installedIdsOf(key: string): string[] {
-    return boardInstallRegistry.listInstalled().filter((entry) => entry.source === key).map((entry) => entry.id);
-}
-
 /** The source if it is still registered and removable (re-read once: other windows can change the list). */
 async function removableSource(key: string): Promise<BoardCatalogSourceEntry | undefined> {
     await boardGitCatalog.reloadSources();
@@ -54,20 +55,24 @@ export async function addSource(
 /** Detach the installed boards of the source, then remove it (order decided in EPIC-238: no rollback). */
 export async function removeSource(
     key: string,
-    confirm: (boardIds: readonly string[], source: BoardCatalogSourceEntry) => Promise<boolean>,
+    confirm: (installed: readonly { kind: CatalogKindId; ids: readonly string[]; messageKey: CatalogInstallDetachMessageKey }[], source: BoardCatalogSourceEntry) => Promise<boolean>,
 ): Promise<RemoveSourceOutcome> {
     try {
-        await boardInstallRegistry.load();
-        let ids = installedIdsOf(key);
+        let installed = await installedByKind(key);
         for (;;) {
             const asked = await removableSource(key);
             if (!asked) return { kind: "source-missing" };
-            if (!(await confirm(ids, asked))) return { kind: "cancelled" };
+            if (!(await confirm(installed, asked))) return { kind: "cancelled" };
             const source = await removableSource(key); // the dialog can stay open for a long time
             if (!source) return { kind: "source-missing" };
-            try { await boardInstallRegistry.removeBySource(key, ids); }
+            const current = await installedByKind(key);
+            if (!sameInstalledByKind(current, installed)) { installed = current; continue; }
+            try { await detachRegisteredCatalogInstallsBySource(key, installed); }
             catch (error) {
-                if (error instanceof BoardInstallRegistryChangedError) { ids = error.currentIds; continue; }
+                if (error instanceof BoardInstallRegistryChangedError || error instanceof CatalogInstallRegistryChangedError) {
+                    installed = await installedByKind(key);
+                    continue;
+                }
                 throw error;
             }
             try {
@@ -78,6 +83,20 @@ export async function removeSource(
             }
         }
     } finally { await syncMirror(); }
+}
+
+async function installedByKind(key: string): Promise<{ kind: CatalogKindId; ids: readonly string[]; messageKey: CatalogInstallDetachMessageKey }[]> {
+    await loadSiteExtensionCatalogInstalls();
+    await loadToolsetCatalogInstalls();
+    return listRegisteredCatalogInstallsBySource(key);
+}
+
+function sameInstalledByKind(
+    left: readonly { kind: CatalogKindId; ids: readonly string[]; messageKey: CatalogInstallDetachMessageKey }[],
+    right: readonly { kind: CatalogKindId; ids: readonly string[]; messageKey: CatalogInstallDetachMessageKey }[],
+): boolean {
+    return JSON.stringify(left.map((item) => [item.kind, [...item.ids].sort()]))
+        === JSON.stringify(right.map((item) => [item.kind, [...item.ids].sort()]));
 }
 
 export async function setSourceEnabled(key: string, enabled: boolean): Promise<void> {

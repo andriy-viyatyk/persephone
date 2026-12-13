@@ -339,7 +339,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         description: "Manage Git board catalog sources and their refresh status.",
         elementName: "settings-section-board-catalogs",
         panelName: "settings-panel-board-catalogs",
-        where: "Settings > Integrations > Board Catalogs",
+        where: "Settings > Integrations > Catalogs",
         rows: [
             { key: "board-catalogs", label: "Board catalogs", purpose: "Locates the Board catalogs management UI; this is not a setting containing the catalog source list." },
         ],

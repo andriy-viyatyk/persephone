@@ -10,7 +10,7 @@ export async function waitForBoardDialog(ctx, title, timeout = 10000) {
     return ctx.waitFor(
         (active) => active.call("dialogs[0].title", undefined, { dialog: true }).catch(() => null),
         (value) => value === title,
-        { timeout },
+        { timeout, dialog: true },
     );
 }
 

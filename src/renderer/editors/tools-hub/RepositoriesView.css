@@ -1,0 +1,18 @@
+[data-part="repositories-view"] [data-type="repositories-add-form"] {
+    display: grid;
+    gap: var(--gap-md, 6px);
+    padding: var(--space-lg, 12px);
+}
+
+[data-type="repositories-add-form"][hidden] {
+    display: none;
+}
+
+[data-type="repositories-add-form"] label {
+    display: grid;
+    gap: var(--gap-xs, 2px);
+}
+
+[data-part="source-details"] {
+    white-space: pre-line;
+}

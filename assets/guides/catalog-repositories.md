@@ -1,0 +1,118 @@
+---
+title: "Catalog Repositories"
+audience: user
+summary: "Add Git repositories to discover, publish, release, and install boards, toolsets, and site extensions across computers."
+---
+
+# Catalog Repositories
+
+Catalog repositories are Git repositories that list reusable boards, Agent Tools toolsets, and
+Browser site extensions. You can use one repository for all three kinds, or keep them in separate
+repositories. Persephone loads toolset and site-extension listings when you open their Search tabs;
+it does not fetch those catalogs in the background.
+
+## Add a repository
+
+Open **Tools & Editors** and choose **Repositories**. Select **Add repository**, then enter the
+repository URL, branch (usually `main`), and an optional name to show in Persephone. Confirm the
+repository when asked. Persephone fetches it only after you confirm; the first refresh may open a
+sign-in window if the Git host requires authentication.
+
+The repository must contain at least one valid catalog file described below. In Repositories, you
+can enable or disable a source, move it up or down, refresh it, or remove it. A refresh updates the
+board catalog and reloads the toolset and site-extension catalogs from enabled sources. The rows
+show the available item counts, the most recent load time, and any errors. Use Retry when a source
+or catalog load fails.
+
+## The three catalog files
+
+Each catalog file is a JSON object with `schemaVersion: 1` and an array of entries. Every entry has
+an `id` and a repository-relative `path`; the final path segment must match the ID. IDs and paths
+must be unique within that catalog. The same ID can be used for different kinds.
+
+| Kind | File | Entry array | Default item folder | Release tag |
+|---|---|---|---|---|
+| Board | `catalog.json` | `boards` | `boards/<id>` | `<id>-v<version>` |
+| Toolset | `tools-catalog.json` | `toolsets` | `tools/<id>` | `tools/<id>/v<version>` |
+| Site extension | `extensions-catalog.json` | `siteExtensions` | `site-extensions/<id>` | `extensions/<id>/v<version>` |
+
+For example, these are the three catalog files for items using their default paths:
+
+```json
+// catalog.json
+{
+  "schemaVersion": 1,
+  "boards": [{ "id": "weather", "path": "boards/weather" }]
+}
+```
+
+```json
+// tools-catalog.json
+{
+  "schemaVersion": 1,
+  "toolsets": [{ "id": "weather-tools", "path": "tools/weather-tools" }]
+}
+```
+
+```json
+// extensions-catalog.json
+{
+  "schemaVersion": 1,
+  "siteExtensions": [{ "id": "weather-site", "path": "site-extensions/weather-site" }]
+}
+```
+
+The `//` labels above identify the filenames; JSON files themselves must not include those comment
+lines. You may choose another relative folder path, as long as it ends with the exact item ID.
+
+Each item kind has its own release-tag format. Versions use strict semantic versioning, such as
+`1.2.3`; a pre-release can use a suffix such as `1.2.3-rc.1`. For example, version `1.2.3` uses
+these tags:
+
+```text
+weather-v1.2.3
+tools/weather-tools/v1.2.3
+extensions/weather-site/v1.2.3
+```
+
+At a release tag, the item's manifest version must match the version in the tag. Catalogs can
+contain both stable and pre-release tags. Search installs the latest stable release by default.
+
+## Publish and release an item
+
+Publishing adds a local item to a selected enabled repository and creates its catalog entry. The
+publish dialog lets you choose the repository, review the files, and set the version. Files such as
+`.env` secrets, `node_modules`, logs, and local data are excluded by default. Review the selected
+files before publishing; do not add secrets.
+
+- **Board:** Open the board's **Board Info** page and choose **Publish**. After it is linked to a
+  Git source, Board Info also offers **Push** for changes and **Release** for a new version. See
+  [Publishing a board you built](./boards/published-boards.md#publishing-a-board-you-built) for
+  board-specific details.
+- **Toolset:** In **Tools & Editors** > **Tools**, choose **Publish to catalog** on a valid local
+  toolset. A catalog-installed toolset shows **Release** in its row actions.
+- **Site extension:** In **Tools & Editors** > **Site extensions**, choose **Publish to catalog**
+  for a valid local extension. A catalog-installed extension shows **Release** in its row actions.
+
+Release creates a Git tag in the format for that kind. Choose a valid, newer semantic version; the
+dialog suggests the next patch version for an installed toolset or extension. You can add release
+notes. If you choose the pull-request option, merge the request before relying on the published
+change; a release requested through a pull request is tagged after you run Release again for the
+merged version. A direct push can be refused by the repository host; the dialog lets you retry as a
+pull request.
+
+## Install on another computer
+
+On the other computer, add the same repository in **Tools & Editors** > **Repositories**. Then
+open **Search** and select the **Boards**, **Tools**, or **Site extensions** sub-tab. Use Refresh if
+the item does not appear yet, then choose Install on its result. Search installs the latest stable
+release. For a board, open its Board Info page to review the available versions.
+
+Persephone asks you to review and trust items before they can run. A board must be registered or
+trusted before it is offered as an editor. Toolsets run programs with your user permissions, and
+site extensions run scripts on their listed websites, so inspect them and accept only the trust
+prompt whose access you understand. Installing an item does not automatically install it on your
+other computers; add the repository and install it on each computer separately.
+
+For item-specific guidance, see [Boards](./boards/index.md), [Agent Tools](./agent-tools.md), and
+[Site Extensions](./site-extensions.md).

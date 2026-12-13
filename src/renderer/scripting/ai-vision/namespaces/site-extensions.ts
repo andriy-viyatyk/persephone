@@ -1,6 +1,7 @@
 import type { IAiMember, IAiVisionDescriptor } from "ai-vision";
 
 const SITE_EXTENSION_MEMBERS: readonly IAiMember[] = [
+    { name: "catalog", kind: "property", node: true, summary: "Search, install, and update site extensions from enabled catalog sources.", help: "Install and update require the user's modal confirmation; install also trusts the exact permissions shown." },
     { name: "folder", kind: "property", summary: "The site-extension root folder." },
     { name: "list", kind: "method", signature: "list()", summary: "Extensions with validation, host conflicts and trust state." },
     { name: "create", kind: "method", signature: "create(id, options: { name, hosts, fetchHosts?, requestRules?, description? })", summary: "Scaffold manifest.json and a starter extension.js for exact HTTPS hosts; never trusts it.", help: "Edit the script with fs.write. It runs only once trusted in the matching browser page's Trust bar, with the signed-in page's capabilities. requestRules support block only; see the site-extension request rules guide.", caution: "writes executable code to disk" },

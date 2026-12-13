@@ -1,4 +1,4 @@
-import type { SiteExtensionTrustSnapshot } from "../../ipc/api-types";
+import type { SiteExtensionTrustGrant, SiteExtensionTrustSnapshot } from "../../ipc/api-types";
 import { api } from "../../ipc/renderer/api";
 import rendererEvents from "../../ipc/renderer/renderer-events";
 import { MainSnapshotMirror } from "../core/state/MainSnapshotMirror";
@@ -8,6 +8,29 @@ import { validateSiteExtensionRequestRules, sameSiteExtensionRequestRules, type 
 function normalized(hosts: string[]): string[] { return [...new Set(hosts)].sort(); }
 export function sameSiteExtensionHostSet(left: string[], right: string[]): boolean {
     return JSON.stringify(normalized(left)) === JSON.stringify(normalized(right));
+}
+
+/** Whether a saved grant still describes the extension's normalized permissions. */
+export function sameSiteExtensionPermissions(
+    grant: Pick<SiteExtensionTrustGrant, "hosts" | "fetchHosts" | "requestRules"> | undefined,
+    extension: Pick<SiteExtensionRecord, "hosts" | "fetchHosts" | "requestRules">,
+): boolean {
+    return sameSiteExtensionHostPermissions(grant, extension) && sameSiteExtensionRequestPermissions(grant, extension);
+}
+
+export function sameSiteExtensionHostPermissions(
+    grant: Pick<SiteExtensionTrustGrant, "hosts" | "fetchHosts"> | undefined,
+    extension: Pick<SiteExtensionRecord, "hosts" | "fetchHosts">,
+): boolean {
+    return !!grant && sameSiteExtensionHostSet(grant.hosts, extension.hosts)
+        && sameSiteExtensionHostSet(grant.fetchHosts, extension.fetchHosts);
+}
+
+export function sameSiteExtensionRequestPermissions(
+    grant: Pick<SiteExtensionTrustGrant, "requestRules"> | undefined,
+    extension: Pick<SiteExtensionRecord, "requestRules">,
+): boolean {
+    return !!grant && sameSiteExtensionRequestRules(grant.requestRules, extension.requestRules);
 }
 
 class SiteExtensionTrust extends MainSnapshotMirror<SiteExtensionTrustSnapshot> {
@@ -35,9 +58,7 @@ class SiteExtensionTrust extends MainSnapshotMirror<SiteExtensionTrustSnapshot> 
     isGranted(extension: Pick<SiteExtensionRecord, "id" | "hosts" | "fetchHosts" | "requestRules">): boolean;
     isGranted(extension: Pick<SiteExtensionRecord, "id" | "hosts" | "fetchHosts" | "requestRules">): boolean {
         const grant = this.get(extension.id);
-        return !!grant?.enabled && sameSiteExtensionHostSet(grant.hosts, extension.hosts)
-            && sameSiteExtensionHostSet(grant.fetchHosts, extension.fetchHosts)
-            && sameSiteExtensionRequestRules(grant.requestRules, extension.requestRules);
+        return !!grant?.enabled && sameSiteExtensionPermissions(grant, extension);
     }
 
     /** Tell main which folder extensions are read from; main drops every grant when it changes. */

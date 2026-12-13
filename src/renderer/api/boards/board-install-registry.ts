@@ -15,13 +15,13 @@
 import { BoardRoot } from "../../../shared/board/board-root";
 import { t } from "../../../shared/i18n/t";
 import { TGlobalState } from "../../core/state/state";
-import { tryParseJson } from "../../core/utils/parse-utils";
-import { fs } from "../fs";
 import { isBoardFolder } from "./board-manifest-io";
 import { api } from "../../../ipc/renderer/api";
 import { isCatalogSourceKey, isValidCatalogBranch } from "../../../shared/board/catalog-source";
 import { isGitObjectId } from "../../../shared/git-object-id";
 import { isMatchingBoardRelease } from "../../../shared/board/board-checkout";
+import { CatalogInstallRegistry, CatalogInstallRegistryChangedError as SharedRegistryChangedError } from "../catalog/catalog-install-registry";
+import { registerCatalogInstallKind } from "../catalog/catalog-install-kinds";
 
 const INSTALLED_BOARDS_FILE = "installedBoards.json";
 
@@ -75,19 +75,21 @@ function isValidEntry(value: unknown): value is InstalledBoardEntry {
     return typeof entry.branch === "string" && entry.tag === undefined && isValidCatalogBranch(entry.branch);
 }
 
-function parseInstalledEntries(raw: string | undefined): InstalledBoardEntry[] {
-    if (!raw) return [];
-    const data = tryParseJson<unknown>(raw, null);
-    if (!Array.isArray(data)) return [];
-    return data.filter((entry): entry is InstalledBoardEntry => {
-        const valid = isValidEntry(entry);
-        if (!valid && entry && typeof entry === "object"
-            && ["source", "tag", "branch", "commit", "treeHash"].some((field) => field in entry)) {
-            console.warn("Dropping malformed Git board install registry entry.");
+const boardCatalogInstallRecords = new CatalogInstallRegistry<InstalledBoardEntry>({
+    fileName: INSTALLED_BOARDS_FILE,
+    isValidRecord: isValidEntry,
+    kindOf: () => "board",
+    idOf: (entry) => entry.id,
+    sourceKeyOf: (entry) => entry.source,
+    isLive: (entry) => isBoardFolder(entry.root),
+    sameRecord: sameInstalledBoardEntry,
+    onStale: async (entry) => {
+        if (entry.source) {
+            try { await api.dropGitBoardIndex({ sourceKey: entry.source, boardId: entry.id, root: entry.root }); }
+            catch (error) { console.warn("Failed to drop stale Git board index", error); }
         }
-        return valid;
-    });
-}
+    },
+});
 
 class BoardInstallRegistry {
     private readonly state = new TGlobalState<RegistryState>({ entries: [], loaded: false });
@@ -95,13 +97,8 @@ class BoardInstallRegistry {
     /** Load from disk + prune entries whose root no longer holds a board manifest
      *  (folder deleted manually — the BoardNotFoundView stale-path precedent). */
     async load(): Promise<void> {
-        await fs.prepareDataFile(INSTALLED_BOARDS_FILE, "[]");
-        const raw = await fs.getDataFile(INSTALLED_BOARDS_FILE);
-        const parsed = parseInstalledEntries(raw);
-
-        // Stale-entry reconciliation.
-        const alive = await this.liveEntries(parsed);
-        const changed = alive.length !== parsed.length;
+        await boardCatalogInstallRecords.load();
+        const alive = boardCatalogInstallRecords.list("board");
 
         // Notify only on a real change: listeners reload the registry, so an unconditional update loops.
         const current = this.state.get();
@@ -111,94 +108,54 @@ class BoardInstallRegistry {
                 s.loaded = true;
             });
         }
-        if (changed) await this.persist(alive);
-    }
-
-    private async liveEntries(entries: InstalledBoardEntry[]): Promise<InstalledBoardEntry[]> {
-        const alive: InstalledBoardEntry[] = [];
-        for (const entry of entries) {
-            if (await isBoardFolder(entry.root)) alive.push(entry);
-            else if (entry.source) {
-                try { await api.dropGitBoardIndex({ sourceKey: entry.source, boardId: entry.id, root: entry.root }); }
-                catch (error) { console.warn("Failed to drop stale Git board index", error); }
-            }
-        }
-        return alive;
-    }
-
-    private async persist(entries: InstalledBoardEntry[]): Promise<void> {
-        await fs.saveDataFile(INSTALLED_BOARDS_FILE, JSON.stringify(entries, null, 2));
     }
 
     /** Record (insert or replace-by-id). One entry per id — re-installing to a new dir moves it. */
     async record(entry: InstalledBoardEntry): Promise<void> {
         await this.load();
-        const entries = this.state.get().entries;
-        if (entries.some((current) => current.id === entry.id)) {
-            throw new Error(`Board id is already installed: ${entry.id}`);
-        }
-        const next = [...entries, entry];
-        this.state.update((s) => {
-            s.entries = next;
-        });
-        await this.persist(next);
+        await boardCatalogInstallRecords.record(entry);
+        this.syncState();
     }
 
     /** Update an entry only when it still matches the entry the caller inspected. */
     async recordUpdate(entry: InstalledBoardEntry, expected: InstalledBoardEntry): Promise<void> {
         await this.load();
-        const entries = this.state.get().entries;
-        const current = entries.find((candidate) => candidate.id === expected.id);
-        if (!sameInstalledBoardEntry(current, expected)) {
-            throw new Error(`Installed board changed before update: ${expected.id}`);
-        }
-        if (entry.id !== expected.id || entry.source !== expected.source) {
-            throw new Error(`Installed board identity changed during update: ${expected.id}`);
-        }
-        const next = entries.map((candidate) => candidate.id === entry.id ? entry : candidate);
-        this.state.update((state) => { state.entries = next; });
-        await this.persist(next);
+        await boardCatalogInstallRecords.recordUpdate(entry, expected);
+        this.syncState();
     }
 
     /** Record the version we last toasted an update for (toast deduplication — once per
      *  board+version). No-op if the id is not installed. */
     async setLastNotified(id: string, version: string): Promise<void> {
         await this.load();
+        const current = boardCatalogInstallRecords.getById("board", id);
+        if (!current) return;
         const entries = this.state.get().entries.map((e) =>
             e.id === id ? { ...e, lastNotifiedVersion: version } : e,
         );
-        this.state.update((s) => {
-            s.entries = entries;
-        });
-        await this.persist(entries);
+        const next = entries.find((entry) => entry.id === id);
+        if (next) await boardCatalogInstallRecords.recordUpdate(next, current);
+        this.syncState();
     }
 
     /** Remove by catalog id (idempotent). */
     async remove(id: string): Promise<void> {
         await this.load();
-        const entries = this.state.get().entries.filter((e) => e.id !== id);
-        this.state.update((s) => {
-            s.entries = entries;
-        });
-        await this.persist(entries);
+        await boardCatalogInstallRecords.remove("board", id);
+        this.syncState();
     }
 
     /** Drop catalog ownership for one source without touching the board folders or data. */
     async removeBySource(sourceKey: string, expectedIds: readonly string[]): Promise<InstalledBoardEntry[]> {
         await this.load();
-        const current = this.state.get().entries.filter((entry) => entry.source === sourceKey);
-        const currentIds = current.map((entry) => entry.id).sort();
-        const confirmedIds = [...expectedIds].sort();
-        if (currentIds.length !== confirmedIds.length || currentIds.some((id, index) => id !== confirmedIds[index])) {
-            throw new BoardInstallRegistryChangedError(currentIds);
+        try {
+            const current = await boardCatalogInstallRecords.removeBySource("board", sourceKey, expectedIds);
+            this.syncState();
+            return current;
+        } catch (error) {
+            if (error instanceof SharedRegistryChangedError) throw new BoardInstallRegistryChangedError(error.currentIds);
+            throw error;
         }
-
-        const entries = this.state.get().entries.filter((entry) => entry.source !== sourceKey);
-        // This renderer-owned file has no cross-window read-modify-write transaction. Re-reading
-        // immediately before persistence narrows the race; callers re-confirm if the set changed.
-        await this.persist(entries);
-        this.state.update((state) => { state.entries = entries; });
-        return current;
     }
 
     getById(id: string): InstalledBoardEntry | undefined {
@@ -226,9 +183,23 @@ class BoardInstallRegistry {
     private selectInstalledEntries(state: RegistryState): InstalledBoardEntry[] {
         return state.entries;
     }
+
+    private syncState(): void {
+        this.state.update((state) => { state.entries = boardCatalogInstallRecords.list("board"); state.loaded = true; });
+    }
 }
 
 export const boardInstallRegistry = new BoardInstallRegistry();
+
+registerCatalogInstallKind({
+    kind: "board",
+    sourceDetachMessageKey: "tools.catalogBoardSourceDetach",
+    listBySource: async (sourceKey) => {
+        await boardInstallRegistry.load();
+        return boardInstallRegistry.listInstalled().filter((entry) => entry.source === sourceKey).map((entry) => entry.id);
+    },
+    detachBySource: async (sourceKey, ids) => { await boardInstallRegistry.removeBySource(sourceKey, ids); },
+});
 
 export interface SameInstalledEntryOptions {
     /** Skip `installedAt` (compare "the same install", not "the same write"). */

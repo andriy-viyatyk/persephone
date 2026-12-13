@@ -306,6 +306,47 @@ These names are debug/inspection handles rather than uniqueness guarantees. Exis
 `data-type` values remain available to component CSS; in particular, TreeProvider message and
 search roots retain their `tree-provider-*` types.
 
+### Tools & Editors search hub
+
+The Search tab exposes named sub-tabs and actions for its on-demand toolset and site-extension
+catalog results. Result action names include the catalog id; disabled Install / Installed actions
+remain inspectable by name.
+
+| Element | Selector |
+|---|---|
+| Main tabs: Editors / Tools / Site extensions / Search / Repositories | `[data-name="tools-hub-tab-editors"]`, `[data-name="tools-hub-tab-tools"]`, `[data-name="tools-hub-tab-site-extensions"]`, `[data-name="tools-hub-tab-search"]`, `[data-name="tools-hub-tab-repositories"]` |
+| Search sub-tab control / Boards / Tools / Site extensions | `[data-name="tools-hub-search-tabs"]`, `[data-name="tools-hub-search-tab-boards"]`, `[data-name="tools-hub-search-tab-tools"]`, `[data-name="tools-hub-search-tab-site-extensions"]` |
+| Toolset / site extension catalog refresh | `[data-name="catalog-search-refresh-toolset"]`, `[data-name="catalog-search-refresh-site-extension"]` |
+| Toolset result action for id `<id>` | `[data-name="catalog-search-toolset-<id>"]` |
+| Site extension result action for id `<id>` | `[data-name="catalog-search-siteExtension-<id>"]` |
+| Installed toolset update / remove | `[data-name="catalog-toolset-update-<id>"]`, `[data-name="catalog-toolset-remove-<id>"]` |
+| Installed site extension update / remove | `[data-name="catalog-siteExtension-update-<id>"]`, `[data-name="catalog-siteExtension-remove-<id>"]` |
+| Local toolset / site extension publish | `[data-name="catalog-publish-toolset-<id>"]`, `[data-name="catalog-publish-site-extension-<id>"]` |
+| Installed catalog release | `[data-name="catalog-toolset-release-<id>"]`, `[data-name="catalog-siteExtension-release-<id>"]` |
+
+### Catalog publish and release dialog
+
+The shared publish/release dialog is used by toolset and site-extension row actions and by the
+matching agent catalog calls. Select the source explicitly before submitting Publish.
+
+| Element | Selector |
+|---|---|
+| Dialog root / source select | `[data-name="catalog-publish-dialog"]`, `[data-name="catalog-publish-toolset-source"]`, `[data-name="catalog-publish-siteExtension-source"]` |
+| Version field for action and kind | `[data-name="catalog-publish-toolset-version"]`, `[data-name="catalog-publish-siteExtension-version"]`, `[data-name="catalog-release-toolset-version"]`, `[data-name="catalog-release-siteExtension-version"]` |
+| Submit, cancel, error, and outcome | `[data-name="catalog-publish-toolset"]`, `[data-name="catalog-publish-siteExtension"]`, `[data-name="catalog-release-toolset"]`, `[data-name="catalog-release-siteExtension"]`, `[data-name="catalog-publish-cancel"]`, `[data-name="catalog-publish-error"]`, `[data-name="catalog-publish-outcome"]` |
+| Git identity recovery fields | `[data-name="catalog-publish-git-name"]`, `[data-name="catalog-publish-git-email"]` (Board Info retains `[data-name="board-git-name"]` and `[data-name="board-git-email"]`) |
+
+The Repositories tab owns the single catalog source list; Settings > Integrations > Catalogs
+navigates to it. The add form is inline and can be opened from Search's no-catalog state.
+
+| Element | Selector |
+|---|---|
+| Repositories source row / add form status | `[data-name="repositories-source-<key>"]`, `[data-name="repositories-status"]` |
+| Open / cancel inline add form | `[data-name="repositories-add-open"]`, `[data-name="repositories-add-cancel"]` |
+| Source retry / error | `[data-name="repositories-source-<key>-retry"]`, `[data-name="repositories-source-<key>-error"]` |
+| Search source retry for kind `<kind>` | `[data-name="catalog-search-<kind>-<sourceKey>-retry"]` |
+| Settings navigation | `[data-name="settings-open-repositories"]` |
+
 ## Scope
 
 This contract covers the **shell** — the chrome around the content. An editor's own internals are
