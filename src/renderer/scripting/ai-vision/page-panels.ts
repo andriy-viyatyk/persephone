@@ -102,7 +102,9 @@ function panelState(record: RenderedPanel): Record<string, unknown> {
     if (record.model instanceof BoardsPanelEditor) {
         return {
             kind: "boards", rootPath: record.model.rootPath || undefined,
-            tab: record.model.boardsTab, boards: record.model.listBoards(), tools: record.model.listToolsets(),
+            tab: record.model.boardsTab, boards: record.model.listBoards(),
+            boardEntries: record.model.listBoardEntries().map(entry => ({ ...entry })),
+            tools: record.model.listToolsets(),
         };
     }
     if (record.model instanceof ExplorerEditor) {
@@ -177,7 +179,10 @@ function panelElements(kind: ReturnType<typeof panelKind>): readonly IAiElementD
         ["boards-create-empty", "Create board, empty state (location only).", undefined, "empty state, first action"], ["boards-create-demo-empty", "Create Demo board, empty state (location only).", undefined, "empty state, after Create board"],
         ["boards-secondary-view", "The Boards panel body.", undefined, "Boards panel body"], ["boards-tools-switch-bar", "The Boards/Tools switch bar.", undefined, "top of the Boards panel body"], ["boards-close", "Close Boards.", undefined, "right edge of the Boards header"],
         ["boards-tools-switch", "Switch Boards/Tools.", undefined, "top of the Boards panel body"], ["boards-create", "Create board (location only).", undefined, "beside the Boards/Tools switch"],
-        ["explorer-boards", "The board list; read the boards member for data.", undefined, "Boards panel body"], ["explorer-tools", "The toolset list; read the tools member for data.", undefined, "Tools panel body"],
+        ["explorer-boards", "The board list; read the boards and boardEntries members for data.", undefined, "Boards panel body"],
+        ["boards-board", "A permitted board leaf; repeats once per permitted board.", '[data-name="explorer-boards"]', "on permitted board rows"],
+        ["boards-board-untrusted", "An untrusted discovered board leaf; repeats once per untrusted board.", '[data-name="explorer-boards"]', "on untrusted board rows"],
+        ["explorer-tools", "The toolset list; read the tools member for data.", undefined, "Tools panel body"],
     ] as const;
     const git: readonly (readonly [string, string, string?, string?])[] = [
         ["git-panel", "The Git panel body.", undefined, "Git panel body"], ["git-panel-toolbar", "The Git panel toolbar.", undefined, "top of the Git panel body"], ["git-panel-tabs", "Changes/Branches/Tags tabs.", undefined, "left side of the Git toolbar"],
@@ -213,6 +218,7 @@ function panelSpecificMembers(kind: ReturnType<typeof panelKind>): readonly IAiM
     if (kind === "boards") return [
         { name: "rootPath", kind: "property", summary: "The Boards root, or undefined without a usable Explorer root." }, { name: "tab", kind: "property", summary: "\"boards\" or \"tools\"." },
         { name: "boards", kind: "property", summary: "Board roots under the Explorer root." }, { name: "tools", kind: "property", summary: "Registered toolsets under it, as { root, name }." },
+        { name: "boardEntries", kind: "property", summary: "Board roots with trust-view state as { root, trusted }; trusted means permitted by the board registry. Discovery does not grant permission." },
         { name: "boardCount", kind: "property", summary: "Board count." }, { name: "toolsetCount", kind: "property", summary: "Toolset count." },
         { name: "setTab", kind: "method", signature: 'setTab(tab: "boards" | "tools")', summary: "Switch the Boards/Tools tab." }, { name: "openBoard", kind: "method", signature: "openBoard(root)", summary: "Open a board, navigating this page." },
         { name: "openToolset", kind: "method", signature: "openToolset(root)", summary: "Open a toolset, navigating this page." }, { name: "close", kind: "method", signature: "close()", summary: "Close Boards." },
@@ -274,6 +280,12 @@ export class PagePanelNode implements IAiVisible {
 
     get tab(): "boards" | "tools" | undefined { const owner = this.owner; return owner instanceof BoardsPanelEditor && owner.rootPath ? owner.boardsTab : undefined; }
     get boards(): string[] | undefined { const owner = this.owner; return owner instanceof BoardsPanelEditor && owner.rootPath ? owner.listBoards() : undefined; }
+    get boardEntries(): readonly { readonly root: string; readonly trusted: boolean }[] | undefined {
+        const owner = this.owner;
+        return owner instanceof BoardsPanelEditor && owner.rootPath
+            ? owner.listBoardEntries().map(entry => ({ ...entry }))
+            : undefined;
+    }
     get tools(): Array<{ root: string; name: string }> | undefined { const owner = this.owner; return owner instanceof BoardsPanelEditor && owner.rootPath ? owner.listToolsets() : undefined; }
     get boardCount(): number | undefined { return this.boards?.length; }
     get toolsetCount(): number | undefined { return this.tools?.length; }

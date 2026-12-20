@@ -2355,7 +2355,10 @@
     "tools.searchSiteExtensionsPlaceholder": "Szukaj rozszerzeń witryn…",
     "tools.openSiteExtensionsGuide": "Kliknij, aby otworzyć przewodnik po rozszerzeniach witryn.",
     "tools.openHost": "Otwórz {url}",
-    "tools.trustExtension": "Zaufaj rozszerzeniu {id}"
+    "tools.trustExtension": "Zaufaj rozszerzeniu {id}",
+    "explorer.untrustBoardMenu": "Cofnij zaufanie",
+    "explorer.untrustBoardConfirmation": "Cofnąć zaufanie do {name}? Pliki pozostaną na dysku.",
+    "explorer.boardNotTrusted": "Niezaufana. Otwórz, aby sprawdzić uprawnienia."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4434,6 +4437,9 @@
     "tools.searchSiteExtensionsPlaceholder": "2ddc6b74",
     "tools.openSiteExtensionsGuide": "78c4d192",
     "tools.openHost": "929fbb54",
-    "tools.trustExtension": "6f3710e4"
+    "tools.trustExtension": "6f3710e4",
+    "explorer.untrustBoardMenu": "b93aae58",
+    "explorer.untrustBoardConfirmation": "904bc765",
+    "explorer.boardNotTrusted": "4d6636d6"
   }
 }

@@ -318,7 +318,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Tools & Editors hub facade (active tab state and tab selection) | `/src/renderer/scripting/api-wrapper/ToolsHubEditorFacade.ts` |
 | Mneme configuration facade (connection, roots, model, reindex state and model-backed actions) | `/src/renderer/scripting/api-wrapper/MnemeConfigEditorFacade.ts` |
 | Mneme root facade (root/search/filter state, result snapshots and search actions) | `/src/renderer/scripting/api-wrapper/MnemeRootEditorFacade.ts` |
-| Sidebar panel nodes under `page.panels` (live children; reading never provisions a panel) | `/src/renderer/scripting/ai-vision/page-panels.ts` |
+| Sidebar panel nodes under `page.panels` (live children; reading never provisions a panel; Boards exposes its merged roots and permitted-state records) | `/src/renderer/scripting/ai-vision/page-panels.ts` |
 | Script-facing `app` wrapper (whitelists one getter per namespace — a namespace added to `IApp` is invisible to scripts until it gets a getter here; a type-only `Exclude<keyof IApp, keyof AppWrapper>` check at the bottom of the file fails the build on omission, since the wrapper's richer return types rule out a real `implements IApp`) | `/src/renderer/scripting/api-wrapper/AppWrapper.ts` |
 | Monaco setup (languages, theme, keybindings, compiler and IntelliSense configuration; custom language tokenizers live beside the setup module; construction is delegated to the shared hosts) | `/src/renderer/api/setup/configure-monaco.ts`, `/src/renderer/api/setup/monaco-languages/*.ts`     |
 | Shared typed editor IDs and dynamic board-editor ID shape | `/src/shared/editor-ids.ts`, `/src/shared/board/board-editor-id.ts` |
@@ -882,7 +882,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Board-not-found placeholder (stale trusted/pinned path) | `/src/renderer/editors/board/BoardNotFoundView.ts` |
 | Trust board dialog model (`showTrustBoardDialog`; RCE wording) | `/src/renderer/api/dialogs/TrustBoardDialog.ts` |
 | Create-board dialog model (folder picker + name + live target-location label; defaults folder to the Explorer root; both inputs required) | `/src/renderer/api/dialogs/CreateBoardDialog.ts` |
-| Explorer-sibling "Boards" panel (trusted boards and registered toolsets under the Explorer root, in its own optional panel editor) | `/src/renderer/editors/board/BoardsPanelEditorModel.ts`, `/src/renderer/editors/board/BoardsSecondaryView.ts` |
+| Explorer-sibling "Boards" panel (cached discovery of direct `.boards` children merged with trusted roots under the Explorer root; watches live changes and projects permitted state) | `/src/renderer/editors/board/BoardsPanelEditorModel.ts`, `/src/renderer/editors/board/BoardsPanelDiscovery.ts`, `/src/renderer/api/boards/board-panel-discovery.ts`, `/src/renderer/editors/board/BoardsSecondaryView.ts` |
 | Commit-diff panel data loading and generation guards | `/src/renderer/editors/git-tree/CommitDiffPanelModel.ts` |
 | Board theme contract (`computeBoardThemePalette`, `BOARD_TOKEN_VARS`, `--p-*`) | `/src/renderer/editors/board/board-theme.ts` |
 | Board icon cache (module-level SVG/PNG/ICO → data URL cache) | `/src/renderer/components/icons/board-icon-cache.ts` |

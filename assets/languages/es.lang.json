@@ -2296,7 +2296,10 @@
     "tools.searchSiteExtensionsPlaceholder": "Buscar extensiones del sitio…",
     "tools.openSiteExtensionsGuide": "Haz clic para abrir la guía de extensiones del sitio.",
     "tools.openHost": "Abrir {url}",
-    "tools.trustExtension": "Confiar en {id}"
+    "tools.trustExtension": "Confiar en {id}",
+    "explorer.untrustBoardMenu": "Retirar confianza",
+    "explorer.untrustBoardConfirmation": "¿Retirar la confianza de {name}? Sus archivos permanecerán en el disco.",
+    "explorer.boardNotTrusted": "No es de confianza. Ábrelo para revisar los permisos."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4375,6 +4378,9 @@
     "tools.searchSiteExtensionsPlaceholder": "2ddc6b74",
     "tools.openSiteExtensionsGuide": "78c4d192",
     "tools.openHost": "929fbb54",
-    "tools.trustExtension": "6f3710e4"
+    "tools.trustExtension": "6f3710e4",
+    "explorer.untrustBoardMenu": "b93aae58",
+    "explorer.untrustBoardConfirmation": "904bc765",
+    "explorer.boardNotTrusted": "4d6636d6"
   }
 }

@@ -2190,7 +2190,10 @@
     "tools.searchSiteExtensionsPlaceholder": "搜索网站扩展…",
     "tools.openSiteExtensionsGuide": "点击以打开网站扩展指南。",
     "tools.openHost": "打开 {url}",
-    "tools.trustExtension": "信任 {id}"
+    "tools.trustExtension": "信任 {id}",
+    "explorer.untrustBoardMenu": "取消信任",
+    "explorer.untrustBoardConfirmation": "取消对“{name}”的信任？其文件仍会保留在磁盘上。",
+    "explorer.boardNotTrusted": "不受信任。打开以查看权限。"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4269,6 +4272,9 @@
     "tools.searchSiteExtensionsPlaceholder": "2ddc6b74",
     "tools.openSiteExtensionsGuide": "78c4d192",
     "tools.openHost": "929fbb54",
-    "tools.trustExtension": "6f3710e4"
+    "tools.trustExtension": "6f3710e4",
+    "explorer.untrustBoardMenu": "b93aae58",
+    "explorer.untrustBoardConfirmation": "904bc765",
+    "explorer.boardNotTrusted": "4d6636d6"
   }
 }

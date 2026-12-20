@@ -5,7 +5,8 @@ import type { IPageHost } from "../../api/pages/IPageHost";
 import type { EditorDescriptor } from "../../../shared/persistence";
 import type { EditorRestoreModule } from "../base/editorRegistry";
 import { app } from "../../api/app";
-import { boardRegistry } from "../../api/boards/board-registry";
+import { BoardsPanelDiscovery } from "./BoardsPanelDiscovery";
+import type { BoardPanelEntry } from "../../api/boards/board-panel-discovery";
 import { toolsTrust } from "../../api/tools/tools-trust";
 import { registeredTools } from "../../api/tools/registered-tools";
 import { readToolsManifest } from "../../api/tools/tools-manifest";
@@ -52,6 +53,7 @@ export class BoardsPanelEditor extends EditorModel<BoardsPanelEditorState> {
     readonly sidebarOptional = true;
     readonly boardsTabState = new TOneState<{ value: BoardsPanelTab }>({ value: "boards" });
     readonly rootRevision = new TOneState(0);
+    private readonly discovery = new BoardsPanelDiscovery(() => this.rootRevision.update(value => value + 1));
     private pageVersionUnsubscribe: (() => void) | null = null;
     private explorerRootUnsubscribe: (() => void) | null = null;
     private observedExplorer: EditorModelInstance | undefined;
@@ -76,14 +78,17 @@ export class BoardsPanelEditor extends EditorModel<BoardsPanelEditorState> {
     }
 
     listBoards(): string[] {
-        if (!this.rootPath) return [];
-        const rootKey = this.rootPath.replace(/\\/g, "/").toLowerCase();
-        return boardRegistry.roots("trusted")
-            .filter(path => {
-                const key = path.replace(/\\/g, "/").toLowerCase();
-                return key === rootKey || key.startsWith(rootKey + "/");
-            })
-            .slice();
+        return this.listBoardEntries().map(entry => entry.root);
+    }
+
+    listBoardEntries(): BoardPanelEntry[] {
+        return this.discovery.entries.map(entry => ({ ...entry }));
+    }
+
+    get boardDiscoveryReady(): boolean { return this.discovery.isReady; }
+
+    retryBoardDiscoveryOnShow(): void {
+        this.discovery.retryOnShow();
     }
 
     listToolsets(): Array<{ root: string; name: string }> {
@@ -122,7 +127,10 @@ export class BoardsPanelEditor extends EditorModel<BoardsPanelEditorState> {
     setPage(page: IPageHost | null): void {
         this.clearPageSubscriptions();
         super.setPage(page);
-        if (!page) return;
+        if (!page) {
+            this.discovery.setRoot("");
+            return;
+        }
         this.pageVersionUnsubscribe = page.state.subscribe(() => this.syncExplorer(), state => state.version);
         this.syncExplorer();
     }
@@ -134,15 +142,17 @@ export class BoardsPanelEditor extends EditorModel<BoardsPanelEditorState> {
         this.explorerRootUnsubscribe = null;
         this.observedExplorer = explorer;
         if (explorer) {
-            this.explorerRootUnsubscribe = explorer.state.subscribe(() => {
-                this.rootRevision.update(value => value + 1);
-            }, state => {
+            const syncRoot = (state: unknown) => {
                 const explorerState = state as ExplorerEditorState;
                 const rootPath = explorerState.tree?.rootPath ?? explorerState.rootPath;
                 const providerType = explorerState.tree?.type ?? (rootPath ? "file" : "");
                 return `${providerType}\0${rootPath}`;
-            });
+            };
+            this.explorerRootUnsubscribe = explorer.state.subscribe(() => {
+                this.discovery.setRoot(this.rootPath);
+            }, syncRoot);
         }
+        this.discovery.setRoot(this.rootPath);
         this.rootRevision.update(value => value + 1);
     }
 
@@ -156,6 +166,7 @@ export class BoardsPanelEditor extends EditorModel<BoardsPanelEditorState> {
 
     async dispose(): Promise<void> {
         this.clearPageSubscriptions();
+        this.discovery.dispose();
         await super.dispose();
     }
 

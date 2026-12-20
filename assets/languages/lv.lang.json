@@ -2300,7 +2300,10 @@
     "tools.searchSiteExtensionsPlaceholder": "Meklēt vietnes paplašinājumus…",
     "tools.openSiteExtensionsGuide": "Noklikšķiniet, lai atvērtu vietnes paplašinājumu rokasgrāmatu.",
     "tools.openHost": "Atvērt {url}",
-    "tools.trustExtension": "Uzticēties paplašinājumam {id}"
+    "tools.trustExtension": "Uzticēties paplašinājumam {id}",
+    "explorer.untrustBoardMenu": "Atsaukt uzticēšanos",
+    "explorer.untrustBoardConfirmation": "Atsaukt uzticēšanos “{name}”? Faili paliks diskā.",
+    "explorer.boardNotTrusted": "Nav uzticama. Atveriet, lai pārskatītu atļaujas."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4379,6 +4382,9 @@
     "tools.searchSiteExtensionsPlaceholder": "2ddc6b74",
     "tools.openSiteExtensionsGuide": "78c4d192",
     "tools.openHost": "929fbb54",
-    "tools.trustExtension": "6f3710e4"
+    "tools.trustExtension": "6f3710e4",
+    "explorer.untrustBoardMenu": "b93aae58",
+    "explorer.untrustBoardConfirmation": "904bc765",
+    "explorer.boardNotTrusted": "4d6636d6"
   }
 }

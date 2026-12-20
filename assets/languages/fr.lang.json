@@ -2300,7 +2300,10 @@
     "tools.searchSiteExtensionsPlaceholder": "Rechercher des extensions de site…",
     "tools.openSiteExtensionsGuide": "Cliquez pour ouvrir le guide des extensions de site.",
     "tools.openHost": "Ouvrir {url}",
-    "tools.trustExtension": "Faire confiance à {id}"
+    "tools.trustExtension": "Faire confiance à {id}",
+    "explorer.untrustBoardMenu": "Retirer la confiance",
+    "explorer.untrustBoardConfirmation": "Retirer la confiance à {name} ? Ses fichiers resteront sur le disque.",
+    "explorer.boardNotTrusted": "Non approuvé. Ouvrez-le pour examiner les autorisations."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4379,6 +4382,9 @@
     "tools.searchSiteExtensionsPlaceholder": "2ddc6b74",
     "tools.openSiteExtensionsGuide": "78c4d192",
     "tools.openHost": "929fbb54",
-    "tools.trustExtension": "6f3710e4"
+    "tools.trustExtension": "6f3710e4",
+    "explorer.untrustBoardMenu": "b93aae58",
+    "explorer.untrustBoardConfirmation": "904bc765",
+    "explorer.boardNotTrusted": "4d6636d6"
   }
 }

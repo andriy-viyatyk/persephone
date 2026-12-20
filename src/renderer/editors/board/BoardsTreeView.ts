@@ -12,6 +12,8 @@ import { fpBasename } from "../../core/utils/file-path";
 import { boardDisplayText, boardMetadataKeys, ensureBoardDisplayText, onBoardDisplayTextChanged } from "../../api/boards/board-display-text";
 import { readBoardManifest } from "../../api/boards/board-manifest-io";
 import { type NormalizedBoardManifest } from "../../../shared/board/board-manifest-schema";
+import { t } from "../../../shared/i18n/t";
+import color from "../../theme/color";
 
 export interface BoardsTreeViewProps {
     name?: string;
@@ -20,6 +22,7 @@ export interface BoardsTreeViewProps {
     onOpenBoard: (root: string) => void;
     trailingVisible?: (root: string) => boolean;
     getBoardContextMenu?: (root: string) => MenuItem[] | undefined;
+    isBoardTrusted?: (root: string) => boolean;
     emptyMessage?: SlotText | Node;
     renderTrailing?: (root: string) => SlotContent;
     trailingElement?: (root: string) => Node | undefined;
@@ -44,6 +47,14 @@ export class BoardsTreeView extends VanillaView<BoardsTreeViewProps> {
     private readonly getContextMenu = (node: RootsTreeNode<"board">): MenuItem[] | undefined =>
         node.kind === "board" && node.root
             ? this.props.getBoardContextMenu?.(node.root)
+            : undefined;
+    private readonly getRowName = (node: RootsTreeNode<"board">): string | undefined => {
+        if (node.kind !== "board" || !node.root || !this.props.isBoardTrusted) return undefined;
+        return this.props.isBoardTrusted(node.root) ? "boards-board" : "boards-board-untrusted";
+    };
+    private readonly getTooltip = (node: RootsTreeNode<"board">): string | undefined =>
+        node.kind === "board" && node.root && this.props.isBoardTrusted?.(node.root) === false
+            ? t("explorer.boardNotTrusted")
             : undefined;
     private readonly getIconElement = (node: RootsTreeNode<"board">): Node => {
         const cached = this.iconElements.get(node.value);
@@ -136,6 +147,8 @@ export class BoardsTreeView extends VanillaView<BoardsTreeViewProps> {
             getDragData: this.props.getBoardDragData ? this.getDragData : undefined,
             onDragStartOverride: this.props.getBoardDragData ? this.onDragStartOverride : undefined,
             getContextMenu: this.getContextMenu,
+            getName: this.getRowName,
+            getTooltip: this.getTooltip,
             getIconElement: this.getIconElement,
             renderTrailing: this.renderTrailing,
             trailingElement: this.trailingElement,
@@ -146,7 +159,7 @@ export class BoardsTreeView extends VanillaView<BoardsTreeViewProps> {
 
     private projectNodes(): RootsTreeNode<"board">[] {
         for (const root of this.props.boards) this.warmBoard(root);
-        return buildRootsTree(
+        const nodes = buildRootsTree(
             this.props.boards.map(root => ({
                 root,
                 label: boardDisplayText(
@@ -159,6 +172,20 @@ export class BoardsTreeView extends VanillaView<BoardsTreeViewProps> {
             this.props.baseRoot,
             { leafKind: "board", leafIdPrefix: "board:" },
         );
+        const addUntrustedLabels = (items: RootsTreeNode<"board">[]): void => {
+            for (const item of items) {
+                if (item.kind === "board" && item.root && this.props.isBoardTrusted?.(item.root) === false) {
+                    const label = document.createElement("span");
+                    label.dataset.boardUntrustedLabel = "";
+                    label.textContent = item.label;
+                    label.style.color = this.selectedNode?.value === item.value ? color.text.selection : color.text.light;
+                    (item as unknown as { label: SlotContent }).label = label;
+                }
+                if (item.items) addUntrustedLabels(item.items);
+            }
+        };
+        addUntrustedLabels(nodes);
+        return nodes;
     }
 
     private warmBoard(root: string): void {

@@ -164,6 +164,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
         this.own(registeredTools.subscribeToolsets(() => this.refreshBody()));
         this.own(subscribeBusyBoardRoots(() => this.refreshBody()));
 
+        this.model.retryBoardDiscoveryOnShow();
         void boardRegistry.load().then(() => this.refreshBody());
         void registeredTools.ensureInitialized().then(() => this.refreshBody());
         this.refreshBody();
@@ -268,13 +269,15 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
 
     private refreshBody(): void {
         const rootPath = this.model.rootPath;
-        const boards = this.model.listBoards();
+        const entries = this.model.listBoardEntries();
+        const boards = entries.map(entry => entry.root);
         const toolsets = this.model.listToolsets();
 
         if (this.model.boardsTab === "boards") {
             this.pruneBusyIndicators(boards);
-            if (boards.length === 0) this.ensureEmptyBody();
-            else this.ensureBoardsBody(boards, rootPath);
+            if (boards.length === 0 && !this.model.boardDiscoveryReady) this.clearBody();
+            else if (boards.length === 0) this.ensureEmptyBody();
+            else this.ensureBoardsBody(boards, entries, rootPath);
         } else {
             this.disposeBusyIndicators();
             this.ensureToolsBody(toolsets, rootPath);
@@ -282,7 +285,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
         this.updateSwitchBar();
     }
 
-    private ensureBoardsBody(boards: string[], rootPath: string): void {
+    private ensureBoardsBody(boards: string[], entries: ReturnType<BoardsPanelEditor["listBoardEntries"]>, rootPath: string): void {
         const props = {
             name: "explorer-boards",
             boards,
@@ -290,6 +293,7 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
             onOpenBoard: (root: string) => this.model.openBoard(root),
             renderTrailing: (root: string): Node | undefined => this.renderTrailing(root),
             getBoardContextMenu: (root: string) => this.getBoardContextMenu(root),
+            isBoardTrusted: (root: string) => entries.find(entry => BoardRoot.from(entry.root).equals(root))?.trusted ?? false,
         };
         if (this.bodyKind !== "boards" || !(this.body instanceof BoardsTreeView)) {
             this.replaceBody(new BoardsTreeView(props), "boards");
@@ -324,6 +328,13 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
         } else {
             this.body.update(props);
         }
+    }
+
+    private clearBody(): void {
+        this.disposeBusyIndicators();
+        if (this.body) this.releaseChild(this.body);
+        this.body = undefined;
+        this.bodyKind = undefined;
     }
 
     private replaceBody(next: BodyView, kind: "boards" | "tools" | "empty"): void {
@@ -393,6 +404,9 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
     }
 
     private getBoardContextMenu(root: string): MenuItem[] {
+        const entry = this.model.listBoardEntries().find(candidate => BoardRoot.from(candidate.root).equals(root));
+        const bundled = boardRegistry.isBundled(root);
+        const permitted = entry?.trusted ?? boardRegistry.isPermitted(root);
         return [
             {
                 id: "open-in-new-tab",
@@ -414,21 +428,37 @@ export default class BoardsSecondaryView extends VanillaView<SecondaryViewProps<
                 icon: createIconElement("folder-open", { width: 14, height: 14 }),
                 onClick: () => { void app.pages.openPath(root); },
             },
-            ...(getPlatformFeature("desktop.boardShortcut").available ? [{
+            ...(permitted && getPlatformFeature("desktop.boardShortcut").available ? [{
                 id: "create-board-shortcut",
                 label: t("shell.createBoardShortcut"),
                 icon: createIconElement("open-link", { width: 14, height: 14 }),
                 onClick: () => { void createBoardShortcut(root); },
                 startGroup: true,
             }] : []),
-            {
+            ...(!bundled ? [{
                 id: "delete-board",
                 label: t("explorer.deleteBoardMenu"),
                 icon: createIconElement("delete", { width: 14, height: 14 }),
                 onClick: () => { void this.deleteBoard(root); },
                 startGroup: true,
-            },
+            }] : []),
+            ...(!bundled && permitted ? [{
+                id: "untrust-board",
+                label: t("explorer.untrustBoardMenu"),
+                icon: createIconElement("remove", { width: 14, height: 14 }),
+                onClick: () => { void this.untrustBoard(root); },
+                startGroup: true,
+            }] : []),
         ];
+    }
+
+    private async untrustBoard(root: string): Promise<void> {
+        const confirmed = await showConfirmationDialog({
+            title: t("explorer.untrustBoardMenu"),
+            message: t("explorer.untrustBoardConfirmation", { name: fpBasename(root) }),
+            buttons: [dialogButton(DialogButton.remove), dialogButton(DialogButton.cancel)],
+        });
+        if (confirmed !== DialogButton.cancel && confirmed) await boardLifecycle.unregister(root);
     }
 
     private getToolsetContextMenu(root: string): MenuItem[] {

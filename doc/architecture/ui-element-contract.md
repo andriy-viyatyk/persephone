@@ -247,6 +247,16 @@ Boards group is not rendered.
 | Sidebar width splitter | `[data-name="secondary-views-splitter"]` |
 | Explorer folder expand/collapse chevron | `[data-name="explorer-folder-expand"]` (scope to the Explorer panel) |
 
+The Boards panel leaf names repeat. Scope them to `[data-name="explorer-boards"]`, then match
+the row text or the panel's `boardEntries` state by root; `data-name` is a kind selector, not a
+board identity. `boards-board` means the board is permitted. `boards-board-untrusted` means the
+discovered board is not permitted and opens the existing trust view when clicked. Discovery does
+not grant permission. `pages[id].panels.boards.boardEntries` returns copied `{ root, trusted }`
+records, where `trusted` means permitted by the board registry.
+
+| Boards panel permitted board leaf (repeats) | `[data-name="explorer-boards"] [data-name="boards-board"]` |
+| Boards panel untrusted discovered board leaf (repeats) | `[data-name="explorer-boards"] [data-name="boards-board-untrusted"]` |
+
 These names repeat when pages are grouped. Scope a page's trigger through its containing
 `[data-name="page-slot"][data-page-id="<page id>"]`. The popover is a transient overlay; it
 emits the owning `data-page-id`, so its stage list can be scoped by

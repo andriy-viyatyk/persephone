@@ -282,6 +282,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── ts-project-registry.ts # Board-owned TypeScript project roots and file lookup
 │   ├── module-service-status.ts # MainSnapshotMirror for main-owned module-service status
 │   ├── boards/board-registry.ts # MainSnapshotMirror of the full board trust/grant/file-access snapshot
+│   ├── boards/board-panel-discovery.ts # Direct .boards child discovery and trusted-root merge for the Explorer-sibling panel
 │   ├── boards/board-lifecycle.ts # Shared board removal, rename, install, and idle lifecycle
 │   ├── boards.ts           # IBoards implementation (app.boards) — board lifecycle, trusted-board shortcut/window operations, and published-catalog ops (search/download/install/uninstall/updates)
 │   ├── internal.ts         # Disposable utilities (wrapSubscription, etc.)
@@ -865,7 +866,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── board-file-icons.ts         # Resolves board-requested file names to deduplicated data URLs using Persephone's file-icon resolver
 │   │   ├── BoardWebview.ts            # Thin native iframe view; creates and retires its BoardFrameSession
 │   │   ├── BoardsPanelEditorModel.ts # Independent optional "boards" panel editor and Explorer-root binding
-│   │   ├── BoardsSecondaryView.ts     # Trusted boards and registered toolsets under the Explorer root
+│   │   ├── BoardsPanelDiscovery.ts # Panel-lifetime scan/watch coordinator
+│   │   ├── BoardsSecondaryView.ts     # Discovered/permitted boards and registered toolsets under the Explorer root
 │   │   ├── BoardsTreeView.ts         # Reusable native boards tree (single-root + multi-root; folder-compacted; click / trailing / context-menu slots)
 │   │   ├── BoardTargetModel.ts       # Board automation host for narrow target interfaces
 │   │   ├── board-theme.ts            # computeBoardThemePalette + BOARD_TOKEN_VARS (--p-* contract)

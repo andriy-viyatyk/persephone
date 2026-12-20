@@ -2245,7 +2245,10 @@
     "tools.searchSiteExtensionsPlaceholder": "Websiteerweiterungen suchen…",
     "tools.openSiteExtensionsGuide": "Klicken, um den Leitfaden zu Websiteerweiterungen zu öffnen.",
     "tools.openHost": "{url} öffnen",
-    "tools.trustExtension": "{id} vertrauen"
+    "tools.trustExtension": "{id} vertrauen",
+    "explorer.untrustBoardMenu": "Vertrauen entziehen",
+    "explorer.untrustBoardConfirmation": "Vertrauen für {name} entziehen? Die Dateien bleiben auf dem Datenträger.",
+    "explorer.boardNotTrusted": "Board wird nicht vertraut. Öffnen, um die Berechtigungen zu prüfen."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4324,6 +4327,9 @@
     "tools.searchSiteExtensionsPlaceholder": "2ddc6b74",
     "tools.openSiteExtensionsGuide": "78c4d192",
     "tools.openHost": "929fbb54",
-    "tools.trustExtension": "6f3710e4"
+    "tools.trustExtension": "6f3710e4",
+    "explorer.untrustBoardMenu": "b93aae58",
+    "explorer.untrustBoardConfirmation": "904bc765",
+    "explorer.boardNotTrusted": "4d6636d6"
   }
 }

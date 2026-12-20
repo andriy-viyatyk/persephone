@@ -2190,7 +2190,10 @@
     "tools.searchSiteExtensionsPlaceholder": "사이트 확장 검색…",
     "tools.openSiteExtensionsGuide": "클릭하여 사이트 확장 가이드 열기",
     "tools.openHost": "{url} 열기",
-    "tools.trustExtension": "{id} 신뢰"
+    "tools.trustExtension": "{id} 신뢰",
+    "explorer.untrustBoardMenu": "신뢰 취소",
+    "explorer.untrustBoardConfirmation": "{name}의 신뢰를 취소하시겠습니까? 파일은 디스크에 남습니다.",
+    "explorer.boardNotTrusted": "신뢰되지 않음. 열어 권한을 검토하세요."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4269,6 +4272,9 @@
     "tools.searchSiteExtensionsPlaceholder": "2ddc6b74",
     "tools.openSiteExtensionsGuide": "78c4d192",
     "tools.openHost": "929fbb54",
-    "tools.trustExtension": "6f3710e4"
+    "tools.trustExtension": "6f3710e4",
+    "explorer.untrustBoardMenu": "b93aae58",
+    "explorer.untrustBoardConfirmation": "904bc765",
+    "explorer.boardNotTrusted": "4d6636d6"
   }
 }

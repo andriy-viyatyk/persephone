@@ -1491,7 +1491,7 @@ Script API types are defined in `/src/renderer/api/types/`:
 | `app.d.ts` | `IApp` — root application interface |
 | `page.d.ts` | `IPage`, `IPageInfo` — page/tab interface |
 | `pages.d.ts` | `IPageCollection` — pages management |
-| `page-panels.d.ts` | `IPagePanel`, `IPagePanels`, and panel child nodes — live page sidebar panel surface |
+| `page-panels.d.ts` | `IPagePanel`, `IPagePanels`, and panel child nodes — live page sidebar panel surface, including the Boards panel roots and permitted-state records |
 | `archive-editor.d.ts` | `IArchiveEditor` — archive entries and extraction |
 | `env-vars-editor.d.ts` | `IEnvVarsEditor` — environment-variable state and actions |
 | `folder-view-editor.d.ts` | `IFolderViewEditor` — provider-backed folder navigation |

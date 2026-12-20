@@ -2245,7 +2245,10 @@
     "tools.searchSiteExtensionsPlaceholder": "Webhelybővítmények keresése…",
     "tools.openSiteExtensionsGuide": "Kattintson a webhelybővítmények útmutatójának megnyitásához.",
     "tools.openHost": "{url} megnyitása",
-    "tools.trustExtension": "{id} megbízhatónak jelölése"
+    "tools.trustExtension": "{id} megbízhatónak jelölése",
+    "explorer.untrustBoardMenu": "Bizalom visszavonása",
+    "explorer.untrustBoardConfirmation": "Visszavonja a(z) {name} iránti bizalmat? A fájljai a lemezen maradnak.",
+    "explorer.boardNotTrusted": "Nem megbízható. Nyissa meg az engedélyek áttekintéséhez."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4324,6 +4327,9 @@
     "tools.searchSiteExtensionsPlaceholder": "2ddc6b74",
     "tools.openSiteExtensionsGuide": "78c4d192",
     "tools.openHost": "929fbb54",
-    "tools.trustExtension": "6f3710e4"
+    "tools.trustExtension": "6f3710e4",
+    "explorer.untrustBoardMenu": "b93aae58",
+    "explorer.untrustBoardConfirmation": "904bc765",
+    "explorer.boardNotTrusted": "4d6636d6"
   }
 }

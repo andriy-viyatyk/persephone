@@ -2300,7 +2300,10 @@
     "tools.searchSiteExtensionsPlaceholder": "Cerca estensioni del sito…",
     "tools.openSiteExtensionsGuide": "Fai clic per aprire la guida delle estensioni del sito.",
     "tools.openHost": "Apri {url}",
-    "tools.trustExtension": "Considera attendibile {id}"
+    "tools.trustExtension": "Considera attendibile {id}",
+    "explorer.untrustBoardMenu": "Revoca fiducia",
+    "explorer.untrustBoardConfirmation": "Revocare la fiducia in {name}? I suoi file rimarranno sul disco.",
+    "explorer.boardNotTrusted": "Non attendibile. Apri per esaminare le autorizzazioni."
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4379,6 +4382,9 @@
     "tools.searchSiteExtensionsPlaceholder": "2ddc6b74",
     "tools.openSiteExtensionsGuide": "78c4d192",
     "tools.openHost": "929fbb54",
-    "tools.trustExtension": "6f3710e4"
+    "tools.trustExtension": "6f3710e4",
+    "explorer.untrustBoardMenu": "b93aae58",
+    "explorer.untrustBoardConfirmation": "904bc765",
+    "explorer.boardNotTrusted": "4d6636d6"
   }
 }
