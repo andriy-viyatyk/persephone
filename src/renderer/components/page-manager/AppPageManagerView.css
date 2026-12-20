@@ -13,6 +13,12 @@
         isolation: isolate;
     }
 
+    /* A fullscreen web video (the browser's [data-html-fullscreen] wrapper) must cover the whole window, tabs
+       included; the slot's stacking context would trap its z-index below the tab bar. */
+    .pages-container [data-name="page-slot"]:has([data-html-fullscreen]) {
+        isolation: auto;
+    }
+
     .pages-container [data-name="page-slot"][data-popover] {
         box-sizing: border-box;
         background: var(--color-bg-default, transparent);
