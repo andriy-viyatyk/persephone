@@ -145,6 +145,11 @@ jobs:
             ELF_COUNT=$((ELF_COUNT + 1))
             [[ "$candidate" != "$UNPACKED/mneme" ]] || MNEME_INSPECTED=1
             [[ "$candidate" != "$UNPACKED/persephone-snip" ]] || SNIP_INSPECTED=1
+            # A statically linked binary (the bundled Git's git-lfs is a static Go build) has no dynamic
+            # symbols, so it needs no GLIBC version; objdump -T rejects it as "not a dynamic object".
+            if [[ "$description" == *"statically linked"* ]]; then
+              return 0
+            fi
             objdump_output="$(mktemp)"
             if ! objdump -T -- "$candidate" > "$objdump_output"; then
               echo "objdump failed for ELF: $candidate" >&2
