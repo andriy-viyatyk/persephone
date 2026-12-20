@@ -2360,7 +2360,14 @@
     "explorer.untrustBoardConfirmation": "Atšaukti „{name}“ pasitikėjimą? Failai liks diske.",
     "explorer.boardNotTrusted": "Nepatikima. Atidarykite, kad peržiūrėtumėte teises.",
     "shell.keepScreenAwake": "Neišjungti ekrano",
-    "shell.keepScreenAwakeOn": "Neišjungti ekrano: įjungta"
+    "shell.keepScreenAwakeOn": "Neišjungti ekrano: įjungta",
+    "api.bundledTerminalUnavailableFallback": "Persephone terminalas nepasiekiamas; bandomas išorinis terminalas.",
+    "board.replacedByBundledLabel": "Pakeitimas",
+    "board.replacedByBundled": "Pakeista integruota lenta {name}. Šis įdiegimas lieka diske, kol jo nepašalinsite.",
+    "board.trustedButReplaced": "Patikima · pakeista integruota lenta",
+    "settings.terminalTargetLabel": "„Atidaryti terminalą čia“ paskirtis",
+    "settings.terminalTargetPersephone": "Persephone terminalas",
+    "settings.terminalTargetExternal": "Išorinis terminalas"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4444,6 +4451,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

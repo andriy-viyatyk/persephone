@@ -12,7 +12,9 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ## Version 5.0.26 (Upcoming)
 
-*No changes yet.*
+### New Features
+
+- **Terminal is built in.** The Terminal board now ships with Persephone: local shells in a Persephone tab with nothing to install (SSH sessions still need the SSH board). **Open Terminal here** on a folder opens it in that folder; switch back to your external terminal in **Settings → Terminal**. A Terminal board installed earlier from the catalog stays on disk but is no longer used, and Board Info offers to remove it.
 
 ---
 

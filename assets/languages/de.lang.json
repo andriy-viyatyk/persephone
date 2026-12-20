@@ -2250,7 +2250,14 @@
     "explorer.untrustBoardConfirmation": "Vertrauen für {name} entziehen? Die Dateien bleiben auf dem Datenträger.",
     "explorer.boardNotTrusted": "Board wird nicht vertraut. Öffnen, um die Berechtigungen zu prüfen.",
     "shell.keepScreenAwake": "Bildschirm eingeschaltet lassen",
-    "shell.keepScreenAwakeOn": "Bildschirm eingeschaltet lassen: Ein"
+    "shell.keepScreenAwakeOn": "Bildschirm eingeschaltet lassen: Ein",
+    "api.bundledTerminalUnavailableFallback": "Persephone-Terminal ist nicht verfügbar; das externe Terminal wird versucht.",
+    "board.replacedByBundledLabel": "Ersatz",
+    "board.replacedByBundled": "Ersetzt durch das integrierte Board {name}. Diese Installation bleibt auf dem Datenträger, bis Sie sie entfernen.",
+    "board.trustedButReplaced": "Vertrauenswürdig · durch integriertes Board ersetzt",
+    "settings.terminalTargetLabel": "Ziel für „Terminal hier öffnen“",
+    "settings.terminalTargetPersephone": "Persephone-Terminal",
+    "settings.terminalTargetExternal": "Externes Terminal"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4334,6 +4341,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

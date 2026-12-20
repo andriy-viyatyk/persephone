@@ -16,7 +16,7 @@ import {
 } from "../../theme/icons";
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import { t } from "../../../shared/i18n/t";
-import { getPlatformFeature } from "../../../shared/platform-features";
+import { isOpenTerminalHereAvailable } from "../../api/terminal";
 
 export interface ItemMenuActions {
     createFile(directory: string): void;
@@ -207,7 +207,7 @@ export function getFolderMenuItems(options: FolderMenuOptions): MenuItem[] {
 
     pushEditGroup(items, { provider, item, directory, actions, allowRenameDelete: !isRoot });
 
-    if (policy.localFilesystem && getPlatformFeature("terminal.launch").available) {
+    if (policy.localFilesystem && isOpenTerminalHereAvailable()) {
         items.push({
             startGroup: true,
             id: "open-terminal-here",

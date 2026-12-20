@@ -124,6 +124,13 @@ See the [Scripting API Reference](../scripting/api/app-proc-and-boards.md#boards
 
 > **Publishing a board to the catalog?** A `board-manifest.json` can declare `"screenshot": "screenshot.png"` (a file name, not a path) to give the board a screenshot on its catalog card and Board Info page. This only applies to boards published through the `persephone-boards` project — see that repository's own documentation for the full publishing contract.
 
+### Retiring a catalog offer
+
+A `board-manifest.json` can declare `"retiredInAppVersion": "5.0.26"` to hide a catalog board from
+search and install offers in that Persephone version and newer; earlier versions still offer it. An
+installed copy keeps working, and Board Info still manages its versions. Terminal was retired this
+way when it became a built-in board in 5.0.26.
+
 ---
 
 ## Recommended components

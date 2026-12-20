@@ -105,6 +105,7 @@ async function buildBoardsCatalog() {
                 date: version === "99.0.0" ? "2026-01-03T00:00:00.000Z" : version === "1.1.0" ? "2026-01-02T00:00:00.000Z" : "2026-01-01T00:00:00.000Z",
                 notes: `US-2095 fixture version ${version}`,
                 ...(manifest.minAppVersion ? { minAppVersion: manifest.minAppVersion } : {}),
+                ...(manifest.retiredInAppVersion ? { retiredInAppVersion: manifest.retiredInAppVersion } : {}),
                 archive: archiveInfo,
             });
         }
@@ -112,8 +113,9 @@ async function buildBoardsCatalog() {
         const latest = versionRecords.find((entry) => entry.version === "1.1.0") ?? versionRecords[0];
         boardEntries.push({
             id,
-            name: id === "us2095-versioned" ? "US-2095 Versioned Board" : "US-2095 Bad SHA Board",
+            name: id === "us2095-versioned" ? "US-2095 Versioned Board" : id === "us2432-retired" ? "US-2432 Retired Board" : "US-2095 Bad SHA Board",
             version: latest.version,
+            ...(latest.retiredInAppVersion ? { retiredInAppVersion: latest.retiredInAppVersion } : {}),
             ...(id === "us2095-versioned" ? { screenshot: "catalog.svg" } : {}),
             archive: latest.archive,
         });

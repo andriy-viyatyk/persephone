@@ -1,6 +1,6 @@
 import { t } from "../../../shared/i18n/t";
 import { createLinkData } from "../../../shared/link-data";
-import { getPlatformFeature } from "../../../shared/platform-features";
+import { isOpenTerminalHereAvailable } from "../../api/terminal";
 import { app } from "../../api/app";
 import { api } from "../../../ipc/renderer/api";
 import { libraryService } from "../../api/library-service";
@@ -80,7 +80,7 @@ const genericMenu = (context: MenuBarFolderUiContext, folder: MenuFolder): MenuI
             onClick: () => { if (folder.path) api.showFolder(folder.path); },
         },
     ];
-    if (getPlatformFeature("terminal.launch").available) {
+    if (isOpenTerminalHereAvailable()) {
         items.push({
             id: "open-terminal-here",
             label: t("shell.openTerminalHere"),

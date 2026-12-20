@@ -2250,7 +2250,14 @@
     "explorer.untrustBoardConfirmation": "Visszavonja a(z) {name} iránti bizalmat? A fájljai a lemezen maradnak.",
     "explorer.boardNotTrusted": "Nem megbízható. Nyissa meg az engedélyek áttekintéséhez.",
     "shell.keepScreenAwake": "Képernyő ébren tartása",
-    "shell.keepScreenAwakeOn": "Képernyő ébren tartása: be"
+    "shell.keepScreenAwakeOn": "Képernyő ébren tartása: be",
+    "api.bundledTerminalUnavailableFallback": "A Persephone terminál nem érhető el; a külső terminál kerül megnyitásra.",
+    "board.replacedByBundledLabel": "Helyettesítés",
+    "board.replacedByBundled": "A beépített {name} tábla helyettesíti. Ez a telepítés a lemezen marad, amíg el nem távolítja.",
+    "board.trustedButReplaced": "Megbízható · beépített tábla helyettesíti",
+    "settings.terminalTargetLabel": "„Terminál megnyitása itt” célja",
+    "settings.terminalTargetPersephone": "Persephone terminál",
+    "settings.terminalTargetExternal": "Külső terminál"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4334,6 +4341,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

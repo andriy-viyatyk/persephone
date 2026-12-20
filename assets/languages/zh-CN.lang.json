@@ -2195,7 +2195,14 @@
     "explorer.untrustBoardConfirmation": "取消对“{name}”的信任？其文件仍会保留在磁盘上。",
     "explorer.boardNotTrusted": "不受信任。打开以查看权限。",
     "shell.keepScreenAwake": "保持屏幕常亮",
-    "shell.keepScreenAwakeOn": "保持屏幕常亮：已开启"
+    "shell.keepScreenAwakeOn": "保持屏幕常亮：已开启",
+    "api.bundledTerminalUnavailableFallback": "Persephone 终端不可用，正在尝试外部终端。",
+    "board.replacedByBundledLabel": "替代",
+    "board.replacedByBundled": "已被内置面板 {name} 替代。此安装会保留在磁盘上，直到你将其删除。",
+    "board.trustedButReplaced": "已信任 · 已被内置面板替代",
+    "settings.terminalTargetLabel": "“在此处打开终端”的打开位置",
+    "settings.terminalTargetPersephone": "Persephone 终端",
+    "settings.terminalTargetExternal": "外部终端"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4279,6 +4286,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

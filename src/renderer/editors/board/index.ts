@@ -1,8 +1,8 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { TComponentState } from "../../core/state/state";
 import { decodePersephoneBoardLink } from "../../content/persephone-board-link";
-import { customEditorRegistry } from "../../api/boards/custom-editor-registry";
 import { boardRegistry } from "../../api/boards/board-registry";
+import { customEditorRegistry } from "../../api/boards/custom-editor-registry";
 import { fpBasename } from "../../core/utils/file-path";
 import {
     BoardEditorModel,
@@ -183,8 +183,9 @@ export const boardModule = defineEditorModule(BoardEditorModel, {
     },
     newEditorModel: async (filePath?: string) => {
         const link = filePath ? decodePersephoneBoardLink(filePath) : undefined;
+        const resolvedRoot = link ? await boardRegistry.resolvePersistedRoot(link.boardRoot) : undefined;
         const model = link
-            ? await createBoardEditor({ kind: "plain", boardRoot: link.boardRoot })
+            ? await createBoardEditor({ kind: "plain", boardRoot: resolvedRoot ?? link.boardRoot })
             : createPlainBoardEditor();
         return model as unknown as EditorModel;
     },

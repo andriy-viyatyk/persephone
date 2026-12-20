@@ -22,6 +22,7 @@ The catalogue families are **Text and code**, **Structured data**, **Viewers and
 | Grid Editor | `grid-json`, `grid-csv`, `grid-jsonl` | JSON, CSV, and JSONL tables | [Grid Editor](./grid.md) |
 | Link Editor | `link-view` | `.link.json` link collections | [Links](./links.md) |
 | REST Client board | `board-editor:<root>` | `.rest.json` HTTP collections | [REST Client](./rest-client.md) |
+| Terminal board | `board-editor:<root>` | Local shell sessions and terminal tabs | [Terminal](./terminal.md) |
 | Environment Variables | `env-vars-view` | Board environment profiles | [Environment Variables](./env-vars.md) |
 | Log View | `log-view` | `.log.jsonl` structured log output | [Log View](./log-view.md) |
 | Markdown Preview | `md-view` | Markdown documents | [Markdown Preview](./markdown.md) |

@@ -139,6 +139,7 @@ export interface PublishedBoardInfo {
     editorKind?: BoardEditorKind;
     standalone?: boolean;
     minAppVersion?: string;
+    retiredInAppVersion?: string;
     /** Screenshot file name inside the board's catalog folder (e.g. `"screenshot.png"`).
      *  A bare name by contract — never a path or a URL; see `isSafeAssetName`. */
     screenshot?: string;
@@ -174,6 +175,7 @@ export interface PublishedBoardVersion {
     date?: string;
     notes?: string;
     minAppVersion?: string;
+    retiredInAppVersion?: string;
     archive: PublishedBoardArchive;
 }
 

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terminal</title>
+  <link rel="stylesheet" href="./board-base.css">
+  <link rel="stylesheet" href="./lib/xterm.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="workspace" data-i18n-aria-label="app.workspace">
+    <aside id="tab-panel" hidden>
+      <div id="tab-scroller">
+        <div id="tab-rows" role="listbox" data-i18n-aria-label="panel.terminals"></div>
+        <!-- The add row sits under the tabs, like the browser page's. In a compact panel only "+" shows; the shell
+             chevron moves to the floating part that tab-list.js shows on hover. -->
+        <div id="new-tab-row">
+          <button id="new-tab" type="button" data-i18n-aria-label="action.newTerminal"
+            data-i18n-title="action.newTerminal"><svg class="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button id="new-tab-menu" type="button" class="menu-trigger"
+            data-i18n-aria-label="action.otherShells" data-i18n-title="action.otherShells"></button>
+        </div>
+      </div>
+      <div id="empty" hidden><p data-i18n="state.empty">No terminal sessions yet.</p><button class="p-btn primary empty-new" type="button" data-i18n="action.newTerminal">New terminal</button></div>
+    </aside>
+    <div id="splitter" role="separator" aria-orientation="vertical" data-i18n-aria-label="panel.resize" tabindex="0" hidden></div>
+    <section id="terminal-region">
+      <div id="terminal-area"></div>
+      <div id="search" hidden><input id="search-input" type="search" data-i18n-aria-label="action.search" data-i18n-placeholder="search.placeholder"><button id="search-prev" type="button" data-i18n-aria-label="search.previous">↑</button><button id="search-next" type="button" data-i18n-aria-label="search.next">↓</button><button id="search-close" type="button" data-i18n-aria-label="action.close">×</button></div>
+    </section>
+  </main>
+  <script src="./lib/terminal-vendors.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

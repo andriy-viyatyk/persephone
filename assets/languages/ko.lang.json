@@ -2195,7 +2195,14 @@
     "explorer.untrustBoardConfirmation": "{name}의 신뢰를 취소하시겠습니까? 파일은 디스크에 남습니다.",
     "explorer.boardNotTrusted": "신뢰되지 않음. 열어 권한을 검토하세요.",
     "shell.keepScreenAwake": "화면 켜짐 유지",
-    "shell.keepScreenAwakeOn": "화면 켜짐 유지: 켜짐"
+    "shell.keepScreenAwakeOn": "화면 켜짐 유지: 켜짐",
+    "api.bundledTerminalUnavailableFallback": "Persephone 터미널을 사용할 수 없어 외부 터미널을 시도합니다.",
+    "board.replacedByBundledLabel": "대체",
+    "board.replacedByBundled": "기본 제공 {name} 보드로 대체되었습니다. 이 설치본은 제거할 때까지 디스크에 남아 있습니다.",
+    "board.trustedButReplaced": "신뢰됨 · 기본 제공 보드로 대체됨",
+    "settings.terminalTargetLabel": "'여기서 터미널 열기' 대상",
+    "settings.terminalTargetPersephone": "Persephone 터미널",
+    "settings.terminalTargetExternal": "외부 터미널"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4279,6 +4286,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

@@ -18,6 +18,7 @@ export const apiCatalog = {
     failedToOpenNamedFile: { message: "Failed to open {name}", note: "Error notification; `{name}` is the failed file or folder's basename." },
     failedToOpenEditor: { message: "Failed to open \"{editorId}\"" },
     failedToOpenTerminal: { message: "Failed to open terminal." },
+    bundledTerminalUnavailableFallback: { message: "Persephone Terminal is unavailable; trying the external terminal." },
     fileNotFound: { message: "File not found: {name}", note: "Error notification; `{name}` is the requested file's basename." },
     failedToOpenFolder: { message: "Failed to open folder: {error}" },
     failedToOpenNamedFileWithError: { message: "Failed to open {name}: {error}", note: "Page-open error; `{name}` is the new file's basename." },

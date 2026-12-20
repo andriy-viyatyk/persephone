@@ -69,8 +69,8 @@ export const EXTERNAL_EXECUTABLE_SETTINGS = {
         win32: {
             fieldLabelKey: "settings.groupTitleTerminal",
             emptyTextKey: "settings.autoDetectTerminal",
-            comment: "Terminal launched by \"Open Terminal here\".\nCommand name or absolute path — pwsh, powershell, cmd, or wt.\nLeave empty to auto-detect on first use (pwsh -> powershell -> cmd).",
-            purpose: "The command used by Open Terminal here; empty auto-detects pwsh, powershell, or cmd.",
+            comment: "External terminal launched by \"Open Terminal here\".\nCommand name or absolute path — pwsh, powershell, cmd, or wt.\nLeave empty to auto-detect on first use (pwsh -> powershell -> cmd).",
+            purpose: "External command for Open Terminal here when terminal.open-in is external; empty auto-detects pwsh, powershell, or cmd.",
             sectionDescription: "Choose the command used by Open Terminal here.",
             helpKey: "settings.terminalDescription",
             entry: "choice-list",
@@ -78,8 +78,8 @@ export const EXTERNAL_EXECUTABLE_SETTINGS = {
         linux: {
             fieldLabelKey: "settings.groupTitleTerminal",
             emptyTextKey: "settings.autoDetect",
-            comment: "Terminal launched by \"Open Terminal here\".\nExecutable name or absolute path only; use a wrapper script when extra arguments are needed.\nLeave empty to auto-detect an installed terminal on first use.",
-            purpose: "Executable name or absolute path used by Open Terminal here; empty detects the first installed terminal.",
+            comment: "External terminal launched by \"Open Terminal here\".\nExecutable name or absolute path only; use a wrapper script when extra arguments are needed.\nLeave empty to auto-detect an installed terminal on first use.",
+            purpose: "External executable for Open Terminal here when terminal.open-in is external; empty detects the first installed terminal.",
             sectionDescription: "Choose the executable used by Open Terminal here.",
             helpKey: "settings.terminalLinuxDescription",
             entry: "command-text",

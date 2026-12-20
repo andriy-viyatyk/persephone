@@ -3,12 +3,12 @@ import type { BoardTrustSnapshot } from "./board-trust-snapshot-builder";
 import { openWindows } from "./open-windows";
 
 class BoardSnapshotBroadcaster {
-    private snapshot: BoardSnapshot = { revision: 0, boards: [], disabledBundled: [] };
+    private snapshot: BoardSnapshot = { revision: 0, boards: [], disabledBundled: [], replacements: {} };
     private serialized = "";
 
     /** Send when the content differs from the last publish; a repeat is not a new revision. */
     publish(trust: BoardTrustSnapshot): void {
-        const content = { boards: trust.entries, disabledBundled: trust.disabledBundled };
+        const content = { boards: trust.entries, disabledBundled: trust.disabledBundled, replacements: trust.replacements };
         const serialized = JSON.stringify(content);
         if (serialized === this.serialized) return;
         this.serialized = serialized;

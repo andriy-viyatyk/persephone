@@ -12,6 +12,7 @@ import { boardIdentity } from "../shared/board/board-stable-identity";
 import { boardManifestCompatibility } from "../shared/board/board-manifest-queries";
 import { boardDisplayName } from "./board-manifest-reader";
 import type { TrustedBoardGrant } from "./board-trust-store";
+import { selectActiveBoardSources } from "../shared/board/board-bundled-replacement";
 
 export interface BoardSource {
     root: string;
@@ -25,6 +26,7 @@ export interface BoardTrustSnapshot {
     /** The renderer-facing board list; the broadcaster turns it into a `BoardSnapshot`. */
     entries: BoardSnapshotEntry[];
     disabledBundled: DisabledBundledBoard[];
+    replacements: Record<string, string>;
     /** "file-access": only `entries[].fileAccess` changed since the previous snapshot. */
     change: "rebuild" | "file-access";
 }
@@ -177,14 +179,18 @@ function buildClaims(trusted: readonly BoardSource[], bundled: readonly BoardSou
 export function buildBoardTrustSnapshot(sources: BoardTrustSources): BoardTrustBuild {
     const reduced = reduceGrants(sources.grants, sources.trusted);
     const grants = reduced.grants;
+    const selected = selectActiveBoardSources(sources.trusted, sources.bundled);
+    const trusted = selected.trusted.map((item) => item.source);
+    const bundled = selected.bundled.map((item) => item.source);
     return {
         grants,
         reductions: reduced.reductions,
         snapshot: {
-            serviceSnapshot: buildServiceSnapshot(grants, sources.trusted, sources.bundled),
-            claims: buildClaims(sources.trusted, sources.bundled),
-            entries: buildEntries(grants, sources.trusted, sources.bundled),
+            serviceSnapshot: buildServiceSnapshot(grants, trusted, bundled),
+            claims: buildClaims(trusted, bundled),
+            entries: buildEntries(grants, trusted, bundled),
             disabledBundled: [...sources.disabledBundled],
+            replacements: selected.replacements,
             change: "rebuild",
         },
     };

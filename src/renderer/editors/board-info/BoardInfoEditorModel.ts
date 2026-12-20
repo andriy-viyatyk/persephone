@@ -135,6 +135,9 @@ export interface BoardPropsInfo {
     installedVersion?: string;
     /** `boardRoot` no longer points at a board folder (deleted externally). */
     missing?: boolean;
+    replacementRoot?: string;
+    replacementName?: string;
+    trustedButReplaced: boolean;
 }
 
 export interface BoardInfoEditorState extends EditorStateBase {
@@ -436,6 +439,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
                     name: fpBasename(root),
                     root,
                     trusted: false,
+                    trustedButReplaced: false,
                     isCatalogInstall: false,
                     isBundled: false,
                     missing: true,
@@ -452,6 +456,8 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         if (manifest) await ensureBoardDisplayText(root, manifest); if (reloadRegistry) await boardRegistry.reload();
         if (!this.isCurrentPropertiesLoad(root, generation)) return;
         const permissionSnapshot = boardRegistry.permissionSnapshot(root);
+        const replacementRoot = boardRegistry.replacementRoot(root);
+        const replacement = replacementRoot ? boardRegistry.bundled().find((board) => board.root === replacementRoot) : undefined;
         const fileAccessGrants = boardRegistry.fileAccess(root);
         const assoc = manifest?.association ?? null;
         const minBridgeVersion = normalizeVersionRequirement(manifest?.minBridgeVersion);
@@ -517,6 +523,9 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             catalogId: reg?.id,
             ...owningSourceProps(reg),
             installedVersion: reg?.version ?? manifest?.version,
+            replacementRoot,
+            replacementName: replacement?.manifest.name ?? replacement?.id,
+            trustedButReplaced: boardRegistry.isSuppressed(root),
         };
         this.state.update((s) => {
             s.props = props;

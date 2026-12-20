@@ -275,7 +275,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── mneme-client.ts     # Typed Mneme tool client — owns tool calls, result parsing, progress parsing, and root index inventory
 │   ├── mneme-types.ts      # Shared Mneme tool result and domain types
 │   ├── proc.ts             # IProc implementation (app.proc.execute) — the ipcRenderer transport for the shared execute() handle (shared/execute-handle.ts); compile-time drift guard keeps it in sync with runner-channels.ts
-│   ├── terminal.ts         # openTerminalAt(dir) helper — reads terminal.command, auto-detects pwsh→powershell→cmd on first use and saves it, then launches ("Open Terminal here")
+│   ├── terminal.ts         # "Open Terminal here" target and availability policy; opens the bundled Terminal board or the configured external terminal
 │   ├── module-service.ts   # Renderer client for main-routed service requests, direct board channels, and the optional per-window host-renderer lease
 │   ├── module-service-tree-availability.ts # Board-root/type notifications when a tree provider registers again
 │   ├── board-service-settings.ts # Trust- and service-gated settings reads/subscriptions for host-managed board services

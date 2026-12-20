@@ -20,6 +20,7 @@ export interface ZipBoardOffer {
     id: string;
     version: string;
     minAppVersion?: string;
+    retiredInAppVersion?: string;
     sourceKey?: string;
     isDefault?: boolean;
     archive?: { url: string; size: number; sha256: string };

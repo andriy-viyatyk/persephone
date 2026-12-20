@@ -2305,7 +2305,14 @@
     "explorer.untrustBoardConfirmation": "Retirer la confiance à {name} ? Ses fichiers resteront sur le disque.",
     "explorer.boardNotTrusted": "Non approuvé. Ouvrez-le pour examiner les autorisations.",
     "shell.keepScreenAwake": "Garder l’écran allumé",
-    "shell.keepScreenAwakeOn": "Garder l’écran allumé : activé"
+    "shell.keepScreenAwakeOn": "Garder l’écran allumé : activé",
+    "api.bundledTerminalUnavailableFallback": "Le terminal Persephone n’est pas disponible ; essai du terminal externe.",
+    "board.replacedByBundledLabel": "Remplacement",
+    "board.replacedByBundled": "Remplacé par le tableau intégré {name}. Cette installation reste sur le disque jusqu’à ce que vous la supprimiez.",
+    "board.trustedButReplaced": "Approuvé · remplacé par un tableau intégré",
+    "settings.terminalTargetLabel": "Cible de « Ouvrir le terminal ici »",
+    "settings.terminalTargetPersephone": "Terminal Persephone",
+    "settings.terminalTargetExternal": "Terminal externe"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4389,6 +4396,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

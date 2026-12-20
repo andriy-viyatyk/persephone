@@ -2195,7 +2195,14 @@
     "explorer.untrustBoardConfirmation": "「{name}」の信頼を取り消しますか？ファイルはディスクに残ります。",
     "explorer.boardNotTrusted": "信頼されていません。開いてアクセス許可を確認してください。",
     "shell.keepScreenAwake": "画面をスリープさせない",
-    "shell.keepScreenAwakeOn": "画面をスリープさせない：オン"
+    "shell.keepScreenAwakeOn": "画面をスリープさせない：オン",
+    "api.bundledTerminalUnavailableFallback": "Persephone ターミナルを利用できません。外部ターミナルを試します。",
+    "board.replacedByBundledLabel": "置き換え",
+    "board.replacedByBundled": "組み込みの {name} ボードに置き換えられました。このインストールは削除するまでディスクに残ります。",
+    "board.trustedButReplaced": "信頼済み · 組み込みボードに置き換え済み",
+    "settings.terminalTargetLabel": "「ここでターミナルを開く」の開き先",
+    "settings.terminalTargetPersephone": "Persephone ターミナル",
+    "settings.terminalTargetExternal": "外部ターミナル"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4279,6 +4286,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

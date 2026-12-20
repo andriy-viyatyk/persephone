@@ -4,6 +4,7 @@ import { openWindows } from "./open-windows";
 import { getPublishedBoardsCatalogBase } from "./test-mode/published-boards-catalog";
 import { isBoardEditorKind } from "../shared/board/board-manifest-schema";
 import { isSafeBoardId } from "../shared/board/board-data-id";
+import { normalizeVersionRequirement } from "../shared/version-utils";
 import {
     PublishedBoardInfo,
     PublishedBoardsCatalog,
@@ -152,6 +153,7 @@ function validateBoard(entry: unknown): PublishedBoardInfo | null {
         editorKind,
         standalone: typeof e.standalone === "boolean" ? e.standalone : undefined,
         minAppVersion: typeof e.minAppVersion === "string" ? e.minAppVersion : undefined,
+        retiredInAppVersion: normalizeVersionRequirement(e.retiredInAppVersion),
         screenshot:
             typeof e.screenshot === "string" && isSafeAssetName(e.screenshot)
                 ? e.screenshot
@@ -182,6 +184,7 @@ function validateVersion(entry: unknown): PublishedBoardVersion | null {
         date: typeof e.date === "string" ? e.date : undefined,
         notes: typeof e.notes === "string" ? e.notes : undefined,
         minAppVersion: typeof e.minAppVersion === "string" ? e.minAppVersion : undefined,
+        retiredInAppVersion: normalizeVersionRequirement(e.retiredInAppVersion),
         archive: {
             url: archive.url,
             size: archive.size,

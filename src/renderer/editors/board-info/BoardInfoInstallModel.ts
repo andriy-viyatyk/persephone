@@ -39,7 +39,8 @@ export class BoardInfoInstallModel {
         const catalog = publishedBoards.getCatalog();
         const selected = catalogId ? catalog.find((board) => board.id === catalogId
             && (preferred ? board.sourceKey === preferred : true)) : undefined;
-        if (catalogId && selected && !matches.some((board) => board.id === catalogId && board.sourceKey === selected.sourceKey)) {
+        if (catalogId && selected && (publishedBoards.isDiscoverable(selected) || boardInstallRegistry.getById(catalogId))
+            && !matches.some((board) => board.id === catalogId && board.sourceKey === selected.sourceKey)) {
             matches.push(selected);
         }
         return { matches, sourceKey: sourceKey ?? selected?.sourceKey };

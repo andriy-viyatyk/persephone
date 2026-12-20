@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "name": "Terminal",
+  "description": "Local and provider-backed terminal sessions, with one persistent binding per page.",
+  "author": "Persephone",
+  "repository": "https://github.com/andriy-viyatyk/persephone-boards",
+  "version": "1.0.1",
+  "minAppVersion": "5.0.25",
+  "minBridgeVersion": "1.72.0",
+  "languages": {
+    "folder": "lang",
+    "default": "en"
+  },
+  "uses": [
+    {
+      "id": "terminal",
+      "version": 1
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "terminal.session",
+      "version": 1,
+      "title": "Terminal: run shell commands on this computer or over SSH",
+      "priority": 40,
+      "alwaysOpensNewPage": true,
+      "methods": {
+        "open": {
+          "kind": "open",
+          "agent": true,
+          "summary": "Open a visible terminal to run commands and read their output, locally or on a saved SSH connection.",
+          "help": "Use this to run shell commands: every command stays visible to the user in the tab. Always opens a new page. Pass { provider: \"local\" } for this computer, or { connection: \"<saved connection label or ID>\" } for a remote host such as a saved SSH connection. With {} it opens a local shell; to list saved connections, call targets() on any Terminal page model. Run commands with pages[pageId].editor.app.tabs[0].run(command); full-screen programs: type, keys, screen. To add a tab to a page already bound to the same target, call newTab on that page's model instead.",
+          "timeoutMs": 30000,
+          "args": [
+            {
+              "name": "payload",
+              "type": "{ provider?: string, connection?: string, shell?: string, cwd?: string }",
+              "description": "Optional provider target (omitted: local); saved connection ID or label (alone it picks its provider); shell ID or absolute path; provider-validated working directory."
+            }
+          ],
+          "returns": "{ pageId, result: { tabId: string } | { error: { code: 'invalid-target' | 'open-failed', message: string } } }"
+        }
+      }
+    }
+  ],
+  "permissions": {
+    "execute": false,
+    "service": false,
+    "fileSystem": false,
+    "openExternal": false,
+    "appScripting": false,
+    "network": false,
+    "clipboardRead": true,
+    "camera": false,
+    "microphone": false,
+    "geolocation": false,
+    "notifications": false,
+    "themes": false
+  },
+  "settings": [
+    {
+      "id": "fontFamily",
+      "type": "string",
+      "default": "Cascadia Mono, Consolas, monospace",
+      "label": "Font family"
+    },
+    {
+      "id": "fontSize",
+      "type": "number",
+      "default": 14,
+      "min": 10,
+      "max": 24,
+      "label": "Font size"
+    },
+    {
+      "id": "copyOnSelect",
+      "type": "boolean",
+      "default": false,
+      "label": "Copy selection automatically"
+    },
+    {
+      "id": "defaultShellId",
+      "type": "string",
+      "default": "",
+      "label": "Local default shell ID (empty uses provider default)"
+    }
+  ]
+}

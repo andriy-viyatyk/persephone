@@ -2360,7 +2360,14 @@
     "explorer.untrustBoardConfirmation": "Odobrať dôveru tabuli {name}? Jej súbory zostanú na disku.",
     "explorer.boardNotTrusted": "Nie je dôveryhodná. Otvorte ju a skontrolujte povolenia.",
     "shell.keepScreenAwake": "Ponechať obrazovku zapnutú",
-    "shell.keepScreenAwakeOn": "Ponechať obrazovku zapnutú: zapnuté"
+    "shell.keepScreenAwakeOn": "Ponechať obrazovku zapnutú: zapnuté",
+    "api.bundledTerminalUnavailableFallback": "Terminál Persephone nie je dostupný; skúša sa externý terminál.",
+    "board.replacedByBundledLabel": "Náhrada",
+    "board.replacedByBundled": "Nahradená vstavanou tabuľou {name}. Táto inštalácia zostáva na disku, kým ju neodstránite.",
+    "board.trustedButReplaced": "Dôveryhodné · nahradené vstavanou tabuľou",
+    "settings.terminalTargetLabel": "Cieľ pre „Otvoriť terminál tu“",
+    "settings.terminalTargetPersephone": "Terminál Persephone",
+    "settings.terminalTargetExternal": "Externý terminál"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4444,6 +4451,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

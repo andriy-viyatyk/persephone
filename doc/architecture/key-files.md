@@ -29,6 +29,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Shared filename-extension to MIME-type lookup for board files, pipes, and media | `/src/shared/mime-types.ts` |
 | Browser URL glob matcher (case-insensitive whole-URL compiler anchored at both ends) | `/src/shared/browser-url-masks.ts` |
 | Shared board manifest schema, normalization and queries (service declarations, settings, editor/content associations, permissions, root and stable identity helpers) | `/src/shared/board/board-manifest-schema.ts`, `/src/shared/board/board-manifest-queries.ts`, `/src/shared/board/board-service-declarations.ts`, `/src/shared/board/board-settings-declarations.ts`, `/src/shared/board/board-permissions.ts`, `/src/shared/board/board-masks.ts`, `/src/shared/board/normalize-string-list.ts`, `/src/shared/board/board-stable-identity.ts` |
+| Shared bundled-board replacement selection and catalog retirement visibility policy | `/src/shared/board/board-bundled-replacement.ts`, `/src/shared/board/board-retirement.ts` |
 | Shared Git catalog engine policies (kind-neutral bounded catalog validation, release-tag selection and version-field reading; per-kind catalog files, paths, tags, IDs and deferred install/registration slots; board source normalization, error classification and result contracts) | `/src/shared/catalog/catalog-kind.ts`, `/src/shared/catalog/catalog-kinds.ts`, `/src/shared/catalog/catalog-format.ts`, `/src/shared/catalog/catalog-release.ts`, `/src/shared/catalog/catalog-manifest.ts`, `/src/shared/board/catalog-kind.ts`, `/src/shared/board/catalog-format.ts`, `/src/shared/board/catalog-release.ts`, `/src/shared/board/catalog-source.ts`, `/src/shared/board/catalog-result.ts`, `/src/shared/board/catalog-error.ts` |
 | Shared Git board publish and release rules (catalog paths, file exclusions, request/result contracts and release validation; the shared release-manifest validator `parseReleaseManifest` and manifest/catalog byte caps live in `board-checkout.ts` and `catalog-format.ts`, source-key checks in `catalog-source.ts`) | `/src/shared/board/board-publish.ts` |
 | Shared mapped-checkout contracts, board update-offer policy, and editor-claim priority (checkout refs/status/errors, `installedBoardRef`, release matching, explicit-release selection with `ExplicitReleasePolicy`, pin state, ZIP/Git choice, and source-order tie breaking) | `/src/shared/board/board-checkout.ts`, `/src/shared/board/board-offer.ts`, `/src/shared/board/board-editor-priority.ts` |
@@ -677,9 +678,9 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Video streaming server (main-side HTTP range sessions for local, HTTP, and renderer-pipe sources; shares range response handling with faststart and plain-file paths) | `/src/main/video-stream-server.ts` |
 | VLC launcher             | `/src/main/vlc-launcher.ts`                       |
 | External executable lookup (Tor, VLC, terminal: configured path validation, default install locations and PATH search, `desktop.executableLookup` backend; detached launch) | `/src/main/external-executable.ts`, `/src/main/external-executable-windows.ts`, `/src/main/external-executable-linux.ts`, `/src/main/tor-executable.ts` |
-| External executable settings (renderer; setting keys and descriptors for `tor.exe-path`, `vlc-path`, `terminal.command`) | `/src/renderer/api/external-executable-settings.ts` |
+| External executable settings (renderer; setting keys and descriptors for `tor.exe-path`, `vlc-path`, `terminal.command`, `terminal.open-in`) | `/src/renderer/api/external-executable-settings.ts` |
 | Terminal launcher (main; owner with request validation, plus Windows console and Linux terminal backends) | `/src/main/terminal-launcher.ts`, `/src/main/terminal-launcher-windows.ts`, `/src/main/terminal-launcher-linux.ts`, `/src/main/terminal-startup-command.ts` |
-| Terminal open helper (renderer; reads and persists `terminal.command`, then launches — drives the "Open Terminal here" folder menu item and supplies the configured terminal to the board bridge) | `/src/renderer/api/terminal.ts`, `/src/renderer/api/terminal-rpc.ts` |
+| Terminal open helper (renderer; chooses the bundled Terminal board or configured external launcher for "Open Terminal here", and supplies the configured terminal to the board bridge) | `/src/renderer/api/terminal.ts`, `/src/renderer/api/terminal-rpc.ts` |
 | Guide AiVision node (guide tree, page reads, layout extraction, and text search) | `/src/main/mcp/ai-vision/guides.ts` |
 | Main-process board guide mounts (trusted-board discovery and isolated guide roots for MCP) | `/src/main/mcp/ai-vision/board-guide-mounts.ts` |
 | Renderer board guide mounts (trusted-board discovery and isolated guide roots for About/F1) | `/src/renderer/guides/board-guide-mounts.ts` |
@@ -971,7 +972,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Merged Editors tree (Built-in root plus trusted-board tree, open/update/trust/category actions) | `/src/renderer/editors/tools-hub/EditorsTreeView.ts` |
 | Editor category manager and shared 236px column-flow list | `/src/renderer/editors/tools-hub/EditorCategoriesView.ts`, `/src/renderer/editors/tools-hub/EditorCategoryColumnListView.ts` |
 | New-tab categorized editor popover | `/src/renderer/ui/tabs/EditorCategoriesPopoverView.ts` |
-| Published-board search tab (native hub Search sub-tab; cached-catalog filter/grouping and Board Info actions) | `/src/renderer/editors/tools-hub/SearchBoardsTab.ts` |
+| Published-board search tab (native hub Search sub-tab; discoverable catalog filter/grouping and Board Info actions) | `/src/renderer/editors/tools-hub/SearchBoardsTab.ts` |
 | Board Info folder-source flow (folder-keyed catalog matches; preserves the claimed `folderPath` through Download → Register; validates the refreshed trusted claim before switching; exposes folder metadata separately from file masks) | `/src/renderer/editors/board-info/BoardInfoEditorModel.ts`, `/src/renderer/editors/board-info/BoardInfoEditorView.ts` |
 | Catalog board screenshot (shared by the Search boards cards and both Board Info modes; a plain remote `<img>` at a fixed 200×125 16:10 footprint — no URL, a 404 or no network all fall back to a same-size placeholder so card heights never jump. Loaded straight from the catalog repo over `https` (the app renderer sets no `img-src`/`default-src` CSP) and deliberately NOT fetched through main or disk-cached, so screenshots are the one part of the catalog that does not work offline. A raw `<img>` rather than a UIKit primitive — Rule 7 governs Emotion in app code and `style`/`className` on UIKit *components*, not raw elements) | `/src/renderer/editors/board-info/BoardScreenshotView.ts` |
 | Creatable-items registry (`CreatableItem` list shared by the Editors tree and `+` new-page popover) | `/src/renderer/api/creatable-items.ts` |
@@ -980,6 +981,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Canonical board authoring guide (also filtered into new blank boards at scaffold time) | `/assets/guides/agents/boards/` (hub `index.md`) |
 | Bundled Excalidraw board (manifest, board bootstrap, library downloader, and committed prebuilt vendor `lib/`) | `/assets/boards/excalidraw/` |
 | Bundled REST Client board (manifest, request/response model, views, and board guide) | `/assets/boards/rest-client/` |
+| Bundled Terminal board (manifest, runtime, and shipped language packs) | `/assets/boards/terminal/` |
+| Manual xterm browser-library build for the bundled Terminal board | `/scripts/terminal-xterm-entry.js`, `/scripts/build-terminal-lib.mjs` |
 | Agent-facing boards resource | `/assets/guides/agents/boards/` (hub `index.md`) |
 | Describe-table drift check (facade/registry, namespace `.d.ts` pairs and call-policy table vs descriptor rows; runs in `npm run lint`, `npm run describe-tables:check`) | `/scripts/describe-tables-check.mjs` |
 | Guide corpus check (front matter, 20,000-character page limit, 10,000 hub limit, links, exclude markers; `npm run guides:check`) | `/scripts/guides-check.mjs`, `/scripts/guides-check-entry.ts` |
@@ -1004,7 +1007,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Agent-facing tools resource | `/assets/guides/agents/tools.md` |
 | Main-owned board manifest reader (shared-schema normalization, exact-root input, mtime-keyed cache) | `/src/main/board-manifest-reader.ts` |
 | Main-owned persisted board trust store (`trustedBoards.json` schema and migration) | `/src/main/board-trust-store.ts` |
-| Board trust snapshot derivation (trusted and bundled manifests, grants, disabled bundled boards, service and URL-mask claims) | `/src/main/board-trust-snapshot-builder.ts` |
+| Board trust snapshot derivation (trusted and bundled manifests, grants, disabled bundled boards, bundled-wins identity replacement, service and URL-mask claims) | `/src/main/board-trust-snapshot-builder.ts` |
 | Board trust subscriber wiring and consumer order | `/src/main/board-trust-subscribers.ts` |
 | Main-owned board trust mutations, refresh, current snapshot and subscriptions | `/src/main/board-trust-service.ts` |
 | Board file-access grants and authorization (persisted and session grants; shared path-containment policy) | `/src/main/board-file-access.ts` |

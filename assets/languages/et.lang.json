@@ -2250,7 +2250,14 @@
     "explorer.untrustBoardConfirmation": "Kas tühistada kausta {name} usaldus? Selle failid jäävad kettale.",
     "explorer.boardNotTrusted": "Pole usaldatud. Avage tahvel, et õigused üle vaadata.",
     "shell.keepScreenAwake": "Hoia ekraan ärkvel",
-    "shell.keepScreenAwakeOn": "Hoia ekraan ärkvel: sees"
+    "shell.keepScreenAwakeOn": "Hoia ekraan ärkvel: sees",
+    "api.bundledTerminalUnavailableFallback": "Persephone'i terminal pole saadaval; proovitakse välist terminali.",
+    "board.replacedByBundledLabel": "Asendus",
+    "board.replacedByBundled": "Asendatud sisseehitatud tahvliga {name}. See installitud koopia jääb kettale, kuni selle eemaldate.",
+    "board.trustedButReplaced": "Usaldatud · asendatud sisseehitatud tahvliga",
+    "settings.terminalTargetLabel": "„Ava terminal siin“ sihtkoht",
+    "settings.terminalTargetPersephone": "Persephone'i terminal",
+    "settings.terminalTargetExternal": "Väline terminal"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4334,6 +4341,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

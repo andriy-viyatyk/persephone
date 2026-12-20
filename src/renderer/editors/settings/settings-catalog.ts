@@ -180,6 +180,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogSection[] = [
         panelName: "settings-panel-terminal",
         where: "Settings > General > Terminal",
         rows: [
+            { key: "terminal.open-in", label: "Open Terminal here target", purpose: "Whether folder actions open the bundled Persephone Terminal board or an external terminal." },
             { key: "terminal.command", label: "Terminal command", purpose: externalExecutableSetting("terminal.command").purpose },
         ],
     },

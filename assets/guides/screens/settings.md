@@ -60,7 +60,7 @@ section to scroll to its content; scrolling the panels updates the selected sect
 - Board Environment Variables → `board-vars.file`
 - Script Library → `script-library.path`
 - Video Player → `vlc-path`, `video-stream.port`
-- Terminal → `terminal.command`
+- Terminal → `terminal.open-in`, `terminal.command`
 - View Settings File → `settings-view-file`
 
 ### When Settings panels are expanded and visible

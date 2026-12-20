@@ -57,6 +57,24 @@ inert on disk; only `registerBoard` (a user trust-dialog click) activates it.
   close-pages prompt if the board is open); resolves the root, or `undefined` if the user vetoes
   that prompt. (A *fresh* install always installs the latest; for a specific fresh version use
   `downloadPublished(id, { version })` + `registerBoard(root)`.)
+
+### Catalog retirement metadata
+
+`retiredInAppVersion` is an optional, validated catalog discovery cutoff. A release manifest can
+declare:
+
+```json
+{
+  "version": "1.0.2",
+  "retiredInAppVersion": "5.0.26"
+}
+```
+
+Persephone versions before 5.0.26 can still discover the entry; versions at or above that cutoff
+hide it from catalog search and file/folder install offers. This is not a runtime compatibility
+requirement, and does not remove the catalog record used by installed-board properties or version
+management. A cached record from before publication has no cutoff until refresh succeeds. Clients
+that predate the field ignore it.
 - **`boards.uninstallBoard(id)`** → `Promise<boolean>` — shows the **delete confirmation**,
   then releases open board pages, stops the service, and removes the board folder, trust, category
   membership, and install entry. Returns `true` if removed, `false` if cancelled. Throws if the

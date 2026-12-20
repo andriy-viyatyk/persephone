@@ -2305,7 +2305,14 @@
     "explorer.untrustBoardConfirmation": "Revocați încrederea în {name}? Fișierele vor rămâne pe disc.",
     "explorer.boardNotTrusted": "Nu este de încredere. Deschideți pentru a verifica permisiunile.",
     "shell.keepScreenAwake": "Menține ecranul activ",
-    "shell.keepScreenAwakeOn": "Menține ecranul activ: activat"
+    "shell.keepScreenAwakeOn": "Menține ecranul activ: activat",
+    "api.bundledTerminalUnavailableFallback": "Terminalul Persephone nu este disponibil; se încearcă terminalul extern.",
+    "board.replacedByBundledLabel": "Înlocuire",
+    "board.replacedByBundled": "Înlocuit de panoul integrat {name}. Această instalare rămâne pe disc până când o eliminați.",
+    "board.trustedButReplaced": "De încredere · înlocuit de un panou integrat",
+    "settings.terminalTargetLabel": "Destinația pentru „Deschidere Terminal aici”",
+    "settings.terminalTargetPersephone": "Terminalul Persephone",
+    "settings.terminalTargetExternal": "Terminal extern"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4389,6 +4396,13 @@
     "explorer.untrustBoardConfirmation": "904bc765",
     "explorer.boardNotTrusted": "4d6636d6",
     "shell.keepScreenAwake": "c98aa4ef",
-    "shell.keepScreenAwakeOn": "47462fc2"
+    "shell.keepScreenAwakeOn": "47462fc2",
+    "api.bundledTerminalUnavailableFallback": "667f8e56",
+    "board.replacedByBundledLabel": "f0424567",
+    "board.replacedByBundled": "a5c80377",
+    "board.trustedButReplaced": "a4121004",
+    "settings.terminalTargetLabel": "dbf5c9a1",
+    "settings.terminalTargetPersephone": "69dad604",
+    "settings.terminalTargetExternal": "b5d9a43e"
   }
 }

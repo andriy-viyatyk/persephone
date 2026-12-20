@@ -17,6 +17,7 @@ import { editorCatalog } from "../../editors/base/editor-catalog";
 import { boardEditorId, parseBoardEditorId } from "../../../shared/board/board-editor-id";
 import { readBoardManifest } from "./board-manifest-io";
 import { asBoardHostEditor } from "./board-host-editor";
+import { boardRegistry } from "./board-registry";
 import { OPEN_CONTEXT_TRAIT } from "./board-open-context";
 import type { PageModel } from "../pages/PageModel";
 import type { NavigatePageToOptions } from "../pages/PageNavigator";
@@ -96,9 +97,10 @@ export class BoardPageRouter implements PageOpenInterceptor {
 
     private resolveBoardRootForOpen(target?: string, filePath?: string): string | undefined {
         const boardRoot = target ? parseBoardEditorId(target) : null;
-        if (boardRoot !== null) return boardRoot;
-        if (target !== EditorId.boardView || !filePath) return undefined;
-        return decodePersephoneBoardLink(filePath)?.boardRoot;
+        const requestedRoot = boardRoot !== null
+            ? boardRoot
+            : target === EditorId.boardView && filePath ? decodePersephoneBoardLink(filePath)?.boardRoot : undefined;
+        return requestedRoot ? boardRegistry.replacementRoot(requestedRoot) ?? requestedRoot : undefined;
     }
 
     private enqueueBoardSource(

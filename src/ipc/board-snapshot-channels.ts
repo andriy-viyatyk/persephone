@@ -35,4 +35,6 @@ export interface BoardSnapshot {
     boards: BoardSnapshotEntry[];
     /** Bundled boards the user disabled. Not permitted, but still known to be bundled. */
     disabledBundled: DisabledBundledBoard[];
+    /** Trusted roots hidden by an enabled bundled board, mapped to the replacement root. */
+    replacements: Record<string, string>;
 }

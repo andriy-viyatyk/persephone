@@ -237,9 +237,9 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             text(displayName, { size: "lg", bold: true }));
         if (info.installedVersion) headingDetails.append(text(`${untranslated("v")}${info.installedVersion}`, { size: "sm", color: "light" }));
         const trusted = boardRegistry.isTrusted(info.root);
-        headingDetails.append(text(trusted ? t("board.trusted") : t("board.notTrusted"), {
+        headingDetails.append(text(info.trustedButReplaced ? t("board.trustedButReplaced") : trusted ? t("board.trusted") : t("board.notTrusted"), {
             size: "sm",
-            color: trusted ? "success" : "warning",
+            color: trusted || info.trustedButReplaced ? "success" : "warning",
         }));
         heading.append(headingDetails);
         this.root.append(heading);
@@ -262,6 +262,11 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             metadata.append(this.infoRow(t("board.repositoryLabel"), repository));
         }
         metadata.append(this.infoRow(t("board.locationLabel"), text(info.root, { size: "sm" })));
+        if (info.replacementRoot && info.replacementName) {
+            metadata.append(this.infoRow(t("board.replacedByBundledLabel"), text(
+                t("board.replacedByBundled", { name: info.replacementName }), { size: "sm", color: "warning" },
+            )));
+        }
         if (info.isGitInstall) {
             metadata.append(text(t("board.discardGitChangesGuidance"), { size: "sm", color: "light" }));
         }
@@ -288,7 +293,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             }
             metadata.append(this.infoRow(t("board.folderEditor"), masks));
         }
-        if (!info.trusted && !info.permissions) {
+        if (!info.trusted && !info.trustedButReplaced && !info.permissions) {
             metadata.append(text(t("board.notTrustedNoPermissions"), { size: "sm", color: "warning" }));
             if (info.proposedPermissions) {
                 metadata.append(text(t("board.proposedPermissions"), { size: "sm", bold: true }));

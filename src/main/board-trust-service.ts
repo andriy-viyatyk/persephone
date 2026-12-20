@@ -20,7 +20,7 @@ class BoardTrustService {
     private disabledBundledBoards = new Set<string>();
     private paths: string[] = [];
     private grants: TrustedBoardGrant[] = [];
-    private snapshot: BoardTrustSnapshot = { serviceSnapshot: { trustedPaths: [], boards: [] }, claims: [], entries: [], disabledBundled: [], change: "rebuild" };
+    private snapshot: BoardTrustSnapshot = { serviceSnapshot: { trustedPaths: [], boards: [] }, claims: [], entries: [], disabledBundled: [], replacements: {}, change: "rebuild" };
     private readonly snapshotListeners = new Set<BoardTrustSnapshotListener>();
     private readonly boardAccessChangedListeners = new Set<BoardAccessChangedListener>();
 

@@ -60,7 +60,7 @@ interface IndexedBoardSnapshot extends BoardSnapshot {
     index: BoardIndex;
 }
 
-const EMPTY: BoardSnapshot = { revision: 0, boards: [], disabledBundled: [] };
+const EMPTY: BoardSnapshot = { revision: 0, boards: [], disabledBundled: [], replacements: {} };
 
 function indexSnapshot(snapshot: BoardSnapshot): IndexedBoardSnapshot {
     const byKey = new Map<string, BoardEntry>();
@@ -202,6 +202,13 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
     isPermitted(root: string): boolean { return this.get(root) !== undefined; }
     permissionOrigin(root: string): BoardOrigin | undefined { return this.get(root)?.origin; }
     isTrusted(root: string): boolean { return this.get(root)?.origin === "trusted"; }
+    isSuppressed(root: string): boolean { return this.replacementRoot(root) !== undefined; }
+    replacementRoot(root: string): string | undefined {
+        const key = BoardRoot.tryFrom(root)?.key;
+        if (!key) return undefined;
+        const replacement = Object.entries(this.snapshot.replacements).find(([candidate]) => BoardRoot.tryFrom(candidate)?.key === key)?.[1];
+        return replacement && BoardRoot.tryFrom(replacement) ? replacement : undefined;
+    }
     isBundled(root: string): boolean { return this.bundledId(root) !== undefined; }
 
     bundledId(root: string): string | undefined {
@@ -290,6 +297,8 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
 
     async resolvePersistedRoot(persistedRoot: string): Promise<string | undefined> {
         await this.load();
+        const replacement = this.replacementRoot(persistedRoot);
+        if (replacement) return replacement;
         if (await readBoardManifest(persistedRoot)) return persistedRoot;
         const candidateId = fpBasename(persistedRoot);
         const parentMatchesBoards = fpNormalizeForCompare(fpBasename(fpDirname(persistedRoot))) === "boards";

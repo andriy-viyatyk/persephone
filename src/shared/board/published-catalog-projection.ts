@@ -44,6 +44,7 @@ export function projectPublishedCatalog(
                 version: release.version,
                 name: manifest.name?.trim() || board.id,
                 ...(manifest.description !== undefined ? { description: manifest.description } : {}),
+                ...(manifest.retiredInAppVersion ? { retiredInAppVersion: manifest.retiredInAppVersion } : {}),
                 fileMasks: normalizeFileMasks(manifest.fileMasks),
                 folderMasks: normalizeFolderMasks(manifest.folderMasks),
                 folderEditorMasks: normalizeFolderEditorMasks(manifest.folderEditorMasks),

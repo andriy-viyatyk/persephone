@@ -8,6 +8,7 @@ import { normalizePermissions,type BoardPermissionFlags, type NormalizedBoardPer
 import { normalizeBoardSettings, type BoardSettingDeclaration } from "./board-settings-declarations";
 import { normalizeStringList } from "./normalize-string-list";
 import { normalizeBoardLinkHandlers, type BoardLinkHandlerDeclaration } from "./board-link-handlers";
+import { normalizeVersionRequirement } from "../version-utils";
 
 export const BOARD_MANIFEST_FILE = "board-manifest.json";
 export const BOARD_MANIFEST_SCHEMA_VERSION = 1;
@@ -73,6 +74,8 @@ export interface RawBoardManifest {
     minAppVersion?: string;
     /** Minimum bridge version this board requires (semver; absent = no requirement). */
     minBridgeVersion?: string;
+    /** App version at which catalog discovery should stop offering this board. */
+    retiredInAppVersion?: string;
     /** Optional board-owned language packs. */
     languages?: { folder?: string; default?: string };
 
@@ -230,6 +233,7 @@ export interface NormalizedBoardManifest {
     singleInstanceMasks?: string[];
     minAppVersion?: string;
     minBridgeVersion?: string;
+    retiredInAppVersion?: string;
     languages?: BoardLanguages;
     permissions: NormalizedBoardPermissions;
     service?: string;
@@ -361,6 +365,8 @@ export function parseBoardManifest(raw: unknown): NormalizedBoardManifest | null
     for (const key of ["name", "description", "author", "repository", "version", "minAppVersion", "minBridgeVersion"] as const) {
         copyString(key);
     }
+    const retiredInAppVersion = normalizeVersionRequirement(source.retiredInAppVersion);
+    if (retiredInAppVersion) normalized.retiredInAppVersion = retiredInAppVersion;
     if (has("languages")) {
         const languages = normalizeBoardLanguages(source.languages);
         if (languages) normalized.languages = languages;
