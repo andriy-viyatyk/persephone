@@ -236,8 +236,8 @@ export default [
             await ctx.waitFor((active) => active.app.pages.all, (items) => items.some((item) => item.id === "tools-hub-page"));
             await ctx.app.pages["tools-hub-page"].editor.setTab("site-extensions");
             await ctx.waitFor((active) => active.app.pages["tools-hub-page"].editor.activeTab, (tab) => tab === "site-extensions");
-            await ctx.app.window.screen.click(`[data-name="site-extension-enabled-${id}"]`);
-            await ctx.waitFor((active) => active.app.siteExtensions.list(), (items) => items.find((item) => item.id === id)?.trustState === "disabled");
+            await ctx.app.window.screen.click(`[data-name="site-extension-trusted-${id}"]`);
+            await ctx.waitFor((active) => active.app.siteExtensions.list(), (items) => items.find((item) => item.id === id)?.trustState === "untrusted");
             await ctx.app.siteExtensions.catalog.refresh();
             const second = await pushRelease(catalog.remote, id, "1.1.0");
             await ctx.app.siteExtensions.catalog.refresh();
@@ -256,8 +256,9 @@ export default [
                 const record = JSON.parse(await readFile(registryPath(ctx, catalog.source.key), "utf8")).find((entry) => entry.id === id);
                 return items.find((item) => item.id === id)?.version === "1.1.0" && record?.version === "1.1.0";
             });
-            ctx.expect((await ctx.app.siteExtensions.list()).find((item) => item.id === id).trustState).toBe("disabled");
-            await ctx.app.window.screen.click(`[data-name="site-extension-enabled-${id}"]`);
+            ctx.expect((await ctx.app.siteExtensions.list()).find((item) => item.id === id).trustState).toBe("untrusted");
+            await ctx.call("window.screen.click", [`[data-name="site-extension-trusted-${id}"]`], { dialog: true });
+            await answerDialog(ctx, "Trust site extension", "Yes");
             await ctx.waitFor((active) => active.app.siteExtensions.list(), (items) => items.find((item) => item.id === id)?.trustState === "trusted");
 
             const third = await pushRelease(catalog.remote, id, "1.2.0", [HOST, "catalog-extra.example"]);
@@ -280,15 +281,16 @@ export default [
             ctx.expect((await readRefs(catalog.repo)).some((ref) => ref.startsWith("refs/persephone/installed/"))).toBe(true);
             ctx.expect((await ctx.app.siteExtensions.list()).find((item) => item.id === id).version).toBe("1.2.0");
 
-            await ctx.app.pages.showToolsHubPage({ tab: "repositories" });
-            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="board-catalog-${catalog.source.key}-remove"]'))`), Boolean);
-            await ctx.call("window.screen.click", [`[data-name="board-catalog-${catalog.source.key}-remove"]`], { dialog: true });
+            await ctx.app.pages.showToolsHubPage({ tab: "search" });
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="repositories-source-${catalog.source.key}"]'))`), Boolean);
+            await ctx.call("window.screen.click", [`[data-name="repositories-source-${catalog.source.key}"]`, { button: "right" }], { dialog: true });
+            await ctx.call("menus[0].click", ["Remove"], { dialog: true });
             await waitDialog(ctx, `Remove US-2418 update?`);
             const detachMessage = await ctx.callText("dialogs[0].message", undefined, { dialog: true });
             ctx.expect(detachMessage).toContain(id);
             ctx.expect(detachMessage).toContain("local extensions");
             await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });
-            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => !document.querySelector('[data-name="board-catalog-${catalog.source.key}-refresh"]')`), Boolean);
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => !document.querySelector('[data-name="repositories-source-${catalog.source.key}"]')`), Boolean);
             state.sources.delete(catalog.source.key);
             ctx.expect(await ctx.app.fs.exists(path.join(folder, "manifest.json"))).toBe(true);
             ctx.expect((await ctx.app.siteExtensions.list()).find((item) => item.id === id).trustState).toBe("trusted");

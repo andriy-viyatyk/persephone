@@ -372,7 +372,7 @@ runtime.setActions([{ id: "valid", label: "Valid", run: () => ({ kind: "message"
         } finally { await close(ctx, page); await finish(ctx, state); }
     }),
 
-    test("Tools hub can disable a trusted extension and reload reports disabled", async (ctx) => {
+    test("Tools hub trust switch revokes trust and the browser asks again", async (ctx) => {
         const state = await begin(ctx, "disable");
         let page;
         let hubCreated = false;
@@ -386,12 +386,15 @@ runtime.setActions([{ id: "valid", label: "Valid", run: () => ({ kind: "message"
             await ctx.app.pages[HUB_ID].editor.setTab("site-extensions");
             await ctx.waitFor((activeContext) => activeContext.app.pages[HUB_ID].editor.activeTab, (tab) => tab === "site-extensions");
             await activatePage(ctx, HUB_ID);
-            await ctx.app.window.screen.click(`[data-name="site-extension-enabled-${extension.id}"]`);
-            await ctx.waitFor((activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelector('[data-name="site-extension-enabled-${extension.id}"]')?.getAttribute("aria-checked")`), (checked) => checked === "false"); // window.screen has no getAttribute (browser pages only)
-            await ctx.waitFor((activeContext) => activeContext.app.siteExtensions.list(), (items) => items.find((item) => item.id === extension.id)?.trustState === "disabled");
+            await ctx.app.window.screen.click(`[data-name="site-extension-trusted-${extension.id}"]`);
+            await ctx.waitFor((activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelector('[data-name="site-extension-trusted-${extension.id}"]')?.getAttribute("aria-checked")`), (checked) => checked === "false"); // window.screen has no getAttribute (browser pages only)
+            await ctx.waitFor((activeContext) => activeContext.app.siteExtensions.list(), (items) => items.find((item) => item.id === extension.id)?.trustState === "untrusted");
+            await ctx.waitFor((activeContext) => activeContext.app.window.screen.evaluate("() => document.querySelector('[data-name=\"tools-hub-footer\"] [data-name=\"site-extension-reload-notice\"]')?.dataset.tone"), (tone) => tone === "warning");
+            await ctx.app.pages[HUB_ID].editor.setTab("editors");
+            ctx.expect(await ctx.app.window.screen.evaluate("() => !document.querySelector('[data-name=\"site-extension-reload-notice\"]')")).toBe(true);
             await activatePage(ctx, page.id);
             await ctx.app.pages[page.id].editor.reload();
-            ctx.expect(await ctx.app.siteExtensions.reload(page.id)).toEqual({ status: "disabled", registered: false });
+            ctx.expect(await ctx.app.siteExtensions.reload(page.id)).toEqual({ status: "waiting-for-user", registered: false });
         } finally {
             if (hubCreated) {
                 try { await ctx.app.pages.closePage(HUB_ID); } catch (error) { ctx.log(`US-2089 cleanup could not close Tools hub: ${String(error)}`); }

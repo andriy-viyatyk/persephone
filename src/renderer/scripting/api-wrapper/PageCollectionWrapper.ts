@@ -8,7 +8,7 @@ import { CompareModeNode } from "../ai-vision/page-compare";
 import { markPageAttended, withAgentNavigation } from "../ai-vision/page-attention";
 import { LogViewEditorFacade } from "./LogViewEditorFacade";
 import { getMcpLogViewEditor, getOrCreateMcpLogViewEditor } from "../../api/mcp/log-view-access";
-import type { HubTab } from "../../api/types/tools-hub-editor";
+import type { HubTabInput } from "../../api/types/tools-hub-editor";
 import {
     validateBrowserOpenInput,
     validatePipelineOpenInput,
@@ -63,7 +63,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
     { name: "showSettingsPage", kind: "method", signature: "showSettingsPage()", summary: "Show Settings." },
     { name: "showMcpInspectorPage", kind: "method", signature: "showMcpInspectorPage(options?: { url })", summary: "Show the MCP inspector page." },
     { name: "showMnemeConfigPage", kind: "method", signature: "showMnemeConfigPage()", summary: "Open the Mneme configuration page." },
-    { name: "showToolsHubPage", kind: "method", signature: "showToolsHubPage(options?: { tab?: HubTab })", summary: "Show the Tools & Editors hub, optionally on a tab." },
+    { name: "showToolsHubPage", kind: "method", signature: "showToolsHubPage(options?: { tab?: HubTabInput })", summary: "Show the Tools & Editors hub, optionally on a tab." },
     {
         name: "showBrowserPage", kind: "method", signature: "showBrowserPage(options?: { profileName, incognito, tor, url })",
         summary: "Show or open a browser page.",
@@ -335,7 +335,7 @@ export class PageCollectionWrapper implements IAiVisible {
         return this.pages.standalonePages.show("mneme-config-page").then((): undefined => undefined);
     }
 
-    showToolsHubPage(options?: { tab?: HubTab }): Promise<void> {
+    showToolsHubPage(options?: { tab?: HubTabInput }): Promise<void> {
         return this.pages.standalonePages.show("tools-hub-page", options).then((): undefined => undefined);
     }
 

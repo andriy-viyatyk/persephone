@@ -1,0 +1,11 @@
+﻿@layer app {
+    [data-type="search-repositories-layout"] { display: flex; min-width: 0; min-height: 0; overflow: hidden; }
+    [data-type="search-repositories-layout"] > [data-part="repositories-view"] { flex: 0 0 var(--repository-panel-width, 260px); min-width: 180px; }
+    [data-type="search-repositories-layout"] [data-part="repository-row"][data-disabled="true"] { opacity: .6; }
+    [data-type="search-repositories-layout"] [data-part="repository-details"] {
+        padding: var(--space-sm, 4px) var(--space-md, 8px);
+        background-color: var(--color-bg-light);
+        border-left: 3px solid var(--color-border-active);
+    }
+    [data-type="search-repositories-layout"] [data-part="repository-details"][hidden] { display: none; }
+}

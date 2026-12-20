@@ -16,8 +16,8 @@ summary: "How are the browser toolbar, URL bar, and page controls arranged and u
 +---------------------------------------------------------------------+
 | [Browser tabs] [Webview content]                                    |  browser content fills the page below the toolbar
 | [Blocked popups]                                  [Allow] [Dismiss] |  blocked-popup bar at the top of browser content when present
-| [Origin requests permission for access] [Allow] [Block]             |  prompt bar for the active inner tab when present
-| [Site extension wants to run on this host] [Trust] [Not now]       |  trust bar when an extension matches the regular page
+| [!] [Origin requests permission for access] [Allow] [Block]         |  attention bar for the active inner tab when present
+| [!] [Site extension wants to run on this host] [Trust] [Not now]   |  attention bar when an extension matches the regular page
 +---------------------------------------------------------------------+
 ```
 
@@ -150,12 +150,13 @@ or `undefined` for a non-HTTPS page or when Chromium has no chain yet. The curat
 
 ```
 +---------------------------------------------------------------------+
-| [Origin] wants permission to access [requested capabilities] [Allow] [Block] |  above browser content
+| [!] [Origin] wants permission to access [requested capabilities] [Allow] [Block] |  attention bar above browser content
 +---------------------------------------------------------------------+
 ```
 
-Only requests from the active inner tab show here. Allow and Block remember the choice for that
-site in a regular browser profile. Incognito and Tor keep choices only for the life of their
+Only requests from the active inner tab show here. The warning tint, icon, and brief pulse draw
+attention to a new request; **Allow** is the primary action. Allow and Block remember the choice for
+that site in a regular browser profile. Incognito and Tor keep choices only for the life of their
 session.
 
 As in Chrome, an embedded frame from another site can't ask for notifications or external links,
@@ -169,8 +170,9 @@ are not saved. Sites can't pick a drive root, your user folder, AppData, Windows
 Persephone's own folders, or a folder that a link or junction leads into one of these — those picks fail without a prompt.
 
 When a site asks to open a link in a board (a link whose scheme a trusted board registered), the bar
-names the site, the scheme and the board; hover the text to see the link. The answer is kept for that
-site and scheme until Persephone restarts, in every profile.
+names the site, the scheme and the board; hover the text to see the link. **Allow** is the primary
+action, and the bar briefly pulses for a new or repeated request. The answer is kept for that site
+and scheme until Persephone restarts, in every profile.
 
 ### When a page is full screen or hides the pointer
 

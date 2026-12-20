@@ -66,16 +66,16 @@ to go to the management list in **Tools & Editors → Site extensions**.
 
 ## Manage extensions
 
-In **Tools & Editors → Site extensions**, use the filter to search by extension name or host. For
-each entry you can:
+In **Tools & Editors → Site extensions**, use the filter to search by extension name or host. Each
+card shows clickable host links and a **Trusted** switch:
 
-- Turn an extension on or off with its switch. Disabling it prevents future runs; it does not stop
-  code already running in an open page.
-- Choose **revoke trust** to require a new Trust decision before it can run again.
-- Choose **open folder** to inspect its files, or remove it from Persephone. Removal asks you to
-  confirm.
+- Turn **Trusted** off to revoke its grant. Persephone asks before an untrusted extension is trusted
+  again, and shows the permissions declared by its current version. Turning trust off prevents
+  future runs but does not stop code already running in an open page.
+- Open a host link to visit that website. Choose **open folder** to inspect the extension's files,
+  or remove it from Persephone. Removal asks you to confirm.
 
-Status badges help identify entries that need attention:
+Cards show a badge only when an extension needs attention:
 
 | Badge | Meaning |
 |---|---|

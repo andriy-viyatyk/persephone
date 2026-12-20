@@ -10,4 +10,4 @@ export const toolsHubModule = defineEditorModule(ToolsHubEditor, {
 });
 
 export { ToolsHubEditor, getDefaultToolsHubEditorState, TOOLS_HUB_PAGE_ID } from "./ToolsHubEditor";
-export type { ToolsHubEditorState, HubTab } from "./ToolsHubEditor";
+export type { ToolsHubEditorState, HubTab, HubTabInput } from "./ToolsHubEditor";

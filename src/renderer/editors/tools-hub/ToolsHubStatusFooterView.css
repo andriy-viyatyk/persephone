@@ -1,0 +1,23 @@
+﻿@layer app {
+    [data-type="tools-hub"] [data-part="hub-status"] {
+        display: flex;
+        align-items: center;
+        gap: var(--gap-md, 6px);
+        min-width: 0;
+        min-height: var(--size-control-sm, 24px);
+        width: 100%;
+        overflow: hidden;
+    }
+    [data-type="tools-hub"] [data-part="status-entry"] {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        white-space: nowrap;
+        color: var(--color-text-light, currentColor);
+        font-size: var(--font-sm, 12px);
+    }
+    [data-type="tools-hub"] [data-part="status-entry"][data-tone="error"] { color: var(--color-error-text, currentColor); }
+    [data-type="tools-hub"] [data-part="status-entry"][data-tone="warning"] { color: var(--color-warning-text, currentColor); }
+    [data-type="tools-hub"] [data-part="status-text"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    [data-type="tools-hub"] [data-part="status-entry"] > [data-type="button"] { flex-shrink: 0; }
+}

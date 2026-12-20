@@ -58,8 +58,8 @@ Unfocused, the bar emphasises the site's host and marks plain-HTTP sites **Not s
 On an HTTP(S) page, the **Site permissions** button appears at the start of the address field until
 you type in it. It opens the current site's permission choices. Camera, microphone, location,
 notifications, MIDI, clipboard reading, and other prompted capabilities can be set to **Allow** or
-**Block**; **Ask** means there is no saved choice. Some requests show a bar above the page naming
-the site and the access; answer with **Allow** or **Block** (file access and embedded frames:
+**Block**; **Ask** means there is no saved choice. Some requests show a highlighted bar above the
+page naming the site and the access; answer with **Allow** or **Block** (file access and embedded frames:
 [layout](layout.md#when-a-page-asks-for-permission)). Choices for regular profiles are saved between
 app runs. Incognito and Tor choices stay in memory for that private session and end with it.
 
@@ -71,11 +71,11 @@ page and inner tab that created it. Your page's notification click handler still
 
 ## Site extensions
 
-When a site extension matches a regular browser page, a bar above the page names the extension
-and the hosts where it may run. **Trust** allows its script to run with the capabilities available
-to that signed-in site's session; **Not now** declines the prompt. Trust only extensions you want
-to run. An agent may choose Trust only when you ask it to. If the extension's host list changes,
-Persephone asks for trust again. Extensions never run in Incognito or Browser (Tor) pages.
+When a site extension matches a regular browser page, a highlighted bar above the page names the
+extension and the hosts where it may run. **Trust** allows its script to run with the capabilities
+available to that signed-in site's session; **Not now** declines the prompt. Trust only extensions
+you want to run. An agent may choose Trust only when you ask it to. If the extension's host list
+changes, Persephone asks for trust again. Extensions never run in Incognito or Browser (Tor) pages.
 
 Manage the folder, trust, and installed extensions in [Site Extensions](../../site-extensions.md).
 

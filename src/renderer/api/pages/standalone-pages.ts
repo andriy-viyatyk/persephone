@@ -13,7 +13,7 @@ import { SETTINGS_PAGE_ID } from "../../editors/settings/settings-page-id";
 import { MNEME_CONFIG_PAGE_ID } from "../../editors/mneme-config/mneme-config-page-id";
 import { STORYBOOK_PAGE_ID } from "../../editors/storybook/storybook-page-id";
 import { TOOLS_HUB_PAGE_ID } from "../../editors/tools-hub/tools-hub-page-id";
-import type { HubTab } from "../../editors/tools-hub";
+import type { HubTabInput } from "../../editors/tools-hub";
 
 type TextHostPageId = "mcp-ui-log" | "mcp-server-log";
 type FixedStandalonePageId =
@@ -24,7 +24,7 @@ type EditorOrCustomPageId = Exclude<StandalonePageId, TextHostPageId>;
 
 export interface StandalonePageOptions {
     atContents?: boolean;
-    tab?: HubTab;
+    tab?: HubTabInput;
 }
 
 interface StandalonePageEntry {

@@ -82,7 +82,7 @@ browser, tab switcher, and Settings entry point; its controls and destinations a
 
 ```
 +---------------------------------------------------------------------+
-| [Editors] [Tools] [Site extensions] [Search] [Repositories]         |  Tools & Editors: tabs across the top
+| [Editors] [Tools] [Site extensions] [Search]        [actions] [filter] |  Tools & Editors: tabs, active-tab actions, and filter
 +---------------------------------------------------------------------+
 | [Editors tree] [splitter] [Categories]                              |  Editors tab: tree left, resizable Categories pane right
 +---------------------------------------------------------------------+
@@ -115,11 +115,11 @@ browser, tab switcher, and Settings entry point; its controls and destinations a
 - Open in tab → `about-guide-open-in-tab`
 - Guide body → `about-guide-body`
 - Tools Hub tabs → `tools-hub-tabs`
-- Repositories → `tools-hub-tab-repositories`
+- Repositories panel → `repositories-view`
 - Search sub-tabs → `tools-hub-search-tabs`
-- Search boards / tools / site extensions → `tools-hub-search-tab-boards`, `tools-hub-search-tab-tools`, `tools-hub-search-tab-site-extensions`
-- Search boards filter → `search-boards-filter`
-- Search boards refresh → `search-boards-refresh`
+- Boards / Tools / Site extensions → `tools-hub-search-tab-boards`, `tools-hub-search-tab-tools`, `tools-hub-search-tab-site-extensions`
+- Hub filter → `tools-hub-filter`
+- Boards refresh → `search-boards-refresh`
 
 ### When a selected guide page is open
 
@@ -135,7 +135,7 @@ browser, tab switcher, and Settings entry point; its controls and destinations a
 
 ```
 +---------------------------------------------------------------------+
-| [Editors] [Tools] [Site extensions] [Search] [Repositories]         |  hub tab row; the name filter appears on Editors and Search / Tools / Site extensions
+| [Editors] [Tools] [Site extensions] [Search]        [actions] [filter] |  hub tab row
 +---------------------------------------------------------------------+
 | [expanded Editors tree] [splitter] [Categories]                     |  Editors tab: tree left and category manager right
 +---------------------------------------------------------------------+
@@ -146,19 +146,19 @@ hub width. The tree starts fully expanded. Its name filter keeps matching rows a
 matching a folder keeps all its boards. Tree rows can show a bordered category chip and an accent
 **Update** chip when a board update is available.
 
-The **Search** tab has **Boards**, **Tools**, and **Site extensions** sub-tabs. Boards has its own
-filter and catalog refresh button. Tools and Site extensions show catalog cards in a wrapping row,
-with a filter and refresh button beside the sub-tabs. The **Repositories** tab manages Git catalog
-sources; its rows show source links, item counts, refresh status, and errors above a fixed status
-footer. Use **Add repository** to open the inline source form.
+The **Search** tab has **Boards**, **Tools**, and **Site extensions** sub-tabs. The hub's top-row
+filter and refresh action follow the active tab. The left panel lists registered repositories; select
+one for its details, or choose **All**. Use **Add repository** to open the source dialog.
+
+The fixed hub footer shows repository operations, catalog errors and retry actions, and site-extension
+reload notices. Source-specific details and errors remain available when a repository is selected.
 
 ```
 +---------------------------------------------------------------------+
-| [Repositories] [Add repository]                                     |  Repositories tab header
+| [Repositories] [Add repository] | [Boards] [Tools] [Site extensions] |
+| [All and repository sources]    | [selected-source details/results] |
 +---------------------------------------------------------------------+
-| [repository source rows: link, counts, status, actions]              |  scrollable source list
-+---------------------------------------------------------------------+
-| [status text]                                                       |  fixed footer
+| [status text] [Retry when available]                                 |  hub footer
 +---------------------------------------------------------------------+
 ```
 
@@ -168,8 +168,10 @@ footer. Use **Add repository** to open the inline source form.
 
 Evidence: `AboutView.ts:135-237`, `AboutGuidePageView.ts:104-150`, and `ToolsHubView.ts:45-123`.
 
-The **Site extensions** tab lists installed entries with their status and trust state. Its controls
-include a name/host filter, enable switches, **revoke trust**, **open folder**, and remove actions.
+The **Site extensions** tab lists installed entries with a name/host filter and a single **Trusted**
+switch on each card. Turning it off revokes trust; turning it on opens the trust confirmation.
+Cards link to their hosts and show problem badges only when needed. **Open folder** and remove
+actions are available on each card.
 For badge meanings and the reload notice, see the [Site Extensions guide](../site-extensions.md).
 
 ## About guide browser
@@ -195,9 +197,10 @@ edge, the same one Markdown Preview uses, and has no scrollbar of its own.
 
 | Element | Selector |
 |---|---|
-| Hub tabs / Repositories tab | `[data-name="tools-hub-tabs"]`, `[data-name="tools-hub-tab-repositories"]` |
+| Hub tabs / Repositories panel | `[data-name="tools-hub-tabs"]`, `[data-name="repositories-view"]` |
 | Search sub-tabs | `[data-name="tools-hub-search-tabs"]` |
 | Add repository / repository status | `[data-name="repositories-add-open"]`, `[data-name="repositories-status"]` |
+| Hub footer / status | `[data-name="tools-hub-footer"]`, `[data-name="tools-hub-status"]` |
 | Repository source row / error / retry | `[data-name^="repositories-source-"]` |
 
 The Menu Bar's **About** item and the global `F1` shortcut open this browser at guide

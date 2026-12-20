@@ -5,4 +5,7 @@
     [data-tile="catalog"] { flex: 1 1 300px; min-width: 260px; max-width: 400px; }
     /* Actions sit on the tile's bottom edge so buttons line up across a row of tiles. */
     [data-tile="catalog"] [data-part="tile-actions"] { margin-top: auto; }
+    /* Board card title line: the name takes the free width and ends in an ellipsis; the install tag keeps its width. */
+    [data-part="board-card-heading"] > [data-part="title"] { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    [data-part="board-card-heading"] > :not([data-part="title"]) { flex-shrink: 0; }
 }

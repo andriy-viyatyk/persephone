@@ -87,26 +87,28 @@ export class RepositoriesModel extends TComponentModel<RepositoriesState, Record
         };
     }
 
-    async add(): Promise<void> {
+    async add(): Promise<boolean> {
         const state = this.state.get();
-        if (state.busy) return;
+        if (state.busy) return false;
         const source = parseCatalogSource({ url: state.url, branch: state.branch });
-        if (!source) { this.say(t("settings.boardCatalogInvalidUrl"), "error"); return; }
+        if (!source) { this.say(t("settings.boardCatalogInvalidUrl"), "error"); return false; }
         this.state.update((s) => { s.busy = true; });
         this.say(t("settings.boardCatalogAddProgress"));
         try {
             const outcome = await addSource(source, state.name.trim() || undefined, async (confirmed) =>
                 (await showConfirmationDialog({ title: t("tools.addRepositoryTitle"), message: t("tools.repositoryTrustConfirm", { url: confirmed.url }), buttons: [dialogButton(DialogButton.add), dialogButton(DialogButton.cancel)] })) === DialogButton.add && this.isLive);
-            if (!this.isLive) return;
+            if (!this.isLive) return false;
             if (outcome.kind === "added") {
                 this.state.update((s) => { s.url = ""; s.branch = "main"; s.name = ""; s.open = false; });
                 this.say(t("settings.boardCatalogAdded", { name: outcome.source.displayName }));
                 await this.load();
+                return true;
             } else if (outcome.kind === "rejected") {
                 this.say(catalogErrorText(outcome.code, outcome.message), "error");
             } else this.say("");
         } catch (error) { this.say(errMessage(error), "error"); }
         finally { if (this.isLive) this.state.update((s) => { s.busy = false; }); }
+        return false;
     }
 
     async refresh(key: string): Promise<void> {

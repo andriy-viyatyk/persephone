@@ -51,6 +51,8 @@ export const apiCatalog = {
     libraryCompletion: { message: "library" },
     libraryCompletionDetail: { message: "Script library modules" },
     triggerSuggestion: { message: "Trigger", note: "Inline completion item category label for a script library trigger." },
+    trustSiteExtensionTitle: { message: "Trust site extension" },
+    trustSiteExtensionConfirmation: { message: "Trust site extension {name}? It will run on: {hosts}. This script can do anything available to your signed-in site session.", note: "Trust confirmation; `{name}` is the extension name and `{hosts}` lists the sites it runs on." },
     removeSiteExtensionTitle: { message: "Remove site extension" },
     removeSiteExtensionConfirmation: { message: "Remove site extension \"{name}\" and its folder?", note: "Removal confirmation; `{name}` is the site's extension name." },
     testAccessTitle: { message: "Allow test access" },

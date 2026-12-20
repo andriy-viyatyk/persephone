@@ -94,14 +94,15 @@ structure — the crate's own `README.md` is its primary documentation.
 #### Standalone tasks (no epic)
 
 1. Verify acceptance criteria
-2. Run `/review` — validate against architecture docs
-3. Run `/document` — update developer docs in `/doc/`
-4. Run `/userdoc` — update the user-facing guides in `/assets/guides/`
-5. Translate new UI text — see [Translations at completion](#translations-at-completion)
-6. Update dashboard: mark `[x]`, move to [tasks/completed.md](tasks/completed.md), remove from dashboard
-7. Task folder cleanup (if any): **ask user before deleting**
+2. Run the UI tests for the affected areas and fix the failures — see [UI tests at completion](#ui-tests-at-completion)
+3. Run `/review` — validate against architecture docs; if it changed code, rerun step 2's selection
+4. Run `/document` — update developer docs in `/doc/`
+5. Run `/userdoc` — update the user-facing guides in `/assets/guides/`
+6. Translate new UI text — see [Translations at completion](#translations-at-completion)
+7. Update dashboard: mark `[x]`, move to [tasks/completed.md](tasks/completed.md), remove from dashboard
+8. Task folder cleanup (if any): **ask user before deleting**
 
-Steps 2-5 are mandatory unless the user explicitly says to skip.
+Steps 2-6 are mandatory unless the user explicitly says to skip.
 
 Work that edits `assets/guides/` also passes `npm run guides:check` (page limit 20,000 characters, hubs
 10,000; see [standards/guide-structure.md](standards/guide-structure.md)).
@@ -113,14 +114,32 @@ re-reviewing the same code).
 
 - **Task within an epic completed:** verify acceptance criteria; keep it `[ ]` on the dashboard;
   do NOT run the skills unless the user asks.
-- **User requests review mid-epic** ("review done tasks"): run the three skills over all
-  implemented-but-unreviewed tasks, then mark them `[x]`.
-- **Completing the epic:** run the skills for any unreviewed tasks first and mark `[x]`; translate
-  new UI text (below); move the entire epic block to [epics/completed.md](epics/completed.md) and
-  remove from dashboard; ask before deleting task folders.
+- **User requests review mid-epic** ("review done tasks"): run the UI tests for the areas those
+  tasks touched (below), then the three skills over all implemented-but-unreviewed tasks, then mark
+  them `[x]`.
+- **Completing the epic:** run the UI tests for the areas the epic's unreviewed tasks touched, then
+  the skills for those tasks, and mark them `[x]`; translate new UI text (below); move the entire
+  epic block to [epics/completed.md](epics/completed.md) and remove from dashboard; ask before
+  deleting task folders.
 
 **Summary:** `[ ]` = implemented but unreviewed; `[x]` = reviewed. Review is mandatory before an
 epic closes.
+
+#### UI tests at completion
+
+The UI suite ([standards/integration-tests.md](standards/integration-tests.md)) runs long, so it is
+a completion step, not an implementation step:
+
+- **During implementation:** do not run the suite or whole areas. A test the task adds or rewrites
+  may be run on its own (its module with `--area`) to check that it works.
+- **At completion:** run every area the work touched, plus the areas of tests it added or changed,
+  in one `npm run test:ui -- --area <prefixes> --keep-open` run (add `--with git`, `network` and so
+  on when those tests need it). Fix the app when it is wrong and the test when the change made it
+  out of date; never bend an assertion to current behavior. Rerun the failures until green, then the
+  whole selection once more.
+- **Order:** tests before `/review`, so the review also sees the fixes the tests forced. If
+  `/review` changes code, rerun the selection.
+- The full suite runs only when the user asks.
 
 #### Translations at completion
 

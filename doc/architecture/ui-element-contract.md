@@ -314,13 +314,17 @@ remain inspectable by name.
 
 | Element | Selector |
 |---|---|
-| Main tabs: Editors / Tools / Site extensions / Search / Repositories | `[data-name="tools-hub-tab-editors"]`, `[data-name="tools-hub-tab-tools"]`, `[data-name="tools-hub-tab-site-extensions"]`, `[data-name="tools-hub-tab-search"]`, `[data-name="tools-hub-tab-repositories"]` |
+| Main tabs: Editors / Tools / Site extensions / Search | `[data-name="tools-hub-tab-editors"]`, `[data-name="tools-hub-tab-tools"]`, `[data-name="tools-hub-tab-site-extensions"]`, `[data-name="tools-hub-tab-search"]` |
 | Search sub-tab control / Boards / Tools / Site extensions | `[data-name="tools-hub-search-tabs"]`, `[data-name="tools-hub-search-tab-boards"]`, `[data-name="tools-hub-search-tab-tools"]`, `[data-name="tools-hub-search-tab-site-extensions"]` |
-| Toolset / site extension catalog refresh | `[data-name="catalog-search-refresh-toolset"]`, `[data-name="catalog-search-refresh-site-extension"]` |
+| Hub filter and Search refresh | `[data-name="tools-hub-filter"]`, `[data-name="tools-hub-search-refresh"]` |
+| Repository list / All / Add / repository item | `[data-name="repositories-view"]`, `[data-name="repositories-all"]`, `[data-name="repositories-add-open"]`, `[data-name="repositories-source-<key>"]` |
+| Repository dialog / fields / submit / cancel | `[data-name="add-repository-dialog"]`, `[data-name="board-catalog-url"]`, `[data-name="board-catalog-branch"]`, `[data-name="board-catalog-name"]`, `[data-name="board-catalog-add"]`, `[data-name="repositories-add-cancel"]` |
+| Repository details retry / hub footer status | `[data-name="repositories-source-<key>-retry"]`, `[data-name="tools-hub-footer"]`, `[data-name="tools-hub-status"]` |
 | Toolset result action for id `<id>` | `[data-name="catalog-search-toolset-<id>"]` |
 | Site extension result action for id `<id>` | `[data-name="catalog-search-siteExtension-<id>"]` |
+| Installed site-extension trust switch | `[data-name="site-extension-trusted-<id>"]` |
 | Installed toolset update / remove | `[data-name="catalog-toolset-update-<id>"]`, `[data-name="catalog-toolset-remove-<id>"]` |
-| Installed site extension update / remove | `[data-name="catalog-siteExtension-update-<id>"]`, `[data-name="catalog-siteExtension-remove-<id>"]` |
+| Installed site extension update / remove | `[data-name="catalog-siteExtension-update-<id>"]`, `[data-name="site-extension-remove-<id>"]` (the row's × button, also for local extensions) |
 | Local toolset / site extension publish | `[data-name="catalog-publish-toolset-<id>"]`, `[data-name="catalog-publish-site-extension-<id>"]` |
 | Installed catalog release | `[data-name="catalog-toolset-release-<id>"]`, `[data-name="catalog-siteExtension-release-<id>"]` |
 
@@ -336,16 +340,9 @@ matching agent catalog calls. Select the source explicitly before submitting Pub
 | Submit, cancel, error, and outcome | `[data-name="catalog-publish-toolset"]`, `[data-name="catalog-publish-siteExtension"]`, `[data-name="catalog-release-toolset"]`, `[data-name="catalog-release-siteExtension"]`, `[data-name="catalog-publish-cancel"]`, `[data-name="catalog-publish-error"]`, `[data-name="catalog-publish-outcome"]` |
 | Git identity recovery fields | `[data-name="catalog-publish-git-name"]`, `[data-name="catalog-publish-git-email"]` (Board Info retains `[data-name="board-git-name"]` and `[data-name="board-git-email"]`) |
 
-The Repositories tab owns the single catalog source list; Settings > Integrations > Catalogs
-navigates to it. The add form is inline and can be opened from Search's no-catalog state.
-
-| Element | Selector |
-|---|---|
-| Repositories source row / add form status | `[data-name="repositories-source-<key>"]`, `[data-name="repositories-status"]` |
-| Open / cancel inline add form | `[data-name="repositories-add-open"]`, `[data-name="repositories-add-cancel"]` |
-| Source retry / error | `[data-name="repositories-source-<key>-retry"]`, `[data-name="repositories-source-<key>-error"]` |
-| Search source retry for kind `<kind>` | `[data-name="catalog-search-<kind>-<sourceKey>-retry"]` |
-| Settings navigation | `[data-name="settings-open-repositories"]` |
+Search owns the catalog source list on its left and repository results on its right. Settings >
+Integrations > Catalogs opens Search. The add dialog can also be opened from Search's no-catalog
+state. Search source retry for kind `<kind>` remains `[data-name="catalog-search-<kind>-<sourceKey>-retry"]`.
 
 ## Scope
 

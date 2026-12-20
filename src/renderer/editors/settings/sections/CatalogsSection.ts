@@ -14,7 +14,7 @@ export class CatalogsSectionView extends VanillaView<Record<string, never>> {
     }
     protected onMount(): void { this.root.append(this.button.root); this.button.mount(); }
     private async openRepositories(): Promise<void> {
-        try { await app.pages.standalonePages.show("tools-hub-page", { tab: "repositories" }); }
+        try { await app.pages.standalonePages.show("tools-hub-page", { tab: "search" }); }
         catch (error) { await ui.notify(errMessage(error, t("settings.openRepositoriesFailed")), "error"); }
     }
 }

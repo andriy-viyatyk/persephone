@@ -424,6 +424,12 @@ export const QuestionIcon = createIcon(24)(
     "<path d=\"M8.5 8.75C8.5 6.817 10.067 5 12 5C13.933 5 15.5 6.817 15.5 8.75C15.5 11.2 12 12.3 12 14.8\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" /><circle cx=\"12\" cy=\"18.5\" r=\"1.25\" fill=\"currentColor\" />",
 );
 
+// A question mark in a circle: full-width like the other toolbar icons, where the bare
+// QuestionIcon is a narrow glyph that looks undersized next to them.
+export const HelpCircleIcon = createIcon(24)(
+    "<circle cx=\"12\" cy=\"12\" r=\"9.25\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"none\" /><path d=\"M9.5 9.5C9.5 8.12 10.62 7 12 7C13.38 7 14.5 8.12 14.5 9.5C14.5 11.25 12 11.75 12 13.75\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\" /><circle cx=\"12\" cy=\"16.75\" r=\"1\" fill=\"currentColor\" />",
+);
+
 export const DeleteIcon = createIcon(24)(
     "<path d=\"M20.5001 6H3.5\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\" /><path d=\"M18.8332 8.5L18.3732 15.3991C18.1962 18.054 18.1077 19.3815 17.2427 20.1907C16.3777 21 15.0473 21 12.3865 21H11.6132C8.95235 21 7.62195 21 6.75694 20.1907C5.89194 19.3815 5.80344 18.054 5.62644 15.3991L5.1665 8.5\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\" /><path d=\"M9.1709 4C9.58273 2.83481 10.694 2 12.0002 2C13.3064 2 14.4177 2.83481 14.8295 4\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\" />",
 );

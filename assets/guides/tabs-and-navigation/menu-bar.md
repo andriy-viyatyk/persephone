@@ -95,7 +95,7 @@ association and capabilities. It stays listed, greyed out, so you can right-clic
 choose **Enable**. If no replacement handles an image or diagram handoff while it is disabled,
 Persephone shows the corresponding “No … editor is registered” message.
 
-**Open in new tab** — A button in the panel header opens the same content as a full page. The hub also has **Search boards** and **Site extensions** tabs. **Search boards** browses the published catalog and lets you install a board directly. See [Boards — Published boards catalog](../boards/published-boards.md#published-boards-catalog--discover-install-update).
+**Open in new tab** — A button in the panel header opens the same content as a full page. The hub's **Search** tab combines published catalog search with repository management. Its **Boards**, **Tools**, and **Site extensions** sub-tabs browse their catalogs; the repository list on the left filters results by source. See [Catalog Repositories](../catalog-repositories.md) and [Boards — Published boards catalog](../boards/published-boards.md#published-boards-catalog--discover-install-update).
 
 **Open Folder** — The first entry in the default Top category. Clicking it shows a native Select Folder dialog; once you pick a folder, a new tab opens with the File Explorer panel rooted at that folder — Persephone's equivalent of a VS Code workspace. This is identical to right-clicking a folder in the Explorer sidebar and choosing **"Open in New Tab"**.
 

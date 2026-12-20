@@ -858,7 +858,10 @@ Chromium without a request. The permission check for `fileSystem` stays false.
 
 The main process accepts prompts only from registered browser webContents and relays them through
 the owning app renderer's `BrowserChannel.event`. `BrowserWebviewModel` associates each prompt with
-its internal tab, and `BrowserPromptBars` shows the permission bar for the active tab. Allow and Block
+its internal tab, and `BrowserPromptBars` shows the permission bar for the active tab. Permission and
+site-extension trust bars share a warning-tinted attention treatment, warning icon, primary Allow/Trust
+action, and a short pulse when first shown or when a new request arrives; the pulse respects
+reduced-motion preferences. Allow and Block
 send only the opaque request ID and decision back over `BrowserGuestChannel.resolvePermissionRequest` (which invokes `BrowserChannel.resolvePermissionRequest`);
 the main process owns the pending callback, and `SitePermissionStore` stores the decision (none for a
 file-access prompt). Closing a webContents or

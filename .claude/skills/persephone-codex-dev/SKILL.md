@@ -38,6 +38,7 @@ always answers no.
 | Task investigation and writing the task document | Codex |
 | Reviewing that document, and the corrections sent back | **You** |
 | Task implementation | Codex |
+| UI tests at completion (affected areas) and the fixes they force | **You** — Codex cannot start test instances |
 | `/review`, `/document`, `/userdoc` at epic close | Codex |
 | Confirming the app still renders | **You**, shallowly — see step 5 |
 | A bug or visual defect the user reports | **You**, directly — see below |
@@ -235,7 +236,8 @@ Name the document path explicitly and tell it to read the document first:
 > Read `doc/agents-common.md` in full, then `doc/tasks/US-XXX-short-name/README.md` in full. The task
 > document is a reviewed, corrected plan — implement it as written, and treat `doc/agents-common.md`'s
 > coding standards as mandatory. Do not write unit
-> tests or test harnesses — this project does not use them. Do not commit. Run
+> tests or test harnesses — this project does not use them. Do not run the UI suite
+> (`npm run test:ui`); it runs at task completion. Do not commit. Run
 > `npm run typecheck`, `npm run lint`, and `npm run build-prod` and fix what they report.
 > Reply with only a ≤15-line summary: files changed, and anything you could not complete.
 
@@ -315,7 +317,8 @@ instructions do the rest:
 > `npm run i18n:check` reports every pack complete. Do not commit. Reply with only a ≤15-line
 > summary: what each skill changed, the i18n:check result, and any finding you did not act on.
 
-Timing follows `doc/agents-common.md`, not convenience: for an **epic task** these are deferred to
+Run the UI tests for the affected areas yourself first ("UI tests at completion" in
+`doc/agents-common.md`), so `/review` sees the fixes they forced. Timing follows `doc/agents-common.md`, not convenience: for an **epic task** these are deferred to
 epic close, so do not run them per task. For a **standalone task** they are mandatory at
 completion. Use a fresh session — completion work reads broadly and deserves clean context.
 

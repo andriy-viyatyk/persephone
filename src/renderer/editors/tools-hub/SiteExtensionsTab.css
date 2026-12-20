@@ -1,8 +1,48 @@
 @layer app {
+    /* Cards wrap into rows; each grows from 300px up to a 420px cap, like the catalog search tiles. */
     [data-type="site-extensions-tab"] [data-part="list"] {
         display: flex;
-        flex-direction: column;
-        gap: var(--space-sm, 4px);
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: var(--space-md, 8px);
+    }
+
+    [data-tile="site-extension"] {
+        flex: 1 1 300px;
+        min-width: 260px;
+        max-width: 420px;
+    }
+
+    [data-tile="site-extension"] [data-part="title"] {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+
+    /* The install source, switch and actions sit on the card's bottom edge. */
+    [data-tile="site-extension"] [data-part="tile-actions"] {
+        margin-top: auto;
+        padding-top: var(--space-sm, 4px);
+    }
+
+    /* "Installed from … · vX" with Release/Update: set off by a neutral bar, not the accent. */
+    [data-tile="site-extension"] [data-part="installed-source"] {
+        padding-left: var(--space-md, 8px);
+        border-left: 3px solid var(--color-border-default);
+    }
+
+    [data-tile="site-extension"] [data-part="host-link"] {
+        color: var(--color-misc-link);
+        cursor: pointer;
+    }
+
+    [data-tile="site-extension"] [data-part="host-link"]:hover,
+    [data-tile="site-extension"] [data-part="host-link"]:focus-visible {
+        text-decoration: underline;
+        outline: none;
     }
 
     [data-type="site-extension-badge"] {
@@ -15,9 +55,13 @@
         text-transform: uppercase;
     }
 
-    [data-type="site-extension-label"] {
-        flex-shrink: 0;
-        font-size: var(--font-xs, 12px);
-        color: var(--color-text-light);
+    [data-type="site-extension-badge"][data-tone="error"] {
+        border-color: currentColor;
+        color: var(--color-error-text, currentColor);
+    }
+
+    [data-type="site-extension-badge"][data-tone="warning"] {
+        border-color: currentColor;
+        color: var(--color-warning-text, currentColor);
     }
 }

@@ -7,18 +7,24 @@ import { TOOLS_HUB_PAGE_ID } from "./tools-hub-page-id";
 export { TOOLS_HUB_PAGE_ID } from "./tools-hub-page-id";
 
 /** Which content tab the hub shows. Persisted in editor state (survives restart). */
-export type HubTab = "editors" | "search" | "tools" | "site-extensions" | "repositories";
-const VALID_HUB_TABS: readonly HubTab[] = ["editors", "search", "tools", "site-extensions", "repositories"];
+export type HubTab = "editors" | "search" | "tools" | "site-extensions";
+export type HubTabInput = HubTab | "repositories";
+const VALID_HUB_TABS: readonly HubTab[] = ["editors", "search", "tools", "site-extensions"];
 export type SearchHubTab = "boards" | "tools" | "site-extensions";
 const VALID_SEARCH_HUB_TABS: readonly SearchHubTab[] = ["boards", "tools", "site-extensions"];
 
-function restoreHubTab(value: unknown): HubTab {
+function normalizeHubTab(value: unknown): HubTab | undefined {
+    if (value === "repositories") return "search";
     if (value === "builtin" || value === "boards") return "editors";
-    return VALID_HUB_TABS.includes(value as HubTab) ? value as HubTab : "editors";
+    return VALID_HUB_TABS.includes(value as HubTab) ? value as HubTab : undefined;
 }
 
 function restoreSearchHubTab(value: unknown): SearchHubTab {
     return VALID_SEARCH_HUB_TABS.includes(value as SearchHubTab) ? value as SearchHubTab : "boards";
+}
+
+export function normalizeRepositoryWidth(value: unknown): number {
+    return typeof value === "number" && Number.isFinite(value) ? Math.min(480, Math.max(180, value)) : 260;
 }
 
 export interface ToolsHubEditorState extends EditorStateBase {
@@ -26,6 +32,8 @@ export interface ToolsHubEditorState extends EditorStateBase {
     tab: HubTab;
     /** Search sub-tab selection, retained when the main tab changes. */
     searchTab: SearchHubTab;
+    selectedSourceKey: string | null;
+    repositoryPanelWidth: number;
 }
 
 export const getDefaultToolsHubEditorState = (): ToolsHubEditorState => ({
@@ -35,11 +43,13 @@ export const getDefaultToolsHubEditorState = (): ToolsHubEditorState => ({
     editor: EditorId.toolsHubView,
     tab: "editors",
     searchTab: "boards",
+    selectedSourceKey: null,
+    repositoryPanelWidth: 260,
 });
 
 /**
  * Tools & Editors hub — a singleton full-page counterpart to the AppBar "Tools & Editors"
- * slide-out panel. Five content tabs (Editors / Tools / Site extensions / Search / Repositories)
+ * slide-out panel. Four content tabs (Editors / Tools / Site extensions / Search)
  * plus a Pinned rail. Like About/Storybook it is a page-sized
  * `hasContentHost: false` editor reached only via `showToolsHubPage`; the fixed page id makes
  * it a singleton (`addPage` dedupes).
@@ -54,25 +64,32 @@ export class ToolsHubEditor extends EditorModel<ToolsHubEditorState> {
 
     getIconElement = (): SVGElement | undefined => ToolsHubIcon.createElement();
 
-    setTab(tab: HubTab): void {
-        if (!VALID_HUB_TABS.includes(tab)) {
+    setTab(tab: HubTabInput): void {
+        const normalized = normalizeHubTab(tab);
+        if (!normalized || ![...VALID_HUB_TABS, "repositories"].includes(tab)) {
             throw new Error(`Unknown Tools hub tab ${JSON.stringify(tab)}. Valid tabs: ${VALID_HUB_TABS.join(", ")}.`);
         }
-        this.state.update((s) => { s.tab = tab; });
+        this.state.update((s) => {
+            s.tab = normalized;
+        });
     }
 
     setSearchTab(tab: SearchHubTab): void {
         if (!VALID_SEARCH_HUB_TABS.includes(tab)) {
             throw new Error(`Unknown Tools hub search tab ${JSON.stringify(tab)}. Valid tabs: ${VALID_SEARCH_HUB_TABS.join(", ")}.`);
         }
-        this.state.update((s) => { s.searchTab = tab; });
+        this.state.update((s) => {
+            s.searchTab = tab;
+        });
     }
 
     /** Preserve the title across restore (parity with About). */
     async restore(): Promise<void> {
         await super.restore();
         this.state.update((s) => {
-            s.tab = restoreHubTab(s.tab);
+            s.tab = normalizeHubTab(s.tab) ?? "editors";
+            s.selectedSourceKey = typeof s.selectedSourceKey === "string" && s.selectedSourceKey ? s.selectedSourceKey : null;
+            s.repositoryPanelWidth = normalizeRepositoryWidth(s.repositoryPanelWidth);
             s.searchTab = restoreSearchHubTab(s.searchTab);
             s.title = untranslated("Tools & Editors");
         });

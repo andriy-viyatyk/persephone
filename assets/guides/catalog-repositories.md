@@ -13,18 +13,19 @@ it does not fetch those catalogs in the background.
 
 ## Add a repository
 
-Open **Tools & Editors** and choose **Repositories**. Select **Add repository**, then enter the
-repository URL, branch (usually `main`), and an optional name to show in Persephone. Confirm the
-repository when asked. Persephone fetches it only after you confirm; the first refresh may open a
-sign-in window if the Git host requires authentication.
+Open **Tools & Editors** > **Search**. The left panel lists **All** and your registered repositories;
+choose **Add repository**, then enter the repository URL, branch (usually `main`), and an optional
+name to show in Persephone. Confirm the repository when asked. Persephone fetches it only after you
+confirm; the first refresh may open a sign-in window if the Git host requires authentication.
 
 The repository needs at least one commit; a new repository with only a README is enough. It does
 not need a catalog file yet: until it has one, it lists nothing, and publishing the first item of a
-kind creates that kind's catalog file described below. In Repositories, you
-can enable or disable a source, move it up or down, refresh it, or remove it. A refresh updates the
-board catalog and reloads the toolset and site-extension catalogs from enabled sources. The rows
-show the available item counts, the most recent load time, and any errors. Use Retry when a source
-or catalog load fails.
+kind creates that kind's catalog file described below. In the Search repository list, choose a
+repository to see its branch, item counts, most recent load time, errors, and any available web link.
+Use its context menu to enable or disable it, refresh it, change its priority, open its repository
+page, or remove it. **All** searches every enabled repository. Error badges remain visible beside
+repositories in the list, and the fixed footer shows operation status and retry actions. A refresh
+updates the board catalog and reloads the toolset and site-extension catalogs from enabled sources.
 
 ## The three catalog files
 
@@ -105,10 +106,11 @@ pull request.
 
 ## Install on another computer
 
-On the other computer, add the same repository in **Tools & Editors** > **Repositories**. Then
-open **Search** and select the **Boards**, **Tools**, or **Site extensions** sub-tab. Use Refresh if
-the item does not appear yet, then choose Install on its result. Search installs the latest stable
-release. For a board, open its Board Info page to review the available versions.
+On the other computer, add the same repository in **Tools & Editors** > **Search**. Select the
+repository on the left, or choose **All**, then select the **Boards**, **Tools**, or **Site
+extensions** sub-tab. Use Refresh if the item does not appear yet, then choose Install on its result.
+Search installs the latest stable release. For a board, open its Board Info page to review the
+available versions.
 
 Persephone asks you to review and trust items before they can run. A board must be registered or
 trusted before it is offered as an editor. Toolsets run programs with your user permissions, and

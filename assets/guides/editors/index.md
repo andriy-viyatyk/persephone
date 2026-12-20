@@ -83,7 +83,7 @@ for the full task-list experience.
 There is no built-in PDF viewer. A local PDF opens in Text and shows a binary warning; a PDF at an
 HTTP URL uses Chromium in [Browser](browser/layout.md). Install the published [PDF Viewer board](../boards/published-boards.md#published-boards-catalog--discover-install-update)
 for search, thumbnails, outline, and zoom. Boards are installed from **Tools & Editors** ->
-**Search boards**, then trusted when prompted.
+**Search → Boards**, then trust when prompted.
 
 ## Errors & verification
 

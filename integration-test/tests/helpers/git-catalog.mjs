@@ -66,7 +66,7 @@ export async function createRemote(slug, files, tags = []) {
 }
 
 async function openRepositories(ctx) {
-    await ctx.app.pages.showToolsHubPage({ tab: "repositories" });
+    await ctx.app.pages.showToolsHubPage({ tab: "search" });
     await ctx.waitFor(
         (active) => active.app.window.screen.evaluate("() => Boolean(document.querySelector('[data-part=\\\"repositories-view\\\"]'))"),
         Boolean,
@@ -77,22 +77,23 @@ export async function addSourceThroughSettings(ctx, slug, name) {
     const url = sourceUrl(slug);
     const key = sourceKeyFor(url);
     await openRepositories(ctx);
-    await ctx.call("window.screen.click", ['[data-name="repositories-add-open"]']);
-    await ctx.waitFor((active) => active.app.window.screen.evaluate("() => Boolean(document.querySelector('[data-name=\\\"board-catalog-url\\\"] input'))"), Boolean);
-    await ctx.app.window.screen.type('[data-name="board-catalog-url"] input', url);
-    await ctx.app.window.screen.type('[data-name="board-catalog-name"] input', name);
+    await ctx.call("window.screen.click", ['[data-part="repositories-view"] [data-name="repositories-add-open"]'], { dialog: true });
+    await ctx.waitFor((active) => active.call("window.screen.evaluate", ["() => Boolean(document.querySelector('[data-name=\"board-catalog-url\"] input'))"], { dialog: true }), Boolean, { dialog: true });
+    await ctx.call("window.screen.type", ['[data-name="board-catalog-url"] input', url], { dialog: true });
+    await ctx.call("window.screen.type", ['[data-name="board-catalog-name"] input', name], { dialog: true });
     await ctx.call("window.screen.click", ['[data-name="board-catalog-add"]'], { dialog: true });
-    await ctx.waitFor((active) => active.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Add Repository", { dialog: true });
-    await ctx.call("dialogs[0].click", ["Add"], { dialog: true });
-    await ctx.waitFor((active) => active.app.window.screen.evaluate("() => document.querySelector('[data-name=\\\"repositories-status\\\"]')?.textContent ?? ''"), (status) => Boolean(status.trim()) && !status.includes("Adding"));
-    const hasRow = await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="board-catalog-${key}-refresh"]'))`);
+    await ctx.waitFor((active) => active.callText("dialogs[1].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Add Repository", { dialog: true });
+    await ctx.call("dialogs[1].click", ["Add"], { dialog: true });
+    const failed = await ctx.waitFor((active) => active.call("window.screen.evaluate", ["() => { const dialog = document.querySelector('[data-name=\"add-repository-dialog\"]'); return dialog ? (dialog.querySelector('[data-name=\"board-catalog-error\"]')?.textContent || null) : false; }"], { dialog: true }), (value) => value !== null, { dialog: true });
+    if (failed) await ctx.call("window.screen.click", ['[data-name="repositories-add-cancel"]'], { dialog: true });
+    const hasRow = await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="repositories-source-${key}"]'))`);
     if (hasRow) await waitForSourceRow(ctx, key);
     return { key, url };
 }
 
 export async function waitForSourceRow(ctx, key) {
     return ctx.waitFor(
-        (active) => active.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="board-catalog-${key}-refresh"]'))`),
+        (active) => active.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="repositories-source-${key}"]'))`),
         Boolean,
     );
 }
@@ -106,16 +107,33 @@ export async function refreshSourceThroughSettings(ctx, key) {
         { timeout: 30000 });
 }
 
+/** Invoke an action from a repository's Search-panel context menu. */
+export async function repositoryMenuAction(ctx, key, action) {
+    // Repository actions are disabled while an earlier one (for example a refresh of every catalog kind) still runs;
+    // reopen the menu until the item is enabled instead of guessing when the operation ends.
+    await ctx.waitFor(async (active) => {
+        await active.call("window.screen.click", [`[data-name="repositories-source-${key}"]`, { button: "right" }], { dialog: true });
+        try {
+            await active.call("menus[0].click", [action], { dialog: true });
+            return true;
+        } catch (error) {
+            if (!/is disabled/.test(error?.message ?? "")) throw error;
+            await active.call("menus[0].close", [], { dialog: true });
+            return false;
+        }
+    }, Boolean, { dialog: true, timeout: 60000 });
+}
+
 export async function removeSourceThroughSettings(ctx, key) {
     try {
         await openRepositories(ctx);
-        const selector = `[data-name="board-catalog-${key}-remove"]`;
+        const selector = `[data-name="repositories-source-${key}"]`;
         const exists = await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector(${JSON.stringify(selector)}))`);
         if (!exists) return;
-        await ctx.call("window.screen.click", [selector], { dialog: true });
+        await repositoryMenuAction(ctx, key, "Remove");
         await ctx.waitFor((active) => active.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title.startsWith("Remove "), { dialog: true });
         await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });
-        await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => !document.querySelector('[data-name="board-catalog-${key}-refresh"]')`), Boolean);
+        await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => !document.querySelector('[data-name="repositories-source-${key}"]')`), Boolean);
     } catch { /* profile reset is the final cleanup boundary if the Settings flow already closed */ }
 }
 

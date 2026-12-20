@@ -165,6 +165,45 @@ export default [
         }
     }),
 
+    test("Hub toolbar retains each tab filter and shares Search text across sub-tabs", async (ctx) => {
+        let hubOwnership;
+        try {
+            hubOwnership = await openHub(ctx, "editors");
+            const filter = '[data-name="tools-hub-filter"] input';
+            const readFilter = (active) => active.app.window.screen.evaluate("() => { const input = document.querySelector('[data-name=\"tools-hub-filter\"] input'); return { value: input?.value, placeholder: input?.placeholder }; }");
+            await ctx.app.window.screen.clear(filter);
+            await ctx.app.window.screen.type(filter, "editor query");
+            await ctx.app.pages[HUB_ID].editor.setTab("tools");
+            ctx.expect((await readFilter(ctx)).value).toBe("");
+            ctx.expect((await readFilter(ctx)).placeholder).toBe("Filter tools…");
+            await ctx.app.window.screen.type(filter, "no-matching-toolset");
+            await ctx.waitFor((active) => active.app.window.screen.snapshot(), (snapshot) => snapshot.includes("No tools match."));
+            await ctx.app.pages[HUB_ID].editor.setTab("site-extensions");
+            ctx.expect((await readFilter(ctx)).value).toBe("");
+            await ctx.app.window.screen.type(filter, "extension query");
+            await ctx.app.pages[HUB_ID].editor.setTab("search");
+            await ctx.app.pages[HUB_ID].editor.setSearchTab("boards");
+            await ctx.app.window.screen.clear(filter);
+            await ctx.app.window.screen.type(filter, "shared query");
+            for (const [tab, placeholder] of [["tools", "Search tools…"], ["site-extensions", "Search site extensions…"], ["boards", "Search boards…"]]) {
+                await ctx.app.pages[HUB_ID].editor.setSearchTab(tab);
+                const value = await readFilter(ctx);
+                ctx.expect(value.value).toBe("shared query");
+                ctx.expect(value.placeholder).toBe(placeholder);
+            }
+            await ctx.app.pages[HUB_ID].editor.setTab("editors");
+            ctx.expect((await readFilter(ctx)).value).toBe("editor query");
+            await ctx.app.pages[HUB_ID].editor.setTab("tools");
+            ctx.expect((await readFilter(ctx)).value).toBe("no-matching-toolset");
+            await ctx.app.pages[HUB_ID].editor.setTab("site-extensions");
+            ctx.expect((await readFilter(ctx)).value).toBe("extension query");
+            await ctx.app.pages[HUB_ID].editor.setTab("search");
+            ctx.expect((await readFilter(ctx)).value).toBe("shared query");
+        } finally {
+            await closeHub(ctx, hubOwnership);
+        }
+    }),
+
     test("Editors tab lists built-in editors and creates a JSON Grid page", async (ctx) => {
         const initialPages = await ctx.app.pages.all;
         const initialIds = new Set(initialPages.map((page) => page.id));
@@ -330,7 +369,7 @@ export default [
             );
             await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate(
-                    "() => Boolean(document.querySelector('[data-name=\"search-boards-filter\"]'))",
+                    "() => Boolean(document.querySelector('[data-name=\"tools-hub-filter\"]'))",
                 ),
                 Boolean,
             );
@@ -340,13 +379,13 @@ export default [
             );
 
             // data-name sits on the Input wrapper; type into its <input>.
-            const filter = '[data-name="search-boards-filter"] input';
+            const filter = '[data-name="tools-hub-filter"] input';
             await ctx.app.window.screen.type(filter, "alpha");
             // The seed has an empty catalog, so a query keeps the no-catalog message
             // (SearchBoardsTab.renderCards checks entries before filtered results).
             const typed = await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate(
-                    "() => document.querySelector('[data-name=\"search-boards-filter\"] input')?.value",
+                    "() => document.querySelector('[data-name=\"tools-hub-filter\"] input')?.value",
                 ),
                 (value) => value === "alpha",
             );
@@ -391,7 +430,7 @@ export default [
             const failedSource = sources[2];
             ctx.expect(await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="catalog-search-toolset-${failedSource.key}-retry"]'))`)).toBe(true);
 
-            const filter = '[data-name="editors-tree-filter"] input';
+            const filter = '[data-name="tools-hub-filter"] input';
             await ctx.app.window.screen.type(filter, "Tools hub catalog fixture");
             const byDescription = await ctx.waitFor((active) => active.app.window.screen.snapshot(), (snapshot) => snapshot.includes(`US-2420 ${id}`));
             ctx.expect(byDescription).toContain(`US-2420 ${id}`);
@@ -488,7 +527,7 @@ export default [
             await ctx.app.pages[HUB_ID].editor.setSearchTab("tools");
 
             await pushToolsetRelease(remote, id, "1.1.0");
-            await ctx.app.window.screen.click('[data-name="catalog-search-refresh-toolset"]');
+            await ctx.app.window.screen.click('[data-name="tools-hub-search-refresh"]');
             await ctx.waitFor((active) => active.app.window.screen.snapshot(), (snapshot) => snapshot.includes("Update…"));
             await ctx.app.pages[HUB_ID].editor.setTab("tools");
             const updateLabel = await ctx.waitFor(() => installedDetailsText(ctx), (text) => text.includes("Update to v1.1.0"));
@@ -547,7 +586,7 @@ export default [
             await ctx.app.pages[HUB_ID].editor.setSearchTab("site-extensions");
 
             await pushExtensionRelease(remote, id, "1.1.0");
-            await ctx.app.window.screen.click('[data-name="catalog-search-refresh-site-extension"]');
+            await ctx.app.window.screen.click('[data-name="tools-hub-search-refresh"]');
             await ctx.waitFor((active) => active.app.window.screen.snapshot(), (snapshot) => snapshot.includes("Update…"));
             await ctx.app.pages[HUB_ID].editor.setTab("site-extensions");
             await ctx.waitFor((active) => active.app.window.screen.snapshot(), (snapshot) => snapshot.includes("Update to v1.1.0"));
@@ -596,7 +635,7 @@ export default [
 
             if (!installedRemote) throw new Error("The installed catalog remote was not initialized.");
             await pushToolsetRelease(installedRemote, id, "1.1.0");
-            await ctx.app.window.screen.click('[data-name="catalog-search-refresh-toolset"]');
+            await ctx.app.window.screen.click('[data-name="tools-hub-search-refresh"]');
             const card = await ctx.waitFor((active) => active.app.window.screen.snapshot(), (snapshot) => snapshot.includes("Installed from") && snapshot.includes("Update…"));
             ctx.expect(card).toContain(slugs[1]);
             await ctx.call("window.screen.click", [`[data-name="catalog-search-toolset-${id}"]`], { dialog: true });

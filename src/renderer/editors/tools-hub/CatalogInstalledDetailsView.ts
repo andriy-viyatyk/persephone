@@ -14,7 +14,8 @@ export interface CatalogInstalledDetailsProps {
     installedVersion: string;
     updateVersion?: string;
     onUpdate: () => void | Promise<void>;
-    onRemove: () => void | Promise<void>;
+    /** Omit when the owner renders its own remove control (the Site extensions row has an × button). */
+    onRemove?: () => void | Promise<void>;
     onRelease?: () => void | Promise<void>;
     /** Background the buttons sit on, so their hover stays visible (default: the page background). */
     background?: "default" | "light";
@@ -54,11 +55,10 @@ export class CatalogInstalledDetailsView extends VanillaView<CatalogInstalledDet
         }
         if (updateVersion) {
             const update = this.child(new ButtonView({ name: `catalog-${kind}-update-${id}`, variant: buttonVariant, background, size: "sm", children: t("tools.updateToVersion", { version: updateVersion }), onClick: () => { void onUpdate(); } }));
-            const remove = this.child(new ButtonView({ name: `catalog-${kind}-remove-${id}`, variant: buttonVariant, background, size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
-            this.buttons.push(update, remove);
-            this.root.append(update.root, remove.root);
-            update.mount(); remove.mount();
-        } else {
+            this.buttons.push(update);
+            this.root.append(update.root); update.mount();
+        }
+        if (onRemove) {
             const remove = this.child(new ButtonView({ name: `catalog-${kind}-remove-${id}`, variant: buttonVariant, background, size: "sm", children: t("common.remove"), onClick: () => { void onRemove(); } }));
             this.buttons.push(remove);
             this.root.append(remove.root); remove.mount();

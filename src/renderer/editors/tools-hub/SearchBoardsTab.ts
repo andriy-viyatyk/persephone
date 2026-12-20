@@ -6,7 +6,6 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
-import { InputView } from "../../uikit/Input/InputView";
 import { TagView } from "../../uikit/Tag/TagView";
 import { claimViewOwnership, VanillaView, type IOwnedView } from "../../uikit/shared/vanilla-view";
 import { KeyedList } from "../../uikit/shared/keyed-list";
@@ -14,10 +13,10 @@ import { openBoardInfoPage } from "../board-info/open-board-info";
 import { BoardScreenshotView } from "../board-info/BoardScreenshotView";
 import type { BoardUsageGroup } from "../../../shared/board/board-manifest-queries";
 import { formatBytes } from "../../core/utils/format-bytes";
+import { cardDetail } from "./card-detail";
 import { publishedBoardIdentity } from "../../../shared/board/published-catalog-projection";
 import "../../uikit/Button/Button.css";
 import "../../uikit/IconButton/IconButton.css";
-import "../../uikit/Input/Input.css";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Tag/Tag.css";
 import "../../uikit/Text/Text.css";
@@ -35,13 +34,12 @@ interface BoardGroupProps {
 
 type BoardGroupRoot = HTMLElement & { view?: BoardGroupView };
 
-export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
+export class SearchBoardsTabView extends VanillaView<{ sourceKey: string | null }> {
     private entries: PublishedBoardEntry[] = [];
     private query = "";
     private refreshing = false;
     private alive = false;
 
-    private input: InputView | undefined;
     private refreshButton: IconButtonView | undefined;
     private content: HTMLDivElement | undefined;
     private groupsHost: HTMLDivElement | undefined;
@@ -49,7 +47,7 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
     private groups: KeyedList<BoardGroupItem, BoardUsageGroup, HTMLElement> | undefined;
     private readonly cards = new Map<string, BoardCardView>();
 
-    public constructor(props: Record<string, never>) {
+    public constructor(props: { sourceKey: string | null }) {
         const root = createPanelElement({
             name: "search-boards-tab",
             direction: "column",
@@ -62,17 +60,8 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
 
     protected onMount(): void {
         this.alive = true;
-        const toolbar = createPanelElement({
-            direction: "row",
-            align: "center",
-            gap: "sm",
-            paddingX: "lg",
-            paddingBottom: "md",
-            shrink: false,
-        });
-        this.input = this.child(new InputView(this.inputProps()));
         this.refreshButton = this.child(new IconButtonView(this.refreshButtonProps()));
-        toolbar.append(this.input.root, this.refreshButton.root);
+        this.refreshButton.mount();
 
         this.content = createPanelElement({
             direction: "column",
@@ -83,11 +72,17 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
             paddingX: "lg",
             paddingBottom: "lg",
         });
-        this.groupsHost = createPanelElement({ direction: "column", gap: "lg" });
-        this.emptyMessage = createTextElement("", { size: "sm", color: "light" });
+        this.groupsHost = createPanelElement({
+            direction: "column",
+            gap: "lg",
+        });
+        this.emptyMessage = createTextElement("", {
+            size: "sm",
+            color: "light",
+        });
         this.emptyMessage.hidden = true;
         this.content.append(this.groupsHost, this.emptyMessage);
-        this.root.append(toolbar, this.content);
+        this.root.append(this.content);
         this.groups = new KeyedList<BoardGroupItem, BoardUsageGroup, HTMLElement>(this.groupsHost, {
             keyOf: (item) => item.group,
             create: (item) => this.createGroup(item),
@@ -95,8 +90,6 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
             remove: (element) => this.removeGroup(element),
         });
         this.own(() => this.groups?.dispose());
-        this.input.mount();
-        this.refreshButton.mount();
 
         this.own(publishedBoards.subscribeCatalog(() => {
             if (this.alive) this.syncSources();
@@ -104,11 +97,17 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
         this.own(boardInstallRegistry.subscribeInstalled(() => {
             if (this.alive) this.syncSources();
         }));
-        this.own(boardGitCatalog.subscribe(() => { if (this.alive) this.syncSources(); }));
+        this.own(boardGitCatalog.subscribe(() => {
+            if (this.alive) this.syncSources();
+        }));
         this.syncSources();
         void Promise.all([publishedBoards.load(), boardInstallRegistry.load()]).then(() => {
             if (this.alive) this.syncSources();
         });
+    }
+
+    protected onUpdate(): void {
+        this.syncSources();
     }
 
     protected onDispose(): void {
@@ -120,18 +119,6 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
         this.emptyMessage = undefined;
     }
 
-    private inputProps() {
-        return {
-            name: "search-boards-filter",
-            size: "sm" as const,
-            value: this.query,
-            onChange: (value: string) => this.setQuery(value),
-            placeholder: t("tools.searchBoardsPlaceholder"),
-            tone: this.query ? "accent" as const : "default" as const,
-            maxWidth: 360,
-        };
-    }
-
     private refreshButtonProps() {
         return {
             name: "search-boards-refresh",
@@ -139,13 +126,19 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
             icon: "refresh" as const,
             title: t("tools.refreshCatalog"),
             disabled: this.refreshing,
-            onClick: () => { void this.refresh(); },
+            onClick: () => {
+                void this.refresh();
+            },
         };
     }
 
-    private setQuery(query: string): void {
+    setFilter(query: string): void {
         this.query = query;
         this.syncSources();
+    }
+
+    toolbarActions(): HTMLElement[] {
+        return this.refreshButton ? [this.refreshButton.root] : [];
     }
 
     private async refresh(): Promise<void> {
@@ -162,8 +155,9 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
     }
 
     private syncSources(): void {
-        this.entries = publishedBoards.listEntries();
-        this.input?.update(this.inputProps());
+        const selected = this.props.sourceKey;
+        const enabled = selected === null || boardGitCatalog.getEnabledSources().some((source) => source.key === selected);
+        this.entries = enabled ? publishedBoards.listEntries().filter((entry) => selected === null || entry.board.sourceKey === selected) : [];
         this.renderCards();
     }
 
@@ -189,7 +183,7 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
         const filtered = this.filteredEntries();
         if (this.entries.length === 0) {
             groupsList.update([]);
-            emptyMessage.textContent = t("tools.noPublishedBoards");
+            emptyMessage.textContent = this.props.sourceKey && !boardGitCatalog.getEnabledSources().some((source) => source.key === this.props.sourceKey) ? t("tools.repositoryDisabledResults") : t("tools.noPublishedBoards");
             emptyMessage.hidden = false;
             return;
         }
@@ -201,7 +195,10 @@ export class SearchBoardsTabView extends VanillaView<Record<string, never>> {
         }
 
         emptyMessage.hidden = true;
-        groupsList.update([{ group: "tool", entries: filtered }]);
+        groupsList.update([{
+            group: "tool",
+            entries: filtered,
+        }]);
     }
 
     private createGroup(item: BoardGroupItem): HTMLElement {
@@ -351,16 +348,14 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
         this.detailsKey = entry.detailsKey;
         this.clearConditionalChildren();
         details.replaceChildren();
+        // Title line: name (ellipsis) and the install state; the facts go below as "Label: value" lines
+        // so a narrow card never squeezes them into one row.
         const header = createPanelElement({ direction: "row", align: "center", gap: "sm" });
-        header.append(
-            createTextElement(display.name, { bold: true }),
-            createTextElement(untranslated(`v${selectedVersion}`), { size: "sm", color: "light" }),
-            createPanelElement({ flex: 1, minWidth: 0 }),
-        );
-        if (boardGitCatalog.getEnabledSources().length > 1) {
-            header.insertBefore(createTextElement(entry.board.sourceDisplayName, { size: "sm", color: "light" }), header.lastChild);
-        }
-        if (board.archive) header.insertBefore(createTextElement(formatBytes(board.archive.size), { size: "sm", color: "light" }), header.lastChild);
+        header.dataset.part = "board-card-heading";
+        const title = createTextElement(display.name, { bold: true });
+        title.dataset.part = "title";
+        title.title = display.name;
+        header.append(title);
         if (installed && update) {
             this.addChild(header, new TagView({
                 label: t("tools.updateAvailable"),
@@ -375,6 +370,11 @@ export class BoardCardView extends VanillaView<BoardCardProps> {
             }));
         }
         details.append(header);
+        const facts = createPanelElement({ direction: "column", gap: "xs" });
+        facts.append(cardDetail(t("tools.boardVersion"), untranslated(`v${selectedVersion}`)));
+        if (boardGitCatalog.getEnabledSources().length > 1) facts.append(cardDetail(t("tools.boardRepository"), entry.board.sourceDisplayName));
+        if (board.archive) facts.append(cardDetail(t("tools.boardSize"), formatBytes(board.archive.size)));
+        details.append(facts);
 
         if (display.description) {
             details.append(createTextElement(display.description, { size: "sm" }));

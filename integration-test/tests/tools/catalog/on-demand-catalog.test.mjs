@@ -11,6 +11,7 @@ import {
     removeFixture,
     removeSourceThroughSettings,
     repoPathFor,
+    repositoryMenuAction,
     sourceUrl,
     waitForSourceRow,
 } from "../../helpers/git-catalog.mjs";
@@ -207,10 +208,13 @@ export default [
             ctx.expect(sourceResult(results, badShape.key).error.code).toBe("invalid-catalog");
             ctx.expect(sourceResult(results, first.key).entries[0].stable.version).toBe("1.0.0");
 
-            await ctx.app.window.screen.click(`[data-name="board-catalog-${second.key}-move-up"]`);
+            await repositoryMenuAction(ctx, second.key, "Move up");
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => [...document.querySelectorAll('[data-part="repository-row"]')].map((row) => row.dataset.sourceKey)`),
+                (keys) => keys.includes(second.key) && keys.includes(first.key) && keys.indexOf(second.key) < keys.indexOf(first.key));
             results = await ctx.call("tools.catalog.search", []);
             ctx.expect(sourceResult(results, second.key).entries[0]).toMatchObject({ primarySourceKey: second.key, sourceCount: 2 });
-            await ctx.app.window.screen.click(`[data-name="board-catalog-${second.key}-enabled"]`);
+            await repositoryMenuAction(ctx, second.key, "Disable");
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => document.querySelector('[data-name="repositories-source-${second.key}"]')?.dataset.disabled`), (value) => value === "true");
             results = await ctx.call("tools.catalog.search", []);
             ctx.expect(sourceResult(results, second.key)).toBe(undefined);
             ctx.expect(sourceResult(results, first.key).entries[0]).toMatchObject({ primarySourceKey: first.key, sourceCount: 1 });

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
-import { addSourceThroughSettings, createRemote, git, removeFixture, removeSourceThroughSettings, waitForSourceRow } from "../../helpers/git-catalog.mjs";
+import { addSourceThroughSettings, createRemote, git, removeFixture, removeSourceThroughSettings, repositoryMenuAction, waitForSourceRow } from "../../helpers/git-catalog.mjs";
 
 const HUB_ID = "tools-hub-page";
 const HUB_EDITOR = "tools-hub-view";
@@ -18,7 +18,7 @@ async function warmCatalogs(ctx) {
 }
 
 function toolManifest(id, version) {
-    return JSON.stringify({ schemaVersion: 1, name: id, version, description: "Repository tab fixture", tools: [] });
+    return JSON.stringify({ schemaVersion: 1, name: id, version, description: "Repository fixture", tools: [] });
 }
 
 async function addToolRelease(remote, id, version) {
@@ -47,19 +47,22 @@ function extensionCatalog(id, name = id) {
 }
 
 export default [
-    test("opening Repositories does not load the on-demand catalogs", async (ctx) => {
-        await openHub(ctx, "repositories");
-        await ctx.app.pages[HUB_ID].editor.setTab("repositories");
-        await ctx.waitFor((active) => active.app.pages[HUB_ID].editor.activeTab, (tab) => tab === "repositories");
-        const rows = await ctx.waitFor(
-            (active) => active.app.window.screen.evaluate("() => [...document.querySelectorAll('[data-part=\\\"repository-row\\\"]')].map((row) => row.textContent).join('\\n')"),
-            (text) => Boolean(text.trim()),
+    test("opening Search does not load the on-demand catalogs", async (ctx) => {
+        await openHub(ctx, "search");
+        await ctx.app.pages[HUB_ID].editor.setSearchTab("boards");
+        await ctx.waitFor((active) => active.app.pages[HUB_ID].editor.activeTab, (tab) => tab === "search");
+        const defaultKey = await ctx.waitFor(
+            (active) => active.app.window.screen.evaluate("() => [...document.querySelectorAll('[data-part=\"repository-row\"]')].find((row) => row.textContent.includes('(default)'))?.dataset.sourceKey"),
+            Boolean,
         );
-        ctx.expect(rows).toContain("(default)");
-        ctx.expect(rows).not.toContain("Loaded ");
+        await ctx.app.window.screen.click(`[data-name="repositories-source-${defaultKey}"]`);
+        const details = await ctx.app.window.screen.evaluate("() => document.querySelector('[data-part=\"repository-details\"]')?.textContent ?? ''");
+        ctx.expect(details).toContain("(default)");
+        ctx.expect(details).not.toContain("toolset");
+        ctx.expect(details).not.toContain("site extension");
     }, { requires: ["launch", "git"] }),
 
-    test("Repositories manages ordered sources and refreshes counts through the existing caches", async (ctx) => {
+    test("Search manages ordered sources and refreshes counts through the existing caches", async (ctx) => {
         const slug = `us2423-repositories-${randomUUID()}`;
         const id = `us2423-tool-${randomUUID().slice(0, 8)}`;
         const boardId = `us2423-board-${randomUUID().slice(0, 8)}`;
@@ -80,34 +83,37 @@ export default [
         try {
             const remote = await createRemote(slug, files, [`${boardId}-v1.0.0`, `tools/${id}/v1.0.0`]);
             source = await addSourceThroughSettings(ctx, slug, slug);
-            await openHub(ctx, "repositories");
+            await openHub(ctx, "search");
             await warmCatalogs(ctx);
             await waitForSourceRow(ctx, source.key);
-            const text = await ctx.app.window.screen.evaluate(`() => document.querySelector('[data-name="repositories-source-${source.key}"]')?.textContent ?? ''`);
-            ctx.expect(text).toContain("1 board");
-            ctx.expect(text).toContain("1 toolset");
-            ctx.expect(text.includes("refreshed ") || text.includes("Loaded ")).toBe(true);
+            await ctx.app.window.screen.click(`[data-name="repositories-source-${source.key}"]`);
+            const detailsText = (active) => active.app.window.screen.evaluate("() => document.querySelector('[data-part=\"repository-details\"]')?.textContent ?? ''");
+            const text = await ctx.waitFor(detailsText, (value) => value.includes("1 board") && value.includes("1 toolset"));
+            ctx.expect(text).toContain(slug);
+            ctx.expect(text).toMatch(/\d{4}.*\d{1,2}:\d{2}/);
 
             await addToolRelease(remote, `us2423-extra-${randomUUID().slice(0, 8)}`, "1.0.0");
-            await ctx.app.window.screen.click(`[data-name="board-catalog-${source.key}-refresh"]`);
-            const refreshed = await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => document.querySelector('[data-name="repositories-source-${source.key}"]')?.textContent ?? ''`), (value) => value.includes("2 toolsets"), { timeout: 60000 });
+            await repositoryMenuAction(ctx, source.key, "Refresh");
+            const refreshed = await ctx.waitFor(detailsText, (value) => value.includes("2 toolsets"), { timeout: 60000 });
             ctx.expect(refreshed).toContain("1 board");
-            ctx.expect(refreshed.includes("refreshed ") || refreshed.includes("Loaded ")).toBe(true);
+            ctx.expect(refreshed).toMatch(/\d{4}.*\d{1,2}:\d{2}/);
 
-            await ctx.app.window.screen.click(`[data-name="board-catalog-${source.key}-move-up"]`);
-            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => [...document.querySelectorAll('[data-part="repository-row"]')].map((row) => row.dataset.sourceKey)`), (keys) => keys[0] === source.key);
-            await ctx.app.window.screen.click(`[data-name="board-catalog-${source.key}-move-down"]`);
-            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => [...document.querySelectorAll('[data-part="repository-row"]')].map((row) => row.dataset.sourceKey)`), (keys) => keys[1] === source.key);
-            await ctx.app.window.screen.click(`[data-name="board-catalog-${source.key}-move-up"]`);
-            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => [...document.querySelectorAll('[data-part="repository-row"]')].map((row) => row.dataset.sourceKey)`), (keys) => keys[0] === source.key);
-            await ctx.app.window.screen.click(`[data-name="board-catalog-${source.key}-enabled"]`);
-            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => document.querySelector('[data-name="board-catalog-${source.key}-enabled"]')?.dataset.checked === "true"`), (enabled) => enabled === false);
-            ctx.expect(await ctx.app.window.screen.evaluate(`() => document.querySelector('[data-name="repositories-source-${source.key}"]')?.textContent ?? ''`)).not.toContain("2 toolsets");
-            await ctx.app.window.screen.click(`[data-name="board-catalog-${source.key}-enabled"]`);
-            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => document.querySelector('[data-name="board-catalog-${source.key}-enabled"]')?.dataset.checked === "true"`), (enabled) => enabled === true);
-            ctx.expect(await ctx.app.window.screen.evaluate(`() => document.querySelector('[data-name="repositories-source-${source.key}"]')?.textContent ?? ''`)).not.toContain("2 toolsets");
+            const rowKeys = (active) => active.app.window.screen.evaluate(`() => [...document.querySelectorAll('[data-part="repository-row"]')].map((row) => row.dataset.sourceKey)`);
+            await repositoryMenuAction(ctx, source.key, "Move up");
+            await ctx.waitFor(rowKeys, (keys) => keys[0] === source.key);
+            await repositoryMenuAction(ctx, source.key, "Move down");
+            await ctx.waitFor(rowKeys, (keys) => keys[1] === source.key);
+            await repositoryMenuAction(ctx, source.key, "Move up");
+            await ctx.waitFor(rowKeys, (keys) => keys[0] === source.key);
+            await repositoryMenuAction(ctx, source.key, "Disable");
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => document.querySelector('[data-name="repositories-source-${source.key}"]')?.dataset.disabled`), (value) => value === "true");
+            const disabledDetails = await ctx.waitFor(detailsText, (value) => value.includes("Disabled") && !value.includes("2 toolsets"));
+            ctx.expect(disabledDetails).toContain("Disabled");
+            await repositoryMenuAction(ctx, source.key, "Enable");
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => document.querySelector('[data-name="repositories-source-${source.key}"]')?.dataset.disabled`), (value) => value === "false");
+            await ctx.waitFor(detailsText, (value) => !value.includes("2 toolsets"));
 
-            await ctx.call("window.screen.click", [`[data-name="board-catalog-${source.key}-remove"]`], { dialog: true });
+            await repositoryMenuAction(ctx, source.key, "Remove");
             await ctx.waitFor((active) => active.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title.startsWith("Remove "), { dialog: true });
             await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });
             const remainingRows = await ctx.waitFor(
@@ -122,29 +128,26 @@ export default [
         }
     }, { requires: ["launch", "git"] }),
 
-    test("Search distinguishes absent kinds and its Add action opens the inline form", async (ctx) => {
+    test("Search distinguishes absent kinds and its Add action opens the dialog", async (ctx) => {
         await warmCatalogs(ctx);
         await openHub(ctx, "search");
-        await ctx.app.pages[HUB_ID].editor.setSearchTab("tools");
-        await ctx.waitFor((active) => active.app.window.screen.evaluate("() => document.body.textContent"), (text) => text.includes("No toolsets in your repositories"));
-        await ctx.app.window.screen.click('[data-name="repositories-add-open"]');
-        await ctx.waitFor((active) => active.app.window.screen.evaluate("() => !document.querySelector('[data-type=\"repositories-add-form\"]')?.hidden"), Boolean);
-        await ctx.app.window.screen.click('[data-name="repositories-add-cancel"]');
-
-        await ctx.app.pages[HUB_ID].editor.setTab("search");
-        await ctx.app.pages[HUB_ID].editor.setSearchTab("site-extensions");
-        await ctx.waitFor((active) => active.app.window.screen.evaluate("() => document.body.textContent"), (text) => text.includes("No site extensions in your repositories"));
-        await ctx.app.window.screen.click('[data-name="repositories-add-open"]');
-        await ctx.waitFor((active) => active.app.window.screen.evaluate("() => !document.querySelector('[data-type=\"repositories-add-form\"]')?.hidden"), Boolean);
+        for (const [tab, message] of [["tools", "No toolsets in your repositories"], ["site-extensions", "No site extensions in your repositories"]]) {
+            await ctx.app.pages[HUB_ID].editor.setSearchTab(tab);
+            await ctx.waitFor((active) => active.app.window.screen.evaluate("() => document.body.textContent"), (text) => text.includes(message));
+            await ctx.call("window.screen.click", ['[data-part="search-body"] [data-name="repositories-add-open"]'], { dialog: true });
+            await ctx.waitFor((active) => active.call("window.screen.evaluate", ["() => Boolean(document.querySelector('[data-name=\"add-repository-dialog\"] [data-name=\"board-catalog-url\"]'))"], { dialog: true }), Boolean, { dialog: true });
+            await ctx.call("window.screen.click", ['[data-name="repositories-add-cancel"]'], { dialog: true });
+            await ctx.waitFor((active) => active.app.window.screen.evaluate("() => !document.querySelector('[data-name=\"add-repository-dialog\"]')"), Boolean);
+        }
     }, { requires: ["launch", "git"] }),
 
-    test("Settings retains Catalogs discovery and navigates to Repositories", async (ctx) => {
+    test("Settings retains Catalogs discovery and navigates to Search", async (ctx) => {
         await ctx.app.settings.highlight("board-catalogs");
         await ctx.waitFor((active) => active.app.window.screen.evaluate("() => Boolean(document.querySelector('[data-name=\"settings-section-board-catalogs\"]'))"), Boolean);
         await ctx.app.window.screen.click('[data-name="settings-open-repositories"]');
         await ctx.waitFor((active) => active.app.pages.all, (pages) => pages.some((page) => page.id === HUB_ID && page.editor === HUB_EDITOR));
         const tab = await ctx.app.pages[HUB_ID].editor.activeTab;
-        ctx.expect(tab).toBe("repositories");
+        ctx.expect(tab).toBe("search");
     }, { requires: ["launch", "git"] }),
 
     test("Site extensions Search keeps successful cards beside a failed source and retries after repair", async (ctx) => {
@@ -161,7 +164,12 @@ export default [
             await openHub(ctx, "search");
             await ctx.app.pages[HUB_ID].editor.setSearchTab("site-extensions");
             await ctx.waitFor((active) => active.app.window.screen.snapshot(), (snapshot) => snapshot.includes("Good extension") && snapshot.includes(`${invalidSlug}:`));
-            ctx.expect(await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="catalog-search-siteExtension-${failed.key}-retry"]'))`)).toBe(true);
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="tools-hub-footer"] [data-name="catalog-search-siteExtension-${failed.key}-retry"]'))`)).toBe(true);
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => document.querySelector('[data-name="tools-hub-status"]')?.dataset.tone`)).toBe("error");
+            await ctx.app.pages[HUB_ID].editor.setSearchTab("boards");
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => !document.querySelector('[data-name="catalog-search-siteExtension-${failed.key}-retry"]')`)).toBe(true);
+            await ctx.app.pages[HUB_ID].editor.setSearchTab("site-extensions");
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="tools-hub-footer"] [data-name="catalog-search-siteExtension-${failed.key}-retry"]'))`), Boolean);
 
             const folder = path.join(bad.work, "site-extensions", repairedId);
             await mkdir(folder, { recursive: true });

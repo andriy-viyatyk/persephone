@@ -3,7 +3,7 @@ import type { IPage } from "./page";
 import type { ILink } from "./io.tree";
 import type { ICompareMode } from "./compare";
 import type { ILogViewEditor } from "./log-view-editor";
-import type { HubTab } from "./tools-hub-editor";
+import type { HubTabInput } from "./tools-hub-editor";
 
 /**
  * IPageCollection — `app.pages`
@@ -123,8 +123,8 @@ export interface IPageCollection {
     /** Show the Mneme configuration page. */
     showMnemeConfigPage(): Promise<void>;
 
-    /** Show the Tools & Editors hub, optionally selecting a tab. */
-    showToolsHubPage(options?: { tab?: HubTab }): Promise<void>;
+    /** Show the Tools & Editors hub, optionally selecting a tab. The repositories alias is deprecated; use search. */
+    showToolsHubPage(options?: { tab?: HubTabInput }): Promise<void>;
 
     /** Show a browser page, optionally with a profile, Tor mode, or URL. */
     showBrowserPage(options?: {

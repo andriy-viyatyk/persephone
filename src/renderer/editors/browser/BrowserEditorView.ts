@@ -173,12 +173,14 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
         if (count <= 0) { this.popupView = undefined; this.popupSwap.clear(); }
         else { let created: PopupBlockedView | undefined; this.popupSwap.set("blocked", () => { created = new PopupBlockedView({ model: this.model, count }); this.popupView = created; return created; }); created?.mount(); this.popupView?.update({ model: this.model, count }); }
         const activeTabId = this.model.state.get().activeTabId;
-        const prompt = this.model.prompts.state.get().permissionPrompts.find((item) => item.internalTabId === activeTabId);
+        const waitingPrompts = this.model.prompts.state.get().permissionPrompts.filter((item) => item.internalTabId === activeTabId);
+        const prompt = waitingPrompts[0];
         if (!prompt) { this.permissionView = undefined; this.permissionSwap.clear(); return; }
+        const props = { model: this.model, prompt, waiting: waitingPrompts.length };
         let created: PermissionPromptBarView | undefined;
-        this.permissionSwap.set("permission", () => { created = new PermissionPromptBarView({ model: this.model, prompt }); this.permissionView = created; return created; });
+        this.permissionSwap.set("permission", () => { created = new PermissionPromptBarView(props); this.permissionView = created; return created; });
         created?.mount();
-        this.permissionView?.update({ model: this.model, prompt });
+        if (!created) this.permissionView?.update(props);
     }
     private syncSiteExtensionTrustPrompt(): void {
         const prompt = this.model.siteExtensions.activePrompt();

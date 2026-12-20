@@ -12,15 +12,18 @@ import { ToolsetCatalogSurface } from "./ToolsetCatalogSurface";
 
 export interface TrustedToolsListProps {
     onClose?: () => void;
+    filter?: string;
 }
 
 export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
     private tree: ToolsTreeView | undefined;
+    private filter = "";
     private alive = false;
     private readonly catalogSurface = new ToolsetCatalogSurface(() => this.refresh());
 
     public constructor(props: TrustedToolsListProps) {
         super(props);
+        this.filter = props.filter ?? "";
         this.root.dataset.type = "trusted-tools-list";
         this.root.style.display = "contents";
     }
@@ -40,6 +43,12 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
     }
 
     protected onUpdate(): void {
+        this.filter = this.props.filter ?? "";
+        this.refresh();
+    }
+
+    setFilter(text: string): void {
+        this.filter = text;
         this.refresh();
     }
 
@@ -83,14 +92,14 @@ export class TrustedToolsListView extends VanillaView<TrustedToolsListProps> {
     private treeProps() {
         return {
             name: "sidebar-trusted-tools-list",
-            toolsets: registeredTools.toolsets.map((toolset) => ({
+            toolsets: registeredTools.toolsets.filter((toolset) => toolset.name.toLocaleLowerCase().includes(this.filter.trim().toLocaleLowerCase())).map((toolset) => ({
                 root: toolset.root,
                 name: toolset.name,
             })),
             onOpenToolset: this.openToolset,
             getContextMenu: this.getContextMenu,
             renderTrailing: this.catalogSurface.renderTrailing,
-            emptyMessage: createTextElement(t("shell.noRegisteredToolsYet"), { size: "sm", color: "light" }),
+            emptyMessage: createTextElement(t(this.filter.trim() ? "tools.noToolsMatch" : "shell.noRegisteredToolsYet"), { size: "sm", color: "light" }),
         };
     }
 

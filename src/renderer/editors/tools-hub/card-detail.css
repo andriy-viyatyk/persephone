@@ -1,0 +1,14 @@
+@layer app {
+    [data-part="card-detail-label"] {
+        flex-shrink: 0;
+        font-size: var(--font-xs, 12px);
+        color: var(--color-text-light);
+    }
+
+    [data-part="card-detail-value"] {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

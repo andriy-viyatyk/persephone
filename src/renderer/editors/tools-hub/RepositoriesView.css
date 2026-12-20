@@ -17,18 +17,20 @@
     white-space: pre-line;
 }
 
-[data-part="repositories-footer"] {
-    min-height: var(--size-control-md, 26px);
+@layer app {
+    [data-name="add-repository-dialog"] [data-type="repositories-add-form"] { display: grid; gap: var(--gap-md, 6px); padding: var(--space-lg, 12px); }
+    [data-name="add-repository-dialog"] [data-type="repositories-add-form"] label { display: grid; gap: var(--gap-xs, 2px); }
+    [data-name="add-repository-dialog"] [data-name="board-catalog-error"] { color: var(--color-error-text); white-space: pre-line; }
 }
 
-[data-part="repositories-footer"] [data-part="status"] {
-    flex: 1 1 auto;
-    min-width: 0;
-    white-space: pre-line;
-    font-size: var(--font-sm, 12px);
-    color: var(--color-text-light);
-}
-
-[data-part="repositories-footer"] [data-part="status"][data-tone="error"] {
-    color: var(--color-error-text);
+@layer app {
+    [data-part="repositories-list"] { padding: var(--space-xs, 2px) 0; }
+    [data-part="repositories-list"] > [data-type="selectable-row"] {
+        align-items: center;
+        min-height: var(--size-control-sm, 24px);
+        padding: 0 var(--space-md, 8px);
+        white-space: nowrap;
+        overflow: hidden;
+    }
+    [data-part="repositories-list"] > [data-type="selectable-row"] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }

@@ -9,6 +9,28 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { BROWSER_PERMISSION_LABELS } from "./browser-permission-labels";
+import { WarningIcon } from "../../theme/icons";
+import "./BrowserPromptBars.css";
+
+/**
+ * The look shared by the bars that wait for an answer (permission request, site-extension trust):
+ * a warning tint, a bold left bar and a warning icon, so the bar does not read as page chrome.
+ */
+function attentionBar(name: string): HTMLDivElement {
+    const root = createPanelElement({ name, direction: "row", align: "center", gap: "md", paddingX: "md", paddingY: "xs", shrink: false });
+    root.dataset.tone = "attention";
+    const icon = WarningIcon.createElement({ width: 18, height: 18 });
+    icon.dataset.part = "attention-icon";
+    root.append(icon);
+    return root;
+}
+
+/** Flash the bar (twice, about a second) so a new or repeated request catches the eye; CSS skips it under reduced motion. */
+function pulseAttention(root: HTMLElement): void {
+    delete root.dataset.pulse;
+    void root.offsetWidth; // restart the animation when a pulse is already running
+    root.dataset.pulse = "";
+}
 
 export class PopupBlockedView extends VanillaView<{ model: BrowserEditor; count: number }> {
     private readonly text = createTextElement("");
@@ -38,24 +60,49 @@ function fileAccessText({ path, access, isDirectory }: BrowserFileAccessPrompt):
     return t(access === "write" ? "browser.permissionFileEditFile" : "browser.permissionFileViewFile", { path });
 }
 
-export class PermissionPromptBarView extends VanillaView<{ model: BrowserEditor; prompt: BrowserPermissionPrompt }> {
-    private readonly origin = createTextElement("");
+export interface PermissionPromptBarProps {
+    model: BrowserEditor;
+    prompt: BrowserPermissionPrompt;
+    /** Requests waiting on this tab, the shown one included; a rise means the site asked again. */
+    waiting: number;
+}
+
+function shownPermission({ prompt, waiting }: PermissionPromptBarProps) {
+    return { requestId: prompt.requestId, tabId: prompt.internalTabId, waiting, url: prompt.boardScheme?.url };
+}
+
+export class PermissionPromptBarView extends VanillaView<PermissionPromptBarProps> {
+    private readonly origin = createTextElement("", { color: "light", size: "xs" });
     private readonly requestText = createTextElement("");
     private readonly allow: ButtonView;
     private readonly block: ButtonView;
+    /** The request last shown; update() has already replaced this.props when onUpdate runs. */
+    private shown: { requestId: string; tabId: string; waiting: number; url: string | undefined };
 
-    public constructor(props: { model: BrowserEditor; prompt: BrowserPermissionPrompt }) {
-        const root = createPanelElement({ name: "browser-permission-prompt", direction: "row", align: "center", gap: "md", paddingX: "md", paddingY: "xs", background: "light", borderBottom: true, shrink: false });
+    public constructor(props: PermissionPromptBarProps) {
+        const root = attentionBar("browser-permission-prompt");
         super(props, root);
         const details = createPanelElement({ name: "permission-prompt-copy", flex: true, direction: "column", gap: "xs" });
-        details.append(this.origin, this.requestText);
-        this.allow = this.child(new ButtonView({ name: "permission-allow", size: "sm", variant: "ghost", children: t("browser.allow"), onClick: () => this.resolve("allow") }));
+        this.requestText.dataset.part = "attention-request";
+        details.append(this.requestText, this.origin);
+        this.allow = this.child(new ButtonView({ name: "permission-allow", size: "sm", variant: "primary", children: t("browser.allow"), onClick: () => this.resolve("allow") }));
         this.block = this.child(new ButtonView({ name: "permission-block", size: "sm", variant: "ghost", children: t("browser.block"), onClick: () => this.resolve("block") }));
         root.append(details, this.allow.root, this.block.root);
+        this.shown = shownPermission(props);
     }
 
-    protected onMount(): void { this.allow.mount(); this.block.mount(); this.sync(); }
-    protected onUpdate(props: { model: BrowserEditor; prompt: BrowserPermissionPrompt }): void { this.props = props; this.sync(); }
+    protected onMount(): void { this.allow.mount(); this.block.mount(); this.sync(); pulseAttention(this.root); }
+    protected onUpdate(props: PermissionPromptBarProps): void {
+        const previous = this.shown;
+        this.shown = shownPermission(props);
+        this.sync();
+        // Pulse when the request changes, the site asks again while this one waits (for example a
+        // second paste), or a board hand-off is asked again with a new URL.
+        const askedAgain = this.shown.requestId !== previous.requestId
+            || (this.shown.tabId === previous.tabId && this.shown.waiting > previous.waiting)
+            || this.shown.url !== previous.url;
+        if (askedAgain) pulseAttention(this.root);
+    }
 
     private sync(): void {
         const prompt = this.props.prompt;
@@ -77,17 +124,27 @@ export class SiteExtensionTrustPromptBarView extends VanillaView<{ model: Browse
     private readonly copy = createTextElement("");
     private readonly trust: ButtonView;
     private readonly notNow: ButtonView;
+    /** The document last offered; update() has already replaced this.props when onUpdate runs. */
+    private shown: { tabId: string; documentId: number };
     public constructor(props: { model: BrowserEditor; prompt: SiteExtensionTrustPromptData }) {
-        const root = createPanelElement({ name: "site-extension-trust-prompt", direction: "row", align: "center", gap: "md", paddingX: "md", paddingY: "xs", background: "light", borderBottom: true, shrink: false });
+        const root = attentionBar("site-extension-trust-prompt");
         super(props, root);
         const details = createPanelElement({ name: "site-extension-trust-copy", flex: true, direction: "column", gap: "xs" });
+        this.copy.dataset.part = "attention-message";
         details.append(this.copy);
-        this.trust = this.child(new ButtonView({ name: "site-extension-trust", size: "sm", variant: "ghost", children: t("browser.trust"), onClick: () => void props.model.siteExtensions.trustPrompt(props.prompt.internalTabId, props.prompt.documentId) }));
+        this.trust = this.child(new ButtonView({ name: "site-extension-trust", size: "sm", variant: "primary", children: t("browser.trust"), onClick: () => void props.model.siteExtensions.trustPrompt(props.prompt.internalTabId, props.prompt.documentId) }));
         this.notNow = this.child(new ButtonView({ name: "site-extension-not-now", size: "sm", variant: "ghost", children: t("browser.notNow"), onClick: () => props.model.siteExtensions.dismissPrompt(props.prompt.internalTabId, props.prompt.documentId) }));
         root.append(details, this.trust.root, this.notNow.root);
+        this.shown = { tabId: props.prompt.internalTabId, documentId: props.prompt.documentId };
     }
-    protected onMount(): void { this.trust.mount(); this.notNow.mount(); this.sync(); }
-    protected onUpdate(props: { model: BrowserEditor; prompt: SiteExtensionTrustPromptData }): void { this.props = props; this.sync(); }
+    protected onMount(): void { this.trust.mount(); this.notNow.mount(); this.sync(); pulseAttention(this.root); }
+    protected onUpdate(props: { model: BrowserEditor; prompt: SiteExtensionTrustPromptData }): void {
+        const previous = this.shown;
+        this.shown = { tabId: props.prompt.internalTabId, documentId: props.prompt.documentId };
+        this.sync();
+        // A new document (reload, navigation, another tab) offering trust again pulses the bar.
+        if (this.shown.tabId !== previous.tabId || this.shown.documentId !== previous.documentId) pulseAttention(this.root);
+    }
     private sync(): void {
         const { name, host, hosts, fetchHosts, requestRules, available } = this.props.prompt;
         const otherHosts = hosts.filter((item) => item !== host);

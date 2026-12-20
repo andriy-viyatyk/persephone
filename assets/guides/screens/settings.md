@@ -86,7 +86,7 @@ Each tile has an Edit pencil action; Edit first activates the selected theme, th
 Theme Editor board. Custom tiles also have a delete action that asks for confirmation. The Custom
 group ends with a **+** tile for creating a theme from the active theme without changing the current
 appearance. Edit and New use the installed Theme Editor board capability. If no handler is
-available, Persephone opens **Tools & Editors → Search boards** and explains how to find and install
+available, Persephone opens **Tools & Editors → Search → Boards** and explains how to find and install
 Theme Editor. If the board does not respond, Settings reports a timeout separately.
 
 ## Language

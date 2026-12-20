@@ -28,6 +28,36 @@ const emptyToolCatalog = JSON.stringify({ schemaVersion: 1, toolsets: [{ id: "fi
 const emptyExtensionCatalog = JSON.stringify({ schemaVersion: 1, siteExtensions: [{ id: "fixture-extension", path: "site-extensions/fixture-extension" }] });
 
 export default [
+    test("Search filters boards by the selected repository and preserves the legacy tab alias", async (ctx) => {
+        const firstSlug = `us2425-first-${randomUUID()}`;
+        const secondSlug = `us2425-second-${randomUUID()}`;
+        const files = (id) => ({
+            "catalog.json": JSON.stringify({ schemaVersion: 1, boards: [{ id, path: `boards/${id}` }] }),
+            [`boards/${id}/board-manifest.json`]: RELEASE_MANIFEST.replaceAll("fixture-board", id).replace("Fixture board", id),
+            [`boards/${id}/index.html`]: "fixture",
+        });
+        await createRemote(firstSlug, files("us2425-first"), ["us2425-first-v1.0.0"]);
+        await createRemote(secondSlug, files("us2425-second"), ["us2425-second-v1.0.0"]);
+        let first; let second;
+        try {
+            first = await addSourceThroughSettings(ctx, firstSlug, "First repository");
+            second = await addSourceThroughSettings(ctx, secondSlug, "Second repository");
+            await ctx.app.pages.showToolsHubPage({ tab: "repositories" });
+            await ctx.app.pages["tools-hub-page"].editor.setTab("repositories");
+            ctx.expect(await ctx.app.pages["tools-hub-page"].editor.activeTab).toBe("search");
+            await ctx.app.window.screen.click(`[data-name="repositories-source-${first.key}"]`);
+            const text = () => ctx.app.window.screen.evaluate("() => document.querySelector('[data-part=search-body]')?.textContent ?? ''");
+            await ctx.waitFor(text, (value) => value.includes("us2425-first"));
+            ctx.expect(await text()).not.toContain("us2425-second");
+            await ctx.app.window.screen.click('[data-name="repositories-all"]');
+            await ctx.waitFor(text, (value) => value.includes("us2425-first") && value.includes("us2425-second"));
+        } finally {
+            if (second) await removeSourceThroughSettings(ctx, second.key);
+            if (first) await removeSourceThroughSettings(ctx, first.key);
+            await removeFixture(firstSlug); await removeFixture(secondSlug);
+        }
+    }, { requires: ["launch", "git"] }),
+
     test("tools-only catalogs are accepted and their tags stay out of the initial clone and board refresh", async (ctx) => {
         const slug = `us2416-tools-${randomUUID()}`;
         const fixtureSlug = slug;
@@ -90,7 +120,8 @@ export default [
             source = await addSourceThroughSettings(ctx, slug, slug);
             const status = await ctx.app.window.screen.evaluate("() => document.querySelector('[data-name=\\\"repositories-status\\\"]')?.textContent ?? ''");
             ctx.expect(status).toContain("Added");
-            ctx.expect(await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="board-catalog-${source.key}-refresh"]'))`)).toBe(true);
+            ctx.expect(await ctx.app.window.screen.evaluate("() => Boolean(document.querySelector('[data-name=\"tools-hub-footer\"] [data-name=\"repositories-status\"]'))")).toBe(true);
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="repositories-source-${source.key}"]'))`)).toBe(true);
             for (const kind of ["tools", "siteExtensions"]) {
                 const own = (await ctx.call(`${kind === "tools" ? "tools" : "siteExtensions"}.catalog.search`, [])).find((item) => item.sourceKey === source.key);
                 ctx.expect(own).toMatchObject({ catalogPresent: false, entries: [], error: null });
@@ -112,7 +143,7 @@ export default [
                 { timeout: 30000 },
             );
             ctx.expect(failure).not.toContain("Detail:");
-            ctx.expect(await ctx.app.window.screen.evaluate(`() => !document.querySelector('[data-name="board-catalog-${source.key}-refresh"]')`)).toBe(true);
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => !document.querySelector('[data-name="repositories-source-${source.key}"]')`)).toBe(true);
         } finally {
             await removeFixture(slug);
         }
@@ -130,7 +161,7 @@ export default [
                 { timeout: 30000 },
             );
             ctx.expect(failure.toLowerCase()).toContain("invalid");
-            ctx.expect(await ctx.app.window.screen.evaluate(`() => !document.querySelector('[data-name="board-catalog-${source.key}-refresh"]')`)).toBe(true);
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => !document.querySelector('[data-name="repositories-source-${source.key}"]')`)).toBe(true);
             const profileDirectory = path.dirname(ctx.fixture("."));
             ctx.expect(await ctx.app.fs.exists(path.join(profileDirectory, "data", "board-sources", source.key))).toBe(false);
         } finally {

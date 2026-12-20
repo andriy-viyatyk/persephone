@@ -1,6 +1,6 @@
 import { fpDirname, fpIsInside, fpResolve } from "../core/utils/file-path";
 import { fs } from "./fs";
-import { siteExtensionStore, isValidSiteExtensionId } from "./site-extensions";
+import { siteExtensionStore, isValidSiteExtensionId, type SiteExtensionRecord } from "./site-extensions";
 import { siteExtensionTrust } from "./site-extension-trust";
 import type { SiteExtensionRemoveResult } from "./types/site-extensions";
 import { DialogButton, dialogButton } from "./dialogs/dialog-buttons";
@@ -19,6 +19,33 @@ export async function siteExtensionFolder(id: string): Promise<string> {
         throw new Error("Extension folder is outside the site extensions directory.");
     }
     return folder;
+}
+
+/**
+ * Ask the user to trust an installed extension with the permissions it declares now, the same
+ * disclosure the browser trust bar shows. Returns false when the user cancels.
+ */
+export async function confirmAndTrustSiteExtension(
+    extension: Pick<SiteExtensionRecord, "id" | "name" | "hosts" | "fetchHosts" | "requestRules">,
+): Promise<boolean> {
+    const parts = [
+        t("api.trustSiteExtensionConfirmation", { name: extension.name, hosts: extension.hosts.join(", ") }),
+        extension.fetchHosts.length
+            ? t("browser.siteExtensionFetchDisclosure", { hosts: extension.fetchHosts.join(", ") })
+            : t("browser.siteExtensionNoFetchDisclosure"),
+    ];
+    if (extension.requestRules.length) parts.push(t("browser.siteExtensionRequestRulesDisclosure", {
+        count: extension.requestRules.length,
+        rules: extension.requestRules.map((rule) => rule.match).join(", "),
+    }));
+    const choice = await showConfirmationDialog({
+        title: t("api.trustSiteExtensionTitle"),
+        message: parts.join(" "),
+        buttons: [dialogButton(DialogButton.yes), dialogButton(DialogButton.cancel)],
+    });
+    if (choice !== DialogButton.yes) return false;
+    await siteExtensionTrust.trust(extension.id, extension.hosts, extension.fetchHosts, extension.requestRules);
+    return true;
 }
 
 /** Confirm deletion, then remove the folder and revoke any existing user trust grant. */
