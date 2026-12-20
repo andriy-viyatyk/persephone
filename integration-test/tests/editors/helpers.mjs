@@ -1,5 +1,7 @@
 import { close, open } from "../helpers/pilot-helpers.mjs";
 import { deflateSync } from "node:zlib";
+import { existsSync } from "node:fs";
+import path from "node:path";
 
 const crcTable = Array.from({ length: 256 }, (_, index) => {
     let value = index;
@@ -149,14 +151,24 @@ export async function waitForDrawingToastToClear(ctx) {
 
 export async function openMermaidPage(ctx, folder, filename, content) {
     const page = await open(ctx, `${folder}/${filename}`, content, "mermaid-view");
-    // Fixtures sit inside the repository, so the page offers Git Diff once its asynchronous repo
-    // check finishes. That adds a segment to the editor switch and shifts every toolbar button
-    // left; a click aimed before the shift lands on the empty toolbar instead of the button.
-    await ctx.waitFor(
-        (activeContext) => activeContext.app.pages[page.id].editorSwitches.options,
-        (options) => options.some((option) => option.id === "file-diff"),
-    );
+    // Fixtures usually sit inside the repository, so the page offers Git Diff once its asynchronous
+    // repo check finishes. That adds a segment to the editor switch and shifts every toolbar button
+    // left; a click aimed before the shift lands on the empty toolbar instead of the button. A copy
+    // without .git (the Linux VM sync) never offers it.
+    if (insideGitWorkTree(ctx.fixture(folder))) {
+        await ctx.waitFor(
+            (activeContext) => activeContext.app.pages[page.id].editorSwitches.options,
+            (options) => options.some((option) => option.id === "file-diff"),
+        );
+    }
     return page;
+}
+
+function insideGitWorkTree(folder) {
+    for (let dir = path.resolve(folder); ; dir = path.dirname(dir)) {
+        if (existsSync(path.join(dir, ".git"))) return true;
+        if (path.dirname(dir) === dir) return false;
+    }
 }
 
 export async function closeMermaidPage(ctx, page) {

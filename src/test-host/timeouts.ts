@@ -2,7 +2,7 @@ import type { Timeouts } from "./client.js";
 
 /** Base timeouts at `--timeout-scale 1`, in ms. `createHostTimeouts` scales every one; nothing in the host adds its own fallback. */
 const HOST_BASE_TIMEOUTS = {
-    /** The app's MCP server must accept a connection (McpClient.connect deadline). */
+    /** The app's MCP server must accept a connection (McpClient.connect deadline); also a test file's baseline page read, the first renderer read after a launch. */
     startup: 30_000,
     /** One MCP call, and the failure-bundle diagnostics reads; equal to the app's default bridge window (DEFAULT_BRIDGE_TIMEOUT_MS). */
     request: 30_000,

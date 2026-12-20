@@ -122,7 +122,9 @@ async function adoptPage(
 }
 
 export async function beginPageOwnership(client: McpClient, log: LogHostEvent, testWindow: TestWindowOwner): Promise<OwnershipSnapshot> {
-    const snapshot = await readSnapshot(client, "baseline", log, testWindow);
+    // The baseline is a file's first renderer read. Right after a launch the MCP server answers before the
+    // renderer has loaded (seconds on a busy machine or a cold dev server), so it gets the startup budget.
+    const snapshot = await readSnapshot(client, "baseline", log, testWindow, client.timeouts.startup);
     return snapshot;
 }
 
@@ -226,9 +228,9 @@ export async function listBrowserPages(client: McpClient, testWindow: TestWindow
         .filter((page) => page.editor === "browser-view");
 }
 
-async function readSnapshot(client: McpClient, phase: string, log: LogHostEvent, testWindow: TestWindowOwner): Promise<OwnershipSnapshot> {
+async function readSnapshot(client: McpClient, phase: string, log: LogHostEvent, testWindow: TestWindowOwner, pagesTimeout = client.timeouts.cleanup): Promise<OwnershipSnapshot> {
     log("cleanup", { action: "snapshot-start", phase });
-    const pages = pageList(await readWithAttentionRetry(client, "pages.all", undefined, client.timeouts.cleanup, testWindow));
+    const pages = pageList(await readWithAttentionRetry(client, "pages.all", undefined, pagesTimeout, testWindow));
     const browserPages = pages.filter((page) => page.editor === "browser-view");
     const popups = new Map<string, Set<string>>();
     const untrackablePopups = new Set<string>();

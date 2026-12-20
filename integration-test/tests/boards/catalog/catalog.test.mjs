@@ -193,7 +193,8 @@ export default [
                 { timeout: 30000 },
             );
             await ctx.app.window.screen.waitFor({ selector: '[data-name="board-info-register"]' });
-            await ctx.app.window.screen.click('[data-name="board-info-register"]');
+            // The click opens the trust dialog, which may already be up when the click replies.
+            await ctx.call("window.screen.click", ['[data-name="board-info-register"]'], { dialog: true });
             await waitForBoardDialog(ctx, "Trust this board?");
             await ctx.call("dialogs[0].click", ["Trust Board"], { dialog: true });
             root = await install;

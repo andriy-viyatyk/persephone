@@ -90,6 +90,8 @@ export interface IBoardsPanel extends IPagePanelNode {
     readonly rootPath: string | undefined;
     readonly tab: "boards" | "tools" | undefined;
     readonly boards: readonly string[] | undefined;
+    /** Board roots and whether each is permitted by the board registry. Discovery does not grant permission. */
+    readonly boardEntries: readonly { readonly root: string; readonly trusted: boolean }[] | undefined;
     readonly tools: readonly { readonly root: string; readonly name: string }[] | undefined;
     readonly boardCount: number | undefined;
     readonly toolsetCount: number | undefined;
