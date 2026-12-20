@@ -2303,7 +2303,9 @@
     "tools.trustExtension": "Considera attendibile {id}",
     "explorer.untrustBoardMenu": "Revoca fiducia",
     "explorer.untrustBoardConfirmation": "Revocare la fiducia in {name}? I suoi file rimarranno sul disco.",
-    "explorer.boardNotTrusted": "Non attendibile. Apri per esaminare le autorizzazioni."
+    "explorer.boardNotTrusted": "Non attendibile. Apri per esaminare le autorizzazioni.",
+    "shell.keepScreenAwake": "Mantieni lo schermo attivo",
+    "shell.keepScreenAwakeOn": "Mantieni lo schermo attivo: attivo"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4385,6 +4387,8 @@
     "tools.trustExtension": "6f3710e4",
     "explorer.untrustBoardMenu": "b93aae58",
     "explorer.untrustBoardConfirmation": "904bc765",
-    "explorer.boardNotTrusted": "4d6636d6"
+    "explorer.boardNotTrusted": "4d6636d6",
+    "shell.keepScreenAwake": "c98aa4ef",
+    "shell.keepScreenAwakeOn": "47462fc2"
   }
 }

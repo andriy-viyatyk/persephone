@@ -846,6 +846,10 @@ revision, active flag and holder labels. `app.window.releaseAllGlobalMute()` rel
 mute lease across all windows and returns the resulting snapshot; it is the same global override
 used by the header mute indicator.
 
+`app.window.keepScreenAwake` is a read-only boolean showing whether the user enabled temporary,
+app-wide display-sleep prevention for the current run. The quick-settings switch owns changes; the
+main process owns the blocker and broadcasts its authoritative state to every renderer window.
+
 `app.window.getDisplays()` returns a live display snapshot with zero-based indexes, Electron display
 IDs, DIP bounds/work areas, scale factors, and primary/current flags. Use an index only with a fresh
 snapshot: indexes and IDs can change when display topology changes. `moveToDisplay(target, options)`
@@ -1497,7 +1501,7 @@ Script API types are defined in `/src/renderer/api/types/`:
 | `folder-view-editor.d.ts` | `IFolderViewEditor` — provider-backed folder navigation |
 | `git-tree-editor.d.ts` | `IGitTreeEditor` — Git history, refs, and changes |
 | `log-view-editor.d.ts` | `ILogViewEditor` — Log View entries and non-blocking output |
-| `window.d.ts` | `IWindow`, `IWindowScreen`, `IMenuBar` — window, global mute inspection/release, app-window automation, and Menu Bar controls |
+| `window.d.ts` | `IWindow`, `IWindowScreen`, `IMenuBar` — window, global mute inspection/release, Keep Screen Awake state, app-window automation, and Menu Bar controls |
 | `common.d.ts` | `IDisposable`, `IEvent`, `Language`, `EditorView` |
 | `boards.d.ts` | `IBoards` — `app.boards` board lifecycle + published-catalog operations |
 | `board-editor.d.ts` | `IBoardEditor` — board metadata, trust/render state, shared automation, secondary views, and reload |

@@ -66,6 +66,7 @@ import { unseenMode } from "./unseen-mode";
 import { desktopAwareness } from "./desktop-awareness";
 import { desktopPlacement } from "./test-mode/desktop-placement";
 import { catalogScheduler } from "./board-catalog/catalog-scheduler";
+import { keepScreenAwake } from "./keep-screen-awake";
 
 export interface MainService {
     start?(): void | Promise<void>;
@@ -390,6 +391,11 @@ const mainServiceTable: readonly MainServiceRow[] = [
     {
         name: "Mneme",
         service: { dispose: shutdownMneme },
+        disposalPhase: "quit",
+    },
+    {
+        name: "keep screen awake",
+        service: { dispose: () => keepScreenAwake.dispose() },
         disposalPhase: "quit",
     },
     {

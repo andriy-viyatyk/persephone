@@ -2193,7 +2193,9 @@
     "tools.trustExtension": "{id} を信頼",
     "explorer.untrustBoardMenu": "信頼を取り消す",
     "explorer.untrustBoardConfirmation": "「{name}」の信頼を取り消しますか？ファイルはディスクに残ります。",
-    "explorer.boardNotTrusted": "信頼されていません。開いてアクセス許可を確認してください。"
+    "explorer.boardNotTrusted": "信頼されていません。開いてアクセス許可を確認してください。",
+    "shell.keepScreenAwake": "画面をスリープさせない",
+    "shell.keepScreenAwakeOn": "画面をスリープさせない：オン"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4275,6 +4277,8 @@
     "tools.trustExtension": "6f3710e4",
     "explorer.untrustBoardMenu": "b93aae58",
     "explorer.untrustBoardConfirmation": "904bc765",
-    "explorer.boardNotTrusted": "4d6636d6"
+    "explorer.boardNotTrusted": "4d6636d6",
+    "shell.keepScreenAwake": "c98aa4ef",
+    "shell.keepScreenAwakeOn": "47462fc2"
   }
 }

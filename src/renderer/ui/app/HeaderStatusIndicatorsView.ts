@@ -1,5 +1,6 @@
 import { AudioCaptureState } from "../../api/audio-capture-state";
 import { mnemeStatusModel } from "../../api/mneme-status";
+import { keepScreenAwakeModel } from "../../api/keep-screen-awake";
 import { pages } from "../../api/pages";
 import { app } from "../../api/app";
 import { showMcpRequestLog } from "../../api/mcp/request-log";
@@ -30,6 +31,7 @@ export class HeaderStatusIndicatorsView extends VanillaView<object> {
         this.snipButton.dataset.name = "header-snip-button";
         this.snipButton.className = "quick-settings-button";
         this.snipButton.title = t("shell.openQuickSettings");
+        this.snipButton.setAttribute("aria-label", t("shell.openQuickSettings"));
         this.snipButton.append(createIconElement("more-horiz", { width: 28, height: 28 }));
         this.mnemeIndicator.dataset.name = "mneme-indicator";
         this.mnemeIndicator.className = "mneme-indicator";
@@ -65,6 +67,14 @@ export class HeaderStatusIndicatorsView extends VanillaView<object> {
             mnemeStatusModel.state,
             (state) => ({ enabled: state.enabled, running: state.running, modelReady: state.modelReady }),
             (state) => this.updateMneme(state),
+        );
+        this.bind(
+            keepScreenAwakeModel.state,
+            (state) => state.active,
+            (active) => {
+                this.snipButton.toggleAttribute("data-keep-screen-awake", active);
+                this.snipButton.title = active ? t("shell.keepScreenAwakeOn") : t("shell.openQuickSettings");
+            },
         );
         this.own(windowRecording.subscribe((state) => this.updateChromeVisibility(state.hideStatusChrome)));
         this.listen(this.mcpIndicator, "click", () => { void showMcpRequestLog(); });

@@ -2,6 +2,7 @@ import type { IWindow } from "../../../api/types/window";
 import type { IAiMember, IAiVisionDescriptor } from "ai-vision";
 
 const WINDOW_MEMBERS: readonly IAiMember[] = [
+    { name: "keepScreenAwake", kind: "property", summary: "Whether the user enabled Keep Screen Awake app-wide for this run; temporary and user-controlled." },
     { name: "getDisplays", kind: "method", signature: "getDisplays() -> IWindowDisplay[]", summary: "Live displays: snapshot index, DIP bounds, work area, primary and current flags.", help: "Display indexes are snapshot indexes, not window indexes; they can change when monitors reconnect." },
     { name: "moveToDisplay", kind: "method", signature: "moveToDisplay(target: number | 'primary' | 'largest' | 'smallest' | 'other', options?: { maximize, fullscreen }) -> IWindowMoveResult", summary: "Center this window on a display.", help: "largest/smallest compare DIP bounds area; other is the first display that is not this window's. A video already in fullscreen goes fullscreen again on the new display." },
     { name: "setFullScreen", kind: "method", signature: "setFullScreen(on) -> { fullscreen }", summary: "Set host fullscreen; false also exits browser HTML fullscreen." },
@@ -30,7 +31,7 @@ export function describeWindow(instance: unknown): IAiVisionDescriptor {
     const window = instance as IWindow;
     return {
         kind: "Window",
-        summary: "This window's state, displays, sidebar and zoom.",
+        summary: "This window's state, displays, sidebar, zoom, and app-wide Keep Screen Awake state.",
         members: WINDOW_MEMBERS,
         help: "Another window: windows[i].window. Host fullscreen is not browser element fullscreen. TV recipe: moveToDisplay('largest'), then pages[id].editor.fullscreen().",
         summarize: () => ({
@@ -39,6 +40,7 @@ export function describeWindow(instance: unknown): IAiVisionDescriptor {
             isMaximized: window.isMaximized,
             menuBarOpen: window.menuBarOpen,
             zoomLevel: window.zoomLevel,
+            keepScreenAwake: window.keepScreenAwake,
         }),
     };
 }

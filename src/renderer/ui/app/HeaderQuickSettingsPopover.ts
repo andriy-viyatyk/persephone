@@ -2,6 +2,7 @@ import { createContentsElement } from "../../uikit/shared/create-contents-elemen
 import { englishMessage, t } from "../../../shared/i18n/t";
 import { getPlatformFeature, isFeatureRequirementMet, type PlatformFeatureId } from "../../../shared/platform-features";
 import { settings } from "../../api/settings";
+import { keepScreenAwakeModel } from "../../api/keep-screen-awake";
 import { PopoverView, type PopoverViewProps } from "../../uikit/Popover/PopoverView";
 import { SwitchView } from "../../uikit/Switch/SwitchView";
 import { restoreFocus } from "../../uikit/shared/focus-restore";
@@ -56,12 +57,39 @@ interface ServiceSwitchRecord {
 
 class HeaderQuickSettingsContentView extends VanillaView<HeaderQuickSettingsContentProps> {
     private readonly serviceSwitches: ServiceSwitchRecord[] = [];
+    private readonly keepScreenAwakeSwitch: SwitchView;
+    private readonly keepScreenAwakeRow: HTMLDivElement;
+    private readonly onKeepScreenAwakeChange = (checked: boolean): void => {
+        void keepScreenAwakeModel.request(checked);
+    };
     private firstAction: HTMLButtonElement | undefined;
     private readonly recordChoices: HTMLButtonElement[] = [];
 
     public constructor(props: HeaderQuickSettingsContentProps) {
         super(props, document.createElement("div"));
         this.root.dataset.type = "header-quick-settings-list";
+        this.keepScreenAwakeRow = document.createElement("div");
+        this.keepScreenAwakeRow.dataset.type = "header-quick-settings-service-row";
+        this.keepScreenAwakeRow.dataset.name = "header-quick-settings-keep-screen-awake";
+        const iconHost = document.createElement("span");
+        iconHost.dataset.part = "icon";
+        iconHost.append(createIconElement("moon"));
+        const label = document.createElement("span");
+        label.dataset.part = "label";
+        label.textContent = t("shell.keepScreenAwake");
+        label.title = label.textContent;
+        this.keepScreenAwakeSwitch = this.child(new SwitchView({
+            name: "header-quick-settings-keep-screen-awake-switch",
+            label: t("shell.keepScreenAwake"),
+            checked: keepScreenAwakeModel.state.get().active,
+            disabled: keepScreenAwakeModel.state.get().pending,
+            size: "sm",
+            onChange: this.onKeepScreenAwakeChange,
+        }));
+        const control = document.createElement("span");
+        control.dataset.part = "control";
+        control.append(this.keepScreenAwakeSwitch.root);
+        this.keepScreenAwakeRow.append(iconHost, label, control);
     }
 
     protected onMount(): void {
@@ -74,8 +102,25 @@ class HeaderQuickSettingsContentView extends VanillaView<HeaderQuickSettingsCont
             ] : []),
             this.createRecordRow(),
             ...this.createRecordChoices(),
+            this.keepScreenAwakeRow,
             this.createSeparator(),
         );
+        this.listen(this.keepScreenAwakeRow, "click", (event) => {
+            const target = event.target;
+            if (target instanceof Element && target.closest('[data-type="switch"]')) return;
+            if (!keepScreenAwakeModel.state.get().pending) this.onKeepScreenAwakeChange(!keepScreenAwakeModel.state.get().active);
+        });
+        this.keepScreenAwakeSwitch.mount();
+        this.bind(keepScreenAwakeModel.state, (state) => ({ active: state.active, pending: state.pending }), (state) => {
+            this.keepScreenAwakeSwitch.update({
+                name: "header-quick-settings-keep-screen-awake-switch",
+                label: t("shell.keepScreenAwake"),
+                checked: state.active,
+                disabled: state.pending,
+                size: "sm",
+                onChange: this.onKeepScreenAwakeChange,
+            });
+        });
         visibleServices.forEach((entry) => this.root.append(this.createServiceRow(entry)));
         for (const entry of visibleServices) {
             this.own(settings.watch(entry.key, () => this.syncServiceSwitches()));

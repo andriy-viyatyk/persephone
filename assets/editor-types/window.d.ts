@@ -169,6 +169,8 @@ export interface IWindowMoveResult {
 }
 
 export interface IWindow {
+    /** Whether Keep Screen Awake is enabled app-wide for this run. */
+    readonly keepScreenAwake: boolean;
     /** Read a fresh display snapshot. Indexes and IDs can change when displays are reconfigured. */
     getDisplays(): Promise<readonly IWindowDisplay[]>;
     /** Move using a fresh display snapshot. A video already in fullscreen goes fullscreen again on the new display. */

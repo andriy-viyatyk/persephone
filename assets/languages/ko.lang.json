@@ -2193,7 +2193,9 @@
     "tools.trustExtension": "{id} 신뢰",
     "explorer.untrustBoardMenu": "신뢰 취소",
     "explorer.untrustBoardConfirmation": "{name}의 신뢰를 취소하시겠습니까? 파일은 디스크에 남습니다.",
-    "explorer.boardNotTrusted": "신뢰되지 않음. 열어 권한을 검토하세요."
+    "explorer.boardNotTrusted": "신뢰되지 않음. 열어 권한을 검토하세요.",
+    "shell.keepScreenAwake": "화면 켜짐 유지",
+    "shell.keepScreenAwakeOn": "화면 켜짐 유지: 켜짐"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4275,6 +4277,8 @@
     "tools.trustExtension": "6f3710e4",
     "explorer.untrustBoardMenu": "b93aae58",
     "explorer.untrustBoardConfirmation": "904bc765",
-    "explorer.boardNotTrusted": "4d6636d6"
+    "explorer.boardNotTrusted": "4d6636d6",
+    "shell.keepScreenAwake": "c98aa4ef",
+    "shell.keepScreenAwakeOn": "47462fc2"
   }
 }

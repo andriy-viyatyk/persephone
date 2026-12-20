@@ -2303,7 +2303,9 @@
     "tools.trustExtension": "Confiar em {id}",
     "explorer.untrustBoardMenu": "Revogar confiança",
     "explorer.untrustBoardConfirmation": "Revogar a confiança em {name}? Os arquivos permanecerão no disco.",
-    "explorer.boardNotTrusted": "Não é confiável. Abra para revisar as permissões."
+    "explorer.boardNotTrusted": "Não é confiável. Abra para revisar as permissões.",
+    "shell.keepScreenAwake": "Manter a tela ligada",
+    "shell.keepScreenAwakeOn": "Manter a tela ligada: ativado"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4385,6 +4387,8 @@
     "tools.trustExtension": "6f3710e4",
     "explorer.untrustBoardMenu": "b93aae58",
     "explorer.untrustBoardConfirmation": "904bc765",
-    "explorer.boardNotTrusted": "4d6636d6"
+    "explorer.boardNotTrusted": "4d6636d6",
+    "shell.keepScreenAwake": "c98aa4ef",
+    "shell.keepScreenAwakeOn": "47462fc2"
   }
 }

@@ -2248,7 +2248,9 @@
     "tools.trustExtension": "{id} megbízhatónak jelölése",
     "explorer.untrustBoardMenu": "Bizalom visszavonása",
     "explorer.untrustBoardConfirmation": "Visszavonja a(z) {name} iránti bizalmat? A fájljai a lemezen maradnak.",
-    "explorer.boardNotTrusted": "Nem megbízható. Nyissa meg az engedélyek áttekintéséhez."
+    "explorer.boardNotTrusted": "Nem megbízható. Nyissa meg az engedélyek áttekintéséhez.",
+    "shell.keepScreenAwake": "Képernyő ébren tartása",
+    "shell.keepScreenAwakeOn": "Képernyő ébren tartása: be"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4330,6 +4332,8 @@
     "tools.trustExtension": "6f3710e4",
     "explorer.untrustBoardMenu": "b93aae58",
     "explorer.untrustBoardConfirmation": "904bc765",
-    "explorer.boardNotTrusted": "4d6636d6"
+    "explorer.boardNotTrusted": "4d6636d6",
+    "shell.keepScreenAwake": "c98aa4ef",
+    "shell.keepScreenAwakeOn": "47462fc2"
   }
 }

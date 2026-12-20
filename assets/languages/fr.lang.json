@@ -2303,7 +2303,9 @@
     "tools.trustExtension": "Faire confiance à {id}",
     "explorer.untrustBoardMenu": "Retirer la confiance",
     "explorer.untrustBoardConfirmation": "Retirer la confiance à {name} ? Ses fichiers resteront sur le disque.",
-    "explorer.boardNotTrusted": "Non approuvé. Ouvrez-le pour examiner les autorisations."
+    "explorer.boardNotTrusted": "Non approuvé. Ouvrez-le pour examiner les autorisations.",
+    "shell.keepScreenAwake": "Garder l’écran allumé",
+    "shell.keepScreenAwakeOn": "Garder l’écran allumé : activé"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4385,6 +4387,8 @@
     "tools.trustExtension": "6f3710e4",
     "explorer.untrustBoardMenu": "b93aae58",
     "explorer.untrustBoardConfirmation": "904bc765",
-    "explorer.boardNotTrusted": "4d6636d6"
+    "explorer.boardNotTrusted": "4d6636d6",
+    "shell.keepScreenAwake": "c98aa4ef",
+    "shell.keepScreenAwakeOn": "47462fc2"
   }
 }

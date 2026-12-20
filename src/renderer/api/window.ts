@@ -7,6 +7,7 @@ import { WindowScreen } from "./window-screen";
 import { settings } from "./settings";
 import type { IWindow } from "./types/window";
 import { readBrowserSessionId } from "../../shared/browser-session/session-window-arguments";
+import { keepScreenAwakeModel } from "./keep-screen-awake";
 
 /**
  * Tell the main process this window has finished persisting its state and may
@@ -33,6 +34,7 @@ interface WindowState {
 }
 
 export class Window implements IWindow {
+    get keepScreenAwake(): boolean { return keepScreenAwakeModel.state.get().active; }
     getDisplays = api.getDisplays;
     moveToDisplay = api.moveToDisplay;
     setFullScreen = api.setFullScreen;

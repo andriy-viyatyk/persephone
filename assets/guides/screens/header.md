@@ -45,6 +45,7 @@ every state.
 - Close → `window-close`
 - Status indicators → `status-indicators`
 - Quick settings → `header-snip-button`
+- Keep Screen Awake switch → `header-quick-settings-keep-screen-awake` (in quick settings, below Record choices and above the first separator)
 - Record… → `record-region-toggle`; region choices → `record-window`, `record-page`, `record-editor` (shown after expanding Record…)
 - Recording controls → `window-recording-controls` (while a recording is being prepared or captured)
 - Recording indicator / elapsed time → `recording-indicator`, `recording-elapsed`
@@ -130,6 +131,7 @@ one category, while unassigned editors appear under **Other**.
 |                                          [Snip Screen]              |  quick-settings surface opened from the bottom-right status cluster
 |                                          [Snip Persephone]          |
 |                                          [●] Record…          [›]   |
+|                                          [Keep Screen Awake] [off]  |  app-wide display-sleep request for this run
 |                                          ------------------------   |
 |                                          [MCP]                [on]  |
 |                                          [Mneme]              [on]  |
@@ -163,7 +165,7 @@ one category, while unassigned editors appear under **Other**.
 
 ### Drawn controls without `elements`
 
-- Quick-settings snip, service rows, and Dark/Light theme tiles — no entry: transient popover surface, outside the shell contract.
+- Quick-settings snip, other service rows, and Dark/Light theme tiles — no entry: transient popover surface, outside the shell contract. Keep Screen Awake has an entry because its state is user-visible and app-wide.
 - Split primary and split caret — no entry: internal parts of the addressable `page-tabs-add` split control.
 - Editor-menu filter, **All…**, category headings, and editor rows — no entry: controls and data in the transient editor-menu popover.
 - Header spacer — no entry: structural spacer, not a user control.
@@ -202,12 +204,13 @@ conditional.
 |---|---|---|
 | Indicator cluster | Container for status indicators | `[data-name="status-indicators"]` |
 | Quick settings trigger (legacy Snip name) | Opens quick settings with **Snip Screen**, **Snip Persephone**, and service switches; a capture opens in a new Image View page | `[data-name="header-snip-button"]` |
+| Keep Screen Awake | Switch below the Record choices and above the first separator; asks the system to keep the display awake across app windows for the current run | `[data-name="header-quick-settings-keep-screen-awake"]` |
 | Mneme indicator | Appears when Mneme is enabled; green means an embedding model is running, yellow means semantic search is unavailable, and grey means enabled but not running | `[data-name="mneme-indicator"]` |
 | MCP indicator | Appears while the MCP server is running; it shows idle status or the connected-client count and opens the MCP request log | `[data-name="mcp-indicator"]` |
 
 The indicators are entry points, not the screen guides for their destinations. Quick settings contains
-the two snip actions, **Record…**, live switches for MCP, Mneme, and (on Windows) the clipboard
-listener, then a **Theme** block with compact **Dark** and **Light** preview buttons. Choose either
+the two snip actions, **Record…**, **Keep Screen Awake**, live switches for MCP, Mneme, and (on
+Windows) the clipboard listener, then a **Theme** block with compact **Dark** and **Light** preview buttons. Choose either
 button to apply its saved default theme; the currently active choice is outlined. The popover stays
 open so you can switch back immediately. Set the two defaults independently by right-clicking a
 theme tile in [Settings](./settings.md#theme). Expand
@@ -221,6 +224,11 @@ page after capture. On GNOME, **Snip Screen** opens the interactive Screenshot p
 also saves the image under `~/Pictures/Screenshots/` and copies it to the clipboard; Persephone
 attempts to delete the returned screenshot file after reading it. If deletion fails, the helper
 warns on stderr and still opens the captured image. Other desktops may behave differently.
+
+**Keep Screen Awake** asks the system to keep the display awake without needing video playback. It
+applies to all Persephone windows during the current app run and turns off when the app quits. When
+enabled, the quick-settings trigger turns orange and its title says that Keep Screen Awake is on.
+The request does not override an explicit lock or a system policy.
 
 The header's conditional controls are not errors when absent. Check the current state with
 `ui.elements` or `window.screen.snapshot()` before describing one. Use `ui.highlight` to point at a

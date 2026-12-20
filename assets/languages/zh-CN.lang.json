@@ -2193,7 +2193,9 @@
     "tools.trustExtension": "信任 {id}",
     "explorer.untrustBoardMenu": "取消信任",
     "explorer.untrustBoardConfirmation": "取消对“{name}”的信任？其文件仍会保留在磁盘上。",
-    "explorer.boardNotTrusted": "不受信任。打开以查看权限。"
+    "explorer.boardNotTrusted": "不受信任。打开以查看权限。",
+    "shell.keepScreenAwake": "保持屏幕常亮",
+    "shell.keepScreenAwakeOn": "保持屏幕常亮：已开启"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4275,6 +4277,8 @@
     "tools.trustExtension": "6f3710e4",
     "explorer.untrustBoardMenu": "b93aae58",
     "explorer.untrustBoardConfirmation": "904bc765",
-    "explorer.boardNotTrusted": "4d6636d6"
+    "explorer.boardNotTrusted": "4d6636d6",
+    "shell.keepScreenAwake": "c98aa4ef",
+    "shell.keepScreenAwakeOn": "47462fc2"
   }
 }

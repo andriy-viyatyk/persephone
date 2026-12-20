@@ -57,7 +57,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Renderer UI Object Model service (dialogs, notifications, progress, highlights, and alert projection) | `/src/renderer/api/ui.ts` |
 | App capabilities script client and legacy result projection | `/src/renderer/api/capabilities/CapabilitiesClient.ts` |
 | Renderer service-channel port routing (claim by channel ID, close unclaimed ports after 10 seconds) | `/src/renderer/api/service-channel-ports.ts` |
-| App window model (`app.window` actions, live display listing and window movement/fullscreen, menu bar, screen automation, and global mute inspection/release) | `/src/renderer/api/window.ts`, `/src/renderer/api/window-screen.ts` |
+| App window model (`app.window` actions, live display listing and window movement/fullscreen, menu bar, screen automation, global mute inspection/release, and Keep Screen Awake state) | `/src/renderer/api/window.ts`, `/src/renderer/api/window-screen.ts` |
+| Shared Keep Screen Awake state mirror (subscription-before-snapshot initialization and stale-snapshot guard) | `/src/renderer/api/keep-screen-awake.ts` |
 | Unified capability architecture (registry, router, clients, agent surface and legacy projections) | `/doc/architecture/capabilities.md` |
 | Missing image/diagram capability feedback (user-facing no-handler messages) | `/src/renderer/api/capability-feedback.ts` |
 | Per-owner main capability invocation client (request validation, duplicate ids, cancellation, lifetime and errors) | `/src/main/capability-client.ts` |
@@ -345,7 +346,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Shared translation language routing, browser target discovery, and Monaco text-page translation workflow (route selection, model-language mapping, and model download prompts) | `/src/renderer/api/translation/TranslationWorkflow.ts`, `/src/renderer/editors/monaco/contributions/translate/TranslateTextPageController.ts`, `/src/renderer/editors/monaco/contributions/translate/translate-text-segmentation.ts` |
 | Text-page Translate toolbar contribution and dialog | `/src/renderer/editors/monaco/contributions/translate/TranslateTextToolbarContributionView.ts`, `/src/renderer/editors/monaco/contributions/translate/TranslateTextDialogView.ts` |
 | Voice Typing shortcut normalization shared by settings and main-process key routing, including right Ctrl and Shift+right Ctrl tap bindings | `/src/shared/voice-typing-shortcut.ts` |
-| Header quick-settings popover (snip/record actions, live MCP/Mneme/clipboard switches, settings subscription, and focus/dismissal lifecycle) | `/src/renderer/ui/app/HeaderQuickSettingsPopover.ts`, `/src/renderer/ui/app/HeaderQuickSettingsPopover.css` |
+| Header quick-settings popover (snip/record actions, live MCP/Mneme/clipboard and Keep Screen Awake switches, settings subscription, and focus/dismissal lifecycle) | `/src/renderer/ui/app/HeaderQuickSettingsPopover.ts`, `/src/renderer/ui/app/HeaderQuickSettingsPopover.css` |
 | Native page/editor views (page host, editor dispatch, async editor island, and page-content lifecycle) | `/src/renderer/ui/app/PagesView.ts`, `/src/renderer/ui/app/RenderEditorView.ts`, `/src/renderer/ui/app/AsyncEditorView.ts`, `/src/renderer/ui/app/PageContentView.ts` |
 | Native editor failure view (message + optional stack for failures in the native editor path) | `/src/renderer/ui/app/NativeEditorErrorView.ts` |
 | Native left and right tab strips plus shared tab view (keyed DOM reuse, zone-specific drag/reorder behavior, popover toggle, and activation scroll projection) | `/src/renderer/ui/tabs/PageTabsView.ts`, `/src/renderer/ui/tabs/RightPageTabsView.ts`, `/src/renderer/ui/tabs/PageTabView.ts` |
@@ -658,6 +659,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Main IPC endpoint binder (guarded endpoint reply/error path and domain contract binding) | `/src/ipc/main/endpoint-registry.ts` |
 | Main IPC registrar composition (per-domain handlers and renderer event listeners) | `/src/ipc/main/controller.ts`, `/src/ipc/main/*-handlers.ts`, `/src/ipc/main/renderer-events.ts` |
 | Ordered main-process service startup and reverse disposal table | `/src/main/main-services.ts` |
+| App-wide display-sleep blocker lifecycle and state broadcast | `/src/main/keep-screen-awake.ts` |
 | Main-process lifecycle composition root (setup/ready boundaries, Electron listeners, and module-service quit gate) | `/src/main/main-setup.ts` |
 | Isolated HTML preview origin (per-preview content and storage lifecycle; live root HTML plus folder-confined sibling resources under a preview CSP) | `/src/main/html-preview-protocol.ts` |
 | MCP server definition — instructions, guides, tools | `/src/main/mcp/`             |

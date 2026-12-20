@@ -55,6 +55,7 @@ For another live window through MCP, use `windows[i].window` and `windows[i].pag
 | Property | Type | Description |
 |----------|------|-------------|
 | `isMaximized` | `boolean` | Whether the window is maximized. Read-only, updated reactively. |
+| `keepScreenAwake` | `boolean` | Whether Keep Screen Awake is enabled across app windows for the current run. Read-only; change it from the switch in header quick settings. |
 | `windowIndex` | `number` | Zero-based index among all app windows. Read-only. |
 
 ## Global audio mute

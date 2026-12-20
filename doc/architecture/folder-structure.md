@@ -205,6 +205,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── core-bootstrap.ts # Guard reporter and app-backed OsFile/ILink trait registration
 │   ├── app-startup.ts       # Ordered internal startup phases and sequencing constraints
 │   ├── app-service-registry.ts # Descriptor table for lazy app services and optional initialization
+│   ├── keep-screen-awake.ts # Shared renderer state for main-owned display-sleep prevention
 │   ├── capability-error.ts  # Shared renderer capability errors and normalization
 │   ├── capabilities/        # Script capability client, typed-RPC open server, handlers, validators, board dispatcher, frame adapter, and index mirror
 │   ├── editor-categories.ts # EditorCategoriesModel; category setting and exclusive editor/board membership
@@ -1202,6 +1203,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   ├── init-suite.ts       # Copies the offline starter suite without overwriting existing files
 │   └── media-capture.ts    # Fake media switches and optional file-backed audio input for test instances
 ├── main-services.ts        # Ordered app-level service startup, phase boundaries, and reverse disposal
+├── keep-screen-awake.ts    # App-wide display-sleep blocker owner and status broadcast
 ├── capability-client.ts    # Per-caller-owner capability list/get/invoke client
 ├── capability-router.ts    # Main capability resolution, authorization, limits and dispatch
 ├── capability-resume/      # Opaque page-owner keys, release notifications and the resumable-open rule

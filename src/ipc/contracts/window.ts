@@ -3,11 +3,17 @@ import type { PageDragData, WindowPages } from "../../shared/types";
 import type { IWindowDisplay, IWindowMoveResult, WindowDisplayTarget } from "../api-param-types";
 import type { EventObject } from "./event-object";
 
+export interface KeepScreenAwakeStatus {
+    active: boolean;
+}
+
 export interface TrayAvailabilitySnapshot {
     closeToTrayAvailable: boolean;
 }
 
 export interface WindowApi {
+    getKeepScreenAwake: () => Promise<KeepScreenAwakeStatus>;
+    setKeepScreenAwake: (enabled: boolean) => Promise<KeepScreenAwakeStatus>;
     getTrayAvailability: () => Promise<TrayAvailabilitySnapshot>;
     setBoardWindowIdentity: (request: { displayName: string; iconDataUrl: string }) => Promise<void>;
     createBoardShortcut: (request: CreateBoardShortcutRequest) => Promise<boolean>;
@@ -36,6 +42,7 @@ export interface WindowApi {
 }
 
 export interface WindowEvents {
+    eKeepScreenAwakeChanged: EventObject<KeepScreenAwakeStatus>;
     eWindowMaximized: EventObject<boolean>;
     eBeforeQuit: EventObject<void>;
     eReloadForLanguage: EventObject<void>;

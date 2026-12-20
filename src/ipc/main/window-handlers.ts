@@ -12,10 +12,13 @@ import { getDisplays, getFullScreen, moveToDisplay, setFullScreen } from "../../
 import { zoom, resetZoom } from "../../main/window-zoom-service";
 import { requireAppWindow } from "../../main/ipc-sender-policies";
 import { bindDomain } from "./endpoint-registry";
+import { keepScreenAwake } from "../../main/keep-screen-awake";
 
 
 export function initWindowHandlers(): void {
     bindDomain<WindowApi>({
+        getKeepScreenAwake: async () => keepScreenAwake.getKeepScreenAwake(),
+        setKeepScreenAwake: async (_event: IpcMainEvent, enabled: boolean) => keepScreenAwake.setKeepScreenAwake(enabled),
         getTrayAvailability: async () => ({ closeToTrayAvailable: trayService.closeToTrayAvailable() }),
         setBoardWindowIdentity: async (event: IpcMainEvent, request: { displayName: string; iconDataUrl: string }) =>
             openWindows.updateBoardIdentity(BrowserWindow.fromWebContents(event.sender), request),

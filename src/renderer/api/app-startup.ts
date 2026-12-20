@@ -58,6 +58,14 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
         start: (context) => context.loadAppServices(),
     },
     {
+        name: "keep-screen-awake-state",
+        phase: "services",
+        start: async () => {
+            const { keepScreenAwakeModel } = await import("./keep-screen-awake");
+            keepScreenAwakeModel.init();
+        },
+    },
+    {
         name: "app-service-failures",
         phase: "services",
         start: (context) => context.reportServiceFailures(),

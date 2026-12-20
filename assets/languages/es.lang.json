@@ -2299,7 +2299,9 @@
     "tools.trustExtension": "Confiar en {id}",
     "explorer.untrustBoardMenu": "Retirar confianza",
     "explorer.untrustBoardConfirmation": "¿Retirar la confianza de {name}? Sus archivos permanecerán en el disco.",
-    "explorer.boardNotTrusted": "No es de confianza. Ábrelo para revisar los permisos."
+    "explorer.boardNotTrusted": "No es de confianza. Ábrelo para revisar los permisos.",
+    "shell.keepScreenAwake": "Mantener la pantalla activa",
+    "shell.keepScreenAwakeOn": "Mantener la pantalla activa: activado"
   },
   "source": {
     "about.availableBoards": "76ad9921",
@@ -4381,6 +4383,8 @@
     "tools.trustExtension": "6f3710e4",
     "explorer.untrustBoardMenu": "b93aae58",
     "explorer.untrustBoardConfirmation": "904bc765",
-    "explorer.boardNotTrusted": "4d6636d6"
+    "explorer.boardNotTrusted": "4d6636d6",
+    "shell.keepScreenAwake": "c98aa4ef",
+    "shell.keepScreenAwakeOn": "47462fc2"
   }
 }

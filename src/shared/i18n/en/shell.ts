@@ -85,6 +85,8 @@ export const shellCatalog = {
     recordingFinishFailed: { message: "Could not finish recording: {error}" },
     recordingStartFailed: { message: "Could not start recording: {error}" },
     snipScreen: { message: "Snip Screen", note: "Keep Snip unchanged as the product name." },
+    keepScreenAwake: { message: "Keep Screen Awake" },
+    keepScreenAwakeOn: { message: "Keep Screen Awake is on" },
     snipProduct: { message: "Snip", note: "Product name; keep exactly as written." },
     snipPersephone: { message: "Snip Persephone", note: "Keep Snip and Persephone unchanged as product names." },
     fullWindow: { message: "Full window" },
