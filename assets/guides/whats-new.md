@@ -10,7 +10,13 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ---
 
-## Version 5.0.25 (Upcoming)
+## Version 5.0.26 (Upcoming)
+
+*No changes yet.*
+
+---
+
+## Version 5.0.25
 
 ### New Features
 
@@ -46,6 +52,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Board tree pages show their name.** A tree a board opens in its own page shows the tree's title on the tab instead of "Empty".
 - **CSV columns keep their header order.** Number-like column names such as `2024` no longer jump to the front of the grid.
 - **A failing one-line script runs once.** A script written as a single expression that failed while running was run a second time, repeating anything it did before the error.
+- **Fullscreen web video covers the whole window.** A video switched to full screen in a browser page is no longer hidden behind the page tabs.
 
 ---
 
@@ -472,17 +479,9 @@ The move removes note script execution; HTML, Mermaid, and SVG previews; Monaco 
 
 ### New Features
 
-- **Speech to text:** Install the Speech to Text catalog board from `persephone-boards` to provide
-  transcription. Agent Chat shows a voice button when a provider is installed and can stop dictation
-  after silence using the shared Voice Typing setting. Both boards require Persephone 5.0.15 or later;
-  board authors can also use the reserved `speech.transcribe` v1 service contract.
-- **Voice typing:** Dictate into a focused input with `Alt+V`; configure the shortcut in Settings, including a tap of the right `Ctrl` key alone. Install and trust the Speech to Text board to use it.
-- **Transcript in the Text Editor:** Capture microphone audio, computer audio, or both into a text
-  page. Computer audio capture is available on Windows; committed speech is added to the page as you
-  speak.
-- **Translation:** Translate a text selection or page into a new tab, or translate a browser page
-  in place and restore its original text. Install and trust the **Translate** board to provide the
-  local translation service; missing language models are downloaded with your consent.
+- **Speech to text and voice typing:** dictate with `Alt+V` or from Agent Chat once the Speech to Text board is installed.
+- **Transcript in the Text Editor:** capture microphone or computer audio into a text page.
+- **Translation:** translate a selection, a page or a browser page with the Translate board.
 
 ---
 
