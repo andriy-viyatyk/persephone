@@ -13,7 +13,7 @@
 Any file a developer meets during the day opens in place — in three tiers:
 
 - **Built in** — code with syntax highlighting (Monaco, 50+ languages), JSON/CSV grids, Markdown, Mermaid diagrams, SVG and HTML previews, images, audio/video, archives (ZIP, RAR, 7z, TAR, ISO — including a look inside `.docx`/`.xlsx`), Excalidraw drawings, side-by-side diffs, and more. See the [full list](#built-in-editors) below.
-- **Installable** — the **[persephone-boards](https://github.com/andriy-viyatyk/persephone-boards)** catalog adds viewers and editors on demand: Word, Excel, PowerPoint, PDF, draw.io diagrams, SQLite databases, Windows executables, notebooks, todo lists, force-directed graphs, an audio player, local speech-to-text and translation, and more. Open a matching file and an install offer appears right in the editor-switch control; each board is downloaded, checksum-verified, and trusted only after you accept it. The catalog keeps growing.
+- **Installable** — the **[persephone-boards](https://github.com/andriy-viyatyk/persephone-boards)** catalog adds viewers and editors on demand: Word, Excel, PowerPoint, PDF, draw.io diagrams, SQLite databases, Windows executables, notebooks, todo lists, force-directed graphs, a terminal (local shell or SSH), an audio player, local speech-to-text and translation, and more. Open a matching file and an install offer appears right in the editor-switch control; each board is downloaded, checksum-verified, and trusted only after you accept it. The catalog keeps growing.
 - **Made to order** — if no viewer exists for your file, ask an AI agent to build one. A viewer is a **Board**: a folder of plain HTML/JS/CSS with optional backend scripts. A simple viewer takes an agent a few minutes to create, and it plugs in like a native editor.
 
 ## A workspace shared with AI agents
@@ -104,7 +104,7 @@ Everything else is network traffic you start yourself: web pages in the built-in
 | **Git Diff** | — | Side-by-side revision comparison for any tracked file *(Git integration)* |
 | **Compare** | any two files | Side-by-side diff view |
 
-More viewers and editors — PDF, Word, Excel, PowerPoint, draw.io, SQLite, Notebook (`.note.json`), Todo, and others — install on demand from the **[persephone-boards](https://github.com/andriy-viyatyk/persephone-boards)** catalog: browse it from the **Search boards** tab of the Tools & Editors hub, or just open a matching file. See the [Boards guide](assets/guides/boards/published-boards.md#published-boards-catalog--discover-install-update).
+More viewers and editors — Terminal, PDF, Word, Excel, PowerPoint, draw.io, SQLite, Notebook (`.note.json`), Todo, and others — install on demand from the **[persephone-boards](https://github.com/andriy-viyatyk/persephone-boards)** catalog: browse it from the **Search boards** tab of the Tools & Editors hub, or just open a matching file. See the [Boards guide](assets/guides/boards/published-boards.md#published-boards-catalog--discover-install-update).
 
 ---
 
