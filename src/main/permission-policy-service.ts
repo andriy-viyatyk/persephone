@@ -1,4 +1,4 @@
-import { app, session, type Session, type WebContents } from "electron";
+import { app, BrowserWindow, session, type Session, type WebContents, type WebFrameMain } from "electron";
 import { appPartition, fileAccessPersistPartition } from "./constants";
 import { errMessage } from "../shared/utils";
 import { boardTrustService } from "./board-trust-service";
@@ -269,8 +269,22 @@ function installAppDisplayMedia(ses: Session): void {
             callback({});
             return;
         }
-        callback({ video: request.frame, audio: "loopback" });
+        callback({ video: audioGrant ? audioWindowLoopbackVideo(request.frame) : request.frame, audio: "loopback" });
     });
+}
+
+/**
+ * The video track the audio window's computer-audio request must carry; the audio window stops it at once and keeps only
+ * the loopback audio. The audio window is hidden, and on Linux under Wayland a window that was never shown produces no
+ * frames, so its own frame fails with "Timeout starting video source" (US-2391). A visible app window always has
+ * frames: prefer the focused one, then any shown one; with none shown, fall back to the audio window's own frame.
+ */
+function audioWindowLoopbackVideo(requestingFrame: WebFrameMain | null): WebFrameMain | null {
+    const shown = (window: BrowserWindow | null): window is BrowserWindow =>
+        !!window && !window.isDestroyed() && window.isVisible() && !window.isMinimized();
+    const focused = BrowserWindow.getFocusedWindow();
+    const source = shown(focused) ? focused : BrowserWindow.getAllWindows().find(shown);
+    return source?.webContents.mainFrame ?? requestingFrame;
 }
 
 function installSession(ses: Session): void {

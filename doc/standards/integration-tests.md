@@ -139,6 +139,11 @@ uses it only in test instances and only when it names an existing WAV. `--open` 
 not receive or install this fake media setup; tests that need capture, playback, or voice paths must
 declare `requires: ["launch"]` so they run only against an owned test instance.
 
+The test host also starts owned instances with `--password-store=basic` and
+`--disable-features=DbusSecretPortal` (`src/test-host/launcher.ts`), so on Linux a locked GNOME login keyring cannot
+stall their persistent sessions (US-2429). Windows and macOS ignore both. They are command-line switches because
+`app.commandLine.appendSwitch` from the main script is applied too late for them.
+
 Owned test instances start with `main.unseenMode.enabled` set to `true`; ordinary instances start
 disabled. This runtime setting disables Chromium animation and timer throttling for eligible process
 WebContents while enabled. Each attached product-runner invocation reads the prior value, enables

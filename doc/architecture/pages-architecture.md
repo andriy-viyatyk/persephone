@@ -508,26 +508,28 @@ When a tab is dragged to another window:
 
 1. **Tab drag** — `PageTab.handleDragEnd()` detects the drop landed outside the window bounds. Sends `PageDragData` to the main process via `api.addDragEvent()`.
 2. **Main process** — `DragModel` collects drag events (debounced 100ms) from source and target windows, then calls `movePageToWindow()` in [`open-windows.ts`](../../src/main/open-windows.ts).
-3. **Source window** — receives `eMovePageOut` IPC event:
-   - `movePageOut(pageId)` calls `page.saveState()` to flush sidebar cache to disk
+3. **Source window** — main sends the `movePageOut` renderer request and waits for its reply:
+   - `movePageOut(pageId, signal)` calls `page.saveState()` to flush every editor's cache (unsaved text, image annotations, sidebar) to disk
+   - Returns null and keeps the page when it cannot move (`canBeginDetach` false) or main's move deadline passed during the save; main then fails the move
    - Calls `detachPage()` — unsubscribes but does NOT dispose. **Cache files survive.**
-   - Calls `removePage()` — removes from arrays
-4. **Target window** — receives `eMovePageIn` IPC event with `PageDescriptor` (main process awaits `whenReady` first):
+   - Calls `removePage()` — removes from arrays (or closes the window when it was the last page; the close round-trip lets the reply reach main first)
+   - Replies with the page's descriptor as saved
+4. **Target window** — only after the source replied, main sends the `movePageIn` renderer request with that `PageDescriptor` (main awaits `whenReady` first):
    - `movePageIn(data)` creates a new PageModel with the **same page ID** from the descriptor
    - Creates an EditorModel from `desc.editor`, calls `applyRestoreData()` and `restore()`
    - If `desc.hasSidebar`, restores sidebar from cache (keyed by page ID) including secondary views
 
-**Why it works:** The `PageDragData` sent by `PageTab.getDragData()` includes a full `PageDescriptor` with `id`, `pinSide`, `modified`, `hasSidebar`, and serialized editor state. Right-pinned pages are excluded from cross-window transfer. Cache files are keyed by page ID. The source window preserves them (no `dispose()`), and the target window reads them using the same ID. Sidebar state (tree expansion, search, secondary view descriptors) is fully reconstructed from cache. The page ID is preserved across the transfer.
+**Why it works:** The source saves before the target restores, so the target reads complete cache files, and it restores from the descriptor the source returned after saving rather than the one taken at drag start. The `PageDragData` sent by `PageTab.getDragData()` includes a full `PageDescriptor` with `id`, `pinSide`, `modified`, `hasSidebar`, and serialized editor state. Right-pinned pages are excluded from cross-window transfer. Cache files are keyed by page ID. The source window preserves them (no `dispose()`), and the target window reads them using the same ID. Sidebar state (tree expansion, search, secondary view descriptors) is fully reconstructed from cache. The page ID is preserved across the transfer.
 
-**Critical dependency:** The target window must have called `api.windowReady()` before the main process sends `eMovePageIn`. The main process holds a `whenReady` promise per window and awaits it before forwarding events.
+**Critical dependency:** The target window must have called `api.windowReady()` before the main process sends `movePageIn`. The main process holds a `whenReady` promise per window and awaits it before forwarding events.
 
-Main marks every board editor owner in the page descriptor as in transit before sending `eMovePageOut`.
+Main marks every board editor owner in the page descriptor as in transit before sending `movePageOut`.
 The source still disposes its editor models, but owner-scoped jobs and resumable capability sessions are
 not released by that source teardown. After `movePageIn()` reports which owners it restored, main binds
 those owners to the target window; owners that were not restored are released. A 30-second deadline
 releases owners if the target never confirms. Later target close releases the transferred owners as usual.
 
-**Implementation:** [`/src/main/open-windows.ts`](../../src/main/open-windows.ts) (main process), [`/src/main/drag-model.ts`](../../src/main/drag-model.ts) (debouncing), [`PagesLifecycleModel.ts`](../../src/renderer/api/pages/PagesLifecycleModel.ts) (renderer), [`PageTabView.ts`](../../src/renderer/ui/tabs/PageTabView.ts) (drag handlers)
+**Implementation:** [`/src/main/page-move.ts`](../../src/main/page-move.ts) (main process), [`/src/main/drag-model.ts`](../../src/main/drag-model.ts) (debouncing), [`PagesLifecycleModel.ts`](../../src/renderer/api/pages/PagesLifecycleModel.ts) (renderer), [`PageTabView.ts`](../../src/renderer/ui/tabs/PageTabView.ts) (drag handlers)
 
 ## 8. Standalone Pages
 

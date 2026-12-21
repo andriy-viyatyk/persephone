@@ -21,6 +21,8 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 - **Ctrl+wheel zooms SVG and Mermaid previews without zooming the app.**
 - **The window close button's × is easy to see on hover.** It is now white on red in every theme, like Windows' own title bar; it used to be gray and faded into the red.
+- **Moving a tab to another window keeps its latest changes.** Unsaved text or image annotations made just before the move could be missing in the new window.
+- **Boards can capture computer audio on Linux under Wayland.** The capture used to fail to start. It still needs at least one Persephone window that is shown, not minimized or hidden in the tray.
 
 ---
 

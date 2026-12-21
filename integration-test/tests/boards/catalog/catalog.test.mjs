@@ -26,11 +26,8 @@ async function cleanupInstall(ctx, id, pageIds = [], root) {
         const installedRoot = await findInstalledRoot(ctx, id);
         if (!installedRoot) return;
         root = installedRoot;
-        const uninstall = ctx.app.boards.uninstallBoard(id);
-        uninstall.then(undefined, () => {});
-        await waitForDeleteConfirmation(ctx);
-        await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
-        await uninstall;
+        await answerDialogAction(ctx, "boards.uninstallBoard", [id], () => waitForDeleteConfirmation(ctx), "Delete");
+        await ctx.waitFor((active) => active.app.fs.exists(root), (exists) => exists === false, { timeout: 10000 });
     } catch {
         // Cleanup is best-effort if the install or confirmation has already disappeared.
     }
@@ -44,11 +41,24 @@ async function waitForDeleteConfirmation(ctx) {
     );
 }
 
-async function showDialogAndClick(ctx, pending, title, button) {
-    pending.then(undefined, () => {});
-    await waitForBoardDialog(ctx, title);
+/**
+ * Starts an action that asks for confirmation and answers its dialog. The app replies `{ pending: true }` once the
+ * action's dialog has stayed open past a short grace period, so awaiting the action's own value races that period
+ * (it lost on the slower Linux VM, US-2430): callers check the outcome in state afterwards.
+ */
+async function answerDialogAction(ctx, callPath, args, waitForDialog, button) {
+    const reply = await ctx.call(callPath, args, { dialog: true });
+    ctx.expect(reply?.pending).toBe(true);
+    await waitForDialog();
     await ctx.call("dialogs[0].click", [button], { dialog: true });
-    return pending;
+}
+
+/** Waits until the board's files and its install record both show `version` (the record is written after the files). */
+async function waitForInstalledVersion(ctx, root, version) {
+    await ctx.waitFor((active) => active.callText("fs.read", [`${root}/index.html`]).catch(() => ""),
+        (text) => text.includes(`US-2095 marker: v${version}`), { timeout: 15000 });
+    await ctx.waitFor((active) => active.app.boards.searchPublished("versioned"),
+        (entries) => installedSearchEntry(entries, VERSIONED_ID)?.installedVersion === version, { timeout: 15000 });
 }
 
 function installedSearchEntry(entries, id) {
@@ -231,11 +241,10 @@ export default [
             ctx.expect(search.installedVersion).toBe("1.1.0");
             ctx.expect(search.updateAvailable).toBe(false);
 
-            let rollback = ctx.app.boards.installPublished(VERSIONED_ID, { version: "1.0.0" });
-            await showDialogAndClick(ctx, rollback, "Board is open", "Close board & continue");
-            ctx.expect(await rollback).toBe(root);
+            await answerDialogAction(ctx, "boards.installPublished", [VERSIONED_ID, { version: "1.0.0" }],
+                () => waitForBoardDialog(ctx, "Board is open"), "Close board & continue");
             page = null;
-            ctx.expect(await ctx.callText("fs.read", [`${root}/index.html`])).toContain("US-2095 marker: v1.0.0");
+            await waitForInstalledVersion(ctx, root, "1.0.0");
             search = installedSearchEntry(await ctx.app.boards.searchPublished("versioned"), VERSIONED_ID);
             ctx.expect(search.installedVersion).toBe("1.0.0");
             ctx.expect(search.updateAvailable).toBe(true);
@@ -243,11 +252,10 @@ export default [
             page = await openBoardPage(ctx, root);
             ctx.expect(await page.editor.evaluate("() => document.body.innerText")).toContain("US-2095 marker: v1.0.0");
 
-            let update = ctx.app.boards.installPublished(VERSIONED_ID, { version: "1.1.0" });
-            await showDialogAndClick(ctx, update, "Board is open", "Close board & continue");
-            ctx.expect(await update).toBe(root);
+            await answerDialogAction(ctx, "boards.installPublished", [VERSIONED_ID, { version: "1.1.0" }],
+                () => waitForBoardDialog(ctx, "Board is open"), "Close board & continue");
             page = null;
-            ctx.expect(await ctx.callText("fs.read", [`${root}/index.html`])).toContain("US-2095 marker: v1.1.0");
+            await waitForInstalledVersion(ctx, root, "1.1.0");
             page = await openBoardPage(ctx, root);
             ctx.expect(await page.editor.evaluate("() => document.body.innerText")).toContain("US-2095 marker: v1.1.0");
             await refreshCatalog(ctx);
@@ -275,11 +283,8 @@ export default [
             top.items.push(`board:${root}`);
             await ctx.app.settings.set("editor-categories", categories);
 
-            const uninstall = ctx.app.boards.uninstallBoard(VERSIONED_ID);
-            uninstall.then(undefined, () => {});
-            await waitForDeleteConfirmation(ctx);
-            await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
-            ctx.expect(await uninstall).toBe(false);
+            await answerDialogAction(ctx, "boards.uninstallBoard", [VERSIONED_ID], () => waitForDeleteConfirmation(ctx), "Cancel");
+            await ctx.waitFor((active) => active.call("dialogs.count", undefined, { dialog: true }), (count) => count === 0, { timeout: 10000 });
             ctx.expect(await ctx.app.fs.exists(root)).toBe(true);
             ctx.expect((await ctx.app.boards.list()).find((entry) => entry.installed?.id === VERSIONED_ID)?.trusted).toBe(true);
             ctx.expect((await ctx.app.settings.get("editor-categories")).some((category) => category.items.includes(`board:${root}`))).toBe(true);
@@ -308,12 +313,10 @@ export default [
             top.items.push(`board:${root}`);
             await ctx.app.settings.set("editor-categories", categories);
 
-            const uninstall = ctx.app.boards.uninstallBoard(VERSIONED_ID);
-            uninstall.then(undefined, () => {});
-            await waitForDeleteConfirmation(ctx);
-            await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
-            ctx.expect(await uninstall).toBe(true);
-            ctx.expect(await ctx.app.fs.exists(root)).toBe(false);
+            await answerDialogAction(ctx, "boards.uninstallBoard", [VERSIONED_ID], () => waitForDeleteConfirmation(ctx), "Delete");
+            await ctx.waitFor((active) => active.app.fs.exists(root), (exists) => exists === false, { timeout: 10000 });
+            // Removing the files is not the last step: wait for the install record to go too.
+            await ctx.waitFor((active) => active.app.boards.list(), (entries) => !entries.some((entry) => entry.installed?.id === VERSIONED_ID), { timeout: 10000 });
             ctx.expect((await ctx.app.boards.list()).some((entry) => entry.installed?.id === VERSIONED_ID)).toBe(false);
             ctx.expect((await ctx.app.boards.list()).some((entry) => entry.trusted && entry.root === root)).toBe(false);
             ctx.expect((await ctx.app.settings.get("editor-categories")).some((category) => category.items.includes(`board:${root}`))).toBe(false);

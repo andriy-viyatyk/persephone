@@ -525,18 +525,25 @@ export class PagesLifecycleModel {
         return page.editors.filter((editor) => isBoardEditorId(editor.editorId)).map((editor) => editor.id);
     };
 
-    movePageOut = async (pageId?: string) => {
+    /**
+     * Gives a page up to another window. Saves its state first and returns the descriptor as saved, which the
+     * target restores from; returns null and keeps the page when it cannot move or `signal` aborted during the save.
+     */
+    movePageOut = async (pageId: string, signal?: AbortSignal): Promise<PageDescriptor | null> => {
         const page = this.model.query.findPage(pageId);
         // Recovery descriptors own cache protection in this renderer. Until the
         // destination acknowledges ownership, transferring one could expose its
         // cache to source-window cleanup.
-        if (!page || !canBeginDetach(page)) return;
+        if (!page || !canBeginDetach(page)) return null;
         if (this.model.popoverPageId === page.id) this.model.closePopover();
         if (this.model.query.isRightPinned(page.id)) {
             throw new Error("Right-pinned pages cannot be moved between windows.");
         }
 
         await page.saveState();
+        // Main stopped waiting (the move deadline passed): keep the page rather than lose it.
+        if (signal?.aborted) return null;
+        const descriptor = page.getDescriptor();
         const closeWindow = this.model.state.get().pages.length === 1;
 
         if (closeWindow) {
@@ -558,6 +565,7 @@ export class PagesLifecycleModel {
             }
             this.model.checkEmptyPage();
         }
+        return descriptor;
     };
 
     // ── Duplication ──────────────────────────────────────────────────

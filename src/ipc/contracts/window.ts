@@ -47,7 +47,6 @@ export interface WindowEvents {
     eBeforeQuit: EventObject<void>;
     eReloadForLanguage: EventObject<void>;
     eShowPage: EventObject<string>;
-    eMovePageOut: EventObject<string>;
     eZoomChanged: EventObject<number>;
 }
 

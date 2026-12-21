@@ -118,7 +118,7 @@ export default [
             await drawAtCenter(ctx, page.id);
             ctx.expect(await ctx.app.pages[page.id].modified).toBe(true);
             const close = ctx.call("pages.closePage", [page.id], { dialog: true });
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].message", undefined, { dialog: true }), (message) => message.includes("Discard image annotations"));
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].message", undefined, { dialog: true }).catch(() => ""), (message) => message.includes("Discard image annotations"));
             await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
             await close;
             ctx.expect((await annotationState(ctx, page.id)).markCount).toBe(1);
@@ -126,7 +126,7 @@ export default [
             await editor.setAnnotationPinned(true);
             await drawAtCenter(ctx, page.id);
             const confirmedClose = ctx.call("pages.closePage", [page.id], { dialog: true });
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].message", undefined, { dialog: true }), (message) => message.includes("Discard image annotations"));
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].message", undefined, { dialog: true }).catch(() => ""), (message) => message.includes("Discard image annotations"));
             await ctx.call("dialogs[0].click", ["Yes"], { dialog: true });
             await confirmedClose;
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (items) => !items.some((item) => item.id === page.id));
@@ -257,6 +257,50 @@ export default [
         } finally {
             await closeAnnotatedPage(ctx, duplicateId);
             await closeAnnotatedPage(ctx, page?.id);
+        }
+    }),
+
+    test("Moving a marked image to a new window carries its annotations", async (ctx) => {
+        // The source saves the page before main asks the new window to restore it (US-2436), so the mark drawn
+        // just before the move must arrive. (Moving a window's last page, which closes that window, is checked by hand:
+        // the runner stops on a popup menu outside the test window.)
+        let anchor;
+        let page;
+        let windowIndex;
+        const inWindow = (index, member) => `windows[${index}].pages[${JSON.stringify(page.id)}].${member}`;
+        // Window indexes are not positions: probe a few past the count for the open window that holds the page.
+        const windowWithPage = async (active, exceptIndex) => {
+            const count = await active.call("windows.count");
+            for (let index = 0; index < count + 4; index++) {
+                if (index === exceptIndex) continue;
+                try {
+                    if (await active.call(`windows[${index}].status`) !== "open") continue;
+                    if (await active.call(inWindow(index, "editor.id")) === "image-view") return index;
+                } catch { /* no such window, or the page is not there */ }
+            }
+            return null;
+        };
+        try {
+            // A second page keeps the test window open after the marked page leaves it.
+            anchor = await openImagePage(ctx, "us-2436/move", "anchor.png", makePng(16, 16));
+            page = await openImagePage(ctx, "us-2436/move", "moved.png", makePng(64, 48));
+            await page.node.editor.setAnnotationPinned(true);
+            await drawAtCenter(ctx, page.id);
+            const sourceIndex = await windowWithPage(ctx);
+            await ctx.call("window.screen.click", [`[data-name="page-tab"][data-page-id="${page.id}"]`, { button: "right" }], { dialog: true });
+            await ctx.call("menus[0].click", ["page-tab-open-in-new-window"], { dialog: true });
+            windowIndex = await ctx.waitFor((active) => windowWithPage(active, sourceIndex), (index) => index !== null, { timeout: 15000 });
+            ctx.expect((await ctx.call(inWindow(windowIndex, "editor.annotationState"))).markCount).toBe(1);
+            ctx.expect(await ctx.call(inWindow(windowIndex, "modified"))).toBe(true);
+            ctx.expect((await ctx.app.pages.all).some((item) => item.id === page.id)).toBe(false);
+        } finally {
+            if (windowIndex !== undefined) {
+                // Without marks the moved page is unmodified, so closing the window forgets it.
+                try { await ctx.call(inWindow(windowIndex, "editor.clearAnnotations"), []); } catch { /* the move did not arrive */ }
+                try { await ctx.call(`windows[${windowIndex}].window.close`); } catch { /* window may already be closed */ }
+            }
+            await closeAnnotatedPage(ctx, page?.id);
+            await closeAnnotatedPage(ctx, anchor?.id);
         }
     }),
 ];

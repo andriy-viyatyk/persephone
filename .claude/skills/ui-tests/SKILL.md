@@ -17,7 +17,8 @@ switches before app readiness. After each profile reset the wrapper generates
 `.profile/test-audio-capture.wav` and passes its path as `PERSEPHONE_TEST_AUDIO_CAPTURE_FILE` to
 owned module launches. The main process uses the WAV only for test instances. `--open` and
 `--attach` do not receive the fake media device or WAV path, so tests that use capture, playback, or
-voice paths declare `requires: ["launch"]`.
+voice paths declare `requires: ["launch"]`. The test host also passes `--password-store=basic` and
+`--disable-features=DbusSecretPortal` to owned instances, so on Linux a locked login keyring does not stall them.
 
 Owned test instances redirect the main process's `%LOCALAPPDATA%` to
 `<userData>/test-local-app-data` before child processes start, so board services keep their runtimes,

@@ -95,4 +95,30 @@ export default [
             await ctx.app.fs.removeDir(root, true);
         }
     }, { requires: ["launch"] }),
+
+    test("bundled Terminal opens a shell in the requested folder and runs a command", async (ctx) => {
+        // US-2433: a test instance starts from the build folder, so node-pty must be found from the repository root.
+        const folder = ctx.fixture("boards/bundled/terminal-session-work");
+        let pageId;
+        try {
+            await ctx.app.fs.removeDir(folder, true);
+            await ctx.app.fs.mkdir(folder);
+            const opened = await ctx.call('capabilities["terminal.session"].open', [{ cwd: folder }], { timeout: 60000 });
+            pageId = opened?.pageId;
+            ctx.expect(opened?.result?.error).toBe(undefined);
+            ctx.expect(typeof opened?.result?.tabId).toBe("string");
+            // The open confirms the shell started; its integration script may report the first idle prompt a little
+            // later, and run refuses (sending nothing) until it has.
+            const run = await ctx.waitFor(async (active) => {
+                try { return await active.call(`pages[${JSON.stringify(pageId)}].editor.app.tabs[0].run`, ["echo us2433-marker; pwd"], { timeout: 60000 }); }
+                catch (error) { if (String(error).includes("has not reported an idle prompt")) return null; throw error; }
+            }, Boolean, { timeout: 30000 });
+            ctx.expect(run.timedOut).toBe(false);
+            ctx.expect(run.output).toContain("us2433-marker");
+            ctx.expect(run.output).toContain("terminal-session-work");
+        } finally {
+            await closePage(ctx, pageId);
+            await ctx.app.fs.removeDir(folder, true).catch(() => undefined);
+        }
+    }, { requires: ["launch"] }),
 ];

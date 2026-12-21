@@ -9,6 +9,7 @@ import { rendererRpc } from "../renderer-rpc";
 import type { RendererRpcMethods } from "../../../ipc/renderer-rpc";
 import { boardEditorId } from "../../../shared/board/board-editor-id";
 import type { EventPayload } from "../../../ipc/event-types";
+import type { PageDescriptor } from "../../../shared/types";
 import type { LaunchInput } from "../../../shared/launch-input";
 import { saveWindowStateForShutdown } from "./save-window-state";
 import { errMessage } from "../../../shared/utils";
@@ -36,7 +37,7 @@ export class RendererEventsService {
         );
         rendererEvents.eShowPage.subscribe((pageId) => this.queueStartupEvent(() => this.handleShowPage(pageId)));
         rendererRpc.register("movePageIn", (data) => this.runAfterStartup(() => this.handleMovePageIn(data)));
-        rendererEvents.eMovePageOut.subscribe((pageId) => this.queueStartupEvent(() => this.handleMovePageOut(pageId)));
+        rendererRpc.register("movePageOut", (data, signal) => this.runAfterStartup(() => this.handleMovePageOut(data.pageId, signal)));
 
         // URL opening
         rendererEvents.eOpenUrl.subscribe((event) => this.queueStartupEvent(() => this.handleOpenUrl(event)));
@@ -122,9 +123,8 @@ export class RendererEventsService {
         });
     }
 
-    private handleMovePageOut = async (pageId: EventPayload<"eMovePageOut">) => {
-        await guard(t("api.failedToMovePage"), () => pages.lifecycle.movePageOut(pageId));
-    };
+    private handleMovePageOut = async (pageId: string, signal: AbortSignal): Promise<PageDescriptor | null> =>
+        (await guard(t("api.failedToMovePage"), () => pages.lifecycle.movePageOut(pageId, signal))) ?? null;
 
     private handleOpenUrl = async (event: EventPayload<"eOpenUrl">) => {
         await guard(t("api.failedToOpenUrl"), () =>

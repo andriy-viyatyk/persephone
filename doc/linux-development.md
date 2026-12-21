@@ -211,10 +211,12 @@ Setup notes:
 - **UI tests:** run the suite in the VM over SSH from a login shell (`bash -lc`, so `npm` is on PATH) with the
   session variables above. Without `npm start` in the VM, run `npm run build-prod` and then
   `npm run test:ui -- --prod --area <area>`. The build replaces the dev bundle, so run `npm start` again afterwards.
-  Unlock the login keyring first, for dev, `--prod` and installed-package runs alike: Persephone encrypts cookies
-  through GNOME Keyring, the automatic login leaves it locked, and every persistent session waits behind GNOME's
-  unlock prompt, so browser pages and catalog fetches time out (type the VM password into it once per boot, for
-  example with `vm.ps1 type`; US-2429 tracks removing this step). A run started by `systemd-run --user` needs
+  The login keyring can stay locked: the test host starts the app with `--password-store=basic` and
+  `--disable-features=DbusSecretPortal` (`src/test-host/launcher.ts`), so a test instance never asks GNOME Keyring
+  for its cookie key (US-2429). An app you start yourself (`npm start`, `--open`, an installed package) still
+  does: the automatic login leaves the keyring locked, and every persistent session then waits behind GNOME's unlock
+  prompt, so browser pages and catalog fetches time out until you type the VM password into it (for example with
+  `vm.ps1 type`). A run started by `systemd-run --user` needs
   `-p RemainAfterExit=yes` for `--keep-open`: otherwise the unit's exit kills the retained app. Catalog features
   (and their `--with git` tests) use the bundled Git, which a dev checkout keeps in `.cache/dugite-git/linux-x64`:
   run `npm run git:fetch -- linux-x64` once in the Linux checkout (`vm.ps1 sync` copies only the Windows bundle).

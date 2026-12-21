@@ -14,7 +14,7 @@ import type { CapabilityBackendCall, CapabilityBackendChannelOpen } from "./capa
 import { assertCallerUses, type BoundCapability } from "./capability-router";
 import { deliverConsumerPort } from "./channel-delivery";
 import { MainChannelTable } from "./main-channel-table";
-import { getNodeHostEntryPath } from "./utils";
+import { getAppRootPath, getAssetPath, getNodeHostEntryPath } from "./utils";
 import { isResumableOpen, registerOwnerRelease, shouldDetach } from "./capability-resume/resumable-open";
 
 /** Notifier id under which the platform terminal registers its owner release (one per page). */
@@ -98,7 +98,7 @@ class TerminalService {
                 if (resume) registerOwnerRelease(resume, RELEASE_NOTIFIER_ID, (ownerKey) => this.releaseOwner(ownerKey));
                 const request: TerminalHostRequest = method === "attach" && resume
                     ? { type: "attach-session", generation, channelId: id, attach: argument as unknown as TerminalAttachOptions, ownerKey: resume.key }
-                    : { type: "open-session", generation, channelId: id, open, packageDirectory: this.packageDirectory(), integrationDirectory: path.join(app.isPackaged ? global.process.resourcesPath : app.getAppPath(), "assets", "terminal-integration"), ...(resume ? { ownerKey: resume.key } : {}) };
+                    : { type: "open-session", generation, channelId: id, open, packageDirectory: this.packageDirectory(), integrationDirectory: getAssetPath("terminal-integration"), ...(resume ? { ownerKey: resume.key } : {}) };
                 hostProcess.postMessage(request, [channelPorts.port2]);
                 record.ports = [];
             } catch (error) {
@@ -238,10 +238,14 @@ class TerminalService {
         if (!assertCallerUses(bound, "The board is not trusted to use the terminal provider.")) throw codedError("permission-denied");
     }
 
+    /**
+     * node-pty is native, so it loads from disk outside the bundle. In dev it is under the repository root, not
+     * `app.getAppPath()`: that is the build folder when Electron starts from `.vite/build/main.js` (UI-test instances).
+     */
     private packageDirectory(): string {
         return app.isPackaged
             ? path.join(process.resourcesPath, "app.asar.unpacked", "node_modules", "node-pty")
-            : path.join(app.getAppPath(), "node_modules", "node-pty");
+            : path.join(getAppRootPath(), "node_modules", "node-pty");
     }
 }
 

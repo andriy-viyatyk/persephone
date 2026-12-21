@@ -20,9 +20,20 @@ export async function movePageToWindow(
     const transfer = boardOwnerLifetime.beginTransfer(boardOwnerIds(page), sourceWindow.window?.window.webContents.id);
     if (!transfer) return;
 
-    sourceWindow.window?.send("eMovePageOut", page.id);
-
     try {
+        // The source saves the page before giving it up, so the target restores from what was saved.
+        const savedPage = await requestRenderer(
+            "movePageOut",
+            { pageId: page.id },
+            { windowIndex: sourceWindowIndex },
+            RENDERER_REQUEST_NO_TIMEOUT,
+            transfer.signal,
+        );
+        if (!savedPage) {
+            transfer.fail();
+            return;
+        }
+
         let targetWindow = targetWindowIndex === undefined ? undefined : openWindows.findWindowDataByIndex(targetWindowIndex);
         if (!targetWindow) {
             targetWindow = openWindows.createWindow(targetWindowIndex, dropPosition);
@@ -33,7 +44,7 @@ export async function movePageToWindow(
         // The lifetime deadline covers target readiness; the request itself has no timeout of its own.
         const restoredOwnerIds = await requestRenderer(
             "movePageIn",
-            { page, targetPageId },
+            { page: savedPage, targetPageId },
             { windowIndex: targetWindow.index },
             RENDERER_REQUEST_NO_TIMEOUT,
             transfer.signal,

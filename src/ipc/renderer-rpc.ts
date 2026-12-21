@@ -54,6 +54,11 @@ export interface RendererRpcMethods {
     serviceSettingsSubscribe: { params: { boardRoot: string; subscriptionId: string }; result: null };
     serviceSettingsUnsubscribe: { params: { boardRoot: string; subscriptionId: string }; result: null };
     capabilityOpen: { params: BoundOpenDispatch; result: CapabilityOutcome };
+    /**
+     * Cross-window page move, source side: saves the page's state, gives the page up and returns its descriptor as
+     * saved, or null when the page stays (not found, cannot move, or the move was cancelled while saving).
+     */
+    movePageOut: { params: { pageId: string }; result: PageDescriptor | null };
     /** Cross-window page move, target side. Result: ids of the board owners present in the restored page, or null when no page was restored. */
     movePageIn: { params: { page: PageDescriptor; targetPageId: string | undefined }; result: string[] | null };
     browserSessionOpenPage: { params: { url: string; profile: BrowserSessionProfile }; result: null };            // session renderer

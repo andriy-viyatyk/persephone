@@ -10,6 +10,17 @@ import { normalizeTestFile } from "./test-identity.js";
 
 const MAX_MAIN_OUTPUT_LINE_CHARS = 8_192;
 
+/**
+ * Keep the app's cookie encryption out of the desktop keyring (US-2429). On Linux Chromium gets its key from GNOME
+ * Keyring, both directly (libsecret) and through the xdg Secret portal; a keyring locked by automatic login makes every
+ * persistent session wait behind its unlock prompt, so navigations and fetches time out. The test profile is thrown
+ * away, so a fixed key is enough: `--password-store=basic` turns off the libsecret route, and disabling the
+ * `DbusSecretPortal` feature turns off the portal route, which ignores the password store. Both must be on the command
+ * line (`app.commandLine.appendSwitch` from the main script is too late), and the app sets no other `--disable-features`
+ * (Chromium keeps only one). Windows and macOS ignore both.
+ */
+const KEYRING_FREE_SWITCHES = ["--password-store=basic", "--disable-features=DbusSecretPortal"];
+
 /** Whether the promise settled (resolved or rejected) within the time limit. */
 async function settlesWithin(promise: Promise<unknown> | undefined, ms: number): Promise<boolean> {
     if (!promise) return true;
@@ -40,6 +51,7 @@ export class TestLauncher {
         const args = this.configuration.packaged ? [] : [this.developmentMain()];
         if (this.configuration.profile) args.push("--profile", this.configuration.profile, "--profile-dir", this.configuration.profileDirectory);
         args.push(...buildTestInstanceOptions({ port: this.configuration.port, logDirectory: this.configuration.logDirectory, desktop: this.configuration.desktop }));
+        args.push(...KEYRING_FREE_SWITCHES);
         return args;
     }
     private developmentMain(): string {
