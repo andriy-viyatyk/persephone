@@ -72,6 +72,27 @@ export default [
         }
     }),
 
+    captureTest("full-quality microphone capture delivers 48 kHz stereo PCM", async (ctx) => {
+        let handle;
+        try {
+            handle = await openFixture(ctx);
+            const id = await handle.app.openCapture({ source: "microphone", quality: "full" });
+            await ctx.waitFor(() => visible(ctx, CAPTURE_INDICATOR), Boolean);
+            const summary = await handle.app.readCapture(id, 3);
+            ctx.expect(summary.count).toBe(3);
+            ctx.expect(summary.sizes.every((size) => size === 38400)).toBe(true);
+            ctx.expect(summary.sampleRates.every((rate) => rate === 48000)).toBe(true);
+            ctx.expect(summary.channels.every((channels) => channels === 2)).toBe(true);
+            ctx.expect(summary.exactTimeSteps).toBe(true);
+            ctx.expect(summary.oneEpoch).toBe(true);
+            ctx.expect(summary.increasingTime).toBe(true);
+            await handle.app.closeCapture(id);
+            await ctx.waitFor(() => visible(ctx, CAPTURE_INDICATOR), (value) => value === false);
+        } finally {
+            await cleanupFixture(ctx, handle);
+        }
+    }),
+
     captureTest("raw microphone capture contains non-silent PCM", async (ctx) => {
         let handle;
         try {
@@ -119,8 +140,55 @@ export default [
                 handle.app.invalidCapture({ source: "microphone", processing: "raw", echoCancel: true }),
                 handle.app.invalidCapture({ source: "computer", deviceId: "fake-device" }),
                 handle.app.invalidCapture({ source: "computer", cancelComputerAudio: true }),
+                handle.app.invalidCapture({ source: "microphone", quality: "full", processing: "raw" }),
+                handle.app.invalidCapture({ source: "microphone", quality: "full", echoCancel: false }),
+                handle.app.invalidCapture({ source: "microphone", quality: "full", cancelComputerAudio: false }),
+                handle.app.invalidCapture({ source: "computer", quality: "full", deviceId: "fake-device" }),
             ]);
-            ctx.expect(outcomes).toEqual(["rejected", "rejected", "rejected", "rejected", "rejected"]);
+            ctx.expect(outcomes).toEqual(Array(9).fill("rejected"));
+        } finally {
+            await cleanupFixture(ctx, handle);
+        }
+    }),
+
+    captureTest("a capture restarted while the first one is still opening delivers audio", async (ctx) => {
+        let handle;
+        try {
+            handle = await openFixture(ctx);
+            const abandoned = await handle.app.openCapture({ source: "microphone", quality: "full" });
+            await handle.app.closeCapture(abandoned);
+            const second = await handle.app.openCapture({ source: "microphone", quality: "full" });
+            const summary = await handle.app.readCapture(second, 2);
+            ctx.expect(summary.count).toBe(2);
+            ctx.expect(summary.sampleRates.every((rate) => rate === 48000)).toBe(true);
+            await handle.app.closeCapture(second);
+            await ctx.waitFor(() => visible(ctx, CAPTURE_INDICATOR), (value) => value === false);
+        } finally {
+            await cleanupFixture(ctx, handle);
+        }
+    }),
+
+    captureTest("speech and full-quality microphone consumers run concurrently", async (ctx) => {
+        let handle;
+        try {
+            handle = await openFixture(ctx);
+            const speech = await handle.app.openCapture({ source: "microphone" });
+            const full = await handle.app.openCapture({ source: "microphone", quality: "full" });
+            await ctx.waitFor(() => visible(ctx, CAPTURE_INDICATOR), Boolean);
+            const [speechSummary, fullSummary] = await Promise.all([
+                handle.app.readCapture(speech, 2),
+                handle.app.readCapture(full, 2),
+            ]);
+            ctx.expect(speechSummary.sizes.every((size) => size === 6400)).toBe(true);
+            ctx.expect(speechSummary.sampleRates.every((rate) => rate === 16000)).toBe(true);
+            ctx.expect(fullSummary.sizes.every((size) => size === 38400)).toBe(true);
+            ctx.expect(fullSummary.sampleRates.every((rate) => rate === 48000)).toBe(true);
+            ctx.expect(fullSummary.channels.every((channels) => channels === 2)).toBe(true);
+            await handle.app.closeCapture(speech);
+            const fullStillActive = await handle.app.readCapture(full, 1);
+            ctx.expect(fullStillActive.sampleRates).toEqual([48000]);
+            await handle.app.closeCapture(full);
+            await ctx.waitFor(() => visible(ctx, CAPTURE_INDICATOR), (value) => value === false);
         } finally {
             await cleanupFixture(ctx, handle);
         }

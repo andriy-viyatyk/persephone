@@ -9,6 +9,8 @@ function summarize(chunks) {
   const times = chunks.map((chunk) => chunk.timeMs);
   const sizes = chunks.map((chunk) => chunk.data.byteLength);
   const sampleRates = chunks.map((chunk) => chunk.sampleRate);
+  const channels = chunks.map((chunk) => chunk.channels ?? 1);
+  const exactTimeSteps = times.every((time, index) => index === 0 || Math.abs(time - times[index - 1] - sizes[index - 1] / (channels[index - 1] * sampleRates[index - 1] * 2) * 1000) < 0.01);
   let sumSquares = 0;
   let samples = 0;
   for (const chunk of chunks) {
@@ -23,6 +25,8 @@ function summarize(chunks) {
     count: chunks.length,
     sizes,
     sampleRates,
+    channels,
+    exactTimeSteps,
     epoch: epochs[0] ?? null,
     validEpoch: Number.isInteger(epochs[0]),
     oneEpoch: epochs.every((epoch) => epoch === epochs[0]),

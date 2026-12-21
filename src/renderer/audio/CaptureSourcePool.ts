@@ -5,6 +5,7 @@ import type { ServiceChannel } from "../../shared/service-channel";
 import { errMessage } from "../../shared/utils";
 import { ComputerAudioGate } from "./dsp/ComputerAudioGate";
 import { PcmAudioCapture } from "./dsp/PcmAudioCapture";
+import { StereoCaptureClock, StereoPcmCapture } from "./dsp/StereoPcmCapture";
 import { microphoneDeviceId, resolveMicrophoneDevice } from "./dsp/microphone-device";
 import type { LoopbackLease } from "./dsp/LoopbackReference";
 import { MICROPHONE_TUNING, type MicrophoneCleaningOptions, type MicrophoneNotch } from "../../shared/microphone-cleaning-types";
@@ -12,6 +13,7 @@ import { featureUnavailableReason } from "../../shared/platform-features";
 
 export interface CaptureOptions {
     source: "microphone" | "computer";
+    quality?: "speech" | "full";
     deviceId?: string;
     echoCancel?: boolean;
     processing?: "default" | "raw";
@@ -30,7 +32,7 @@ export interface CaptureConsumer {
 interface SharedSource {
     key: string;
     source: CaptureOptions["source"];
-    capture: PcmAudioCapture;
+    capture: PcmAudioCapture | StereoPcmCapture;
     subscribers: Set<CaptureConsumer>;
     referenceLeases: Set<symbol>;
     gate?: ComputerAudioGate;
@@ -61,6 +63,8 @@ export class CaptureSourcePool {
     private readonly settingsReady: Promise<void>;
     private microphoneSettings: SettingsSnapshot = { enabled: true, attenuationDb: MICROPHONE_TUNING.attenuationDb, notches: {} };
     private deviceChangeTimer: ReturnType<typeof setTimeout> | undefined;
+    /** Shared by all full-quality sources; exists only while one of them does. */
+    private fullClock: StereoCaptureClock | undefined;
     public constructor(private readonly options: CaptureSourcePoolOptions) {
         this.settingsReady = options.invoke(AUDIO_SETTINGS_GET).then((value: unknown) => {
             if (value) this.microphoneSettings = value as SettingsSnapshot;
@@ -70,19 +74,19 @@ export class CaptureSourcePool {
     public updateSettings(value: SettingsSnapshot): void {
         this.microphoneSettings = value;
         for (const source of this.sources.values()) {
-            if (source.source !== "microphone" || source.options.processing === "raw") continue;
+            if (source.source !== "microphone" || source.options.quality === "full" || source.options.processing === "raw") continue;
             if (source.restarting) { source.restartPending = true; continue; }
             if (!source.stream || (!source.options.cancelComputerAudio && source.cleaning?.enabled !== value.enabled)) {
                 void this.restartSource(source);
                 continue;
             }
             source.cleaning = this.cleaningOptions(source.stream);
-            source.capture.updateCleaning(source.cleaning);
+            if (source.capture instanceof PcmAudioCapture) source.capture.updateCleaning(source.cleaning);
         }
     }
     public retryMicrophones(): void {
         for (const source of this.sources.values()) {
-            if (source.source === "microphone" && source.options.processing !== "raw") void this.restartSource(source);
+            if (source.source === "microphone" && source.options.quality !== "full" && source.options.processing !== "raw") void this.restartSource(source);
         }
     }
     public async enumerateDevices(): Promise<MediaDeviceInfo[]> {
@@ -96,8 +100,13 @@ export class CaptureSourcePool {
         });
     }
     public async attach(consumer: CaptureConsumer, captureOptions: CaptureOptions): Promise<void> {
+        // The lease holds the source while this consumer waits, so another consumer leaving cannot stop it.
+        const lease = Symbol("capture consumer");
         let source: SharedSource;
-        try { source = await this.acquireSource(captureOptions); }
+        try {
+            source = await this.acquireSource(captureOptions, lease);
+            await source.restarting;
+        }
         catch (error) {
             if (!consumer.isClosed()) {
                 const message = errMessage(error, "Audio capture failed.");
@@ -107,10 +116,13 @@ export class CaptureSourcePool {
             }
             return;
         }
-        if (consumer.isClosed()) {
-            if (source.subscribers.size === 0) await this.releaseSource(source);
-            return;
+        source.referenceLeases.delete(lease);
+        const disconnected = !source.active
+            || (source.options.quality === "full" && source.source === "microphone" && source.stream?.getAudioTracks()[0]?.readyState !== "live");
+        if (disconnected && !consumer.isClosed()) {
+            consumer.channel.close({ code: "handler-closed", message: source.source === "microphone" ? "Microphone disconnected." : "Computer audio capture stopped." });
         }
+        if (disconnected || consumer.isClosed()) { await this.releaseSource(source); return; }
         source.subscribers.add(consumer);
     }
     public detach(channelId: string): void {
@@ -128,6 +140,7 @@ export class CaptureSourcePool {
         const sources = [...this.sources.values()];
         this.sources.clear();
         for (const source of sources) void source.capture.stop();
+        void this.closeFullClockIfUnused();
         this.options.publishCaptureCount(0);
     }
     private readonly handleDeviceChange = (): void => {
@@ -146,6 +159,7 @@ export class CaptureSourcePool {
             notch: id ? this.microphoneSettings.notches[id] : undefined };
     }
     private sourceKey(options: CaptureOptions): string {
+        if (options.quality === "full") return `full\u0000${options.source}\u0000${options.deviceId ?? "default"}`;
         return options.source === "computer"
             ? "computer\u0000default\u0000na"
             : `microphone\u0000${options.deviceId ?? "default"}\u0000${options.processing ?? "default"}\u0000${options.processing === "raw" ? false : options.echoCancel ?? true}\u0000${options.cancelComputerAudio ?? false}`;
@@ -154,7 +168,9 @@ export class CaptureSourcePool {
         this.options.publishCaptureCount([...this.sources.values()].filter((source) => source.active).length);
     }
     private publishChunk(source: SharedSource, data: ArrayBuffer, timeMs: number): void {
-        const chunk = { type: "chunk", epoch: this.options.epoch, timeMs, sampleRate: CAPTURE_SAMPLE_RATE, data };
+        const full = source.options.quality === "full";
+        const chunk = { type: "chunk", epoch: this.options.epoch, timeMs,
+            sampleRate: full ? 48_000 : CAPTURE_SAMPLE_RATE, ...(full ? { channels: 2 } : {}), data };
         for (const consumer of source.subscribers) {
             if (consumer.isClosed()) continue;
             if (consumer.queue.length >= CAPTURE_QUEUE_LIMIT) {
@@ -181,6 +197,7 @@ export class CaptureSourcePool {
         }
     }
     private onCaptureChunk(source: SharedSource, data: ArrayBuffer, timeMs: number): void {
+        if (source.options.quality === "full") { this.publishChunk(source, data, timeMs); return; }
         if (source.source === "microphone") { this.publishChunk(source, data, timeMs); return; }
         for (const gated of source.gate?.push({ data, time: timeMs }) ?? []) this.publishChunk(source, gated.chunk.data, gated.chunk.time);
     }
@@ -195,6 +212,12 @@ export class CaptureSourcePool {
         try {
             await this.options.invoke(ARM_CHANNEL, options.source);
             if (options.source === "microphone") {
+                if (options.quality === "full") {
+                    return await this.options.mediaDevices.getUserMedia({ audio: {
+                        channelCount: 2, noiseSuppression: false, autoGainControl: false, echoCancellation: false,
+                        ...(options.deviceId ? { deviceId: { exact: options.deviceId } } : {}),
+                    } });
+                }
                 return await this.options.mediaDevices.getUserMedia({ audio: {
                     channelCount: 1,
                     noiseSuppression: options.processing === "raw" ? false : !(this.microphoneSettings.enabled || options.cancelComputerAudio),
@@ -205,7 +228,9 @@ export class CaptureSourcePool {
             }
             const unavailableReason = featureUnavailableReason("audio.computerCapture");
             if (unavailableReason !== undefined) throw new Error(unavailableReason);
-            const stream = await this.options.mediaDevices.getDisplayMedia({ audio: true, video: true });
+            const stream = await this.options.mediaDevices.getDisplayMedia(options.quality === "full"
+                ? { audio: { channelCount: 2, noiseSuppression: false, autoGainControl: false, echoCancellation: false }, video: true }
+                : { audio: true, video: true });
             stream.getVideoTracks().forEach((track) => track.stop());
             if (!stream.getAudioTracks().length) {
                 stream.getTracks().forEach((track) => track.stop());
@@ -227,8 +252,8 @@ export class CaptureSourcePool {
             return existing;
         }
         const source: SharedSource = {
-            key, source: options.source, capture: new PcmAudioCapture(), subscribers: new Set(), referenceLeases: new Set(),
-            ...(options.source === "computer" ? { gate: new ComputerAudioGate() } : {}),
+            key, source: options.source, capture: this.createCapture(options), subscribers: new Set(), referenceLeases: new Set(),
+            ...(options.source === "computer" && options.quality !== "full" ? { gate: new ComputerAudioGate() } : {}),
             starting: Promise.resolve(), active: false, options,
         };
         if (reservation) source.referenceLeases.add(reservation);
@@ -237,13 +262,9 @@ export class CaptureSourcePool {
             const stream = await this.requestStream(options);
             if (options.source === "microphone") await resolveMicrophoneDevice(stream, () => this.enumerateDevices());
             source.stream = stream;
-            source.cleaning = options.source === "microphone" && options.processing !== "raw" ? this.cleaningOptions(stream) : undefined;
+            source.cleaning = options.quality !== "full" && options.source === "microphone" && options.processing !== "raw" ? this.cleaningOptions(stream) : undefined;
             try {
-                await source.capture.start({ stream, onChunk: (data, timeMs) => this.onCaptureChunk(source, data, timeMs), onLevel: () => undefined,
-                    sharedContext: this.options.sharedContext, cleaning: source.cleaning,
-                    onStatus: (mode, reason) => this.reportSourceStatus(source, mode, reason),
-                    referenceAcquire: options.cancelComputerAudio ? () => this.acquireReference() : undefined, ownsStream: true });
-                this.watchComputerTrack(source, stream);
+                await this.startCapture(source, stream);
                 source.active = true;
                 this.publishCaptureCount();
             } catch (error) {
@@ -255,6 +276,7 @@ export class CaptureSourcePool {
         try { await source.starting; return source; }
         catch (error) {
             if (this.sources.get(key) === source) this.sources.delete(key);
+            if (options.quality === "full") await this.closeFullClockIfUnused();
             this.publishCaptureCount();
             throw error;
         }
@@ -270,16 +292,12 @@ export class CaptureSourcePool {
             if (this.sources.get(source.key) !== source) return;
             const stream = await this.requestStream(source.options);
             if (this.sources.get(source.key) !== source) { stream.getTracks().forEach((track) => track.stop()); return; }
-            source.capture = new PcmAudioCapture();
+            source.capture = this.createCapture(source.options);
             if (source.source === "microphone") await resolveMicrophoneDevice(stream, () => this.enumerateDevices());
             source.stream = stream;
-            source.cleaning = source.source === "microphone" ? this.cleaningOptions(stream) : undefined;
-            if (source.source === "computer") source.gate = new ComputerAudioGate();
-            await source.capture.start({ stream, onChunk: (data, timeMs) => this.onCaptureChunk(source, data, timeMs), onLevel: () => undefined,
-                sharedContext: this.options.sharedContext, cleaning: source.cleaning,
-                onStatus: (mode, reason) => this.reportSourceStatus(source, mode, reason),
-                referenceAcquire: source.options.cancelComputerAudio ? () => this.acquireReference() : undefined, ownsStream: true });
-            this.watchComputerTrack(source, stream);
+            source.cleaning = source.options.quality !== "full" && source.source === "microphone" ? this.cleaningOptions(stream) : undefined;
+            if (source.gate) source.gate = new ComputerAudioGate();
+            await this.startCapture(source, stream);
         })().catch(async (error: unknown) => {
             await source.capture.stop();
             source.active = false;
@@ -297,6 +315,36 @@ export class CaptureSourcePool {
             if (this.sources.get(source.key) === source && source.stream === stream) void this.restartSource(source);
         }, { once: true });
     }
+    private watchFullMicrophoneTrack(source: SharedSource, stream: MediaStream): void {
+        stream.getAudioTracks()[0]?.addEventListener("ended", () => {
+            if (this.sources.get(source.key) !== source || source.stream !== stream) return;
+            for (const consumer of [...source.subscribers]) consumer.channel.close({ code: "handler-closed", message: "Microphone disconnected." });
+        }, { once: true });
+    }
+    private createCapture(options: CaptureOptions): PcmAudioCapture | StereoPcmCapture {
+        if (options.quality !== "full") return new PcmAudioCapture();
+        this.fullClock ??= new StereoCaptureClock();
+        return new StereoPcmCapture(this.fullClock);
+    }
+    private async startCapture(source: SharedSource, stream: MediaStream): Promise<void> {
+        const onChunk = (data: ArrayBuffer, timeMs: number): void => this.onCaptureChunk(source, data, timeMs);
+        if (source.capture instanceof StereoPcmCapture) {
+            await source.capture.start(stream, onChunk);
+            if (source.source === "microphone") this.watchFullMicrophoneTrack(source, stream);
+        } else {
+            await source.capture.start({ stream, onChunk, onLevel: () => undefined,
+                sharedContext: this.options.sharedContext, cleaning: source.cleaning,
+                onStatus: (mode, reason) => this.reportSourceStatus(source, mode, reason),
+                referenceAcquire: source.options.cancelComputerAudio ? () => this.acquireReference() : undefined, ownsStream: true });
+        }
+        this.watchComputerTrack(source, stream);
+    }
+    private async closeFullClockIfUnused(): Promise<void> {
+        if ([...this.sources.values()].some((entry) => entry.options.quality === "full")) return;
+        const clock = this.fullClock;
+        this.fullClock = undefined;
+        await clock?.close();
+    }
     private async releaseSource(source: SharedSource): Promise<void> {
         if (source.subscribers.size || source.referenceLeases.size) return;
         if (this.sources.get(source.key) === source) this.sources.delete(source.key);
@@ -304,6 +352,7 @@ export class CaptureSourcePool {
         await source.capture.stop();
         source.active = false;
         this.publishCaptureCount();
+        if (source.options.quality === "full") await this.closeFullClockIfUnused();
     }
     private async acquireReference(): Promise<LoopbackLease> {
         const token = Symbol("loopback reference");
@@ -317,7 +366,7 @@ export class CaptureSourcePool {
         return {
             context: this.options.sharedContext,
             subscribe: (callback, ended) => {
-                const unsubscribe = source.capture.subscribeRaw(callback);
+                const unsubscribe = source.capture instanceof PcmAudioCapture ? source.capture.subscribeRaw(callback) : () => {};
                 const track = source.stream?.getAudioTracks()[0];
                 track?.addEventListener("ended", ended);
                 return () => { unsubscribe(); track?.removeEventListener("ended", ended); };

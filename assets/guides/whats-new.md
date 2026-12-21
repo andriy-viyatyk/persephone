@@ -16,6 +16,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 - **Annotate images in Image Viewer.** Hold Ctrl (Cmd on macOS) to draw with a pencil, lines, arrows, rectangles, or a highlighter; choose colors and widths, pin the tools, undo or clear, then copy or save the marked image. Marks survive restart, and drawing past an edge adds white space.
 - **Terminal is built in.** The Terminal board now ships with Persephone: local shells in a Persephone tab with nothing to install (SSH sessions still need the SSH board). **Open Terminal here** on a folder opens it in that folder; switch back to your external terminal in **Settings → Terminal**. A Terminal board installed earlier from the catalog stays on disk but is no longer used, and Board Info offers to remove it.
+- **Record microphone and computer audio in full stereo quality.** Install the new Audio Recorder board from the catalog to record either source or both, then review, crop, and save the result as MP3. Board authors can use the unfiltered 48 kHz stereo capture in `audio@1` with bridge `1.78.0`.
 
 ### Bug Fixes
 
@@ -23,6 +24,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **The window close button's × is easy to see on hover.** It is now white on red in every theme, like Windows' own title bar; it used to be gray and faded into the red.
 - **Moving a tab to another window keeps its latest changes.** Unsaved text or image annotations made just before the move could be missing in the new window.
 - **Boards can capture computer audio on Linux under Wayland.** The capture used to fail to start. It still needs at least one Persephone window that is shown, not minimized or hidden in the tray.
+- **Boards record again after a quick cancel.** Starting a capture right after cancelling one that was still opening could leave it silent, with no error.
 
 ---
 

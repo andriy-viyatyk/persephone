@@ -144,6 +144,7 @@ without one is driven through its UI (`window.screen.*`) and its own guide.
 | `agent-log-viewer` | No | File-backed `.jsonl` |
 | `aivision-explorer` | No | Direct board |
 | `audio-player` | Yes (full only) | Direct board/catalog/playlist; plain audio is light mode with no model |
+| `audio-recorder` | No | Direct board |
 | `cert-viewer` | No | File-backed certificate formats |
 | `chess` | Yes | Direct board |
 | `claude-agent` | Yes | Direct board |

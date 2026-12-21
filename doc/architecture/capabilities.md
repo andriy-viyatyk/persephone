@@ -197,20 +197,28 @@ current window's main frame and generation; cancellation, deadlines, revocation 
 end pending calls. Audio ports are transferred directly between the caller and this window. Main
 retains lifecycle and authorization state, but does not relay PCM.
 
-The hidden window owns one `AudioContext`, shared microphone/computer source streams, the PCM
-worklet, the computer-only `ComputerAudioGate`, and scheduled playback. Capture keys are source,
-device/default, processing mode and echo-cancellation setting; subscribers close independently, and the source stops
-after its final subscriber. A per-subscriber 32-chunk queue isolates slow consumers. Saturation
-closes only that subscriber with `channel-backpressure`. The underlying channel still enforces 256
-unacknowledged messages and 1 MiB per message. Playback permits at most five queued seconds and
-stops with `channel-backpressure` on overflow.
+The hidden window owns shared microphone/computer source streams, capture worklets, the speech-mode
+computer-only `ComputerAudioGate`, and scheduled playback. Speech capture uses the window's shared
+context; full-quality capture lazily creates one 48 kHz context shared by its sources so their sample
+timestamps use the same clock. Capture keys include source, quality, device/default, processing mode
+and echo-cancellation setting; subscribers close independently, and the source stops after its final
+subscriber. A per-subscriber 32-chunk queue isolates slow consumers. Saturation closes only that
+subscriber with `channel-backpressure`. The underlying channel still enforces 256 unacknowledged
+messages and 1 MiB per message. Playback permits at most five queued seconds and stops with
+`channel-backpressure` on overflow.
 
-Capture chunks are 16 kHz mono signed 16-bit PCM in 200 ms frames. The worklet maps its first sample
-to the audio window's monotonic `performance.now()` origin using `AudioContext.getOutputTimestamp()`
-and advances timestamps from output samples. Each hidden-window creation gets a new process-local
-integer epoch; times can be compared only within an epoch. Computer capture applies RMS open/close
-thresholds 0.01/0.006 with 400 ms pre-roll and 500 ms tail. It suppresses delivery in gated silence
-while preserving source timestamps across gaps. Microphone capture remains continuous.
+Speech capture (the default) emits 16 kHz mono signed 16-bit PCM in 200 ms frames. It retains
+microphone cleaning and the computer-audio gate. Full-quality capture emits unfiltered 48 kHz stereo
+interleaved signed 16-bit PCM in 200 ms frames, with `channels: 2` and `sampleRate: 48000` on each
+chunk; a mono microphone is copied to both channels. It disables Chromium's noise suppression, gain
+control and echo cancellation and does not apply Persephone cleaning or silence gating. Full-quality
+requests accept only `source`, `quality` and, for microphone capture, `deviceId`; combining them with
+speech processing options is rejected. The capture worklet advances timestamps from frame positions;
+short initial render gaps become silence, while longer dropped-audio gaps remain visible in timestamps.
+Each hidden-window creation gets a new process-local integer epoch; times can be compared only within
+an epoch. Speech computer capture applies RMS open/close thresholds 0.01/0.006 with 400 ms pre-roll
+and 500 ms tail, suppressing delivery in gated silence while preserving source timestamps across gaps.
+Full-quality computer capture delivers silence continuously.
 
 Board pages and services need trusted status and exact `audio@1` `uses`. Capture additionally needs
 the source grant: `microphone` for device listing and microphone capture or explicit `computerAudio`

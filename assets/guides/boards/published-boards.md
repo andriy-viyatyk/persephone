@@ -16,6 +16,12 @@ list refreshes automatically in the background and can also be refreshed on dema
 a matching Git release, Persephone installs and updates the board from that release; ZIP downloads
 remain the fallback when a release is unavailable.
 
+### Audio Recorder
+
+**Audio Recorder** records your microphone, computer audio, or both, and saves the part you keep as
+an MP3. Windows also applies Persephone's Volume mixer level to the computer audio it records: below
+100%, recordings are quieter. **Maximize volume** compensates.
+
 ### Discovering a board
 
 - **From a file** — open a file whose type has no editor installed yet, but that matches a published board's file type. The editor-switch control at the top of the page shows an extra **+** entry next to **Text** (`Text | +`). Click it to open the **Board Info** screen for that board (or, if more than one published board matches the file type, a screen listing all of them).

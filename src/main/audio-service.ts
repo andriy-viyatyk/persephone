@@ -298,16 +298,18 @@ class AudioService {
         });
     }
 
-    private validateCapture(argument: Record<string, unknown>): { source: "microphone" | "computer"; deviceId?: string; echoCancel?: boolean; processing?: "default" | "raw"; cancelComputerAudio?: boolean } {
+    private validateCapture(argument: Record<string, unknown>): { source: "microphone" | "computer"; quality?: "speech" | "full"; deviceId?: string; echoCancel?: boolean; processing?: "default" | "raw"; cancelComputerAudio?: boolean } {
         const keys = Object.keys(argument);
-        if (keys.some((key) => !["source", "deviceId", "echoCancel", "processing", "cancelComputerAudio"].includes(key))) throw codedError("rejected", "Invalid audio capture options.");
+        if (keys.some((key) => !["source", "quality", "deviceId", "echoCancel", "processing", "cancelComputerAudio"].includes(key))) throw codedError("rejected", "Invalid audio capture options.");
         if (argument.source !== "microphone" && argument.source !== "computer") throw codedError("rejected", "Audio source must be microphone or computer.");
+        if (argument.quality !== undefined && argument.quality !== "speech" && argument.quality !== "full") throw codedError("rejected", "Audio quality must be speech or full.");
         if (argument.deviceId !== undefined && (typeof argument.deviceId !== "string" || !argument.deviceId.trim())) throw codedError("rejected", "Invalid audio device id.");
         if (argument.echoCancel !== undefined && typeof argument.echoCancel !== "boolean") throw codedError("rejected", "echoCancel must be a boolean.");
         if ("cancelComputerAudio" in argument && typeof argument.cancelComputerAudio !== "boolean") throw codedError("rejected", "cancelComputerAudio must be a boolean.");
         if (argument.processing !== undefined && argument.processing !== "default" && argument.processing !== "raw") throw codedError("rejected", "Invalid microphone processing mode.");
         if (argument.processing === "raw" && argument.echoCancel === true) throw codedError("rejected", "Raw capture cannot enable echo cancellation.");
         if (argument.processing === "raw" && "cancelComputerAudio" in argument) throw codedError("rejected", "Raw capture cannot request computer audio cancellation.");
+        if (argument.quality === "full" && keys.some((key) => !["source", "quality", ...(argument.source === "microphone" ? ["deviceId"] : [])].includes(key))) throw codedError("rejected", "Full capture accepts only source, quality and microphone deviceId.");
         if (argument.source === "computer" && (argument.deviceId !== undefined || argument.echoCancel !== undefined || argument.processing !== undefined || "cancelComputerAudio" in argument)) throw codedError("rejected", "Computer capture does not accept microphone options.");
         const captureReason = featureUnavailableReason("audio.computerCapture");
         if (argument.source === "computer" && captureReason !== undefined) throw codedError("no-handler", captureReason);
@@ -316,6 +318,7 @@ class AudioService {
             throw codedError("no-handler", cancellationReason);
         }
         return { source: argument.source as "microphone" | "computer",
+            ...(argument.quality !== undefined ? { quality: argument.quality as "speech" | "full" } : {}),
             ...(argument.deviceId !== undefined ? { deviceId: argument.deviceId as string } : {}),
             ...(argument.echoCancel !== undefined ? { echoCancel: argument.echoCancel as boolean } : {}),
             ...(argument.cancelComputerAudio !== undefined ? { cancelComputerAudio: argument.cancelComputerAudio as boolean } : {}),
