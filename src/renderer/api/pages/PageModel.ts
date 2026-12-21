@@ -18,6 +18,7 @@ import {
 } from "./SecondaryViewsModel";
 import type { IPageHost } from "./IPageHost";
 import type { IContentPipe } from "../types/io.pipe";
+import type { EditorReleaseReason } from "../../editors/base/EditorModel";
 import { fs } from "../fs";
 import { PageHistory } from "./PageHistory";
 import { secondaryViewsToggled, panelExpanded, Subscription } from "../../core/state/events";
@@ -727,13 +728,17 @@ export class PageModel implements IPageHost {
     /** Whether `confirmRelease()` would ask the user anything. Unlike `modified`, it reads the main
      *  editor through its host, the same object `confirmRelease()` asks. */
     get needsReleaseConfirmation(): boolean {
-        if (this.recovery) return this.modified;
-        if (this.pinSide === "right" || this.restore.isRestoring) return false;
-        return this.editors.some((editor) => editor.id !== this._mainEditorId && editor.modified)
-            || !!this.mainEditor?.modified;
+        return this.needsReleaseConfirmationFor("normal");
     }
 
-    async confirmRelease(): Promise<boolean> {
+    needsReleaseConfirmationFor(reason: EditorReleaseReason): boolean {
+        if (this.recovery) return this.modified;
+        if (this.pinSide === "right" || this.restore.isRestoring) return false;
+        return this.editors.some((editor) => editor.id !== this._mainEditorId && editor.modified && editor.needsReleaseConfirmation(reason))
+            || !!this.mainEditor?.modified && this.mainEditor.needsReleaseConfirmation(reason);
+    }
+
+    async confirmRelease(reason: EditorReleaseReason = "normal"): Promise<boolean> {
         if (this.recovery) {
             return !this.modified || await ui.confirm(t("editors.restoreFailedDiscard")) === "Yes";
         }
@@ -743,13 +748,13 @@ export class PageModel implements IPageHost {
         for (const editor of this.editors) {
             if (editor.id === this._mainEditorId) continue;
             if (!editor.modified) continue;
-            const released = await editor.confirmRelease();
+            const released = await editor.confirmReleaseFor(reason);
             if (!released) return false;
         }
         // Main editor last — closing it commits to closing the page tab.
         const main = this.mainEditor;
         if (main && main.modified) {
-            const released = await main.confirmRelease();
+            const released = await main.confirmReleaseFor(reason);
             if (!released) return false;
         }
         return true;

@@ -41,8 +41,8 @@ narrowed. A drawing page is a board page, so its `pages[i].editor` value is the 
 - `mneme-config`: Mneme service, root, reindex, and model state, with refresh/restart, root-config,
   reindex, and model-update actions.
 - `mneme-root`: Mneme search query, mode, tag/date filters, result state, and search/filter actions.
-- `image-view`: image source, bounded inline PNG reads, PNG/original save, drawing export, and
-  clipboard copy.
+- `image-view`: image source, bounded inline PNG reads, annotation state and controls, PNG/original
+  save, drawing export, and clipboard copy.
 - `video-view`: video/audio source and playback state, native media controls, and VLC handoff.
 - `file-diff`: selected original/modified revisions, staged-state detection, and read-only state.
 - `env-vars-view`: environment-variable namespaces, profiles, values, and encryption state.
@@ -120,10 +120,15 @@ request history. See the [Browser editor guide](../../editors/browser/index.md) 
 
 Every facade's `$help` describes access through `page.editor` and gives its id-narrowing example.
 
-For an image page, `page.editor.read(options?)` returns a PNG image result with applied and original
-dimensions for inline MCP display. It defaults to a 2048-pixel maximum longer side, accepts a
-positive-integer `maxDimension`, works for inactive pages, and does not write a file. Use
-`savePngToFile(path)` when the image should be written to disk.
+For an image page, `page.editor.annotationState` reports the drawing mode, pin, selected tool, color,
+width, and mark count. Use `setAnnotationTool`, `setAnnotationColor`, `setAnnotationWidth`,
+`setAnnotationPinned`, `undoAnnotation`, and `clearAnnotations` to operate the same controls as the
+viewer; these methods also work on inactive pages. `read(options?)` returns a PNG with annotations
+and applied and original dimensions for inline MCP display. It defaults to a 2048-pixel maximum
+longer side, accepts a positive-integer `maxDimension`, works for inactive pages, and does not write
+a file. `savePngToFile(path)`, `saveAsPng()`, clipboard copy, and Drawing handoff include marks;
+`saveOriginal()` keeps the original source bytes. Annotations persist across restart and are part of
+the page's modified state, so closing a marked page asks before discarding them.
 
 The browser and board facades may also expose an optional remote model at `page.editor.app`. A
 trusted board publishes it with `persephone.aiVision.expose(root)`; a participating web page

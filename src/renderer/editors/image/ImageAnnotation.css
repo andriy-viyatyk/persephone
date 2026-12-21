@@ -1,0 +1,103 @@
+@layer editor {
+    [data-type="image-annotation-panel"] {
+        position: absolute;
+        z-index: 2;
+        left: var(--space-md, 8px);
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-xs, 4px);
+        padding: var(--space-xs, 4px);
+        max-height: calc(100% - var(--space-md, 8px) * 2);
+        overflow-y: auto;
+        color: var(--color-text-default);
+        background: var(--color-bg-default);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-md, 4px);
+        box-shadow: 0 2px 8px var(--color-bg-backdrop);
+        cursor: default;
+    }
+    [data-type="image-annotation-panel"][hidden] { display: none; }
+    [data-type="image-annotation-panel"] [data-part="group"] {
+        display: grid;
+        grid-template-columns: repeat(2, var(--size-control-md, 26px));
+        gap: 2px;
+    }
+    [data-type="image-annotation-panel"] [data-part="separator"] {
+        height: 1px;
+        background: var(--color-border-default);
+    }
+    [data-type="image-annotation-panel"] [data-type="icon-button"][data-active] {
+        background: var(--color-bg-overlay-hover);
+        box-shadow: inset 0 0 0 1px var(--color-border-active);
+    }
+    [data-type="image-annotation-panel"] [data-type="icon-button"]:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+    [data-type="image-annotation-panel"] [data-part="swatch"] {
+        width: var(--size-control-md, 26px);
+        height: var(--size-control-md, 26px);
+        padding: 4px;
+        background: transparent;
+        border: none;
+        border-radius: var(--radius-sm, 3px);
+        cursor: pointer;
+    }
+    [data-type="image-annotation-panel"] [data-part="swatch"]::before {
+        content: "";
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: var(--annotation-ink);
+        box-shadow: 0 0 0 1px var(--color-border-default);
+    }
+    [data-type="image-annotation-panel"] [data-part="swatch"]:hover,
+    [data-type="image-annotation-panel"] [data-part="swatch"][data-selected] {
+        background: var(--color-bg-overlay-hover);
+    }
+    [data-type="image-annotation-panel"] [data-part="swatch"][data-selected] {
+        box-shadow: inset 0 0 0 1px var(--color-border-active);
+    }
+    [data-type="image-annotation-overlay"] {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        touch-action: none;
+    }
+    /* Marks may reach past the image edges, so the image box does not clip them. */
+    [data-type="image-view"] [data-part="image-container"]:has(> [data-type="image-annotation-overlay"]) {
+        overflow: visible;
+        /* Own stacking context, so the paper's negative z-index stays behind the image and inside this box. */
+        isolation: isolate;
+    }
+    /* Crosshair over the whole viewer while drawing, since a mark can start outside the image. */
+    [data-type="image-view"]:has([data-type="image-annotation-overlay"][data-drawing]) {
+        cursor: crosshair;
+        touch-action: none;
+    }
+    /* A right- or middle-button pan while drawing shows the grabbing hand, not the crosshair. */
+    [data-type="image-view"][data-dragging]:has([data-type="image-annotation-overlay"]) {
+        cursor: grabbing;
+    }
+    /* Paper behind the image (negative layer of the image box) where marks extend the picture. */
+    [data-type="image-annotation-overlay"] > [data-part="canvas-extension"] {
+        position: absolute;
+        z-index: -1;
+        /* Shows where the picture ends; the light theme's viewer background is near-white too. */
+        box-shadow: 0 0 0 1px var(--color-border-default);
+    }
+    [data-type="image-annotation-overlay"] > [data-part="canvas-extension"][hidden] {
+        display: none;
+    }
+    [data-type="image-annotation-overlay"] > svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+    }
+}

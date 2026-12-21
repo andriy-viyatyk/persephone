@@ -316,7 +316,7 @@ const Button = styled.button({ padding: "8px 16px" });
 
 ### Use Theme Colors — No Hardcoded Colors
 
-All colors must come from the `color` object. Never use hex codes, `rgb()`/`rgba()`, or CSS named colors in styled components or inline styles.
+All UI colors must come from the `color` object. Never use hex codes, `rgb()`/`rgba()`, or CSS named colors in styled components or inline styles. Colors written into user content (such as annotation ink and generated diagrams) live as named constants in their renderer module; panel and chrome colors still come from `color`.
 
 ```typescript
 import color from '../../theme/color';

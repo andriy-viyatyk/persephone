@@ -726,6 +726,14 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── image/              # Image viewer (non-text, no trait)
 │   │   ├── ImageEditor.ts            # EditorModel — pipe-backed image state
 │   │   ├── ImageView.ts              # Native page view
+│   │   ├── ImageAnnotationModel.ts   # Per-editor marks, draft and drawing controls
+│   │   ├── ImageAnnotationStore.ts   # Versioned named-cache persistence
+│   │   ├── ImageAnnotationExport.ts  # Native-resolution image/mark composition
+│   │   ├── ImageAnnotationView.ts    # Image-coordinate SVG overlay
+│   │   ├── ImageAnnotationPanelView.ts # Floating annotation controls
+│   │   ├── ImageAnnotationInteraction.ts # Modifier, focus and active-page lifecycle
+│   │   ├── annotation-*.ts           # Palette, preferences, canvas bounds and shared geometry
+│   │   ├── ImageAnnotation.css       # Scoped annotation UI styling
 │   │   └── index.ts
 │   ├── mcp-inspector/      # MCP Inspector (non-text, no trait)
 │   │   ├── McpInspectorEditorModel.ts # EditorModel — editor lifecycle and composition of connection and area models
@@ -1037,7 +1045,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── TruncatedText/      # Overflow-ellipsis with hover title (replaces OverflowTooltipText)
 │   ├── Breadcrumb/         # Breadcrumb path navigation
 │   ├── Panel/              # Flex container (props-driven layout)
-│   ├── ImageViewport/      # Reusable zoom/pan image preview with clipboard copy
+│   ├── ImageViewport/      # Reusable zoom/pan preview with transformed overlay/floating slots and clipboard copy
 │   ├── Spacer/             # Flex spacer (replaces FlexSpace)
 │   ├── Divider/            # Horizontal or vertical divider
 │   ├── Dot/                # Status dot indicator

@@ -12,8 +12,15 @@
         cursor: grab;
     }
 
-    [data-type="image-view"] img {
+    [data-type="image-view"] [data-part="image-container"] {
+        position: relative;
+        flex: none;
+        overflow: hidden;
         transform-origin: center center;
+    }
+
+    [data-type="image-view"] [data-part="image-container"] img {
+        display: block;
         user-select: none;
         max-width: none;
         max-height: none;

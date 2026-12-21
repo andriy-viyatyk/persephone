@@ -15,12 +15,22 @@ export interface ImageViewportProps {
     src: string;
     alt?: string;
     onCopyToClipboard?: (blob: Blob) => Promise<void> | void;
+    onCopyRequested?: () => Promise<void> | void;
+    overlay?: Node;
+    floating?: Node;
+    shouldStartPan?: (event: MouseEvent) => boolean;
+    /** Pan with any mouse button, not only the primary one. The context menu is suppressed over the
+     *  viewport, since a right-button drag pans. */
+    panWithAnyButton?: boolean;
     matchesPrimaryModifier?: (event: Pick<KeyboardEvent, "ctrlKey" | "metaKey">) => boolean;
 }
 
 export class ImageViewportView extends VanillaView<ImageViewportProps> {
     private readonly driver;
     private image: HTMLImageElement | undefined;
+    private imageContainer: HTMLDivElement | undefined;
+    private overlay: Node | undefined;
+    private floating: Node | undefined;
     private zoomIndicator: HTMLDivElement | undefined;
     private currentSrc: string;
     private live = true;
@@ -43,6 +53,8 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
 
     protected onMount(): void {
         this.image = document.createElement("img");
+        this.imageContainer = document.createElement("div");
+        this.imageContainer.dataset.part = "image-container";
         this.zoomIndicator = document.createElement("div");
         this.zoomIndicator.dataset.part = "zoom-indicator";
         this.zoomIndicator.title = uikitText("resetZoom");
@@ -50,11 +62,14 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
         this.root.tabIndex = 0;
         this.image.draggable = false;
         this.image.alt = this.props.alt ?? "Image";
-        this.root.append(this.image, this.zoomIndicator);
+        this.imageContainer.append(this.image);
+        this.root.append(this.imageContainer, this.zoomIndicator);
+        this.setSlots();
 
         this.listen(this.root, "mousedown", this.onMouseDown);
         this.listen(this.root, "mousemove", this.onMouseMove);
         this.listen(this.root, "mouseup", this.onMouseUp);
+        this.listen(this.root, "contextmenu", this.onContextMenu);
         this.listen(this.root, "mouseleave", this.onMouseUp);
         this.listen(this.root, "dblclick", this.onDoubleClick);
         this.listen(this.root, "keydown", this.onKeyDown);
@@ -78,6 +93,7 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
     }
 
     protected onUpdate(props: ImageViewportProps): void {
+        this.setSlots();
         const previousSrc = this.currentSrc;
         this.driver.update({ src: props.src });
         this.image?.setAttribute("alt", props.alt ?? "Image");
@@ -96,11 +112,16 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
     protected onDispose(): void {
         this.live = false;
         this.image = undefined;
+        this.imageContainer = undefined;
         this.zoomIndicator = undefined;
     }
 
     private readonly onImageLoad = (): void => {
         const imageDimensions = this.getImageDimensions();
+        if (this.imageContainer) {
+            this.imageContainer.style.width = `${imageDimensions.width}px`;
+            this.imageContainer.style.height = `${imageDimensions.height}px`;
+        }
         const containerBounds = imageDimensions.width
             ? this.getContainerBounds()
             : undefined;
@@ -108,7 +129,9 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
     };
 
     private readonly onWheel = (event: WheelEvent): void => {
+        if (this.floating?.contains(event.target as Node)) return;
         event.preventDefault();
+        event.stopPropagation();
         this.driver.model.zoomAtWheel(
             event.deltaY,
             event.clientX,
@@ -118,8 +141,19 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
     };
 
     private readonly onMouseDown = (event: MouseEvent): void => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 && !this.props.panWithAnyButton) return;
+        if (this.props.shouldStartPan && !this.props.shouldStartPan(event)) return;
+        if (this.floating?.contains(event.target as Node)) return;
+        // A middle-button press would otherwise start the browser's auto-scroll.
+        if (event.button === 1) event.preventDefault();
         this.driver.model.startDrag(event.clientX, event.clientY);
+    };
+
+    private readonly onContextMenu = (event: MouseEvent): void => {
+        if (!this.props.panWithAnyButton) return;
+        // Keep the app's document-level menu from opening at the end of a right-button pan.
+        event.preventDefault();
+        event.stopPropagation();
     };
 
     private readonly onMouseMove = (event: MouseEvent): void => {
@@ -191,6 +225,7 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
     };
 
     public copyToClipboard = async (): Promise<void> => {
+        if (this.props.onCopyRequested) { await this.props.onCopyRequested(); return; }
         const image = this.image;
         if (!image || image.naturalWidth <= 0 || !this.props.onCopyToClipboard) return;
         await this.props.onCopyToClipboard(await imageElementToPngBlob(image));
@@ -228,13 +263,23 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
             delete this.root.dataset.dragging;
         }
         const imageStyle = this.driver.model.getImageStyle();
-        if (this.image) {
-            this.image.style.transform = imageStyle.transform;
-            this.image.style.transition = imageStyle.transition;
+        if (this.imageContainer) {
+            this.imageContainer.style.transform = imageStyle.transform;
+            this.imageContainer.style.transition = imageStyle.transition;
         }
         if (this.zoomIndicator) {
             this.zoomIndicator.textContent = `${this.driver.model.zoomPercent}%`;
         }
+    }
+
+    private setSlots(): void {
+        if (!this.imageContainer || !this.root) return;
+        if (this.overlay && this.overlay.parentNode === this.imageContainer) this.imageContainer.removeChild(this.overlay);
+        if (this.floating && this.floating.parentNode === this.root) this.root.removeChild(this.floating);
+        this.overlay = this.props.overlay;
+        this.floating = this.props.floating;
+        if (this.overlay) this.imageContainer.append(this.overlay);
+        if (this.floating) this.root.append(this.floating);
     }
 
     private queueVisibilityReconcile(): void {

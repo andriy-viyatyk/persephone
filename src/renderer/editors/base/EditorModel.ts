@@ -43,6 +43,8 @@ export interface EditorRestoreOptions {
     signal?: AbortSignal;
 }
 
+export type EditorReleaseReason = "normal" | "board-window-quit";
+
 export abstract class EditorModel<
     T extends EditorStateBase = EditorStateBase,
     E extends ComponentQueueEvent = ComponentQueueEvent,
@@ -279,6 +281,11 @@ export abstract class EditorModel<
         return null;
     }
 
+    /** Whether this editor owns cache files that must follow a duplicated page. */
+    ownsDuplicateCache(): boolean {
+        return this.contentHost !== null;
+    }
+
     // ── Page-tab context-menu contributions ──────────────────────────────
 
     /** Editor/model-specific context-menu items for the page tab. The default
@@ -361,6 +368,14 @@ export abstract class EditorModel<
 
     async confirmRelease(_closing?: boolean): Promise<boolean> {
         return true;
+    }
+
+    confirmReleaseFor(_reason: EditorReleaseReason): Promise<boolean> {
+        return this.confirmRelease();
+    }
+
+    needsReleaseConfirmation(_reason: EditorReleaseReason = "normal"): boolean {
+        return this.modified;
     }
 
     /** Subclasses MUST call `super.dispose()` so the component queue drops

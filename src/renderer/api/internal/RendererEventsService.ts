@@ -152,9 +152,9 @@ export class RendererEventsService {
             const nonRightPages = pages.state.get().pages.filter((page) => page.pinSide !== "right");
             // A save prompt waits for the user; without this, main's 2-second unresponsive-renderer
             // timer destroys the window while the dialog is still open.
-            if (nonRightPages.some((page) => page.needsReleaseConfirmation)) appWindow.resolveWindowClose("prompting");
+            if (nonRightPages.some((page) => page.needsReleaseConfirmationFor("board-window-quit"))) appWindow.resolveWindowClose("prompting");
             for (const page of nonRightPages) {
-                if (!(await page.confirmRelease())) {
+                if (!(await page.confirmRelease("board-window-quit"))) {
                     appWindow.resolveWindowClose("cancel");
                     return;
                 }

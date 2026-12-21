@@ -29,10 +29,12 @@ normal Monaco fallback.
 
 - **Text-based pages** (monaco, markdown, grid, mermaid, svg, …) return `{ id, title, content }` — the source text.
 - **Image pages** (`image-view`, e.g. screen snips or opened image files) expose their pixels through
-  `page.editor.read()`, not `pages[i].content`. It returns a bounded PNG result that MCP `call`
+  `page.editor.read()`, not `pages[i].content`. It returns the displayed image with committed
+  annotations in a bounded PNG result that MCP `call`
   emits as metadata text plus a native image block, and works for background (non-active) pages too.
   The default maximum longer side is 2048 pixels; pass `maxDimension` for another positive-integer
-  bound. Use `page.editor.savePngToFile(path)` when the image belongs on disk.
+  bound. Use `page.editor.savePngToFile(path)` when the marked image belongs on disk; use
+  `page.editor.saveOriginal()` to preserve original source bytes without marks.
 - **Other non-text pages** (browser, board, video, PDF, …) expose their live behavior through
   `pages[i].editor`, `window.screen`, or the relevant `script.execute` facade.
 

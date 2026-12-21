@@ -581,8 +581,9 @@ export class PagesLifecycleModel {
         // by it), so it gets the same fresh id and its own copy of the cache files.
         const editorsWithFreshIds = await Promise.all(sourceDesc.editors.map(async (e) => {
             const id = crypto.randomUUID();
+            const sourceEditor = page.editors.find((editor) => editor.id === e.id);
+            if (sourceEditor?.ownsDuplicateCache()) await appFs.copyCacheFiles(e.id, id);
             if (!e.host) return { ...e, id };
-            await appFs.copyCacheFiles(e.id, id);
             return { ...e, id, host: { ...e.host, state: { ...e.host.state, id } } };
         }));
         const oldMainIndex = sourceDesc.editors.findIndex(

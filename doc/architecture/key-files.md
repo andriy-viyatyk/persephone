@@ -297,7 +297,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Editor facade registration table and registration bootstrap (maps editor IDs to lazy facade factories before page lookup) | `/src/renderer/scripting/api-wrapper/editor-facade-registry.ts`, `/src/renderer/scripting/api-wrapper/register-editor-facades.ts` |
 | Shared browser-like script automation surface (readiness, activity lease, tip recording, agent access hook, and operation dispatch) | `/src/renderer/automation/AutomationSurface.ts`, `/src/renderer/automation/automation-methods.ts`, `/src/renderer/api/types/automation.d.ts` |
 | Script-facing page collection wrapper (tab-ordered page projection and folder/workspace-aware page summaries) | `/src/renderer/scripting/api-wrapper/PageCollectionWrapper.ts` |
-| Image editor facade (source state, bounded headless PNG read for inline MCP results, PNG/original export, image-edit board, and clipboard actions) | `/src/renderer/scripting/api-wrapper/ImageEditorFacade.ts` |
+| Image editor facade (source and annotation state/actions, bounded composed-PNG read, PNG/original export, image-edit handoff, and clipboard actions) | `/src/renderer/scripting/api-wrapper/ImageEditorFacade.ts` |
+| Image annotation state and persistence (mark geometry, validated versioned cache, remembered tool preferences, and native-size composition) | `/src/renderer/editors/image/ImageAnnotationModel.ts`, `/src/renderer/editors/image/ImageAnnotationStore.ts`, `/src/renderer/editors/image/ImageAnnotationExport.ts` |
 | Video/audio editor facade (model state, live media state, model-owned play/pause/seek and source actions) | `/src/renderer/scripting/api-wrapper/VideoEditorFacade.ts` |
 | File Diff editor facade (revision identity and shared text controls) | `/src/renderer/scripting/api-wrapper/FileDiffEditorFacade.ts` |
 | Env vars editor facade (namespaces, profiles, variables, lock status; a locked file returns no variables) | `/src/renderer/scripting/api-wrapper/EnvVarsEditorFacade.ts` |
@@ -390,7 +391,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Image-export capability (`exportPng`/`suggestedImageName`; Mermaid/SVG/Image/HTML) | `/src/renderer/editors/base/IImageExport.ts` |
 | Shared image actions and toolbar (PNG copy/save, open/edit actions, and editor-specific failure handling) | `/src/renderer/editors/shared/image-actions.ts`, `/src/renderer/editors/shared/ImageActionsToolbarView.ts` |
 | Pure image raster and Blob conversions (canvas→PNG, bounded dimension metadata, buffer/data URL conversion) | `/src/renderer/core/utils/image-raster.ts` |
-| Reusable image viewport (view-owned zoom/pan DOM plus model geometry and clipboard copy for Image/SVG/Mermaid previews) | `/src/renderer/uikit/ImageViewport/` |
+| Reusable image viewport (view-owned zoom/pan DOM, transformed overlay and floating slots, optional any-button pan, and clipboard copy for Image/SVG/Mermaid previews) | `/src/renderer/uikit/ImageViewport/` |
 | Reusable minimap (view-owned source mirror/observation, model-owned geometry, drag navigation, and viewport indicator) | `/src/renderer/uikit/Minimap/` |
 | ISO date input view and public prop type (`DateInputView`, `DateInputProps`) | `/src/renderer/uikit/DateInput/DateInputView.ts` |
 | Page-tab context-menu builders (`textFileMenuItems` / `filePathMenuItems` / `openInBrowserMenuItems` — "Open in Browser" for HTML files via `target: "browser"`; consumed via `EditorModel.onGetMenuItems()`) | `/src/renderer/editors/shared/editor-menu-items.ts` |

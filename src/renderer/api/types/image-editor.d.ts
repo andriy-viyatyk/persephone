@@ -14,7 +14,7 @@ export interface IImageEditor {
     readonly name: string;
     /** Original image path when available, otherwise the loaded runtime URL. */
     readonly source?: string;
-    /** Read the loaded image as a bounded PNG result for inline MCP display. */
+    /** Read the loaded image and committed annotations as a bounded PNG result for inline display. */
     read(options?: { maxDimension?: number }): Promise<{
         type: "image";
         data: string;
@@ -24,6 +24,21 @@ export interface IImageEditor {
         originalWidth: number;
         originalHeight: number;
     }>;
+    /** Current transient annotation controls and committed mark count. */
+    readonly annotationState: {
+        readonly mode: "pan" | "drawing";
+        readonly pinned: boolean;
+        readonly tool: "pencil" | "line" | "arrow" | "rectangle" | "highlighter";
+        readonly color: "black" | "white" | "red" | "orange" | "yellow" | "green" | "blue" | "purple";
+        readonly width: 2 | 4 | 8;
+        readonly markCount: number;
+    };
+    setAnnotationTool(tool: IImageEditor["annotationState"]["tool"]): void;
+    setAnnotationColor(color: IImageEditor["annotationState"]["color"]): void;
+    setAnnotationWidth(width: IImageEditor["annotationState"]["width"]): void;
+    setAnnotationPinned(pinned: boolean): void;
+    undoAnnotation(): void;
+    clearAnnotations(): void;
     /** Curated persistent controls owned by this image viewer, with live visibility. */
     readonly elements: readonly {
         readonly name: string;

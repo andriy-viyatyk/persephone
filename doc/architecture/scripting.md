@@ -697,7 +697,7 @@ editor-specific operations. Editors without an operation facade still return a
 | `page.editor` | `ToolsHubEditorFacade` | `ToolsHubEditor` | Hub tab state |
 | `page.editor` | `MnemeConfigEditorFacade` | `MnemeConfigEditorModel` | Mneme configuration/status/actions |
 | `page.editor` | `MnemeRootEditorFacade` | `MnemeRootEditorModel` | Mneme search state/actions |
-| `page.editor` | `ImageEditorFacade` | `ImageEditor` | `source`, bounded `read()` PNG result, `savePngToFile()` |
+| `page.editor` | `ImageEditorFacade` | `ImageEditor` | `source`, `annotationState`, annotation tool/color/width/pin/undo/clear actions, bounded composed-PNG `read()`, `savePngToFile()` |
 | `page.editor` | `VideoEditorFacade` | `VideoEditor` | source/player state, live media state, native playback controls, and VLC handoff |
 | `page.editor` | `FileDiffEditorFacade` | `FileDiffEditor` | selected revisions, staged-state and read-only projection |
 | `page.editor` | `ArchiveEditorFacade` | `ArchiveEditor` | archive entry snapshots, open entry, extract |
@@ -899,7 +899,7 @@ has not been generated yet. The underlying capability is the `IImageExport` inte
 
 The Image editor additionally exposes `read(options?)`, which returns a plain `{ type: "image",
 data, mimeType: "image/png", width, height, originalWidth, originalHeight }` record for the MCP
-`call` image-result path. It re-encodes the loaded runtime image through the headless raster helper,
+`call` image-result path. It re-encodes the loaded runtime image and committed annotations through the headless raster helper,
 defaults to a 2048-pixel maximum longer side, preserves aspect ratio, and does not write a file or
 depend on the active page's viewport. Callers may provide a positive integer `maxDimension`; a
 missing runtime URL is reported as an unavailable/loading error. Because AiVision result shaping
@@ -908,6 +908,14 @@ results remain bounded. `app.call()` and a board's `persephone.call()` default t
 transport-size limit for programmatic results; an explicit `maxLength` still applies to non-image
 results. The MCP `call` tool keeps its 20,000-character
 default because its result is agent-facing text.
+
+`annotationState` is a read-only snapshot of drawing mode, pin state, selected tool/color/width, and
+committed mark count. `setAnnotationTool`, `setAnnotationColor`, `setAnnotationWidth`,
+`setAnnotationPinned`, `undoAnnotation`, and `clearAnnotations` call the same editor model used by
+the panel. They work for inactive pages without focusing them. PNG reads and saves include marks;
+`saveOriginal()` preserves source bytes, while `openInDrawingEditor()` flattens marks into the image
+handed to the Drawing editor. Annotation methods and shapes are declared in
+`/src/renderer/api/types/image-editor.d.ts` and mirrored to `assets/editor-types/` for Monaco.
 Interface definitions: `/src/renderer/api/types/*.d.ts`
 
 ## Auto-Cleanup Lifecycle

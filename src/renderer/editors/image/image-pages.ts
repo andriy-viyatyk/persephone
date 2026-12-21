@@ -26,5 +26,5 @@ export async function openImageInNewTab(
     await editor.restore();
     model.lifecycle.addPage(editor);
 
-    if (imageUrl.startsWith("blob:")) void editor.cacheBlobUrl(imageUrl);
+    if (imageUrl.startsWith("blob:")) await editor.cacheBlobUrl(imageUrl);
 }

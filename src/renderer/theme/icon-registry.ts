@@ -124,6 +124,14 @@ import {
     MoreHorizIcon,
     VlcIcon,
     PlayerIcon,
+    UndoIcon,
+    DrawLineIcon,
+    DrawArrowIcon,
+    DrawRectangleIcon,
+    HighlighterIcon,
+    StrokeThinIcon,
+    StrokeMediumIcon,
+    StrokeThickIcon,
 } from "./icons";
 import type { SvgIconComponent } from "./icons";
 
@@ -257,6 +265,14 @@ const ICONS = {
     "more-horiz": MoreHorizIcon,
     "vlc": VlcIcon,
     "player": PlayerIcon,
+    "undo": UndoIcon,
+    "draw-line": DrawLineIcon,
+    "draw-arrow": DrawArrowIcon,
+    "draw-rectangle": DrawRectangleIcon,
+    "highlighter": HighlighterIcon,
+    "stroke-thin": StrokeThinIcon,
+    "stroke-medium": StrokeMediumIcon,
+    "stroke-thick": StrokeThickIcon,
 } as const satisfies Record<string, SvgIconComponent>;
 
 export type IconName = keyof typeof ICONS;

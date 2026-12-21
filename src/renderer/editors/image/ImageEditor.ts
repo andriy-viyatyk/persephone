@@ -14,7 +14,7 @@ import { ui } from "../../api/ui";
 import { pipeFromSourcePath } from "../../content/rebuild-pipe";
 import type { IImageExport } from "../base/IImageExport";
 import type { MenuItem } from "../../uikit/Menu/index";
-import { rasterToPngBlob } from "../../core/utils/image-raster";
+import { blobToDataUrl, getImageDimensions, rasterToPngBlob } from "../../core/utils/image-raster";
 import { ImageActions } from "../shared/image-actions";
 import type { IImageEditSource, ImageEditPayload } from "../base/IImageEditSource";
 import { filePathMenuItems } from "../shared/editor-menu-items";
@@ -22,6 +22,10 @@ import { errMessage } from "../../../shared/utils";
 import { mimeTypeForPath } from "../../../shared/mime-types";
 import { reportProviderError } from "../../content/source-recovery";
 import { movedSource, watchPipeSource } from "../../content/source-watch";
+import { ImageAnnotationModel } from "./ImageAnnotationModel";
+import { ImageAnnotationStore } from "./ImageAnnotationStore";
+import { ImageAnnotationExport } from "./ImageAnnotationExport";
+import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
 
 function extToMime(ext: string): string {
     const mime = mimeTypeForPath(`file${ext.toLowerCase()}`);
@@ -59,6 +63,17 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
 
     noLanguage = true;
     readonly imageActions = new ImageActions(this);
+    readonly annotations = new ImageAnnotationModel();
+    private readonly annotationStore: ImageAnnotationStore;
+    private readonly annotationExport: ImageAnnotationExport;
+    private annotationWidth = 0;
+    private annotationHeight = 0;
+    private restoringAnnotations = false;
+    private pendingBlobCache: Promise<void> | undefined;
+
+    get annotationDimensions(): { width: number; height: number } {
+        return { width: this.annotationWidth, height: this.annotationHeight };
+    }
 
     /** Tracks whether `restore()` or `cacheBlobUrl()` wrote a temp cache
      *  file for the image (true for non-local sources AND blob-URL
@@ -68,6 +83,15 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
 
     constructor(state: TComponentState<ImageEditorState>) {
         super(state);
+        this.annotationStore = new ImageAnnotationStore(() => this.id, this.annotations);
+        this.annotationExport = new ImageAnnotationExport(this.annotations, () => this.state.get().url);
+        this.own(this.annotations.state.subscribe(() => {
+            if (this.restoringAnnotations) return;
+            this.state.update((current) => { current.modified = this.annotations.markCount > 0; });
+            if (this.annotationWidth > 0 && this.annotationHeight > 0) {
+                this.annotationStore.schedule(this.annotationWidth, this.annotationHeight);
+            }
+        }, (annotationState) => annotationState.marks));
     }
 
     /** Reconstruct pipe from `filePath` if not already present. Legacy
@@ -204,7 +228,52 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
             // URL scenario)
             await this.tryRestoreFromCache();
         }
+        await this.restoreAnnotations();
     }
+
+    private async restoreAnnotations(): Promise<void> {
+        const url = this.state.get().url;
+        if (!url) return;
+        const dimensions = await getImageDimensions(url);
+        this.annotationWidth = dimensions.width;
+        this.annotationHeight = dimensions.height;
+        const stored = await this.annotationStore.read();
+        this.restoringAnnotations = true;
+        try {
+            const valid = stored ? this.annotations.restore(stored, dimensions.width, dimensions.height) : false;
+            this.state.update((state) => { state.modified = valid && this.annotations.markCount > 0; });
+            if (stored && !valid) void this.deleteInvalidAnnotationsAfterRestore();
+        } finally {
+            this.restoringAnnotations = false;
+        }
+    }
+
+    private async deleteInvalidAnnotationsAfterRestore(): Promise<void> {
+        for (let attempt = 0; attempt < 40; attempt++) {
+            if (!appFs.isCacheIdProtected(this.id)) {
+                await this.annotationStore.delete();
+                return;
+            }
+            await new Promise<void>((resolve) => setTimeout(resolve, 25));
+        }
+    }
+
+    async saveState(): Promise<void> {
+        await this.pendingBlobCache;
+        if (this.annotationWidth <= 0 || this.annotationHeight <= 0) {
+            const url = this.state.get().url;
+            if (url) {
+                const dimensions = await getImageDimensions(url);
+                this.annotationWidth = dimensions.width;
+                this.annotationHeight = dimensions.height;
+            }
+        }
+        if (this.annotationWidth > 0 && this.annotationHeight > 0) {
+            await this.annotationStore.flush(this.annotationWidth, this.annotationHeight);
+        }
+    }
+
+    ownsDuplicateCache(): boolean { return true; }
 
     applyRestoreData(data: RestoreData<ImageEditorState>): void {
         super.applyRestoreData(data);
@@ -233,6 +302,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
     }
 
     async dispose(): Promise<void> {
+        await this.annotationStore.dispose();
         // Revoke active blob URL (in-memory resource).
         const url = this.state.get().url;
         if (url && url.startsWith("blob:")) {
@@ -250,11 +320,12 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
      *  blob URLs — after addPage). Lets a freshly-imported blob image
      *  survive an app restart via tryRestoreFromCache(). */
     async cacheBlobUrl(blobUrl: string): Promise<void> {
-        try {
+        this.pendingBlobCache = (async () => { try {
             const response = await fetch(blobUrl);
             const buffer = Buffer.from(await response.arrayBuffer());
             await this.cacheImageBuffer(buffer);
-        } catch { /* ignore cache failure */ }
+        } catch { /* ignore cache failure */ } })();
+        await this.pendingBlobCache;
     }
 
     // ── Image export (IImageExport) ─────────────────────────────────────
@@ -263,7 +334,24 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
     async exportPng(): Promise<Blob> {
         const url = this.state.get().url;
         if (!url) throw new Error("No image to export");
+        if (this.annotations.markCount) return this.annotationExport.exportPng();
         return rasterToPngBlob(url);
+    }
+
+    override async confirmRelease(): Promise<boolean> {
+        if (!this.modified) return true;
+        return await showConfirmationDialog({
+            title: t("editors.unsavedChanges"),
+            message: t("editors.discardImageAnnotations"),
+        }) === "Yes";
+    }
+
+    override confirmReleaseFor(reason: "normal" | "board-window-quit"): Promise<boolean> {
+        return reason === "board-window-quit" ? Promise.resolve(true) : this.confirmRelease();
+    }
+
+    override needsReleaseConfirmation(reason: "normal" | "board-window-quit" = "normal"): boolean {
+        return this.modified && reason === "normal";
     }
 
     suggestedImageName(): string {
@@ -313,6 +401,10 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
 
     imageEditPayload = async (): Promise<ImageEditPayload | undefined> => {
         const { filePath, url } = this.state.get();
+        if (this.annotations.markCount > 0) {
+            const baseName = filePath ? fpBasename(filePath).replace(/\.\w+$/, "") : "image";
+            return { dataUrl: await blobToDataUrl(await this.exportPng()), mimeType: "image/png", title: baseName };
+        }
         let dataUrl: string;
         let mimeType: string;
         if (this.pipe) {
