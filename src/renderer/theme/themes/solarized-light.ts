@@ -29,6 +29,7 @@ export const solarizedLight: ThemeDefinition = {
         "--color-bg-webview": "#ffffff",
         "--color-bg-backdrop": "rgba(0, 0, 0, 0.3)",
         "--color-bg-media-controls": "rgba(0, 0, 0, 0.8)",
+        "--color-bg-window-close": "#c42b1c",
 
         // text
         "--color-text-default": "#657B83",
@@ -44,6 +45,7 @@ export const solarizedLight: ThemeDefinition = {
         "--color-icon-disabled": "#D3CDB8",
         "--color-icon-selection": "#073642",
         "--color-icon-active": "#AC9D57",
+        "--color-icon-window-close": "#ffffff",
 
         // border
         "--color-border-active": "#b49471",

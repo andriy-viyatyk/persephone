@@ -28,6 +28,7 @@ export const quietLight: ThemeDefinition = {
         "--color-bg-webview": "#ffffff",
         "--color-bg-backdrop": "rgba(0, 0, 0, 0.3)",
         "--color-bg-media-controls": "rgba(0, 0, 0, 0.8)",
+        "--color-bg-window-close": "#c42b1c",
 
         // text
         "--color-text-default": "#333333",
@@ -43,6 +44,7 @@ export const quietLight: ThemeDefinition = {
         "--color-icon-disabled": "#BBBBBB",
         "--color-icon-selection": "#000000",
         "--color-icon-active": "#705697",
+        "--color-icon-window-close": "#ffffff",
 
         // border
         "--color-border-active": "#9769dc",
