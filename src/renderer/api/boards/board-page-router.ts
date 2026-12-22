@@ -28,7 +28,7 @@ import type {
 } from "../pages/PagesLifecycleModel";
 import type { PagesModel } from "../pages/PagesModel";
 import { resolveSessionPrivacy, type SessionPrivacyRequest } from "../pages/page-session-privacy";
-import { fs as appFs } from "../fs";
+import { editorCache } from "../editor-cache";
 
 interface BoardOpenOptions extends OpenFileOptions {
     normalizedManifest?: NormalizedBoardManifest | null;
@@ -187,8 +187,8 @@ export class BoardPageRouter implements PageOpenInterceptor {
             state.title = title;
         });
         if (privacy) {
-            appFs.keepCacheInMemory((editor as EditorModel).id);
-            appFs.keepCacheInMemory(host.id);
+            editorCache.keepInMemory((editor as EditorModel).id);
+            editorCache.keepInMemory(host.id);
         }
         await editor.restore();
         return this.model.lifecycle.addPage(editor as EditorModel, undefined, options?.onPageCreated, {

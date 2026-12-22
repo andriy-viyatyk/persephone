@@ -290,7 +290,7 @@ When a tab closes:
 1. `page.close()` → `confirmSecondaryRelease()` checks secondary views for unsaved changes
 2. `page.close()` → `mainEditor.confirmRelease()` checks main editor
 3. `page.dispose()` → iterates `secondaryViews[]`, calls `dispose()` on each, then disposes mainEditor
-4. `page.dispose()` → `fs.deleteCacheFiles(this.id)` deletes page-level cache files (e.g., `{pageId}_nav-panel.txt`). Editor-level cache files are deleted by each `EditorModel.dispose()` call.
+4. `page.dispose()` → `editorCache.deleteFiles(editor.id)` deletes page-level cache files (e.g., `{pageId}_nav-panel.txt`). Editor-level cache files are deleted by each `EditorModel.dispose()` call.
 
 For Pattern B (mainEditor in secondaryViews[]), the model may be disposed twice by `dispose()`. This is safe — `EditorModel.dispose()` is idempotent (`pipe` is nulled on first call, cache file deletion is a no-op on second call).
 

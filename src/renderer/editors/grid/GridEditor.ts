@@ -721,10 +721,19 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         if (this._serializeQueued) return;
         this._serializeQueued = true;
         void Promise.resolve().then(() => {
-            this._serializeQueued = false;
-            this.setRowCount(this.liveRows().length);
-            this.onDataChanged();
+            if (this._serializeQueued) this.serializeQueuedEdits();
         });
+    }
+
+    protected override flushPendingEdits(): void {
+        if (!this._serializeQueued || this._host?.encrypted) return;
+        this.serializeQueuedEdits();
+    }
+
+    private serializeQueuedEdits(): void {
+        this._serializeQueued = false;
+        this.setRowCount(this.liveRows().length);
+        this.onDataChanged();
     }
 
     onDataChanged = (): void => {

@@ -15,6 +15,7 @@ import {
     parseBoardVarsText,
 } from "./types";
 import { errMessage } from "../../../shared/utils";
+import { SerialQueue } from "../../../shared/serial-queue";
 
 // =============================================================================
 // BoardEnvStore.
@@ -43,6 +44,8 @@ class BoardEnvStore {
     private interactiveLoad?: Promise<BoardVarsLoadResult>;
     private decryptPrompt?: Promise<BoardVarsLoadResult>;
     private createPrompt?: Promise<boolean>;
+    /** One variable change at a time: each reloads the file before it writes. */
+    private readonly writes = new SerialQueue();
 
     start(): void {
         if (this.started) return;
@@ -214,35 +217,50 @@ class BoardEnvStore {
     }
 
     /**
-     * Set one value, serialize, and write back. Because the model's pipe holds the
-     * DecryptTransformer for an encrypted file, `saveFile()` re-encrypts on disk automatically.
+     * Set one value and write the file back. Because the model's pipe holds the DecryptTransformer for
+     * an encrypted file, the save re-encrypts it.
      * Must run after a successful `ensureLoaded()` (which decrypts and builds the model).
      */
-    async set(namespace: string, name: string, value: string, env?: string): Promise<void> {
-        const model = this.model;
-        if (!model) throw new Error("Board vars store is not loaded");
+    set(namespace: string, name: string, value: string, env?: string): Promise<void> {
         const profile = env || DEFAULT_PROFILE;
-        // Deep clone so the object handed out via getAll() is not mutated in place.
-        const next: BoardVarsFile = JSON.parse(JSON.stringify(this.parsed));
-        (next[namespace] ??= {});
-        (next[namespace][profile] ??= {});
-        next[namespace][profile][name] = value;
-        this.parsed = next;
-        model.changeContent(JSON.stringify(next, null, 4));
-        await model.saveFile();
+        return this.writes.run(() => this.change((next) => {
+            (next[namespace] ??= {});
+            (next[namespace][profile] ??= {});
+            next[namespace][profile][name] = value;
+            return true;
+        }));
     }
 
     /** Remove one value from a namespace profile without changing any other profile. */
-    async delete(namespace: string, name: string, env?: string): Promise<void> {
+    delete(namespace: string, name: string, env?: string): Promise<void> {
         const profile = env || DEFAULT_PROFILE;
-        if (this.parsed[namespace]?.[profile]?.[name] === undefined) return;
+        return this.writes.run(() => this.change((next) => {
+            if (next[namespace]?.[profile]?.[name] === undefined) return false;
+            delete next[namespace][profile][name];
+            return true;
+        }));
+    }
+
+    /** Reload the file, apply one change, save. A refused or failed save rejects and leaves the file text. */
+    private async change(apply: (next: BoardVarsFile) => boolean): Promise<void> {
         const model = this.model;
         if (!model) throw new Error("Board vars store is not loaded");
-        const next: BoardVarsFile = JSON.parse(JSON.stringify(this.parsed));
-        delete next[namespace]?.[profile]?.[name];
-        this.parsed = next;
+        await model.source.reload();
+        const text = model.state.get().content || "";
+        if (shell.encryption.isEncrypted(text)) throw new Error("Board environment variables file is locked.");
+        const parsed = parseBoardVarsText(text);
+        const next = (parsed && typeof parsed === "object" ? parsed : {}) as BoardVarsFile;
+        if (!apply(next)) return;
         model.changeContent(JSON.stringify(next, null, 4));
-        await model.saveFile();
+        try {
+            if (!(await model.saveFile(false, "throw"))) {
+                throw new Error("Failed to save the board environment variables.");
+            }
+        } catch (error) {
+            await model.source.reload().catch((): void => undefined);
+            throw error;
+        }
+        this.parsed = next;
     }
 }
 

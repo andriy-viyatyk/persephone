@@ -55,6 +55,14 @@ attention while it waits for the user's choice. A page without a content host th
 const saved = await page.save();
 ```
 
+`save()` writes nothing and throws when the file changed on disk after the page loaded or last saved it and
+holds other text than the page. For a plain file there are two ways out, then call `save()` again: keep the
+page's text with `await app.fs.write(path, page.content)` (pass the file's encoding when it is not UTF-8), or
+take the file's text with `page.content = await app.fs.read(path)`. For an encrypted or non-file document, ask
+the user to press Ctrl+S in Persephone and choose. It also throws when the file's encoding cannot hold some
+characters of the page: remove them, or ask the user to choose **Save as UTF-8**. The error's `code` is
+`source-changed`, `source-unreadable` (the file could not be read to check it) or `encoding-lossy`.
+
 ```javascript
 const editor = page.editor;
 if (editor.id === "grid-json") {

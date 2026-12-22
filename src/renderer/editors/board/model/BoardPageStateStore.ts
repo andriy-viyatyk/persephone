@@ -1,7 +1,7 @@
 import { validateBoardPageStateKey, validateBoardPageStateValue } from "../../../../shared/board/page-state-validation";
 import { api } from "../../../../ipc/renderer/api";
 import { KeyedSerialQueue } from "../../../../shared/serial-queue";
-import { fs as appFs } from "../../../api/fs";
+import { editorCache } from "../../../api/editor-cache";
 
 export interface BoardPageStateStoreOptions {
     readonly editorId: string;
@@ -39,15 +39,15 @@ export class BoardPageStateStore {
     }
 
     get(key: string): Promise<string | undefined> {
-        return this.enqueue(key, (cacheName) => appFs.getCacheFile(this.options.editorId, cacheName));
+        return this.enqueue(key, (cacheName) => editorCache.getFile(this.options.editorId, cacheName));
     }
 
     set(key: string, value: string): Promise<void> {
         validateBoardPageStateValue(value);
-        return this.enqueue(key, (cacheName) => appFs.saveCacheFile(this.options.editorId, value, cacheName));
+        return this.enqueue(key, (cacheName) => editorCache.saveFile(this.options.editorId, value, cacheName));
     }
 
     remove(key: string): Promise<void> {
-        return this.enqueue(key, (cacheName) => appFs.deleteCacheFile(this.options.editorId, cacheName));
+        return this.enqueue(key, (cacheName) => editorCache.deleteFile(this.options.editorId, cacheName));
     }
 }

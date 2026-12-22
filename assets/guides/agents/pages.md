@@ -211,7 +211,15 @@ popover over it without becoming active; inspect `app.pages.popoverPage` to find
 | `pinSide` | `"left"` \| `"right"` \| `undefined` | This page's tab pin side (read-only) |
 | `data` | `object` | In-memory storage, persists across script runs |
 | `grouped` | `IPage` | Grouped (side-by-side) partner page — auto-creates if none exists |
-| `save()` | `Promise<boolean>` | Save this page's content host; an untitled page opens Save As and returns dialog attention while waiting for the user's choice |
+| `save()` | `Promise<boolean>` | Save this page's content host; an untitled page opens Save As and returns dialog attention while waiting for the user's choice. Throws without writing on a conflict (below) |
+
+`save()` writes nothing and throws when the file changed on disk after the page loaded or last saved it and
+holds other text than the page. For a plain file there are two ways out, then call `save()` again: keep the
+page's text with `await app.fs.write(path, page.content)` (pass the file's encoding when it is not UTF-8), or
+take the file's text with `page.content = await app.fs.read(path)`. For an encrypted or non-file document, ask
+the user to press Ctrl+S in Persephone and choose. It also throws when the file's encoding cannot hold some
+characters of the page: remove them, or ask the user to choose **Save as UTF-8**. In a script the error's
+`code` is `source-changed`, `source-unreadable` (the file could not be read to check it) or `encoding-lossy`.
 
 ### Right-pinned page popover
 

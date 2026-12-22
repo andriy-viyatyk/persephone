@@ -10,6 +10,7 @@ import { BoardRoot } from "../../../shared/board/board-root";
 import { getLanguageByExtension } from "../../core/utils/language-mapping";
 import { toClipboard } from "../../api/clipboard";
 import { fs as appFs } from "../../api/fs";
+import { editorCache } from "../../api/editor-cache";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { requestBoardTrust } from "../../api/boards/request-board-trust";
@@ -609,7 +610,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             return local;
         }
 
-        if (appFs.isCacheInMemory(this.id)) {
+        if (editorCache.isInMemory(this.id)) {
             throw new Error("This page is session only, so its content is not copied to disk. Read it with a content resource.");
         }
         const buffer = await this.pipe.readBinary();
@@ -907,7 +908,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         (this as { pipe?: { dispose?: () => void } }).pipe?.dispose?.();
         // Drop the materialized content cache (non-local sources only). The whole per-editor
         // subfolder goes, since the cache file lives inside one.
-        if (this.state.get().contentCached && !appFs.isCacheIdProtected(this.id)) {
+        if (this.state.get().contentCached && !editorCache.isProtected(this.id)) {
             try {
                 await appFs.removeDir(appFs.resolveCachePath(this.id), true);
             } catch { /* best-effort cleanup — never block teardown */ }

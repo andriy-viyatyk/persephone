@@ -55,6 +55,10 @@ export class EnvVarsEditor extends TextHostEditorModel<EnvVarsEditorState> {
 
     private onDataChangedDebounced = debounce(() => this.onDataChanged(), 300);
 
+    protected override flushPendingEdits(): void {
+        if (this.hasUnserializedChanges) this.onDataChanged();
+    }
+
     protected untitledName(): string {
         return "untitled.env.json";
     }

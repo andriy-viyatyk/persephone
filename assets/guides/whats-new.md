@@ -21,6 +21,9 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Bug Fixes
 
+- **Saving no longer loses text.** Text typed while a file is saved or reloaded stays, saving over a file that changed on disk asks **Overwrite / Reload / Compare**, characters the file's encoding cannot hold ask to save as UTF-8, and a file that could not be read is not overwritten by an empty page. Scripts and agents get an error from `save()` instead of a dialog.
+- **Unsaved changes survive restarts intact.** Edits of files that are not UTF-8 and of files inside archives now come back after a restart, a move to another window and Duplicate, and you are told when they cannot be written.
+- **Encrypted files keep your edits.** Locking and unlocking no longer drop unsaved text, Change Password no longer encrypts the file twice (see the File Encryption guide to rescue such a file), Save As of an unlocked file stays encrypted, and only Save writes the file.
 - **The `..` row can't be deleted.** It can no longer be selected, renamed, deleted or dragged, and `Ctrl+A` leaves it out.
 - **New File, New Folder and Rename no longer overwrite.** A name that already exists or isn't valid is refused, and the dialog stays open with the reason.
 - **The Grid keeps every CSV column.** A CSV opened directly in the Grid shows and saves all its columns. In Edit Columns, swapping or shifting keys keeps the values, and adding a column works.

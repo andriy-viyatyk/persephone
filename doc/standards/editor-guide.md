@@ -168,6 +168,9 @@ their distinct restore and host-less behavior. The slot is board-agnostic; board
 should reach board models through `BoardEditorModel` methods rather than casts into a specific
 subclass.
 
+An editor that debounces its writes into the host overrides `protected flushPendingEdits()` to write
+them synchronously; a save, a reload and an encryption change call it first.
+
 The lifecycle hook order during a switch is:
 
 1. Owner (`PageModel.switchMainEditor`) creates the new editor via `editorRegistry.createEditor(newId)`

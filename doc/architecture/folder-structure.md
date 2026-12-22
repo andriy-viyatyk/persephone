@@ -240,6 +240,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── editors.ts          # IEditorRegistry implementation
 │   ├── recent.ts           # IRecentFiles implementation
 │   ├── fs.ts               # IFileSystem implementation
+│   ├── editor-cache.ts     # Cache files of a page; memory-only ids of session-only pages
+│   ├── editor-draft-store.ts # Draft file of unsaved work (atomic, encrypted when unlocked)
 │   ├── file-watcher.ts     # FileWatcher and DirectoryWatcher over the path-watch service
 │   ├── copy-files.ts       # Recursive local file/folder copy and move operations
 │   ├── clipboard.ts        # Renderer text clipboard write through main-process IPC
@@ -403,7 +405,6 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 ├── content/                # Content delivery layer — providers, transformers, pipes
 │   ├── guide-links.ts       # Shared persephone-guide:// parsing and resolution helpers
 │   ├── ContentPipe.ts      # IContentPipe implementation, createPipe() factory
-│   ├── PipePair.ts         # Paired TextFile source/cache pipe ownership and disposal
 │   ├── registry.ts         # Provider/transformer registries, createPipeFromDescriptor()
 │   ├── board-provider-factory.ts # Trusted-board ProxyProvider factory
 │   ├── scheme-registry.ts  # Platform/script URL-scheme parse and resolve hooks
@@ -431,7 +432,6 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── mneme-link.ts        # mneme:// document scheme — canonical href ⇄ MCP address (toMnemeHref / toMnemeAddress)
 │   ├── providers/
 │   │   ├── FileProvider.ts      # IProvider for local binary files (read/write/watch/stat)
-│   │   ├── CacheFileProvider.ts # IProvider for cache files by page ID (auto-save)
 │   │   ├── HttpProvider.ts      # IProvider for HTTP/HTTPS URLs (read-only)
 │   │   ├── DataUrlProvider.ts  # IProvider for data: URLs (inline content, read-only)
 │   │   ├── MnemeProvider.ts    # IProvider over the shared Mneme connection — read/write/edit a document, live-refresh on resource updates
@@ -553,9 +553,13 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── index.ts
 │   ├── content-host/       # File-backed content host (file I/O + encryption)
 │   │   ├── TextFileModel.ts           # File-backed content state and collaborators
-│   │   ├── TextFileIOModel.ts         # File I/O via content pipes (read/write/watch/cache)
+│   │   ├── TextFileIOModel.ts         # Source pipe, watch, Save As, rename, restore
+│   │   ├── SourceSync.ts              # Save, reload and source-change checks; document queue
+│   │   ├── document-state.ts          # Document snapshot and kind
+│   │   ├── save-questions.ts          # Save conflict/encoding dialogs and disk compare
+│   │   ├── save-errors.ts             # Errors of a refused script save
 │   │   ├── TextFileActionsModel.ts    # Text actions (duplicate, transform)
-│   │   └── TextFileEncryptionModel.ts # Encryption state machine
+│   │   └── TextFileEncryptionModel.ts # Encryption state transitions
 │   ├── monaco/             # Monaco text editor (text-bearing, content-host trait)
 │   │   ├── MonacoEditor.ts           # EditorModel subclass — composes TextFileModel, hosts Monaco
 │   │   ├── MonacoBodyView.ts         # Native Monaco body, project binding and per-page diagnostics

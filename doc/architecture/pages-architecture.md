@@ -238,7 +238,7 @@ descriptors rather than restored sidebar state.
   activation order.
 - **Navigation:** `await page.setMainEditor(newEditor)` — full lifecycle swap (beforeNavigateAway, dispose old, notify secondaries)
 - **Reopen:** `PagesLifecycleModel.openFile()` shows an existing page and invokes its main editor's optional `onReopen(pipe?)` hook with the newly resolved pipe. The hook returns `true` to take ownership; otherwise the lifecycle disposes the pipe. Editors can use this to retry a failed source without replacing the page.
-- **Duplicate:** `duplicatePage()` flushes the source page before copying its descriptor, then assigns fresh page/editor identities. For editors with a content host, the host state uses the fresh editor id and its cache files are copied under that id so the duplicate restores independently.
+- **Duplicate:** `duplicatePage()` flushes the source page before copying its descriptor, then assigns fresh page/editor identities. For editors with a content host, the host state uses the fresh editor id and its cache files are copied under that id so the duplicate restores independently. A draft that cannot be written stops Duplicate, and Move to another window, with a message.
 - **Closed:** `page.close()` → checks unsaved → `onClose()` → `detachPage` → `removePage` → `page.dispose()`
 
 An editorless page that has contributed panels is closed automatically when its composed panel set
@@ -328,9 +328,9 @@ first `await` and first write. `linkToLinkData` removes the field, so a stored l
 
 What the flag changes:
 
-- **Disk.** The page is left out of the window state file and recent files. `fs.keepCacheInMemory(id)` keeps
+- **Disk.** The page is left out of the window state file and recent files. `editorCache.keepInMemory(id)` keeps
   its editor and content-host cache files in memory, and is called before the editor's first write;
-  `CacheFileProvider` neither reads nor writes a file for such an id.
+  `EditorDraftStore` then writes no file for such an id.
 - **Tab actions.** No move to another window and no duplicate (`page-tab-state.ts`); there is no quit prompt.
 - **Grouped output.** It goes only into an empty or already session-only page, which is marked first.
 - **Agents.** A `"user"` page is listed as "Private page" and its members refuse with `private-page`; the app
@@ -539,6 +539,7 @@ When a tab is dragged to another window:
 2. **Main process** — `DragModel` collects drag events (debounced 100ms) from source and target windows, then calls `movePageToWindow()` in [`open-windows.ts`](../../src/main/open-windows.ts).
 3. **Source window** — main sends the `movePageOut` renderer request and waits for its reply:
    - `movePageOut(pageId, signal)` calls `page.saveState()` to flush every editor's cache (unsaved text, image annotations, sidebar) to disk
+   - Calls `handOver()` on each content host, so the source window stops watching the source and writing the draft
    - Returns null and keeps the page when it cannot move (`canBeginDetach` false, which includes session-only pages) or main's move deadline passed during the save; main then fails the move
    - Calls `detachPage()` — unsubscribes but does NOT dispose. **Cache files survive.**
    - Calls `removePage()` — removes from arrays (or closes the window when it was the last page; the close round-trip lets the reply reach main first)
@@ -804,6 +805,13 @@ instead lets `window-all-closed` run. On quit, `main-setup.ts` runs the explicit
 named pre-gate cleanup and module-service quit gate, then disposes the app-level
 main services through the reverse-ordered table in `main-services.ts`. The
 `window.close-to-tray` setting is simply a choice between those two paths.
+
+**What "save all page state" means** (`save-window-state.ts`). Every page is asked to save; one
+failure does not stop the others, and the window state is written anyway before the error reaches the
+caller. A save longer than 1 s tells main to stop the 2 s watchdog; after 30 s the renderer gives up
+waiting. A quit still completes after a failed save (the draft store has reported it); a language
+reload does not happen. During normal use `PagesPersistenceModel.saveState` writes text drafts before
+a state file that says `modified`.
 
 **Policy rides on the reply, because main cannot read settings.** The main process
 never loads `appSettings.json` — settings live in the renderer. Rather than mirror

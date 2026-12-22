@@ -128,6 +128,13 @@ editor when available, or the guide contents otherwise.
 - Press `Ctrl+S` to save
 - Press `Ctrl+Shift+S` to Save As
 - Unsaved changes show a dot on the tab
+- If the file changed on disk after you opened or last saved it, saving asks first: **Overwrite**, **Reload**
+  (in the Text Editor, Undo brings your text back), **Compare** (both side by side) or **Cancel**
+- If the file's encoding cannot hold some characters of your text, saving offers **Save as UTF-8**
+- A background save (for example a board you are not looking at) asks nothing: a notification says the file
+  **was not saved**, and clicking it saves with the question
+- Unsaved changes survive a restart, whatever the file's encoding, also for files inside archives and for
+  encrypted files (they reopen locked). If Persephone cannot write or read them, it warns you
 
 ### Closing Files
 - Press `Ctrl+W` to close current tab

@@ -27,6 +27,7 @@ interface HostSlice {
     content: string;
     language: string | undefined;
     encrypted: boolean | undefined;
+    unlocked: boolean;
     filePath: string | undefined;
 }
 
@@ -35,8 +36,14 @@ function selectHostSlice(state: TextFileEditorModelState): HostSlice {
         content: state.content,
         language: state.language,
         encrypted: state.encrypted,
+        unlocked: state.password !== undefined,
         filePath: state.filePath,
     };
+}
+
+/** Locked, unlocked or plain: a change of kind replaces the whole model. */
+function sliceKind(slice: HostSlice): string {
+    return slice.unlocked ? "unlocked" : slice.encrypted ? "locked" : "plain";
 }
 
 function projectSliceKey(slice: HostSlice): string {
@@ -76,6 +83,7 @@ export class MonacoBodyView extends VanillaView<{ model: MonacoEditor }> {
     private projectBinding: ProjectPageBinding | undefined;
     private projectBindingUnsub: (() => void) | undefined;
     private projectKey = "";
+    private shownKind = "";
     private projectActive = false;
     private readonly projectActiveListeners = new Set<(active: boolean) => void>();
     private diagnostics: { dispose(): void } | undefined;
@@ -172,6 +180,7 @@ export class MonacoBodyView extends VanillaView<{ model: MonacoEditor }> {
             ...this.hostViewProps(slice),
         }));
         this.hostView = view;
+        this.shownKind = sliceKind(slice);
         this.root.append(view.root);
         view.mount();
 
@@ -262,7 +271,10 @@ export class MonacoBodyView extends VanillaView<{ model: MonacoEditor }> {
         const view = this.hostView;
         if (!view?.isReady) return;
         view.update(this.hostViewProps(slice));
-        view.setValue(slice.content);
+        const kind = sliceKind(slice);
+        if (kind === this.shownKind) view.setValue(slice.content);
+        else view.resetValue(slice.content);
+        this.shownKind = kind;
         const projectKey = projectSliceKey(slice);
         if (projectKey !== this.projectKey) {
             this.projectKey = projectKey;

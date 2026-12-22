@@ -191,6 +191,10 @@ export class LinkEditor
         this.treeProviderHost.reset();
     }
 
+    protected override flushPendingEdits(): void {
+        if (this.hasUnserializedChanges) this.onDataChanged();
+    }
+
     protected untitledName(): string {
         return "untitled.link.json";
     }

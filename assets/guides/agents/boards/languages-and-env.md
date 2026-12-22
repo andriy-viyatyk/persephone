@@ -126,3 +126,5 @@ await persephone.var.delete("OLD_TOKEN");
 board's namespace. `keys()` returns the same key-name list as `list()`. All calls are async and can
 reject (not configured / locked / user declined); handle rejection gracefully (e.g. show a
 "configure your connection" prompt in the board's UI).
+`set` and `delete` (also `boardVars.set`) reject when the file cannot be read or saved, and nothing is
+stored; a board gets `error.code === "board-vars-unavailable"`.

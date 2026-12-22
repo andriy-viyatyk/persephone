@@ -14,6 +14,7 @@ import { RestoreFailedEditor } from "../../editors/restore-failed/RestoreFailedE
 import { attachExplorer } from "../../editors/explorer/page-explorer";
 import { appWindow } from "../window";
 import { fs as appFs } from "../fs";
+import { editorCache } from "../editor-cache";
 import { PageModel } from "./PageModel";
 import { RecoveryPlaceholder } from "./RecoveryPlaceholder";
 import { normalizePageDescriptor, normalizePinSide } from "./descriptor-migrations";
@@ -50,6 +51,15 @@ export class PagesPersistenceModel {
     private restored = false;
 
     saveState = async (): Promise<void> => {
+        if (!this.restored || appWindow.isEphemeral) return;
+        // A draft is on disk before the state says `modified`. Failures are reported by the draft store.
+        await Promise.allSettled(this.model.state.get().pages.flatMap((page) => page.editors)
+            .map(async (editor) => editor.contentHost?.drafts.flushOnce()));
+        await this.writeState();
+    };
+
+    /** Write the window state as it is now. */
+    writeState = async (): Promise<void> => {
         if (!this.restored || appWindow.isEphemeral) return;
 
         const { pages, leftRight } = this.model.state.get();
@@ -108,7 +118,7 @@ export class PagesPersistenceModel {
 
     createStartupPlaceholder = (descriptor: PageDescriptor): PageModel => {
         const ids = descriptor.editors.map((editor) => editor.id).filter(Boolean);
-        appFs.protectCacheIds(ids);
+        editorCache.protectIds(ids);
         try {
             const page = this.createRestoreFailedPage(descriptor, new Error(t("editors.restoreFailedTitle")),
                 (placeholder) => this.model.startupRestore.retryPage(placeholder));
@@ -118,14 +128,14 @@ export class PagesPersistenceModel {
             });
             return page;
         } catch (error) {
-            appFs.releaseCacheIds(ids);
+            editorCache.releaseIds(ids);
             throw error;
         }
     };
 
     restorePage = async (descriptor: PageDescriptor, options: PageRestoreOptions = {}): Promise<PageModel | null> => {
         const ids = descriptor.editors.map((editor) => editor.id);
-        appFs.protectCacheIds(ids);
+        editorCache.protectIds(ids);
         let transferred = false;
         try {
             const result = await this.constructPage(descriptor, options);
@@ -135,7 +145,7 @@ export class PagesPersistenceModel {
             transferred = true;
             return page;
         } finally {
-            if (!transferred) appFs.releaseCacheIds(ids);
+            if (!transferred) editorCache.releaseIds(ids);
         }
     };
 

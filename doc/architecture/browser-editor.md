@@ -1254,7 +1254,7 @@ Each browser profile can be associated with a `.link.json` bookmarks file. A con
 BrowserEditor
     └─ BrowserBookmarksModel
         └─ BrowserBookmarks
-            ├─ TextFileModel — file I/O, encryption, FileWatcher, auto-save
+            ├─ TextFileModel — file I/O, encryption, source watch
             └─ LinkEditor   — parsed link data, categories, tags, filters
 ```
 
@@ -1262,7 +1262,7 @@ BrowserEditor
 UI actions, and disposal. `BrowserBookmarks` wraps the file and structured-data models. `TextFileModel`
 handles reading/writing the `.link.json` file (including encryption/decryption), while `LinkEditor`
 provides the structured data layer. Every mutation flows through `LinkEditor.onDataChanged()` to
-`TextFileModel.changeContent()` and its debounced save.
+`TextFileModel.changeContent()`; `BrowserBookmarks` saves it after a short debounce with `saveFile(false, "notify")`, so a refused save shows a toast instead of a dialog, and flushes a pending save on dispose.
 
 ### Initialization Flow
 

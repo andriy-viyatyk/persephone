@@ -290,7 +290,8 @@ class OpenWindows {
         const data = this.findWindowDataByWindow(browserWindow);
         const win = data?.window;
         if (!win) return;
-        // Both keep the window: "prompting" waits for the user's answer, "cancel" is that answer.
+        // Both keep the window: "prompting" means "still working or waiting for the user", "cancel" is the
+        // user's answer.
         if (result.outcome === "prompting" || result.outcome === "cancel") {
             if (win.quitTimeout) clearTimeout(win.quitTimeout);
             win.quitTimeout = null;

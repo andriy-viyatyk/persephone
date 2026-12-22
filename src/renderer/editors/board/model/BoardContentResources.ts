@@ -81,7 +81,7 @@ export class BoardContentResources {
                 pipe.dispose();
                 pipe = createPipeFromDescriptor(descriptor);
                 filePath = canonicalPath;
-            } else if (!["http", "data", "cache", "mneme", "guide"].includes(descriptor.provider.type)) {
+            } else if (!["http", "data", "mneme", "guide"].includes(descriptor.provider.type)) {
                 if (!boardRegistry.grant(boardRoot)?.allows("service")) {
                     throw BoardGrant.deny("service");
                 }

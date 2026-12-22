@@ -37,6 +37,8 @@ export interface ContentHostSlotOptions<T extends EditorStateBase = EditorStateB
     readonly onAttached?: (host: TextFileModel) => void;
     readonly onExtracted?: () => void;
     readonly onHostStateChanged?: (host: TextFileModel) => void;
+    /** Writes the editor's still-pending text into the host. Synchronous. */
+    readonly flushPendingEdits?: () => void;
 }
 
 export interface ContentHostTransferOptions {
@@ -85,6 +87,8 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     adopt(host: TextFileModel): void {
         this._host = host;
         this.teardownSubscriptions();
+        const flush = this.options.flushPendingEdits;
+        if (flush) this.registerSubscription(host.setPendingEditsHook(() => flush()));
         this.registerSubscription(host.state.subscribe(() => {
             this.owner.descriptorChanged.send(undefined);
             this.options.onHostStateChanged?.(host);
@@ -178,7 +182,9 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     }
 
     write(content: string, byUser?: boolean): void {
-        if (!this._host) return;
+        // A late debounced write, a log append or a board write would replace cipher text with plain
+        // text that has no password.
+        if (!this._host || this._host.encrypted) return;
         this.echoGuard.arm(content);
         this._host.changeContent(content, byUser);
     }

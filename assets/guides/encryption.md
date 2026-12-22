@@ -15,7 +15,7 @@ persephone can encrypt and decrypt text files using a password. Encrypted files 
 3. Enter a password and confirm it
 4. Click **Encrypt**
 
-The file content is now encrypted. A lock icon appears on the tab to indicate the file is encrypted. Save the file to persist the encryption to disk.
+The content in the editor is now encrypted and the tab is modified. The file does not change until you save.
 
 ## Opening an Encrypted File
 
@@ -33,7 +33,13 @@ If the password is correct, the file content is decrypted and displayed in the e
 1. Right-click the tab of a decrypted file
 2. Select **Change Password**
 3. Enter the new password and confirm it
-4. Click **Encrypt**
+4. Click **Change Password**
+
+The document stays unlocked. The file keeps the old password until you save.
+
+## Locking again
+
+Click the open lock (🔓) on the tab. Unsaved edits stay in the locked text. Save writes it.
 
 ## Removing Encryption
 
@@ -43,7 +49,26 @@ To permanently remove encryption from a file:
 2. Right-click the tab
 3. Select **Make Unencrypted**
 
-The file reverts to plain text. Save to persist the change.
+The document becomes plain text. The file stays encrypted until you save.
+
+## Saving and copies
+
+Save and Save As of an unlocked document write encrypted text (UTF-8). Use **Make Unencrypted** for a
+plain copy. After a restart an unsaved encrypted document opens locked; unlock it to see your edits.
+If the file changed on disk, saving asks first. **Compare** opens the disk version unlocked with the same
+password, so its draft is encrypted too.
+View settings of an encrypted file (columns, filters, word wrap and the like) are not kept over a
+restart.
+
+## A file that rejects its new password
+
+Persephone 5.0.25 and earlier could encrypt a file twice on **Change Password**, with the new password
+inside and the old one outside. To rescue such a file:
+
+1. Unlock it with the **old** password. The text shown begins with `ENC-v001:`.
+2. Right-click the tab and select **Make Unencrypted**. The document is now locked again, in memory only.
+3. Unlock it with the **new** password.
+4. Save.
 
 ## Keyboard Shortcuts
 

@@ -8,7 +8,6 @@ import type { ITransformer, ITransformerDescriptor } from "../api/types/io.trans
 import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
 import { ContentPipe } from "./ContentPipe";
 import { FileProvider } from "./providers/FileProvider";
-import { CacheFileProvider } from "./providers/CacheFileProvider";
 import { HttpProvider } from "./providers/HttpProvider";
 import { DataUrlProvider } from "./providers/DataUrlProvider";
 import { MnemeProvider } from "./providers/MnemeProvider";
@@ -503,7 +502,6 @@ export function createPipeFromDescriptor(descriptor: IPipeDescriptor): IContentP
 // ── Built-in provider and transformer registrations ─────────────────────────
 
 registerProvider("file", (config) => new FileProvider(config.path as string), { origin: "platform" });
-registerProvider("cache", (config) => new CacheFileProvider(config.pageId as string), { origin: "platform" });
 registerProvider("http", (config) => new HttpProvider(
     config.url as string,
     {

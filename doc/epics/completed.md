@@ -1,3 +1,19 @@
+## EPIC-255 — Text document core: drafts, save and encryption that never lose text
+
+Completed 2026-12-22. Roadmap item 1.1 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) with CORE-B10
+(decision D4) added. Three owners replace the cloned draft pipe, the unchecked async flows and the disk re-reads:
+`EditorDraftStore` (UTF-8 drafts, atomic, encrypted or not at all, old drafts migrate), `document-state.ts` with
+`TextFileEncryptionModel.transition` (lock, unlock and password changes work in memory; only a save writes), and `SourceSync`
+(one queue per document, baseline and stamp, the question when the file changed on disk). Cache files moved from `fs.ts` to
+`editor-cache.ts`. No bridge change; 25 new messages in all 17 packs. Planned and implemented by Sonnet 5.6; plans and the
+whole diff reviewed line by line by Opus 5.6. UI tests, full suite stopped by the user's decision after 103 modules: 793
+passed, 0 failed, 5 skipped; three small fixes and one new test came after it and were not run.
+[Epic doc](EPIC-255.md).
+
+- [x] US-2458: unsaved text survives restart, move and Duplicate for every encoding, archive entries and encrypted files.
+- [x] US-2459: lock, unlock, Change Password and Make Unencrypted keep the text and write nothing before a save.
+- [x] US-2460: a save or reload never replaces newer text; saving over a changed file asks; lossy encodings ask for UTF-8.
+
 ## EPIC-254 — A test runner that cannot pass by mistake, and seven quick bug fixes
 
 Completed 2026-12-22. Roadmap items 0.4 and 0.6 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md),

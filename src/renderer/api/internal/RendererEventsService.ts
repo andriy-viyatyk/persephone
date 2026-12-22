@@ -190,6 +190,7 @@ export class RendererEventsService {
             window.location.reload();
         } catch (err: unknown) {
             console.error("Failed to save pages before language reload:", errMessage(err));
+            void ui.notify(t("settings.languageReloadBlocked"), "error");
         }
     };
 

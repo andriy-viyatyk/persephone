@@ -9,6 +9,7 @@ import { newTextFileModel } from "../../editors/content-host/TextFileModel";
 import { isFocusInSidebar } from "../../core/utils/focus-utils";
 import { fileIdentity, fpBasename, isVirtualPath } from "../../core/utils/file-path";
 import { fs as appFs } from "../fs";
+import { editorCache } from "../editor-cache";
 import { ui } from "../ui";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
@@ -141,7 +142,7 @@ async function buildEditor(
     sessionOnly: boolean,
 ): Promise<EditorModel> {
     /** Before the first write of a restore. */
-    const keep = (editor: { readonly id: string }): void => { if (sessionOnly) appFs.keepCacheInMemory(editor.id); };
+    const keep = (editor: { readonly id: string }): void => { if (sessionOnly) editorCache.keepInMemory(editor.id); };
     if (!isVirtualPath(newFilePath) && !(await appFs.exists(newFilePath))) {
         if (options?.historyMove) throw new Error("History source no longer exists.");
         ui.notify(t("api.fileNotFound", { name: fpBasename(newFilePath) }), "error");

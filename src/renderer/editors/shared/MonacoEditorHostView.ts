@@ -169,6 +169,20 @@ export class MonacoEditorHostView extends VanillaView<MonacoEditorHostProps> {
         }
     }
 
+    /** Replace the whole text: no undo back to the old one, and line endings are read from the new text. */
+    public resetValue(value: string): void {
+        const editor = this.assertReady();
+        const model = editor.getModel();
+        if (!model || model.getValue() === value) return;
+        const previousSuppression = this.suppressOnChange;
+        this.suppressOnChange = true;
+        try {
+            editor.setValue(value);
+        } finally {
+            this.suppressOnChange = previousSuppression;
+        }
+    }
+
     public setLanguage(language: string | undefined): void {
         const editor = this.assertReady();
         const nextLanguage = language ?? "plaintext";

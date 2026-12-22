@@ -10,7 +10,7 @@ import { newTextFileModel } from "../../editors/content-host/TextFileModel";
 import { attachExplorer } from "../../editors/explorer/page-explorer";
 import { api } from "../../../ipc/renderer/api";
 import { recent } from "../recent";
-import { fs as appFs } from "../fs";
+import { editorCache } from "../editor-cache";
 import { editorRegistry } from "../../editors/base/editorRegistry";
 import { PageModel } from "./PageModel";
 import { navigatePageTo, type NavigatePageToOptions } from "./PageNavigator";
@@ -196,7 +196,7 @@ export class PagesLifecycleModel {
             const editor = await constructEditorFromFile(filePath ?? "", pipe, target, title, {
                 forceText: options?.forceTextEditor,
             });
-            if (page.sessionPrivacy) appFs.keepCacheInMemory(editor.id);
+            if (page.sessionPrivacy) editorCache.keepInMemory(editor.id);
             if (sourceLink) {
                 (editor.contentHost ?? editor).state.update((state) => { state.sourceLink = sourceLink; });
             }
@@ -210,7 +210,7 @@ export class PagesLifecycleModel {
     addEmptyPage = (options?: PageSessionOptions): PageModel => {
         const privacy = this.sessionPrivacy(options?.sessionOnly, true);
         const emptyFile = newTextFileModel("");
-        if (privacy) appFs.keepCacheInMemory(emptyFile.id);
+        if (privacy) editorCache.keepInMemory(emptyFile.id);
         emptyFile.restore();
         return this.addPage(createEditorFromContentHost(emptyFile), undefined, undefined, {
             sessionOnly: privacy ?? false,
@@ -235,7 +235,8 @@ export class PagesLifecycleModel {
         title: string,
         content?: string,
         editorSettings?: Record<string, unknown>,
-        options?: PageSessionOptions,
+        /** `password`: the content is the plain text of an unlocked document; its draft is written encrypted. */
+        options?: PageSessionOptions & { password?: string },
     ): PageModel => {
         if (typeof editor !== "string") {
             throw new Error(
@@ -256,12 +257,16 @@ export class PagesLifecycleModel {
         }
         const privacy = this.sessionPrivacy(options?.sessionOnly, !content);
         const editorModel = newTextFileModel("");
-        if (privacy) appFs.keepCacheInMemory(editorModel.id);
+        if (privacy) editorCache.keepInMemory(editorModel.id);
         editorModel.state.update((s) => {
             s.title = title;
             s.language = language;
             s.editor = editorRegistry.validateForLanguage(editor, language) as EditorView;
         });
+        // Before the content: the first draft must already be encrypted.
+        if (options?.password) {
+            editorModel.encryption.applySource({ content: "", password: options.password, encoding: "utf-8" });
+        }
         if (content) {
             editorModel.changeContent(content);
         }
@@ -294,7 +299,7 @@ export class PagesLifecycleModel {
         const { title: normalizedTitle, content } = buildLinkEditorContent(links, title);
 
         const editorModel = newTextFileModel("");
-        if (privacy) appFs.keepCacheInMemory(editorModel.id);
+        if (privacy) editorCache.keepInMemory(editorModel.id);
         editorModel.state.update((s) => {
             s.title = normalizedTitle;
             s.language = "json";
@@ -389,7 +394,7 @@ export class PagesLifecycleModel {
             async () => {
                 if (request.folderPath !== undefined) {
                     const folderEditor = await createEditorFromFolder(request.target ?? "", request.folderPath);
-                    if (privacy) appFs.keepCacheInMemory(folderEditor.id);
+                    if (privacy) editorCache.keepInMemory(folderEditor.id);
                     return folderEditor;
                 }
                 const constructed = await constructEditorFromFile(
@@ -402,7 +407,7 @@ export class PagesLifecycleModel {
                         selectPreview: false,
                     },
                 );
-                if (privacy) appFs.keepCacheInMemory(constructed.id);
+                if (privacy) editorCache.keepInMemory(constructed.id);
                 const defersRestore = constructed.deferRestoreOnOpen;
                 if (!defersRestore) await constructed.restore();
                 return constructed;
@@ -476,7 +481,7 @@ export class PagesLifecycleModel {
             const pipe = await pipeFromSourcePath(path);
             const editor = await guard(t("api.failedToOpenNamedFile", { name: fpBasename(path) }), async () => {
                 const constructed = await constructEditorFromFile(path, pipe);
-                if (privacy) appFs.keepCacheInMemory(constructed.id);
+                if (privacy) editorCache.keepInMemory(constructed.id);
                 await constructed.restore();
                 return constructed;
             });
@@ -597,6 +602,8 @@ export class PagesLifecycleModel {
         if (signal?.aborted) return null;
         const descriptor = page.getDescriptor();
         const closeWindow = this.model.state.get().pages.length === 1;
+        // The target owns the drafts from here; both branches leave the source models alive.
+        for (const editor of page.editors) editor.contentHost?.handOver();
 
         if (closeWindow) {
             this.model.removePage(page, { save: "debounced", ensureActivePage: false });
@@ -642,7 +649,7 @@ export class PagesLifecycleModel {
         const editorsWithFreshIds = await Promise.all(sourceDesc.editors.map(async (e) => {
             const id = crypto.randomUUID();
             const sourceEditor = page.editors.find((editor) => editor.id === e.id);
-            if (sourceEditor?.ownsDuplicateCache()) await appFs.copyCacheFiles(e.id, id);
+            if (sourceEditor?.ownsDuplicateCache()) await editorCache.copyFiles(e.id, id);
             if (!e.host) return { ...e, id };
             return { ...e, id, host: { ...e.host, state: { ...e.host.state, id } } };
         }));

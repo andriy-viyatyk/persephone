@@ -39,22 +39,25 @@ export interface ITextEditor {
     /** Whether the text content is encrypted, or undefined while no text host is attached. */
     readonly encrypted: boolean | undefined;
 
-    /** Whether this encrypted file is currently unlocked, or undefined while no text host is attached. */
+    /** Whether an encrypted document is unlocked. Save As keeps it encrypted. Undefined while no
+     *  text host is attached. */
     readonly decrypted: boolean | undefined;
 
     /** Whether this text file has encryption state, or undefined while no text host is attached. */
     readonly withEncryption: boolean | undefined;
 
-    /** Open the button/cancel-only password dialog to encrypt or unlock the file. */
+    /** Ask the user for a password to encrypt, unlock or change it; you never see it. Writes nothing
+     *  until saveFile. */
     showEncryptionDialog(message?: string): Promise<void>;
 
-    /** Encrypt with the current in-memory password without accepting a password value. */
+    /** Lock an unlocked document with the password in memory; writes nothing. */
     encryptWithCurrentPassword(): Promise<void>;
 
-    /** Remove encryption from the file content. */
+    /** Remove encryption from an unlocked document; the file changes only on save. */
     makeUnencrypted(): Promise<void>;
 
-    /** Save the text file, optionally using Save As. */
+    /** Save the text file, optionally using Save As. Throws without writing when the file changed on disk or
+     *  its encoding cannot hold the text; the error says what to do. */
     saveFile(saveAs?: boolean): Promise<boolean>;
 
     /** Rename the text file on disk. */

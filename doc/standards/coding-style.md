@@ -367,7 +367,8 @@ const nodefs = require("fs");
 - `path-watch.ts` — synchronous folder recovery probe; importing `app.fs` would create a cycle
 - `content/providers/FileProvider.ts` — low-level binary I/O provider that intentionally bypasses `app.fs` archive transparency
 - `content/providers/file-write-session.ts` — staged chunked-write file handle (open "wx", positional write, rename) next to the target; app.fs has no handle API and must not route this through archive transparency
-- `content/providers/CacheFileProvider.ts` — low-level cache I/O provider for content pipe cache files
+- `api/editor-cache.ts` — cache files of a page (read, copy, delete)
+- `api/editor-draft-store.ts` — atomic writes of unsaved-work drafts
 - `content/tree-providers/FileTreeProvider.ts` — filesystem tree provider that intentionally bypasses `app.fs` archive transparency (archive browsing is handled by ArchiveTreeProvider)
 - `editors/base/folder-markers.ts` — synchronous local marker probe used by the folder matcher; path operations still go through `file-path`
 - `content/tree-providers/ArchiveTreeProvider.ts` — archive tree provider, uses `path.basename`/`path.extname` on plain filenames (not archive-aware path operations)

@@ -72,15 +72,25 @@ function defaultTextEncoding(): string {
 }
 
 /**
+ * An encrypted document stored as ASCII. Its Base64 is random, and jschardet reads about 1% of such
+ * files as UTF-7, so cipher text is never guessed at and never decoded with a remembered guess.
+ */
+function isAsciiCipherText(buffer: Buffer): boolean {
+    return buffer.subarray(0, 5).toString("latin1") === "ENC-v"
+        && /^ENC-v\d+:[A-Za-z0-9+/=\s]*$/.test(buffer.toString("latin1"));
+}
+
+/**
  * Decode a binary buffer to string with automatic encoding detection.
  *
  * Detection order:
  * 1. BOM (UTF-8-BOM, UTF-16LE, UTF-16BE) — O(1)
  * 2. Skip detection for files >20MB (use UTF-8)
- * 3. Explicit encoding override (if provided)
- * 4. jschardet detection (above DETECTION_MIN_CONFIDENCE)
- * 5. UTF-8 without replacement characters
- * 6. Fallback: Windows-1251 on Windows; supported legacy charset from locale elsewhere, else UTF-8
+ * 3. ASCII cipher text is UTF-8, whatever the override says
+ * 4. Explicit encoding override (if provided)
+ * 5. jschardet detection (above DETECTION_MIN_CONFIDENCE)
+ * 6. UTF-8 without replacement characters
+ * 7. Fallback: Windows-1251 on Windows; supported legacy charset from locale elsewhere, else UTF-8
  */
 export function decodeBuffer(buffer: Buffer, encoding?: string, diagnostic?: CodecDiagnostic): DecodedText {
     // BOM detection
@@ -97,6 +107,10 @@ export function decodeBuffer(buffer: Buffer, encoding?: string, diagnostic?: Cod
     // Large files: skip detection
     if (buffer.length > LARGE_FILE_THRESHOLD) {
         return { content: buffer.toString("utf-8"), encoding: "utf-8" };
+    }
+
+    if (isAsciiCipherText(buffer)) {
+        return { content: buffer.toString("latin1"), encoding: "utf-8" };
     }
 
     // Explicit encoding override
@@ -164,5 +178,33 @@ export function encodeString(content: string, encoding?: string, diagnostic?: Co
             diagnostic?.("encode", enc, error);
             return Buffer.from(content, "utf-8");
         }
+    }
+}
+
+/**
+ * Decode a draft written by 5.0.25 or earlier. Such drafts are UTF-8 in most cases (also for non-UTF-8 sources
+ * and archive entries); after a restart, rename or Save As some were written in the source encoding.
+ */
+export function decodeLegacyDraft(buffer: Buffer, sourceEncoding?: string): string {
+    const source = sourceEncoding?.toLowerCase();
+    try {
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+        // BOM-less UTF-16 is often valid UTF-8 full of NUL characters.
+        if (!(source?.startsWith("utf-16") && text.includes("\0"))) return text;
+    } catch { /* not UTF-8 */ }
+    const hasUtf16Bom = buffer.length >= 2
+        && ((buffer[0] === 0xff && buffer[1] === 0xfe) || (buffer[0] === 0xfe && buffer[1] === 0xff));
+    if (!hasUtf16Bom && source && iconv.encodingExists(source)) return iconv.decode(buffer, source);
+    return decodeBuffer(buffer).content;
+}
+
+/** False when saving `content` in `encoding` would change characters. */
+export function canEncode(content: string, encoding?: string): boolean {
+    const enc = encoding?.toLowerCase() || "utf-8";
+    if (/^utf-?(8|16|32)/.test(enc)) return true;
+    try {
+        return iconv.decode(iconv.encode(content, enc), enc, { stripBOM: false }) === content;
+    } catch {
+        return true; // `encodeString` writes UTF-8 for an unknown codec.
     }
 }

@@ -56,6 +56,7 @@ export abstract class TextHostEditorModel<
                 resolveTextHostDisplayTitle(hostTitle, filePath, currentTitle, this.untitledName()),
             onAttached: (host) => this.onHostAttached(host),
             onExtracted: () => this.onHostExtracted(),
+            flushPendingEdits: () => this.flushPendingEdits(),
         });
     }
 
@@ -75,6 +76,11 @@ export abstract class TextHostEditorModel<
 
     /** Called after switch, successful restore, or open-file bootstrap. */
     protected onHostAttached(_host: TextFileModel): void {
+        // Override in subclasses.
+    }
+
+    /** Write what this editor still holds (debounced) into the host, synchronously. No drafts. */
+    protected flushPendingEdits(): void {
         // Override in subclasses.
     }
 

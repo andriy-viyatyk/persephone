@@ -1,58 +1,40 @@
-import { fs } from "../../api/fs";
-import { guard } from "../../core/utils/guard";
+import { EditorDraftStore } from "../../api/editor-draft-store";
+import { t } from "../../../shared/i18n/t";
 import type { ImageAnnotationModel } from "./ImageAnnotationModel";
 
 // Debounce consolidates dense pen gestures while saveState() still flushes the latest snapshot.
 const ANNOTATION_SAVE_DEBOUNCE_MS = 250;
 
 export class ImageAnnotationStore {
-    private timer: ReturnType<typeof setTimeout> | undefined;
-    private pending: Promise<void> = Promise.resolve();
-    private disposed = false;
-    private generation = 0;
+    private size = { width: 0, height: 0 };
+    private readonly drafts: EditorDraftStore;
 
     /** `editorId` is read on each use: a restored editor gets its saved id stamped after construction. */
-    constructor(private readonly editorId: () => string, private readonly model: ImageAnnotationModel) {}
+    constructor(editorId: () => string, model: ImageAnnotationModel) {
+        this.drafts = new EditorDraftStore({
+            id: editorId,
+            name: "annotations",
+            delayMs: ANNOTATION_SAVE_DEBOUNCE_MS,
+            label: () => t("editors.imageViewer"),
+            content: () => model.markCount
+                ? { text: model.serialize(this.size.width, this.size.height) }
+                : undefined,
+        });
+    }
 
-    async read(): Promise<string | undefined> { return fs.getCacheFile(this.editorId(), "annotations"); }
+    async read(): Promise<string | undefined> { return (await this.drafts.read())?.text; }
 
     schedule(width: number, height: number): void {
-        if (this.disposed) return;
-        this.generation++;
-        if (this.timer) clearTimeout(this.timer);
-        this.timer = setTimeout(() => { this.timer = undefined; this.enqueue(width, height); }, ANNOTATION_SAVE_DEBOUNCE_MS);
+        this.size = { width, height };
+        this.drafts.schedule();
     }
 
     async flush(width: number, height: number): Promise<void> {
-        if (this.timer) { clearTimeout(this.timer); this.timer = undefined; }
-        this.enqueue(width, height);
-        await this.pending;
+        this.schedule(width, height);
+        await this.drafts.flush();
     }
 
-    async delete(): Promise<void> {
-        if (this.timer) { clearTimeout(this.timer); this.timer = undefined; }
-        this.generation++;
-        const generation = this.generation;
-        this.pending = this.pending.then(() => guard("Failed to clear image annotations", async () => {
-            if (generation === this.generation) await fs.deleteCacheFile(this.editorId(), "annotations");
-        }));
-        await this.pending;
-    }
+    async delete(): Promise<void> { await this.drafts.clear(); }
 
-    async dispose(): Promise<void> {
-        this.disposed = true;
-        if (this.timer) clearTimeout(this.timer);
-        this.timer = undefined;
-        await this.pending;
-    }
-
-    private enqueue(width: number, height: number): void {
-        const generation = this.generation;
-        const serialized = this.model.markCount ? this.model.serialize(width, height) : undefined;
-        this.pending = this.pending.then(() => guard("Failed to save image annotations", async () => {
-            if (generation !== this.generation) return;
-            if (serialized) await fs.saveCacheFile(this.editorId(), serialized, "annotations");
-            else await fs.deleteCacheFile(this.editorId(), "annotations");
-        }));
-    }
+    async dispose(): Promise<void> { await this.drafts.dispose(); }
 }

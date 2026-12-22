@@ -212,7 +212,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
 
 ### 5.2 Phase 1: documents and data
 
-- **1.1 Text document core:** CORE-1, CORE-2, CORE-3. Fixes CORE-B1 to B8 (B7 in part). **The most valuable epic here.**
+- **1.1 Text document core: done** in [EPIC-255](../epics/EPIC-255.md): CORE-1, CORE-2, CORE-3. Fixes CORE-B1 to B8, with
+  CORE-B10 (D4) added.
 - **1.2 Durable files:** MAIN-7 and CORE-5, with PLAT-B1 and MAIN-B9.
 - **1.3 Grid write-back and editor switch:** EDC-2, EDC-3, and the EDC-B4 fix. (EDC-1: done in EPIC-253.)
 - **1.4 Tree and link operations:** EDT-2, EDT-3, EDT-6. (EDT-1: done in EPIC-253.)
@@ -322,12 +323,12 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [PLAT-B2](code-review-2026-12-21/02-board-platform.md) | High | Confirmed | A page move that fails after the source gave the page up loses the tab |
 | [CAT-B1](code-review-2026-12-21/03-catalogs-tools.md) | High | Confirmed | Removing a toolset that was published in place breaks all toolset catalog functions for good |
 | [CAT-B2](code-review-2026-12-21/03-catalogs-tools.md) | High | Confirmed | Release always fails for a toolset or site extension that was installed from a catalog |
-| [CORE-B1](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | Unsaved edits to a non-UTF-8 file come back as garbage after a restart, tab move or duplicate |
-| [CORE-B2](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | Unsaved edits to a file inside an archive are lost on restart, tab move or duplicate |
-| [CORE-B3](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | Locking or unlocking an encrypted file throws away unsaved edits |
-| [CORE-B4](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | "Change Password" encrypts the file twice; the new password then does not open it |
-| [CORE-B5](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | Save and reload write their result over text typed in the meantime |
-| [CORE-B6](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | Saving silently overwrites changes another program made to the same file |
+| [CORE-B1](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | Unsaved edits to a non-UTF-8 file come back as garbage after a restart, tab move or duplicate |
+| [CORE-B2](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | Unsaved edits to a file inside an archive are lost on restart, tab move or duplicate |
+| [CORE-B3](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | Locking or unlocking an encrypted file throws away unsaved edits |
+| [CORE-B4](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | "Change Password" encrypts the file twice; the new password then does not open it |
+| [CORE-B5](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | Save and reload write their result over text typed in the meantime |
+| [CORE-B6](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | Saving silently overwrites changes another program made to the same file |
 | [CORE-B11](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-252) | HTTP redirects send `Authorization` and `Cookie` to other sites |
 | [BRW-B1](code-review-2026-12-21/05-browser.md) | High | Fixed (EPIC-252) | `main.networkLog` shows agents the URLs of the user's Incognito and Tor pages |
 | [AUT-B1](code-review-2026-12-21/06-automation-testing.md) | High | Fixed (EPIC-254) | A dialog the user answered blocks all later automation on that tab |
@@ -344,8 +345,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [EDT-B2](code-review-2026-12-21/09-editors-tools.md) | High | Fixed (EPIC-253) | New File with an existing name silently empties that file |
 | [EDT-B3](code-review-2026-12-21/09-editors-tools.md) | High | Fixed (EPIC-253) | Rename onto an existing file replaces it silently |
 | [UI-B1](code-review-2026-12-21/10-uikit-shell.md) | High | Fixed (EPIC-253) | Confirmation dialogs never take keyboard focus |
-| [NAV-B1](code-review-2026-12-21/11-navigability.md) | High | Confirmed | Text typed while a save is running is marked as saved, then replaced by the disk version |
-| [NAV-B2](code-review-2026-12-21/11-navigability.md) | High | Confirmed | An external file change can overwrite text typed while the file is being re-read |
+| [NAV-B1](code-review-2026-12-21/11-navigability.md) | High | Fixed (EPIC-255) | Text typed while a save is running is marked as saved, then replaced by the disk version |
+| [NAV-B2](code-review-2026-12-21/11-navigability.md) | High | Fixed (EPIC-255) | An external file change can overwrite text typed while the file is being re-read |
 | [MAIN-B2](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Git commands that fail quietly are reported as success |
 | [MAIN-B3](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Renamed files lose their old path in the status list |
 | [MAIN-B4](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | A commit's file list is wrong for non-ASCII names, merges and renames |
@@ -375,10 +376,10 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CAT-B8](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | Installing or updating one item fetches every enabled repository again and waits for the slowest |
 | [CAT-B9](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | A failed update cannot be rolled back when offline or after a publish |
 | [CAT-B10](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Plausible | Install records can be lost when two writes overlap |
-| [CORE-B7](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | A modified tab whose draft is missing opens empty, and saving it empties the file |
-| [CORE-B8](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | A failed draft write counts as success, and a running one is not awaited |
+| [CORE-B7](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | A modified tab whose draft is missing opens empty, and saving it empties the file |
+| [CORE-B8](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | A failed draft write counts as success, and a running one is not awaited |
 | [CORE-B9](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Slow navigation in a page can replace the wrong editor and drop its edits |
-| [CORE-B10](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Characters the file's encoding cannot hold are saved as `?` |
+| [CORE-B10](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | Characters the file's encoding cannot hold are saved as `?` |
 | [CORE-B12](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | A compressed response that is cut off never finishes |
 | [CORE-B13](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-254) | Git Tree, Mneme, board and toolset links fail for paths outside Latin-1 |
 | [CORE-B14](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | A settings file with a syntax error is replaced by defaults at the next settings change |
@@ -426,8 +427,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [EDC-B10](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Compare mode marks a file as modified when it only changed on disk |
 | [EDC-B11](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Script and agent calls can overwrite a file the Grid could not read |
 | [EDC-B12](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Editing one cell can change the rest of a JSON file |
-| [EDC-B13](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Text typed while a changed file is being re-read is lost |
-| [EDC-B14](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | One failed autosave turns autosave off for that page |
+| [EDC-B13](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-255) | Text typed while a changed file is being re-read is lost |
+| [EDC-B14](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-255) | One failed autosave turns autosave off for that page |
 | [EDC-B15](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Headings in Cyrillic and other non-Latin scripts have no anchors |
 | [EDC-B16](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Ctrl+F in Markdown and Ctrl+Z in image drawing do not work with a non-Latin keyboard layout |
 | [EDT-B4](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Removing a link's image never saves |

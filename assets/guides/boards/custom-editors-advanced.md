@@ -137,6 +137,9 @@ page is still loading are held and applied, in order, once it has loaded.
 
 **Saving:** press **Ctrl+S** (or **Cmd+S**) anywhere in the board and Persephone saves the file through the pipe automatically — no board code required. A board that wants to handle the keystroke itself can call `event.preventDefault()` in its own key handler to opt out, in which case the automatic save stands down. `persephone.host.save()` is also available if you want to trigger a save from your own UI (e.g. a Save button).
 
+If the file changed on disk since it was loaded or last saved, Persephone asks **Overwrite / Reload / Compare /
+Cancel** before writing. When the board's page is not visible, it shows a notification instead; clicking it asks.
+
 **Example:** the DrawIO diagram viewer board renders a `.drawio` file's XML read via `persephone.host.getContent()`, and re-renders whenever `onContentChange()` fires. Switch to the Text Editor to hand-edit the raw XML — switching back to the board re-renders the diagram from your edits immediately — and Ctrl+S saves through the pipe with no board code at all.
 
 ## Stream-host editors — ranged pipe URLs without a materialized file

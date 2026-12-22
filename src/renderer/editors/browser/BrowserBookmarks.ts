@@ -16,7 +16,10 @@ export class BrowserBookmarks {
     /** IPageHost that hosts the Link editor's SecondaryViews panels in the
      *  browser empty page + bookmarks drawer. */
     readonly panelHost = new BrowserPanelHost();
-    private saveDebounced = debounce(() => this.textFileHost.saveFile(), 300);
+    private saveDebounced = debounce(() => {
+        // A reload may have arrived during the delay.
+        if (this.textFileHost.state.get().modified) void this.textFileHost.saveFile(false, "notify");
+    }, 300);
     private readonly subscriptions = new DisposableStore();
 
     constructor(filePath: string) {
@@ -73,18 +76,20 @@ export class BrowserBookmarks {
         // onDataChangedDebounced writes serialized state back to
         // host.changeContent which flips host.state.modified — that's the
         // trigger we watch here.
+        // By content, so an edit made during a write, or after a refused save, is saved too.
         this.subscriptions.add(this.textFileHost.state.subscribe(
-            (modified) => {
-                if (modified) {
-                    this.saveDebounced();
-                }
+            (content) => {
+                if (content !== undefined) this.saveDebounced();
             },
-            (state) => state.modified,
+            (state) => state.modified ? state.content : undefined,
         ));
         return true;
     }
 
     async dispose(): Promise<void> {
+        // An edit made just before closing is still waiting for the debounced save.
+        this.textFileHost.flushPendingEdits();
+        if (this.textFileHost.state.get().modified) await this.textFileHost.saveFile(false, "notify");
         // Detach the panel host first (clears linkEditor.page) so the editor's
         // teardown runs cleanly, then dispose the editor. LinkEditor.dispose
         // flushes its debounced save, tears down host subscriptions, and

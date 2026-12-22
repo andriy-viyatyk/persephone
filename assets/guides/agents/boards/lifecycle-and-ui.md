@@ -46,9 +46,11 @@ file content and file saving.
   "content-host"` or `"stream-host"` in the
   manifest) Persephone owns the file (pipe, encoding, encryption, auto-save, dirty tracking) and the
   board works with the content instead of a path: `host.getContent()` → `Promise<string>`,
-  `host.setContent(content)` (marks modified; a `getContent()` right after returns the written value),
+  `host.setContent(content)` (marks modified; a `getContent()` right after returns the written value. A write to a locked encrypted file is ignored),
   `host.onContentChange(cb)` (fires on external edits — e.g. the user switched to Monaco and back —
-  never for your own `setContent`), `host.getLanguage()`, `host.save()`. All of `host.*` is safe to
+  never for your own `setContent`), `host.getLanguage()`, `host.save()` (if the file changed on
+  disk or its encoding cannot hold the text, a visible page asks the user; a hidden page writes nothing and
+  shows a "was not saved" notification). All of `host.*` is safe to
   call at any time, first thing in your script included (it awaits the handshake internally). `Ctrl+S`
   saves automatically (no board code). The board and Monaco share one host, so they switch back and
   forth on the same file with no reload. On a plain board `getContent`/`getLanguage` reject and a

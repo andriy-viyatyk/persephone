@@ -5,11 +5,13 @@ import type { EditorDescriptor } from "../../../shared/persistence";
 import { editorRegistry } from "../base/editorRegistry";
 import { fpBasename } from "../../core/utils/file-path";
 import { ui } from "../../api/ui";
+import { pages } from "../../api/pages";
 import { TextFileModel, newTextFileModel } from "../content-host/TextFileModel";
 import { BoardEditorModel, type BoardEditorState } from "./BoardEditorModel";
 import { boardEditorId } from "../../../shared/board/board-editor-id";
 import type { BoardEditorId } from "../../../shared/editor-ids";
 import { errMessage } from "../../../shared/utils";
+import { DraftReadError } from "../../api/editor-draft-store";
 import { ContentHostSlot } from "../base/content-host-slot";
 
 interface BoardContentListener {
@@ -104,6 +106,8 @@ export class BoardContentEditorModel extends BoardEditorModel {
                 state.contentHostError = this.contentHostSlot.host?.io.providerError;
             });
         } catch (err) {
+            // An unreadable draft becomes the "restore failed" page with Retry.
+            if (err instanceof DraftReadError) throw err;
             const message = errMessage(err, "Failed to restore board content.");
             ui.notify(message, "error");
             this.state.update((state) => { state.contentHostError = message; });
@@ -141,7 +145,9 @@ export class BoardContentEditorModel extends BoardEditorModel {
     }
 
     override saveBoardContent(): void {
-        void this.contentHostSlot.host?.saveFile();
+        // A page the user does not see gets a toast, not a dialog.
+        const visible = !!this.page && pages.query.isPageVisible(this.page.id);
+        void this.contentHostSlot.host?.saveFile(false, visible ? "ask" : "notify");
     }
 
     override subscribeBoardContent(handler: (content: string) => void): (() => void) | undefined {

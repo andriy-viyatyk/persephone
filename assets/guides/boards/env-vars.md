@@ -74,6 +74,7 @@ await persephone.var.show();
 
 - `persephone.var.get(name, env?)` / `.set(name, value, env?)` / `.list(env?)` are always scoped to the **calling board's own namespace** — a board never passes a namespace, so it has no way to name and reach another board's variables.
 - **Every call is async and can reject**: storage not configured and you declined to create it, the file is locked and you cancelled or entered the wrong password, or a store error. A board should handle rejection gracefully (e.g. show its own "please configure your connection" message) instead of assuming the call always succeeds.
+- `set` and `delete` re-read the file before they change it, and fail with an error when it cannot be read or saved; the change is then not stored.
 - A board's namespace is its manifest's `author`/`name` (e.g. `"Persephone/Excel Viewer"`) when **both** fields are explicitly set in `board-manifest.json`; otherwise it falls back to the board's own root folder path. Changing `author`/`name` later re-namespaces the board and orphans its previously-stored variables — keep them stable once secrets are stored under them.
 
 ### Namespace collisions at registration

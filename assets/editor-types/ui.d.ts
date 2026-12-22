@@ -66,8 +66,8 @@ export interface IInputResult {
  * const password = await app.ui.password({ mode: "encrypt" });
  */
 export interface IPasswordOptions {
-    /** Dialog mode: "encrypt" shows confirm field, "decrypt" does not. Defaults to "decrypt". */
-    mode?: "encrypt" | "decrypt";
+    /** Dialog mode: "encrypt" and "change" show the confirm field, "decrypt" does not. Defaults to "decrypt". */
+    mode?: "encrypt" | "decrypt" | "change";
     /** Optional explanatory text shown above the password field — use it to say WHAT is being
      *  encrypted/decrypted and WHY the dialog appeared, so an unexpected prompt isn't confusing. */
     message?: string;

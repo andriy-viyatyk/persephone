@@ -219,7 +219,6 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Content pipe (including moved-source cloning) | `/src/renderer/content/ContentPipe.ts` |
 | Pipe status snapshots and loading/status UI (page badge/popover, stage list, loading shell) | `/src/renderer/components/pipe-status/` |
 | Content-pipe rate sampling | `/src/renderer/content/RateMeter.ts` |
-| Text source/cache pipe ownership | `/src/renderer/content/PipePair.ts`       |
 | Content pipe registry and script-provider shape validation (first-construction validation, cached verdicts, and registration diagnostics) | `/src/renderer/content/registry.ts` |
 | Board provider factory (constructs the renderer-side service delegate) | `/src/renderer/content/board-provider-factory.ts` |
 | Tree provider factory (maps built-in and accepted board tree types to providers) | `/src/renderer/content/tree-providers/tree-provider-factory.ts` |
@@ -242,7 +241,6 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Window focus order and reveal (focus history; `openWindows` owns it) | `/src/main/window-focus-history.ts`, `/src/main/open-windows.ts` |
 | Built-in URL-scheme hooks | `/src/renderer/content/builtin-schemes.ts`       |
 | File provider (including typed moved-source watch events) | `/src/renderer/content/providers/FileProvider.ts` |
-| Cache file provider      | `/src/renderer/content/providers/CacheFileProvider.ts` |
 | Guide provider (read-only packaged guide content; scheme identity and front-matter stripping) | `/src/renderer/content/providers/GuideProvider.ts` |
 | Board provider delegate (read/write, optional ranged read, stat and watch over the renderer service lease; operation deadlines and control cap are policy-driven) | `/src/renderer/content/providers/ProxyProvider.ts` |
 | Board pipe content-type helper (logical extension and archive-entry MIME mapping for ranged resource responses) | `/src/renderer/content/board-pipe-utils.ts` |
@@ -404,6 +402,12 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Monaco widget hosts (VanillaView owners for single and diff Monaco widgets; imperative content writes replace only the changed span, model ownership, file-backed project URIs and deferred disposal) | `/src/renderer/editors/shared/MonacoEditorHostView.ts`, `/src/renderer/editors/shared/MonacoDiffEditorHostView.ts` |
 | Monaco host geometry (separate root classes and flex-child width rules for single and diff widgets) | `/src/renderer/editors/shared/MonacoEditorHostView.css`, `/src/renderer/editors/shared/MonacoDiffEditorHostView.css` |
 | Content host model       | `/src/renderer/editors/content-host/TextFileModel.ts`   |
+| Draft files of unsaved work (`EditorDraftStore`, `DraftReadError`) | `/src/renderer/api/editor-draft-store.ts` |
+| Page cache files (read, copy, delete, protection, memory-only ids) | `/src/renderer/api/editor-cache.ts` |
+| Save, reload and source-change checks of a text document (baseline, stamp, document queue) | `/src/renderer/editors/content-host/SourceSync.ts` |
+| Document snapshot and kind (plain, locked, unlocked) | `/src/renderer/editors/content-host/document-state.ts` |
+| Save conflict and encoding dialogs, Compare with the disk version | `/src/renderer/editors/content-host/save-questions.ts` |
+| Refused script/agent save errors | `/src/renderer/editors/content-host/save-errors.ts` |
 | Text file content actions | `/src/renderer/editors/content-host/TextFileActionsModel.ts` |
 | Script panel model and native view | `/src/renderer/editors/base/script-panel/ScriptPanel.ts`, `/src/renderer/editors/base/script-panel/ScriptPanelView.ts` |
 | Text editor keymap (F5 script execution) | `/src/renderer/editors/base/TextPageKeymap.ts` |

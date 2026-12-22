@@ -1,10 +1,10 @@
 import { t, untranslated } from "../../../shared/i18n/t";
 import { TComponentState, TOneState } from "../../core/state/state";
 import { TDialogModel } from "../../core/state/model";
-import { shell } from "../../api/shell";
 import { ui } from "../../api/ui";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
-import { fs as appFs } from "../../api/fs";
+import { editorCache } from "../../api/editor-cache";
+import { EditorDraftStore, TEXT_DRAFT_NAME } from "../../api/editor-draft-store";
 import type { MenuItem } from "../../uikit/Menu/index";
 import { textFileMenuItems } from "../shared/editor-menu-items";
 import { IEditorState, EditorView } from "../../../shared/types";
@@ -13,6 +13,8 @@ import { editorRegistry } from "../base/editorRegistry";
 import { TextFileEncryptionModel } from "./TextFileEncryptionModel";
 import { TextFileIOModel } from "./TextFileIOModel";
 import { TextFileActionsModel } from "./TextFileActionsModel";
+import { documentKind } from "./document-state";
+import { SourceSync, type SaveProblemMode, type SourceStamp } from "./SourceSync";
 import type { HostDescriptor } from "../../../shared/persistence";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { IPageHost } from "../../api/pages/IPageHost";
@@ -98,13 +100,26 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
         this.pipeState.set(pipe);
     }
 
-    /** Replace the source pipe through the paired source/cache owner. */
+    /** Replace the source pipe (its owner disposes the old one and watches the new source). */
     setPipe(pipe: IContentPipe | null): void {
         this.io.setPrimary(pipe);
     }
 
     setPage(page: IPageHost | null): void {
         this.page = page;
+    }
+
+    private pendingEditsHook: (() => void) | undefined;
+
+    /** The owning editor's hook. Returns a release that clears it only while it is still this one. */
+    setPendingEditsHook(hook: () => void): () => void {
+        this.pendingEditsHook = hook;
+        return () => { if (this.pendingEditsHook === hook) this.pendingEditsHook = undefined; };
+    }
+
+    /** Write what the owning editor still holds. Synchronous; no draft is awaited. */
+    flushPendingEdits(): void {
+        this.pendingEditsHook?.();
     }
 
     // ── Standard getters (proxy state fields) ───────────────────────────
@@ -149,6 +164,19 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
 
 
     // Submodels
+    drafts = new EditorDraftStore({
+        id: () => this.state.get().id,
+        name: TEXT_DRAFT_NAME,
+        label: () => this.state.get().title,
+        content: () => {
+            const { modified, content, password } = this.state.get();
+            // Hosts without a page (`skipSave`) get a new id on each load, so their draft could never be read.
+            return this.skipSave || !modified ? undefined : { text: content, password };
+        },
+    });
+    private handedOver = false;
+    readonly source = new SourceSync(this);
+
     io = new TextFileIOModel(this);
     encryption = new TextFileEncryptionModel(this);
     actions = new TextFileActionsModel(this);
@@ -196,7 +224,7 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
         this.state.update((state) => {
             state.content = newContent;
             state.modified = true;
-            state.encrypted = shell.encryption.isEncrypted(newContent);
+            state.encrypted = documentKind(newContent, state.password) === "locked";
             state.temp = state.temp && !byUser;
         });
         this.io.markModificationUnsaved();
@@ -219,6 +247,9 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
                 restoredPipe = null;
             }
         }
+        // Before the pipe is set: setting it starts the watch.
+        const { sourceStamp, sourceEncoding } = data as { sourceStamp?: SourceStamp; sourceEncoding?: string };
+        this.source.restoreSource(sourceStamp, sourceEncoding);
         this.state.update((s) => {
             s.id = data.id || s.id;
             s.title = data.title || s.title;
@@ -231,8 +262,6 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
                 !s.filePath && (data.temp !== undefined ? data.temp : s.temp);
             if (data.editorSettings !== undefined) s.editorSettings = data.editorSettings;
         });
-        // State (especially the persistent page id) must be restored before the
-        // paired cache pipe is created for this source pipe.
         if (restoredPipe !== undefined) this.setPipe(restoredPipe);
     };
 
@@ -255,7 +284,13 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
         };
         if (s.secondaryView !== undefined) metadata.secondaryView = s.secondaryView;
         if (s.sourceLink !== undefined) metadata.sourceLink = s.sourceLink;
-        if (s.editorSettings !== undefined) metadata.editorSettings = s.editorSettings;
+        if (this.source.stamp) metadata.sourceStamp = this.source.stamp;
+        if (this.source.encoding) metadata.sourceEncoding = this.source.encoding;
+        // View settings repeat document text (column names, filter values, search text), so they stay
+        // in memory for a document that is not plain.
+        if (s.editorSettings !== undefined && documentKind(s.content, s.password) === "plain") {
+            metadata.editorSettings = s.editorSettings;
+        }
         return {
             kind: "textFile",
             state: metadata,
@@ -309,10 +344,22 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
         });
     }
 
+    /** The page moved to another window, which owns its cache files now: stop watching and writing. Deletes nothing. */
+    handOver(): void {
+        this.handedOver = true;
+        // A "was not saved" toast can still be open here: its click must not write this window's old text.
+        this.source.dispose();
+        this.io.stopWatch();
+        void this.drafts.dispose();
+    }
+
     async dispose(): Promise<void> {
+        this.source.dispose();
+        const draftStopped = this.drafts.dispose(); // synchronously stops new writes
         this.io.dispose();
         this.script.dispose();
-        await appFs.deleteCacheFiles(this.state.get().id);
+        await draftStopped;
+        if (!this.handedOver) await editorCache.deleteFiles(this.state.get().id);
         // Drain the model's DisposableStore after existing teardown.
         await super.dispose();
     }
@@ -322,7 +369,7 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
     // =========================================================================
 
     // IO delegates
-    saveFile = (saveAs?: boolean) => this.io.saveFile(saveAs);
+    saveFile = (saveAs?: boolean, onProblem?: SaveProblemMode) => this.io.saveFile(saveAs, onProblem);
     renameFile = (newName: string) => this.io.renameFile(newName);
 
     /** Prompt for a new file name, then rename. Moved off the page tab so the

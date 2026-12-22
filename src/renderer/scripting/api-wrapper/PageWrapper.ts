@@ -48,7 +48,7 @@ const PAGE_MEMBERS: readonly IAiMember[] = [
     { name: "runScript", kind: "method", signature: "runScript()", summary: "Run this page's JavaScript/TypeScript content; returns the output text.", caution: "runs code", help: "Run by an agent, the script is agent-origin: the same private-page limits as script.execute." },
     {
         name: "save", kind: "method", signature: "save() -> boolean",
-        summary: "Save the page; returns whether it saved.",
+        summary: "Save the page; returns whether it saved. Throws without writing when the file changed on disk or its encoding cannot hold the text; the error says what to do.",
         help: "An untitled page opens Save As and returns dialog attention while the user chooses; a cancelled dialog returns false. A page with no file content (no content host) throws.",
     },
 ];
@@ -357,7 +357,7 @@ export class PageWrapper implements IAiVisible {
         if (!contentHost) {
             throw new Error(`Page ${JSON.stringify(this.id)} has no file content to save.`);
         }
-        return contentHost.saveFile(false);
+        return contentHost.saveFile(false, "throw");
     }
 }
 

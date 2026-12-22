@@ -1,6 +1,6 @@
 import { TModel } from "../../../core/state/model";
 import { TComponentState } from "../../../core/state/state";
-import { fs } from "../../../api/fs";
+import { editorCache } from "../../../api/editor-cache";
 import { parseObject } from "../../../core/utils/parse-utils";
 import { debounce } from "../../../../shared/utils";
 
@@ -35,7 +35,7 @@ export class ScriptPanelModel extends TModel<ScriptPanelState> {
 
     restore = async (id: string): Promise<void> => {
         this.id = id;
-        const data = await fs.getCacheFile(id, this.name);
+        const data = await editorCache.getFile(id, this.name);
         const restored = parseObject(data) as Partial<ScriptPanelState> | undefined;
         this.skipSave = true;
         const merged = { ...defaultScriptPanelState, ...restored };
@@ -49,7 +49,7 @@ export class ScriptPanelModel extends TModel<ScriptPanelState> {
             return;
         }
         if (!this.id) return;
-        await fs.saveCacheFile(this.id, JSON.stringify(this.state.get()), this.name);
+        await editorCache.saveFile(this.id, JSON.stringify(this.state.get()), this.name);
     };
 
     private saveStateDebounced = debounce(this.saveState, 300);

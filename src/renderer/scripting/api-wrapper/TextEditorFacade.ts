@@ -41,10 +41,10 @@ const TEXT_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "encrypted", kind: "property", summary: "Whether the content is encrypted." },
     { name: "decrypted", kind: "property", summary: "Whether the encrypted file is unlocked." },
     { name: "withEncryption", kind: "property", summary: "Whether the file has encryption state." },
-    { name: "showEncryptionDialog", kind: "method", signature: "showEncryptionDialog(message?)", summary: "Ask the user for a password to encrypt or unlock; you never see it.", caution: "waits for the user's password" },
-    { name: "encryptWithCurrentPassword", kind: "method", signature: "encryptWithCurrentPassword()", summary: "Encrypt with the password already in memory.", caution: "encrypts the file" },
-    { name: "makeUnencrypted", kind: "method", signature: "makeUnencrypted()", summary: "Remove encryption.", caution: "writes the file unencrypted" },
-    { name: "saveFile", kind: "method", signature: "saveFile(saveAs?): boolean", summary: "Save; saveAs opens the native Save As dialog.", caution: "writes the user's file" },
+    { name: "showEncryptionDialog", kind: "method", signature: "showEncryptionDialog(message?)", summary: "Ask the user for a password to encrypt, unlock or change it; you never see it. Writes nothing until saveFile.", caution: "waits for the user's password" },
+    { name: "encryptWithCurrentPassword", kind: "method", signature: "encryptWithCurrentPassword()", summary: "Lock an unlocked document with the password in memory; writes nothing.", caution: "locks the document" },
+    { name: "makeUnencrypted", kind: "method", signature: "makeUnencrypted()", summary: "Remove encryption from an unlocked document; the file changes only on save.", caution: "the next save writes plain text" },
+    { name: "saveFile", kind: "method", signature: "saveFile(saveAs?): boolean", summary: "Save; saveAs opens the native Save As dialog. Throws without writing when the file changed on disk or its encoding cannot hold the text.", caution: "writes the user's file" },
     { name: "renameFile", kind: "method", signature: "renameFile(newName): boolean", summary: "Rename the file on disk.", caution: "renames the user's file" },
     { name: "promptRename", kind: "method", signature: "promptRename()", summary: "Open the Rename File dialog.", caution: "can rename the user's file" },
     { name: "openSearchInNavPanel", kind: "method", signature: "openSearchInNavPanel()", summary: "Open the page's navigation search panel." },
@@ -162,7 +162,7 @@ export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements 
     }
 
     saveFile(saveAs?: boolean): Promise<boolean> {
-        return this.requireTextHost().saveFile(saveAs);
+        return this.requireTextHost().saveFile(saveAs, "throw");
     }
 
     renameFile(newName: string): Promise<boolean> {

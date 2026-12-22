@@ -330,7 +330,7 @@ class GridEditor extends EditorModel<GridState> {
 
 The retained content and settings model is `TextFileModel`; consumers and host transfer use the concrete model:
 
-- `TextFileModel` — file-backed (owns file I/O, encryption, pipe, cache)
+- `TextFileModel` — file-backed (owns file I/O, encryption, the source pipe, its draft and source state)
 
 Editors compose one via `this.contentHost` and read content through it. Switching editor types is a host-ownership transfer — the new editor inherits the existing host (and its content + I/O + encryption state) untouched.
 
@@ -350,7 +350,7 @@ interface IPipeDescriptor {
 }
 ```
 
-**Dual pipe pattern:** `TextFileIOModel` maintains two pipes — `primaryPipe` (source file/URL) and `cachePipe` (auto-save) — through the `PipePair` owner. Both share the same transformer chain. The primary pipe's descriptor is stored in `IEditorState.pipe` for restore. The cache pipe is reconstructed on restore from the primary descriptor + `CacheFileProvider`, and primary replacement atomically refreshes the pair.
+**Unsaved text:** the pipe's descriptor is stored in `IEditorState.pipe` for restore. Unsaved text is not in the state file: it is in the host's draft (`EditorDraftStore`). See [content-pipeline.md](./content-pipeline.md#text-document-pipe-drafts-save-and-encryption).
 
 **Non-persistent transformers:** `DecryptTransformer` is marked `persistent: false` — it is excluded from serialized descriptors. After restart, encrypted files show as encrypted (user must re-enter password).
 

@@ -26,7 +26,7 @@ import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTra
 
 // Direct Node.js imports — FileTreeProvider is a low-level filesystem provider
 // that intentionally bypasses app.fs archive transparency. Listed in
-// coding-style.md exceptions alongside FileProvider and CacheFileProvider.
+// coding-style.md exceptions alongside FileProvider.
 const nodefs = require("fs") as typeof import("fs");
 const path = require("path") as typeof import("path");
 

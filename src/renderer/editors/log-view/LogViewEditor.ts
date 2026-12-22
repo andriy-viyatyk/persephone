@@ -186,7 +186,14 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
     }
 
     /** Debounced flush of dirty entries to JSONL content. */
-    private flushDirtyDebounced = debounce(() => {
+    private flushDirtyDebounced = debounce(() => this.flushDirty(), 300);
+
+    protected override flushPendingEdits(): void {
+        // A locked document rejects the write, so keep the entries dirty.
+        if (!this._host?.encrypted) this.flushDirty();
+    }
+
+    private flushDirty(): void {
         if (!this._host) return;
         if (this.dirtyIndices.size === 0) return;
         const content = this._host.state.get().content;
@@ -197,7 +204,7 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
         if (changed) {
             this.writeToHost(lines.join("\n"));
         }
-    }, 300);
+    }
 
     // ── Entry mutators (public API preserved verbatim per LV9 / MI6) ────
 

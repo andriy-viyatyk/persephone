@@ -11,4 +11,9 @@ document.querySelector("#save-updated").addEventListener("click", async () => {
     statusElement.textContent = "saved";
 });
 
+// US-2460: a save the user did not start from this page (the test sets this text while the page is hidden).
+persephone.host.onContentChange((text) => {
+    if (text === "save-now") persephone.host.save();
+});
+
 loadContent();

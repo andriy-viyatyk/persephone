@@ -20,7 +20,7 @@ import {
 import type { IPageHost } from "./IPageHost";
 import type { IContentPipe } from "../types/io.pipe";
 import type { EditorReleaseReason } from "../../editors/base/EditorModel";
-import { fs } from "../fs";
+import { editorCache } from "../editor-cache";
 import { PageHistory } from "./PageHistory";
 import { secondaryViewsToggled, panelExpanded, Subscription } from "../../core/state/events";
 import { panelKey, parsePanelKey, panelIdOf, isCompositePanelKey } from "./panel-key";
@@ -187,8 +187,8 @@ export class PageModel implements IPageHost {
 
     private keepEditorOffDisk(editor: EditorModel): void {
         for (const id of new Set([editor.id, editor.contentHost?.state.get().id ?? editor.id])) {
-            fs.keepCacheInMemory(id);
-            void fs.deleteDiskCacheFiles(id);
+            editorCache.keepInMemory(id);
+            void editorCache.deleteDiskFiles(id);
         }
     }
 
@@ -485,7 +485,7 @@ export class PageModel implements IPageHost {
             this.deferEditorCleanup(async () => {
                 await editor.dispose();
                 if (!idTransferred) {
-                    await fs.deleteCacheFiles(editor.id);
+                    await editorCache.deleteFiles(editor.id);
                 }
             });
         }
@@ -841,10 +841,12 @@ export class PageModel implements IPageHost {
         this.state.update((s) => { s.mainEditorId = id; });
     }
 
-    /** Flush per-editor caches. Awaitable. Window-level descriptor is
-     *  written by PagesPersistenceModel.saveState separately. */
+    /** Flush every editor; one failure does not stop the others, the first one is then thrown. The window-level
+     *  descriptor is written by PagesPersistenceModel separately. */
     async saveState(): Promise<void> {
-        await Promise.all(this.editors.map((e) => e.saveState?.()));
+        const results = await Promise.allSettled(this.editors.map(async (e) => e.saveState?.()));
+        const failed = results.find((result) => result.status === "rejected");
+        if (failed) throw failed.reason;
     }
 
     // ── Cleanup ──────────────────────────────────────────────────────
@@ -868,7 +870,7 @@ export class PageModel implements IPageHost {
             editor.setPage(null);
             try {
                 await editor.dispose();
-                await fs.deleteCacheFiles(editor.id);
+                await editorCache.deleteFiles(editor.id);
             } catch (error) {
                 console.warn("[page] editor cleanup:", error);
             }

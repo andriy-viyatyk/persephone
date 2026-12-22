@@ -1,5 +1,6 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { t } from "../../../shared/i18n/t";
+import { guard } from "../../core/utils/guard";
 import { api } from "../../../ipc/renderer/api";
 import type { PageDragData } from "../../../shared/types";
 import { parseObject } from "../../core/utils/parse-utils";
@@ -672,7 +673,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
             label: t("shell.duplicateTab"),
             id: "page-tab-duplicate",
             icon: createIconElement("duplicate"),
-            onClick: () => pages.lifecycle.duplicatePage(page.id),
+            onClick: () => { void guard(t("api.failedToDuplicatePage"), () => pages.lifecycle.duplicatePage(page.id)); },
             startGroup: page.pinned,
         });
         const editorItems = editorInstance?.onGetMenuItems() ?? [];

@@ -409,7 +409,7 @@ The menu items themselves live in [`editors/shared/editor-menu-items.ts`](../../
 
 ## Text content host
 
-`TextFileModel` owns retained content and settings, file I/O, encryption and the content pipe, including cache-backed auto-save. `EditorModel.contentHost` exposes it for text-bearing editors.
+`TextFileModel` owns retained content and settings, file I/O, encryption and the content pipe, including the draft of unsaved text. `EditorModel.contentHost` exposes it for text-bearing editors.
 
 Text-bearing editors hold a `TextFileModel` through `contentHost`. The trait transfers that same model between editors without re-reading or disposing it.
 
@@ -751,7 +751,7 @@ So a board has **no source-specific code at all** — one `getFilePath()` → `r
 A custom-editor board can go one step further and let Persephone own the file the way it does for every built-in editor. The `board-manifest.json` field `editorKind` selects the variant:
 
 - **`"simple"`** (default, or absent) — the direct-`filePath` case above: the board gets a path and reads/writes it itself.
-- **`"content-host"`** — Persephone builds the board **with a `TextFileModel`** (the same host that backs Monaco/Grid). Persephone keeps the file, the content pipe, encoding detection, encryption, the auto-save cache, and dirty tracking; the board works with the content through the injected `persephone.host.*` bridge instead of a raw path. `editorKind` is honored only for a trusted board and is carried through `getBoardEditorAssociation` → `CustomEditorMatch` so construction can pick the model without re-reading the manifest.
+- **`"content-host"`** — Persephone builds the board **with a `TextFileModel`** (the same host that backs Monaco/Grid). Persephone keeps the file, the content pipe, encoding detection, encryption, drafts, save checks, and dirty tracking; the board works with the content through the injected `persephone.host.*` bridge instead of a raw path. `editorKind` is honored only for a trusted board and is carried through `getBoardEditorAssociation` → `CustomEditorMatch` so construction can pick the model without re-reading the manifest.
 
 **The model — `BoardContentEditorModel`** (`editors/board/BoardContentEditorModel.ts`) subclasses `BoardEditorModel`, inheriting the iframe / trust / toolbar / automation / icon machinery unchanged and adding only the host composition (template: `MonacoEditor`). It composes a private `_host: TextFileModel` and registers `CONTENT_HOST_TRAIT`, so it **switches with the built-in editors by transferring the same host** — no reload, no data loss — exactly like Monaco↔Grid:
 

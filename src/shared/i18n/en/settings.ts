@@ -133,6 +133,7 @@ export const settingsCatalog = {
     languageAutomatic: { message: "Automatic (system language) — {name}", note: "Automatic language option; `{name}` is the resolved system-language display name." },
     languagePseudoEnglish: { message: "Pseudo-English (Pseudo-English) — 100%" },
     languageReloadStatus: { message: "Applies after reload" },
+    languageReloadBlocked: { message: "The language was not reloaded: unsaved changes could not be written." },
     languageLoadFailed: { message: "Could not load language packs." },
     languageApplyFailed: { message: "Could not apply the language setting." },
     clipboardDescription: { message: "Keep a local history of copied clipboard items" },

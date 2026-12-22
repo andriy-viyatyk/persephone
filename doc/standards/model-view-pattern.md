@@ -472,11 +472,11 @@ editor flags it reads
 Projection is not permission to substitute a convenient stored field for a derived value without
 proof. The pilot's `PageTabsView` projection (`PageTabsView.ts:172-178`) uses the stored
 `state.encrypted` flag while the effective
-`TextFileEncryptionModel.encrypted` value is derived from content
-([`TextFileEncryptionModel.ts:10-15`](../../src/renderer/editors/content-host/TextFileEncryptionModel.ts#L10-L15)).
-That substitution is safe only while a write path maintains the invariant. Here,
-`TextFileModel.changeContent()` writes `state.encrypted` from the new content at line 276
-([`TextFileModel.ts:272-278`](../../src/renderer/editors/content-host/TextFileModel.ts#L272-L278)).
+`TextFileEncryptionModel.encrypted` value is derived from content and password
+([`documentKind`](../../src/renderer/editors/content-host/document-state.ts)).
+That substitution is safe only while every write path maintains the invariant. Here, the host's
+writers of `content` set `state.encrypted` from `documentKind` in the same update (for example
+[`TextFileModel.changeContent()`](../../src/renderer/editors/content-host/TextFileModel.ts)).
 Any projection that relies on such an invariant must cite the maintaining write path at the
 projection site; otherwise it can silently stop updating or report the wrong derived value.
 

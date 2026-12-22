@@ -12,6 +12,7 @@ export const apiCatalog = {
     failedToOpenDiff: { message: "Failed to open diff" },
     failedToShowPage: { message: "Failed to show page" },
     failedToMovePage: { message: "Failed to move page" },
+    failedToDuplicatePage: { message: "Failed to duplicate page" },
     failedToOpenDroppedFiles: { message: "Failed to open dropped files" },
     failedToOpenUserGuide: { message: "Failed to open User Guide" },
     failedToOpenPastedHtml: { message: "Failed to open pasted HTML" },

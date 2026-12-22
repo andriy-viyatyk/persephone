@@ -474,7 +474,7 @@ See [scripting.md](./scripting.md).
 Unified content I/O layer in `/src/renderer/content/` that decouples editors from data sources.
 
 **Architecture:**
-- **IProvider** — data backend (FileProvider, CacheFileProvider, HttpProvider). Reads/writes raw bytes.
+- **IProvider** — data backend (FileProvider, HttpProvider). Reads/writes raw bytes.
 - **ITransformer** — data effect applied in chain (ArchiveTransformer, DecryptTransformer). Bidirectional read/write.
 - **IContentPipe** — composes a provider with transformers. Handles encoding detection (`readText()`/`writeText()`).
 - **IPipeDescriptor** — serializable pipe state for persistence across app restarts.
@@ -484,7 +484,7 @@ Unified content I/O layer in `/src/renderer/content/` that decouples editors fro
 2. **Resolvers** (`resolvers.ts`): build pipe + resolve target editor (`openLink` → `openContent`)
 3. **Open Handler** (`open-handler.ts`): consume pipe, create page
 
-**Dual pipe pattern:** TextFileIOModel maintains two pipes — primary (source file/URL) and cache (auto-save) — through `PipePair`. Both share the same transformer chain, ensuring cached content has the same format as the source (e.g., encrypted files stay encrypted in cache); replacing the primary atomically refreshes and disposes the pair.
+**Unsaved work:** a text host has one pipe, to its source. Drafts of unsaved text go to `EditorDraftStore` (`api/editor-draft-store.ts`); save, reload and source changes go through `SourceSync`. See [content-pipeline.md](./content-pipeline.md#text-document-pipe-drafts-save-and-encryption).
 
 **Script access:** The `io` global namespace exposes providers, transformers, `createPipe()`, `createLinkData()`, and `linkToLinkData()` to scripts.
 

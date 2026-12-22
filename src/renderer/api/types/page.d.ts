@@ -93,7 +93,11 @@ export interface IPage {
     /** Run this page's content as a script; only javascript/typescript pages are valid. */
     runScript(): Promise<string>;
 
-    /** Save this page through its content host; resolves false if Save As is cancelled. */
+    /**
+     * Save this page through its content host; resolves false if Save As is cancelled.
+     * Throws without writing when the file changed on disk or its encoding cannot hold the text; the error
+     * says what to do.
+     */
     save(): Promise<boolean>;
 }
 

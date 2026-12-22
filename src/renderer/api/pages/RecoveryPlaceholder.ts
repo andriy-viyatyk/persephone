@@ -1,5 +1,6 @@
 import type { PageDescriptor } from "../../../shared/persistence";
 import { fs } from "../fs";
+import { editorCache } from "../editor-cache";
 
 export class RecoveryPlaceholder {
     private retryPromise?: Promise<void>;
@@ -48,7 +49,7 @@ export class RecoveryPlaceholder {
     releaseCacheProtection(): void {
         if (!this.protectionOwned) return;
         this.protectionOwned = false;
-        fs.releaseCacheIds(this.descriptor.editors.map((editor) => editor.id));
+        editorCache.releaseIds(this.descriptor.editors.map((editor) => editor.id));
     }
 
     async disposeAfterClose(): Promise<void> {
@@ -77,8 +78,8 @@ export class RecoveryPlaceholder {
         const ids = [...new Set(this.descriptor.editors.map((editor) => editor.id).filter(Boolean))];
         this.releaseCacheProtection();
         for (const id of ids) {
-            await fs.deleteCacheFiles(id);
-            if (!fs.isCacheIdProtected(id)) await fs.removeDir(fs.resolveCachePath(id), true);
+            await editorCache.deleteFiles(id);
+            if (!editorCache.isProtected(id)) await fs.removeDir(fs.resolveCachePath(id), true);
         }
     }
 }

@@ -12,7 +12,8 @@ The current `page.editor` value exposes the following existing operation surface
 narrowed. A drawing page is a board page, so its `pages[i].editor` value is the board facade.
 
 - `monaco`: selection, cursor, insertion, replacement, line reveal, highlighting, and the
-  page-local `wordWrap` / `toggleWordWrap()` controls.
+  page-local `wordWrap` / `toggleWordWrap()` controls. Its `saveFile()` writes nothing and throws when the
+  file changed on disk or its encoding cannot hold the text; see [Save the page](page.md#save-the-page).
 - `grid-json`, `grid-csv`, `grid-jsonl`: rows, columns, cell editing, search, and row/column changes.
 - `link-view`: links, categories, tags, and link editing.
 - `md-view`: markdown preview state and rendered HTML.

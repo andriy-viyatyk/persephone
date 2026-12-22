@@ -183,7 +183,7 @@ The `sourceLink` (`StoredLinkData`, the persistence-safe subset of `ILinkData`) 
 
 ## Content Pipe
 
-The content pipe implementation uses lazy original reads for write transforms and a paired source/cache owner for text pages.
+The content pipe implementation uses lazy original reads for write transforms and keeps a text page's unsaved work in a separate draft store, not in a second pipe.
 
 `IContentPipe` is the central abstraction. It composes one `IProvider` with zero or more `ITransformer` instances.
 
@@ -286,8 +286,8 @@ local leases.
 `watchSourceMove()` to handle it separately from ordinary change/recovery notifications. They
 rebind with `IContentPipe.cloneForMovedSource(newPath)`, which creates a provider for the new path
 and updates path-aware transformers such as `ArchiveTransformer` while preserving other
-transformers and encoding. Text editors replace the primary pipe through `PipePair`, rebuilding
-the cache pipe while retaining its transformer chain; text and image editors update their source
+transformers and encoding. Text editors replace the pipe through `TextFileIOModel.setPrimary()`,
+which disposes the old one and watches the new source; text and image editors update their source
 metadata without rereading the already-open content. The old watch is disposed as the owner
 rebinds to the new source.
 
@@ -315,7 +315,6 @@ deadline on provider reads.
 |----------|------|----------|-------|-------------|
 | `FileProvider` | `file` | Yes | Yes | Local file read/write via `fs`. Debounced watch (300ms). |
 | `HttpProvider` | `http` | No | No | HTTP/HTTPS fetch via `nodeFetch`; adds the content-pipe default User-Agent only when the caller supplied none. Supports method, headers, body. Re-fetches on each read (no internal caching). |
-| `CacheFileProvider` | `cache` | Yes | No | Cache directory file (`{userData}/cache/{pageId}.txt`). Used as provider for cache pipes. |
 | `GuideProvider` | `guide` | No | No | Read-only access to application-shipped Markdown guides through `persephone-guide://`; strips front matter and returns UTF-8 body bytes. |
 | `ProxyProvider` | board-declared type | Depends on service | Service-defined | Renderer-side delegate to a trusted board's module service over that window's optional `MessagePort` lease. Whole-resource fallback reads and writes are bounded by the buffered payload limit; providers may also expose ranged reads. Provider-operation deadlines and control-request classification are defined by the renderer policy. |
 
@@ -401,22 +400,76 @@ than seven days.
 
 The `persistent` flag controls whether the transformer appears in `toDescriptor()` output. Non-persistent transformers are excluded from serialization but still participate in `clone()` (in-memory only).
 
-## Dual-Pipe Model
+## Text document: pipe, drafts, save and encryption
 
-`TextFileIOModel` maintains two pipes for each text page:
+A text host (`TextFileModel`) has one pipe, to its source, owned by `TextFileIOModel`. Unsaved work
+and the knowledge of what the source holds are kept beside it. Four rules hold for every operation:
 
-```
-Primary pipe:  FileProvider("report.json") → [ArchiveTransformer, DecryptTransformer]
-               ↕ read/write source file
+- A document is `{ content, password }`, its **snapshot** (`document-state.ts`). A result computed
+  asynchronously is applied only while the snapshot it was made from is still current, so text typed
+  meanwhile stays. There is no version counter.
+- Save, reload, watcher events and encryption changes of one document run in one queue
+  (`SourceSync.queue`). No dialog is open inside the queue.
+- An editor that writes into the host late (debounce) overrides
+  `TextHostEditorModel.flushPendingEdits()`. It is called before a save, a reload and an encryption
+  change.
+- An unlocked encrypted document never reaches the disk as plain text.
 
-Cache pipe:    CacheFileProvider(pageId) → [ArchiveTransformer, DecryptTransformer]
-               ↕ auto-save unsaved changes
-```
+### Drafts
 
-The `PipePair` owner creates the cache via `primaryPipe.cloneWithProvider(new CacheFileProvider(id))`. This ensures the cache pipe shares the same transformer chain -- encrypted files stay encrypted in cache, archive entries stay in ZIP format. It replaces the primary and cache atomically and owns disposal of both. For a session-only page
-the id is kept in memory (`fs.keepCacheInMemory`), and `CacheFileProvider` reads and writes no file.
+`EditorDraftStore` (`api/editor-draft-store.ts`) owns one draft file, `{id}_{name}.txt` in the cache
+folder: `{id}_draft.txt` for text, `{id}_annotations.txt` for image annotations. It takes the text and
+password when the write starts, writes UTF-8 to a temporary file and renames it, and encrypts when
+there is a password, with no plain-text fallback. A failed write is reported once per failure streak
+and retried. `flush()` rejects when the text cannot be written; `dispose()` waits for a running write,
+so no file appears after the page's cache files were deleted. For a session-only page the id is kept
+in memory (`editorCache.keepInMemory`) and no file is written. Hosts without a page (`skipSave`)
+write no draft.
 
-When the primary pipe changes (e.g., after decryption adds a `DecryptTransformer`), `PipePair.setPrimary()` rebuilds the cache pipe before releasing the old pair. `TextFileIOModel` owns watcher setup around that operation.
+Restore reads the draft of a `modified` host; a draft never changes `state.encoding`. A draft that
+exists but cannot be read throws `DraftReadError`, and the page becomes the "restore failed"
+placeholder. A missing draft loads the source and tells the user. A `{id}.txt` draft, the old form, is
+read when the new file does not exist (`decodeLegacyDraft`) and is deleted only after the new form is
+written.
+
+The other cache files of a page belong to `editorCache` (`api/editor-cache.ts`).
+
+### Source state and save
+
+`SourceSync` (`editors/content-host/SourceSync.ts`) owns the **baseline** (the snapshot equal to the
+source, in memory only) and the **stamp** (`mtime` and `size`) with the source's own encoding, both
+persisted in the host descriptor. A stamp without `mtime` cannot prove that a file is unchanged.
+
+A watcher event with the known stamp is ignored, which is how our own save stays quiet. A document
+without edits is reloaded; one with edits keeps its text and remembers that the source changed. A
+deleted source marks the document modified and keeps the draft. A reload keeps an unlocked document
+unlocked when its password opens the new cipher text, and never unlocks a locked one.
+
+A save compares the stamp first and reads the source when the stamp is suspect. Text equal to the
+baseline or the document is no conflict; a source that was never read successfully is one. After the
+write, `modified` and the draft are cleared only if the snapshot is still current. Characters the
+encoding cannot hold also stop the save. What happens to a stopped save depends on the caller:
+
+| `saveFile` mode | Used by | On a problem |
+|---|---|---|
+| `ask` (default) | keyboard, menus, close question, visible board page | Dialog: Overwrite, Reload, Compare or Cancel; "Save as UTF-8" or Cancel for encoding |
+| `notify` | bookmarks autosave, board page that is not visible | Toast that opens the dialog when clicked |
+| `throw` | scripts, agents, board variables | `SaveRefusedError`; nothing is written |
+
+The dialogs and the Compare page are in `save-questions.ts`, the script-facing messages in
+`save-errors.ts`. Compare opens the disk version in a grouped page in compare mode, unlocked with the
+same password when the document is encrypted.
+
+### Encryption
+
+Encryption is document state: `state.password` set means **unlocked** (content is plain text),
+cipher content without a password means **locked**, anything else is **plain** (`documentKind`).
+`TextFileEncryptionModel` computes every change from the text in memory and applies pipe stage,
+content, password, flags and encoding in one synchronous transition. Only a save writes the file.
+Lock and unlock leave `modified` as it was; Encrypt, Change Password and Make Unencrypted set it.
+Encrypted documents are UTF-8 (`pipeForDocument`), and Save As of an unlocked document stays
+encrypted. A locked document is not writable by its editors, and view settings of a document that is
+not plain stay out of the session file.
 
 ## Encoding Detection
 
@@ -424,38 +477,14 @@ When the primary pipe changes (e.g., after decryption adds a `DecryptTransformer
 
 1. **BOM detection** (O(1)) -- UTF-8-BOM (`EF BB BF`), UTF-16LE (`FF FE`), UTF-16BE (`FE FF`)
 2. **Large file skip** -- files >20MB default to UTF-8 (skip detection)
-3. **Explicit override** -- if encoding was previously detected and passed in
-4. **jschardet** -- statistical detection when confidence is above `DETECTION_MIN_CONFIDENCE` (`0.05`). jschardet 4 uses lower scores for valid single-byte encodings than earlier releases, so the threshold is intentionally low; UTF-8 and ASCII usually score much higher.
-5. **UTF-8 probe** -- decode as UTF-8 and check for replacement characters (`U+FFFD`)
-6. **Fallback** -- Windows-1251 on Windows. Elsewhere, use a supported legacy charset parsed from
+3. **ASCII cipher text** (`ENC-v…`) -- UTF-8, whatever the override says; its random Base64 must not be guessed at
+4. **Explicit override** -- if encoding was previously detected and passed in
+5. **jschardet** -- statistical detection when confidence is above `DETECTION_MIN_CONFIDENCE` (`0.05`). jschardet 4 uses lower scores for valid single-byte encodings than earlier releases, so the threshold is intentionally low; UTF-8 and ASCII usually score much higher.
+6. **UTF-8 probe** -- decode as UTF-8 and check for replacement characters (`U+FFFD`)
+7. **Fallback** -- Windows-1251 on Windows. Elsewhere, use a supported legacy charset parsed from
    `LC_ALL`, `LC_CTYPE`, or `LANG`; if none is supported, use UTF-8.
 
-The detector recognizes Windows-1252 and BOM-less UTF-16 when jschardet identifies them. The detected encoding is stored on the pipe (`pipe.encoding`) and persisted in `IPipeDescriptor` so that write-back uses the same encoding. `encodeString()` handles the reverse, including BOM insertion for UTF-8-BOM and UTF-16 variants. The threshold is defined in `text-encoding.ts` as `DETECTION_MIN_CONFIDENCE`.
-
-## Clone-and-Try Pattern
-
-Pipes are immutable-by-convention. When a transformation needs to be tested before committing (e.g., decryption with a user-provided password), use the clone-and-try pattern:
-
-1. `clone()` the active pipe (deep copies provider and all transformers via descriptors)
-2. `addTransformer()` or `removeTransformer()` on the clone
-3. Attempt `readText()` on the clone
-4. **Success** -- pass the clone to `TextFileIOModel.setPrimary()`; `PipePair` swaps the pair and disposes the old pipes
-5. **Failure** -- dispose the clone, keep the original pipe unchanged
-
-Example from `TextFileEncryptionModel.decript()`:
-
-```typescript
-const candidate = pipe.clone();
-candidate.addTransformer(new DecryptTransformer(password));
-try {
-    const plaintext = await candidate.readText();
-    this.model.io.setPrimary(candidate); // swap source and matching cache
-} catch {
-    candidate.dispose();               // discard on failure
-}
-```
-
-The same pattern is used for locking (removing `DecryptTransformer`) and removing encryption entirely.
+The detector recognizes Windows-1252 and BOM-less UTF-16 when jschardet identifies them. The detected encoding is stored on the pipe (`pipe.encoding`) and persisted in `IPipeDescriptor` so that write-back uses the same encoding. `encodeString()` handles the reverse, including BOM insertion for UTF-8-BOM and UTF-16 variants, and `canEncode()` tells whether an encoding can hold a text unchanged. The threshold is defined in `text-encoding.ts` as `DETECTION_MIN_CONFIDENCE`.
 
 ## Pipe Serialization
 
@@ -479,7 +508,6 @@ Key rules:
 | File | Purpose |
 |------|---------|
 | `/src/renderer/content/ContentPipe.ts` | `ContentPipe` class -- pipe implementation |
-| `/src/renderer/content/PipePair.ts` | Paired TextFile source/cache pipe lifetime owner |
 | `/src/renderer/content/registry.ts` | Provider/transformer factory registry, `createPipeFromDescriptor()` |
 | `/src/renderer/content/scheme-registry.ts` | Parse/resolve registry for platform and script URL schemes, including source-path reconstruction |
 | `/src/renderer/content/builtin-schemes.ts` | Built-in URL-scheme hooks and browser/content resolution |
@@ -494,7 +522,6 @@ Key rules:
 | `/src/renderer/core/utils/text-encoding.ts` | Shared text codec: encoding detection (`decodeBuffer`) and encoding (`encodeString`) |
 | `/src/renderer/content/providers/FileProvider.ts` | Local file provider |
 | `/src/renderer/content/providers/HttpProvider.ts` | HTTP/HTTPS provider |
-| `/src/renderer/content/providers/CacheFileProvider.ts` | Cache file provider |
 | `/src/renderer/content/providers/GuideProvider.ts` | Read-only application guide provider |
 | `/src/renderer/guides/guide-source.ts` | Renderer `GuideSource` over the packaged guide corpus |
 | `/src/renderer/guides/index.ts` | Shared renderer guide index and page/tree accessors |
@@ -503,8 +530,11 @@ Key rules:
 | `/src/renderer/api/types/io.pipe.d.ts` | `IContentPipe`, `IPipeDescriptor` type definitions |
 | `/src/renderer/api/types/io.provider.d.ts` | `IProvider`, `IProviderDescriptor` type definitions |
 | `/src/renderer/api/types/io.transformer.d.ts` | `ITransformer`, `ITransformerDescriptor` type definitions |
-| `/src/renderer/editors/content-host/TextFileIOModel.ts` | Dual-pipe model (primary + cache) |
-| `/src/renderer/editors/content-host/TextFileEncryptionModel.ts` | Clone-and-try encryption operations |
+| `/src/renderer/editors/content-host/TextFileIOModel.ts` | Source pipe, watch, Save As, rename, restore |
+| `/src/renderer/editors/content-host/SourceSync.ts` | Baseline and stamp; save, reload and watcher events |
+| `/src/renderer/editors/content-host/document-state.ts` | Snapshot, document kind, pipe for a document |
+| `/src/renderer/editors/content-host/TextFileEncryptionModel.ts` | Encryption state transitions |
+| `/src/renderer/api/editor-draft-store.ts` | Draft files of unsaved work |
 | `/src/renderer/scripting/api-wrapper/IoNamespace.ts` | Script `io` namespace exposing pipe APIs |
 
 ## Related Documentation

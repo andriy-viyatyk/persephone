@@ -86,7 +86,9 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
             name: "password-submit",
             variant: "primary",
             onClick: model.submit,
-            children: isDecrypt ? t("dialogs.passwordDecrypt") : t("dialogs.passwordEncrypt"),
+            children: isDecrypt
+                ? t("dialogs.passwordDecrypt")
+                : state.mode === "change" ? t("dialogs.passwordChange") : t("dialogs.passwordEncrypt"),
         });
         const cancelButton = new ButtonView({
             name: "password-cancel",
@@ -100,7 +102,9 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
         const contentChildren = document.createDocumentFragment();
         contentChildren.append(bodyPanel, buttonsPanel);
         const contentView = new DialogContentView({
-            title: isDecrypt ? t("dialogs.passwordTitleDecrypt") : t("dialogs.passwordTitleEncrypt"),
+            title: isDecrypt
+                ? t("dialogs.passwordTitleDecrypt")
+                : state.mode === "change" ? t("dialogs.passwordTitleChange") : t("dialogs.passwordTitleEncrypt"),
             icon: "lock",
             onClose: () => { void model.close(undefined); },
             minWidth: 340,

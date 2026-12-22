@@ -89,8 +89,9 @@ export interface IContentPipe {
     cloneWithProvider(provider: IProvider): IContentPipe;
     /** Clone this pipe onto a moved file source, updating path-aware transformers. */
     cloneForMovedSource(newPath: string): IContentPipe;
-    /** Clone this pipe with same provider and transformers (deep copy). */
-    clone(): IContentPipe;
+    /** Clone this pipe with same provider and transformers (deep copy). `encoding` replaces the
+     *  clone's text encoding. */
+    clone(options?: { encoding?: string }): IContentPipe;
     /** Dispose the provider. */
     dispose(): void;
 }

@@ -43,6 +43,7 @@ import type { PublishedCatalogEntry } from "../../../shared/board/published-cata
 import type { BoardSettingDeclaration } from "../../../shared/board/board-settings-declarations";
 import { BoardColorIcon } from "../../theme/icons";
 import { errMessage } from "../../../shared/utils";
+import { DraftReadError } from "../../api/editor-draft-store";
 import { moduleServiceStatus } from "../../api/module-service-status";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 import { englishMessage, t } from "../../../shared/i18n/t";
@@ -391,6 +392,8 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
             // (no second adopt, which would overwrite a title set by transitionPageToBoardInfo).
             if (!this.contentHostSlot.host) await this.contentHostSlot.restore();
         } catch (err) {
+            // An unreadable draft becomes the "restore failed" page with Retry.
+            if (err instanceof DraftReadError) throw err;
             ui.notify(errMessage(err, "Failed to restore the file."), "error");
         }
         this.contentHostSlot.stash(undefined);

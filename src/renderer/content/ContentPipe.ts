@@ -254,10 +254,10 @@ export class ContentPipe implements IContentPipe {
         return new ContentPipe(new FileProvider(newPath), transformers, this._encoding);
     }
 
-    clone(): IContentPipe {
+    clone(options?: { encoding?: string }): IContentPipe {
         const provider = createProviderFromDescriptor(this.provider.toDescriptor());
         const transformers = this._transformers.map((t) => t.clone());
-        return new ContentPipe(provider, transformers, this._encoding);
+        return new ContentPipe(provider, transformers, options?.encoding ?? this._encoding);
     }
 
     // ── Serialization ───────────────────────────────────────────────

@@ -5,7 +5,7 @@ import { TComponentState } from "../../core/state/state";
 export const passwordDialogId = Symbol("passwordDialog");
 
 export interface PasswordDialogProps {
-    mode: "encrypt" | "decrypt";
+    mode: "encrypt" | "decrypt" | "change";
     /** Optional explanatory text shown above the password field. */
     message?: string;
 }

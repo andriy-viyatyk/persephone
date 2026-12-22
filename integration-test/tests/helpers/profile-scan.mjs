@@ -35,12 +35,13 @@ export async function scanProfile(root, markers) {
 }
 
 /**
- * Fails when a file holds a marker, or was locked and is neither an empty-by-design LOCK file nor part of
- * the Chromium partition of the test's own ordinary pages.
+ * Fails when a file holds a marker, or was locked and is neither an empty-by-design LOCK file, part of
+ * the Chromium partition of the test's own ordinary pages, nor Chromium's GPU shader cache.
  */
 export async function expectNoMarkersOnDisk(ctx, root, markers) {
     const { holding, locked } = await scanProfile(root, markers);
     ctx.expect(holding.join(", ")).toBe("");
     ctx.expect(locked.filter((name) => !name.endsWith("/LOCK")
-        && !name.startsWith("Partitions/browser-default/")).join(", ")).toBe("");
+        && !name.startsWith("Partitions/browser-default/")
+        && !name.startsWith("GPUPersistentCache/")).join(", ")).toBe("");
 }

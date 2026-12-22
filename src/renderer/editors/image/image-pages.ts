@@ -5,7 +5,7 @@ import { HttpProvider } from "../../content/providers/HttpProvider";
 import { ImageEditor } from "./ImageEditor";
 import type { PagesModel } from "../../api/pages/PagesModel";
 import { resolveSessionPrivacy, type SessionPrivacyRequest } from "../../api/pages/page-session-privacy";
-import { fs as appFs } from "../../api/fs";
+import { editorCache } from "../../api/editor-cache";
 import { isPlainLocalPath } from "../../core/utils/file-path";
 
 /** Open an image in a fresh page, preserving browser-session access when supplied. */
@@ -29,7 +29,7 @@ export async function openImageInNewTab(
             new HttpProvider(imageUrl, sessionHandle ? { sessionHandle } : undefined),
         );
     }
-    if (privacy) appFs.keepCacheInMemory(editor.id);
+    if (privacy) editorCache.keepInMemory(editor.id);
     await editor.restore();
     model.lifecycle.addPage(editor, undefined, undefined, { sessionOnly: privacy ?? false });
 

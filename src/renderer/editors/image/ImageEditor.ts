@@ -10,6 +10,7 @@ import type { EditorDescriptor } from "../../../shared/persistence";
 import { createFileIconElement } from "../../components/icons/icon-elements";
 import { fpBasename, fpExtname } from "../../core/utils/file-path";
 import { fs as appFs } from "../../api/fs";
+import { editorCache } from "../../api/editor-cache";
 import { ui } from "../../api/ui";
 import { pipeFromSourcePath } from "../../content/rebuild-pipe";
 import type { IImageExport } from "../base/IImageExport";
@@ -19,6 +20,7 @@ import { ImageActions } from "../shared/image-actions";
 import type { IImageEditSource, ImageEditPayload } from "../base/IImageEditSource";
 import { filePathMenuItems } from "../shared/editor-menu-items";
 import { errMessage } from "../../../shared/utils";
+import { guard } from "../../core/utils/guard";
 import { mimeTypeForPath } from "../../../shared/mime-types";
 import { reportProviderError } from "../../content/source-recovery";
 import { movedSource, watchPipeSource } from "../../content/source-watch";
@@ -104,7 +106,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
     }
 
     private async cacheImageBuffer(buffer: Buffer): Promise<void> {
-        if (appFs.isCacheInMemory(this.id)) return;
+        if (editorCache.isInMemory(this.id)) return;
         try {
             const cachePath = appFs.resolveCachePath(this.id + ".img");
             await appFs.writeBinary(cachePath, buffer);
@@ -113,7 +115,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
     }
 
     private async tryRestoreFromCache(): Promise<void> {
-        if (appFs.isCacheInMemory(this.id)) return;
+        if (editorCache.isInMemory(this.id)) return;
         const cachePath = appFs.resolveCachePath(this.id + ".img");
         if (await appFs.exists(cachePath)) {
             try {
@@ -252,8 +254,8 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
 
     private async deleteInvalidAnnotationsAfterRestore(): Promise<void> {
         for (let attempt = 0; attempt < 40; attempt++) {
-            if (!appFs.isCacheIdProtected(this.id)) {
-                await this.annotationStore.delete();
+            if (!editorCache.isProtected(this.id)) {
+                await guard("Failed to clear image annotations", () => this.annotationStore.delete());
                 return;
             }
             await new Promise<void>((resolve) => setTimeout(resolve, 25));
@@ -311,7 +313,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
             URL.revokeObjectURL(url);
         }
         // Delete cache file (on-disk resource) if we created one.
-        if (this.cacheFileCreated && !appFs.isCacheIdProtected(this.id)) {
+        if (this.cacheFileCreated && !editorCache.isProtected(this.id)) {
             const cachePath = appFs.resolveCachePath(this.id + ".img");
             try { await appFs.delete(cachePath); } catch { /* ignore */ }
         }
