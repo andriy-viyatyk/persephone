@@ -8,6 +8,9 @@ import type { LanguagePack, PackMessage } from "../../shared/i18n/pack";
 import { messagePlaceholders, normalizeLanguageCode, validateLanguagePack } from "../../shared/i18n/validate-pack";
 import { fpJoin } from "../core/utils/file-path";
 import { fs } from "./fs";
+import { onDataPath, writeDataPath } from "./data-files";
+import { reportDamaged } from "./data-file-report";
+import { keepAside } from "../../shared/node/durable-file";
 import { flushSettingsSave, settings } from "./settings";
 import { api } from "../../ipc/renderer/api";
 import { validateBoardLanguagePack } from "./boards/board-i18n";
@@ -59,11 +62,6 @@ function mergeUserPack(existing: LanguagePack | undefined, incoming: LanguagePac
         messages,
         ...(Object.keys(source).length ? { source } : {}),
     };
-}
-
-function writeLanguagePackAtomically(path: string, pack: LanguagePack): Promise<void> {
-    const temporary = `${path}.tmp`;
-    return fs.write(temporary, `${JSON.stringify(pack, null, 2)}\n`).then(() => fs.rename(temporary, path));
 }
 
 type CatalogEntry = { message: LanguageMessage; note?: string };
@@ -309,8 +307,15 @@ export const languages: ILanguages = {
         }
         let pack = validation.pack as unknown as LanguagePack;
 
+        const directory = fs.resolveDataPath("languages");
+        const path = languagePackPath(directory, normalizedCode);
         if (options?.merge) {
             const { user } = await loadPacks();
+            // A pack file that could not be loaded would be replaced by the incoming messages alone.
+            if (!user.has(normalizedCode.toLowerCase()) && await fs.exists(path)) {
+                const copy = await onDataPath(path, () => keepAside(path));
+                if (copy) reportDamaged(path, copy);
+            }
             pack = mergeUserPack(user.get(normalizedCode.toLowerCase()), pack);
             const mergedValidation = languages.validate(pack);
             if (!mergedValidation.valid || !mergedValidation.pack) {
@@ -319,10 +324,7 @@ export const languages: ILanguages = {
             pack = mergedValidation.pack as unknown as LanguagePack;
         }
 
-        const directory = fs.resolveDataPath("languages");
-        await fs.mkdir(directory);
-        const path = languagePackPath(directory, normalizedCode);
-        await writeLanguagePackAtomically(path, pack);
+        await writeDataPath(path, `${JSON.stringify(pack, null, 2)}\n`);
         return { code: normalizedCode, path, saved: true, warnings: [] };
     },
 

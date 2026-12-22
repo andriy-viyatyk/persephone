@@ -8,6 +8,7 @@ import type {
     ClipboardHistoryItem,
     ClipboardHistorySnapshot,
 } from "../ipc/clipboard-ipc";
+import { readDataFile, writeFileAtomic } from "../shared/node/durable-file";
 import { resolvedPathCompareKey } from "../shared/path-containment";
 import { errMessage } from "../shared/utils";
 
@@ -114,27 +115,31 @@ export class ClipboardHistoryStore {
     /** Read the index once (reconcile + repair); later calls return at once. */
     async load(): Promise<void> {
         if (this.loaded) return;
+
+        const read = await readDataFile(this.indexPath(), (content) => {
+            const parsed: unknown = JSON.parse(content.toString("utf8"));
+            if (!this.isValidIndex(parsed)) throw new Error("The index is malformed.");
+            return parsed;
+        });
+        if (read.status === "locked") {
+            // Not read: stay unloaded, so the next call reads again and nothing writes over the index.
+            this.options.log(`Clipboard history index is locked: ${errMessage(read.error)}`);
+            this.items = [];
+            return;
+        }
         this.loaded = true;
-
-        let parsed: unknown;
-        try {
-            parsed = JSON.parse(await fs.readFile(this.indexPath(), "utf8"));
-        } catch (err) {
-            const code = (err as { code?: string }).code;
-            if (code === "ENOENT") {
-                this.options.log("Clipboard history index is absent; starting with empty history.");
-            } else {
-                this.options.log(`Clipboard history index could not be read; starting empty: ${errMessage(err)}`);
-            }
+        if (read.status === "missing") {
+            this.options.log("Clipboard history index is absent; starting with empty history.");
             this.items = [];
             return;
         }
-
-        if (!this.isValidIndex(parsed)) {
-            this.options.log("Clipboard history index is malformed; starting empty without deleting files.");
+        if (read.status === "invalid") {
+            // No kept copy: the history is short-lived and sensitive.
+            this.options.log(`Clipboard history index could not be read; starting empty without deleting files: ${errMessage(read.error)}`);
             this.items = [];
             return;
         }
+        const parsed = read.value;
 
         try {
             const repaired = await this.reconcileIndex(parsed);
@@ -211,6 +216,7 @@ export class ClipboardHistoryStore {
     ): Promise<void> {
         if (files) payloads.push({ flavor: "files", bytes: Buffer.from(files.paths.join("\r\n"), "utf8") });
         if (!payloads.length) return;
+        await this.load();
 
         const primary = getPrimary(payloads);
         const primaryPayload = payloads.find((payload) => payload.flavor === primary);
@@ -313,20 +319,8 @@ export class ClipboardHistoryStore {
     }
 
     private async writeIndex(items: ClipboardIndexItem[]): Promise<void> {
-        const directory = this.options.directory();
-        await fs.mkdir(directory, { recursive: true });
-        const temporaryPath = path.join(directory, `index.json.tmp-${process.pid}-${Date.now()}`);
-        try {
-            await fs.writeFile(
-                temporaryPath,
-                `${JSON.stringify({ version: 1, items } satisfies ClipboardIndexFile, null, 2)}\n`,
-                "utf8",
-            );
-            await fs.rename(temporaryPath, this.indexPath());
-        } catch (err) {
-            await this.removeFile(temporaryPath);
-            throw err;
-        }
+        if (!this.loaded) throw new Error("The clipboard history index has not been read.");
+        await writeFileAtomic(this.indexPath(), `${JSON.stringify({ version: 1, items } satisfies ClipboardIndexFile, null, 2)}\n`);
     }
 
     private async sweepOrphans(referencedNames: Set<string>): Promise<boolean> {
@@ -401,22 +395,17 @@ export class ClipboardHistoryStore {
 
     private async stagePayloads(id: string, payloads: ClipboardCapturedPayload[]): Promise<Record<ClipboardFlavor, string>> {
         const paths: Record<string, string> = {};
-        const staged: string[] = [];
         const committed: string[] = [];
         try {
-            await fs.mkdir(this.options.directory(), { recursive: true });
             for (const payload of payloads) {
                 const target = this.getPayloadPath(id, PAYLOAD_SUFFIXES[payload.flavor]);
-                const temporaryPath = `${target}.tmp`;
-                await fs.writeFile(temporaryPath, payload.bytes);
-                staged.push(temporaryPath);
-                await fs.rename(temporaryPath, target);
+                await writeFileAtomic(target, payload.bytes);
                 committed.push(target);
                 paths[payload.flavor] = target;
             }
             return paths as Record<ClipboardFlavor, string>;
         } catch (err) {
-            await Promise.all([...staged, ...committed].map((p) => this.removeFile(p)));
+            await Promise.all(committed.map((p) => this.removeFile(p)));
             throw err;
         }
     }

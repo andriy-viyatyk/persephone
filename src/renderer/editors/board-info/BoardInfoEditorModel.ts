@@ -296,7 +296,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     // ── Host accessors / holder (mirrors BoardContentEditorModel) ────────
 
     override get contentHost(): TextFileModel | null {
-        return this.contentHostSlot.host;
+        return this.contentHostSlot.document;
     }
 
     override get displayTitle(): string {
@@ -601,7 +601,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
         const root = this.state.get().props?.root ?? this.state.get().boardRoot;
         if (!root) return;
         const source = this.currentSource();
-        if (source.kind === "folder" || this.contentHostSlot.host || source.path !== this.displayTitle) {
+        if (source.kind === "folder" || this.contentHost || source.path !== this.displayTitle) {
             // Content-host: lossless host transfer. Host-less simple board: the
             // captured `filePath` (this editor's `filePath`) lets `switchMainEditor` rebuild the
             // board over the file, returning to the file-viewing board rather than a plain board.

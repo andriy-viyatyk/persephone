@@ -5,6 +5,7 @@ import { OpenWindow, type BoardHostRootLookup } from "./open-window";
 import { windowStates } from "./window-states";
 import { WindowFocusHistory } from "./window-focus-history";
 import { JsonFileStore } from "./json-file-store";
+import { dataFileNotices } from "./data-file-notices";
 import { WindowPages } from "../shared/types";
 import { BoardRoot } from "../shared/board/board-root";
 import { isTestInstance } from "./test-mode/instance-options";
@@ -36,6 +37,8 @@ const windowsStore = new JsonFileStore<PersistedOpenWindow[]>("openWindows.json"
     validate: validateOpenWindows,
     defaultValue: () => [],
     indent: 0,
+    onSaveError: "warn",
+    notice: "main.dataResetOpenWindows",
 });
 
 class OpenWindows {
@@ -93,6 +96,7 @@ class OpenWindows {
         if (!record) return;
         record.rendererReady = true;
         record.ready?.();
+        dataFileNotices.flush();
     };
 
     get mainWindow(): OpenWindow | undefined {
@@ -250,10 +254,10 @@ class OpenWindows {
         }
         let removeWindow = false;
         if (this.windows.filter((record) => !record.boardRoot).length > 1) {
-            const wState = windowStates.getState(window.index);
-            if (!wState?.pages.some((p) => p.modified || p.pinSide === "left" || p.pinSide === "right" || p.pinned)) {
-                removeWindow = true;
-            }
+            // An unreadable state file keeps its window: its pages are unknown.
+            const state = windowStates.getState(window.index);
+            removeWindow = state.status === "missing" || (state.status === "ok"
+                && !state.value.pages.some((p) => p.modified || p.pinSide === "left" || p.pinSide === "right" || p.pinned));
         }
 
         if (removeWindow) {
@@ -354,8 +358,7 @@ class OpenWindows {
     restoreState = (constructNormalWindow = true): void => {
         const windows = this.loadState();
         if (windows.length === 1 && windows[0].index !== 0) {
-            windowStates.changeIndex(windows[0].index, 0);
-            windows[0].index = 0;
+            if (windowStates.changeIndex(windows[0].index, 0)) windows[0].index = 0;
         }
         this.windows = windows;
         this.nextWindowIndexValue = Math.max(0, ...windows.map((window) => window.index + 1));
@@ -364,9 +367,10 @@ class OpenWindows {
 
     getWindowPages = (): WindowPages[] => {
         return this.windows.map((w) => {
-            const wState = windowStates.getState(w.index);
+            // Called often: no retry wait, and nothing is moved.
+            const state = windowStates.getState(w.index, { retry: false });
             return {
-                pages: wState?.pages || [],
+                pages: state.status === "ok" ? state.value.pages : [],
                 windowIndex: w.index,
             };
         });
@@ -433,3 +437,5 @@ class OpenWindows {
 }
 
 export const openWindows = new OpenWindows();
+dataFileNotices.setTargetProvider(() =>
+    openWindows.byRecentFocus({ includeBoardMode: false, readyOnly: true })[0]?.window.window.webContents);

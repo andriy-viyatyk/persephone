@@ -7,8 +7,6 @@ import type { IState } from "../../core/state/state";
 import { TextFileModel, newTextFileModel } from "../content-host/TextFileModel";
 import { editorRegistry } from "./editorRegistry";
 import { fpBasename } from "../../core/utils/file-path";
-import { ui } from "../../api/ui";
-import { errMessage } from "../../../shared/utils";
 import { ContentHostSlot } from "./content-host-slot";
 
 /** Title rule shared by host adoption and `displayTitle`: host title, file name, current title, untitled. */
@@ -40,6 +38,11 @@ export abstract class TextHostEditorModel<
 
     protected get _host(): TextFileModel | null {
         return this.contentHostSlot.host;
+    }
+
+    /** The document, also while it is lent to an editor that is not installed yet. */
+    protected get documentHost(): TextFileModel | null {
+        return this.contentHostSlot.document;
     }
 
     constructor(
@@ -90,7 +93,7 @@ export abstract class TextHostEditorModel<
     }
 
     get contentHost(): TextFileModel | null {
-        return this.contentHostSlot.host;
+        return this.contentHostSlot.document;
     }
 
     override get displayTitle(): string {
@@ -100,7 +103,7 @@ export abstract class TextHostEditorModel<
 
     /** Host accessor for body, toolbar and facade consumption. */
     get host(): TextFileModel | null {
-        return this.contentHostSlot.host;
+        return this.contentHostSlot.document;
     }
 
     findCompatibleEditors(): string[] {
@@ -146,23 +149,13 @@ export abstract class TextHostEditorModel<
     }
 
     async restore(options?: EditorRestoreOptions): Promise<void> {
-        // A persisted-host failure must reach restorePage(), which keeps its descriptor as a recovery placeholder.
-        const fromPersistedHost = this.contentHostSlot.pendingDescriptor !== undefined;
         try {
             await this.contentHostSlot.restore(options);
         } catch (err) {
             // Cancelled while loading: the page is closing, so there is nothing to report.
             if (options?.signal?.aborted) return;
-            // A transferred host is another editor's document: throw, so the switch gives it back.
-            if (fromPersistedHost || this.contentHostSlot.transferred) throw err;
-            ui.notify(
-                errMessage(err, `Failed to restore ${this.displayName} editor.`),
-                "error",
-            );
-            this.adoptHost(newTextFileModel(""));
-            // The open path has no earlier load hook: initialize the fallback document.
-            this.contentHostSlot.bootstrap();
-            this.contentHostSlot.stash(undefined);
+            // The caller decides: give-back (transfer), Text editor (direct open), restore-failed page (session).
+            throw err;
         }
     }
 

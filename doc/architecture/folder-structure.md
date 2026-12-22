@@ -11,6 +11,7 @@ persephone/
 │   ├── renderer/           # Native VanillaView frontend
 │   ├── ipc/                # IPC communication layer
 │   ├── shared/             # Shared types, constants, cross-process helpers (including `disposable-store.ts`, the cleanup store used by renderer and main), board manifest/value objects and service-channel protocol, plus i18n runtime/catalogs and `automation-timeouts.ts`, the automation wait limits tied to the `call` bridge ceiling
+│   │   ├── node/durable-file.ts # Atomic writer and data-file read rule (main and renderer)
 │   ├── module-service-host/ # Typed utility-process host, split into lifecycle, request, provider, capability, and service-API modules
 │   ├── node-script-host/    # Typed entry point for Node-style scripts executed in an Electron utility process
 │   ├── terminal-host/       # Utility-process PTY host for local terminal sessions
@@ -240,6 +241,10 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── editors.ts          # IEditorRegistry implementation
 │   ├── recent.ts           # IRecentFiles implementation
 │   ├── fs.ts               # IFileSystem implementation
+│   ├── data-files.ts       # Per-path queue of data writes and the shutdown flush
+│   ├── data-file-report.ts # Keep aside and report an unreadable data file
+│   ├── watched-data-file.ts # Data file merged with changes from other windows and programs
+│   ├── settings-file.ts    # Parse and serialize appSettings.json
 │   ├── editor-cache.ts     # Cache files of a page; memory-only ids of session-only pages
 │   ├── editor-draft-store.ts # Draft file of unsaved work (atomic, encrypted when unlocked)
 │   ├── file-watcher.ts     # FileWatcher and DirectoryWatcher over the path-watch service
@@ -534,7 +539,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── editor-matchers.ts        # Acceptance / resolution priority helpers
 │   │   ├── editorRegistry.ts         # Native editor registry — resolve, register, switch options
 │   │   ├── editor-switch.ts          # switchMainEditor — switch-widget transition (host transfer / rebuild)
-│   │   ├── host-transfer.ts          # transferHostInto — editor switch with a content host, with rollback
+│   │   ├── host-transfer.ts          # transferHostInto (editor switch with rollback), restoreOpenedEditor (failed load on open)
 │   │   ├── PageToolbarView.ts        # Native page toolbar — NavPanel + switch widget auto-slots
 │   │   ├── TextChromeView.ts         # Native host-aware chrome (toolbar, script panel, footer)
 │   │   ├── TextEditorPageView.ts    # Shared text page shell with retained body and contribution slots
@@ -1231,7 +1236,9 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── main-channel-table.ts   # Live channel records of a main-owned backend: quota, finish-once, owner watch, re-authorization
 ├── audio-backend.ts        # Audio capability adapter
 ├── json-file-store.ts       # Validated JSON persistence with serialized atomic writes
-├── replace-file.ts          # Replace a file without losing the old one on failure
+├── locked-list.ts           # "Not read yet" state of a locked trust list
+├── data-file-notices.ts     # Messages about unreadable data files
+├── data-temporaries.ts      # Removes temporary files left by a crash
 ├── file-trash.ts            # Move a path to the Recycle Bin / Trash, or say why not
 ├── file-trash-windows.ts    # Windows pre-checks before the OS trash
 ├── renderer-rpc.ts          # Typed main-to-renderer RPC client, cancellation and request lifecycle

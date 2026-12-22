@@ -190,6 +190,17 @@ Your theme preference is saved automatically and applied on next launch. New set
 
 The Settings page also has a "View Settings File" button for `appSettings.json` (Windows: `%APPDATA%\persephone\data\appSettings.json`; Linux: `~/.config/persephone/data/appSettings.json` by default; named or custom profiles use their own data root). Edits take effect immediately, including MCP and Mneme changes. Persephone rewrites the file's setting comments on each save.
 
+### A settings or data file with an error
+
+If `appSettings.json` has an error at start, Persephone keeps it beside the original as
+`appSettings.json.<time>.bad`, uses the defaults and names the line. Save the fixed text as
+`appSettings.json` and it applies at once. An error made while Persephone runs leaves the current
+settings in use, with a message naming the line; a copy is kept before a changed setting is saved.
+
+Persephone's other data files (open tabs, trusted boards, site permissions, board storage and so on)
+that cannot be read are kept beside the original the same way, with a message; the newest 3 copies of
+each file stay. A file locked by another program is not overwritten.
+
 ## Window Behavior
 
 When a system tray is available, closing Persephone's last window hides it there by default, keeping background services (the MCP server, Mneme) running. The tray icon toggles window visibility and has **Show App** and **Quit** actions. Without tray support, the app quits when the last window closes.

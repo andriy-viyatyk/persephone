@@ -11,7 +11,7 @@ import { sendRendererEvent } from "../ipc/main/renderer-event-sender";
 import { matchesBrowserUrlMask } from "../shared/browser-url-masks";
 import { openWindows } from "./open-windows";
 import { isPathInside, preparePath } from "./utils";
-import { moveFileOver } from "./replace-file";
+import { moveFileOver } from "../shared/node/durable-file";
 import { JsonFileStore } from "./json-file-store";
 import { rememberDirFromPick, resolveDefaultPath } from "./dialog-folder-memory";
 import { withNativeDialog } from "./native-dialog-tracker";
@@ -67,6 +67,7 @@ const recentStore = new JsonFileStore<DownloadEntry[]>("recentDownloads.json", {
     validate: validateRecentDownloads,
     defaultValue: () => [],
     onSaveError: "warn",
+    notice: "main.dataResetRecentDownloads",
 });
 /** Where transfers are written until they are moved to their chosen path. */
 function downloadTempDirectory(): string {

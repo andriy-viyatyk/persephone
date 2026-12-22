@@ -1,4 +1,5 @@
 import { t } from "../../shared/i18n/t";
+import { replaceFile, syncHandle } from "../../shared/node/durable-file";
 import { SerialQueue } from "../../shared/serial-queue";
 import { errMessage } from "../../shared/utils";
 import { fpDirname } from "../core/utils/file-path";
@@ -14,10 +15,6 @@ const nodefs = require("fs");
 const DRAFT_WRITE_DELAY_MS = 1000;
 /** Wait before a failed write is tried again. */
 const DRAFT_RETRY_DELAY_MS = 5000;
-/** Windows can refuse a rename over an existing file for a moment (virus scanner, indexer). */
-const RENAME_ATTEMPTS = 5;
-const RENAME_RETRY_MS = 100;
-const RENAME_RETRY_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
 /** The draft name whose old form is `{id}.txt`. */
 export const TEXT_DRAFT_NAME = "draft";
 
@@ -192,26 +189,24 @@ export class EditorDraftStore {
             return;
         }
         const target = editorCache.filePath(id, name);
-        const temporary = `${target}.${crypto.randomUUID().slice(0, 8)}.tmp`;
         await nodefs.promises.mkdir(fpDirname(target), { recursive: true });
+        const sessionOnly = new Error("session only");
         try {
-            const handle = await nodefs.promises.open(temporary, "w");
-            try {
-                await handle.writeFile(payload, "utf-8");
-                await handle.sync();
-            } finally {
-                await handle.close();
-            }
-            // The page can be marked "session only" while the write runs.
-            if (editorCache.isInMemory(id)) {
-                await unlinkIfPresent(temporary);
-                await editorCache.saveFile(id, payload, name);
-                return;
-            }
-            await renameOver(temporary, target);
+            await replaceFile(target, async (temporary) => {
+                const handle = await nodefs.promises.open(temporary, "w");
+                try {
+                    await handle.writeFile(payload, "utf-8");
+                    await syncHandle(handle);
+                } finally {
+                    await handle.close();
+                }
+                // The page can be marked "session only" while the write runs: throwing prevents the rename.
+                if (editorCache.isInMemory(id)) throw sessionOnly;
+            });
         } catch (error) {
-            await unlinkIfPresent(temporary).catch((): void => undefined);
-            throw error;
+            if (error !== sessionOnly) throw error;
+            await editorCache.saveFile(id, payload, name);
+            return;
         }
         if (editorCache.isInMemory(id)) await unlinkIfPresent(target);
         // The new form holds the text now, so the old file goes, also while the id is protected during a restore.
@@ -241,18 +236,5 @@ async function unlinkIfPresent(filePath: string): Promise<void> {
         await nodefs.promises.unlink(filePath);
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
-}
-
-async function renameOver(from: string, to: string): Promise<void> {
-    for (let attempt = 1; ; attempt++) {
-        try {
-            await nodefs.promises.rename(from, to);
-            return;
-        } catch (error) {
-            const code = (error as NodeJS.ErrnoException).code ?? "";
-            if (attempt >= RENAME_ATTEMPTS || !RENAME_RETRY_CODES.has(code)) throw error;
-            await new Promise<void>((resolve) => setTimeout(resolve, RENAME_RETRY_MS));
-        }
     }
 }

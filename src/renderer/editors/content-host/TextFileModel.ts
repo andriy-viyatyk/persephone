@@ -109,17 +109,20 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
         this.page = page;
     }
 
-    private pendingEditsHook: (() => void) | undefined;
+    private readonly pendingEditsHooks = new Set<() => void>();
 
-    /** The owning editor's hook. Returns a release that clears it only while it is still this one. */
-    setPendingEditsHook(hook: () => void): () => void {
-        this.pendingEditsHook = hook;
-        return () => { if (this.pendingEditsHook === hook) this.pendingEditsHook = undefined; };
+    /**
+     * A hook of an editor that holds text of this document; during a switch both editors have one.
+     * Hooks run in the order they were added; the returned release removes only its own.
+     */
+    addPendingEditsHook(hook: () => void): () => void {
+        this.pendingEditsHooks.add(hook);
+        return () => { this.pendingEditsHooks.delete(hook); };
     }
 
-    /** Write what the owning editor still holds. Synchronous; no draft is awaited. */
+    /** Write what the editors still hold. Synchronous; no draft is awaited. */
     flushPendingEdits(): void {
-        this.pendingEditsHook?.();
+        for (const hook of [...this.pendingEditsHooks]) hook();
     }
 
     // ── Standard getters (proxy state fields) ───────────────────────────

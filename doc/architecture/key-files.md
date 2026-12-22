@@ -331,7 +331,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Editor catalog and source composition (built-in and extension resolution, candidate labels/transitions, switch candidates, and subscriptions) | `/src/renderer/editors/base/editor-catalog.ts` |
 | Runtime board editor source adapter (keeps trust/manifest matching in board registries and contributes resolution and switch candidates to the catalog) | `/src/renderer/api/boards/board-editor-source.ts` |
 | Editor switch strategy registry and shared host-transfer, folder-factory and rebuild strategies | `/src/renderer/editors/base/editor-switch-strategies.ts` |
-| Editor switch with a content host as one step with rollback (`transferHostInto`, the only spelling of the sequence) | `/src/renderer/editors/base/host-transfer.ts` |
+| Editor switch with a content host as one step with rollback (`transferHostInto`, the only spelling of the sequence; `restoreOpenedEditor` for a newly opened document) | `/src/renderer/editors/base/host-transfer.ts` |
 | Renderer editor switch strategy registration order (base, Board Info, Category, Board) | `/src/renderer/editors/register-switch-strategies.ts`, `/src/renderer/api/app-startup.ts` |
 | Internal editor IDs and the set of navigation sources that carry board context | `/src/renderer/editors/base/editor-ids.ts` |
 | Synchronous Git marker probe used by folder resolution (enabled setting plus `.git` basename and `HEAD`/`objects` markers; the only direct renderer `fs` exception for this matcher contract) | `/src/renderer/editors/base/folder-markers.ts` |
@@ -683,8 +683,12 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | MCP tool definitions (the `call` tool — the whole manifest — as data) | `/src/main/mcp/tools/` |
 | MCP server factory (manifest assembly and guide-resource registration) | `/src/main/mcp/server-factory.ts` |
 | MCP `call` routing and result formatting (renderer forwarding, per-session hint dedupe/reset, timeout/attention handling, script-specific pending results, path prefixing, native image content blocks, and the structured `_meta` of every result) | `/src/main/mcp/tools/call-tools.ts` |
-| Main-process JSON persistence (validated load, serialized atomic async writes, synchronous save path, nested file-path-safe temporary names) | `/src/main/json-file-store.ts` |
-| Main-process file replacement (`replaceFile` / `moveFileOver`: the old file stays whole until the new one is complete; used by `JsonFileStore` and browser downloads) | `/src/main/replace-file.ts` |
+| Main-process JSON persistence (validated load, `notice` message for a kept file, `locked` result, serialized atomic writes, synchronous save path) | `/src/main/json-file-store.ts` |
+| Atomic writer and data-file read states for main and renderer (`writeFileAtomic`, `readDataFile`, `keepAside`, `replaceFile`, `moveFileOver`, stale temporaries) | `/src/shared/node/durable-file.ts` |
+| "Not read yet" state of a main list that must not be replaced by an empty one | `/src/main/locked-list.ts` |
+| Messages about unreadable data files, and cleanup of temporary files at start | `/src/main/data-file-notices.ts`, `/src/main/data-temporaries.ts` |
+| Renderer data files: per-path queue, shutdown flush, keep aside and report | `/src/renderer/api/data-files.ts`, `/src/renderer/api/data-file-report.ts` |
+| Data file that other windows or programs change too (pending changes, echo guard, debounce, merge); settings file parse and serialize | `/src/renderer/api/watched-data-file.ts`, `/src/renderer/api/settings-file.ts` |
 | Main-process electron-store wrapper (lazily creates the per-profile `config.json` store after the active `userData` path is applied) | `/src/main/e-store.ts` |
 | Per-window native dialog tracking, attention snapshots, and cancellation through the native dialog helper | `/src/main/native-dialog-tracker.ts` |
 | Video/audio player editor view | `/src/renderer/editors/video/VideoView.ts` |

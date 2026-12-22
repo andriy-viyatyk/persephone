@@ -16,6 +16,7 @@ import { PageModel } from "./PageModel";
 import { navigatePageTo, type NavigatePageToOptions } from "./PageNavigator";
 import { guard } from "../../core/utils/guard";
 import { REOPEN_TRAIT } from "../../editors/base/editor-traits";
+import { restoreOpenedEditor } from "../../editors/base/host-transfer";
 import { fpBasename } from "../../core/utils/file-path";
 import { applyOpenHints, prepareOpenedEditor, registerOpenSession } from "./open-request";
 import type { PageOpenRequest } from "./open-request";
@@ -201,7 +202,7 @@ export class PagesLifecycleModel {
                 (editor.contentHost ?? editor).state.update((state) => { state.sourceLink = sourceLink; });
             }
             await page.setMainEditor(editor);
-            page.restore.start((signal) => editor.restore({ signal }));
+            page.restore.start(async (signal) => { await restoreOpenedEditor(editor, { signal }, page); });
         } catch (error) {
             page.restore.start(async () => { throw error; });
         }
@@ -434,7 +435,7 @@ export class PagesLifecycleModel {
                 sourceLink: request.sourceLink,
                 sessionHandle: request.sessionHandle,
             };
-            page.restore.start((signal) => editor.restore({ signal }));
+            page.restore.start(async (signal) => { await restoreOpenedEditor(editor, { signal }, page); });
             page.restore.retry = () => this.retryOpen(page, retryOptions);
         }
         const addedPage = this.addPage(editor, page, options?.onPageCreated, {
@@ -482,8 +483,7 @@ export class PagesLifecycleModel {
             const editor = await guard(t("api.failedToOpenNamedFile", { name: fpBasename(path) }), async () => {
                 const constructed = await constructEditorFromFile(path, pipe);
                 if (privacy) editorCache.keepInMemory(constructed.id);
-                await constructed.restore();
-                return constructed;
+                return restoreOpenedEditor(constructed);
             });
             if (!editor) { pipe?.dispose(); return undefined; }
             return this.addPage(editor, undefined, undefined, { sessionOnly: privacy ?? false });

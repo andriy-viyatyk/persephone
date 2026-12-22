@@ -57,6 +57,7 @@ import { versionService } from "./version-service";
 import { applicationProfileName } from "./application-profile";
 import { publishedBoardsService } from "./published-boards-service";
 import { errMessage } from "../shared/utils";
+import { removeStaleDataTemporaries } from "./data-temporaries";
 import { appPartition, fileAccessPersistPartition } from "./constants";
 import { dispatchStartupLaunch } from "./launch-dispatch";
 import { siteExtensionTrustService } from "./site-extension-trust-service";
@@ -319,6 +320,17 @@ const mainServiceTable: readonly MainServiceRow[] = [
                 } catch (error: unknown) {
                     console.error(`Recording cleanup initialization failed: ${errMessage(error)}`);
                 }
+            },
+        },
+        startPhase: "ready",
+    },
+    {
+        name: "stale data temporaries",
+        service: {
+            start: () => {
+                void removeStaleDataTemporaries().catch((error: unknown) => {
+                    console.warn(`Stale temporary files were not removed: ${errMessage(error)}`);
+                });
             },
         },
         startPhase: "ready",

@@ -170,15 +170,17 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
 
     /** Append a single entry as a JSONL line to host content. */
     private appendToContent(entry: LogEntry): void {
-        if (!this._host) return;
-        const currentContent = this._host.state.get().content;
+        const host = this.documentHost;
+        if (!host) return;
+        const currentContent = host.state.get().content;
         this.writeToHost(this.document.serializeAppend(currentContent ?? "", entry));
     }
 
     /** Re-serialize a single entry's line in the host content. */
     private updateEntryInContent(entry: LogEntry): void {
-        if (!this._host) return;
-        const content = this._host.state.get().content;
+        const host = this.documentHost;
+        if (!host) return;
+        const content = host.state.get().content;
         const lines = content.split("\n");
         if (this.document.serializeEntry(entry.id, entry, lines)) {
             this.writeToHost(lines.join("\n"));
@@ -190,13 +192,14 @@ export class LogViewEditor extends TextHostEditorModel<LogViewEditorState, LogQu
 
     protected override flushPendingEdits(): void {
         // A locked document rejects the write, so keep the entries dirty.
-        if (!this._host?.encrypted) this.flushDirty();
+        if (!this.documentHost?.encrypted) this.flushDirty();
     }
 
     private flushDirty(): void {
-        if (!this._host) return;
+        const host = this.documentHost;
+        if (!host) return;
         if (this.dirtyIndices.size === 0) return;
-        const content = this._host.state.get().content;
+        const content = host.state.get().content;
         const lines = content.split("\n");
         const changed = this.document.serializeDirtyEntries(this.dirtyIndices, lines);
         this.dirtyIndices.clear();

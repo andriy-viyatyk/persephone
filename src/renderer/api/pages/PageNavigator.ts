@@ -6,6 +6,7 @@ import type { ILinkData } from "../../../shared/link-data";
 import type { IContentPipe } from "../types/io.pipe";
 import type { PageHistoryEntry } from "../../../shared/persistence";
 import { newTextFileModel } from "../../editors/content-host/TextFileModel";
+import { restoreOpenedEditor } from "../../editors/base/host-transfer";
 import { isFocusInSidebar } from "../../core/utils/focus-utils";
 import { fileIdentity, fpBasename, isVirtualPath } from "../../core/utils/file-path";
 import { fs as appFs } from "../fs";
@@ -181,8 +182,7 @@ async function buildEditor(
             },
         );
         keep(editor);
-        await editor.restore();
-        return editor;
+        return await restoreOpenedEditor(editor);
     } catch (err) {
         if (options?.historyMove) throw err;
         ui.notify(

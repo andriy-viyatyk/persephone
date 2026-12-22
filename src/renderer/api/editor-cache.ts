@@ -1,6 +1,7 @@
 import { decodeBuffer, encodeString } from "../core/utils/text-encoding";
-import { fpBasename, fpDirname, fpJoin } from "../core/utils/file-path";
+import { fpBasename, fpJoin } from "../core/utils/file-path";
 import { fs as appFs } from "./fs";
+import { dataWritesIdle, onDataPath, readDataPath, writeDataPath } from "./data-files";
 
 const nodefs = require("fs");
 
@@ -60,8 +61,8 @@ class EditorCache {
         if (this.isInMemory(id)) return this.memory.get(this.memoryKey(id, name));
         await appFs.wait();
         const filePath = this.filePath(id, name);
-        if (!appFs.fileExistsSync(filePath)) return undefined;
-        return decodeBuffer(nodefs.readFileSync(filePath)).content;
+        const content = await readDataPath(filePath);
+        return content && decodeBuffer(content).content;
     };
 
     saveFile = async (id: string, content: string, name?: string): Promise<void> => {
@@ -72,8 +73,7 @@ class EditorCache {
             this.memory.set(this.memoryKey(id, name), content);
             return;
         }
-        nodefs.mkdirSync(fpDirname(filePath), { recursive: true });
-        nodefs.writeFileSync(filePath, encodeString(content));
+        await writeDataPath(filePath, encodeString(content));
     };
 
     deleteFile = async (id: string, name?: string): Promise<void> => {
@@ -87,7 +87,7 @@ class EditorCache {
             console.debug(`[cache] Skipping protected cache deletion for ${id}`);
             return;
         }
-        if (!this.unlink(filePath)) {
+        if (!(await onDataPath(filePath, async () => this.unlink(filePath)))) {
             throw new Error(`Failed to delete cache file: ${fpBasename(filePath)}`);
         }
     };
@@ -119,6 +119,7 @@ class EditorCache {
     /** Copy every cache file of `fromId`; a temporary file left by a crash and a folder are not copied. */
     copyFiles = async (fromId: string, toId: string): Promise<void> => {
         await appFs.wait();
+        await dataWritesIdle();
         const root = appFs.resolveCachePath("");
         for (const file of this.filesOf(fromId)) {
             if (file.endsWith(".tmp")) continue;
@@ -142,6 +143,8 @@ class EditorCache {
     /** Delete only the files on disk; what a kept-in-memory id holds stays. */
     deleteDiskFiles = async (id: string): Promise<void> => {
         await appFs.wait();
+        // A write that is still queued must not bring a file back.
+        await dataWritesIdle();
         if (this.isProtected(id)) {
             console.debug(`[cache] Skipping protected cache deletion for ${id}`);
             return;

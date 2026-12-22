@@ -1,13 +1,13 @@
-import { randomUUID } from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
+import { keepAside, keepAsideSync, readDataFile, readDataFileSync, writeFileAtomic, writeFileAtomicSync, type DataRead } from "../shared/node/durable-file";
 import { SerialQueue } from "../shared/serial-queue";
 import { errMessage } from "../shared/utils";
+import { dataFileNotices, type DataFileNoticeKey } from "./data-file-notices";
 import { getDataFolder } from "./utils";
-import { replaceFile } from "./replace-file";
 
 export interface JsonLoadResult<T> {
-    status: "ok" | "missing" | "invalid";
+    /** `invalid`: the file could not be parsed and has been moved away. `locked`: it is there and was not read. */
+    status: "ok" | "missing" | "invalid" | "locked";
     value: T;
     dirty: boolean;
 }
@@ -17,35 +17,39 @@ export interface JsonFileStoreOptions<T> {
     defaultValue(): T;
     indent?: number;
     onSaveError?: "throw" | "warn";
+    /** The message shown when an unreadable file is kept aside; `null` keeps it silently (a cache). */
+    notice: DataFileNoticeKey | null;
 }
 
 /**
  * Persists one JSON file in the data folder. A store must use only one write mode:
  * sync stores must never call save(), and async stores must never call saveSync().
  * Validation runs only after an existing file has been read successfully.
+ * A file that was not read is never overwritten: it is kept aside before the write, or the save fails.
  */
 export class JsonFileStore<T> {
     private readonly queue = new SerialQueue();
+    /** The file is there and has not been read. */
+    private unread = false;
+    /** A read has been made. */
+    private seen = false;
 
     constructor(readonly fileName: string, private readonly options: JsonFileStoreOptions<T>) {}
 
     load(): Promise<JsonLoadResult<T>> {
-        return this.queue.run(async () => this.loadAsync());
+        return this.queue.run(() => this.read());
     }
 
     loadSync(): JsonLoadResult<T> {
-        try {
-            return this.parse(fs.readFileSync(this.filePath(), "utf8"));
-        } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === "ENOENT") return this.defaultResult("missing");
-            return this.invalid(error);
-        }
+        return this.readSync(true);
     }
 
     save(value: T): Promise<void> {
         return this.queue.run(async () => {
             try {
-                await this.writeAsync(this.serialize(value));
+                if (!this.seen) await this.read();
+                if (this.unread) this.claim(await keepAside(this.filePath()));
+                await writeFileAtomic(this.filePath(), this.serialize(value));
             } catch (error) {
                 this.handleSaveError(error);
             }
@@ -54,50 +58,87 @@ export class JsonFileStore<T> {
 
     saveSync(value: T): void {
         try {
-            const filePath = this.filePath();
-            const directory = path.dirname(filePath);
-            const temporary = this.tempPath(filePath);
-            fs.mkdirSync(directory, { recursive: true });
-            try {
-                fs.writeFileSync(temporary, this.serialize(value), { encoding: "utf8", flag: "wx" });
-                fs.renameSync(temporary, filePath);
-            } catch (error) {
-                try { fs.rmSync(temporary, { force: true }); } catch { /* Best effort cleanup. */ }
-                throw error;
-            }
+            if (!this.seen) this.readSync(false);
+            if (this.unread) this.claim(keepAsideSync(this.filePath()));
+            writeFileAtomicSync(this.filePath(), this.serialize(value));
         } catch (error) {
             this.handleSaveError(error);
         }
     }
 
-    private async loadAsync(): Promise<JsonLoadResult<T>> {
-        try {
-            return this.parse(await fs.promises.readFile(this.filePath(), "utf8"));
-        } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === "ENOENT") return this.defaultResult("missing");
-            return this.invalid(error);
+    private async read(): Promise<JsonLoadResult<T>> {
+        for (let attempt = 0; ; attempt++) {
+            let dirty = false;
+            const read = await readDataFile(this.filePath(), (content) => this.parse(content, () => { dirty = true; }));
+            if (read.status !== "invalid") return this.result(read, dirty);
+            this.warn(errMessage(read.error));
+            try {
+                const copy = await keepAside(this.filePath(), read.content);
+                if (copy) return this.movedAway(copy);
+            } catch (error) {
+                return this.notRead(error);
+            }
+            // Gone or changed since the read: read once more.
+            if (attempt > 0) return this.notRead(read.error);
         }
     }
 
-    private parse(text: string): JsonLoadResult<T> {
-        let dirty = false;
-        try {
-            const raw: unknown = JSON.parse(text);
-            const value = this.options.validate(raw, { markDirty: () => { dirty = true; } });
-            if (value === null) throw new Error("JSON file validation failed.");
-            return { status: "ok", value, dirty };
-        } catch (error) {
-            return this.invalid(error);
+    private readSync(retry: boolean): JsonLoadResult<T> {
+        for (let attempt = 0; ; attempt++) {
+            let dirty = false;
+            const read = readDataFileSync(this.filePath(), (content) => this.parse(content, () => { dirty = true; }), { retry });
+            if (read.status !== "invalid") return this.result(read, dirty);
+            this.warn(errMessage(read.error));
+            try {
+                const copy = keepAsideSync(this.filePath(), read.content);
+                if (copy) return this.movedAway(copy);
+            } catch (error) {
+                return this.notRead(error);
+            }
+            if (attempt > 0) return this.notRead(read.error);
         }
     }
 
-    private invalid(error: unknown): JsonLoadResult<T> {
-        console.warn(`[JsonFileStore] ${this.fileName}: ${errMessage(error)}`);
+    private parse(content: Buffer, markDirty: () => void): T {
+        const raw: unknown = JSON.parse(content.toString("utf8"));
+        const value = this.options.validate(raw, { markDirty });
+        if (value === null) throw new Error("JSON file validation failed.");
+        return value;
+    }
+
+    private result(read: Exclude<DataRead<T>, { status: "invalid" }>, dirty: boolean): JsonLoadResult<T> {
+        if (read.status === "locked") return this.notRead(read.error);
+        this.seen = true;
+        this.unread = false;
+        if (read.status === "ok") return { status: "ok", value: read.value, dirty };
+        return this.defaultResult("missing");
+    }
+
+    private notRead(error: unknown): JsonLoadResult<T> {
+        this.warn(errMessage(error));
+        this.seen = true;
+        this.unread = true;
+        return this.defaultResult("locked");
+    }
+
+    private movedAway(copy: string): JsonLoadResult<T> {
+        this.seen = true;
+        this.claim(copy);
         return this.defaultResult("invalid");
     }
 
-    private defaultResult(status: "missing" | "invalid"): JsonLoadResult<T> {
+    /** The unreadable file is out of the way; `copy` is set when this store moved it. */
+    private claim(copy: string | undefined): void {
+        this.unread = false;
+        if (copy && this.options.notice) dataFileNotices.report(this.options.notice, { copy });
+    }
+
+    private defaultResult(status: "missing" | "invalid" | "locked"): JsonLoadResult<T> {
         return { status, value: this.options.defaultValue(), dirty: false };
+    }
+
+    private warn(message: string): void {
+        console.warn(`[JsonFileStore] ${this.fileName}: ${message}`);
     }
 
     private serialize(value: T): string {
@@ -108,19 +149,9 @@ export class JsonFileStore<T> {
         return path.join(getDataFolder(), this.fileName);
     }
 
-    private tempPath(filePath: string): string {
-        return path.join(path.dirname(filePath), `${path.basename(filePath)}.${process.pid}.${randomUUID()}.tmp`);
-    }
-
-    private async writeAsync(text: string): Promise<void> {
-        const filePath = this.filePath();
-        await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
-        await replaceFile(filePath, (temporary) => fs.promises.writeFile(temporary, text, { encoding: "utf8", flag: "wx" }));
-    }
-
     private handleSaveError(error: unknown): void {
         if ((this.options.onSaveError ?? "throw") === "warn") {
-            console.warn(`[JsonFileStore] ${this.fileName}: save failed: ${errMessage(error)}`);
+            this.warn(`save failed: ${errMessage(error)}`);
             return;
         }
         throw error;

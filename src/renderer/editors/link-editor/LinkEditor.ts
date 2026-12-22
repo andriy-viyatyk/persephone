@@ -350,7 +350,7 @@ export class LinkEditor
     private onDataChanged = () => {
         const { data, error } = this.state.get();
         if (error) return;
-        if (!this._host) return;
+        if (!this.documentHost) return;
         if (this.lastSerializedData === null) return; // nothing was loaded, so nothing to write back
         if (data !== this.lastSerializedData) {
             this.lastSerializedData = data;
@@ -800,7 +800,8 @@ export class LinkEditor
      *  waiting for the serialize debounce counts too, so a close right after
      *  an edit prompts instead of dropping it. */
     get modified(): boolean {
-        return this._host ? this._host.modified || this.hasUnserializedChanges : super.modified;
+        const host = this.documentHost;
+        return host ? host.modified || this.hasUnserializedChanges : super.modified;
     }
 
     private get hasUnserializedChanges(): boolean {

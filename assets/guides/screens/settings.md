@@ -318,3 +318,4 @@ When disconnected from MCP, edit profile `data\appSettings.json` to enable it (W
 `~/.config/persephone/data/appSettings.json`). Named/custom profiles and `XDG_CONFIG_HOME` can
 change the root. This watched JSON5 file reloads without restart. UI saves rewrite its comments;
 deleting a key restores its default, and the file is recreated if deleted.
+A file with an error is [kept as a `.bad` copy](../getting-started.md#a-settings-or-data-file-with-an-error).

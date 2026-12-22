@@ -1,40 +1,23 @@
-import { debounce } from "../../shared/utils";
+import { t } from "../../shared/i18n/t";
 import { TGlobalState } from "../core/state/state";
 import { Subscription } from "../core/state/events";
-import { parseJSON5 } from "../core/utils/parse-utils";
-import { createEchoGuard } from "../core/utils/echo-guard";
-import { fs } from "./fs";
-import { FileWatcher } from "./file-watcher";
 import { wrapSubscription } from "./internal";
 import type { ISettings } from "./types/settings";
-import { load as loadUiPreferences, uiPreferences } from "./ui-preferences";
-import { AppSettingsKey, AppSettingsState, SETTINGS_MIGRATIONS, defaultSettings, SETTINGS_SCHEMA, settingsComments } from "./settings-schema";
+import { load as loadUiPreferences } from "./ui-preferences";
+import { AppSettingsKey, AppSettingsState, defaultSettings, SETTINGS_SCHEMA } from "./settings-schema";
+import { parseSettingsFile, serializeSettings, type SettingsValues } from "./settings-file";
+import { WatchedDataFile, type DataOrigin, type DataParseProblem } from "./watched-data-file";
 // =============================================================================
 const settingsFileName = "appSettings.json";
 
-/**
- * Header prepended to the saved settings file.
- *
- * The audience for this file's comments is an AI agent as much as a human: an agent helping a
- * new user configure Persephone reaches this file with its ordinary filesystem tools, often
- * before Persephone's MCP server is even on. The header therefore says what the file is, that
- * edits apply live, and where to read more — the three things you cannot infer from a key list.
- */
-const settingsFileHeader = [
-    "// Persephone settings. JSON5 — comments and trailing commas are allowed.",
-    "//",
-    "// Edits made here apply immediately: Persephone watches this file and reloads it, so there",
-    "// is no need to restart the app. Persephone rewrites the file (and these comments) whenever",
-    "// a setting changes in the UI, so any comment you add here will be replaced.",
-    "//",
-    "// Deleting a key restores its default. Deleting the whole file is safe — it is recreated.",
-    "//",
-    "// To let an AI agent drive Persephone, set \"mcp.enabled\": true below, then point the agent",
-    "// at http://127.0.0.1:7865/mcp (see \"mcp.port\"). Once connected, the agent can call",
-    "// Start with a bare call for the overview.",
-    "//",
-    "// Docs: https://github.com/andriy-viyatyk/persephone",
-].join("\n");
+/** What a missing file means: the same as an empty object. */
+function missingFileSettings(): SettingsValues {
+    const parsed = parseSettingsFile("{}");
+    return parsed.ok ? parsed.value : defaultSettings;
+}
+
+const problemParams = (problem: DataParseProblem) =>
+    ({ line: problem.line ?? 1, column: problem.column ?? 1, error: problem.error });
 
 function settingsValueEqual(a: unknown, b: unknown): boolean {
     if (a === b) return true;
@@ -50,8 +33,20 @@ class Settings implements ISettings {
 
     private readonly state = new TGlobalState({ settings: defaultSettings });
     private readonly _initPromise: Promise<void>;
-    private fileWatcher: FileWatcher | undefined;
-    private readonly echoGuard = createEchoGuard<string>();
+    private readonly file = new WatchedDataFile<SettingsValues>({
+        fileName: settingsFileName,
+        watchName: "settings",
+        debounceMs: 300,
+        defaultValue: missingFileSettings,
+        parse: parseSettingsFile,
+        serialize: serializeSettings,
+        onValue: (value, origin) => this.applyFileValue(value, origin),
+        messages: {
+            invalidAtStart: (problem, copy) => t("api.settingsInvalidAtStart", { ...problemParams(problem), copy }),
+            invalidRunning: (problem) => t("api.settingsInvalidRunning", problemParams(problem)),
+            keptBeforeSave: (copy) => t("api.settingsKeptAside", { copy }),
+        },
+    });
 
     constructor() {
         this.onChanged = wrapSubscription(this._onChanged);
@@ -105,13 +100,17 @@ class Settings implements ISettings {
         this.state.update((s) => {
             (s.settings as Record<string, unknown>)[key] = value;
         });
+        // Queued before the event: a subscriber that sets this key again must win in the file too.
+        this.file.change((current) => ({ ...current, [key]: value }));
         this._onChanged.send({ key, value });
-        this.saveSettingsDebounced();
     }
 
     get settingsFilePath(): string {
-        return this.fileWatcher?.filePath || "";
+        return this.file.filePath;
     }
+
+    /** Create the settings file if there is none (it is moved away when it cannot be read at start). */
+    ensureExists = (): Promise<void> => this.file.ensureExists();
 
     // -------------------------------------------------------------------------
     // Internal
@@ -121,123 +120,44 @@ class Settings implements ISettings {
 
     private init = async () => {
         await loadUiPreferences();
-        await fs.prepareDataFile(settingsFileName, "{}");
-        this.fileWatcher = new FileWatcher(
-            await fs.dataFileName(settingsFileName),
-            this.fileChanged,
-            "settings",
-        );
-        await this.loadSettings();
-    };
-
-    private fileChanged = async () => {
-        const content = await this.fileWatcher?.getTextContent();
-        if (content !== undefined && this.echoGuard.consume(content)) return;
-        await this.loadSettings(true, content);
+        await this.file.start();
     };
 
     /**
-     * Load settings from disk.
+     * Take over what the file holds, with the changes that are not saved yet on top.
      *
-     * `emitChanges` is false for the initial load and true for watcher-triggered reloads.
-     * The distinction matters: settings that merely get *read* (theme, paths, search config)
-     * take effect from the state update alone, but settings that *do* something — starting the
-     * MCP server, the browser tools, Mneme — are actuated by settings-change subscribers
-     * (see `settings-effects.ts`). Without an emit here, editing `appSettings.json` on disk would
-     * flip the value and the Settings UI toggle while the server stayed down: it would look
-     * like it worked. Editing the file is the one way an agent can turn MCP on *before* it has
-     * MCP, so this path has to work.
+     * A change event is sent for a reload and for a save (which merges what was changed in the file). The
+     * distinction matters: settings that merely get *read* (theme, paths, search config) take effect from the
+     * state update alone, but settings that *do* something — starting the MCP server, the browser tools,
+     * Mneme — are actuated by settings-change subscribers (see `settings-effects.ts`). Without an emit here,
+     * editing `appSettings.json` on disk would flip the value and the Settings UI toggle while the server
+     * stayed down: it would look like it worked. Editing the file is the one way an agent can turn MCP on
+     * *before* it has MCP, so this path has to work.
      *
-     * The initial load must NOT emit — startup already starts MCP/Mneme explicitly after
-     * `settings.wait()`, and emitting would start them a second time.
+     * The initial load must NOT emit — startup already starts MCP/Mneme explicitly after `settings.wait()`,
+     * and emitting would start them a second time.
      */
-    private loadSettings = async (emitChanges = false, rawContent?: string) => {
-        const content = parseJSON5(
-            rawContent ?? await this.fileWatcher?.getTextContent(),
-        ) as Record<string, unknown> | undefined;
-        if (content) {
-            const previous = this.state.get().settings as Record<string, unknown>;
-            let migrationChanged = false;
-            const migrationContext = { uiPreferences, legacyPinnedEditors: undefined as unknown };
-            for (const migrate of SETTINGS_MIGRATIONS) {
-                migrationChanged = migrate(content, migrationContext) || migrationChanged;
-            }
-            const newSettings = {
-                ...defaultSettings,
-                ...content,
-            };
-            const normalizedSettings = newSettings as Record<string, unknown>;
-            const entries = Object.entries(SETTINGS_SCHEMA) as [AppSettingsKey, (typeof SETTINGS_SCHEMA)[AppSettingsKey]][];
-            for (const [key, entry] of entries) {
-                if (key === "editor-categories" || !("normalize" in entry) || !entry.normalize) continue;
-                normalizedSettings[key] = entry.normalize(normalizedSettings[key]);
-            }
-            const categoriesAbsent = !Object.prototype.hasOwnProperty.call(content, "editor-categories");
-            const rawCategories = content["editor-categories"];
-            const categories = SETTINGS_SCHEMA["editor-categories"].normalize(rawCategories, migrationContext.legacyPinnedEditors);
-            newSettings["editor-categories"] = categories;
-            this.state.update((s) => {
-                s.settings = newSettings as AppSettingsState["settings"];
-            });
+    private applyFileValue(value: SettingsValues, origin: DataOrigin): void {
+        const previous = this.state.get().settings as Record<string, unknown>;
+        const next = { ...value } as Record<string, unknown>;
+        // Union of both key sets: a key deleted from the file reverts to its default,
+        // which is as much a change as an edited one.
+        const changed = [...new Set([...Object.keys(previous), ...Object.keys(next)])].filter((key) => {
+            if (!settingsValueEqual(previous[key], next[key])) return true;
+            // An equal value keeps its identity, so a save does not look like a change to subscribers.
+            if (key in next) next[key] = previous[key];
+            return false;
+        });
+        if (!changed.length) return;
+        this.state.update((s) => {
+            s.settings = next as SettingsValues;
+        });
+        if (origin === "start") return;
+        for (const key of changed) this._onChanged.send({ key, value: next[key] });
+    }
 
-            if (migrationChanged || categoriesAbsent || JSON.stringify(categories) !== JSON.stringify(rawCategories)) {
-                this.saveSettingsDebounced();
-            }
-
-            if (emitChanges) {
-                const next = newSettings as Record<string, unknown>;
-                // Union of both key sets: a key deleted from the file reverts to its default,
-                // which is as much a change as an edited one.
-                for (const key of new Set([...Object.keys(previous), ...Object.keys(next)])) {
-                    if (!settingsValueEqual(previous[key], next[key])) {
-                        this._onChanged.send({ key, value: next[key] });
-                    }
-                }
-            }
-        }
-    };
-
-    private saveSettings = async (): Promise<void> => {
-        const content = JSON.stringify(this.state.get().settings, null, 4);
-        const lines = content.split("\n");
-
-        // Loop backward through lines to insert comments
-        for (let i = lines.length - 1; i >= 0; i--) {
-            const line = lines[i];
-            const trimmedLine = line.trimStart();
-
-            for (const key of Object.keys(
-                settingsComments
-            ) as AppSettingsKey[]) {
-                if (trimmedLine.startsWith(`"${key}":`)) {
-                    const comment = settingsComments[key];
-                    if (!comment) break;
-                    const indent = line.substring(
-                        0,
-                        line.length - trimmedLine.length
-                    );
-
-                    const commentLines = comment.split("\n");
-                    for (let j = commentLines.length - 1; j >= 0; j--) {
-                        lines.splice(i, 0, `${indent}// ${commentLines[j]}`);
-                    }
-
-                    break;
-                }
-            }
-        }
-
-        const contentWithComments = `${settingsFileHeader}\n${lines.join("\n")}`;
-        this.echoGuard.arm(contentWithComments);
-        await fs.saveDataFile(settingsFileName, contentWithComments);
-    };
-
-    private saveSettingsDebounced = debounce(this.saveSettings, 300);
-
-    flushSave = async (): Promise<void> => {
-        this.saveSettingsDebounced.cancel();
-        await this.saveSettings();
-    };
+    /** Rejects when the file cannot be written. */
+    flushSave = (): Promise<void> => this.file.flush();
 }
 
 export const settings = new Settings();

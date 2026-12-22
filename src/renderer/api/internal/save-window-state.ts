@@ -1,6 +1,7 @@
 import { pages } from "../pages";
 import { windowRecording } from "../window-recording";
 import { appWindow } from "../window";
+import { flushDataFiles } from "../data-files";
 
 /** A draft write longer than this tells main to stop its 2 s "renderer does not answer" timer. */
 const SLOW_SAVE_MS = 1000;
@@ -14,8 +15,17 @@ export async function saveWindowStateForShutdown(): Promise<void> {
     } else if (windowRecording.state.status === "ready") {
         await windowRecording.cancel();
     }
-    if (appWindow.isEphemeral) return;
     const slow = setTimeout(() => appWindow.resolveWindowClose("prompting"), SLOW_SAVE_MS);
+    try {
+        if (!appWindow.isEphemeral) await savePages();
+    } finally {
+        // Last: settings and other data files, also of a board window, which has no pages to save.
+        await flushDataFiles();
+        clearTimeout(slow);
+    }
+}
+
+async function savePages(): Promise<void> {
     let limit: ReturnType<typeof setTimeout> | undefined;
     try {
         const saved = Promise.allSettled(pages.state.get().pages.map((page) => page.saveState()));
@@ -28,7 +38,6 @@ export async function saveWindowStateForShutdown(): Promise<void> {
         const failed = results.find((result) => result.status === "rejected");
         if (failed) throw failed.reason;
     } finally {
-        clearTimeout(slow);
         // Written also after a failure; no second flush, so a hung write cannot hang this.
         await pages.persistence.writeState();
     }

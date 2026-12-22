@@ -1,6 +1,7 @@
 import { t } from "../../../shared/i18n/t";
 import { SerialQueue } from "../../../shared/serial-queue";
 import { errMessage } from "../../../shared/utils";
+import { pages } from "../../api/pages";
 import { shell } from "../../api/shell";
 import { ui } from "../../api/ui";
 import type { IContentPipe } from "../../api/types/io.pipe";
@@ -283,6 +284,10 @@ export class SourceSync {
     private attempt(consent: SaveConsent, target?: SaveTarget): Promise<Attempt> {
         return this.queue.run(async (): Promise<Attempt> => {
             if (this.disposed) return { saved: false };
+            if (!target) {
+                await this.secureDraft();
+                if (this.disposed) return { saved: false };
+            }
             const pipe = target ? target() : this.model.pipe;
             if (!pipe) return { saved: false };
             /** A new Save As pipe: ours until it is installed. */
@@ -312,6 +317,17 @@ export class SourceSync {
                 if (fresh && this.model.pipe !== pipe) pipe.dispose();
             }
         });
+    }
+
+    /**
+     * The document is about to be overwritten: its text and the "modified" session must be on disk first. Done
+     * before the pipe and the snapshot are taken, so a rename or typing during the writes is seen.
+     */
+    private async secureDraft(): Promise<void> {
+        this.model.flushPendingEdits();
+        if (!this.model.drafts.pending) return;
+        await this.model.drafts.flushOnce().catch((): void => undefined); // the store reports its failure
+        await pages.persistence.writeState().catch((): void => undefined);
     }
 
     private covers(consent: SaveConsent, conflict: SaveProblem): boolean {

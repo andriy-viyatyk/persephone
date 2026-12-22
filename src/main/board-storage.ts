@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import type { BoardJsonValue } from "../ipc/board-bridge/port-protocol";
 import { errMessage } from "../shared/utils";
+import { keepAside, readDataFile, writeFileAtomic } from "../shared/node/durable-file";
 import { KeyedSerialQueue } from "../shared/serial-queue";
+import { dataFileNotices } from "./data-file-notices";
 import { getDataFolder } from "./utils";
 import { BoardRoot } from "../shared/board/board-root";
 import { boardRootDigest, bundledBoardDigest } from "./board-root-hashes";
@@ -152,37 +154,40 @@ async function loadStore(context: BoardStorageContext): Promise<BoardStorageStat
     const cached = cache.get(context.boardKey);
     if (cached) return cached.state;
 
-    let content: string;
-    try {
-        content = await fs.promises.readFile(context.storePath, "utf8");
-    } catch (error) {
-        if (errorCode(error) === "ENOENT") {
-            const empty: BoardStorageState = {};
-            cache.set(context.boardKey, { state: empty });
-            return empty;
+    for (let attempt = 0; ; attempt++) {
+        const read = await readDataFile(context.storePath, (content) =>
+            ({ state: validateStore(JSON.parse(content.toString("utf8"))), size: content.length }));
+        if (read.status === "locked") throw readFailure(read.error);
+        if (read.status === "ok") {
+            if (read.value.size > MAX_BOARD_STORAGE_BYTES) {
+                throw new RangeError(`Board storage exceeds the ${MAX_BOARD_STORAGE_BYTES}-byte limit.`);
+            }
+            cache.set(context.boardKey, { state: read.value.state });
+            return read.value.state;
         }
-        throw new Error(`Failed to read board storage: ${errMessage(error)}`, { cause: error });
+        if (read.status === "invalid") {
+            console.warn(`Board storage of ${context.boardRoot} could not be read: ${errMessage(read.error)}`);
+            let copy: string | undefined;
+            try {
+                copy = await keepAside(context.storePath, read.content);
+            } catch (error) {
+                throw readFailure(error);
+            }
+            if (!copy) {
+                // Gone or changed since the read: read once more.
+                if (attempt > 0) throw readFailure(read.error);
+                continue;
+            }
+            dataFileNotices.report("main.dataResetBoardStorage", { copy, board: path.basename(context.root.path) });
+        }
+        const empty: BoardStorageState = {};
+        cache.set(context.boardKey, { state: empty });
+        return empty;
     }
+}
 
-    if (Buffer.byteLength(content, "utf8") > MAX_BOARD_STORAGE_BYTES) {
-        throw new RangeError(`Board storage exceeds the ${MAX_BOARD_STORAGE_BYTES}-byte limit.`);
-    }
-
-    let parsed: unknown;
-    try {
-        parsed = JSON.parse(content);
-    } catch (error) {
-        throw new Error(`Board storage contains invalid JSON: ${errMessage(error)}`, { cause: error });
-    }
-
-    let state: BoardStorageState;
-    try {
-        state = validateStore(parsed);
-    } catch (error) {
-        throw new Error(`Board storage has an invalid structure: ${errMessage(error)}`, { cause: error });
-    }
-    cache.set(context.boardKey, { state });
-    return state;
+function readFailure(error: unknown): Error {
+    return new Error(`Failed to read board storage: ${errMessage(error)}`, { cause: error });
 }
 
 function serializeStore(state: BoardStorageState): string {
@@ -221,16 +226,8 @@ async function ensureMetadata(context: BoardStorageContext): Promise<void> {
             name: name ?? path.basename(context.boardRoot),
             createdAt: new Date().toISOString(),
         };
-        await fs.promises.writeFile(
-            context.metadataPath,
-            JSON.stringify(metadata, null, 2),
-            { encoding: "utf8", flag: "wx" },
-        );
+        await writeFileAtomic(context.metadataPath, JSON.stringify(metadata, null, 2));
     } catch (error) {
-        if (errorCode(error) === "EEXIST") {
-            await refreshBundledMetadata(context);
-            return;
-        }
         throw new Error(`Failed to create board storage metadata: ${errMessage(error)}`, { cause: error });
     }
 }
@@ -249,11 +246,7 @@ async function refreshBundledMetadata(context: BoardStorageContext): Promise<voi
         ) return;
         const metadata = parsed as Record<string, unknown>;
         if (metadata.boardRoot === context.boardRoot) return;
-        await fs.promises.writeFile(
-            context.metadataPath,
-            JSON.stringify({ ...metadata, boardRoot: context.boardRoot }, null, 2),
-            "utf8",
-        );
+        await writeFileAtomic(context.metadataPath, JSON.stringify({ ...metadata, boardRoot: context.boardRoot }, null, 2));
     } catch {
         // A diagnostic sidecar must never block the store itself.
     }
@@ -263,7 +256,7 @@ async function persistStore(context: BoardStorageContext, state: BoardStorageSta
     const content = serializeStore(state);
     await ensureMetadata(context);
     try {
-        await fs.promises.writeFile(context.storePath, content, "utf8");
+        await writeFileAtomic(context.storePath, content);
     } catch (error) {
         throw new Error(`Failed to persist board storage: ${errMessage(error)}`, { cause: error });
     }
@@ -271,6 +264,11 @@ async function persistStore(context: BoardStorageContext, state: BoardStorageSta
 
 function enqueue<T>(boardKey: string, operation: () => Promise<T>): Promise<T> {
     return queues.run(boardKey, operation);
+}
+
+/** Resolves when the storage operations in flight have finished; the quit gate waits for it. */
+export function flushBoardStorage(): Promise<void> {
+    return queues.drain();
 }
 
 /** Read a value from the main-owned store. Missing keys resolve to `undefined`. */

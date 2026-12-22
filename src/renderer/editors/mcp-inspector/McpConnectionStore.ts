@@ -1,4 +1,6 @@
-import { debounce } from "../../../shared/utils";
+import { debounce, errMessage } from "../../../shared/utils";
+import { readJsonData } from "../../api/data-file-report";
+import { registerDataFlusher } from "../../api/data-files";
 import { fs as appFs } from "../../api/fs";
 import { TOneState } from "../../core/state/state";
 import { McpTransportType } from "./McpConnectionManager";
@@ -29,25 +31,42 @@ export interface McpConnectionStoreState {
 const FILE_NAME = "mcp-connections.json";
 
 class McpConnectionStore {
-    private _loaded = false;
+    private _loading: Promise<void> | undefined;
+    /** A change is waiting for the debounced write. */
+    private writePending = false;
 
     readonly state = new TOneState<McpConnectionStoreState>({ connections: [] });
 
+    constructor() {
+        registerDataFlusher(() => this.writePending ? this.write() : Promise.resolve());
+    }
+
     /** Ensure connections are loaded from disk. Safe to call multiple times. */
     async load(): Promise<void> {
-        if (this._loaded) return;
-        this._loaded = true;
         try {
-            await appFs.prepareDataFile(FILE_NAME, "[]");
-            const content = await appFs.getDataFile(FILE_NAME);
-            if (content) {
-                const parsed = JSON.parse(content);
-                const connections: SavedMcpConnection[] = Array.isArray(parsed) ? parsed : [];
-                this.state.set({ connections });
-            }
-        } catch {
-            // Start with empty list if file is corrupt
+            await this.ensureLoaded();
+        } catch (error: unknown) {
+            // Locked: the list stays empty and is read again next time.
+            console.warn("[mcp-connections] not read:", errMessage(error));
         }
+    }
+
+    /** Rejects when the file is locked. A change is made only on a list that was read, so none replaces it. */
+    private ensureLoaded(): Promise<void> {
+        this._loading ??= this.read().catch((error: unknown) => {
+            this._loading = undefined;
+            throw error;
+        });
+        return this._loading;
+    }
+
+    private async read(): Promise<void> {
+        await appFs.prepareDataFile(FILE_NAME, "[]");
+        const connections = await readJsonData(await appFs.dataFileName(FILE_NAME), (value) => {
+            if (!Array.isArray(value)) throw new Error("Not a list of connections.");
+            return value as SavedMcpConnection[];
+        });
+        if (connections) this.state.set({ connections });
     }
 
     /** Save or update a connection. Returns the saved connection. */
@@ -59,7 +78,7 @@ class McpConnectionStore {
         command: string;
         args: string;
     }): Promise<SavedMcpConnection> {
-        await this.load();
+        await this.ensureLoaded();
         const now = Date.now();
         const connections = [...this.state.get().connections];
 
@@ -69,7 +88,7 @@ class McpConnectionStore {
             if (idx >= 0) {
                 connections[idx] = { ...connections[idx], ...conn, lastUsedAt: now };
                 this.state.set({ connections });
-                this.writeToDisk();
+                this.scheduleWrite();
                 return connections[idx];
             }
         }
@@ -81,7 +100,7 @@ class McpConnectionStore {
             if (idx >= 0) {
                 connections[idx] = { ...connections[idx], name: conn.name, lastUsedAt: now };
                 this.state.set({ connections });
-                this.writeToDisk();
+                this.scheduleWrite();
                 return connections[idx];
             }
         }
@@ -99,16 +118,16 @@ class McpConnectionStore {
         };
         connections.push(saved);
         this.state.set({ connections });
-        this.writeToDisk();
+        this.scheduleWrite();
         return saved;
     }
 
     /** Delete a connection by ID. */
     async delete(id: string): Promise<void> {
-        await this.load();
+        await this.ensureLoaded();
         const connections = this.state.get().connections.filter((c) => c.id !== id);
         this.state.set({ connections });
-        this.writeToDisk();
+        this.scheduleWrite();
     }
 
     /** Find an existing connection matching transport + URL or command. */
@@ -120,13 +139,24 @@ class McpConnectionStore {
         });
     }
 
-    private writeToDisk = debounce(async () => {
+    private scheduleWrite(): void {
+        this.writePending = true;
+        this.writeLater();
+    }
+
+    private async write(): Promise<void> {
+        this.writePending = false;
         try {
-            const data = this.state.get().connections;
-            await appFs.saveDataFile(FILE_NAME, JSON.stringify(data, null, 4));
-        } catch {
-            // Silently fail — next save will retry
+            await appFs.saveDataFile(FILE_NAME, JSON.stringify(this.state.get().connections, null, 4));
+        } catch (error: unknown) {
+            this.writePending = true;
+            throw error;
         }
+    }
+
+    private writeLater = debounce(() => {
+        // Silently fail — next save will retry
+        if (this.writePending) void this.write().catch((): void => undefined);
     }, 500);
 }
 

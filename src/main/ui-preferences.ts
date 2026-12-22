@@ -27,15 +27,15 @@ const store = new JsonFileStore<UiPreferences>("uiPreferences.json", {
     validate: filterPreferences,
     defaultValue: () => ({}),
     onSaveError: "warn",
+    notice: "main.dataResetUiPreferences",
 });
 
 function getPreferences(): UiPreferences {
-    preferences ??= store.loadSync().value;
-    return preferences;
-}
-
-function savePreferences(): void {
-    store.saveSync(getPreferences());
+    if (preferences) return preferences;
+    const loaded = store.loadSync();
+    // A locked file is read again at the next call; until then the defaults apply.
+    if (loaded.status !== "locked") preferences = loaded.value;
+    return loaded.value;
 }
 
 export function getUiPreferences(): UiPreferences {
@@ -47,7 +47,9 @@ export function setUiPreference(key: string, value: UiPreferenceValue): UiPrefer
         throw new TypeError("UI preference values must be finite numbers, strings, or booleans.");
     }
 
-    getPreferences()[key] = value;
-    savePreferences();
+    const current = getPreferences();
+    current[key] = value;
+    store.saveSync(current);
+    preferences = current;
     return value;
 }

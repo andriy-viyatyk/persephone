@@ -196,7 +196,16 @@ export class TestLauncher {
             onClosed();
         });
     }
-    async restart(): Promise<McpClient> { await this.stop(); return this.start(); }
+    /** `whileStopped` runs between the stop and the start. The app is started again even when it throws. */
+    async restart(whileStopped?: () => void | Promise<void>): Promise<McpClient> {
+        await this.stop();
+        let failure: { error: unknown } | undefined;
+        try { await whileStopped?.(); }
+        catch (error) { failure = { error }; }
+        const client = await this.start();
+        if (failure) throw failure.error;
+        return client;
+    }
     /** Start a second instance on this run's profile and resolve its exit code. A second instance
      *  normally hands its arguments to the running app and exits 0. */
     async launchSecondInstance(args: string[] = []): Promise<number> {

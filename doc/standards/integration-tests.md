@@ -226,6 +226,10 @@ suite-only fixture helpers. The setup hook receives the current context, `{ file
 profileDirectory, attach }`, and a getter for the current MCP client adapter, so an app restart
 uses the replacement connection.
 
+`ctx.restartApp(whileStopped)` takes an optional function that runs after the owned app stopped and before it starts
+again, so a test can damage or lock a data file of the isolated profile. The app is started again even when the function
+throws, and the error is then thrown from `restartApp`.
+
 `ctx.waitFor(pathOrCallback, predicate, options)` accepts `timeout`, `maxLength`, `dialog`,
 `allowNavigation`, `message`, and `retryErrors`. It returns the matching value and prepends `message`
 to timeout errors when supplied. Callback and predicate errors propagate immediately by default;
@@ -431,6 +435,9 @@ otherwise the test is skipped with the missing checkout path and the override va
 The wrapper owns this tag, so `--with published-board-checkout` is rejected. Catalog tests must
 use the fake loopback catalog and owned launches; they must not reach the published catalog or
 external network.
+
+`tests/core/data-files/` covers unreadable, locked and atomically written data files of both processes. It damages or
+locks files of the isolated profile with `ctx.restartApp(whileStopped)`; its `helpers.mjs` holds the shared steps.
 
 Published-board tests have a separate area at `tests/published-boards/<board-id>/`, with one
 test module per board. The shared `tests/published-boards/helpers.mjs` provides

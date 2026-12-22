@@ -1,6 +1,7 @@
 import { BrowserWindow } from "electron";
 import { openWindows } from "../../open-windows";
 import { windowStates } from "../../window-states";
+import type { WindowState } from "../../../shared/types";
 import { IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import { createGuideIndex } from "../../../shared/guides";
 import { createMountedGuideSource } from "../../../shared/guides/mounted-source";
@@ -99,16 +100,22 @@ export class WindowNode implements IAiVisible {
     get name(): string | undefined { return this.data?.name; }
     set name(value: string | null | undefined) { openWindows.setWindowName(this.index, value); }
 
+    /** The saved state, or `undefined` when it cannot be read now. Called often: no retry wait. */
+    private get state(): WindowState | undefined {
+        const read = windowStates.getState(this.index, { retry: false });
+        return read.status === "ok" ? read.value : undefined;
+    }
+
     get pageCount(): number {
-        return windowStates.getState(this.index)?.pages?.length ?? 0;
+        return this.state?.pages.length ?? 0;
     }
 
     get activePageId(): string | undefined {
-        return windowStates.getState(this.index)?.activePageId;
+        return this.state?.activePageId;
     }
 
     get pages() {
-        const pages = windowStates.getState(this.index)?.pages ?? [];
+        const pages = this.state?.pages ?? [];
         return pages.map(p => {
             const main = p.editors.find(e => e.id === p.mainEditorId);
             const state = (main?.state ?? {}) as IPersistedPageState;
@@ -232,11 +239,10 @@ export class WindowsNode implements IAiVisible {
     private children(): IAiChild[] {
         return openWindows.allWindowData().map(w => {
             const node = new WindowNode(w.index);
-            const state = windowStates.getState(w.index);
             return {
                 segment: `[${w.index}]`,
                 kind: "Window",
-                summary: `${node.status}, ${state?.pages?.length ?? 0} page(s)`,
+                summary: `${node.status}, ${node.pageCount} page(s)`,
             };
         });
     }

@@ -16,6 +16,7 @@ import { installTestCertificateTrust } from "./test-mode/certificates";
 import { installTestModeMediaCapture } from "./test-mode/media-capture";
 import { redirectTestInstanceLocalAppData } from "./test-mode/local-app-data";
 import { installClientCertificatePolicy } from "./client-certificate-policy";
+import { flushBoardStorage } from "./board-storage";
 
 /**
  * A SIGTERM sent to the whole process group (`systemctl stop`, session logout, `pkill`) kills the
@@ -81,7 +82,7 @@ export function setupMainProcess(): void {
                             console.warn(`Module service disposal failed: ${errMessage(error)}`);
                         });
                         await Promise.race([
-                            disposal,
+                            Promise.all([disposal, flushBoardStorage()]),
                             new Promise<void>((resolve) => setTimeout(resolve, SERVICE_QUIT_GATE_TIMEOUT_MS)),
                         ]);
                     } finally {

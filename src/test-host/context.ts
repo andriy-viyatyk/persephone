@@ -22,7 +22,8 @@ export interface TestContext {
     waitFor(pathOrCallback: string | ((ctx: TestContext) => unknown | Promise<unknown>), predicate: (value: unknown) => boolean | Promise<boolean>, options?: WaitOptions): Promise<unknown>;
     expect: Expect;
     script(code: string): Promise<string>;
-    restartApp(): Promise<void>;
+    /** Restart the owned app; `whileStopped` runs while no app is running (for example to edit its data files). */
+    restartApp(whileStopped?: () => void | Promise<void>): Promise<void>;
     launchSecondInstance(args?: string[]): Promise<number>;
     /** Resolve a path next to the test file, for fixtures the test ships with. */
     file(relative: string): string;

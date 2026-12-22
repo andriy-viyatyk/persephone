@@ -812,6 +812,8 @@ caller. A save longer than 1 s tells main to stop the 2 s watchdog; after 30 s t
 waiting. A quit still completes after a failed save (the draft store has reported it); a language
 reload does not happen. During normal use `PagesPersistenceModel.saveState` writes text drafts before
 a state file that says `modified`.
+`flushDataFiles` runs last, also for windows with no pages to save, so pending settings and other data writes finish.
+A session file that was locked at start is kept aside before the first write.
 
 **Policy rides on the reply, because main cannot read settings.** The main process
 never loads `appSettings.json` — settings live in the renderer. Rather than mirror
@@ -836,8 +838,8 @@ the tray icon, looking like a working background app until the user clicks it.
 
 **Whether a closed window is remembered** is decided in `OpenWindows.windowOnClose`.
 A secondary window's persisted state (`openFiles<index>.json`) survives only if some
-page is **modified or pinned**; otherwise the file is deleted and the window slot is
-dropped. The last window is exempt from the check entirely — its state is always
+page is **modified or pinned**, or the file cannot be read; otherwise the file is deleted and
+the window slot is dropped. The last window is exempt from the check entirely — its state is always
 kept, which is what makes a normal quit restore the session. Remembered windows are
 reopenable from the app bar's "Open Tabs" menu.
 

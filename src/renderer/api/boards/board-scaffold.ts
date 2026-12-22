@@ -45,7 +45,6 @@ async function generateBoardAuthoringGuide(assetsRoot: string, boardRoot: string
     const boardGuidePath = fpJoin(boardRoot, "CLAUDE.md");
     const temporaryPath = fpJoin(boardRoot, "CLAUDE.md.tmp");
 
-    await fs.delete(boardGuidePath);
     try {
         const [header, guide] = await Promise.all([fs.read(headerPath), fs.read(guidePath)]);
         const content = `${header.trimEnd()}\n\n${filterBoardGuideExclusions(guide)}`;

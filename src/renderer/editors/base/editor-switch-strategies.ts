@@ -66,7 +66,7 @@ export async function rebuildEditorOverFile(
     const built = await guard(`Failed to open ${fpBasename(filePath)}`, () =>
         createEditorFromFile(filePath, undefined, candidate.id));
     if (!built) return;
-    if (built.contentHost && !candidate.boardRoot) {
+    if (built.editorId === candidate.id && built.contentHost && !candidate.boardRoot) {
         built.contentHost.state.update((state) => {
             (state as { editor?: string }).editor = candidate.id;
         });

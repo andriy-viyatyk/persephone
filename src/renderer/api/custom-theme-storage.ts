@@ -1,5 +1,6 @@
 import { settings } from "./settings";
 import { fs } from "./fs";
+import { writeDataPath } from "./data-files";
 import { DirectoryWatcher } from "./file-watcher";
 import { fpJoin } from "../core/utils/file-path";
 import { buildCustomTheme, validateCustomThemeFile } from "../theme/custom-theme";
@@ -95,13 +96,6 @@ function validateDraft(draft: CustomThemeDraft, id: string): SavedCustomTheme {
     return { file: result.value, theme: buildCustomTheme(result.value) };
 }
 
-async function writeAtomically(file: CustomThemeFile): Promise<void> {
-    const destination = pathFor(file.id);
-    const temporary = `${destination}.tmp`;
-    await fs.write(temporary, `${JSON.stringify(file, null, 2)}\n`);
-    await fs.rename(temporary, destination);
-}
-
 /** Create a theme with a generated id, or replace a theme at an existing custom id. */
 export async function saveCustomTheme(draft: CustomThemeDraft): Promise<SavedCustomTheme> {
     await fs.wait();
@@ -120,7 +114,7 @@ export async function saveCustomTheme(draft: CustomThemeDraft): Promise<SavedCus
         throw new Error("Built-in themes cannot be replaced.");
     }
     const saved = validateDraft(draft, id);
-    await writeAtomically(saved.file);
+    await writeDataPath(pathFor(saved.file.id), `${JSON.stringify(saved.file, null, 2)}\n`);
     const loaded = await reloadRegistry();
     return loaded.find((item) => item.file.id === id) ?? saved;
 }

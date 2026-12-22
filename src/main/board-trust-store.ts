@@ -113,21 +113,34 @@ function validateTrustFile(value: unknown, ctx: { markDirty(): void }): TrustedB
 const trustStore = new JsonFileStore<TrustedBoardsFile>("trustedBoards.json", {
     validate: validateTrustFile,
     defaultValue: () => ({ version: 1, boards: [] }),
+    notice: "main.dataResetTrustedBoards",
 });
 
 export class BoardTrustStore {
-    /** Persisted grants. Migrates the legacy trustedBoards.txt when trustedBoards.json is missing or invalid,
-     *  and rewrites a normalized file; the same persistence points as before. */
-    async load(): Promise<TrustedBoardGrant[]> {
+    /** Persisted grants. Migrates the legacy trustedBoards.txt only when trustedBoards.json is missing (a first run),
+     *  and rewrites a normalized file. `undefined` when a list is locked: nothing was read and nothing written. */
+    async load(): Promise<TrustedBoardGrant[] | undefined> {
         const loaded = await trustStore.load();
         if (loaded.status === "ok") {
             if (loaded.dirty) await this.save(loaded.value.boards);
             return loaded.value.boards;
         }
 
+        if (loaded.status === "locked") return undefined;
+        if (loaded.status === "invalid") {
+            // The next start must not find "missing" and import the old list: that would bring back removed trust.
+            await this.save([]);
+            return [];
+        }
+
         const legacyFile = path.join(getDataFolder(), "trustedBoards.txt");
         let legacy = "";
-        try { legacy = await fs.readFile(legacyFile, "utf8"); } catch { /* first run */ }
+        try {
+            legacy = await fs.readFile(legacyFile, "utf8");
+        } catch (error) {
+            // ENOENT is a first run; an unread old list is read again later.
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT") return undefined;
+        }
         const oldPaths = parseTrustedPaths(legacy);
         const grants = await Promise.all(oldPaths.map(async (root) => ({
             root: BoardRoot.from(root).path,

@@ -1,3 +1,4 @@
+import { syncHandle } from "../../../shared/node/durable-file";
 import type { IProvider, IProviderDescriptor, IProviderStat, IProviderWrite } from "../../api/types/io.provider";
 import type { PathWatchBatch } from "../../../ipc/api-types";
 import { subscribe } from "../../api/path-watch";
@@ -38,7 +39,14 @@ export class FileProvider implements IProvider {
     }
 
     async writeBinary(data: Buffer): Promise<void> {
-        await nodefs.promises.writeFile(this.filePath, data);
+        const handle = await nodefs.promises.open(this.filePath, "w");
+        try {
+            await handle.writeFile(data);
+            // The draft is deleted after this write. Throws when the data is not stored (full disk, I/O error).
+            await syncHandle(handle);
+        } finally {
+            await handle.close();
+        }
     }
 
     async beginWrite(options?: { signal?: AbortSignal }): Promise<IProviderWrite> {

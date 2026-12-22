@@ -151,14 +151,43 @@ The human and JSON Lines reporters are separate classes fed by the same run summ
 policy follow one number. `persephone-test --init <folder>` copies the offline starter suite from
 `assets/test-suite-template/` and exits without starting an app window.
 
-### Main-process persistence
+### Data files
 
-**JSON files in the data folder** (`<userData>/data/`) are read and written through `JsonFileStore`
-(`src/main/json-file-store.ts`): atomic temp-file + rename (`replace-file.ts`), serialized writes, a per-store `validate`, and one
-corrupt-file policy (warn once, start from the default, overwrite on the next save). No service writes its own file.
-Trust, permission decisions, UI preferences, open windows and recent downloads use it. The Git board catalog source
-registry and each source's last successful refresh are also validated JSON files under `data/board-sources/`; the
-catalog service keeps its partial `catalog.git` clone beside the refresh result.
+Persephone's own data files (tabs, settings, trust lists, stores, caches) follow one rule: **missing** gives defaults;
+**unreadable** (parse or validation) is renamed to `<name>.<time>.bad` beside the file (newest 3 stay) and reported
+once; **locked** is never overwritten; **writes** are atomic (temporary file, `fsync`, rename).
+`src/shared/node/durable-file.ts` owns this for main and renderer. Do not write a data file with `fs.writeFile`.
+
+To add a data file, pick the owner:
+
+| Data file | Use |
+|---|---|
+| Main, JSON | `JsonFileStore` |
+| Renderer, changed by the app and by other windows or programs | `WatchedDataFile` |
+| Renderer, JSON with no merge | `readJsonData` and `fs.saveDataFile` |
+| Renderer, plain text or cache | `fs.saveDataFile`, `fs.saveCacheMiscFile`, `editorCache` |
+| Anything else | `durable-file.ts` |
+
+In main, `JsonFileStore` (`src/main/json-file-store.ts`) also serializes writes. Its `notice` option names the message
+for a kept file (`null` for a cache). `load` returns `ok`, `missing`, `invalid` (already moved away) or `locked`;
+a save keeps a file that was not read aside first, or fails. A list that must not turn into an empty one (board trust,
+site-extension trust) wraps the store in `LockedList`, which refuses changes until the file is read.
+`data-file-notices.ts` collects the messages and shows them in the first ready normal window. Board storage and the
+clipboard history index use `durable-file.ts` directly; a damaged clipboard index is reset without a copy.
+`data-temporaries.ts` removes temporary files of a crash at start. The quit gate waits for board storage writes.
+
+In the renderer, `api/data-files.ts` runs reads, writes and deletes of one path in call order (`fs.saveDataFile`,
+`editorCache`), and `api/data-file-report.ts` keeps aside and reports. `api/watched-data-file.ts` (settings, menu
+folders) owns parse, echo guard, debounce and merge: a change is a function of the value, applied again on every newer
+content, and a save reads the file first. A store with a delayed write calls `registerDataFlusher`; `flushDataFiles`
+runs those at window shutdown and waits for the queued writes.
+
+User documents are not data files. They are written in place (a rename would break links and file identity), after the
+draft and the `modified` session state are on disk, and `fsync`ed before the draft is deleted.
+
+Trust, permission decisions, UI preferences, open windows and recent downloads are `JsonFileStore` files. The Git board
+catalog source registry and each source's last successful refresh are also validated JSON files under
+`data/board-sources/`; the catalog service keeps its partial `catalog.git` clone beside the refresh result.
 
 **electron-store** (`src/main/e-store.ts`, one shared `config.json` in `userData`) holds only machine-local,
 loss-tolerant scalars and caches that nothing validates, migrates or reasons about for security:

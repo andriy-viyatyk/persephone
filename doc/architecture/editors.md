@@ -341,8 +341,7 @@ does not import board code.
 Subclass hooks: `displayName` (error/notify strings), `adoptHost` override (call `super`
 first, then wire domain subscriptions / kick an in-adoption parse), `onHostAttached(host)`
 (initial load — runs once per attached host: on `switchFrom`, in `restore()` for session restore
-and open-file, through `bootstrapFromHost()` for callers that never call `restore()`, and on the
-empty fallback document of a failed open. It does NOT run on a bare `adoptHost`), `onHostExtracted()` (clear domain refs when a successor extracts the host), and
+and open-file, and through `bootstrapFromHost()` for callers that never call `restore()`. It does NOT run on a bare `adoptHost`), `onHostExtracted()` (clear domain refs when a successor extracts the host), and
 `untitledName()` (title fallback, e.g. `"untitled.link.json"`).
 
 The board editors do not extend it: `BoardContentEditorModel` already extends

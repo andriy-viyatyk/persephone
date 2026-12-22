@@ -54,7 +54,7 @@ export class BoardContentEditorModel extends BoardEditorModel {
 
     /** A content-host board is always a custom file editor, while persistence remains board-view. */
     override get contentHost(): TextFileModel | null {
-        return this.contentHostSlot.host;
+        return this.contentHostSlot.document;
     }
 
     /**
@@ -147,7 +147,7 @@ export class BoardContentEditorModel extends BoardEditorModel {
     override saveBoardContent(): void {
         // A page the user does not see gets a toast, not a dialog.
         const visible = !!this.page && pages.query.isPageVisible(this.page.id);
-        void this.contentHostSlot.host?.saveFile(false, visible ? "ask" : "notify");
+        void this.contentHost?.saveFile(false, visible ? "ask" : "notify");
     }
 
     override subscribeBoardContent(handler: (content: string) => void): (() => void) | undefined {

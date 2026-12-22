@@ -56,6 +56,7 @@ function validateRegistry(raw: unknown, ctx: { markDirty(): void }): RegistryDat
 const store = new JsonFileStore<RegistryData>("board-catalog-sources.json", {
     validate: (raw, ctx) => validateRegistry(raw, ctx),
     defaultValue: () => ({ version: 2, sources: [] }),
+    notice: "main.dataResetCatalogSources",
 });
 
 /** Validated persistent catalog source registry. */
@@ -143,14 +144,17 @@ export class CatalogSourceRegistry {
     }
 
     private load(): Promise<RegistryData> {
-        this.loaded ??= this.loadStore();
+        this.loaded ??= this.loadStore().catch((error: unknown) => {
+            this.loaded = undefined; // a failed load is not cached
+            throw error;
+        });
         return this.loaded;
     }
 
     private async loadStore(): Promise<RegistryData> {
         const loaded = await store.load();
-        if (loaded.status === "invalid") throw new Error("Catalog source registry is invalid; it was not replaced.");
-        if (loaded.status === "missing") {
+        if (loaded.status === "locked") throw new Error("Catalog source registry could not be read.");
+        if (loaded.status !== "ok") {
             const source = normalizeCatalogSource(DEFAULT_CATALOG_SOURCE);
             const seeded = { version: 2 as const, sources: [{ ...source, key: catalogSourceKey(source), enabled: true }] };
             await store.save(seeded);

@@ -27,6 +27,7 @@
  * This module is intentionally NOT exposed on the `app` object model or any script `.d.ts` —
  * a script must never be able to silently self-trust.
  */
+import { SerialQueue } from "../../../shared/serial-queue";
 import { TGlobalState } from "../../core/state/state";
 import { fpNormalizeForCompare } from "../../core/utils/file-path";
 import { fs } from "../fs";
@@ -39,6 +40,8 @@ interface ToolsTrustState {
 
 class ToolsTrust {
     private readonly state = new TGlobalState<ToolsTrustState>({ paths: [] });
+    /** Each change reads the file, then writes it. */
+    private readonly changes = new SerialQueue();
 
     /** Load the registered list from disk into reactive state. Lazy; consumers call it on mount. */
     async load(): Promise<void> {
@@ -73,27 +76,31 @@ class ToolsTrust {
 
     /** Register (trust) a toolset folder (idempotent, exact match). Caller confirms first
      *  (the confirmation dialog / the management UI). */
-    async trust(toolsetRoot: string): Promise<void> {
-        await this.load(); // re-read so we don't clobber a concurrent write
-        if (this.isTrusted(toolsetRoot)) {
-            return;
-        }
-        const paths = [...this.state.get().paths, toolsetRoot];
-        this.state.update((s) => {
-            s.paths = paths;
+    trust(toolsetRoot: string): Promise<void> {
+        return this.changes.run(async () => {
+            await this.load(); // re-read so we don't clobber a concurrent write
+            if (this.isTrusted(toolsetRoot)) {
+                return;
+            }
+            const paths = [...this.state.get().paths, toolsetRoot];
+            this.state.update((s) => {
+                s.paths = paths;
+            });
+            await fs.saveDataFile(trustedToolsFileName, paths.join("\n"));
         });
-        await fs.saveDataFile(trustedToolsFileName, paths.join("\n"));
     }
 
     /** Unregister (untrust) a toolset folder (idempotent, exact match). */
-    async untrust(toolsetRoot: string): Promise<void> {
-        await this.load();
-        const key = fpNormalizeForCompare(toolsetRoot);
-        const paths = this.state.get().paths.filter((p) => fpNormalizeForCompare(p) !== key);
-        this.state.update((s) => {
-            s.paths = paths;
+    untrust(toolsetRoot: string): Promise<void> {
+        return this.changes.run(async () => {
+            await this.load();
+            const key = fpNormalizeForCompare(toolsetRoot);
+            const paths = this.state.get().paths.filter((p) => fpNormalizeForCompare(p) !== key);
+            this.state.update((s) => {
+                s.paths = paths;
+            });
+            await fs.saveDataFile(trustedToolsFileName, paths.join("\n"));
         });
-        await fs.saveDataFile(trustedToolsFileName, paths.join("\n"));
     }
 }
 

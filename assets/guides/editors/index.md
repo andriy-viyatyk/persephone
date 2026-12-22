@@ -88,6 +88,8 @@ for search, thumbnails, outline, and zoom. Boards are installed from **Tools & E
 
 ## Errors & verification
 
+If a file's special editor cannot load it, the file opens in the Text editor with a message.
+
 If `pages.addEditorPage` reports an unknown editor, use a supported built-in id and the matching
 language/suffix guidance in [the scripting page guide](../scripting/api/page.md). Bundled board
 pages, including REST Client, are opened through their file or board entry rather than

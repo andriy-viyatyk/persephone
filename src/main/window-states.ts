@@ -1,42 +1,57 @@
 import fs from "node:fs";
 import path from "node:path";
 import { openFilesNameTemplate } from "../shared/constants";
+import { keepAsideSync, readDataFileSync, renameWithRetrySync, type DataRead } from "../shared/node/durable-file";
 import { WindowState } from "../shared/types";
+import { errMessage } from "../shared/utils";
+import { dataFileNotices } from "./data-file-notices";
 import { getDataFolder } from "./utils";
 
-class WindowStates {
-    getState = (windowIndex: number): WindowState | undefined => {
-        const filePath = this.windowFileName(windowIndex);
-        if (!fs.existsSync(filePath)) {
-            return undefined;
-        }
+function parseWindowState(content: Buffer): WindowState {
+    const state: unknown = JSON.parse(content.toString("utf8"));
+    if (!state || typeof state !== "object" || !Array.isArray((state as { pages?: unknown }).pages)) {
+        throw new Error("The window state has no page list.");
+    }
+    return state as WindowState;
+}
 
-        const fileContent = fs.readFileSync(filePath, {encoding: "utf-8"});
-        try {
-            const pages = JSON.parse(fileContent) as WindowState;
-            return pages;
-        } catch (e) {
-            console.error("Failed to parse window files:", e);
-            return undefined;
-        }
+class WindowStates {
+    /** A read never moves a file and never reports. */
+    getState = (windowIndex: number, options?: { retry?: boolean }): DataRead<WindowState> => {
+        return readDataFileSync(this.windowFileName(windowIndex), parseWindowState, options);
     }
 
+    /** Delete a window's state. An unreadable file is kept aside instead; a locked one is left. Never throws. */
     deleteState = (windowIndex: number): void => {
         const filePath = this.windowFileName(windowIndex);
-        if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath);
+        try {
+            const state = this.getState(windowIndex);
+            if (state.status === "ok") {
+                fs.unlinkSync(filePath);
+            } else if (state.status === "invalid") {
+                const copy = keepAsideSync(filePath, state.content);
+                if (copy) dataFileNotices.report("main.dataResetWindowSession", { copy });
+            }
+        } catch (error) {
+            console.warn(`Window state ${windowIndex} was not removed: ${errMessage(error)}`);
         }
     }
 
-    changeIndex = (oldIndex: number, newIndex: number): void => {
+    /** Give the state of `oldIndex` to `newIndex`. `false` when the files stay as they are. */
+    changeIndex = (oldIndex: number, newIndex: number): boolean => {
         const oldFilePath = this.windowFileName(oldIndex);
         const newFilePath = this.windowFileName(newIndex);
-        if (fs.existsSync(newFilePath)) {
-            fs.unlinkSync(newFilePath);
-        }
+        this.deleteState(newIndex);
+        if (fs.existsSync(newFilePath)) return false;
         if (fs.existsSync(oldFilePath)) {
-            fs.renameSync(oldFilePath, newFilePath);
+            try {
+                renameWithRetrySync(oldFilePath, newFilePath);
+            } catch (error) {
+                console.warn(`Window state ${oldIndex} was not renumbered: ${errMessage(error)}`);
+                return false;
+            }
         }
+        return true;
     }
 
     private windowFileName = (windowIndex: number): string => {

@@ -31,7 +31,7 @@ export interface TestContext {
     set(path: string, value: unknown, options?: { timeout?: number }): Promise<unknown>;
     waitFor(pathOrCallback: string | ((ctx: TestContext) => unknown | Promise<unknown>), predicate: (value: unknown) => boolean | Promise<boolean>, options?: WaitOptions): Promise<unknown>;
     expect: Expect;
-    script(code: string): Promise<string>; restartApp(): Promise<void>; launchSecondInstance(args?: string[]): Promise<number>;
+    script(code: string): Promise<string>; restartApp(whileStopped?: () => void | Promise<void>): Promise<void>; launchSecondInstance(args?: string[]): Promise<number>;
     /** Resolve a path next to the test file, for fixtures the test ships with. */
     file(relative: string): string;
     /** Note a line in `tests.log` and the console, for context a later reader needs. */
@@ -254,14 +254,14 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
                 return result.text;
             });
         },
-        restartApp() {
+        restartApp(whileStopped) {
             return lifetime.track("restartApp", async () => {
                 lifetime.assertActive();
                 if (attach) throw new Error('restartApp is unavailable with --attach; declare requires: ["launch"].');
-                const restarted = lifetime.trackRestart(launcher.restart());
-                await restarted;
+                const restarted = lifetime.trackRestart(launcher.restart(whileStopped));
+                // A rejected `whileStopped` still leaves a restarted app, whose new client needs the redactor.
+                await restarted.finally(() => session.client.setStorageStateRedactor(log.redactor));
                 lifetime.assertActive();
-                session.client.setStorageStateRedactor(log.redactor);
             });
         },
         launchSecondInstance(args = []) {

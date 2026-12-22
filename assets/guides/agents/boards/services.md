@@ -17,7 +17,9 @@ Choose `executeNode()` for work initiated by the visible board page: it starts w
 its process normally ends with the frame. Choose a declared `service` for background or
 platform-owned work that must survive a page reload, serve requests with no board page open, or
 have supervised lifecycle status. A service is platform-started lazily in a utility process and
-can use `persephone.storage` for shared per-board JSON state.
+can use `persephone.storage` for shared per-board JSON state. A damaged store is kept as a `.bad`
+copy, the user is told, and the board starts with empty storage; a store locked by another program
+makes the call reject.
 
 A manifest may declare a board-relative ESM entry and its bridge requirement:
 

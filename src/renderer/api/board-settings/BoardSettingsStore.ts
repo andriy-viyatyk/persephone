@@ -5,6 +5,7 @@ import {
 } from "../../editors/content-host/TextFileModel";
 import { errMessage } from "../../../shared/utils";
 import { fs } from "../fs";
+import { writeDataPath } from "../data-files";
 import { isBoardSettingValue } from "../../../shared/board/board-settings-declarations";
 import type { BoardSettingValue } from "../../../shared/board/board-settings-declarations";
 import type { BoardSettingsChange, BoardSettingsFile } from "./types";
@@ -115,6 +116,12 @@ class BoardSettingsStore {
         }));
         model.skipSave = true;
         await model.restore();
+        const readError = model.io.providerError;
+        if (readError) {
+            // The file was not read (locked): keep nothing, so it is read again and never written over.
+            await model.dispose();
+            throw new Error(`Failed to load board settings: ${readError}`);
+        }
         try {
             const parsed = parseSettingsFile(model.state.get().content || "");
             this.parsed = parsed;
@@ -164,7 +171,7 @@ class BoardSettingsStore {
     private async persist(next: BoardSettingsFile): Promise<void> {
         await fs.wait();
         const filePath = fs.resolveDataPath("board-settings.json");
-        await fs.write(filePath, this.serialize(next));
+        await writeDataPath(filePath, this.serialize(next));
         this.parsed = next;
         this.loadError = undefined;
         if (!this.model) await this.ensureLoaded();

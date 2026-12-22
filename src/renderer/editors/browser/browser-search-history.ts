@@ -92,6 +92,7 @@ class SearchHistoryStorage extends TModel<SearchHistoryState> {
     };
 
     removeMany = async (queries: string[]): Promise<void> => {
+        if (!this.loaded) await this.load();
         const toRemove = new Set(queries);
         const entries = this.state.get().entries;
         const newEntries = entries.filter((e) => !toRemove.has(e));

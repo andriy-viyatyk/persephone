@@ -1528,7 +1528,7 @@ in another process sends `Page.frameNavigated` and no Closed event.
 
 ### Saving a finished download
 
-`src/main/replace-file.ts` owns replacing a file (`JsonFileStore` uses it too): `moveFileOver` renames
+`src/shared/node/durable-file.ts` owns replacing a file: `moveFileOver` renames
 the temp file over the target, and across volumes copies to a flushed sibling first, so the old file
 stays whole until the new one is in place. A save that fails leaves the entry `failed` with
 `canSaveAgain`, and the temp file is held for **Save again** (`downloads.saveAgain`). Only that row's

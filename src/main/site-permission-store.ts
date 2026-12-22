@@ -70,6 +70,7 @@ export class SitePermissionStore {
         validate: sanitizePermissionStore,
         defaultValue: () => ({ version: 1, profiles: Object.create(null) as PermissionStoreData["profiles"] }),
         onSaveError: "warn",
+        notice: "main.dataResetSitePermissions",
     });
     private readonly privateDecisions = new WeakMap<Session, Map<string, PermissionDecision>>();
     private readonly sessionProfiles = new WeakMap<Session, string | null>();

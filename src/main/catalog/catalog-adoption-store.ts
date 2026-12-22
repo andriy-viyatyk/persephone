@@ -20,6 +20,7 @@ export interface CatalogAdoptionRecord {
 
 const store = new JsonFileStore<CatalogAdoptionRecord[]>("catalog-adoptions.json", {
     defaultValue: () => [],
+    notice: "main.dataResetCatalogAdoptions",
     validate(raw) {
         if (!Array.isArray(raw)) return null;
         return raw.filter(isCatalogAdoptionRecord);

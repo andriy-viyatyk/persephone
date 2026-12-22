@@ -101,7 +101,7 @@ Every test receives these `ctx` members:
 - `script(code)` — run `script.execute` and return its completed text.
 - `file(relative)` — resolve a fixture path relative to this test file.
 - `log(message)` — add a note to `tests.log` and runner console output.
-- `restartApp()` — restart the app instance owned by this run.
+- `restartApp(whileStopped?)` — restart the app instance owned by this run. The optional function runs while the app is stopped, for example to edit its data files; the app starts again even when it throws.
 - `launchSecondInstance(args?)` — start a second instance on the same profile (it hands its arguments to the running app) and return its exit code; a signal exit or a 15 s timeout throws.
 
 `restartApp()` and `launchSecondInstance()` throw under `--attach`; mark tests that need them with

@@ -71,6 +71,7 @@ function storeFor(key: string): JsonFileStore<CatalogRefreshState> {
         store = new JsonFileStore<CatalogRefreshState>(`board-sources/${key}/refresh.json`, {
             validate: (raw, ctx) => validateState(raw, key, ctx),
             defaultValue: () => ({}),
+            notice: null, // a cache: the next refresh writes it again
         });
         stores.set(key, store);
     }
@@ -80,7 +81,6 @@ function storeFor(key: string): JsonFileStore<CatalogRefreshState> {
 export class CatalogResultStore {
     load(key: string): Promise<CatalogRefreshState> {
         return storeFor(key).load().then(async (loaded) => {
-            if (loaded.status === "invalid") throw new Error(`Catalog refresh state for ${key} is invalid.`);
             if (loaded.dirty) await storeFor(key).save(loaded.value);
             return loaded.value;
         });

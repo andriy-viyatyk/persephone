@@ -3,6 +3,7 @@
 // no-direct-`fs` coding standard.
 
 import { fs } from "./fs";
+import { copyFileOver } from "./data-files";
 import { fpBasename, fpJoin, fpNormalizeForCompare } from "../core/utils/file-path";
 import { isKeyInside } from "../../shared/path-containment";
 import { beginPathMove, completePathMove } from "./path-watch";
@@ -134,7 +135,7 @@ async function copyEntry(
     tick: (name: string) => void,
 ): Promise<number> {
     if (!isDirectory) {
-        await fs.copyFile(src, dest);
+        await copyFileOver(src, dest);
         tick(fpBasename(src));
         return 1;
     }

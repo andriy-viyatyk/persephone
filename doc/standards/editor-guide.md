@@ -153,8 +153,7 @@ Editors whose initial load must not run inside `adoptHost` itself (the Grid/Link
 pattern) put it in `protected onHostAttached(host)` instead. The base runs that hook on all
 these paths, once per editor: editor switch (`switchFrom`), `restore()` (session restore and
 open-file; nothing runs at build time there), `createEditorFromContentHost` through
-`bootstrapFromHost()` (for callers that never call `restore()`), and the empty fallback document
-`restore()` creates when an open fails. It never runs on a bare `adoptHost`. `adoptHost(host)`
+`bootstrapFromHost()` (for callers that never call `restore()`). It never runs on a bare `adoptHost`. `adoptHost(host)`
 alone must be a complete way back after `extractContentHost()`: a failed switch returns the
 document that way, without the load hook. Editors that parse during
 adoption (the Mermaid/EnvVars pattern) need no hook. Clean up domain refs on switch-away in
@@ -184,7 +183,18 @@ The lifecycle hook order during a switch is:
    `onHostAttached(host)` — and then `newEditor.restore()`
 3. `transferHostInto` installs newEditor with `page.setMainEditor(newEditor)`. A throw in step 2
    rolls back: the old editor gets the host back and newEditor is disposed without writing into it.
+   The same happens without an error message when the page got another main editor during the wait.
    Do not spell this sequence anywhere else.
+
+**A lent host is still the old editor's document until the new editor is installed.** The slot remembers
+the extracted host (`ContentHostSlot.document`); `contentHost`, `modified`, the descriptor, save, close
+and `write` use it, so read the document through those (in a subclass: `documentHost`), not through
+`_host`. The new editor owns it from the install on.
+
+**A failed load never hides the document.** `TextHostEditorModel.restore` throws. A direct open calls
+`restoreOpenedEditor` (`host-transfer.ts`) instead of `restore()`: when the load hook fails on a loaded
+host, it moves the document to the Text editor with a message. A new open path that restores a new
+editor uses it too.
 
 ## Step 3: Choose and implement the view shape
 

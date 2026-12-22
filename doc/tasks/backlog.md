@@ -236,9 +236,9 @@ written; the doc carries the research notes.
 
 - [ ] **An open Edit Columns popover stays after its page closes** and covers the next page. (US-2448)
 - [ ] **Ctrl+S does nothing while a Grid cell editor is open.** (US-2448)
-- [ ] **Overwrite in place:** saving a window recording (`window-recording.ts`) and local copies with Overwrite
-  (`copy-files.ts`) write straight into the old file, so a failed copy loses it. Use the rename-over pattern of
-  `src/main/replace-file.ts`; part of MAIN-7. `board-scaffold.ts` deletes `CLAUDE.md` before writing the new one. (US-2449)
+- [ ] **A crash while writing a ZIP damages all its entries** (`archive-service.ts`, and `FileProvider` under
+  `ArchiveTransformer`): a rename-over would fix it but changes the identity of a user's file, which EPIC-257 keeps in
+  place.
 - [ ] **A kept download of a private page that moved to another window** is not listed there; its file goes when the
   source window or the app closes. (US-2449)
 - [ ] **Mneme:** a case-only rename fails on Windows, and `write` has no "create only" mode, so New File checks first and
@@ -862,8 +862,6 @@ programme closed.
 | Compare mode marks a reloaded or locked page as modified | `CompareEditor` sets the model text without suppressing its own change listener, so a reload, lock or unlock while two pages are compared sets `modified`. Return when the value equals the host content. Pre-existing; seen in EPIC-255. | Low |
 | Log view entries of the last 300 ms miss a move or Duplicate | `LogViewEditor` has no `saveState` override. Call `flushPendingEdits()` in `TextHostEditorModel.saveState`. Pre-existing; seen in EPIC-255. | Low |
 | Pages made from an unlocked encrypted document are plain | Grid export, script output in the grouped page and "open in new tab" create a plain page whose draft is plain text on the disk. Decide whether such a page should inherit the encryption. Seen in EPIC-255. | Low |
-| No host while a board editor is being switched in | While a switch to a board or Board Info waits in `restore()`, the old editor has no content host: Ctrl+S does nothing and closing the page asks no save question, so unsaved text is lost. Keep the page's release check and save on the taken host until the new editor is installed (`editors/base/host-transfer.ts`). Seen in EPIC-256 / US-2462. | Medium |
-| A failed load on direct open shows an empty document | When an editor's load hook throws while a file is opened directly (for example a `.log.jsonl` line with an object `id`), `TextHostEditorModel.restore` shows an empty fallback document in place of the file and does not dispose the loaded host. Keep the loaded host and open it in the Text editor, or show the restore-failed page. Pre-existing; seen in EPIC-256 / US-2462. | Medium |
 | The Grid drops empty lines and pads short CSV rows | Any write removes empty lines. A row shorter than the others also gets its missing separators (`6` becomes `6,,,`). Seen in EPIC-256 (US-2463). | Low |
 | Edit Columns damages array-of-arrays rows | `rewriteRowKeys` turns an array row into an object on a rename or type change, and a column added to an array row is not written. Seen in EPIC-256 (US-2463). | Medium |
 | A column added from the grid menu is not written | No write is queued until a cell changes, so the new column is lost on a switch. Seen in EPIC-256 (US-2463). | Low |

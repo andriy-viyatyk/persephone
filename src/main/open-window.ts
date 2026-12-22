@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { EventApi } from "../ipc/api-types";
 import type { EventPayload } from "../ipc/event-types";
 import { sendRendererEvent } from "../ipc/main/renderer-event-sender";
-import { debounce } from "../shared/utils";
+import { debounce, errMessage } from "../shared/utils";
 import { getAssetPath } from "./utils";
 import { boardAppId, boardRelaunchCommand, boardWindowIconPath, writeBoardWindowIcon } from "./board-window-identity";
 import { VoiceTypingController, type VoiceTypingState } from "./voice-typing-controller";
@@ -126,7 +126,12 @@ export class OpenWindow {
             }
             this.window = null;
             this.voiceTypingController.clearSessions();
-            this.onClose?.(this);
+            // The window closes either way here.
+            try {
+                this.onClose?.(this);
+            } catch (error) {
+                console.warn(`Window ${this.index} close bookkeeping failed: ${errMessage(error)}`);
+            }
         });
 
         this.window.on("maximize", () => {
@@ -308,10 +313,13 @@ export class OpenWindow {
     close = () => {
         const win = this.window;
         this.window = null;
-        this.voiceTypingController.clearSession();
-        this.onClose?.(this);
-        if (win) {
-            win.destroy();
+        try {
+            this.voiceTypingController.clearSession();
+            this.onClose?.(this);
+        } catch (error) {
+            console.warn(`Window ${this.index} close bookkeeping failed: ${errMessage(error)}`);
+        } finally {
+            win?.destroy();
         }
     };
 

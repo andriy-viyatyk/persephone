@@ -9,6 +9,8 @@ import { isArchivePath, parseArchivePath, isAsarFile, isAsarPath, isCaseOnlyName
 import { t } from "../../shared/i18n/t";
 import { archiveService } from "./archive-service";
 import { beginPathMove, completePathMove, subscribe } from "./path-watch";
+import { onDataPath, readDataPath, writeDataPath } from "./data-files";
+import { writeFileAtomic } from "../../shared/node/durable-file";
 
 const reportFsCodecFailure: CodecDiagnostic = (kind, encoding, error) => {
     if (kind === "provided") console.warn(`Failed to decode with provided encoding ${encoding}:`, error);
@@ -131,29 +133,28 @@ class FileSystem implements IFileSystem {
 
     // ── Internal async helpers (from filesModel) ─────────────────────
 
-    private async _getFile(filePath: string, encoding?: string): Promise<ITextFile | undefined> {
-        if (this.fileExistsSync(filePath)) {
-            return this._loadStringFile(filePath, encoding);
-        }
-        return undefined;
-    }
-
-    private async _writeFile(filePath: string, content: string, encoding?: string): Promise<void> {
-        await this.wait();
-        this._ensureDir(path.dirname(filePath));
-        this._saveStringFile(filePath, content, encoding);
-    }
-
     private async _prepareFile(filePath: string, defaultContent: string): Promise<void> {
         await this.wait();
-        if (!this.fileExistsSync(filePath)) {
-            await this._writeFile(filePath, defaultContent);
-        }
+        await onDataPath(filePath, async () => {
+            if (!this.fileExistsSync(filePath)) {
+                await writeFileAtomic(filePath, encodeString(defaultContent, undefined, reportFsCodecFailure));
+            }
+        });
     }
 
     private async _removeFile(filePath: string): Promise<void> {
         await this.wait();
-        this._unlinkFile(filePath);
+        await onDataPath(filePath, async () => { this._unlinkFile(filePath); });
+    }
+
+    /** A data file: atomic write, in order per file. */
+    private async _saveData(filePath: string, content: string): Promise<void> {
+        await writeDataPath(filePath, encodeString(content, undefined, reportFsCodecFailure));
+    }
+
+    private async _getData(filePath: string): Promise<string | undefined> {
+        const buffer = await readDataPath(filePath);
+        return buffer && decodeBuffer(buffer, undefined, reportFsCodecFailure).content;
     }
 
     // ── IFileSystem — File I/O ────────────────────────────────────────
@@ -449,10 +450,10 @@ class FileSystem implements IFileSystem {
     };
 
     getDataFile = async (fileName: string): Promise<string | undefined> =>
-        (await this._getFile(await this.dataFileName(fileName)))?.content;
+        await this._getData(await this.dataFileName(fileName));
 
     saveDataFile = async (fileName: string, content: string): Promise<void> =>
-        await this._writeFile(await this.dataFileName(fileName), content);
+        await this._saveData(await this.dataFileName(fileName), content);
 
     deleteDataFile = async (fileName: string): Promise<void> =>
         await this._removeFile(await this.dataFileName(fileName));
@@ -471,10 +472,10 @@ class FileSystem implements IFileSystem {
     }
 
     getCacheMiscFile = async (subPath: string): Promise<string | undefined> =>
-        (await this._getFile(await this._cacheMiscFileName(subPath)))?.content;
+        await this._getData(await this._cacheMiscFileName(subPath));
 
     saveCacheMiscFile = async (subPath: string, content: string): Promise<void> =>
-        await this._writeFile(await this._cacheMiscFileName(subPath), content);
+        await this._saveData(await this._cacheMiscFileName(subPath), content);
 
     deleteCacheMiscFile = async (subPath: string): Promise<void> =>
         await this._removeFile(await this._cacheMiscFileName(subPath));

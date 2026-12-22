@@ -1,3 +1,4 @@
+import { SerialQueue } from "../../shared/serial-queue";
 import { TGlobalState } from "../core/state/state";
 import { fs } from "./fs";
 import type { IRecentFiles } from "./types/recent";
@@ -14,6 +15,8 @@ const defaultRecentFilesState: RecentFilesState = {
 
 class RecentFiles implements IRecentFiles {
     private readonly state = new TGlobalState(defaultRecentFilesState);
+    /** Each change reads the file, then writes it. */
+    private readonly changes = new SerialQueue();
 
     get files(): string[] {
         return this.state.get().files;
@@ -27,38 +30,44 @@ class RecentFiles implements IRecentFiles {
         });
     }
 
-    async add(filePath: string): Promise<void> {
-        filePath = filePath.trim();
-        if (!filePath) {
-            return;
-        }
-        await this.load();
-        const files = this.state.get().files;
-        let newFiles = [filePath, ...files.filter((f) => f !== filePath)];
-        if (newFiles.length > 100) {
-            newFiles = newFiles.slice(0, 100);
-        }
-        this.state.update((s) => {
-            s.files = newFiles;
+    add(filePath: string): Promise<void> {
+        return this.changes.run(async () => {
+            const added = filePath.trim();
+            if (!added) {
+                return;
+            }
+            await this.load();
+            const files = this.state.get().files;
+            let newFiles = [added, ...files.filter((f) => f !== added)];
+            if (newFiles.length > 100) {
+                newFiles = newFiles.slice(0, 100);
+            }
+            this.state.update((s) => {
+                s.files = newFiles;
+            });
+            await fs.saveDataFile(recentFileName, newFiles.join("\n"));
         });
-        await fs.saveDataFile(recentFileName, newFiles.join("\n"));
     }
 
-    async remove(filePath: string): Promise<void> {
-        await this.load();
-        const files = this.state.get().files;
-        const newFiles = files.filter((f) => f !== filePath);
-        this.state.update((s) => {
-            s.files = newFiles;
+    remove(filePath: string): Promise<void> {
+        return this.changes.run(async () => {
+            await this.load();
+            const files = this.state.get().files;
+            const newFiles = files.filter((f) => f !== filePath);
+            this.state.update((s) => {
+                s.files = newFiles;
+            });
+            await fs.saveDataFile(recentFileName, newFiles.join("\n"));
         });
-        await fs.saveDataFile(recentFileName, newFiles.join("\n"));
     }
 
-    async clear(): Promise<void> {
-        this.state.update((s) => {
-            s.files = [];
+    clear(): Promise<void> {
+        return this.changes.run(async () => {
+            this.state.update((s) => {
+                s.files = [];
+            });
+            await fs.saveDataFile(recentFileName, "");
         });
-        await fs.saveDataFile(recentFileName, "");
     }
 }
 

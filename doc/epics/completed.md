@@ -1,3 +1,19 @@
+## EPIC-257 — Durable files
+
+Completed 2026-12-22. Roadmap item 1.2 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md).
+`src/shared/node/durable-file.ts` is the one atomic writer for main and renderer, with one rule for data files: missing gives
+defaults, unreadable is kept as `<name>.<time>.bad` (newest 3) and reported once, locked is never overwritten. `JsonFileStore`,
+board storage, the session file, drafts and the other data files use it; `WatchedDataFile` (settings, menu folders) merges
+changes that are not saved yet with what other windows and programs wrote; `LockedList` guards the trust lists. A user's
+document is still written in place, after its draft is on disk. During an editor switch the page keeps its document, and a file
+whose editor cannot load it opens in the Text editor. No bridge change; 18 new messages in all 17 packs. Planned and
+implemented by Sonnet 5.6; plans and the whole diff reviewed by Opus 5.6. Only the 18 new UI tests and the 5 "Failed switch"
+tests were run (user's rule): all passed; the full suite has not run on this code. [Epic doc](EPIC-257.md).
+
+- [x] US-2465: one atomic writer; main's stores keep what they cannot read, and board storage survives a crash.
+- [x] US-2466: settings, side menu, open tabs and the renderer's other data files are durable; no lost setting change.
+- [x] US-2467: Ctrl+S, the close question and the session work during an editor switch; a failed load opens as text.
+
 ## EPIC-256 — Grid write-back and editor switch that never lose data
 
 Completed 2026-12-22. Roadmap item 1.3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md). `transferHostInto`

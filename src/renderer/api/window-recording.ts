@@ -1,5 +1,6 @@
 import { app } from "./app";
 import { pages } from "./pages";
+import { copyFileOver } from "./data-files";
 import { errMessage } from "../../shared/utils";
 import { t } from "../../shared/i18n/t";
 import { COMPLETED_RECORDING_PATTERN } from "../../shared/recording-filenames";
@@ -366,7 +367,7 @@ export async function saveAs(filePath: string): Promise<string | undefined> {
         filters: [{ name: "Video", extensions: ["mp4", "webm"] }],
     });
     if (!destination) return undefined;
-    await app.fs.copyFile(filePath, destination);
+    await copyFileOver(filePath, destination);
     return destination;
 }
 

@@ -1,13 +1,11 @@
-import { debounce } from "../../shared/utils";
 import { TModel } from "../core/state/model";
 import { TGlobalState } from "../core/state/state";
-import { parseObject } from "../core/utils/parse-utils";
-import { fs } from "./fs";
-import { FileWatcher } from "./file-watcher";
 import type { IMenuFolders, IMenuFolder } from "./types/menu-folders";
 import { api } from "../../ipc/renderer/api";
 import { t } from "../../shared/i18n/t";
+import { errMessage } from "../../shared/utils";
 import { fpBasename } from "../core/utils/file-path";
+import { WatchedDataFile, type DataChange, type DataParse } from "./watched-data-file";
 
 const menuFoldersFileName = "menuFolders.json";
 
@@ -25,58 +23,60 @@ const defaultMenuFoldersState = {
 
 type MenuFoldersState = typeof defaultMenuFoldersState;
 
+function isFolderList(folders: unknown): folders is MenuFolder[] {
+    if (!Array.isArray(folders)) return false;
+    return folders.every((folder: unknown) => {
+        if (!folder || typeof folder !== "object") return false;
+        const f = folder as { name?: unknown; path?: unknown; files?: unknown };
+        return typeof f.name === "string" &&
+            (f.path === undefined || typeof f.path === "string") &&
+            (f.files === undefined ||
+                (Array.isArray(f.files) &&
+                    f.files.every((file: unknown) => typeof file === "string")));
+    });
+}
+
+/** Unknown fields, of the file and of a folder, are kept. A file without `folders` is an empty list. */
+function parseMenuFolders(text: string): DataParse<MenuFoldersState> {
+    let content: unknown;
+    try {
+        content = JSON.parse(text);
+    } catch (error) {
+        return { ok: false, problem: { error: errMessage(error) } };
+    }
+    if (content && typeof content === "object" && !Array.isArray(content)) {
+        const folders = (content as { folders?: unknown }).folders ?? [];
+        if (isFolderList(folders)) return { ok: true, value: { ...content, folders } };
+    }
+    return { ok: false, problem: { error: "The folder list is not valid." } };
+}
+
 class MenuFoldersModel extends TModel<MenuFoldersState> implements IMenuFolders {
-    private fileWatcher: FileWatcher | undefined;
+    private readonly file = new WatchedDataFile<MenuFoldersState>({
+        fileName: menuFoldersFileName,
+        watchName: "menu folders",
+        debounceMs: 200,
+        defaultValue: () => defaultMenuFoldersState,
+        parse: parseMenuFolders,
+        serialize: (value) => JSON.stringify(value, null, 4),
+        onValue: (value) => this.publish(value),
+    });
 
     constructor() {
         super(new TGlobalState(defaultMenuFoldersState));
-        this.init();
+        void this.file.start();
     }
 
-    private init = async () => {
-        await fs.prepareDataFile(menuFoldersFileName, "{}");
-        this.fileWatcher = new FileWatcher(
-            await fs.dataFileName(menuFoldersFileName),
-            this.fileChanged,
-            "menu folders",
-        );
-        await this.loadState();
-    };
-
-    private fileChanged = () => {
-        this.loadState();
-    };
-
-    private isStateValid = (state: unknown): state is MenuFoldersState => {
-        if (!state || typeof state !== "object") return false;
-        const s = state as { folders?: unknown };
-        if (!Array.isArray(s.folders)) return false;
-        return s.folders.every((folder: unknown) => {
-            if (!folder || typeof folder !== "object") return false;
-            const f = folder as { name?: unknown; path?: unknown; files?: unknown };
-            return typeof f.name === "string" &&
-                (f.path === undefined || typeof f.path === "string") &&
-                (f.files === undefined ||
-                    (Array.isArray(f.files) &&
-                        f.files.every((file: unknown) => typeof file === "string")));
+    private publish(value: MenuFoldersState): void {
+        if (JSON.stringify(this.state.get().folders) === JSON.stringify(value.folders)) return;
+        this.state.update((s) => {
+            s.folders = value.folders;
         });
-    };
+    }
 
-    private loadState = async () => {
-        const content = parseObject(await this.fileWatcher?.getTextContent());
-        if (this.isStateValid(content)) {
-            this.state.update((s) => {
-                s.folders = content.folders;
-            });
-        }
-    };
-
-    private saveState = () => {
-        const content = JSON.stringify(this.state.get(), null, 4);
-        fs.saveDataFile(menuFoldersFileName, content);
-    };
-
-    private saveStateDebounced = debounce(this.saveState, 200);
+    private change(change: DataChange<MenuFoldersState>): void {
+        this.publish(this.file.change(change));
+    }
 
     // ── IMenuFolders ────────────────────────────────────────────────
 
@@ -86,10 +86,10 @@ class MenuFoldersModel extends TModel<MenuFoldersState> implements IMenuFolders 
 
     add = (folder: { name: string; path?: string; files?: string[] }): string => {
         const id = crypto.randomUUID();
-        this.state.update((s) => {
-            s.folders.push({ id, ...folder });
-        });
-        this.saveStateDebounced();
+        const added: MenuFolder = { id, ...folder };
+        this.change((value) => value.folders.some((existing) => existing.id === id)
+            ? value
+            : { ...value, folders: [...value.folders, added] });
         return id;
     };
 
@@ -102,10 +102,7 @@ class MenuFoldersModel extends TModel<MenuFoldersState> implements IMenuFolders 
     };
 
     remove = (id: string) => {
-        this.state.update((s) => {
-            s.folders = s.folders.filter((folder) => folder.id !== id);
-        });
-        this.saveStateDebounced();
+        this.change((value) => ({ ...value, folders: value.folders.filter((folder) => folder.id !== id) }));
     };
 
     find = (id: string): IMenuFolder | undefined => {
@@ -113,16 +110,15 @@ class MenuFoldersModel extends TModel<MenuFoldersState> implements IMenuFolders 
     };
 
     move = (sourceId: string, targetId: string) => {
-        this.state.update((s) => {
-            const sourceIndex = s.folders.findIndex((folder) => folder.id === sourceId);
-            const targetIndex = s.folders.findIndex((folder) => folder.id === targetId);
-            if (sourceIndex === -1 || targetIndex === -1) {
-                return;
-            }
-            const [movedFolder] = s.folders.splice(sourceIndex, 1);
-            s.folders.splice(targetIndex, 0, movedFolder);
+        this.change((value) => {
+            const sourceIndex = value.folders.findIndex((folder) => folder.id === sourceId);
+            const targetIndex = value.folders.findIndex((folder) => folder.id === targetId);
+            if (sourceIndex === -1 || targetIndex === -1) return value;
+            const folders = [...value.folders];
+            const [movedFolder] = folders.splice(sourceIndex, 1);
+            folders.splice(targetIndex, 0, movedFolder);
+            return { ...value, folders };
         });
-        this.saveStateDebounced();
     };
 }
 

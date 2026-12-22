@@ -5,7 +5,10 @@ import type {
     WindowState,
 } from "../../../shared/persistence";
 import { openFilesNameTemplate } from "../../../shared/constants";
-import { parseObject } from "../../core/utils/parse-utils";
+import { keepAside } from "../../../shared/node/durable-file";
+import { decodeBuffer } from "../../core/utils/text-encoding";
+import { onDataPath } from "../data-files";
+import { readOrKeepAside, reportDamaged, reportLocked, reportSaveFailed } from "../data-file-report";
 import { debounce, errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import { editorRegistry, type EditorRestorePurpose } from "../../editors/base/editorRegistry";
@@ -33,6 +36,19 @@ const isPersistedPage = (descriptor: PageDescriptor): boolean =>
     !descriptor?.sessionOnly
     && !(Array.isArray(descriptor?.editors) && descriptor.editors.some((editor) => !!editor && editorRegistry.isSessionOnly(editor)));
 
+/** A locked session file is worth a longer wait at start than other data: without it the window opens empty. */
+const SESSION_READ_RETRIES = 4;
+const SESSION_READ_RETRY_MS = 500;
+
+/** `undefined`: a blank file. Throws when the text is not a window state, so the file is kept aside. */
+function parseWindowState(content: Buffer): Partial<WindowState> | undefined {
+    const text = decodeBuffer(content).content;
+    if (!text.trim()) return undefined;
+    const data = JSON.parse(text) as Partial<WindowState> | null;
+    if (!data || !Array.isArray(data.pages)) throw new Error("Not a window state.");
+    return data;
+}
+
 export class PagesPersistenceModel {
     constructor(private model: PagesModel) {}
 
@@ -49,6 +65,10 @@ export class PagesPersistenceModel {
      * a `finally`.
      */
     private restored = false;
+
+    /** The session file is there and was not read: it is kept aside before the first write. */
+    private sessionUnread = false;
+    private keepFailureReported = false;
 
     saveState = async (): Promise<void> => {
         if (!this.restored || appWindow.isEphemeral) return;
@@ -73,10 +93,28 @@ export class PagesPersistenceModel {
             activePageId: activePageId && written.has(activePageId) ? activePageId : undefined,
         };
 
+        if (this.sessionUnread && !(await this.keepUnreadSession())) return;
         await appFs.saveDataFile(
             openFilesNameTemplate,
             JSON.stringify(storedState, null, 4),
         );
+    };
+
+    private keepUnreadSession = async (): Promise<boolean> => {
+        const filePath = await appFs.dataFileName(openFilesNameTemplate);
+        try {
+            const copy = await onDataPath(filePath, () => keepAside(filePath));
+            if (copy) reportDamaged(filePath, copy);
+            this.sessionUnread = false;
+            return true;
+        } catch (error) {
+            if (!this.keepFailureReported) {
+                this.keepFailureReported = true;
+                console.warn("[pages] the session file is not written:", errMessage(error));
+                reportSaveFailed(filePath, error);
+            }
+            return false;
+        }
     };
 
     // The `canRun` gate re-schedules rather than drops, so a save suppressed
@@ -85,12 +123,22 @@ export class PagesPersistenceModel {
 
     restoreState = async () => {
         if (appWindow.isEphemeral) return;
-        const data = parseObject(
-            await appFs.getDataFile(openFilesNameTemplate),
-        ) as Partial<WindowState> | undefined;
-        if (!data || !Array.isArray(data.pages)) return;
+        const filePath = await appFs.dataFileName(openFilesNameTemplate);
+        let read = await onDataPath(filePath, () => readOrKeepAside(filePath, parseWindowState));
+        for (let retry = 0; read.status === "locked" && retry < SESSION_READ_RETRIES; retry++) {
+            await new Promise<void>((resolve) => setTimeout(resolve, SESSION_READ_RETRY_MS));
+            read = await onDataPath(filePath, () => readOrKeepAside(filePath, parseWindowState));
+        }
+        if (read.status === "locked") {
+            this.sessionUnread = true;
+            reportLocked(filePath);
+        } else if (read.status === "kept") {
+            reportDamaged(filePath, read.copy);
+        }
+        if (read.status !== "ok" || !read.value) return;
+        const data = read.value;
         if (data.schemaVersion !== 4) return;
-        await this.applyState({ ...data, pages: data.pages.filter(isPersistedPage) } as WindowState);
+        await this.applyState({ ...data, pages: (data.pages ?? []).filter(isPersistedPage) } as WindowState);
     };
 
     createRestoreFailedPage = (

@@ -85,4 +85,11 @@ export const apiCatalog = {
     httpDownloadComplete: { message: "Download complete" },
     httpDownloadCanceled: { message: "Download canceled" },
     httpDownloadFailed: { message: "Download failed" },
+    dataFileDamaged: { message: "{file} could not be read. A copy was kept as {copy}.", note: "Persistent warning. {file} is a file name, {copy} a full path." },
+    dataFileInvalidRunning: { message: "{file} has an error: {error}. The current values stay in use until it is fixed." },
+    dataFileLocked: { message: "{file} is in use by another program and was not read. It will not be overwritten." },
+    dataFileSaveFailed: { message: "Could not save {file}: {error}" },
+    settingsInvalidAtStart: { message: "The settings file has an error at line {line}, column {column}: {error}. Default settings are in use. Your file was kept as {copy}." },
+    settingsInvalidRunning: { message: "The settings file has an error at line {line}, column {column}: {error}. The current settings stay in use until it is fixed." },
+    settingsKeptAside: { message: "The settings file with the error was kept as {copy} before the new setting was saved." },
 } satisfies Record<string, EnglishCatalogEntry>;

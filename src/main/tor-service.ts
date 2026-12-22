@@ -12,6 +12,7 @@ import { app, BrowserWindow, session, Session, type WebContents } from "electron
 import { TorChannel, TorIpInfo, TorStatus } from "../ipc/tor-ipc";
 import { SidecarProcess } from "./sidecar-process";
 import { errMessage } from "../shared/utils";
+import { writeFileAtomicSync } from "../shared/node/durable-file";
 import { applySessionProxy, lookupGeo } from "./session-proxy";
 import { onWebContentsGone } from "./webcontents-lifetime";
 import { toForwardSlashPath } from "../shared/platform";
@@ -412,7 +413,7 @@ class TorService {
                 `SocksPort ${socksPort}`,
                 `DataDirectory ${toForwardSlashPath(dataDir)}`,
             ].join("\n");
-            fs.writeFileSync(torrcPath, content, "utf-8");
+            writeFileAtomicSync(torrcPath, content);
         }
 
         return torrcPath;

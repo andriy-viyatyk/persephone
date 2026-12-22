@@ -54,6 +54,8 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Agents get an error instead of a false success.** A path to something that isn't declared, a call that can't run and an assignment that a board or page refuses are now errors that say what is available.
 - **Agent callouts appear above dialogs,** and pointing at a hidden control says so instead of flashing.
 - **The web-app test runner can't pass by mistake.** Un-awaited calls, wrong-type matchers, test files that can't load and empty selections now fail, so a suite that was green may turn red. Tests an aborted run never reached are kept for `--rerun-failed`.
+- **A damaged data file is no longer lost.** Settings, open tabs, trusted boards, board storage and other data files are written safely; one that cannot be read is kept as a `.bad` copy and you are told, and one locked by another program is not overwritten. A setting changed in the app and another in the file at the same moment both stay.
+- **A file its editor can't load opens in the Text editor** with a message, and `Ctrl+S` and the close question work while an editor switch is still loading.
 
 ---
 

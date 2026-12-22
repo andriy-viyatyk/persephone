@@ -6,6 +6,7 @@ import { BoardGrant } from "../shared/board/board-grant";
 import type { NormalizedBoardPermissions } from "../shared/board/board-permissions";
 import { BoardRoot } from "../shared/board/board-root";
 import { boardTrustStore, type TrustedBoardGrant } from "./board-trust-store";
+import { LockedList } from "./locked-list";
 import { buildBoardTrustSnapshot, manifestPermissions, withFileAccess, type BoardSource, type BoardTrustSnapshot, type BoardTrustSnapshotListener } from "./board-trust-snapshot-builder";
 import { append as appendBoardLog } from "./board-log";
 import { comparePathKey } from "./utils";
@@ -17,6 +18,13 @@ type BoardAccessChangedListener = (boardRoot: string) => Promise<void>;
 class BoardTrustService {
     private initialization: Promise<void> | undefined;
     private readonly queue = new SerialQueue();
+    /** The grants stay empty while the list is locked; nothing is saved until it was read. */
+    private readonly list = new LockedList({
+        queue: this.queue,
+        read: () => this.readGrants(),
+        published: async () => this.publish(await this.rebuild()),
+        lockedMessage: "The trusted boards list is locked by another program, so nothing was changed. Close that program and try again.",
+    });
     private disabledBundledBoards = new Set<string>();
     private paths: string[] = [];
     private grants: TrustedBoardGrant[] = [];
@@ -27,9 +35,12 @@ class BoardTrustService {
     init(): Promise<void> {
         if (!this.initialization) {
             this.initialization = this.queue.run(async () => {
-                this.grants = await boardTrustStore.load();
-                this.paths = this.grants.map(({ root }) => root);
+                // A locked list still publishes: bundled boards work, and the list is read again later.
+                await this.list.ensure();
                 await this.publish(await this.rebuild());
+            }).catch((error: unknown) => {
+                this.initialization = undefined; // the next call reads again
+                throw error;
             });
         }
         return this.initialization;
@@ -105,8 +116,7 @@ class BoardTrustService {
     }
 
     async addFileAccessGrant(boardRoot: string, kind: "folder" | "file", canonicalPath: string): Promise<void> {
-        await this.ready();
-        await this.queue.run(async () => {
+        await this.change(async () => {
             const nextGrants = this.grants.map((entry) => ({ ...entry, folderGrants: [...(entry.folderGrants ?? [])], fileGrants: [...(entry.fileGrants ?? [])] }));
             const grant = nextGrants.find((entry) => BoardRoot.from(entry.root).equals(boardRoot));
             if (!grant) throw new Error("This board is not trusted.");
@@ -122,8 +132,7 @@ class BoardTrustService {
     }
 
     async revokeFileAccessGrant(boardRoot: string, kind: "folder" | "file", canonicalPath: string): Promise<void> {
-        await this.ready();
-        await this.queue.run(async () => {
+        await this.change(async () => {
             const nextGrants = this.grants.map((entry) => ({ ...entry, folderGrants: [...(entry.folderGrants ?? [])], fileGrants: [...(entry.fileGrants ?? [])] }));
             const grant = nextGrants.find((entry) => BoardRoot.from(entry.root).equals(boardRoot));
             if (!grant) return;
@@ -142,8 +151,7 @@ class BoardTrustService {
     }
 
     async setTrust(boardRoot: string, trusted: boolean, expectedPermissions?: NormalizedBoardPermissions, expectedUses?: BoardServiceUseDeclaration[]): Promise<string[]> {
-        await this.ready();
-        return this.queue.run(async () => {
+        return this.change(async () => {
             if (typeof boardRoot !== "string" || !path.isAbsolute(boardRoot)) {
                 throw new Error("Board trust requires an absolute root path.");
             }
@@ -184,8 +192,26 @@ class BoardTrustService {
         });
     }
 
-    private saveGrants(grants: TrustedBoardGrant[]): Promise<void> {
-        return boardTrustStore.save(grants);
+    /** The one way into a change of the grants: in the queue, and only on a list that was read. */
+    private async change<T>(task: () => Promise<T>): Promise<T> {
+        await this.ready();
+        return this.queue.run(async () => {
+            await this.list.require();
+            return task();
+        });
+    }
+
+    private async readGrants(): Promise<boolean> {
+        const grants = await boardTrustStore.load();
+        if (!grants) return false;
+        this.grants = grants;
+        this.paths = grants.map(({ root }) => root);
+        return true;
+    }
+
+    private async saveGrants(grants: TrustedBoardGrant[]): Promise<void> {
+        if (!this.list.loaded) throw new Error("The trusted boards list was not read.");
+        await boardTrustStore.save(grants);
     }
 
     /** Only `entries[].fileAccess` changed; the manifests are not re-read and the service consumers skip it. */

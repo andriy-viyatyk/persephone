@@ -7,6 +7,7 @@ import { TComponentState } from "../core/state/state";
 import { editorRegistry, isExplicitHostTarget } from "./base/editorRegistry";
 import { resolveBoardEditorId } from "../api/boards/custom-editor-registry";
 import { editorCatalog } from "./base/editor-catalog";
+import { restoreOpenedEditor } from "./base/host-transfer";
 import { parseBoardEditorId } from "../../shared/board/board-editor-id";
 import { fpBasename, fpExtname } from "../core/utils/file-path";
 import { getLanguageByExtension } from "../core/utils/language-mapping";
@@ -148,8 +149,7 @@ export async function createEditorFromFile(
     options: EditorSelectionOptions = {},
 ): Promise<EditorModelInstance> {
     const editor = await constructEditorFromFile(filePath, pipe, target, title, options);
-    await editor.restore();
-    return editor;
+    return restoreOpenedEditor(editor);
 }
 
 /** Construct and restore a trusted board for a claimed folder. */

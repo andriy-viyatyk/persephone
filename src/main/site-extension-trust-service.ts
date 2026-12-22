@@ -6,6 +6,8 @@ import type { SiteExtensionTrustSnapshot } from "../ipc/api-types";
 import { openWindows } from "./open-windows";
 import { SerialQueue } from "../shared/serial-queue";
 import { JsonFileStore } from "./json-file-store";
+import { LockedList } from "./locked-list";
+import { errMessage } from "../shared/utils";
 import { pathsAreCaseInsensitive } from "../shared/platform";
 
 interface SiteExtensionTrustFile { version: 1; folder?: string; extensions: SiteExtensionTrustSnapshot }
@@ -41,6 +43,7 @@ function parseTrustFile(parsed: unknown): SiteExtensionTrustFile {
 const trustStore = new JsonFileStore<SiteExtensionTrustFile>("trustedSiteExtensions.json", {
     validate: parseTrustFile,
     defaultValue: () => ({ version: 1, extensions: {} }),
+    notice: "main.dataResetSiteExtensionTrust",
 });
 
 class SiteExtensionTrustService {
@@ -51,12 +54,22 @@ class SiteExtensionTrustService {
     private folder: string | undefined;
     private initialization: Promise<void> | undefined;
     private readonly queue = new SerialQueue();
+    /** A folder bound while the list was locked; it is applied to the list before anyone sees its grants. */
+    private pendingFolder: string | undefined;
+    private readonly list = new LockedList({
+        queue: this.queue,
+        read: () => this.readList(),
+        published: async () => this.broadcast(),
+        lockedMessage: "The list of trusted site extensions is locked by another program, so nothing was changed. Close that program and try again.",
+    });
 
     init(): Promise<void> {
         this.initialization ??= this.queue.run(async () => {
-            const { value } = await trustStore.load();
-            this.folder = value.folder;
-            this.snapshot = value.extensions;
+            // A locked list answers as empty and is read again later.
+            await this.list.ensure();
+        }).catch((error: unknown) => {
+            this.initialization = undefined; // the next call reads again
+            throw error;
         });
         return this.initialization;
     }
@@ -71,6 +84,12 @@ class SiteExtensionTrustService {
     async bindFolder(folder: string): Promise<SiteExtensionTrustSnapshot> {
         await this.init();
         if (typeof folder !== "string" || !path.isAbsolute(folder)) throw new Error("Invalid site extensions folder.");
+        const waiting = await this.queue.run(async () => {
+            if (this.list.loaded) return false;
+            this.pendingFolder = folder;
+            return !await this.list.readNow();
+        });
+        if (waiting) return this.copy();
         return this.mutate((next) => {
             if (this.folder !== undefined && folderKey(this.folder) === folderKey(folder)) return false;
             if (this.folder !== undefined) for (const id of Object.keys(next)) delete next[id];
@@ -107,6 +126,7 @@ class SiteExtensionTrustService {
     /** `change` returns false when nothing changed; then nothing is written or broadcast. */
     private async mutate(change: (next: SiteExtensionTrustSnapshot) => boolean | void, folder?: string): Promise<SiteExtensionTrustSnapshot> {
         return this.queue.run(async () => {
+            await this.list.require();
             const next = this.copy();
             if (change(next) === false) return this.copy();
             // Read the folder inside the queue: a bind queued earlier may have changed it.
@@ -114,11 +134,35 @@ class SiteExtensionTrustService {
             await trustStore.save({ version: 1, folder: nextFolder, extensions: next });
             this.snapshot = next;
             this.folder = nextFolder;
-            for (const listener of this.listeners) listener();
-            const snapshot = this.copy();
-            openWindows.send("eSiteExtensionTrustChanged", snapshot);
-            return snapshot;
+            this.broadcast();
+            return this.copy();
         });
+    }
+
+    private broadcast(): void {
+        for (const listener of this.listeners) listener();
+        openWindows.send("eSiteExtensionTrustChanged", this.copy());
+    }
+
+    private async readList(): Promise<boolean> {
+        const { status, value } = await trustStore.load();
+        if (status === "locked") return false;
+        let { folder, extensions } = value;
+        const pending = this.pendingFolder;
+        // Grants never carry over to another folder, also when the folder was bound while the list was locked.
+        if (pending !== undefined && (folder === undefined || folderKey(folder) !== folderKey(pending))) {
+            if (folder !== undefined) extensions = {};
+            folder = pending;
+            try {
+                await trustStore.save({ version: 1, folder, extensions });
+            } catch (error) {
+                console.warn(`The site extensions folder was not saved: ${errMessage(error)}`);
+            }
+        }
+        this.pendingFolder = undefined;
+        this.folder = folder;
+        this.snapshot = extensions;
+        return true;
     }
 
     private validateInput(id: string, hosts: string[]): void {

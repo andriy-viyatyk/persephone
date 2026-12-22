@@ -1,6 +1,7 @@
 import type { EnglishCatalogEntry } from "./common";
 
 export const editorsCatalog = {
+    loadFailedOpenedAsText: { message: "{editor} could not load {name}: {error}. It is open in the Text editor." },
     restoreFailedTitle: { message: "Page could not be restored" },
     restoreFailedError: { message: "The page could not be restored: {error}" },
     restoreFailedRetry: { message: "Retry" },
