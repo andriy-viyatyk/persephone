@@ -69,6 +69,21 @@ async function openGitTree(ctx, repository, openedPageIds) {
     return page;
 }
 
+/** The history grid as the user sees it: the columns from left to right and the rows that have a graph node. */
+async function readHistoryGrid(ctx) {
+    return await ctx.app.window.screen.evaluate(`() => {
+        const node = document.querySelector('.git-graph-node');
+        const grid = node?.closest('[data-type="data-grid"]')
+            ?? [...document.querySelectorAll('[data-type="data-grid"]')].find((item) => item.textContent.includes('update notes'));
+        if (!grid) return { columns: [], graphRows: 0 };
+        const left = (element) => element.getBoundingClientRect().left;
+        const columns = [...grid.querySelectorAll('.avg-header-cell[data-column-key]')]
+            .sort((a, b) => left(a) - left(b))
+            .map((cell) => cell.dataset.columnKey);
+        return { columns, graphRows: grid.querySelectorAll('.git-graph-node').length };
+    }`);
+}
+
 async function readRenderedDiff(ctx) {
     return await ctx.app.window.screen.evaluate(
         "() => Array.from(document.querySelectorAll('.monaco-diff-editor .view-line')).map((line) => line.textContent).join('\\n').replaceAll(String.fromCharCode(160), ' ')",
@@ -111,6 +126,41 @@ export default [
                 { timeout: 15000 },
             );
             ctx.expect(await ctx.app.pages[page.id].editor.repoRoot).toBe(repository);
+        } finally {
+            await restoreGitAndClose(ctx, openedPageIds, previousGitEnabled);
+        }
+    }, { requires: ["git"] }),
+
+    test("Git Tree draws the commit graph in the first column and shows no other fields", async (ctx) => {
+        const previousGitEnabled = await ctx.app.settings.get("git.enabled");
+        const openedPageIds = new Set();
+        const expected = ["graph", "subject", "authorName", "authorDate", "shortHash"];
+        // Only the columns in view are drawn, so what is shown is the start of the list.
+        const expectColumns = (columns) => ctx.expect(columns.join()).toBe(expected.slice(0, Math.max(2, columns.length)).join());
+
+        try {
+            const repository = await buildRepository(ctx, "columns");
+            if (!previousGitEnabled) await ctx.app.settings.set("git.enabled", true);
+            const page = await ctx.app.pages.openFolder(path.join(repository, ".git"));
+            openedPageIds.add(page.id);
+
+            const shown = await ctx.waitFor(readHistoryGrid, (grid) => grid.columns.length > 0 && grid.graphRows >= 3);
+            expectColumns(shown.columns);
+
+            // A merged side branch needs a wider graph: the columns are set again on the live grid.
+            const git = (...args) => execFileSync("git", args, { cwd: repository, stdio: "ignore" });
+            git("stash", "--quiet");
+            git("checkout", "--quiet", "-b", "side", "HEAD~1");
+            git("commit", "--quiet", "--allow-empty", "-m", "side commit");
+            git("checkout", "--quiet", "-");
+            git("merge", "--quiet", "--no-ff", "-m", "merge side", "side");
+            await ctx.app.pages[page.id].editor.refresh();
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[page.id].editor.commits,
+                (history) => history?.some((commit) => commit.subject === "merge side"),
+            );
+            const merged = await ctx.waitFor(readHistoryGrid, (grid) => grid.graphRows >= 5);
+            expectColumns(merged.columns);
         } finally {
             await restoreGitAndClose(ctx, openedPageIds, previousGitEnabled);
         }
