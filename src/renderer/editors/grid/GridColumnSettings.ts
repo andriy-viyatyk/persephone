@@ -79,8 +79,11 @@ export class GridColumnSettings {
      * in the remembered order, each unknown one right after its predecessor in the file (so a
      * write keeps the file's order). A setting whose key is not in the data is skipped, because
      * av-grid rejects a column no row carries.
+     *
+     * `namesFromFile`: with a CSV header row the caption is file text; a remembered one never
+     * covers it.
      */
-    apply(detected: Column[]): Column[] {
+    apply(detected: Column[], { namesFromFile = false } = {}): Column[] {
         if (!this.settings.length) return detected;
         const byKey = new Map(detected.map((c) => [String(c.key), c]));
         const placed = new Set<string>();
@@ -91,7 +94,9 @@ export class GridColumnSettings {
             placed.add(s.key);
             // `withFilterMode` as well as the spread: the setting carries the mode but not
             // `textFilterOps`, and the two have to travel together.
-            result.push(withFilterMode({ ...column, ...s } as Column, resolveFilterMode(s)));
+            const merged = { ...column, ...s } as Column;
+            if (namesFromFile) merged.name = column.name;
+            result.push(withFilterMode(merged, resolveFilterMode(s)));
         }
         let previous: string | undefined;
         for (const column of detected) {

@@ -12,13 +12,19 @@
 export interface IGridEditor {
     readonly id: "grid-json" | "grid-csv" | "grid-jsonl";
     readonly name: string;
-    /** All rows as plain objects. */
+    /**
+     * All rows as plain objects. In JSON and JSONL, a number too large or precise for a JavaScript
+     * number is a string (at any depth), and a plain array item or line is `{ value }`.
+     */
     readonly rows: unknown[];
 
     /** Row keys in the same order as rows; pass rowKeys to editCell and deleteRows. */
     readonly rowKeys: string[];
 
-    /** Column definitions (key and display name). */
+    /**
+     * Column definitions (key and display name). In a CSV with a header row the name is the header
+     * text: it can repeat or be `""`, while the key stays unique.
+     */
     readonly columns: IColumnInfo[];
 
     /** Number of rows. */
@@ -48,19 +54,23 @@ export interface IGridEditor {
     /** Whether CSV uses its first row as headers, or undefined for non-CSV or detached grids. */
     readonly csvWithColumns: boolean | undefined;
 
-    /** Edit a single cell value. */
+    /**
+     * Edit a single cell value. In a cell that holds a large number, a numeric string is saved as a
+     * number. Like the other row, cell and column changes, throws without writing while the text
+     * cannot be read or the file is locked.
+     */
     editCell(columnKey: string, rowKey: string, value: unknown): void;
 
-    /** Add new empty rows. Returns the new rows. */
+    /** Add new empty rows. Returns the new rows. Throws when the grid is read-only. */
     addRows(count?: number, insertIndex?: number): unknown[];
 
-    /** Delete rows by their keys. */
+    /** Delete rows by their keys. Throws when the grid is read-only. */
     deleteRows(rowKeys: string[]): void;
 
-    /** Add new columns. Returns the new column definitions. */
+    /** Add new columns. Returns the new column definitions. Throws when the grid is read-only. */
     addColumns(count?: number, insertBeforeKey?: string): IColumnInfo[];
 
-    /** Delete columns by their keys. */
+    /** Delete columns by their keys. Throws when the grid is read-only. */
     deleteColumns(columnKeys: string[]): void;
 
     /** Set search filter text. */

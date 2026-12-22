@@ -63,9 +63,11 @@ const GRID_ELEMENTS = [
 ] as const;
 
 const GRID_EDITOR_MEMBERS: readonly IAiMember[] = [
-    { name: "rows", kind: "property", summary: "All rows as objects: the full data set; search and filters do not change it." },
+    { name: "rows", kind: "property", summary: "All rows as objects: the full data set; search and filters do not change it.",
+        help: "In JSON/JSONL a number too large or precise for a double is a string, at any depth; a number string written to such a cell is saved as a number. A plain array item or line is { value }." },
     { name: "rowKeys", kind: "property", summary: "String row keys; rowKeys[i] addresses rows[i]. Pass them to editCell and deleteRows." },
-    { name: "columns", kind: "property", summary: "Columns as { key, name }." },
+    { name: "columns", kind: "property", summary: "Columns as { key, name }.",
+        help: "In a CSV with a header row, name is the header text: it can repeat or be \"\", while key stays unique." },
     { name: "rowCount", kind: "property", summary: "Total rows; the count shown to the user is visibleRowCount." },
     { name: "searchText", kind: "property", summary: "Current search text." },
     { name: "sort", kind: "property", summary: "Current single-column sort, or undefined." },
@@ -88,6 +90,7 @@ const GRID_EDITOR_MEMBERS: readonly IAiMember[] = [
 ];
 
 const GRID_EDITOR_HELP = `rows is parsed data; the page's content is the raw source string. Getter results are copies: change data with editCell, addRows, addColumns and the delete methods. Row keys are index strings such as "0" and "1".
+While the text cannot be read or the file is locked, the row, cell and column methods throw and nothing is written.
 The grid-column-filter button is hover-gated; highlight reveals it without opening the filter. CSV controls report visible: false on JSON/JSONL grids, and popup controls only while their popup is open.`;
 
 const GRID_ADD_ROWS_ARGUMENTS = [
@@ -221,6 +224,7 @@ export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IA
     }
 
     editCell(columnKey: unknown, rowKey: unknown, value: unknown): void {
+        this.editor.assertCanWrite();
         const validColumnKeys = this.columns.map(column => column.key);
         const validRowKeys = this.editor.getRowKeys();
         validateCallArguments("grid.editCell", [columnKey, rowKey, value], [
@@ -232,11 +236,13 @@ export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IA
     }
 
     addRows(count: unknown = 1, insertIndex?: unknown): unknown[] {
+        this.editor.assertCanWrite();
         const [validCount] = validateCallArguments("grid.addRows", [count], GRID_ADD_ROWS_ARGUMENTS);
         return this.editor.addRows(validCount, insertIndex as number | undefined);
     }
 
     deleteRows(rowKeys: unknown): void {
+        this.editor.assertCanWrite();
         const validKeys = this.editor.getRowKeys();
         const [keys] = validateCallArguments("grid.deleteRows", [rowKeys], [
             arrayOfChoicesRule("rowKeys", validKeys, 'grid.deleteRows(["<row-key>"])', { expectedType: "string" }),

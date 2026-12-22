@@ -73,15 +73,20 @@ class GridToolbarView extends VanillaView<GridToolbarProps> {
             size: "sm",
             title: t("editors.editColumns"),
             icon: "columns",
-            disabled: !this.model.gridAvailable.get(),
+            disabled: !this.model.gridAvailable.get() || !this.model.canWrite,
             onClick: this.handleColumnsClick,
         };
     }
 
     private bindGridAvailability(): void {
-        this.gridAvailabilitySubscription = this.model.gridAvailable.subscribe(
-            () => this.syncColumnsButton(),
-        );
+        const sync = () => this.syncColumnsButton();
+        const unsubscribeGrid = this.model.gridAvailable.subscribe(sync);
+        // An unreadable or locked text makes the grid read-only.
+        const unsubscribeError = this.model.state.subscribe(sync, (s) => s.error);
+        this.gridAvailabilitySubscription = () => {
+            unsubscribeGrid();
+            unsubscribeError();
+        };
     }
 
     private syncColumnsButton(): void {

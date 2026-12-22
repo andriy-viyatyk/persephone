@@ -1,4 +1,5 @@
 import { detectColumnWidth, TEXT_FILTER_OPS, type Column } from "../../../uikit/DataGrid";
+import { isExactNumber, markExactNumber } from "./exact-numbers";
 
 /**
  * Which filter body a column's funnel opens, as the Grid editor models it.
@@ -72,6 +73,7 @@ function detectColumns(data: any[], columnOrder?: readonly string[]): Column[] {
     const sampledRows: any[] = [];
 
     data.forEach((row, idx) => {
+        if (!row || typeof row !== "object") return;
         if (idx < 200 || idx >= lastCheck || middleStep === 0 || idx % middleStep === 0) {
             sampledRows.push(row);
             // Discover columns and count types
@@ -88,10 +90,10 @@ function detectColumns(data: any[], columnOrder?: readonly string[]): Column[] {
                 const value = row[key];
                 if (value !== null && value !== undefined) {
                     const colTypes = columnTypes.get(key);
-                    if (typeof value === 'string') {
-                        colTypes.stringCount++;
-                    } else if (typeof value === 'number') {
+                    if (typeof value === 'number' || isExactNumber(row, key)) {
                         colTypes.numberCount++;
+                    } else if (typeof value === 'string') {
+                        colTypes.stringCount++;
                     } else if (typeof value === 'boolean') {
                         colTypes.booleanCount++;
                     } else {
@@ -291,12 +293,18 @@ export function rewriteRowKeys(row: any, change: RowKeyChange): any {
     if (!row || typeof row !== "object") return row;
     const targets = new Set(change.renames.values());
     const entries: Array<[string, unknown]> = [];
+    const exact: string[] = [];
+    const keep = (from: string, to: string, value: unknown) => {
+        entries.push([to, value]);
+        if (isExactNumber(row, from)) exact.push(to);
+    };
     for (const [key, value] of Object.entries(row)) {
         const renamed = change.renames.get(key);
-        if (renamed !== undefined) entries.push([renamed, value]);
-        else if (!targets.has(key) && !change.dropped.has(key)) entries.push([key, value]);
+        if (renamed !== undefined) keep(key, renamed, value);
+        else if (!targets.has(key) && !change.dropped.has(key)) keep(key, key, value);
     }
     const next: Record<string, unknown> = Object.fromEntries(entries);
+    for (const key of exact) markExactNumber(next, key);
     for (const key of change.required) {
         if (!Object.prototype.hasOwnProperty.call(next, key)) next[key] = undefined;
     }

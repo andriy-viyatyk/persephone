@@ -1,30 +1,41 @@
 import { errMessage } from "../../../../shared/utils";
-import type { Column } from "../../../uikit/DataGrid";
-import type { CsvCodecOptions, GridCodec } from "./GridCodec";
+import { getGridDataWithColumns } from "../utils/grid-utils";
+import { exactColumns, exactNumberReplacer, parseExactJson } from "../utils/exact-numbers";
+import { failedDocument, textLayout, wrapPlainRows, type GridCodec } from "./GridCodec";
 
-export const jsonlCodec: GridCodec<CsvCodecOptions> = {
+export const jsonlCodec: GridCodec = {
     parse(content) {
-        const rows: unknown[] = [];
+        const items: unknown[] = [];
+        /** Lines that are one number a double cannot hold. */
+        const exactLines = new Set<number>();
+        let exact = false;
         const lines = content.split("\n");
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i].trim();
             if (!line) continue;
             try {
-                const parsed: unknown = JSON.parse(line);
-                rows.push(
-                    typeof parsed === "object" && parsed !== null
-                        ? parsed
-                        : { value: parsed },
-                );
+                const parsed = parseExactJson(line);
+                exact ||= parsed.exact;
+                if (typeof parsed.value === "string" && !line.startsWith("\"")) exactLines.add(items.length);
+                items.push(parsed.value);
             } catch (error) {
-                // No partial rows: the grid would show a truncated table, and an edit would
-                // re-serialize only the lines before the bad one, dropping the rest of the file.
-                return { rows: [], error: new Error(`Line ${i + 1}: ${errMessage(error)}`) };
+                // No partial rows: an edit would drop everything after the bad line.
+                return failedDocument(`Line ${i + 1}: ${errMessage(error)}`);
             }
         }
-        return { rows };
-    },
-    serialize(rows: readonly unknown[], _columns: readonly Column[]): string {
-        return rows.map((row) => JSON.stringify(row)).join("\n");
+
+        const { rows, unwrap } = wrapPlainRows(items, (i) => exactLines.has(i));
+        const { eol, finalBreak } = textLayout(content);
+
+        return {
+            rows,
+            columns: exactColumns(getGridDataWithColumns(rows).columns, rows),
+            serialize(liveRows) {
+                const text = liveRows
+                    .map((row) => JSON.stringify(unwrap(row), exact ? exactNumberReplacer : undefined))
+                    .join(eol);
+                return text && finalBreak ? text + eol : text;
+            },
+        };
     },
 };

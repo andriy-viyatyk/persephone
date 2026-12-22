@@ -170,7 +170,7 @@ older text over a reload.
 - Live smoke test in the running app passed: save, external change on an unedited tab, a refused script save and its way
   out, and a windows-1251 file. Not smoke-tested, because they need a dialog or a restart: the questions, encryption,
   restore, Duplicate and move.
-- `build-prod` was not run after the change (the user was working in the dev app).
+- `build-prod` was not run at the close; it passed the same evening, on commit `163ead7c8`.
 - An older version of Persephone does not know `{id}_draft.txt`. Started on the same profile while unsaved drafts exist, it
   shows such pages empty and modified.
 - Known limits are in the task documents; follow-ups are in the [backlog](../tasks/backlog.md).

@@ -99,11 +99,26 @@ those old settings are not migrated to the current letter names, so you may need
 ## Data and editing
 
 JSON arrays of objects become rows and their properties become columns. A single JSON object is also
-accepted and becomes one row. Types are inferred as strings, numbers, or booleans; cell edits and
+accepted and becomes one row; it is saved as an object while that row is the only one. Plain values in
+a JSON array or a JSONL file (such as `5` or `"text"`) appear in a `value` column and are saved as plain
+values unless you fill other columns in that row. Types are inferred as strings, numbers, or booleans; cell edits and
 paste operations validate those types. JSONL/NDJSON reads one object per line, while CSV detects its
 delimiter and can be configured with the CSV options button. A CSV without a header row uses
 spreadsheet-style column names (`a`, `b`, `c`, …); a CSV with headers uses the names from its first
 row.
+
+A CSV header can be irregular and is saved as it was. A repeated name gets the column key `a (2)`,
+`a (3)`, and so on. A column with an empty header cell, or with fields past the end of the header, has
+a blank caption and a letter as its key. Renaming a column in **Edit Columns** writes the new
+name to the header row.
+
+Grid keeps a file's line breaks (CRLF or LF) and whether it ends with one. JSON is written with
+four-space indentation.
+
+In JSON and JSONL, a number too large or too precise for an ordinary number (for example a 20-digit id)
+is kept and edited as typed; a decimal of up to 17 significant digits is treated as an ordinary number.
+In a number column, invalid or emptied input writes `0` and **Delete** clears the cell to `null`, also
+for these numbers. Changing the column's type in **Edit Columns** converts them like any other value.
 
 Use **Search** to find text across cells. Column-header filters use an options checklist by default;
 choose **Text** for a column in **Edit Columns** to filter with **contains**, **equals**, **starts
@@ -147,5 +162,12 @@ without clicking, focusing, opening the filter popup, or changing filter state.
 Encrypted content cannot be displayed as a grid until you unlock the file.
 
 Grid requires data compatible with its selected language. A malformed JSON array/object, invalid JSONL
-line, or malformed CSV produces a parse error rather than a useful table. JSON objects must have
+line, or malformed CSV produces a parse error rather than a useful table. A JSON file that holds a
+single plain value (`5`, `"text"`, `null`) is not a table and shows an error too.
+
+While the text cannot be read, or the file is locked, the grid is read-only: nothing is written, and
+script calls that change rows, cells or columns throw an error. Correct the text in the Text editor, or
+unlock the file.
+
+JSON objects must have
 consistent enough properties for meaningful columns; missing properties remain empty cells.

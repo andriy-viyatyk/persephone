@@ -1,4 +1,6 @@
 import { t } from "../../../../shared/i18n/t";
+import { errMessage } from "../../../../shared/utils";
+import { exactColumn, forgetExactNumber } from "../utils/exact-numbers";
 import { TComponentState } from "../../../core/state/state";
 import type { CellEditEvent, Column, DataGridInstance, DataType } from "../../../uikit/DataGrid/types";
 import { resolveFilterMode, rewriteRowKeys, withFilterMode, type GridFilterMode, type RowKeyChange } from "../utils/grid-utils";
@@ -219,6 +221,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
             if (!newRow || typeof newRow !== "object") return newRow;
             for (const typeChange of changedTypes) {
                 const key = typeChange.newKey!;
+                forgetExactNumber(newRow, key);
                 switch (typeChange.newDataType) {
                     case "number":
                         newRow[key] = parseNumber(newRow[key]);
@@ -245,16 +248,19 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
                 // `withFilterMode` owns both `filterType` and `textFilterOps`, which have to
                 // travel together; it also normalizes the options arm to the ABSENT form, which
                 // is what the persisted setting stores and what av-grid already defaults to.
-                return withFilterMode(
+                const next = withFilterMode(
                     {
                         ...existing,
                         key: row.newKey,
-                        name: row.newName || row.newKey,
+                        // An empty header cell stays empty.
+                        name: row.newName || (row.oldName === "" ? "" : row.newKey),
                         dataType: row.newDataType,
                         hidden: !row.visible,
                     } as Column,
                     row.newFilterType ?? "options",
                 );
+                // `sortValue` closes over the key, so a renamed column is built again.
+                return existing?.sortValue ? exactColumn(next) : next;
             });
     };
 
@@ -347,7 +353,15 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         // and exempts only keys it already has, so applying a **rename** before the row data
         // carries the new key throws `Unknown column`. Rewriting the rows first means every new
         // key is in the data by the time the columns arrive.
-        this.onUpdateRows?.(this.updateRows);
+        try {
+            this.onUpdateRows?.(this.updateRows);
+        } catch (error) {
+            // The file was locked while the popover was open.
+            this.state.update((s) => {
+                s.error = errMessage(error);
+            });
+            return;
+        }
         const grid = this.gridModel;
         if (grid) {
             this.dropStaleViewState(grid);

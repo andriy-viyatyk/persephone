@@ -534,6 +534,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── editor-matchers.ts        # Acceptance / resolution priority helpers
 │   │   ├── editorRegistry.ts         # Native editor registry — resolve, register, switch options
 │   │   ├── editor-switch.ts          # switchMainEditor — switch-widget transition (host transfer / rebuild)
+│   │   ├── host-transfer.ts          # transferHostInto — editor switch with a content host, with rollback
 │   │   ├── PageToolbarView.ts        # Native page toolbar — NavPanel + switch widget auto-slots
 │   │   ├── TextChromeView.ts         # Native host-aware chrome (toolbar, script panel, footer)
 │   │   ├── TextEditorPageView.ts    # Shared text page shell with retained body and contribution slots
@@ -575,7 +576,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── GridBodyView.ts            # Native DataGrid integration
 │   │   ├── formats/                  # JSON, JSONL, and CSV codecs
 │   │   ├── components/               # Grid-specific components
-│   │   ├── utils/                    # Grid utilities including grid-format.ts
+│   │   ├── utils/                    # Grid utilities including grid-format.ts and exact-numbers.ts
 │   │   └── index.ts
 │   ├── markdown/           # Markdown preview (text-bearing, content-host trait)
 │   │   ├── MarkdownEditor.ts         # EditorModel — search state, scroll, compact

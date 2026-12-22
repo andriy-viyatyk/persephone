@@ -18,7 +18,6 @@ import {
 } from "../../uikit/DataGrid";
 import { GridColumnSettings, type GridColumnSetting } from "./GridColumnSettings";
 import {
-    getGridDataWithColumns,
     getRowKey,
     nextColumnKeys,
     registerRow,
@@ -28,7 +27,7 @@ import { formatFromEditorId, type GridFormat, type GridEditorId } from "./utils/
 import { csvCodec } from "./formats/csv-codec";
 import { jsonCodec } from "./formats/json-codec";
 import { jsonlCodec } from "./formats/jsonl-codec";
-import type { CsvCodecOptions, GridCodec, GridParseResult } from "./formats/GridCodec";
+import type { CsvCodecOptions, GridCodec, GridDocument } from "./formats/GridCodec";
 import { t } from "../../../shared/i18n/t";
 import { ViewPort } from "../base/view-port";
 
@@ -99,11 +98,12 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     private _maxRowId = 0;
 
     /**
-     * The rows, before a grid exists to own them.
+     * The rows while there is no grid to own them.
      *
      * Parsing happens in `onHostAttached`, which runs before the view mounts, so there has to be
      * somewhere to put them that is not reactive state. After `setGrid` this is only the seed
-     * that was handed over; `liveRows()` is what everything reads.
+     * that was handed over, and `liveRows()` is what everything reads; when the grid is released
+     * it takes the live rows back.
      */
     private _rows: any[] = [];
 
@@ -128,6 +128,8 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     /** Keys `newColumn` has minted but that no `onColumnsChange` has reported back yet. */
     private readonly _pendingColumnKeys = new Set<string>();
     private readonly codec: GridCodec<CsvCodecOptions>;
+    /** The last parsed text; it knows how to write itself back. */
+    private gridDocument: GridDocument | undefined;
 
     /** Narrowed queue typed for Grid's event union. */
 
@@ -148,8 +150,15 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      * be the restored values rather than something the user has since changed.
      */
     setGrid = (grid: DataGridInstance | null): void => {
-        if (grid) this.gridPort.attach(grid);
-        else this.gridPort.clear();
+        if (grid) {
+            this.gridPort.attach(grid);
+        } else {
+            // The grid owns the row array. Take it back, or the next view starts from the old rows.
+            // `getRows` still answers here, although the grid is already destroyed.
+            const live = this.gridPort.get();
+            if (live) this._rows = live.getRows() as any[];
+            this.gridPort.clear();
+        }
         this.gridAvailable.set(!!grid);
         if (!grid) return;
 
@@ -323,35 +332,34 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      *  this method must NOT clobber them. Columns auto-derive only on first
      *  bootstrap (empty editor state) or after the user changes a CSV option. */
     reparseRows(content: string): void {
+        // The rows now come from this text: a waiting write belongs to rows that are gone.
+        this._serializeQueued = false;
         // G17 — encrypted content gate. Surface a clear message via the
         // same channel <EditorError> renders for parse failures.
         if (this._host?.state.get().encrypted) {
+            this.gridDocument = undefined;
             this.setRows([], this.state.get().columns);
             this.state.update((s) => {
-            s.error = t("editors.gridEncryptedContent");
+                s.error = t("editors.gridEncryptedContent");
             });
             return;
         }
+        const parsed = this.codec.parse(content, this.codecOptions());
+        this.gridDocument = parsed;
         if (!content) {
             this.initEmptyPage();
             return;
         }
-        const { rows: parsed, columnOrder } = this.parseContent(content);
-        // A single JSON object renders as a one-row grid (wrap into array).
-        // Primitives and null fall through to the empty branch.
-        let rowsInput: unknown[] | null = null;
-        if (Array.isArray(parsed)) {
-            rowsInput = parsed;
-        } else if (parsed && typeof parsed === "object") {
-            rowsInput = [parsed];
-        }
-        if (rowsInput) {
-            const data = getGridDataWithColumns(rowsInput, undefined, columnOrder);
-            this._maxRowId = data.rows.length;
-            this.setRows(data.rows, this.columnSettings.apply(data.columns));
-        } else {
+        this.state.update((s) => {
+            s.error = parsed.error;
+        });
+        if (parsed.error) {
             this.setRows([], this.state.get().columns);
+            return;
         }
+        this._maxRowId = parsed.rows.length;
+        const namesFromFile = this.format === "csv" && this.state.get().csvWithColumns;
+        this.setRows(parsed.rows, this.columnSettings.apply(parsed.columns, { namesFromFile }));
     }
 
     /**
@@ -412,14 +420,6 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         return { csvDelimiter, csvWithColumns };
     }
 
-    private parseContent(content: string): GridParseResult {
-        const result: GridParseResult = this.codec.parse(content, this.codecOptions());
-        this.state.update((s) => {
-            s.error = result.error ? result.error.message + "\n" + result.error.stack : undefined;
-        });
-        return result;
-    }
-
     // ── av-grid callbacks  ─────────────────────────
 
     /**
@@ -455,12 +455,19 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      */
     onColumnsChange = (columns: Column[]): void => {
         // av-grid also reports the column set the view has just pushed to it: not a user action.
-        if (columns === this.state.get().columns) return;
+        const previous = this.state.get().columns;
+        if (columns === previous) return;
+        // In a header CSV the caption is file text, so a changed one is an edit. Resize and
+        // reorder keep the names, so they write nothing.
+        const names = new Map(previous.map((c) => [String(c.key), c.name]));
+        const captionChanged = this.format === "csv" && this.state.get().csvWithColumns
+            && columns.some((c) => names.has(String(c.key)) && names.get(String(c.key)) !== c.name);
         this._pendingColumnKeys.clear();
         this.columnSettings.remember(columns);
         this.state.update((s) => {
             s.columns = columns;
         });
+        if (captionChanged) this.scheduleSerialize();
     };
 
     /**
@@ -559,6 +566,21 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         });
     };
 
+    // ── Write gate ────────────────────────────────────────────
+
+    /** False while the text could not be read or the document is locked: nothing is written then. */
+    get canWrite(): boolean {
+        return !this.state.get().error && !this._host?.encrypted;
+    }
+
+    assertCanWrite(): void {
+        if (this.canWrite) return;
+        const reason = this._host?.encrypted
+            ? "the content is encrypted. Unlock the file first."
+            : `the content could not be read (${this.state.get().error?.split("\n")[0]}). Correct the text first.`;
+        throw new Error(`The grid is read-only: ${reason} Nothing was written.`);
+    }
+
     // ── Script API support ────────────────────────────────────
 
     /**
@@ -569,6 +591,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      * filtered, so a script would silently edit a different row than it named.
      */
     editRow = (columnKey: string, rowKey: string, value: any): void => {
+        this.assertCanWrite();
         const row = this.liveRows().find((r) => getRowKey(r) === rowKey);
         if (!row) return;
         row[columnKey] = value;
@@ -577,6 +600,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     };
 
     addRows = (count = 1, insertIndex?: number): any[] => {
+        this.assertCanWrite();
         const rows = Array.from({ length: count }, () => this.newRow());
         const grid = this.gridPort.get();
         if (grid) {
@@ -593,6 +617,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     };
 
     deleteRows = (rowKeys: string[]): void => {
+        this.assertCanWrite();
         const grid = this.gridPort.get();
         if (grid) {
             grid.deleteRows(rowKeys);
@@ -604,6 +629,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     };
 
     addColumns = (count = 1, insertBeforeKey?: string): Column[] => {
+        this.assertCanWrite();
         const current = this.state.get().columns;
         const newColumns: Column[] = nextColumnKeys(current, count).map((key) => ({
             key,
@@ -629,6 +655,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     };
 
     deleteColumns = (columnKeys: string[]): void => {
+        this.assertCanWrite();
         this.stripColumnData(columnKeys);
         const grid = this.gridPort.get();
         if (grid) {
@@ -648,6 +675,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      * fresh key and the focus would land nowhere.
      */
     onUpdateRows = (updateFunc: (rows: any[]) => any[]): void => {
+        this.assertCanWrite();
         const rows = this.liveRows();
         const updated = updateFunc(rows);
         if (updated === rows) return;
@@ -663,6 +691,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
 
     setDelimiter = (delimiter: string): void => {
         if (delimiter === this.state.get().csvDelimiter) return;
+        this.flushPendingEdits();
         this.columnSettings.forget();
         this.state.update((s) => {
             s.csvDelimiter = delimiter;
@@ -670,6 +699,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     };
 
     toggleWithColumns = (): void => {
+        this.flushPendingEdits();
         this.columnSettings.forget();
         this.state.update((s) => {
             s.csvWithColumns = !s.csvWithColumns;
@@ -703,7 +733,8 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     // ── Serialization ───────────────────────────────────────────────────
 
     private getContentToSave(): string {
-        return this.codec.serialize(this.liveRows(), this.state.get().columns, this.codecOptions());
+        this.gridDocument ??= this.codec.parse("", this.codecOptions());
+        return this.gridDocument.serialize(this.liveRows(), this.state.get().columns);
     }
 
     /**
@@ -737,6 +768,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     }
 
     onDataChanged = (): void => {
+        if (!this.canWrite) return;
         const content = this.getContentToSave();
         this.writeToHost(content, true);
     };

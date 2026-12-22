@@ -1,6 +1,7 @@
 import { TComponentState } from "../../core/state/state";
 import { CONTENT_HOST_TRAIT } from "../base/editor-traits";
 import type { EditorModelInstance as EditorModel } from "../base/EditorModel";
+import { transferHostInto } from "../base/host-transfer";
 import type { PageModel } from "../../api/pages/PageModel";
 import { BoardInfoEditorModel, getDefaultBoardInfoEditorState } from "./BoardInfoEditorModel";
 
@@ -40,15 +41,13 @@ export async function transitionPageToBoardInfo(
             ...opts,
         }),
     );
-    if (old) model.switchFrom(old);
-    if (opts.boardRoot !== undefined || opts.title !== undefined) {
+    await transferHostInto(page, old, model as unknown as EditorModel, () => {
+        if (opts.boardRoot === undefined && opts.title === undefined) return;
         model.state.update((state) => {
             if (opts.boardRoot !== undefined) state.boardRoot = opts.boardRoot;
             if (opts.title !== undefined) state.title = opts.title;
         });
-    }
-    await model.restore();
-    await page.setMainEditor(model as unknown as EditorModel);
+    });
 }
 
 /**

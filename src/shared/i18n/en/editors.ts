@@ -15,6 +15,7 @@ export const editorsCatalog = {
     gridCsv: { message: "Grid (CSV)" },
     gridJsonl: { message: "Grid (JSONL)" },
     gridEncryptedContent: { message: "Content is encrypted. Unlock the file to view as grid." },
+    gridPlainJsonRoot: { message: "This JSON is a single value, not a table. The grid needs an array or an object." },
     logView: { message: "Log View" },
     preview: { message: "Preview" },
     mermaid: { message: "Mermaid" },

@@ -17,8 +17,8 @@ interface EditorSelectionOptions {
     selectPreview?: boolean;
 }
 
-/** Build an editor around a host through the registry's synchronous cache. */
-export function createEditorFromContentHost(host: TextFileModel): EditorModelInstance {
+/** Wrap a host without running the load hook; only for callers that always call `restore()`. */
+function wrapContentHost(host: TextFileModel): EditorModelInstance {
     const state = host.state.get();
     const targetEditorId = state.editor || EditorId.monaco;
     const id = state.id || crypto.randomUUID();
@@ -35,7 +35,13 @@ export function createEditorFromContentHost(host: TextFileModel): EditorModelIns
         throw new Error(`Editor "${targetEditorId}" does not wrap a text host.`);
     }
     editor.adoptHost(host);
-    editor.bootstrapFromHost();
+    return editor;
+}
+
+/** Build an editor around a host that will not be restored through the editor. */
+export function createEditorFromContentHost(host: TextFileModel): EditorModelInstance {
+    const editor = wrapContentHost(host);
+    if (editor instanceof TextHostEditorModel) editor.bootstrapFromHost();
     return editor;
 }
 
@@ -95,7 +101,7 @@ export async function buildEditorById(
         host.state.update((state) => {
             state.editor = resolveContentEditorId(filePath, editorId, options) as typeof state.editor;
         });
-        return createEditorFromContentHost(host);
+        return wrapContentHost(host);
     }
 
     const module = await editorRegistry.getModule(editorId);
@@ -105,7 +111,7 @@ export async function buildEditorById(
     host.state.update((state) => {
         state.editor = resolveContentEditorId(filePath, editorId, options) as typeof state.editor;
     });
-    return createEditorFromContentHost(host);
+    return wrapContentHost(host);
 }
 
 /** Construct without restoring, for callers that must defer restore. */

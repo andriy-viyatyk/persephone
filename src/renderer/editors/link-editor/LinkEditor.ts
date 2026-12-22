@@ -184,10 +184,9 @@ export class LinkEditor
         return this.embedding?.extraMenuItems(link) ?? [];
     }
 
-    /** The trait extracted the host (switch away) — flush the pending serialize
-     *  while the host is still attached, then drop the host-bound tree provider. */
+    /** The trait extracted the host (switch away): drop the host-bound tree provider.
+     *  The pending serialize was flushed by the slot before the extract. */
     protected onHostExtracted(): void {
-        this.onDataChanged();
         this.treeProviderHost.reset();
     }
 
@@ -352,6 +351,7 @@ export class LinkEditor
         const { data, error } = this.state.get();
         if (error) return;
         if (!this._host) return;
+        if (this.lastSerializedData === null) return; // nothing was loaded, so nothing to write back
         if (data !== this.lastSerializedData) {
             this.lastSerializedData = data;
             const content = this.collection.serialize();

@@ -1,15 +1,15 @@
 import type { Column } from "../../../uikit/DataGrid";
 import { errMessage } from "../../../../shared/utils";
+import { getRowKey, registerRows } from "../utils/grid-utils";
+import { exactNumberValue, isExactNumber, markExactNumber } from "../utils/exact-numbers";
 
-export interface GridParseResult {
-    rows: unknown;
-    error?: Error;
-    /**
-     * Column keys in source order, when the format has one (a CSV header row). Rows are plain
-     * objects, and JavaScript lists integer-like keys ("2024") before the others, so the order
-     * cannot be read back from the rows themselves.
-     */
-    columnOrder?: string[];
+/** One parsed text, with everything needed to write it back. */
+export interface GridDocument {
+    readonly rows: any[];
+    readonly columns: Column[];
+    /** Set when the text could not be read. Such a document is never written. */
+    readonly error?: string;
+    serialize(rows: readonly unknown[], columns: readonly Column[]): string;
 }
 
 export interface CsvCodecOptions {
@@ -17,12 +17,52 @@ export interface CsvCodecOptions {
     csvWithColumns: boolean;
 }
 
-export interface GridCodec<Options> {
-    parse(content: string, options: Options): GridParseResult;
-    serialize(rows: readonly unknown[], columns: readonly Column[], options: Options): string;
+export interface GridCodec<Options = unknown> {
+    /** `parse("")` gives an empty document that can write. */
+    parse(content: string, options: Options): GridDocument;
     detectOptions?(content: string): Partial<Options>;
 }
 
-export function toGridCodecError(error: unknown): Error {
-    return error instanceof Error ? error : new Error(errMessage(error));
+export function codecErrorText(error: unknown): string {
+    return error instanceof Error ? `${error.message}\n${error.stack}` : errMessage(error);
+}
+
+export function failedDocument(error: string): GridDocument {
+    return { rows: [], columns: [], error, serialize: () => "" };
+}
+
+/** The line break of a JSON/JSONL text and whether it ends with one. */
+export function textLayout(content: string): { eol: string; finalBreak: boolean } {
+    const first = content.indexOf("\n");
+    return {
+        eol: first > 0 && content[first - 1] === "\r" ? "\r\n" : "\n",
+        finalBreak: content.endsWith("\n"),
+    };
+}
+
+/**
+ * Plain array items and JSONL lines (`5`, `"a"`, `true`, `null`) are shown as `{ value }` rows and
+ * written back as the plain value while the row has no other property with a value. The fact follows
+ * the row key, because Edit Columns replaces row objects. Arrays are not plain values.
+ */
+export function wrapPlainRows(items: readonly unknown[], isExact: (index: number) => boolean) {
+    const plain = new Set<string>();
+    const rows: any[] = items.map((item, index) => {
+        if (item !== null && typeof item === "object") return item;
+        const row = { value: item };
+        plain.add(String(index));
+        if (isExact(index)) markExactNumber(row, "value");
+        return row;
+    });
+    registerRows(rows);
+
+    const unwrap = (row: any): unknown => {
+        if (!plain.has(getRowKey(row))) return row;
+        if (!Object.prototype.hasOwnProperty.call(row, "value")) return row;
+        if (Object.keys(row).some((key) => key !== "value" && row[key] !== undefined)) return row;
+        // A cleared cell stays a line: null.
+        return isExactNumber(row, "value") ? exactNumberValue(row, "value", row.value) : row.value ?? null;
+    };
+
+    return { rows, unwrap };
 }

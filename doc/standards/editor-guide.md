@@ -151,9 +151,12 @@ export class MyEditor extends TextHostEditorModel<MyEditorState> {
 
 Editors whose initial load must not run inside `adoptHost` itself (the Grid/Link
 pattern) put it in `protected onHostAttached(host)` instead. The base runs that hook on all
-three construction paths — editor switch (`switchFrom`), session restore (`restore` success),
-and open-file (`attachEditorToPage` via the public `bootstrapFromHost()` bridge) — but never
-on a bare `adoptHost` and never on `restore`'s error-fallback path. Editors that parse during
+these paths, once per editor: editor switch (`switchFrom`), `restore()` (session restore and
+open-file; nothing runs at build time there), `createEditorFromContentHost` through
+`bootstrapFromHost()` (for callers that never call `restore()`), and the empty fallback document
+`restore()` creates when an open fails. It never runs on a bare `adoptHost`. `adoptHost(host)`
+alone must be a complete way back after `extractContentHost()`: a failed switch returns the
+document that way, without the load hook. Editors that parse during
 adoption (the Mermaid/EnvVars pattern) need no hook. Clean up domain refs on switch-away in
 `protected onHostExtracted()`. Custom subscriptions registered via
 `this.registerHostSubscription(unsub)` are torn down automatically on re-adopt, switch-away,
@@ -174,11 +177,14 @@ them synchronously; a save, a reload and an encryption change call it first.
 The lifecycle hook order during a switch is:
 
 1. Owner (`PageModel.switchMainEditor`) creates the new editor via `editorRegistry.createEditor(newId)`
-2. Owner calls `newEditor.switchFrom(oldEditor)` — the base extracts the host through the old
-   editor's `CONTENT_HOST_TRAIT` (`extractContentHost()`, no dispose), preserves the old
-   editor's `id` for cache-file continuity, `adoptHost()`s the host, then calls
-   `onHostAttached(host)`
-3. Owner installs newEditor (e.g., `page.setMainEditor(newEditor)`)
+2. `transferHostInto` (`editors/base/host-transfer.ts`) calls `newEditor.switchFrom(oldEditor)` —
+   the base extracts the host through the old editor's `CONTENT_HOST_TRAIT`
+   (`extractContentHost()`, which first writes the old editor's pending edits; no dispose),
+   preserves the old editor's `id` for cache-file continuity, `adoptHost()`s the host, then calls
+   `onHostAttached(host)` — and then `newEditor.restore()`
+3. `transferHostInto` installs newEditor with `page.setMainEditor(newEditor)`. A throw in step 2
+   rolls back: the old editor gets the host back and newEditor is disposed without writing into it.
+   Do not spell this sequence anywhere else.
 
 ## Step 3: Choose and implement the view shape
 

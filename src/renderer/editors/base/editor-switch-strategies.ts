@@ -4,6 +4,7 @@ import type { EditorCandidate } from "./editor-catalog";
 import { editorCatalog } from "./editor-catalog";
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import { editorRegistry } from "./editorRegistry";
+import { transferHostInto } from "./host-transfer";
 import { guard } from "../../core/utils/guard";
 import { fpBasename, fpNormalizeForCompare } from "../../core/utils/file-path";
 import type { PageModel } from "../../api/pages/PageModel";
@@ -48,10 +49,9 @@ export async function transferEditorById(
     sourceLink?: ILinkData,
 ): Promise<void> {
     const next = await editorRegistry.createEditor(candidate.id);
-    next.switchFrom(oldEditor);
-    if (sourceLink) next.state.update((state) => { state.sourceLink = sourceLink; });
-    await next.restore();
-    await page.setMainEditor(next);
+    await transferHostInto(page, oldEditor, next, () => {
+        if (sourceLink) next.state.update((state) => { state.sourceLink = sourceLink; });
+    });
 }
 
 export async function rebuildEditorOverFile(

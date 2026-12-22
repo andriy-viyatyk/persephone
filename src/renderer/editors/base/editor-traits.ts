@@ -4,6 +4,10 @@ import type { IContentPipe } from "../../api/types/io.pipe";
 
 export interface IContentHostTrait {
     extractContentHost(): TextFileModel;
+    /** Give back a host taken with `extractContentHost` (failed editor switch). */
+    adoptContentHost(host: TextFileModel): void;
+    /** Let go of a host without flushing or running hooks, so this editor writes nothing into it. */
+    releaseContentHost(): void;
 }
 
 export const CONTENT_HOST_TRAIT = new TraitKey<IContentHostTrait>("content-host");

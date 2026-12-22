@@ -153,12 +153,15 @@ export abstract class TextHostEditorModel<
         } catch (err) {
             // Cancelled while loading: the page is closing, so there is nothing to report.
             if (options?.signal?.aborted) return;
-            if (fromPersistedHost) throw err;
+            // A transferred host is another editor's document: throw, so the switch gives it back.
+            if (fromPersistedHost || this.contentHostSlot.transferred) throw err;
             ui.notify(
                 errMessage(err, `Failed to restore ${this.displayName} editor.`),
                 "error",
             );
             this.adoptHost(newTextFileModel(""));
+            // The open path has no earlier load hook: initialize the fallback document.
+            this.contentHostSlot.bootstrap();
             this.contentHostSlot.stash(undefined);
         }
     }

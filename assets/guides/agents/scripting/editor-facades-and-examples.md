@@ -40,6 +40,7 @@ grid.addColumns(count?, insertBeforeKey?)
 grid.deleteColumns(columnKeys)
 grid.setSearch(text)                 // Filter rows
 grid.clearSearch()
+// Read-only (error shown or file locked): the row, cell and column methods throw
 ```
 
 ### `page.editor` when `id === "link-view"` — Link collection

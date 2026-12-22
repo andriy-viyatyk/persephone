@@ -47,6 +47,9 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **`localhost:3000` and `myserver:8080` open from the URL bar.** They are treated as addresses, not as searches or unknown schemes.
 - **A page dialog you answer yourself no longer blocks automation** on that browser tab.
 - **Emptying a CSV in the Grid keeps its header row.**
+- **A cell edit in the Grid changes only that cell.** Repeated or empty CSV headers, extra fields, line breaks, a single JSON object, plain values and large numbers are saved as they were, and the Grid is read-only while it can't read the text or the file is locked.
+- **A failed editor switch keeps your document** and its unsaved edits, and a change made in Env Vars or the Log view just before switching is no longer lost.
+- **Rows added in the Grid survive Compare mode.**
 - **Grid edits land in the right cell.** Typing in a focused cell that is scrolled out of view, pasting a block with empty cells, and editing while the rows change no longer lose or misplace values. Text that is not a number becomes `0` in a number column.
 - **Agents get an error instead of a false success.** A path to something that isn't declared, a call that can't run and an assignment that a board or page refuses are now errors that say what is available.
 - **Agent callouts appear above dialogs,** and pointing at a hidden control says so instead of flashing.

@@ -56,6 +56,7 @@ function readGridSnapshot(model: GridEditor): GridSnapshot {
 function gridProps(props: GridBodyViewProps, onGrid: DataGridProps["onGrid"]): DataGridProps<any> {
     const { model } = props;
     const { state, rows } = readGridSnapshot(model);
+    const canWrite = model.canWrite;
 
     return {
         name: `grid-editor-${model.editorId}`,
@@ -75,11 +76,11 @@ function gridProps(props: GridBodyViewProps, onGrid: DataGridProps["onGrid"]): D
             state.columns.some((c) => String(c.key) === f.columnKey),
         ),
         filterBar: true,
-        editable: true,
-        canAddRows: true,
-        canDeleteRows: true,
-        canAddColumns: true,
-        canDeleteColumns: true,
+        editable: canWrite,
+        canAddRows: canWrite,
+        canDeleteRows: canWrite,
+        canAddColumns: canWrite,
+        canDeleteColumns: canWrite,
         newRow: model.newRow,
         newColumn: model.newColumn,
         onGrid,
@@ -198,7 +199,8 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
             }
             this.setHostVisibility(false);
         } else {
-            if (previousHasHost === false || modelChanged) {
+            // A released subscription is what says the host was away.
+            if (modelChanged || !this.modelSubscription) {
                 this.publishExistingGrid();
                 this.subscribeToModel();
             } else {

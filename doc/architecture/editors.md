@@ -129,7 +129,11 @@ spreadsheet-style name (`a` through `z`, then `aa`, `ab`, and so on). `GridEdito
 keys minted during an av-grid batch until `onColumnsChange` reports the committed column set;
 av-grid may call `newColumn` several times before publishing the batch, so committed state alone
 is not sufficient to allocate unique keys. Header-free CSV rows are normalized to the same letter
-sequence, while headered CSV keeps the header names.
+sequence, while headered CSV uses the header text as the key. A repeated header gets `a (2)`, an
+empty header cell or a field past the header gets the letter of its position, and `Column.name`
+keeps the original header text (`""` for the last two). The header line is written from
+`Column.name`, so with a header row the caption is file text: remembered column settings do not
+rename it, and changing it is an edit.
 
 Column settings, filters, and sorting refer to these keys. When a file's detected keys change,
 unmatched persisted column settings are discarded rather than applied to another column. There is
@@ -143,16 +147,23 @@ filters whose column is live, and `setGrid` applies a remembered sort only when 
 there. Both prune on the way to av-grid rather than in state, so a filter whose column comes back
 — the same header toggle, undone — is still there when it does.
 
-Parsing and serialization are delegated to the codecs in `editors/grid/formats/`: JSON and JSONL
-codecs own their text formats, while the CSV codec also detects delimiter and header options. The
-`GridEditor` selects the codec from its editor id, owns the active options, and publishes parsed
-rows to the view; the view reads that grid state directly.
+Each format has a codec in `editors/grid/formats/`. `codec.parse(content, options)` returns a
+`GridDocument` (`GridCodec.ts`): the rows, the columns, an optional `error`, and
+`serialize(rows, columns)`. Everything needed to write the text back (root shape, plain-value rows,
+delimiter, line breaks, final line break) stays in that closure, so a new format fact belongs in
+`parse`, not in `GridEditor`. Numbers that a double cannot hold are kept as source text by
+`utils/exact-numbers.ts`. `GridEditor` selects the codec from its editor id, owns the CSV options,
+and publishes the rows to the view.
+
+`GridEditor.canWrite` is the one write gate: it is false while the text could not be read or the
+document is locked. Nothing is written then, mutators throw (`assertCanWrite`), and the view is not
+editable. While no grid is mounted, the model holds the rows: releasing the grid takes the live rows
+back.
 
 Rows are plain objects, and JavaScript lists integer-like keys (`"2024"`) before all others, so the
-column order cannot be read back from the rows. A codec whose format has a source order returns it
-as `GridParseResult.columnOrder` (the CSV codec does, from the header row), and column detection
-seeds the columns in that order before it discovers any others from the rows. Serialization follows
-the column order, so a CSV file with year columns saves in its original order too.
+column order cannot be read back from the rows. A codec whose format has a source order passes it to
+column detection (the CSV codec does, from the header row). Serialization follows the column order,
+so a CSV file with year columns saves in its original order too.
 
 A page can start with editor settings already chosen: `PagesLifecycleModel.addEditorPage` takes an
 optional internal `editorSettings` argument and stores it on the new host, as if the user had chosen
@@ -329,10 +340,9 @@ does not import board code.
 
 Subclass hooks: `displayName` (error/notify strings), `adoptHost` override (call `super`
 first, then wire domain subscriptions / kick an in-adoption parse), `onHostAttached(host)`
-(initial load — runs on the switch, session-restore, and open-file paths; the open-file
-constructor `attachEditorToPage` reaches it through the public `bootstrapFromHost()` bridge
-after `adoptHost`. It does NOT run on a bare `adoptHost` or on `restore`'s error-fallback
-path), `onHostExtracted()` (clear domain refs when a successor extracts the host), and
+(initial load — runs once per attached host: on `switchFrom`, in `restore()` for session restore
+and open-file, through `bootstrapFromHost()` for callers that never call `restore()`, and on the
+empty fallback document of a failed open. It does NOT run on a bare `adoptHost`), `onHostExtracted()` (clear domain refs when a successor extracts the host), and
 `untitledName()` (title fallback, e.g. `"untitled.link.json"`).
 
 The board editors do not extend it: `BoardContentEditorModel` already extends
@@ -445,14 +455,16 @@ const CONTENT_HOST_TRAIT = new TraitKey<IContentHostTrait>("content-host");
 
 interface IContentHostTrait {
     extractContentHost(): TextFileModel;     // detach — old editor must NOT dispose it
+    adoptContentHost(host: TextFileModel): void;  // take it back after a failed switch
+    releaseContentHost(): void;              // drop it without flushing or hooks
 }
 ```
 
 The transfer runs through the **new** editor's `switchFrom(oldEditor)` (implemented by
 `ContentHostSlot`, delegated to by `TextHostEditorModel` and composed by the board holders): it
 reads the old editor's `CONTENT_HOST_TRAIT`, calls
-`extractContentHost()` (which tears down the old editor's host subscriptions and detaches
-without disposing), preserves the old editor's `id` for cache-file continuity, then
+`extractContentHost()` (which writes the old editor's pending edits, tears down its host subscriptions
+and detaches without disposing), preserves the old editor's `id` for cache-file continuity, then
 `adoptHost()`s the extracted host. Content, file path, modifications, I/O state, encryption
 all survive the switch untouched because the host is the same object.
 
@@ -491,9 +503,12 @@ Editor switching is initiated by the owner (the page), not by the editor itself.
 
 ```typescript
 const newEditor = await editorRegistry.createEditor(newEditorId);
-newEditor.switchFrom(oldEditor);   // extracts + adopts the shared host (TextHostEditorModel)
-await page.setMainEditor(newEditor);
+await transferHostInto(page, oldEditor, newEditor);   // switchFrom → restore → setMainEditor
 ```
+
+`transferHostInto` (`editors/base/host-transfer.ts`) is the only owner of that sequence. A failure
+before the install gives the host back to the old editor and disposes the new one without letting it
+write into the document.
 
 For non-text editors (Image, Browser, etc.) without `CONTENT_HOST_TRAIT`, there is no host to transfer — switching is a plain create+swap.
 
@@ -564,9 +579,10 @@ the editor registry while exposing a stable handoff surface to scripts and other
 All construction is registry-driven; there are three paths:
 
 - **Open a file (text-bearing).** The open flow builds a `TextFileModel` host, restores it,
-  and hands it to `attachEditorToPage` (`api/pages/PagesLifecycleModel.ts`), which
-  constructs the editor named by `host.state.editor` via `editorRegistry.createEditorSync`,
-  calls `adoptHost(host)`, then `bootstrapFromHost()`. `attachEditorToPage` must stay
+  and `editors/editor-factory.ts` constructs the editor named by `host.state.editor` via
+  `editorRegistry.createEditorSync` and calls `adoptHost(host)`. The file-open path leaves the load
+  hook to the `restore()` that follows; `createEditorFromContentHost`, for callers that never call
+  `restore()`, also calls `bootstrapFromHost()`. It must stay
   **synchronous** — it sits under the sync scripting APIs (`addEditorPage`, `openLinks`,
   `addEmptyPage`, `page.grouped`) — so `createEditorSync` reads the registry's module cache,
   which `preloadContentHostModules()` warms in the background at the end of registration.

@@ -238,7 +238,9 @@ columns, and CSV options. Use `rowKeys[i]` with `rows[i]` when calling `editCell
 `deleteRows`; row keys are not added to the row objects themselves. Also use `addRows`,
 `addColumns`, `deleteColumns`, `setSearch`, and `clearSearch`; CSV pages support
 `setCsvDelimiter` and `setCsvWithColumns`. Data-changing methods are caution-marked in the `call`
-tree.
+tree. While the grid shows an error or the file is locked, the row, cell and column methods throw and
+nothing is written. In `rows`, a JSON or JSONL number too large or precise for a JavaScript number is a
+string; a column's `name` can be `""` (a CSV column without a header cell).
 
 The `filters` property is read-only. Built-in text filters have `type: "text"`; their `value` is
 `{ op, text }` for `contains`, `equals`, or `startsWith`, and `{ op }` for `blank` or `notBlank`.

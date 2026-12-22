@@ -331,6 +331,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Editor catalog and source composition (built-in and extension resolution, candidate labels/transitions, switch candidates, and subscriptions) | `/src/renderer/editors/base/editor-catalog.ts` |
 | Runtime board editor source adapter (keeps trust/manifest matching in board registries and contributes resolution and switch candidates to the catalog) | `/src/renderer/api/boards/board-editor-source.ts` |
 | Editor switch strategy registry and shared host-transfer, folder-factory and rebuild strategies | `/src/renderer/editors/base/editor-switch-strategies.ts` |
+| Editor switch with a content host as one step with rollback (`transferHostInto`, the only spelling of the sequence) | `/src/renderer/editors/base/host-transfer.ts` |
 | Renderer editor switch strategy registration order (base, Board Info, Category, Board) | `/src/renderer/editors/register-switch-strategies.ts`, `/src/renderer/api/app-startup.ts` |
 | Internal editor IDs and the set of navigation sources that carry board context | `/src/renderer/editors/base/editor-ids.ts` |
 | Synchronous Git marker probe used by folder resolution (enabled setting plus `.git` basename and `HEAD`/`objects` markers; the only direct renderer `fs` exception for this matcher contract) | `/src/renderer/editors/base/folder-markers.ts` |
@@ -415,7 +416,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Monaco editor body (native `VanillaView`, host lifecycle, project binding and per-page diagnostics) | `/src/renderer/editors/monaco/MonacoBodyView.ts` |
 | Monaco editor view, word-wrap and project-diagnostics toolbar contributions | `/src/renderer/editors/monaco/MonacoEditorView.ts` |
 | Grid editor model and column-key utilities | `/src/renderer/editors/grid/GridEditor.ts`, `/src/renderer/editors/grid/GridColumnSettings.ts` (remembered column settings), `/src/renderer/editors/grid/utils/grid-utils.ts`, `/src/renderer/editors/grid/utils/grid-format.ts` |
-| Grid codecs (JSON, JSONL, and CSV parsing/serialization) | `/src/renderer/editors/grid/formats/` |
+| Grid codecs (JSON, JSONL, and CSV; each parse returns a `GridDocument` that writes itself back) | `/src/renderer/editors/grid/formats/`, `/src/renderer/editors/grid/formats/GridCodec.ts` |
+| Numbers a double cannot hold, kept as source text in the Grid | `/src/renderer/editors/grid/utils/exact-numbers.ts` |
 | Native grid page and body (text page shell, toolbar, and UIKit `DataGridView`) | `/src/renderer/editors/grid/GridEditorView.ts`, `/src/renderer/editors/grid/GridBodyView.ts` |
 | HTML editor model (live-pipe-derived local resource root and browser source URL; iframe capture/export) | `/src/renderer/editors/html/HtmlEditor.ts` |
 | Native HTML preview body (sandboxed iframe loaded from the isolated `html-preview://` origin, host-content and pipe-state binding) | `/src/renderer/editors/html/HtmlBodyView.ts` |

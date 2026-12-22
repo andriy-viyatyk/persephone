@@ -1,0 +1,123 @@
+import { defaultValidate, type Column } from "../../../uikit/DataGrid";
+
+declare global {
+    interface JSON {
+        /** A value that JSON.stringify writes verbatim. Not yet in the TypeScript lib. */
+        rawJSON(text: string): unknown;
+    }
+}
+
+const JSON_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+/** Cheap test: only such a text can hold a number that a double cannot. */
+const MAY_BE_INEXACT = /\d(?:\.?\d){15}|\d[eE][+-]?\d{3}/;
+
+/** Keys whose value is a number kept as its source text, per holder object. */
+const exactKeys = new WeakMap<object, Set<string>>();
+
+/** Sign, digits without outer zeros, exponent: equal strings mean equal decimal values. */
+function decimalForm(text: string): string | undefined {
+    const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text);
+    if (!match) return undefined; // "Infinity"
+    const [, sign, integer, fraction = "", exponent = "0"] = match;
+    const all = (integer + fraction).replace(/^0+/, "");
+    if (!all) return "0";
+    const digits = all.replace(/0+$/, "");
+    return `${sign}${digits}e${Number(exponent) - fraction.length + all.length - digits.length}`;
+}
+
+/**
+ * True for a number that must be kept as text. A fraction or exponent form is kept only past 17
+ * significant digits, or when the double is infinite or 0: 17 digits is how .NET and C++ writers
+ * print an ordinary double.
+ */
+export function isInexactNumberText(text: string): boolean {
+    if (!JSON_NUMBER.test(text)) return false;
+    const number = Number(text);
+    const form = decimalForm(text) ?? "";
+    if (form === decimalForm(String(number))) return false;
+    if (!/[.eE]/.test(text)) return true;
+    if (!Number.isFinite(number) || number === 0) return true;
+    return form.replace(/^-/, "").indexOf("e") > 17; // the count of significant digits
+}
+
+export function isExactNumber(holder: unknown, key: string): boolean {
+    return !!holder && typeof holder === "object" && !!exactKeys.get(holder)?.has(key);
+}
+
+export function markExactNumber(holder: unknown, key: string): void {
+    if (!holder || typeof holder !== "object") return;
+    let keys = exactKeys.get(holder);
+    if (!keys) exactKeys.set(holder, (keys = new Set()));
+    keys.add(key);
+}
+
+export function forgetExactNumber(holder: object, key: string): void {
+    exactKeys.get(holder)?.delete(key);
+}
+
+/** JSON.parse that keeps the source text of numbers a double cannot hold. */
+export function parseExactJson(text: string): { value: unknown; exact: boolean } {
+    if (!MAY_BE_INEXACT.test(text)) return { value: JSON.parse(text), exact: false };
+    let exact = false;
+    const value: unknown = JSON.parse(
+        text,
+        function (this: object, key: string, parsed: unknown, context?: { source?: string }) {
+            if (typeof parsed !== "number" || !context?.source) return parsed;
+            if (!isInexactNumberText(context.source)) return parsed;
+            markExactNumber(this, key);
+            exact = true;
+            return context.source;
+        },
+    );
+    return { value, exact };
+}
+
+/** JSON.stringify replacer: a kept number is written as that number. */
+export function exactNumberReplacer(this: unknown, key: string, value: unknown): unknown {
+    return typeof value === "string" && isExactNumber(this, key) && JSON_NUMBER.test(value)
+        ? JSON.rawJSON(value)
+        : value;
+}
+
+/** A kept number that is the row value itself (a plain value row), ready for JSON.stringify. */
+export function exactNumberValue(holder: unknown, key: string, value: unknown): unknown {
+    return exactNumberReplacer.call(holder, key, value);
+}
+
+/** av-grid would turn typed text into a double before we see it; this keeps what a double cannot hold. */
+function validateExactCell(column: Column, row: any, value: unknown): unknown {
+    const key = String(column.key);
+    const kept = isExactNumber(row, key);
+    if (typeof value === "string" && (kept || column.dataType === "number")) {
+        const text = value.trim();
+        if (isInexactNumberText(text)) {
+            markExactNumber(row, key);
+            return text;
+        }
+        if (kept && JSON_NUMBER.test(text)) return Number(text);
+    }
+    // The grid's own rule: in a number column invalid or emptied input writes 0, Delete gives null.
+    return defaultValidate(column, row, value);
+}
+
+/** The validator and the sort of a column that holds kept numbers. Built again after a key rename. */
+export function exactColumn(column: Column): Column {
+    const key = String(column.key);
+    return {
+        ...column,
+        validate: validateExactCell,
+        sortValue: (row: any) => {
+            const value = row[key];
+            return typeof value === "string" && isExactNumber(row, key) && JSON_NUMBER.test(value)
+                ? Number(value)
+                : value;
+        },
+    };
+}
+
+/** Apply `exactColumn` to the columns that hold a kept number. Looks at every row, not a sample. */
+export function exactColumns(columns: Column[], rows: readonly unknown[]): Column[] {
+    return columns.map((column) =>
+        rows.some((row) => isExactNumber(row, String(column.key))) ? exactColumn(column) : column,
+    );
+}

@@ -388,9 +388,7 @@ export class BoardInfoEditorModel extends EditorModel<BoardInfoEditorState> {
     override async restore(): Promise<void> {
         await super.restore();
         try {
-            // Only a persisted host is loaded here; a host already transferred in by switchFrom is kept as is
-            // (no second adopt, which would overwrite a title set by transitionPageToBoardInfo).
-            if (!this.contentHostSlot.host) await this.contentHostSlot.restore();
+            await this.contentHostSlot.restore();
         } catch (err) {
             // An unreadable draft becomes the "restore failed" page with Retry.
             if (err instanceof DraftReadError) throw err;

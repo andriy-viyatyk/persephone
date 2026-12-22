@@ -44,7 +44,7 @@ fixing**.
 | [EDT-B2](code-review-2026-12-21/09-editors-tools.md) | **New File with a name that exists empties that file**, without a question. | Fixed (EPIC-253) |
 | [EDT-B3](code-review-2026-12-21/09-editors-tools.md) | Rename to a name that exists replaces the other file, without a question. | Fixed (EPIC-253) |
 | [EDC-B1](code-review-2026-12-21/08-editors-content.md) | **A comma-separated `.grid.csv` opened directly shows only column `a`. Editing one cell removes all other columns.** Also after adding a column in Text and going back to Grid. | Fixed (EPIC-253) |
-| [EDC-B2](code-review-2026-12-21/08-editors-content.md) | A failed editor switch leaves the page without its document. `[{"a":1},null]` to Grid is enough. | Reproduced |
+| [EDC-B2](code-review-2026-12-21/08-editors-content.md) | A failed editor switch leaves the page without its document. `[{"a":1},null]` to Grid is enough. | Fixed (EPIC-256) |
 | [CORE-B6](code-review-2026-12-21/04-renderer-core.md) | Saving overwrites a change another program made to the file, without a question. Likely often: agents and Git edit the same files. | Reproduced |
 | [CORE-B5](code-review-2026-12-21/04-renderer-core.md) | Text typed while a save or a re-read is running is replaced by the disk version. Milliseconds for a local file, longer for archives and remote sources. Also NAV-B1, NAV-B2, EDC-B13. | Traced |
 | [CORE-B1](code-review-2026-12-21/04-renderer-core.md) | Unsaved edits to a non-UTF-8 file come back as garbage after a restart, tab move or duplicate. | Traced |
@@ -52,8 +52,8 @@ fixing**.
 | [CORE-B3](code-review-2026-12-21/04-renderer-core.md) | Locking an encrypted file, or unlocking it after a restart, drops unsaved edits. | Traced |
 | [CORE-B4](code-review-2026-12-21/04-renderer-core.md) | **Change Password encrypts twice; the new password then fails.** Recoverable: enter the old password, then the new one. | Traced |
 | [EDC-B3](code-review-2026-12-21/08-editors-content.md) | Edit Columns: swapping two keys loses the values of one. | Fixed (EPIC-253) |
-| [EDC-B4](code-review-2026-12-21/08-editors-content.md) | Added or deleted grid rows revert after Compare mode. | Traced |
-| [EDC-B5](code-review-2026-12-21/08-editors-content.md) | CSV with a header: duplicate headers and extra fields are dropped on edit. | Traced |
+| [EDC-B4](code-review-2026-12-21/08-editors-content.md) | Added or deleted grid rows revert after Compare mode. | Fixed (EPIC-256) |
+| [EDC-B5](code-review-2026-12-21/08-editors-content.md) | CSV with a header: duplicate headers and extra fields are dropped on edit. | Fixed (EPIC-256) |
 | [PLAT-B1](code-review-2026-12-21/02-board-platform.md) | An interrupted write breaks a board's storage: every later read fails. | Traced |
 | [PLAT-B2](code-review-2026-12-21/02-board-platform.md) | A page move that fails half way loses the tab (rare). Also MAIN-B19. | Traced |
 | [MAIN-B1](code-review-2026-12-21/01-main-services.md) | Starting Persephone twice quickly can overwrite the saved window list, so other windows are not restored. | Traced |
@@ -215,7 +215,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
 - **1.1 Text document core: done** in [EPIC-255](../epics/EPIC-255.md): CORE-1, CORE-2, CORE-3. Fixes CORE-B1 to B8, with
   CORE-B10 (D4) added.
 - **1.2 Durable files:** MAIN-7 and CORE-5, with PLAT-B1 and MAIN-B9.
-- **1.3 Grid write-back and editor switch:** EDC-2, EDC-3, and the EDC-B4 fix. (EDC-1: done in EPIC-253.)
+- **1.3 Grid write-back and editor switch: done** in [EPIC-256](../epics/EPIC-256.md): EDC-2 and EDC-3, with EDC-B2, B4, B5,
+  B11 and B12. (EDC-1: done in EPIC-253.)
 - **1.4 Tree and link operations:** EDT-2, EDT-3, EDT-6. (EDT-1: done in EPIC-253.)
 
 ### 5.3 Phase 2: owners for the remaining causes
@@ -337,10 +338,10 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [SCR-B2](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | Ordinary scripts fail with `SyntaxError` or return `undefined` |
 | [SCR-B3](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Fixed (EPIC-254) | Non-ASCII text in a large MCP request is corrupted |
 | [EDC-B1](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-253) | Grid hides columns that are not in the remembered column settings; the next CSV edit deletes them |
-| [EDC-B2](code-review-2026-12-21/08-editors-content.md) | High | Confirmed | A failed editor switch leaves the page without its document |
+| [EDC-B2](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-256) | A failed editor switch leaves the page without its document |
 | [EDC-B3](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-253) | Edit Columns loses data when keys are swapped or shifted |
-| [EDC-B4](code-review-2026-12-21/08-editors-content.md) | High | Confirmed | Rows added or deleted in the Grid come back wrong after Compare mode |
-| [EDC-B5](code-review-2026-12-21/08-editors-content.md) | High | Confirmed | CSV with a header row: duplicate header names and extra fields are dropped on edit |
+| [EDC-B4](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-256) | Rows added or deleted in the Grid come back wrong after Compare mode |
+| [EDC-B5](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-256) | CSV with a header row: duplicate header names and extra fields are dropped on edit |
 | [EDT-B1](code-review-2026-12-21/09-editors-tools.md) | High | Fixed (EPIC-253) | In a folder page, Ctrl+A then Delete deletes the parent folder |
 | [EDT-B2](code-review-2026-12-21/09-editors-tools.md) | High | Fixed (EPIC-253) | New File with an existing name silently empties that file |
 | [EDT-B3](code-review-2026-12-21/09-editors-tools.md) | High | Fixed (EPIC-253) | Rename onto an existing file replaces it silently |
@@ -425,8 +426,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [EDC-B8](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-252) | Web Markdown can still make the app window load `file:` / UNC resources |
 | [EDC-B9](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-252) | Markdown breaks links and images that contain percent-escapes |
 | [EDC-B10](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Compare mode marks a file as modified when it only changed on disk |
-| [EDC-B11](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Script and agent calls can overwrite a file the Grid could not read |
-| [EDC-B12](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Editing one cell can change the rest of a JSON file |
+| [EDC-B11](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-256) | Script and agent calls can overwrite a file the Grid could not read |
+| [EDC-B12](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-256) | Editing one cell can change the rest of a JSON file |
 | [EDC-B13](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-255) | Text typed while a changed file is being re-read is lost |
 | [EDC-B14](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-255) | One failed autosave turns autosave off for that page |
 | [EDC-B15](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Headings in Cyrillic and other non-Latin scripts have no anchors |

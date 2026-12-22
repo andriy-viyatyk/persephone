@@ -1,3 +1,17 @@
+## EPIC-256 — Grid write-back and editor switch that never lose data
+
+Completed 2026-12-22. Roadmap item 1.3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md). `transferHostInto`
+is the one owner of moving a document between editors: it finishes or gives the document back, and the new editor loads it once.
+Each grid format returns a `GridDocument` that knows how to write its own text back (duplicate and empty headers, extra fields,
+line breaks, the JSON root shape, plain values, numbers a double cannot hold), and one `canWrite` gate refuses changes while the
+text could not be read. No bridge change; one new message in all 17 packs. Planned and implemented by Sonnet 5.6; plans and the
+whole diff reviewed by Opus 5.6. Only the 22 new UI tests were run (user's rule): all passed; the full suite has not run on this
+code. [Epic doc](EPIC-256.md).
+
+- [x] US-2462: a failed editor switch gives the document back; one switch loads it once.
+- [x] US-2463: a cell edit changes that cell only; the Grid never writes over text it could not read.
+- [x] US-2464: rows survive Compare mode; a waiting write never replaces newer text.
+
 ## EPIC-255 — Text document core: drafts, save and encryption that never lose text
 
 Completed 2026-12-22. Roadmap item 1.1 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) with CORE-B10

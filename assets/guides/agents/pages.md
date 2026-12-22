@@ -285,6 +285,9 @@ optional initial content as its fourth positional argument.
 | `grid-jsonl` | **`jsonl`** | — | `"Logs"` |
 | `log-view` | **`jsonl`** | `.log.jsonl` (optional) | `"Output.log.jsonl"` |
 
+A grid editor that shows an error (unreadable text or a locked file) refuses writes: its row, cell and
+column changes throw and `content` is left as it is.
+
 **Initial content:** Structured editors expect valid JSON content on creation. **Read the dedicated resource guide BEFORE creating pages with these editors** — incorrect JSON will crash the editor:
 - **Links:** Read `persephone://guides/links` for LinkItem format. Empty: `{"links":[],"state":{}}`
 ### REST Client board

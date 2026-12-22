@@ -53,6 +53,9 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     private readonly echoGuard = createEchoGuard<string>();
     private readonly contentHandlers = new Set<{ readonly handler: (content: string) => void }>();
     private contentFanout: (() => void) | undefined;
+    /** True once the load hook ran for the current host (not merely adopted). */
+    private _loaded = false;
+    private _transferred = false;
 
     constructor(
         private readonly owner: ContentHostSlotOwner<T>,
@@ -60,6 +63,8 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
     ) {
         const trait: IContentHostTrait = {
             extractContentHost: () => this.extract(),
+            adoptContentHost: (host) => this.owner.adoptHost(host),
+            releaseContentHost: () => this.release(),
         };
         owner.traits.add(CONTENT_HOST_TRAIT, trait);
     }
@@ -70,6 +75,11 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
 
     get pendingDescriptor(): HostDescriptor | undefined {
         return this._pendingDescriptor;
+    }
+
+    /** True when the host came from another editor; a failed restore must not replace it. */
+    get transferred(): boolean {
+        return this._transferred;
     }
 
     get modified(): boolean {
@@ -127,10 +137,20 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         if (!host) {
             throw new Error(`Host already extracted from ${this.options.displayName()} editor`);
         }
+        // The owner's waiting edit goes into the host it is leaving.
+        this.options.flushPendingEdits?.();
         this.teardownSubscriptions();
         this.options.onExtracted?.();
         this._host = null;
+        this._loaded = false;
         return host;
+    }
+
+    /** Drop the host without flushing or running hooks: nothing is written into it. */
+    release(): void {
+        this.teardownSubscriptions();
+        this._host = null;
+        this._loaded = false;
     }
 
     transferFrom(oldEditor: EditorModel, options?: ContentHostTransferOptions): TextFileModel | null {
@@ -142,15 +162,22 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
             );
         }
         const host = trait.extractContentHost();
+        this._transferred = true;
         this.owner.state.update((state) => {
             state.id = oldEditor.id;
         });
         this.owner.adoptHost(host);
         this.options.onAttached?.(host);
+        this._loaded = true;
         return host;
     }
 
     async restore(options?: EditorRestoreOptions): Promise<TextFileModel | null> {
+        const current = this._host;
+        if (current && this._loaded && current.state.get().restored) {
+            this.stash(undefined);
+            return current;
+        }
         let host = this._host;
         if (!host) {
             host = this._pendingDescriptor
@@ -164,12 +191,15 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         if (!host.state.get().restored) await host.restore(options);
         this.owner.adoptHost(host);
         this.options.onAttached?.(host);
+        this._loaded = true;
         this.stash(undefined);
         return host;
     }
 
     bootstrap(): void {
-        if (this._host) this.options.onAttached?.(this._host);
+        if (!this._host) return;
+        this.options.onAttached?.(this._host);
+        this._loaded = true;
     }
 
     registerSubscription(unsubscribe: () => void): void {
@@ -257,6 +287,7 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         if (this._host) {
             await this._host.dispose();
             this._host = null;
+            this._loaded = false;
         }
     }
 }

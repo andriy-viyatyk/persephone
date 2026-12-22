@@ -86,9 +86,12 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
 
     private gridProps(props: GridOutputViewProps, initialColumns: Column[] | undefined): DataGridProps {
         const data = getGridDataWithColumns(props.entry.data, normalizeColumns(props.entry.columns));
+        // av-grid cannot draw a row that is not an object; keep the same array when all are.
+        const isObjectRow = (row: unknown) => !!row && typeof row === "object";
+        const rows = data.rows.every(isObjectRow) ? data.rows : data.rows.filter(isObjectRow);
         return {
             columns: initialColumns,
-            rows: data.rows,
+            rows,
             getRowKey,
             onColumnsChange: this.handleColumnsChange,
             growToHeight: `${DIALOG_CONTENT_MAX_HEIGHT}px`,
