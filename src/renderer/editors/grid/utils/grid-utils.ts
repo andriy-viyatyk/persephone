@@ -272,3 +272,33 @@ export function nextColumnKeys(currentColumns: Column[], count: number): string[
     }
     return names;
 }
+
+/** The key changes of one Edit Columns Apply. */
+export interface RowKeyChange {
+    /** old key -> new key, only for keys that change */
+    renames: ReadonlyMap<string, string>;
+    /** keys of deleted columns that no remaining column takes over by keeping them */
+    dropped: ReadonlySet<string>;
+    /** new keys (renamed or added) every row must carry, or the grid rejects the column */
+    required: readonly string[];
+}
+
+/**
+ * The one owner of renaming, deleting and adding keys in a row. The result is built from the OLD
+ * row in one pass, so swaps and shifts cannot read each other's writes.
+ */
+export function rewriteRowKeys(row: any, change: RowKeyChange): any {
+    if (!row || typeof row !== "object") return row;
+    const targets = new Set(change.renames.values());
+    const entries: Array<[string, unknown]> = [];
+    for (const [key, value] of Object.entries(row)) {
+        const renamed = change.renames.get(key);
+        if (renamed !== undefined) entries.push([renamed, value]);
+        else if (!targets.has(key) && !change.dropped.has(key)) entries.push([key, value]);
+    }
+    const next: Record<string, unknown> = Object.fromEntries(entries);
+    for (const key of change.required) {
+        if (!Object.prototype.hasOwnProperty.call(next, key)) next[key] = undefined;
+    }
+    return next;
+}

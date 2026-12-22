@@ -1,21 +1,18 @@
 // Set-shaped tree-provider actions shared by TreeProviderViewModel (the Explorer
 // tree) and CategoryViewModel (the folder-content page). Everything here operates on
 // plain `ILink` items, never on a tree node, so both views can use one implementation
-// of the pruning rule, the plural menu labels and the batch delete.
+// of the pruning rule and the plural menu labels (the batch delete is in `delete-actions.ts`).
 //
 // Sibling to `os-clipboard.ts` (which owns the OS clipboard I/O these menu items call).
 
 import type { ILink, ITreeProvider } from "../../api/types/io.tree";
 import type { MenuItem } from "../../uikit/Menu";
-import { ui } from "../../api/ui";
 import { isUrlOrCurl } from "../../content/link-utils";
 import { toClipboard } from "../../api/clipboard";
 import { CopyIcon, CutIcon, DeleteIcon, DownloadIcon } from "../../theme/icons";
 import { treeActionPolicy, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
-import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { hrefCompareKey } from "../../../shared/path-containment";
-import { errMessage } from "../../../shared/utils";
 import { sameHref } from "./href-utils";
 
 /**
@@ -123,74 +120,4 @@ export function buildMultiItemMenuItems(
     }
 
     return menuItems;
-}
-
-/**
- * What `deleteItemsBatch` did, so the caller knows what still needs doing. The three cases
- * refresh differently, which is why this isn't a boolean:
- *   • `"none"`  — nothing was attempted (no capability, empty set, cancelled confirm). No refresh.
- *   • `"single"` — one item after pruning; `onSingle` ran and owns its own confirm AND refresh.
- *   • `"batch"` — N items deleted; the caller should clear its selection and refresh.
- */
-export type BatchDeleteOutcome = "none" | "single" | "batch";
-
-/**
- * Confirm once, then delete every item. Prunes nested selections first, so a folder plus files
- * inside it deletes the folder only — and the count in the confirm is the pruned count (count
- * only, no name list).
- *
- * `onSingle` handles the one-item case so each view keeps its own singular confirm wording and
- * its own refresh; nothing changes for the common case.
- */
-export async function deleteItemsBatch(
-    provider: ITreeProvider,
-    items: ILink[],
-    onSingle: (item: ILink) => Promise<void>,
-): Promise<BatchDeleteOutcome> {
-    if (!treeActionPolicy(provider).canDelete || !items.length) return "none";
-
-    const targets = pruneNestedItems(items);
-    if (!targets.length) return "none";
-    if (targets.length === 1) {
-        await onSingle(targets[0]);
-        return "single";
-    }
-
-    const bt = await ui.confirm(
-        t("menus.deleteItemsConfirmation", { count: targets.length }),
-        { title: t("menus.deleteConfirmation"), buttons: [DialogButton.delete, DialogButton.cancel] },
-    );
-    if (bt !== DialogButton.delete) return "none";
-
-    const errors: string[] = [];
-    const progress = await ui.createProgress(t("menus.deletingProgressTitle"));
-    try {
-        await progress.show((async () => {
-            let done = 0;
-            for (const target of targets) {
-                progress.label = t("menus.deletingProgress", {
-                    done: done + 1,
-                    total: targets.length,
-                    name: target.title,
-                });
-                try {
-                    await provider.deleteItem?.(target.href);
-                } catch (err) {
-                    errors.push(`${target.title}: ${errMessage(err, "failed")}`);
-                }
-                done++;
-            }
-        })());
-    } catch (err) {
-        ui.notify(errMessage(err, t("menus.failedToDelete")), "warning");
-    }
-    if (errors.length) {
-        const shown = errors.slice(0, 5).join("\n");
-        const remaining = errors.length - 5;
-        ui.notify(remaining > 0
-            ? t("menus.itemsCouldNotBeDeletedWithMore", { errors: shown, count: remaining } as never)
-            : t("menus.itemsCouldNotBeDeleted", { errors: shown }), "warning");
-    }
-
-    return "batch";
 }

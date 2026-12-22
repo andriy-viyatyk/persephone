@@ -40,7 +40,8 @@ export class TreeTransferConflictDialogView extends VanillaView<DialogViewProps>
         const content = new DialogContentView({
             title: t("dialogs.treeTransferConflictTitle"), onClose: model.cancel, children: [body, panel],
         });
-        const dialog = new DialogView({ name: "tree-transfer-conflict-dialog", children: content.root, onEscape: model.cancel, onBackdropClick: model.cancel });
+        const dialog = new DialogView({ name: "tree-transfer-conflict-dialog", children: content.root, onEscape: model.cancel, onBackdropClick: model.cancel,
+            initialFocus: () => buttons[3].root });
         super(props, dialog.root);
         this.model = model;
         this.dialog = this.child(dialog);

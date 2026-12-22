@@ -1,3 +1,23 @@
+## EPIC-253 — Stop file loss in everyday actions, and make dialogs work from the keyboard
+
+Completed 2026-12-22. Roadmap items 0.1 and 0.3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md),
+with UI-B2, EDT-1, EDC-1 and decision D3 added. Explorer deletes go to the Recycle Bin through one owner
+(`src/main/file-trash.ts`), with a separate question before a permanent delete. A new name in a folder has one rule
+(`resolveNewChild`), remembered Grid columns can never remove data (`GridColumnSettings`), and a file is replaced only by
+a rename of the finished new one (`src/main/replace-file.ts`). Dialogs take the focus; a confirmation starts on the button
+that changes nothing. No bridge change; 25 new messages, translated into all 17 packs. Planned and implemented by
+Sonnet 5.6, plans and code diffs reviewed by Opus 5.6. Final gate, 14 areas with `--with git,mneme`: 515 passed, 2 failed,
+4 skipped; one failure was a race in a clipboard test (fixed, green twice), the other depends on a visible desktop
+(`core/unseen-mode`). After the last changes: `shell/dialogs`, `editors/folder`, `sidebar/explorer` and `tools/tools-hub`
+46 passed, 0 failed. Follow-ups are in the backlog. [Epic doc](EPIC-253.md).
+
+- [x] US-2444: dialogs take keyboard focus; one Enter rule; titles; no app shortcuts behind a modal.
+- [x] US-2445: the `..` row of a folder page is never an item; no delete or rename outside the tree root.
+- [x] US-2446: New File, New Folder and Rename refuse a taken or invalid name and keep the dialog open.
+- [x] US-2447: Explorer deletes go to the Recycle Bin / Trash; permanent only after its own question.
+- [x] US-2448: the Grid never drops columns; Edit Columns keeps values when keys are swapped, shifted or added.
+- [x] US-2449: a failed download save keeps the old file and the download, with Save again.
+
 ## EPIC-252 — Privacy and security fixes from the 2026-12-21 review
 
 Completed 2026-12-22. Roadmap item 0.2 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md), with CAT-B7

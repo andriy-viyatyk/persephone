@@ -7,11 +7,6 @@ export interface TreeProviderNode {
     items?: TreeProviderNode[];
 }
 
-/** Filter out ".." parent navigation entries (used by FileTreeProvider for flat views, not trees). */
-export function filterTreeItems(items: ITreeProviderItem[]): ITreeProviderItem[] {
-    return items.filter((item) => item.title !== "..");
-}
-
 export function toNode(item: ITreeProviderItem): TreeProviderNode {
     return {
         data: item,

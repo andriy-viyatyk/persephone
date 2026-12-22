@@ -19,6 +19,9 @@ export const DialogButton = {
     add: "Add",
     commit: "Commit",
     commitAndPush: "Commit & Push",
+    moveToRecycleBin: "Move to Recycle Bin",
+    moveToTrash: "Move to Trash",
+    deletePermanently: "Delete permanently",
 } as const;
 
 export interface DialogButtonDefinition {
@@ -45,6 +48,9 @@ const BUILT_IN_LABEL_KEYS: Record<string, Parameters<typeof t>[0]> = {
     [DialogButton.add]: "dialogs.buttonAdd",
     [DialogButton.commit]: "dialogs.buttonCommit",
     [DialogButton.commitAndPush]: "dialogs.buttonCommitAndPush",
+    [DialogButton.moveToRecycleBin]: "menus.moveToRecycleBin",
+    [DialogButton.moveToTrash]: "menus.moveToTrash",
+    [DialogButton.deletePermanently]: "menus.deletePermanently",
 };
 
 export function dialogButtonLabel(button: DialogButtonDefinition): string {

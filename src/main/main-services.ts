@@ -276,8 +276,9 @@ const mainServiceTable: readonly MainServiceRow[] = [
     },
     {
         name: "download service",
-        service: { start: () => downloadService.init() },
+        service: { start: () => downloadService.init(), dispose: () => downloadService.dispose() },
         startPhase: "setup-after-ipc",
+        disposalPhase: "quit",
     },
     {
         name: "Tor",

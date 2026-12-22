@@ -11,6 +11,7 @@ import {
 } from "../shared/dom-props";
 import { overlayRegistry } from "../shared/overlayRegistry";
 import { restoreFocus } from "../shared/focus-restore";
+import { afterPaint } from "../../core/utils/scheduling";
 import { VanillaView } from "../shared/vanilla-view";
 
 // --- Types ---
@@ -34,8 +35,16 @@ export interface DialogOwnProps {
     position?: DialogPosition;
     /** Click on the backdrop (outside the dialog body). */
     onBackdropClick?: () => void;
-    /** Auto-focus the first focusable child on mount. Default: true. */
+    /**
+     * Focus the dialog after it has painted, unless something inside it already has focus or another
+     * dialog covers it. Default: true.
+     */
     autoFocus?: boolean;
+    /**
+     * Element that gets the first focus. Default: the first focusable child outside the header.
+     * Return the dialog root to focus no button.
+     */
+    initialFocus?: () => HTMLElement | null | undefined;
     children?: SlotContent;
 }
 
@@ -76,9 +85,12 @@ function getNativeChildren(children: SlotContent): Node | undefined {
     return fragment;
 }
 
-const DIALOG_OWN_KEYS = ["onEscape", "onKeyDown", "onClick", "name", "position", "onBackdropClick", "autoFocus", "children"] as const satisfies readonly (keyof DialogOwnProps)[];
+const DIALOG_OWN_KEYS = ["onEscape", "onKeyDown", "onClick", "name", "position", "onBackdropClick", "autoFocus", "initialFocus", "children"] as const satisfies readonly (keyof DialogOwnProps)[];
 const checkedOwnKeys: CompleteKeys<DialogOwnProps, typeof DIALOG_OWN_KEYS> = DIALOG_OWN_KEYS;
 const DIALOG_LEGACY_KEYS = [] as const satisfies readonly (keyof DialogProps)[];
+
+/** Mounted dialogs, bottom to top: mount order equals paint order. */
+const openDialogs: DialogView[] = [];
 
 
 
@@ -87,11 +99,16 @@ export class DialogView extends VanillaView<DialogProps> {
     private childrenHost: HTMLSpanElement | undefined;
     private childrenCleanup: (() => void) | undefined;
     private previousFocus: HTMLElement | null = null;
-    private focusApplied = false;
 
     public constructor(props: DialogProps) {
         super(props, document.createElement("div"));
         this.root.classList.add("dialog-shell");
+    }
+
+    /** True when another dialog is mounted above this one; it must not take the focus. */
+    public get isCovered(): boolean {
+        const index = openDialogs.indexOf(this);
+        return index >= 0 && index < openDialogs.length - 1;
     }
 
     protected onMount(): void {
@@ -116,7 +133,6 @@ export class DialogView extends VanillaView<DialogProps> {
         const children = this.props.children;
         const nativeChildren = getNativeChildren(children);
         this.childrenCleanup = fillSlot(this.childrenHost, nativeChildren);
-        this.runFocusPass();
 
         // A modal suppresses page tooltips for as long as it is open. `overlayRegistry`'s own
         // header names dialogs as one of the surfaces that should do this, but until now only
@@ -128,6 +144,10 @@ export class DialogView extends VanillaView<DialogProps> {
         this.own(() => overlayRegistry.unregister(this.root));
         this.own(() => this.childrenCleanup?.());
         this.own(() => clearRestListeners(this.root, this.restPropsState));
+
+        openDialogs.push(this);
+        this.listen(this.root, "keydown", this.onRepeatedActivation, { capture: true });
+        this.own(afterPaint(this.settleFocus));
     }
 
     protected onUpdate(props: DialogProps): void {
@@ -136,16 +156,24 @@ export class DialogView extends VanillaView<DialogProps> {
             const children = props.children;
             const nativeChildren = getNativeChildren(children);
             this.childrenCleanup = fillSlot(this.childrenHost, nativeChildren);
-            this.runFocusPass();
         }
     }
 
     protected onDispose(): void {
         const previous = this.previousFocus;
-        if (previous && document.contains(previous)) {
-            restoreFocus(previous);
-        }
         this.previousFocus = null;
+        const index = openDialogs.indexOf(this);
+        if (index >= 0) openDialogs.splice(index, 1);
+        if (index >= 0 && index < openDialogs.length) {
+            // A covered dialog closed: hand its restore target up, leave focus where it is.
+            for (const above of openDialogs.slice(index)) {
+                if (above.previousFocus && this.root.contains(above.previousFocus)) above.previousFocus = previous;
+            }
+            return;
+        }
+        const top = openDialogs[openDialogs.length - 1];
+        if (previous && document.contains(previous) && (!top || top.root.contains(previous))) restoreFocus(previous);
+        else if (top) top.focusInitial();
     }
 
     private applyProps(props: DialogProps): void {
@@ -154,6 +182,7 @@ export class DialogView extends VanillaView<DialogProps> {
             position = "center",
             onBackdropClick: _onBackdropClick,
             autoFocus: _autoFocus,
+            initialFocus: _initialFocus,
             children: _children,
             onEscape: _onEscape,
             onKeyDown: _onKeyDown,
@@ -175,16 +204,28 @@ export class DialogView extends VanillaView<DialogProps> {
         return rest as Record<string, unknown>;
     }
 
-    private readonly runFocusPass = (): void => {
-        if (this.focusApplied) return;
-        this.focusApplied = true;
-        if (!this.props.autoFocus) return;
+    private readonly settleFocus = (): void => {
+        const active = document.activeElement;
+        // A menu item that opened this dialog leaves a removed element as "previous"; take what the menu restored.
+        if (!this.previousFocus?.isConnected && active instanceof HTMLElement && active !== document.body
+            && !active.closest('[data-type="dialog"]')) this.previousFocus = active;
+        if (this.props.autoFocus === false || this.isCovered) return;
+        if (active && this.root.contains(active)) return; // a field already has it (user or the view itself)
+        this.focusInitial();
+    };
 
-        const focusables = getFocusable(this.root);
-        if (focusables.length > 0) {
-            focusables[0].focus();
-        } else {
-            this.root.focus();
+    private focusInitial(): void {
+        const target = this.props.initialFocus?.()
+            ?? getFocusable(this.root).find((element) => !element.closest('.dialog-content-shell > [data-part="header"]'));
+        target?.focus();
+        if (!this.root.contains(document.activeElement)) this.root.focus(); // no target, or disabled
+    }
+
+    /** A held Enter or Space must not press a button that just received focus. */
+    private readonly onRepeatedActivation = (event: KeyboardEvent): void => {
+        if (event.repeat && (event.key === "Enter" || event.key === " ") && event.target instanceof HTMLButtonElement) {
+            event.preventDefault();
+            event.stopPropagation();
         }
     };
 

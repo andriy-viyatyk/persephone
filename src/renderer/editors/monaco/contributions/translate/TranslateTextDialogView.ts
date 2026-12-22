@@ -81,7 +81,9 @@ export class TranslateTextDialogView extends VanillaView<DialogViewProps> {
         const body = createPanelElement({ direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" }, [detected, picks, progressBox, buttons]);
         body.dataset.type = "translate-text-dialog-body";
         const content = new DialogContentView({ title: t("translation.dialogTitle"), icon: "confirm", onClose: model.cancelTranslation, minWidth: 420, children: body });
-        const dialog = new DialogView({ name: "translate-text-dialog", onEscape: model.cancelTranslation, children: content.root });
+        const dialog = new DialogView({ name: "translate-text-dialog", onEscape: model.cancelTranslation, children: content.root,
+            // Not the first field: a Select opens its list on focus.
+            initialFocus: () => cancel.root });
         super(props, dialog.root);
         this.model = model;
         this.dialog = this.child(dialog);

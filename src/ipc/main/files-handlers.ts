@@ -4,6 +4,7 @@ import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "..
 import { fileIconCache } from "../../main/fileIconCache";
 import { getStartupInputs } from "../../main/launch-inputs";
 import { openPath as openBoardAwarePath } from "../../main/board-aware-open-path";
+import { trashPath } from "../../main/file-trash";
 import type { FilesApi } from "../contracts/files";
 import { bindDomain } from "./endpoint-registry";
 
@@ -20,6 +21,7 @@ export function initFilesHandlers(): void {
         showItemInFolder: async (_event: IpcMainEvent, path: string) => { shell.showItemInFolder(path); },
         showFolder: async (_event: IpcMainEvent, path: string) => { await shell.openPath(path); },
         openPath: async (_event: IpcMainEvent, path: string, boardRoot?: string) => openBoardAwarePath(path, boardRoot),
+        moveToTrash: async (_event: IpcMainEvent, path: string) => trashPath(path),
         getStartupInputs: async () => getStartupInputs(),
         getFileIcon: async (_event: IpcMainEvent, filePath: string) => fileIconCache.getFileIcon(filePath)
     });

@@ -15,7 +15,7 @@ import {
     type MonacoEditorHostProps,
 } from "../shared/MonacoEditorHostView";
 import { api } from "../../../ipc/renderer/api";
-import { isFocusInSidebar } from "../../core/utils/focus-utils";
+import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { convertHtmlToMarkdown, readClipboardHtml } from "./paste-rich-text";
 import { bindProjectPage, projectModelUri, type ProjectPageBinding } from "../shared/monaco-project-intellisense";
 import { attachDiagnostics } from "../shared/monaco-project-diagnostics";
@@ -361,7 +361,7 @@ export class MonacoBodyView extends VanillaView<{ model: MonacoEditor }> {
         // Mount-autofocus lets the user type right after opening/switching to
         // this page — but sidebar-driven navigation (Explorer click) must not
         // pull focus out of the sidebar.
-        if (!isFocusInSidebar()) ed.focus();
+        if (!isPageAutoFocusBlocked()) ed.focus();
     };
 
     private registerHostCleanup(cleanup: () => void): () => void {

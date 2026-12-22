@@ -10,7 +10,8 @@ import type { EventPayload } from "../ipc/event-types";
 import { sendRendererEvent } from "../ipc/main/renderer-event-sender";
 import { matchesBrowserUrlMask } from "../shared/browser-url-masks";
 import { openWindows } from "./open-windows";
-import { preparePath } from "./utils";
+import { isPathInside, preparePath } from "./utils";
+import { moveFileOver } from "./replace-file";
 import { JsonFileStore } from "./json-file-store";
 import { rememberDirFromPick, resolveDefaultPath } from "./dialog-folder-memory";
 import { withNativeDialog } from "./native-dialog-tracker";
@@ -41,6 +42,10 @@ interface DownloadRecord {
     finishing: boolean;
     /** Paused at the temp limit until a save path is chosen. */
     heldForPath?: boolean;
+    /** A Save again dialog is open. */
+    choosingPath?: boolean;
+    /** The private host window is already watched for a kept file. */
+    watchingHost?: boolean;
     referrerUrl?: string;
     hostUrl?: string;
     /** Whether the Mark-of-the-Web names the source URLs (`recordsDownloadSource`); unset for restored records. */
@@ -63,6 +68,20 @@ const recentStore = new JsonFileStore<DownloadEntry[]>("recentDownloads.json", {
     defaultValue: () => [],
     onSaveError: "warn",
 });
+/** Where transfers are written until they are moved to their chosen path. */
+function downloadTempDirectory(): string {
+    const profile = applicationProfileName();
+    return path.join(app.getPath("temp"), TEMP_DOWNLOAD_FOLDER + (profile ? `-${profile}` : ""));
+}
+
+/** The text a failed save shows. A refused write is said in plain words, without the temp path. */
+function saveFailureMessage(error: unknown): string {
+    const code = (error as NodeJS.ErrnoException).code;
+    return "Failed to save download: " + (code === "EPERM" || code === "EACCES" || code === "EBUSY"
+        ? "the file is read-only or open in another program, or the folder does not allow writing."
+        : errMessage(error));
+}
+
 /** The private page a download belongs to: its editor id and, when known, the renderer hosting it. */
 interface PrivateDownloadOwner {
     ownerId: string;
@@ -192,12 +211,81 @@ class DownloadService {
     clearCompleted(privateOwnerId?: string): void {
         for (const [id, dl] of this.downloads) {
             if (dl.entry.privateOwnerId !== privateOwnerId) continue;
+            if (dl.entry.canSaveAgain) continue; // only its own Dismiss discards a held file
             if (dl.entry.status !== "downloading" && dl.entry.status !== "awaitingPath") {
                 this.downloads.delete(id);
                 this.notify(dl, "eDownloadRemoved", { id });
             }
         }
         this.persist();
+    }
+
+    /** A kept download the caller may act on: a private one only from the window hosting its page. */
+    private keptDownload(id: string, sender: WebContents): DownloadRecord | undefined {
+        const record = this.downloads.get(id);
+        if (!record?.entry.canSaveAgain) return undefined;
+        if (record.entry.privateOwnerId !== undefined && record.privateHost !== sender) return undefined;
+        return record;
+    }
+
+    /** Ask for a path again and move the held file there. Cancelling changes nothing. */
+    async saveAgain(id: string, sender: WebContents): Promise<void> {
+        const record = this.keptDownload(id, sender);
+        if (!record || record.choosingPath || record.finishing) return;
+        record.choosingPath = true;
+        try {
+            const target = testInstanceDownloadPath(record.entry.filename) ?? await this.askSavePath(
+                BrowserWindow.fromWebContents(sender) ?? undefined,
+                record,
+                resolveDefaultPath({ kind: "save", defaultPath: record.entry.filename, location: "downloads" }),
+            );
+            // The entry may have been discarded while the dialog was open.
+            if (!target || this.downloads.get(id) !== record || !record.entry.canSaveAgain) return;
+            record.targetPath = target;
+            record.entry.status = "awaitingPath";
+            delete record.entry.error;
+            delete record.entry.canSaveAgain;
+            this.notify(record, "eDownloadAwaitingPath", {
+                id, receivedBytes: record.entry.receivedBytes, totalBytes: record.entry.totalBytes,
+            });
+            await this.finishDownloadMove(record, record.hostUrl ?? record.entry.url, record.referrerUrl ?? "");
+        } catch (error) {
+            console.warn("[downloads] Save again failed: " + errMessage(error));
+        } finally {
+            record.choosingPath = false;
+        }
+    }
+
+    /** Delete a kept download and its file. */
+    discardDownload(id: string, sender: WebContents): void {
+        const record = this.keptDownload(id, sender);
+        if (record && !record.finishing) this.removeKept(record);
+    }
+
+    /** At quit: a private download leaves no file behind. */
+    dispose(): void {
+        for (const record of this.downloads.values()) {
+            if (record.entry.privateOwnerId === undefined || !record.entry.canSaveAgain) continue;
+            try { fs.rmSync(record.tempPath, { force: true }); } catch { /* Best effort: the startup cleanup removes it. */ }
+        }
+    }
+
+    private removeKept(record: DownloadRecord): void {
+        void fs.promises.unlink(record.tempPath).catch((): void => undefined);
+        this.downloads.delete(record.entry.id);
+        this.notify(record, "eDownloadRemoved", { id: record.entry.id });
+    }
+
+    /** A private page's held file does not outlive the window hosting the page. */
+    private discardWithPrivateHost(record: DownloadRecord): void {
+        const host = record.privateHost;
+        if (record.entry.privateOwnerId === undefined || !host || record.watchingHost) return;
+        const discard = (): void => {
+            if (this.downloads.get(record.entry.id) === record && record.entry.canSaveAgain) this.removeKept(record);
+        };
+        if (host.isDestroyed()) return discard();
+        record.watchingHost = true;
+        host.once("destroyed", discard);
     }
 
     /** Send a download's event to every window, or only to the window hosting its private page. */
@@ -281,7 +369,7 @@ class DownloadService {
         const referrerUrl = recordSource && !webContents.isDestroyed() ? webContents.getURL() : "";
         const parentWindow = this.getParentWindow(webContents);
         const defaultPath = resolveDefaultPath({ kind: "save", defaultPath: item.getFilename(), location: "downloads" });
-        const tempDirectory = path.join(app.getPath("temp"), TEMP_DOWNLOAD_FOLDER + (applicationProfileName() ? `-${applicationProfileName()}` : ""));
+        const tempDirectory = downloadTempDirectory();
         const tempPath = path.join(tempDirectory, id + ".part");
         if (!preparePath(tempDirectory)) { item.cancel(); return; }
         item.setSavePath(tempPath);
@@ -316,17 +404,24 @@ class DownloadService {
             return;
         }
         try {
-            const result = await withNativeDialog(parentWindow, "file", () => dialog.showSaveDialog(parentWindow, { defaultPath }));
-            if (result.canceled || !result.filePath) { await removeUnselectedDownload(); return; }
-            // A private session leaves no trace on disk, not even the folder it saved to.
-            if (record.entry.privateOwnerId === undefined) rememberDirFromPick("save", result.filePath);
-            record.targetPath = result.filePath;
+            const filePath = await this.askSavePath(parentWindow, record, defaultPath);
+            if (!filePath) { await removeUnselectedDownload(); return; }
+            record.targetPath = filePath;
             this.releaseHeldTransfer(record);
             if (record.transferDone) await this.finishDownloadMove(record, record.hostUrl ?? record.entry.url, record.referrerUrl ?? "");
         } catch (error) {
             console.warn("[downloads] Save dialog failed: " + errMessage(error));
             await removeUnselectedDownload();
         }
+    }
+
+    /** The Save dialog for one download; undefined when cancelled. */
+    private async askSavePath(parent: BrowserWindow | undefined, record: DownloadRecord, defaultPath: string | undefined): Promise<string | undefined> {
+        const result = await withNativeDialog(parent, "file", () => dialog.showSaveDialog(parent, { defaultPath }));
+        if (result.canceled || !result.filePath) return undefined;
+        // A private session leaves no trace on disk, not even the folder it saved to.
+        if (record.entry.privateOwnerId === undefined) rememberDirFromPick("save", result.filePath);
+        return result.filePath;
     }
 
     /** Resume a transfer paused at the temp limit, now that it has somewhere to go. */
@@ -389,31 +484,32 @@ class DownloadService {
         record.finishing = true;
         const savePath = record.targetPath;
         try {
-            await fs.promises.rm(savePath, { force: true });
-            try { await fs.promises.rename(record.tempPath, savePath); }
-            catch (error) {
-                if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-                await fs.promises.copyFile(record.tempPath, savePath);
-                await fs.promises.unlink(record.tempPath);
-            }
+            // Renaming the temp file onto itself succeeds, and the startup cleanup would then delete it.
+            if (isPathInside(downloadTempDirectory(), savePath)) throw new Error("Choose a folder outside the temporary download folder.");
+            await moveFileOver(record.tempPath, savePath);
             await writeMarkOfTheWeb(savePath, record.recordSource ? { hostUrl, referrerUrl } : undefined);
             record.entry.filename = path.basename(savePath);
             record.entry.savePath = savePath;
             record.entry.status = "completed";
+            delete record.entry.error;
+            delete record.entry.canSaveAgain;
             this.notify(record, "eDownloadCompleted", {
                 id: record.entry.id, savePath, receivedBytes: record.entry.receivedBytes, totalBytes: record.entry.totalBytes,
             });
             this.persist();
         } catch (error) {
             record.entry.status = "failed";
-            record.entry.error = "Failed to save download: " + errMessage(error);
-            this.notify(record, "eDownloadFailed", { id: record.entry.id, error: record.entry.error });
-            try { await fs.promises.unlink(record.tempPath); } catch { /* Best-effort cleanup. */ }
+            record.entry.error = saveFailureMessage(error);
+            record.entry.canSaveAgain = true; // the finished file stays in the temp folder
+            record.targetPath = undefined;
+            record.finishing = false; // only after a failure: a success must not run twice
+            this.notify(record, "eDownloadFailed", { id: record.entry.id, error: record.entry.error, canSaveAgain: true });
+            this.discardWithPrivateHost(record);
         }
     }
 
     private async cleanupTemporaryDownloads(): Promise<void> {
-        const tempDirectory = path.join(app.getPath("temp"), TEMP_DOWNLOAD_FOLDER + (applicationProfileName() ? `-${applicationProfileName()}` : ""));
+        const tempDirectory = downloadTempDirectory();
         try {
             const entries = await fs.promises.readdir(tempDirectory, { withFileTypes: true });
             await Promise.all(entries.filter(entry => entry.isFile() && entry.name.endsWith(".part"))

@@ -16,7 +16,7 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { t } from "../../../shared/i18n/t";
-import { isFocusInSidebar } from "../../core/utils/focus-utils";
+import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { DEFAULT_PROFILE } from "../../api/board-vars/types";
 import type { EnvVarsEditor, EnvVarsEditorState } from "./EnvVarsEditor";
 import "../../uikit/Button/Button.css";
@@ -323,7 +323,7 @@ class VariablesGridView extends VanillaView<{
         contentPanel.append(dataGridView.root);
         dataGridView.mount();
 
-        if (!isFocusInSidebar()) {
+        if (!isPageAutoFocusBlocked()) {
             this.grid?.focus();
         }
         this.depsGate.prime(this.dependencies(this.props));

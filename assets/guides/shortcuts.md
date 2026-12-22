@@ -11,6 +11,8 @@ summary: "Global and editor-specific keyboard shortcuts."
 These shortcuts are handled by the app shell when the keyboard or mouse event reaches it; an editor
 or another document may consume an event first. Browser pages keep separate webview history and
 handle their own navigation when the page receives the input; see [Browser](shortcuts.md#browser).
+While a dialog is open, these shortcuts do nothing (zoom still works); see
+[Keyboard in dialogs](screens/dialogs.md#keyboard-in-dialogs).
 
 | Shortcut | Action |
 |----------|--------|
@@ -239,7 +241,7 @@ Every operation below applies to the whole selection when more than one row is s
 | `Ctrl+X` | Cut selected files/folders to the OS clipboard (not on the tree root) |
 | `Ctrl+V` | Paste from the OS clipboard into the selected folder (or its parent, or the root) |
 | Drag | Drag the selection to Windows Explorer, GNOME Files, or Teams (not on the tree root). Dragging onto another tree folder opens a Move/Copy/Cancel dialog; an unselected row drags alone |
-| `Delete` | Delete the selected file(s)/folder(s) (shows the confirmation dialog) |
+| `Delete` | Delete the selected file(s)/folder(s) after a confirmation; local files go to the Recycle Bin (Trash on Linux), and a permanent delete is asked separately |
 | `F2` | Rename the selected file/folder (single selection only) |
 
 These file-operation shortcuts are disabled while typing in the panel's search box, and Ctrl+C/X/V require a real file-system folder (not archive, Mneme, or link panels).

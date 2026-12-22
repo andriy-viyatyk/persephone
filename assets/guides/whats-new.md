@@ -14,12 +14,18 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### New Features
 
+- **Deleted files go to the Recycle Bin.** Deleting local files and folders in Explorer, folder pages and library folders now moves them to the Recycle Bin (Trash on Linux). If an item can't go there, a separate question comes before it is deleted permanently. Boards' `trashFile` now fails in that case instead of deleting.
 - **Annotate images in Image Viewer.** Hold Ctrl (Cmd on macOS) to draw with a pencil, lines, arrows, rectangles, or a highlighter; choose colors and widths, pin the tools, undo or clear, then copy or save the marked image. Marks survive restart, and drawing past an edge adds white space.
 - **Terminal is built in.** The Terminal board now ships with Persephone: local shells in a Persephone tab with nothing to install (SSH sessions still need the SSH board). **Open Terminal here** on a folder opens it in that folder; switch back to your external terminal in **Settings → Terminal**. A Terminal board installed earlier from the catalog stays on disk but is no longer used, and Board Info offers to remove it.
 - **Record microphone and computer audio in full stereo quality.** Install the new Audio Recorder board from the catalog to record either source or both, then review, crop, and save the result as MP3. Board authors can use the unfiltered 48 kHz stereo capture in `audio@1` with bridge `1.78.0`.
 
 ### Bug Fixes
 
+- **The `..` row can't be deleted.** It can no longer be selected, renamed, deleted or dragged, and `Ctrl+A` leaves it out.
+- **New File, New Folder and Rename no longer overwrite.** A name that already exists or isn't valid is refused, and the dialog stays open with the reason.
+- **The Grid keeps every CSV column.** A CSV opened directly in the Grid shows and saves all its columns. In Edit Columns, swapping or shifting keys keeps the values, and adding a column works.
+- **A failed download save loses nothing.** The old file and the finished download are both kept, and **Save again…** lets you retry while Persephone is running.
+- **Dialogs work from the keyboard.** A dialog takes focus when it opens, confirmations start on **Cancel** or **No** (unsaved changes on **Save**), Enter on **Cancel** cancels, app shortcuts wait until the dialog closes, and dialogs that had empty titles now show them. Scripts can choose the focused button with `defaultButton` in `app.ui.confirm`, and retry or drop a failed download with `app.downloads.saveAgain` and `discardDownload`.
 - **Ctrl+wheel zooms SVG and Mermaid previews without zooming the app.**
 - **The window close button's × is easy to see on hover.** It is now white on red in every theme, like Windows' own title bar; it used to be gray and faded into the red.
 - **Moving a tab to another window keeps its latest changes.** Unsaved text or image annotations made just before the move could be missing in the new window.

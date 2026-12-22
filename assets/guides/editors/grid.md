@@ -64,7 +64,12 @@ switch to another editor and return to Grid or restart Persephone. Applied filte
 the Grid view too. Changing a column's filter mode clears only that column's incompatible filter;
 filters on other columns remain active.
 
-Column settings, filters, and sorting are remembered by column name. If you customized a
+Column settings, filters, and sorting are remembered by column name. Remembered settings never
+hide data: a column they do not know is shown at its place in the file. Changing the CSV
+delimiter or header row resets the column settings. Renaming a column in Edit Columns keeps its
+values and clears that column's filter and sort.
+
+If you customized a
 header-free CSV in an older version, its columns may have been saved as `0`, `1`, `2`, and so on;
 those old settings are not migrated to the current letter names, so you may need to set them again.
 

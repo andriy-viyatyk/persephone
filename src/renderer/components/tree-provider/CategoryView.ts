@@ -273,7 +273,9 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
         const nextArm = viewMode === "list" ? "list" : "tiles";
         const chainWasMounted = this.itemsChainMounted;
 
-        if (projectionChanged || !chainWasMounted) {
+        // Re-attaching a mounted host drops the keyboard focus, so move it only when its parent changes.
+        const hostParent = nextArm === "tiles" ? this.tileScope : this.content;
+        if (!chainWasMounted || this.itemsHost.parentNode !== hostParent) {
             if (nextArm === "tiles") {
                 this.content.replaceChildren(this.tileScope);
                 this.tileScope.replaceChildren(this.itemsHost);

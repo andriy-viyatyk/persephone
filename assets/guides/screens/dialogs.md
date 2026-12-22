@@ -106,6 +106,15 @@ These names are stable editor-local targets. The native Monaco find/replace widg
 text editor is a different surface and has no persistent app-owned selector. Use the editor's
 find or replace action and inspect the native widget rather than inventing an app selector.
 
+## Keyboard in dialogs
+
+A dialog takes the keyboard when it opens and keeps it until it closes: Tab moves between its
+controls and the focused button has an outline. Escape cancels a dialog that can be cancelled.
+Enter presses the focused button; in a single-line text field it submits the dialog, and a held key
+repeats nothing. A confirmation starts on **Cancel** or **No**, **Unsaved Changes** starts on
+**Save**, and a question with other button labels starts on no button. App shortcuts and the mouse
+back/forward buttons do nothing while a dialog is open; F12 and zoom still work.
+
 ## Application dialogs
 
 The script-facing UI operations `ui.confirm`, `ui.input`, `ui.password`, and `ui.textDialog` open

@@ -5,12 +5,12 @@ import {
     type ClassifiedTreeWatchBatch,
 } from "../../content/tree-providers/tree-provider-capabilities";
 import {
-    filterTreeItems,
     findNode,
     toNode,
     updateNodeChildren,
     type TreeProviderNode,
 } from "./tree-provider-node";
+import { isParentRow } from "../../content/tree-providers/parent-row";
 import { treeItemKey } from "./href-utils";
 
 export type TreeLoadMode = "load-unloaded" | "relist-loaded";
@@ -127,7 +127,7 @@ export class ProviderTreeStore {
         } finally {
             if (this.buildInFlight === listing) this.buildInFlight = null;
         }
-        const items = filterTreeItems(listed);
+        const items = listed.filter((item) => !isParentRow(item));
         if (!operation.isCurrent()) return null;
         const rootTree: TreeProviderNode = {
             data: {
@@ -218,7 +218,7 @@ export class ProviderTreeStore {
                         : [];
                 const current = isCurrent();
                 if (!current && (mode === "relist-loaded" || sorted.length === 1)) return null;
-                const filteredItems = filterTreeItems(items);
+                const filteredItems = items.filter((item) => !isParentRow(item));
                 const children = filteredItems.map(item => {
                     const old = mode === "relist-loaded" || force
                         ? node.items?.find(child =>

@@ -235,7 +235,10 @@ Do not apply to simple lists that are not keyboard-navigable widgets.
 Applies to: **all components that render a blocking modal overlay.**
 
 When the modal opens:
-- Move focus to the first focusable element inside
+- Move focus to the first focusable element inside, skipping the header (the close button). `DialogView` does this
+  after paint; pass `initialFocus` to name another element, or return the dialog root to focus no button
+- Enter submits only from a single-line text input: test keys with `isDialogSubmitKey`
+  (`uikit/Dialog/dialog-keys.ts`); buttons handle Enter themselves
 - Tab / Shift+Tab cycle only within the modal
 - On close, return focus to the element that was focused before the modal opened
 

@@ -105,7 +105,8 @@ read or changed on the network.
 ```
 
 While this transient popup is open, Cancel uses `downloads-cancel`, failed or cancelled rows use
-`downloads-dismiss`, and completed rows use `downloads-show-in-folder`. The popup itself is also
+`downloads-dismiss`, and completed rows use `downloads-show-in-folder`. A row whose save failed also
+has `downloads-save-again`; its `downloads-dismiss` deletes the unsaved file. The popup itself is also
 transient and is not a permanent shell element.
 
 When the translation popover is open, its transient popover root is

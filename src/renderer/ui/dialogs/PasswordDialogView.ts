@@ -1,3 +1,4 @@
+import { isDialogSubmitKey } from "../../uikit/Dialog/dialog-keys";
 import { TDialogModel } from "../../core/state/model";
 import { focusAfterPaint } from "../../core/utils/scheduling";
 import { ButtonView } from "../../uikit/Button/ButtonView";
@@ -180,7 +181,7 @@ export class PasswordDialogView extends VanillaView<DialogViewProps> {
     }
 
     private readonly handleInputKeyDown = (event: KeyboardEvent): void => {
-        if (event.key !== "Enter") return;
+        if (!isDialogSubmitKey(event)) return;
         // `submit()` closes the dialog from inside this listener, and DialogView restores focus to
         // whatever opened it. Enter's default action -- activate the focused element -- runs after
         // the listeners, so it lands on that restored control and clicks it. Without this the

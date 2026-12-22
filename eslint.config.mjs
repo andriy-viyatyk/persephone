@@ -283,7 +283,7 @@ const platformChecks = {
     // Path separators, case and name semantics (Windows paths are different strings, not a different feature).
     "src/main/path-watch-service.ts": { max: 4, reason: "Separator class in the archive-boundary regex, trailing-separator trimming, device-prefix refusal and the trailing-separator folder test differ between Windows (both slashes) and POSIX (forward slash only)." },
     "src/renderer/core/utils/file-path.ts": { max: 2, reason: "Archive inner paths: Windows uses path.basename / path.extname (both separators), POSIX uses path.posix (a backslash is a name character)." },
-    "src/renderer/content/tree-providers/FileTreeProvider.ts": { max: 1, reason: "Windows reserved device names, forbidden characters and trailing dot or space in new file names." },
+    "src/renderer/content/tree-providers/local-entry-name.ts": { max: 1, reason: "Windows reserved device names, forbidden characters and trailing dot or space in new file names." },
     "src/renderer/content/link-utils.ts": { max: 2, reason: "file:///C:/... strips 8 characters on Windows and 7 on POSIX (leading slash kept); a leading slash is a plausible local path only off Windows." },
     "src/renderer/api/boards/board-file-masks.ts": { max: 1, reason: "A backslash separates path parts only on Windows." },
     "src/renderer/components/icons/language-icon-resolver.ts": { max: 1, reason: "A backslash separates path parts only on Windows; same rule as board-file-masks, for icon lookup by file name." },

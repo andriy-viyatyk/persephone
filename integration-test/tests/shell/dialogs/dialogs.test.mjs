@@ -22,7 +22,7 @@ export default [
                 "us-2036-confirm-cancel.js");
             pageIds.push(pageId);
             await waitForDialog(ctx, "dialogs[0].title", (title) => title === "US-2036 Escape", { timeout: 5000 });
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape", { target: '[data-name="confirmation-dialog"]' }], { dialog: true });
+            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.callText(`pages[${JSON.stringify(pageId)}].content`, undefined, { dialog: true }), (value) => value === "<cancelled>")).toBe("<cancelled>");
         } finally {
             await closePendingDialog(ctx);

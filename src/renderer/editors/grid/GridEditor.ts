@@ -7,7 +7,6 @@ import {
     type CellFocus,
     type Column,
     type DataGridInstance,
-    type DataType,
     type DeleteColumnsEvent,
     type DeleteRowsEvent,
     type Filter,
@@ -17,15 +16,13 @@ import {
     defaultCompare,
     filterRows,
 } from "../../uikit/DataGrid";
+import { GridColumnSettings, type GridColumnSetting } from "./GridColumnSettings";
 import {
     getGridDataWithColumns,
     getRowKey,
     nextColumnKeys,
     registerRow,
     registerRows,
-    resolveFilterMode,
-    withFilterMode,
-    type GridFilterMode,
 } from "./utils/grid-utils";
 import { formatFromEditorId, type GridFormat, type GridEditorId } from "./utils/grid-format";
 import { csvCodec } from "./formats/csv-codec";
@@ -41,52 +38,6 @@ export type GridQueueEvent =
 
 export type GridQueueRequest = never;
 
-/**
- * What is remembered about one column, and the whole of it.
- *
- * Deliberately **not** av-grid's `Column`. The old grid persisted its own
- * `Column` objects, which made a third-party type the on-disk contract in two places — the
- * descriptor in `openFiles.txt` and embedded editor state slots —
- * so a field rename upstream became a migration over users' disks. It also invited a
- * function-valued hook onto a `JSON.stringify` path, which would fail asymmetrically: surviving
- * a Grid↔Monaco switch, vanishing after a restart.
- *
- * These fields are all the editor has ever actually written. Everything else on a column
- * is either derived from the data (width detection, data type) or a default.
- *
- * Legacy note: descriptors written before carry the old grid's misspelled
- * `resizible`, plus `filterType: "options"` which is now av-grid's default. Both are read and
- * dropped by `toColumnSetting`.
- */
-export interface GridColumnSetting {
-    key: string;
-    name?: string;
-    width?: number | `${number}%`;
-    hidden?: boolean;
-    dataType?: DataType;
-    /**
-     * The column's filter mode, written ONLY for an explicit `"text"` opt-in.
-     *
-     * Absent means the options checklist, which is both av-grid's default and this editor's, so
-     * a setting written before this field existed needs no migration and no legacy branch: it
-     * already says what it meant. `"options"` is accepted on the way in and resolves
-     * identically; it is never written, because the absent form is the same answer with less
-     * on disk.
-     */
-    filterType?: GridFilterMode;
-}
-
-/** Project a live column down to what is worth remembering. */
-function toColumnSetting(column: Column): GridColumnSetting {
-    const setting: GridColumnSetting = { key: String(column.key) };
-    if (column.name !== undefined) setting.name = column.name;
-    if (column.width !== undefined) setting.width = column.width;
-    if (column.hidden !== undefined) setting.hidden = column.hidden;
-    if (column.dataType !== undefined) setting.dataType = column.dataType;
-    if (resolveFilterMode(column) === "text") setting.filterType = "text";
-    return setting;
-}
-
 /** HS1 editor-keyed state stored on host.editorSettings[this.editorId]. */
 interface GridViewSettings {
     columns: GridColumnSetting[];
@@ -96,32 +47,6 @@ interface GridViewSettings {
     csvDelimiter: string;
     csvWithColumns: boolean;
     focus: CellFocus | undefined;
-}
-
-/**
- * Merge remembered column settings onto freshly detected columns.
- *
- * Two jobs. It restores the user's column order, widths, hidden flags and types — and it
- * **drops settings whose key is no longer in the data**, which is not housekeeping but a
- * correctness requirement: av-grid rejects a column set with a key nothing carries, so feeding
- * a stale remembered set into `create()` would fail the grid outright while the previous grid
- * rendered an empty column. Persisted settings describe the file as it was, and files change
- * between sessions.
- */
-function buildColumns(detected: Column[], settings: GridColumnSetting[]): Column[] {
-    if (!settings.length) return detected;
-    const byKey = new Map(detected.map((c) => [String(c.key), c]));
-    const merged = settings.flatMap((s) => {
-        const detectedColumn = byKey.get(s.key);
-        if (!detectedColumn) return [];
-        // `withFilterMode` rather than the spread alone: the setting carries the mode but not
-        // `textFilterOps`, and the two have to travel together (see `withFilterMode`). It also
-        // makes an absent field resolve to the checklist explicitly, rather than by inheriting
-        // whatever the detected column happened to carry.
-        return [withFilterMode({ ...detectedColumn, ...s } as Column, resolveFilterMode(s))];
-    });
-    // A remembered set that has gone entirely stale is not a reason to show no columns.
-    return merged.length ? merged : detected;
 }
 
 const isSortList = (sort: SortState): sort is readonly SortColumn[] => Array.isArray(sort);
@@ -193,12 +118,12 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     private _serializeQueued = false;
 
     /**
-     * What is remembered about the columns — the persisted form, kept in step with the live set.
+     * What is remembered about the columns.
      *
      * Held here rather than in state because it is not what the grid is given: the live columns
      * are rebuilt from it against the current data on every parse.
      */
-    private _columnSettings: GridColumnSetting[] = [];
+    private readonly columnSettings = new GridColumnSettings();
 
     /** Keys `newColumn` has minted but that no `onColumnsChange` has reported back yet. */
     private readonly _pendingColumnKeys = new Set<string>();
@@ -321,9 +246,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
                 this.state.subscribe(
                     () => {
                         const content = this._host?.state.get().content ?? "";
-                        // Delimiter / header changes redefine the columns, so force
-                        // re-derivation instead of preserving the stale ones.
-                        this.reparseRows(content, true);
+                        this.reparseRows(content);
                     },
                     (state) => ({
                         csvDelimiter: state.csvDelimiter,
@@ -343,13 +266,8 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         this.mirrorHostSettings<GridViewSettings>(
             (saved) => {
                 // Columns do not go into state here. They are settings, not columns: the live
-                // set is built at parse time by merging them onto what the data actually has
-                // (`buildColumns`), because a remembered key the file no longer carries would
-                // fail av-grid's column validation outright. `toColumnSetting` also narrows a
-                // legacy descriptor, dropping the old grid's `resizible` and `filterType`.
-                if (saved.columns !== undefined) {
-                    this._columnSettings = saved.columns.map(toColumnSetting);
-                }
+                // set is built at parse time by `GridColumnSettings.apply`.
+                if (saved.columns !== undefined) this.columnSettings.load(saved.columns);
                 this.state.update((s) => {
                     if (saved.filters !== undefined) s.filters = saved.filters;
                     if (saved.search !== undefined) s.search = saved.search;
@@ -362,7 +280,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
                 });
             },
             (s) => ({
-                columns: this._columnSettings,
+                columns: this.columnSettings.snapshot(),
                 filters: s.filters,
                 search: s.search,
                 sortColumn: s.sortColumn,
@@ -403,13 +321,8 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      *  filter, hidden state) when `state.columns` is already populated.
      *  Cross-switch saved columns flow in via `adoptHost`'s seed-from-slot;
      *  this method must NOT clobber them. Columns auto-derive only on first
-     *  bootstrap (empty editor state) or when explicitly reset.
-     *
-     *  `resetColumns` forces re-derivation even when columns already exist —
-     *  used by the CSV delimiter / header toggle, where the column identity
-     *  itself changes (numeric ordinals ↔ header names) so preserving the old
-     *  columns would leave the grid keyed on names that no longer exist. */
-    reparseRows(content: string, resetColumns = false): void {
+     *  bootstrap (empty editor state) or after the user changes a CSV option. */
+    reparseRows(content: string): void {
         // G17 — encrypted content gate. Surface a clear message via the
         // same channel <EditorError> renders for parse failures.
         if (this._host?.state.get().encrypted) {
@@ -435,10 +348,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         if (rowsInput) {
             const data = getGridDataWithColumns(rowsInput, undefined, columnOrder);
             this._maxRowId = data.rows.length;
-            const columns = resetColumns
-                ? data.columns
-                : buildColumns(data.columns, this._columnSettings);
-            this.setRows(data.rows, columns);
+            this.setRows(data.rows, this.columnSettings.apply(data.columns));
         } else {
             this.setRows([], this.state.get().columns);
         }
@@ -470,7 +380,6 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
             s.rowCount = rows.length;
             if (columnsChanged) s.columns = columns;
         });
-        if (columnsChanged) this._columnSettings = columns.map(toColumnSetting);
     }
 
     private initEmptyPage(): void {
@@ -545,8 +454,10 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
      * settings are re-derived here, which is what makes a resize or a reorder survive a restart.
      */
     onColumnsChange = (columns: Column[]): void => {
+        // av-grid also reports the column set the view has just pushed to it: not a user action.
+        if (columns === this.state.get().columns) return;
         this._pendingColumnKeys.clear();
-        this._columnSettings = columns.map(toColumnSetting);
+        this.columnSettings.remember(columns);
         this.state.update((s) => {
             s.columns = columns;
         });
@@ -751,12 +662,15 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     // ── CSV options ─────────────────────────────────────────────────────
 
     setDelimiter = (delimiter: string): void => {
+        if (delimiter === this.state.get().csvDelimiter) return;
+        this.columnSettings.forget();
         this.state.update((s) => {
             s.csvDelimiter = delimiter;
         });
     };
 
     toggleWithColumns = (): void => {
+        this.columnSettings.forget();
         this.state.update((s) => {
             s.csvWithColumns = !s.csvWithColumns;
         });

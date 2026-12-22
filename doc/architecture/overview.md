@@ -154,7 +154,7 @@ policy follow one number. `persephone-test --init <folder>` copies the offline s
 ### Main-process persistence
 
 **JSON files in the data folder** (`<userData>/data/`) are read and written through `JsonFileStore`
-(`src/main/json-file-store.ts`): atomic temp-file + rename, serialized writes, a per-store `validate`, and one
+(`src/main/json-file-store.ts`): atomic temp-file + rename (`replace-file.ts`), serialized writes, a per-store `validate`, and one
 corrupt-file policy (warn once, start from the default, overwrite on the next save). No service writes its own file.
 Trust, permission decisions, UI preferences, open windows and recent downloads use it. The Git board catalog source
 registry and each source's last successful refresh are also validated JSON files under `data/board-sources/`; the

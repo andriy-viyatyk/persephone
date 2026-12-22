@@ -1,4 +1,16 @@
+import { isWindows } from "../../../src/shared/platform.ts";
 import { closeOwnedPages } from "./shell-helpers.mjs";
+
+/** The button that confirms a delete of local files: it moves them to the Recycle Bin (Windows) or the Trash. */
+export const moveToTrashLabel = isWindows ? "Move to Recycle Bin" : "Move to Trash";
+
+/** The text of the open dialog, or "" when none is open. */
+export const dialogText = (ctx) => ctx.call("window.screen.evaluate",
+    ["() => document.querySelector('[data-type=dialog]')?.textContent ?? ''"], { dialog: true });
+
+/** The text of the focused button, or "" when the focus is elsewhere. */
+export const focusedButton = (ctx) => ctx.call("window.screen.evaluate",
+    ["() => document.activeElement?.closest('[data-type=dialog]') && document.activeElement.tagName === 'BUTTON' ? document.activeElement.textContent.trim() : ''"], { dialog: true });
 
 export async function clickSidebarText(ctx, label) {
     await ctx.app.window.screen.click(`text=${JSON.stringify(label)}`);

@@ -134,9 +134,6 @@ export class LibrarySetupDialogView extends VanillaView<DialogViewProps> {
         this.contentView.mount();
         this.dialogView.mount();
         this.folderElement = this.folderInput.root.querySelector<HTMLInputElement>("input") ?? undefined;
-        this.bind(this.model.state, (state) => state.title, (title) => {
-            this.contentView.setTitle(title);
-        });
         this.bind(this.model.state, (state) => state.folderPath, (folderPath) => {
             this.folderInput.update({
                 name: "library-setup-folder",

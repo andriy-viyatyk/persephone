@@ -1,9 +1,11 @@
+import { execFile } from "node:child_process";
 import { promises as nodeFs } from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 import JSZip from "jszip";
 import { isLinux, isWindows } from "../../../../src/shared/platform.ts";
 import { test } from "../../../lib/context.mjs";
-import { answerInputDialog } from "../../helpers/sidebar-helpers.mjs";
+import { answerInputDialog, dialogText, focusedButton, moveToTrashLabel } from "../../helpers/sidebar-helpers.mjs";
 import { closePage } from "../helpers.mjs";
 
 async function removeFixtureDirectory(ctx, folder) {
@@ -381,9 +383,9 @@ export default [
             );
             // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
             const deleteButtons = await ctx.call("dialogs[0].buttons", undefined, { dialog: true });
-            ctx.expect(deleteButtons).toContain("Delete");
+            ctx.expect(deleteButtons).toContain(moveToTrashLabel);
             // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
-            await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
+            await ctx.call("dialogs[0].click", [moveToTrashLabel], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("renamed.txt")), (exists) => exists === false);
             await ctx.waitFor(
                 (activeContext) => activeContext.app.pages[pageId].editor.items,
@@ -460,6 +462,190 @@ export default [
             ctx.expect(menuItems.some((item) => mutatingActions.includes(item.id))).toBe(false);
             // ctx.call remains because the popup menu requires call options such as { dialog: true }.
             await ctx.call("menus[0].close", [], { dialog: true });
+        } finally {
+            await closeOpenMenu(ctx);
+            await closePage(ctx, pageId);
+            await removeFixtureDirectory(ctx, folder);
+        }
+    }),
+
+    test("Folder View never treats the parent row as an item", async (ctx) => {
+        const folder = ctx.fixture("us-2445/parent-row");
+        const workspaceParent = ctx.fixture("us-2445/parent-row/workspace");
+        const projectPath = ctx.fixture("us-2445/parent-row/workspace/project");
+        const sourcePath = path.join(projectPath, "src");
+        const keepPath = path.join(projectPath, "keep.txt");
+        const firstName = "persephone-ui-test-a.txt";
+        const secondName = "persephone-ui-test-b.txt";
+        let pageId;
+        try {
+            await removeFixtureDirectory(ctx, folder);
+            await nodeFs.mkdir(sourcePath, { recursive: true });
+            await nodeFs.mkdir(path.join(projectPath, "empty"), { recursive: true });
+            await nodeFs.writeFile(keepPath, "Keep.\n");
+            await nodeFs.writeFile(path.join(sourcePath, firstName), "a\n");
+            await nodeFs.writeFile(path.join(sourcePath, secondName), "b\n");
+            pageId = await openFolderView(ctx, workspaceParent, "project");
+            const openSubfolder = async (name) => {
+                const ref = await snapshotRowRef(ctx, '[data-type="category-view"]', name);
+                await ctx.app.window.screen.click({ ref }, { clickCount: 2 });
+                await ctx.waitFor(
+                    (activeContext) => activeContext.app.pages[pageId].editor.categoryPath,
+                    (current) => current === path.join(projectPath, name),
+                );
+            };
+            // Keys go to whatever has the focus: no `target`, as a user presses them.
+            const press = (key) => ctx.call("window.screen.pressKey", [key], { dialog: true });
+            const evaluate = (body) => ctx.call("window.screen.evaluate", [body], { dialog: true });
+            const footerText = () => evaluate("() => document.querySelector('[data-name=category-footer]')?.textContent ?? ''");
+            const dialogText = () => evaluate("() => document.querySelector('[data-type=dialog]')?.textContent ?? ''");
+
+            await openSubfolder("src");
+            await openContextMenu(ctx, '[data-type="category-view"]', "..");
+            const menuItems = await ctx.call("menus[0].items", undefined, { dialog: true });
+            const menuIds = menuItems.map((item) => item.id);
+            ctx.expect(menuIds.includes("new-file")).toBe(true);
+            ctx.expect(menuIds.filter((id) => ["delete", "rename", "cut", "copy"].includes(id))).toEqual([]);
+            await closeOpenMenu(ctx);
+
+            ctx.expect(await evaluate("() => ['link-row-delete', 'link-row-edit'].map((name) => document.querySelectorAll(`[data-type=category-view] [data-name=${name}]`).length)")).toEqual([2, 2]);
+
+            const firstRef = await snapshotRowRef(ctx, '[data-type="category-view"]', firstName);
+            await ctx.app.window.screen.click({ ref: firstRef });
+            ctx.expect(await evaluate("() => Boolean(document.activeElement?.closest('[data-type=category-view]'))")).toBe(true);
+            await press("Control+a");
+            await ctx.waitFor(footerText, (text) => text.includes("selected"));
+            ctx.expect(await footerText()).toContain("2 selected");
+            await press("Delete");
+            await ctx.waitFor(dialogText, (text) => text.length > 0);
+            ctx.expect(await dialogText()).toContain("2 items");
+            await ctx.call("dialogs[0].click", [moveToTrashLabel], { dialog: true });
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[pageId].editor.items,
+                (items) => items.length === 1,
+            );
+            ctx.expect(await ctx.app.fs.exists(path.join(sourcePath, firstName))).toBe(false);
+            ctx.expect(await ctx.app.fs.exists(path.join(sourcePath, secondName))).toBe(false);
+            ctx.expect(await nodeFs.readFile(keepPath, "utf8")).toBe("Keep.\n");
+            ctx.expect((await nodeFs.stat(sourcePath)).isDirectory()).toBe(true);
+
+            await ctx.app.pages[pageId].history.back();
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[pageId].editor.categoryPath,
+                (current) => current === projectPath,
+            );
+            await openSubfolder("empty");
+            const parentRef = await snapshotRowRef(ctx, '[data-type="category-view"]', "..");
+            await ctx.app.window.screen.click({ ref: parentRef });
+            await press("Control+a");
+            await press("Delete");
+            ctx.expect(await dialogText()).toBe("");
+            ctx.expect((await footerText()).includes("selected")).toBe(false);
+            ctx.expect(await nodeFs.readFile(keepPath, "utf8")).toBe("Keep.\n");
+        } finally {
+            try {
+                await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
+            } catch {
+                // No dialog is open.
+            }
+            await closeOpenMenu(ctx);
+            await closePage(ctx, pageId);
+            await removeFixtureDirectory(ctx, folder);
+        }
+    }),
+
+    test("Folder View asks once for items that cannot go to the bin", async (ctx) => {
+        const folder = ctx.fixture("us-2447/folder-view");
+        const workspaceParent = ctx.fixture("us-2447/folder-view/workspace");
+        const projectPath = ctx.fixture("us-2447/folder-view/workspace/project");
+        const smallFiles = ["persephone-ui-test-e.txt", "persephone-ui-test-f.txt"].map((name) => path.join(projectPath, name));
+        const hugeName = "persephone-ui-test-bin-huge.bin";
+        const hugePath = path.join(projectPath, hugeName);
+        const press = (key) => ctx.call("window.screen.pressKey", [key], { dialog: true });
+        let pageId;
+        try {
+            await removeFixtureDirectory(ctx, folder);
+            await nodeFs.mkdir(projectPath, { recursive: true });
+            for (const file of smallFiles) await nodeFs.writeFile(file, "small\n");
+            // 4 TiB that takes no disk space: larger than any Recycle Bin.
+            await nodeFs.writeFile(hugePath, "");
+            await promisify(execFile)("fsutil", ["sparse", "setflag", hugePath]);
+            await nodeFs.truncate(hugePath, 4 * 1024 ** 4);
+            pageId = await openFolderView(ctx, workspaceParent, "project");
+
+            const ref = await snapshotRowRef(ctx, '[data-type="category-view"]', path.basename(smallFiles[0]));
+            await ctx.app.window.screen.click({ ref });
+            await press("Control+a");
+            await press("Delete");
+            await ctx.waitFor(() => dialogText(ctx), (text) => text.includes("3 items"));
+            ctx.expect(await dialogText(ctx)).toContain(isWindows ? "to the Recycle Bin?" : "to Trash?");
+            // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
+            await ctx.call("dialogs[0].click", [moveToTrashLabel], { dialog: true });
+
+            await ctx.waitFor(() => dialogText(ctx), (text) => text.includes("permanently"));
+            const text = await dialogText(ctx);
+            ctx.expect(text).toContain("cannot be undone");
+            ctx.expect(text).toContain(hugeName);
+            // The name stands on its own line.
+            const shown = await ctx.call("window.screen.evaluate", ["() => document.querySelector('[data-type=dialog]').innerText"], { dialog: true });
+            ctx.expect(shown.split(/\r?\n/).includes(hugeName)).toBe(true);
+            ctx.expect(text.includes(path.basename(smallFiles[0]))).toBe(false);
+            ctx.expect(text.includes(path.basename(smallFiles[1]))).toBe(false);
+            await ctx.waitFor(() => focusedButton(ctx), (label) => label === "Cancel");
+            await press("Enter");
+            await ctx.waitFor(() => dialogText(ctx), (value) => value === "");
+
+            for (const file of smallFiles) ctx.expect(await ctx.app.fs.exists(file)).toBe(false);
+            ctx.expect((await nodeFs.stat(hugePath)).size).toBe(4 * 1024 ** 4);
+        } finally {
+            try {
+                await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
+            } catch {
+                // No dialog is open.
+            }
+            await closeOpenMenu(ctx);
+            await closePage(ctx, pageId);
+            await nodeFs.rm(hugePath, { force: true });
+            await removeFixtureDirectory(ctx, folder);
+        }
+    }, { requires: ["windows"] }),
+
+    test("Folder View refuses to delete outside the tree root", async (ctx) => {
+        const folder = ctx.fixture("us-2445/outside-root");
+        const workspaceParent = ctx.fixture("us-2445/outside-root/workspace");
+        const outsidePath = ctx.fixture("us-2445/outside-root/outside");
+        const files = ["persephone-ui-test-c.txt", "persephone-ui-test-d.txt"]
+            .map((name) => path.join(outsidePath, name));
+        let pageId;
+        try {
+            await removeFixtureDirectory(ctx, folder);
+            await nodeFs.mkdir(path.join(workspaceParent, "project"), { recursive: true });
+            await nodeFs.mkdir(outsidePath, { recursive: true });
+            for (const file of files) await nodeFs.writeFile(file, "outside\n");
+            pageId = await openFolderView(ctx, workspaceParent, "project");
+            const url = await ctx.app.pages[pageId].editor.sourceUrl;
+            const link = JSON.stringify({ type: "file", url, category: outsidePath });
+            await ctx.app.pages.navigatePageTo(pageId, "tree-category://v1." + Buffer.from(link).toString("base64"));
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[pageId].editor.categoryPath,
+                (current) => current === outsidePath,
+            );
+            const fileRef = await snapshotRowRef(ctx, '[data-type="category-view"]', path.basename(files[0]));
+            await ctx.app.window.screen.click({ ref: fileRef });
+            await ctx.call("window.screen.pressKey", ["Control+a"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Delete"], { dialog: true });
+            await ctx.waitFor(
+                (activeContext) => activeContext.call("dialogs[0].buttons", undefined, { dialog: true }),
+                (buttons) => buttons.includes(moveToTrashLabel),
+            );
+            // Everything a failing run could delete must be inside the isolated work copy.
+            ctx.expect(path.resolve(outsidePath).startsWith(path.resolve(ctx.fixture("us-2445")) + path.sep)).toBe(true);
+            await ctx.call("dialogs[0].click", [moveToTrashLabel], { dialog: true });
+            await ctx.waitFor(
+                (activeContext) => activeContext.call("window.screen.evaluate", ["() => document.body.textContent"], { dialog: true }),
+                (text) => text.includes("could not be deleted"),
+            );
+            for (const file of files) ctx.expect(await nodeFs.readFile(file, "utf8")).toBe("outside\n");
         } finally {
             await closeOpenMenu(ctx);
             await closePage(ctx, pageId);

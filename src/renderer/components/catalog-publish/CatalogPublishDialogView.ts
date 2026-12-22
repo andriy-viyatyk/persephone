@@ -30,8 +30,10 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
     constructor(props: DialogViewProps) {
         const model = props.model as CatalogPublishDialogModel;
         const publisher = model.state.get().publisher;
-        const shell = new DialogView({ name: publisher.policy.dataNames.dialog, children: document.createElement("div"),
-            onEscape: model.closeDialog, onBackdropClick: model.closeDialog });
+        const shell: DialogView = new DialogView({ name: publisher.policy.dataNames.dialog, children: document.createElement("div"),
+            onEscape: model.closeDialog, onBackdropClick: model.closeDialog,
+            // Not the first field: the source Select opens its list on focus.
+            initialFocus: () => shell.root.querySelector<HTMLElement>(`[data-name="${publisher.policy.dataNames.cancel}"]`) });
         super(props, shell.root);
         this.dialogModel = model;
         this.dialog = this.child(shell);
@@ -49,6 +51,7 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
             ? document.activeElement.dataset.name : undefined;
         const selection = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement
             ? { start: document.activeElement.selectionStart, end: document.activeElement.selectionEnd } : undefined;
+        const hadFocus = this.root.contains(document.activeElement);
         this.clearChildren();
         const publisher = this.dialogModel.state.get().publisher;
         const policy = publisher.policy;
@@ -151,6 +154,8 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
             next?.focus();
             if (selection && (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement)) next.setSelectionRange(selection.start, selection.end);
         }
+        // The focused control may now be gone or disabled; keep Escape and Tab inside the dialog.
+        if (hadFocus && !this.root.contains(document.activeElement)) this.root.focus();
     }
 
     private identityField(name: string, label: string, value: string, onChange: (value: string) => void): HTMLElement {

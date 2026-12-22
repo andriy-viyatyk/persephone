@@ -231,6 +231,11 @@ wait and poll settings. Explicit timeout is scaled; explicit interval is in mill
 reports the expected matcher and compact last value or error. Each polling assertion emits one
 `wait-start` and one `wait-result` or `wait-error` event.
 
+In an owned test instance, items moved to the Recycle Bin / Trash go to `<userData>/test-trash/`
+instead, so a run does not fill the user's bin. Names starting with `persephone-ui-test-bin-` use
+the real bin; only a test of the bin behavior itself uses that prefix, with small files (or a sparse
+file that is refused before it reaches the bin). Attached instances always use the real bin.
+
 Browser downloads in an owned test instance bypass the native Save dialog and use
 `<userData>/test-downloads/`, adding a ` (n)` suffix when a filename already exists. The path is
 available from `app.downloads.downloads[i].savePath` after completion. Attached instances retain

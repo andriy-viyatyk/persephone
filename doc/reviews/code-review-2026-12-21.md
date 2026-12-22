@@ -40,10 +40,10 @@ fixing**.
 
 | Bug | What happens | Checked |
 |---|---|---|
-| [EDT-B1](code-review-2026-12-21/09-editors-tools.md) | **Folder page: Ctrl+A, then Delete deletes the parent folder.** The `..` row is selected too, and "drop nested items" removes everything else. The dialog asks about `".."`; confirming deletes the parent permanently, with files you never selected. Needs keyboard focus in the view. | Reproduced |
-| [EDT-B2](code-review-2026-12-21/09-editors-tools.md) | **New File with a name that exists empties that file**, without a question. | Reproduced |
-| [EDT-B3](code-review-2026-12-21/09-editors-tools.md) | Rename to a name that exists replaces the other file, without a question. | Traced |
-| [EDC-B1](code-review-2026-12-21/08-editors-content.md) | **A comma-separated `.grid.csv` opened directly shows only column `a`. Editing one cell removes all other columns.** Also after adding a column in Text and going back to Grid. | Reproduced |
+| [EDT-B1](code-review-2026-12-21/09-editors-tools.md) | **Folder page: Ctrl+A, then Delete deletes the parent folder.** The `..` row is selected too, and "drop nested items" removes everything else. The dialog asks about `".."`; confirming deletes the parent permanently, with files you never selected. Needs keyboard focus in the view. | Fixed (EPIC-253) |
+| [EDT-B2](code-review-2026-12-21/09-editors-tools.md) | **New File with a name that exists empties that file**, without a question. | Fixed (EPIC-253) |
+| [EDT-B3](code-review-2026-12-21/09-editors-tools.md) | Rename to a name that exists replaces the other file, without a question. | Fixed (EPIC-253) |
+| [EDC-B1](code-review-2026-12-21/08-editors-content.md) | **A comma-separated `.grid.csv` opened directly shows only column `a`. Editing one cell removes all other columns.** Also after adding a column in Text and going back to Grid. | Fixed (EPIC-253) |
 | [EDC-B2](code-review-2026-12-21/08-editors-content.md) | A failed editor switch leaves the page without its document. `[{"a":1},null]` to Grid is enough. | Reproduced |
 | [CORE-B6](code-review-2026-12-21/04-renderer-core.md) | Saving overwrites a change another program made to the file, without a question. Likely often: agents and Git edit the same files. | Reproduced |
 | [CORE-B5](code-review-2026-12-21/04-renderer-core.md) | Text typed while a save or a re-read is running is replaced by the disk version. Milliseconds for a local file, longer for archives and remote sources. Also NAV-B1, NAV-B2, EDC-B13. | Traced |
@@ -51,7 +51,7 @@ fixing**.
 | [CORE-B2](code-review-2026-12-21/04-renderer-core.md) | Unsaved edits to a file inside an archive are lost in the same cases. | Traced |
 | [CORE-B3](code-review-2026-12-21/04-renderer-core.md) | Locking an encrypted file, or unlocking it after a restart, drops unsaved edits. | Traced |
 | [CORE-B4](code-review-2026-12-21/04-renderer-core.md) | **Change Password encrypts twice; the new password then fails.** Recoverable: enter the old password, then the new one. | Traced |
-| [EDC-B3](code-review-2026-12-21/08-editors-content.md) | Edit Columns: swapping two keys loses the values of one. | Traced |
+| [EDC-B3](code-review-2026-12-21/08-editors-content.md) | Edit Columns: swapping two keys loses the values of one. | Fixed (EPIC-253) |
 | [EDC-B4](code-review-2026-12-21/08-editors-content.md) | Added or deleted grid rows revert after Compare mode. | Traced |
 | [EDC-B5](code-review-2026-12-21/08-editors-content.md) | CSV with a header: duplicate headers and extra fields are dropped on edit. | Traced |
 | [PLAT-B1](code-review-2026-12-21/02-board-platform.md) | An interrupted write breaks a board's storage: every later read fails. | Traced |
@@ -73,7 +73,7 @@ fixing**.
 
 | Bug | What happens | Checked |
 |---|---|---|
-| [UI-B1](code-review-2026-12-21/10-uikit-shell.md) | Confirmation dialogs get no keyboard focus, and Escape does not close them. The report adds that typing can reach the document behind. Regression from August. | Reproduced (focus, Escape) |
+| [UI-B1](code-review-2026-12-21/10-uikit-shell.md) | Confirmation dialogs get no keyboard focus, and Escape does not close them. The report adds that typing can reach the document behind. Regression from August. | Fixed (EPIC-253) |
 | [CAT-B1](code-review-2026-12-21/03-catalogs-tools.md) | Removing a toolset that was published in place breaks all toolset catalog functions, and nothing in the app repairs it. | Traced |
 | [CAT-B2](code-review-2026-12-21/03-catalogs-tools.md) | Release is always refused for toolsets and site extensions installed from a catalog. | Traced |
 | [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | A script that runs longer than its `call`, or overlaps another run, loses `ui`. | Traced |
@@ -200,10 +200,11 @@ unless it says otherwise.
 
 Small direct fixes. They do not wait for the refactoring that later removes the cause.
 
-- **0.1 Files:** EDT-B1 (guard only), EDT-B2, EDT-B3, EDC-B1, EDC-B3, BRW-B12. (CAT-B7: done in EPIC-252.)
+- **0.1 Files: done** in [EPIC-253](../epics/EPIC-253.md): EDT-B1 (guard and row exclusion, not EDT-2), EDT-B2 and EDT-B3
+  (through EDT-1), EDC-B1 (through EDC-1), EDC-B3, BRW-B12, and the Recycle Bin (D3). (CAT-B7: done in EPIC-252.)
 - **0.2 Privacy and security: done** in [EPIC-252](../epics/EPIC-252.md), with CAT-B7 (through CAT-6), EDC-B9 and BRW-B2
   (D5) added. BRW-B1, CORE-B11 with MAIN-B13, EDC-B8 (through EDC-7), MAIN-B20.
-- **0.3 Dialogs:** UI-B1, UI-B3 (Enter on Cancel submits), UI-B4 (empty titles).
+- **0.3 Dialogs: done** in EPIC-253: UI-B1, UI-B3 (Enter on Cancel submits), UI-B4 (empty titles), with UI-B2 added.
 - **0.4 Test runner:** AUT-B2, AUT-B3, AUT-B4. Early on purpose: everything later relies on these tests.
 - **0.5 US-2437:** PLAT-B4, B12 and B13 through PLAT-4 and PLAT-7, before the task closes.
 - **0.6 Quick wins:** SCR-B3, SCR-B7 (script errors lost their line number), CORE-B13 (links fail for Cyrillic paths),
@@ -213,8 +214,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
 
 - **1.1 Text document core:** CORE-1, CORE-2, CORE-3. Fixes CORE-B1 to B8 (B7 in part). **The most valuable epic here.**
 - **1.2 Durable files:** MAIN-7 and CORE-5, with PLAT-B1 and MAIN-B9.
-- **1.3 Grid write-back and editor switch:** EDC-1, EDC-2, EDC-3, and the EDC-B4 fix.
-- **1.4 Tree and link operations:** EDT-1, EDT-2, EDT-3, EDT-6.
+- **1.3 Grid write-back and editor switch:** EDC-2, EDC-3, and the EDC-B4 fix. (EDC-1: done in EPIC-253.)
+- **1.4 Tree and link operations:** EDT-2, EDT-3, EDT-6. (EDT-1: done in EPIC-253.)
 
 ### 5.3 Phase 2: owners for the remaining causes
 
@@ -334,15 +335,15 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | A script that outlives its `call` loses the `ui` global; overlapping runs mix their logs |
 | [SCR-B2](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | Ordinary scripts fail with `SyntaxError` or return `undefined` |
 | [SCR-B3](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | Non-ASCII text in a large MCP request is corrupted |
-| [EDC-B1](code-review-2026-12-21/08-editors-content.md) | High | Confirmed | Grid hides columns that are not in the remembered column settings; the next CSV edit deletes them |
+| [EDC-B1](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-253) | Grid hides columns that are not in the remembered column settings; the next CSV edit deletes them |
 | [EDC-B2](code-review-2026-12-21/08-editors-content.md) | High | Confirmed | A failed editor switch leaves the page without its document |
-| [EDC-B3](code-review-2026-12-21/08-editors-content.md) | High | Confirmed | Edit Columns loses data when keys are swapped or shifted |
+| [EDC-B3](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-253) | Edit Columns loses data when keys are swapped or shifted |
 | [EDC-B4](code-review-2026-12-21/08-editors-content.md) | High | Confirmed | Rows added or deleted in the Grid come back wrong after Compare mode |
 | [EDC-B5](code-review-2026-12-21/08-editors-content.md) | High | Confirmed | CSV with a header row: duplicate header names and extra fields are dropped on edit |
-| [EDT-B1](code-review-2026-12-21/09-editors-tools.md) | High | Confirmed | In a folder page, Ctrl+A then Delete deletes the parent folder |
-| [EDT-B2](code-review-2026-12-21/09-editors-tools.md) | High | Confirmed | New File with an existing name silently empties that file |
-| [EDT-B3](code-review-2026-12-21/09-editors-tools.md) | High | Confirmed | Rename onto an existing file replaces it silently |
-| [UI-B1](code-review-2026-12-21/10-uikit-shell.md) | High | Confirmed | Confirmation dialogs never take keyboard focus |
+| [EDT-B1](code-review-2026-12-21/09-editors-tools.md) | High | Fixed (EPIC-253) | In a folder page, Ctrl+A then Delete deletes the parent folder |
+| [EDT-B2](code-review-2026-12-21/09-editors-tools.md) | High | Fixed (EPIC-253) | New File with an existing name silently empties that file |
+| [EDT-B3](code-review-2026-12-21/09-editors-tools.md) | High | Fixed (EPIC-253) | Rename onto an existing file replaces it silently |
+| [UI-B1](code-review-2026-12-21/10-uikit-shell.md) | High | Fixed (EPIC-253) | Confirmation dialogs never take keyboard focus |
 | [NAV-B1](code-review-2026-12-21/11-navigability.md) | High | Confirmed | Text typed while a save is running is marked as saved, then replaced by the disk version |
 | [NAV-B2](code-review-2026-12-21/11-navigability.md) | High | Confirmed | An external file change can overwrite text typed while the file is being re-read |
 | [MAIN-B2](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Git commands that fail quietly are reported as success |
@@ -395,7 +396,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [BRW-B9](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A same-document navigation cancels an open permission prompt |
 | [BRW-B10](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A page can open a popup window that the user cannot close |
 | [BRW-B11](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | Typing `localhost:3000` in the URL bar searches the web |
-| [BRW-B12](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A failed save destroys both the old file and the new download |
+| [BRW-B12](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-253) | A failed save destroys both the old file and the new download |
 | [AUT-B3](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A test file that fails to import can disappear, and an empty selection exits 0 |
 | [AUT-B4](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | An aborted run loses its unreached tests and overwrites the rerun list |
 | [AUT-B5](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A snapshot makes response waits and board events go deaf |
@@ -442,9 +443,9 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [EDT-B14](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | A slow folder listing can replace the folder you moved to |
 | [EDT-B15](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | A failed file search says "No results" |
 | [EDT-B16](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Typing fast in a board's text setting can lose characters |
-| [UI-B2](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | Global shortcuts work behind an open modal dialog |
-| [UI-B3](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | Enter on Cancel submits the dialog |
-| [UI-B4](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | Four dialogs show an empty title |
+| [UI-B2](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Global shortcuts work behind an open modal dialog |
+| [UI-B3](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Enter on Cancel submits the dialog |
+| [UI-B4](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Four dialogs show an empty title |
 | [UI-B5](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | Dragging a file out of the Explorer tree switches off all tooltips |
 | [UI-B6](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | A tab dropped on an overlapping window does nothing |
 | [UI-B7](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | A tag typed just before Save is lost |

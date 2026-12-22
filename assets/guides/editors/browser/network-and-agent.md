@@ -105,7 +105,11 @@ setting is invalid shows an error panel instead of any webview — fix the setti
 - **Downloads.** A page may start one download on its own; each further download needs a click in the
   page, and a page that tries to download several files automatically is stopped with a notification.
   Save dialogs from one page open one after another, and a download waiting for its Save dialog pauses
-  after 32 MB until you choose where to save it.
+  after 32 MB until you choose where to save it. Saving over an existing file replaces it only once
+  the new file is complete; a read-only file, or one open in another program, cannot be replaced. When
+  a save fails, the old file and the download are both kept: choose **Save again…**, or **Dismiss** to
+  delete the download (**Clear** leaves it listed). An unsaved download is kept only while Persephone
+  is running.
 - **Alerts.** A page's alerts appear one at a time, titled with the site; from the second one you can
   tick **Prevent this page from creating additional dialogs**.
 - **Leaving a page with unsaved changes.** When the page asks before you leave it, choose **Leave** to

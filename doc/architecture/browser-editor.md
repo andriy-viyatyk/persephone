@@ -1515,6 +1515,18 @@ upgrade.
 - **Temp-file cap** — a download still waiting for its path pauses once its temp `.part` file reaches
   32 MB and resumes when the path is chosen; Cancel removes it as before.
 
+### Saving a finished download
+
+`src/main/replace-file.ts` owns replacing a file (`JsonFileStore` uses it too): `moveFileOver` renames
+the temp file over the target, and across volumes copies to a flushed sibling first, so the old file
+stays whole until the new one is in place. A save that fails leaves the entry `failed` with
+`canSaveAgain`, and the temp file is held for **Save again** (`downloads.saveAgain`). Only that row's
+Dismiss (`discardDownload`) deletes it; Clear skips it. The held file lasts while the app runs: it is
+not persisted, and the next start's temp cleanup removes it. A private download's held file is also
+deleted when its browser page is disposed, when its window is destroyed, and at quit. A private page
+moved to another window is not disposed; the entry stays with the source window and is not listed in
+the target, and is listed again if the page moves back.
+
 ## Scripting Facade
 
 Scripts access browser pages via `page.editor`, which returns a `BrowserEditorFacade`. Like all editor facades, this wraps the underlying `EditorModel` subclass (`BrowserEditor`) directly; the editor then composes focused sub-models — there is no separate view-model layer.

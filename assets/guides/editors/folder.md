@@ -67,7 +67,8 @@ nearest parent's. Breadcrumb navigation and image thumbnails also work for image
 such as `document.docx!word/media`. In writable local folders, a row's
 context menu keeps **Cut**, **Copy**, and **Paste** together, followed by the shared edit group
 **Rename**, **Delete**, **New File**, **New Folder**. Paste and new-item actions target the row's
-folder; for a file row, that is its parent folder.
+folder; for a file row, that is its parent folder. A new name that already exists or is not valid is
+refused and the dialog stays open with the reason; nothing is overwritten.
 
 ### Selecting multiple items
 
@@ -75,6 +76,19 @@ In local File Explorer folders, use `Ctrl`/`Shift`-click or `Ctrl+A` to select m
 `Delete` removes selected items after confirmation and `Escape` clears the selection. Copy, cut, and
 delete operate on the selected set. Right-click a selected row to see the set actions with item
 counts; applicable context-menu actions for the row you clicked may also appear.
+
+### Deleting
+
+In local folders (Explorer, folder pages, the script library panel and menu-bar folders), **Delete**
+moves files and folders to the Recycle Bin (Trash on Linux) after a question; **Cancel** has the focus.
+When an item cannot go there (on Windows: a network location, a drive without a bin, a switched-off
+bin, a file larger than the bin, or a name ending in a dot or space; anywhere: the system refuses,
+for example because a file is in use), a second question asks whether to delete it permanently.
+For several items that second question is asked once and lists them. Other trees (boards, Mneme,
+links) delete directly after their own confirmation.
+
+The `..` row opens the parent folder and accepts dropped items. It cannot be selected, renamed, deleted, copied or
+dragged, and `Ctrl+A` leaves it out; right-clicking it shows the menu of the open folder.
 
 ### Drag and drop
 

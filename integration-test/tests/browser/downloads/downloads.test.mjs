@@ -1,4 +1,5 @@
 // Open in Windows Default App and Show in Folder launch external programs and stay uncovered.
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
@@ -62,6 +63,47 @@ async function closeDownloadsPopup(ctx, pageId) {
 async function readDownload(ctx, savePath) {
     // callText preserves an exact file string that a valid JSON string could otherwise parse.
     return ctx.callText("fs.read", [savePath]);
+}
+
+/** Starts a slow download and creates its target file, holding "OLD", before the transfer ends. */
+async function startSlowDownloadOverExisting(ctx, name) {
+    const folder = path.join(await profileFolder(ctx), "test-downloads");
+    const target = path.join(folder, name);
+    const second = path.join(folder, name.replace(/\.txt$/, " (1).txt"));
+    removeTestFile(target);
+    removeTestFile(second);
+    await ctx.app.downloads.clearCompleted();
+    const page = await openBrowserPage(ctx, fixturePage(ctx, "downloads", "index.html"));
+    try {
+        await page.editor.waitFor({ selector: "#download-slow" });
+        await page.editor.evaluate(`() => {
+            document.querySelector("#download-slow").href = "/download?name=${name}&bytes=65536&chunks=32&ms=100";
+        }`);
+        await page.editor.click("#download-slow");
+        await waitForDownload(ctx, name, "downloading");
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(target, "OLD", { encoding: "utf8", flag: "wx" });
+    } catch (error) {
+        await closeBrowserPage(ctx, page);
+        throw error;
+    }
+    return { page, folder, target, second };
+}
+
+/** Removes a test's own target, whether it was left read-only, a folder or a file. */
+function removeTestFile(file) {
+    if (!fs.existsSync(file)) return;
+    fs.chmodSync(file, 0o777);
+    fs.rmSync(file, { recursive: true, force: true });
+}
+
+async function waitForSettledDownload(ctx, filename) {
+    const entries = await ctx.waitFor(
+        (activeContext) => activeContext.app.downloads.downloads,
+        (downloads) => ["completed", "failed"].includes(newestDownload(downloads, filename)?.status),
+        { timeout: 20000 },
+    );
+    return newestDownload(entries, filename);
 }
 
 export default [
@@ -267,4 +309,70 @@ export default [
             await untrustBoard(ctx, root);
         }
     }, { requires: ["launch"] }),
+
+    test("a failed save keeps the old file and the download, and Save again completes it", async (ctx) => {
+        const name = "us2449-kept.txt";
+        const { page, target, second } = await startSlowDownloadOverExisting(ctx, name);
+        try {
+            // Windows refuses to rename over a read-only file; elsewhere a folder blocks the name.
+            if (process.platform === "win32") {
+                fs.chmodSync(target, 0o444);
+            } else {
+                fs.rmSync(target);
+                fs.mkdirSync(target);
+            }
+
+            const failed = await waitForSettledDownload(ctx, name);
+            ctx.expect(failed.status).toBe("failed");
+            if (process.platform === "win32") ctx.expect(fs.readFileSync(target, "utf8")).toBe("OLD");
+            ctx.expect(failed.error).toContain("Failed to save download");
+            ctx.expect(failed.error.includes(".part")).toBe(false);
+            ctx.expect(failed.canSaveAgain).toBe(true);
+
+            await ctx.app.downloads.clearCompleted();
+            const kept = newestDownload(await ctx.app.downloads.downloads, name);
+            ctx.expect(kept?.id).toBe(failed.id);
+
+            await openDownloadsPopup(ctx, page.id);
+            await activatePage(ctx, page.id);
+            await ctx.app.window.screen.click('[data-name="downloads-save-again"]');
+
+            const entries = await ctx.waitFor(
+                (activeContext) => activeContext.app.downloads.downloads,
+                (downloads) => downloads.find((item) => item.id === failed.id)?.status === "completed",
+            );
+            const completed = entries.find((item) => item.id === failed.id);
+            ctx.expect(completed.savePath).toBe(second);
+            ctx.expect(fs.readFileSync(second, "utf8")).toBe(expectedBody(65536));
+            if (process.platform === "win32") ctx.expect(fs.readFileSync(target, "utf8")).toBe("OLD");
+        } finally {
+            try {
+                const entry = (await ctx.app.downloads.downloads).find((item) => item.canSaveAgain);
+                if (entry) await ctx.app.downloads.discardDownload(entry.id);
+            } catch {
+                // Best-effort discard of a kept test download.
+            }
+            removeTestFile(target);
+            removeTestFile(second);
+            await closeDownloadsPopup(ctx, page.id);
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("saving over an existing file replaces it", async (ctx) => {
+        const name = "us2449-replace.txt";
+        const { page, folder, target, second } = await startSlowDownloadOverExisting(ctx, name);
+        try {
+            const settled = await waitForSettledDownload(ctx, name);
+            ctx.expect(settled.status).toBe("completed");
+            ctx.expect(settled.savePath).toBe(target);
+            ctx.expect(fs.readFileSync(target, "utf8")).toBe(expectedBody(65536));
+            const partial = fs.readdirSync(folder).filter((file) => file.startsWith("us2449-replace") && file.endsWith(".part"));
+            ctx.expect(partial.length).toBe(0);
+        } finally {
+            removeTestFile(target);
+            removeTestFile(second);
+            await closeBrowserPage(ctx, page);
+        }
+    }),
 ];

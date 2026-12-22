@@ -17,6 +17,7 @@ import type { GridModelCapability } from "../../uikit/DataGrid";
 import { t } from "../../../shared/i18n/t";
 import { matchesSearchWords } from "./tree-search-filter";
 import { joinTreeChild } from "./tree-path";
+import { isParentRow } from "../../content/tree-providers/parent-row";
 
 // =============================================================================
 // Types
@@ -253,7 +254,7 @@ export class CategoryViewModel extends TComponentModel<
             // Drop anything that no longer exists — a file deleted here or removed
             // externally must not stay selected and be acted on by the next batch action.
             const kept = selectedHrefs.filter(
-                (href) => items.some((i) => sameHref(i.href, href)),
+                (href) => selectableItems(items).some((i) => sameHref(i.href, href)),
             );
 
             this.state.update((s) => {
@@ -283,8 +284,12 @@ export class CategoryViewModel extends TComponentModel<
     };
 
     setSelection = (hrefs: string[]) => {
-        if (sameHrefs(this.state.get().selectedHrefs, hrefs)) return;
-        this.state.update((s) => { s.selectedHrefs = hrefs; });
+        // `category` check: during a navigation `items` still holds the previous folder's listing.
+        const parents = this.state.get().items
+            .filter((i) => isParentRow(i) && i.category === this.props.category);
+        const next = hrefs.filter((href) => !parents.some((i) => sameHref(i.href, href)));
+        if (sameHrefs(this.state.get().selectedHrefs, next)) return;
+        this.state.update((s) => { s.selectedHrefs = next; });
     };
 
     /**
@@ -295,7 +300,7 @@ export class CategoryViewModel extends TComponentModel<
      */
     selectionItems = (): ITreeProviderItem[] => {
         const { filteredItems, selectedHrefs } = this.state.get();
-        return filteredItems.filter(
+        return selectableItems(filteredItems).filter(
             (i) => selectedHrefs.some((href) => sameHref(href, i.href)),
         );
     };
@@ -338,6 +343,11 @@ export class CategoryViewModel extends TComponentModel<
      * without forwarding their own modifiers.
      */
     onItemClick = (item: ITreeProviderItem, e?: MouseEvent) => {
+        // Not passed to the parent: that would move the shared Explorer selection onto "..".
+        if (isParentRow(item)) {
+            if (!e?.ctrlKey && !e?.shiftKey) this.resetSelection();
+            return;
+        }
         if (!this.props.multiSelect) {
             this.props.onItemClick?.(item);
             return;
@@ -350,7 +360,7 @@ export class CategoryViewModel extends TComponentModel<
         if (e?.shiftKey) {
             const from = this.anchorIndex() ?? index;
             const [lo, hi] = from <= index ? [from, index] : [index, from];
-            this.setSelection(filteredItems.slice(lo, hi + 1).map((i) => i.href));
+            this.setSelection(selectableItems(filteredItems.slice(lo, hi + 1)).map((i) => i.href));
             return; // anchor unchanged — successive Shift+clicks pivot on the same row
         }
         if (e?.ctrlKey) {
@@ -392,7 +402,7 @@ export class CategoryViewModel extends TComponentModel<
         if (!this.props.multiSelect) return;
         if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a") {
             e.preventDefault();
-            this.setSelection(this.state.get().filteredItems.map((i) => i.href));
+            this.setSelection(selectableItems(this.state.get().filteredItems).map((i) => i.href));
             return;
         }
         if (e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -447,8 +457,14 @@ export class CategoryViewModel extends TComponentModel<
      * Returns false when there is nothing to drag, letting the caller fall back to the
      * in-process trait drag.
      */
-    handleOsDragStart = (item: ITreeProviderItem, e: DragEvent): boolean =>
-        this.itemController.handleOsDragStart(item, e);
+    handleOsDragStart = (item: ITreeProviderItem, e: DragEvent): boolean => {
+        // The views call this before starting any drag, so cancelling here stops both kinds.
+        if (isParentRow(item)) {
+            e.preventDefault();
+            return true;
+        }
+        return this.itemController.handleOsDragStart(item, e);
+    };
 
     // ── Drop  ────────────────────────────────────────────────────
     //
@@ -580,8 +596,11 @@ export class CategoryViewModel extends TComponentModel<
 
     // ── Context menus ────────────────────────────────────────────────────
 
-    onItemContextMenu = (item: ITreeProviderItem, event: MouseEvent) =>
+    onItemContextMenu = (item: ITreeProviderItem, event: MouseEvent) => {
+        // Unhandled, the event reaches the background menu of the open folder.
+        if (isParentRow(item)) return;
         this.itemController.onItemContextMenu(item, event);
+    };
 
     onBackgroundContextMenu = (event: MouseEvent) =>
         this.itemController.onBackgroundContextMenu(event);
@@ -598,6 +617,9 @@ export class CategoryViewModel extends TComponentModel<
 // =============================================================================
 // Pure utility functions
 // =============================================================================
+
+/** The items a selection may name: all but the ".." row. */
+const selectableItems = (items: ITreeProviderItem[]) => items.filter((i) => !isParentRow(i));
 
 function filterItems(items: ITreeProviderItem[], searchText: string): ITreeProviderItem[] {
     if (!searchText) return items;

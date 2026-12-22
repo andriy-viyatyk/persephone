@@ -16,6 +16,10 @@ export interface IDownloads {
     cancelDownload(id: string): void;
     openDownload(id: string): void;
     showInFolder(id: string): void;
+    /** For a failed entry with `canSaveAgain`: opens the Save dialog; cancelling it changes nothing. */
+    saveAgain(id: string): void;
+    /** Delete a failed entry with `canSaveAgain`, and its unsaved file. */
+    discardDownload(id: string): void;
     clearCompleted(): void;
 
     // Initialize (internal)

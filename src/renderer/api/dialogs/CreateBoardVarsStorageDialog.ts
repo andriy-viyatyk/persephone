@@ -1,5 +1,6 @@
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
+import { isDialogSubmitKey } from "../../uikit/Dialog/dialog-keys";
 import { fs } from "../../api/fs";
 import { ui } from "../../api/ui";
 import { settings } from "../../api/settings";
@@ -25,7 +26,7 @@ class CreateBoardVarsStorageDialogModel extends TDialogModel<
     private viewDisposed = false;
 
     handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === "Enter") {
+        if (isDialogSubmitKey(event)) {
             event.preventDefault();
             void this.submit();
         }

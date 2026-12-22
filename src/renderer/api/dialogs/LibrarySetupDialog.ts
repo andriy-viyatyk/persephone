@@ -1,5 +1,6 @@
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
+import { isDialogSubmitKey } from "../../uikit/Dialog/dialog-keys";
 import { fs } from "../../api/fs";
 import { settings } from "../../api/settings";
 import { ui } from "../../api/ui";
@@ -74,7 +75,7 @@ export class LibrarySetupDialogModel extends TDialogModel<LibrarySetupDialogStat
     };
 
     handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === "Enter" && this.state.get().folderPath.trim()) {
+        if (isDialogSubmitKey(event) && this.state.get().folderPath.trim()) {
             event.preventDefault();
             void this.link();
         }

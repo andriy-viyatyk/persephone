@@ -55,7 +55,7 @@ interface DownloadItemResources {
 }
 
 function rowShapeKey(entry: DownloadEntry): string {
-    return JSON.stringify([entry.id, entry.filename, entry.status, entry.savePath ?? "", entry.error ?? ""]);
+    return JSON.stringify([entry.id, entry.filename, entry.status, entry.savePath ?? "", entry.error ?? "", entry.canSaveAgain ?? false]);
 }
 
 function downloadProgress(entry: DownloadEntry): number {
@@ -130,7 +130,7 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
 
     private renderDownloads(downloadEntries: DownloadEntry[]): void {
         const hasCompleted = downloadEntries.some((entry) =>
-            entry.status === "completed" || entry.status === "failed" || entry.status === "cancelled");
+            entry.status === "completed" || (entry.status === "failed" && !entry.canSaveAgain) || entry.status === "cancelled");
         this.syncClearButton(hasCompleted);
         // Progress events arrive every half second; rebuilding the rows each time replaced the
         // Cancel button under the pointer, so a click could be lost. Update progress in place.
@@ -282,13 +282,22 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
                 onClick: () => { void downloads.showInFolder(id); },
             }));
         }
+        if (entry.canSaveAgain) {
+            addButton(new ButtonView({
+                name: "downloads-save-again",
+                size: "sm",
+                variant: "ghost",
+                onClick: () => { void downloads.saveAgain(id); },
+                children: t("browser.downloadsSaveAgain"),
+            }));
+        }
         if (status === "failed" || status === "cancelled") {
             addButton(new IconButtonView({
                 name: "downloads-dismiss",
                 size: "sm",
                 title: t("browser.downloadsDismiss"),
                 icon: "close",
-                onClick: this.clearCompleted,
+                onClick: entry.canSaveAgain ? () => { void downloads.discardDownload(id); } : this.clearCompleted,
             }));
         }
         itemPanel.append(buttonsPanel);

@@ -102,7 +102,9 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
             maxWidth: 640,
             children: contentChildren,
         });
-        const dialogView = new DialogView({
+        const dialogView: DialogView = new DialogView({
+            // Changed permissions have no harmless answer (both buttons change the trust), so no button is focused.
+            initialFocus: change ? () => dialogView.root : undefined,
             name: change ? "board-permission-change-dialog" : "trust-board-dialog",
             onEscape: () => model.close(change ? undefined : false),
             children: contentView.root,

@@ -46,9 +46,10 @@ export class TextDialogView extends VanillaView<DialogViewProps> {
             height: state.height || 400,
             children: contentChildren,
         });
-        const dialogView = new DialogView({
+        const dialogView: DialogView = new DialogView({
             name: "text-dialog",
-            autoFocus: false,
+            // Monaco loads late: the shell holds the keyboard until the editor takes it.
+            initialFocus: () => dialogView.root,
             onKeyDown: (event) => model.handleKeyDown(event),
             children: contentView.root,
         });
@@ -64,12 +65,12 @@ export class TextDialogView extends VanillaView<DialogViewProps> {
 
     protected onMount(): void {
         this.contentView.mount();
+        this.syncButtons();
+        this.dialogView.mount();
         const editorView = this.child(new MonacoEditorHostView(this.editorProps()));
         this.editorView = editorView;
         this.editorHost.append(editorView.root);
         editorView.mount();
-        this.syncButtons();
-        this.dialogView.mount();
         this.bind(this.model.state, (state) => state.title ?? "", (title) => {
             this.contentView.setTitle(title);
         });
@@ -98,7 +99,7 @@ export class TextDialogView extends VanillaView<DialogViewProps> {
                 renderLineHighlight: state.readOnly ? "none" : "line",
                 domReadOnly: state.readOnly ?? true,
             },
-            onMount: (host) => host.getEditor().focus(),
+            onMount: (host) => { if (!this.dialogView.isCovered) host.getEditor().focus(); },
         };
     }
 

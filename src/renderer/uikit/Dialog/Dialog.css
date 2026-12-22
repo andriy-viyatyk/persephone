@@ -43,6 +43,12 @@
         border-left: 1px solid var(--color-border-default, var(--color-border-light, transparent));
     }
 
+    /* The first focus is programmatic, so :focus-visible does not match after a mouse click. */
+    .dialog-shell [data-type="button"]:focus {
+        outline: 2px solid var(--color-border-active, currentColor);
+        outline-offset: 1px;
+    }
+
     .dialog-content-shell {
         display: flex;
         flex-direction: column;

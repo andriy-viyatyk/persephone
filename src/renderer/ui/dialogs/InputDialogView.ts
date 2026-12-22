@@ -21,6 +21,7 @@ type InputDialogModel = TDialogModel<InputDialogProps, InputResult | undefined> 
     handleKeyDown(event: KeyboardEvent): void;
     setValue(value: string): void;
     setSelectedOption(option: string): void;
+    press(button: string): Promise<boolean>;
 };
 
 type DialogButtonViewItem = { index: number; button: DialogButtonDefinition };
@@ -33,6 +34,8 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
     private inputElement: HTMLInputElement | undefined;
     private readonly messageElement: HTMLSpanElement;
     private readonly buttonsPanel: HTMLDivElement;
+    private readonly inputPanel: HTMLDivElement;
+    private errorElement: HTMLSpanElement | undefined;
     private readonly radioGroupView: RadioGroupView | undefined;
     private readonly buttonList: KeyedList<DialogButtonViewItem, number, HTMLButtonElement>;
     private readonly buttonViews = new Map<HTMLButtonElement, ButtonView>();
@@ -99,6 +102,7 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
         this.inputView = this.child(inputView);
         this.messageElement = messageElement;
         this.buttonsPanel = buttonsPanel;
+        this.inputPanel = inputPanel;
         this.radioGroupView = radioGroupView ? this.child(radioGroupView) : undefined;
         this.buttonList = new KeyedList(this.buttonsPanel, {
             keyOf: (button) => button.index,
@@ -129,15 +133,13 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
         this.bind(this.model.state, (state) => state.message, (message) => {
             this.messageElement.textContent = message;
         });
-        this.bind(this.model.state, (state) => state.title, (title) => {
-            this.contentView.setTitle(title);
-        });
-        this.bind(this.model.state, (state) => state.value ?? "", (value) => {
-            this.inputView.update({
-                name: "input-dialog-input",
-                value,
-                onChange: this.model.setValue,
-            });
+        this.bind(this.model.state, (state) => state.value ?? "", () => this.syncInput());
+        this.bind(this.model.state, (state) => state.error ?? "", (error) => this.syncError(error));
+        this.bind(this.model.state, (state) => state.busy ?? false, (busy) => {
+            this.syncInput();
+            this.syncButtons((this.model.state.get().buttons ?? []) as DialogButtonDefinition[]);
+            // The pressed button is now disabled and would lose the focus; Escape must keep working meanwhile.
+            if (busy) this.inputElement?.focus();
         });
         this.bind(this.model.state, (state) => state.buttons ?? [], (buttons) => {
             this.syncButtons(buttons as DialogButtonDefinition[]);
@@ -160,21 +162,39 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
         }));
     }
 
+    private syncInput(): void {
+        const state = this.model.state.get();
+        this.inputView.update({
+            name: "input-dialog-input",
+            value: state.value ?? "",
+            onChange: this.model.setValue,
+            readOnly: state.busy,
+        });
+    }
+
+    private syncError(error: string): void {
+        if (!error) {
+            this.errorElement?.remove();
+            this.errorElement = undefined;
+            return;
+        }
+        if (!this.errorElement) {
+            this.errorElement = createTextElement(error, { color: "error", size: "sm" });
+            this.errorElement.dataset.name = "input-dialog-error";
+            this.inputPanel.append(this.errorElement);
+        }
+        this.errorElement.textContent = error;
+    }
+
     private syncButtons(buttons: DialogButtonDefinition[]): void {
         this.buttonList.update(buttons.map((button, index) => ({ button, index })));
     }
 
     private buttonProps(index: number, button: DialogButtonDefinition): ButtonViewProps {
+        const state = this.model.state.get();
         return {
-            onClick: () => {
-                const state = this.model.state.get();
-                void this.model.close({
-                    value: state.value ?? "",
-                    button: button.id,
-                    buttonLabel: dialogButtonLabel(button),
-                    selectedOption: state.selectedOption,
-                });
-            },
+            disabled: Boolean(state.busy) && state.submit?.button === button.id,
+            onClick: () => { void this.model.press(button.id); },
             children: dialogButtonLabel(button),
         };
     }

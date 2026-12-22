@@ -50,7 +50,9 @@ The right panel shows the contents of the selected folder:
 - Right-click a file or folder for the clipboard group **Cut**, **Copy**, **Paste**, followed by
   the shared edit group **Rename**, **Delete**, **New File**, **New Folder**. On a file row, Paste
     and the new-item actions target its parent folder; on a folder row, they target that folder.
-    File clipboard copy and cut work on Windows and Linux. Clipboard history is available on Windows;
+    **Delete** asks first and then moves local files and folders to the Recycle Bin (Trash on
+    Linux); when that is not possible, a second question comes before anything is deleted
+    permanently. File clipboard copy and cut work on Windows and Linux. Clipboard history is available on Windows;
     it is unavailable on Linux; GNOME Wayland has no supported way for apps to watch the clipboard.
 - Right-click a folder for **Open Terminal here** (Windows and Linux — see [Open Terminal here](file-explorer-and-panels.md#open-terminal-here))
 - Search files by name with `Ctrl+F` when the file explorer is active

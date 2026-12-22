@@ -702,8 +702,57 @@ async function createSubscription(targetPath: string, options: PathWatchSubscrib
     return { id, dispose: () => removeSubscription(id) };
 }
 
+/**
+ * Closes every watch inside `targetInput` before it is removed: the Windows shell never answers when a watched
+ * subfolder is inside the folder it moves. Returns `finish(removed)`, which ends those watches as removed or
+ * restores them.
+ */
+async function releaseWatchersInside(targetInput: string): Promise<(removed: boolean) => void> {
+    const resolved = normalizePath(targetInput).path;
+    // A link is removed by itself; watches of its target stay. So only the parent of a link is canonicalized.
+    const isLink = await fs.promises.lstat(resolved).then(stats => stats.isSymbolicLink(), () => false);
+    const target = isLink
+        ? path.join(await canonicalPath(path.dirname(resolved)), path.basename(resolved))
+        : await canonicalPath(resolved);
+    const token = moveId();
+    const released: WatcherRecord[] = [];
+    for (const watcher of watchers.values()) {
+        if (!isPathInside(target, watcher.root)) continue;
+        released.push(watcher);
+        watcher.suspensionOwners.add(token);
+        const handle = watcher.watcher;
+        watcher.watcher = undefined;
+        try { handle?.close(); }
+        catch (error: unknown) { watcher.lastError = errMessage(error, "Failed to suspend filesystem watcher."); }
+    }
+    return (removed: boolean) => {
+        for (const watcher of released) {
+            if (watchers.get(watcher.id) !== watcher) continue;
+            if (removed) {
+                for (const id of [...watcher.subscriptionIds]) {
+                    const subscription = subscriptions.get(id);
+                    if (!subscription) continue;
+                    subscription.pending.clear();
+                    // A subscriber may ignore a bare `ended` before its first batch, so report the deletion first.
+                    sendBatch(subscription, { changes: [{ path: subscription.path, type: "deleted" }] });
+                }
+                endWatcher(watcher, "removed");
+                continue;
+            }
+            watcher.suspensionOwners.delete(token);
+            try {
+                if (watcher.suspensionOwners.size === 0 && watcher.successfulMoveIds.size === 0
+                    && fs.statSync(watcher.root).isDirectory()) openWatcherHandle(watcher);
+            } catch (error: unknown) {
+                watcher.lastError = errMessage(error, "Failed to restore filesystem watcher.");
+            }
+        }
+    };
+}
+
 export const pathWatchService = {
     subscribe: createSubscription,
+    releaseWatchersInside,
     beginMove,
     completeMove,
     unsubscribeOwner(owner: PathWatchOwner): void {

@@ -18,7 +18,7 @@ import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
 import { TreeTransfer, type TreeConflictAction, type TreeTransferResult } from "../../content/tree-providers/TreeTransfer";
-import { joinTreeItemPath, treeItemListPath, treePathBasename } from "./tree-provider-path";
+import { resolveNewChild, treeItemListPath, treePathBasename } from "./tree-provider-path";
 import { showTreeTransferConflictDialog } from "../../api/dialogs/TreeTransferConflictDialog";
 import { showTextDialog } from "../../api/dialogs/TextDialog";
 import { createProgress } from "../../uikit/Progress/progressModel";
@@ -90,7 +90,7 @@ export async function moveTreeItemsWithResults(
                 const inside = capability.isInside(sourcePath, target.path);
                 if (inside !== false) throw new Error(t("dialogs.treeTransferFailed"));
             }
-            const newPath = joinTreeItemPath(provider, target.path, item.title);
+            const newPath = await resolveNewChild(provider, target.path, item.title);
             await provider.rename(sourcePath, newPath);
             outcomes.push({ source: item, destinationPath: newPath, status: "moved", failures: [] });
         } catch (error: unknown) {
@@ -356,8 +356,6 @@ export async function moveItemsInto(
         if (!(await moveFilesInto(provider, remaining, target))) return false;
     } else if (provider.rename && remaining.length === 1) {
         const source = remaining[0];
-        const newPath = joinTreeItemPath(provider, targetPath, source.title);
-
         const bt = await ui.confirm(
             t("menus.moveOneConfirmation", { name: source.title, target: target.title }),
             { title: t("menus.move"), buttons: [DialogButton.move, DialogButton.cancel] },
@@ -365,6 +363,7 @@ export async function moveItemsInto(
         if (bt !== DialogButton.move) return false;
 
         try {
+            const newPath = await resolveNewChild(provider, targetPath, source.title);
             await provider.rename(source.href, newPath);
         } catch (err) {
             ui.notify(errMessage(err, t("menus.failedToMove")), "warning");

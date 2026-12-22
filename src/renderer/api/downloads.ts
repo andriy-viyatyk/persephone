@@ -53,6 +53,8 @@ class Downloads extends TModel<DownloadsState> implements IDownloads {
                 const dl = s.downloads.find((d) => d.id === data.id);
                 if (dl) {
                     dl.status = "awaitingPath";
+                    delete dl.error;
+                    delete dl.canSaveAgain;
                     dl.receivedBytes = data.receivedBytes;
                     dl.totalBytes = data.totalBytes;
                 }
@@ -63,6 +65,8 @@ class Downloads extends TModel<DownloadsState> implements IDownloads {
                     const dl = s.downloads.find((d) => d.id === data.id);
                     if (dl) {
                         dl.status = "completed";
+                        delete dl.error;
+                        delete dl.canSaveAgain;
                         // Progress events are throttled, so the last one can lag behind the finished size.
                         dl.receivedBytes = data.receivedBytes;
                         dl.totalBytes = data.totalBytes;
@@ -78,6 +82,7 @@ class Downloads extends TModel<DownloadsState> implements IDownloads {
                     if (dl) {
                         dl.status = data.error === "Cancelled" ? "cancelled" : "failed";
                         dl.error = data.error;
+                        dl.canSaveAgain = data.canSaveAgain;
                     }
                 });
             }));
@@ -108,6 +113,14 @@ class Downloads extends TModel<DownloadsState> implements IDownloads {
 
     cancelDownload = (id: string) => api.cancelDownload(id);
     openDownload = (id: string) => api.openDownload(id);
+    saveAgain = (id: string) => api.saveDownloadAgain(id);
+    discardDownload = (id: string) => api.discardDownload(id);
+    /** Delete the unsaved downloads of a private page that is closing. */
+    discardUnsaved = (privateOwnerId: string): void => {
+        for (const download of downloadsInScope(this.state.get().downloads, privateOwnerId)) {
+            if (download.canSaveAgain) void this.discardDownload(download.id);
+        }
+    };
     showInFolder = (id: string) => api.showDownloadInFolder(id);
     /** Clear finished normal downloads, or those of one private page. */
     clearCompleted = (privateOwnerId?: string) => api.clearCompletedDownloads(privateOwnerId);

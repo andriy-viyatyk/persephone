@@ -1,20 +1,52 @@
+import { execFile } from "node:child_process";
 import { promises as nodeFs } from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 import { isWindows } from "../../../../src/shared/platform.ts";
 import { test } from "../../../lib/context.mjs";
 import {
     chooseTreeMenuItem,
     answerInputDialog,
     closeExplorerFixture,
+    dialogText,
     explorerItems,
     explorerRowRef,
     explorerRowRefs,
+    focusedButton,
+    moveToTrashLabel,
     openExplorerFixture,
     openTreeContextMenu,
     selectedExplorerRows,
     waitForExplorerEntry,
 } from "../../helpers/sidebar-helpers.mjs";
-import { shellPagePath } from "../../helpers/shell-helpers.mjs";
+import { closePendingDialog, shellPagePath } from "../../helpers/shell-helpers.mjs";
+
+// US-2447. Items named `persephone-ui-test-bin-*` skip the test trash folder and meet the real Recycle Bin.
+const BIN_PREFIX = "persephone-ui-test-bin-";
+const press = (ctx, key) => ctx.call("window.screen.pressKey", [key], { dialog: true });
+const clickButton = (ctx, label) => ctx.call("window.screen.click", [`text=${JSON.stringify(label)}`], { dialog: true });
+const waitForDialogText = (ctx, part) => ctx.waitFor(() => dialogText(ctx), (text) => text.includes(part));
+const waitForNoDialog = (ctx) => ctx.waitFor(() => dialogText(ctx), (text) => text === "");
+const waitForGone = (ctx, target) => ctx.waitFor(() => ctx.app.fs.exists(target), (exists) => exists === false);
+
+/** Ask to delete a row from its context menu; the row is never opened. */
+async function askToDelete(ctx, name) {
+    await openTreeContextMenu(ctx, name);
+    await chooseTreeMenuItem(ctx, "delete");
+}
+
+/** The first question names the bin, and nothing but Cancel has the focus. */
+async function expectBinQuestion(ctx) {
+    await waitForDialogText(ctx, isWindows ? "to the Recycle Bin?" : "to Trash?");
+    await ctx.waitFor(() => focusedButton(ctx), (text) => text === "Cancel");
+}
+
+/** A file of 4 TiB that takes no disk space: larger than any Recycle Bin. */
+async function createSparseFile(filePath) {
+    await nodeFs.writeFile(filePath, "");
+    await promisify(execFile)("fsutil", ["sparse", "setflag", filePath]);
+    await nodeFs.truncate(filePath, 4 * 1024 ** 4);
+}
 
 export default [
     test("Explorer keeps native filename separators distinct during rename", async (ctx) => {
@@ -111,6 +143,115 @@ export default [
         }
     }),
 
+    test("New File, New Folder and Rename never replace an existing item", async (ctx) => {
+        const fixtureFolder = "us-2446/explorer-new-name";
+        const fixture = await openExplorerFixture(ctx, fixtureFolder, {
+            "keep.txt": "Keep me.\n",
+            "other.txt": "Other.\n",
+            "Case.txt": "Case.\n",
+            "sub/.keep": "placeholder\n",
+        });
+        const filePath = (name) => ctx.fixture(`${fixtureFolder}/${name}`);
+        const readText = (name) => nodeFs.readFile(filePath(name), "utf8");
+        const input = '[data-name="input-dialog-input"] input';
+        const dialogCount = (context) => context.call("dialogs.count", undefined, { dialog: true });
+        // The real keys: the text goes into the focused field and Enter is pressed with no target.
+        const enter = async (value) => {
+            await ctx.waitFor(dialogCount, (count) => count === 1);
+            if (value !== undefined) await ctx.call("window.screen.type", [input, value], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Enter"], { dialog: true });
+        };
+        const openFromMenu = async (row, item) => {
+            await openTreeContextMenu(ctx, row);
+            await chooseTreeMenuItem(ctx, item);
+        };
+        const pressF2 = async (row) => {
+            const ref = await explorerRowRef(ctx, row);
+            await ctx.call("window.screen.pressKey", ["F2", { target: { ref } }], { dialog: true });
+        };
+        const answered = () => ctx.waitFor(
+            async (context) => {
+                const count = await dialogCount(context);
+                return { count, error: count ? await context.call("dialogs[0].error", undefined, { dialog: true }).catch(() => "") : "" };
+            },
+            (state) => state.count === 0 || Boolean(state.error),
+        );
+        const expectRefused = async (name) => {
+            const state = await answered();
+            ctx.expect(state.count).toBe(1);
+            ctx.expect(state.error ?? "").toContain(name);
+        };
+        const expectClosed = () => ctx.waitFor(dialogCount, (count) => count === 0);
+        try {
+            await openFromMenu("other.txt", "new-file");
+            await enter("keep.txt");
+            await answered();
+            ctx.expect(await readText("keep.txt")).toBe("Keep me.\n");
+            await expectRefused("keep.txt");
+            await enter("fresh.txt");
+            await expectClosed();
+            await waitForExplorerEntry(ctx, fixture.pageId, "fresh.txt");
+            ctx.expect(await readText("fresh.txt")).toBe("");
+
+            await openFromMenu("other.txt", "new-folder");
+            // Answered with the button this time: the field must have the focus again after the refusal.
+            await ctx.waitFor(dialogCount, (count) => count === 1);
+            await ctx.call("window.screen.type", [input, "sub"], { dialog: true });
+            await clickButton(ctx, "Create");
+            await expectRefused("sub");
+            await ctx.waitFor(
+                () => ctx.call("window.screen.evaluate", ["() => Boolean(document.activeElement?.closest('[data-name=input-dialog-input]'))"], { dialog: true }),
+                Boolean,
+            );
+            await enter("made");
+            await expectClosed();
+            await waitForExplorerEntry(ctx, fixture.pageId, "made");
+            ctx.expect((await nodeFs.stat(filePath("made"))).isDirectory()).toBe(true);
+
+            await openFromMenu("other.txt", "rename");
+            await enter("keep.txt");
+            await answered();
+            ctx.expect(await readText("keep.txt")).toBe("Keep me.\n");
+            ctx.expect(await readText("other.txt")).toBe("Other.\n");
+            await expectRefused("keep.txt");
+            await enter("a/b.txt");
+            await ctx.waitFor(
+                (context) => context.call("dialogs[0].error", undefined, { dialog: true }),
+                (error) => String(error).includes("a/b.txt"),
+            );
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await expectClosed();
+
+            await pressF2("other.txt");
+            await enter();
+            await expectClosed();
+            ctx.expect(await readText("other.txt")).toBe("Other.\n");
+
+            await pressF2("Case.txt");
+            await enter("case.txt");
+            await expectClosed();
+            await ctx.waitFor(() => nodeFs.readdir(fixture.folderPath), (names) => names.includes("case.txt"));
+            await waitForExplorerEntry(ctx, fixture.pageId, "case.txt");
+            ctx.expect(await readText("case.txt")).toBe("Case.\n");
+
+            if (!isWindows) {
+                await nodeFs.writeFile(filePath("Case.txt"), "Upper.\n");
+                await waitForExplorerEntry(ctx, fixture.pageId, "Case.txt");
+                await pressF2("Case.txt");
+                await enter("case.txt");
+                await expectRefused("case.txt");
+                ctx.expect(await readText("case.txt")).toBe("Case.\n");
+                ctx.expect(await readText("Case.txt")).toBe("Upper.\n");
+                await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+                await expectClosed();
+            }
+        } finally {
+            await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
+        }
+    }),
+
     test("Explorer context menu creates, renames, and deletes fixture entries", async (ctx) => {
         const fixtureFolder = "us-2039/explorer-file-operations-reviewed";
         const fixture = await openExplorerFixture(ctx, fixtureFolder, {
@@ -168,7 +309,7 @@ export default [
 
             await openTreeContextMenu(ctx, "renamed.txt");
             await chooseTreeMenuItem(ctx, "delete");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.click", ['text="Delete"'], { dialog: true });
+            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.click", [`text=${JSON.stringify(moveToTrashLabel)}`], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("renamed.txt")), (exists) => exists === false);
             await waitForExplorerEntry(ctx, fixture.pageId, "renamed.txt", false);
 
@@ -186,13 +327,13 @@ export default [
                 Boolean,
             );
             await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.pressKey", ["Delete"], { dialog: true });
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
+            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].click", [moveToTrashLabel], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("keyboard-delete.txt")), (exists) => exists === false);
             await waitForExplorerEntry(ctx, fixture.pageId, "keyboard-delete.txt", false);
 
             await openTreeContextMenu(ctx, "renamed-folder");
             await chooseTreeMenuItem(ctx, "delete");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.click", ['text="Delete"'], { dialog: true });
+            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.click", [`text=${JSON.stringify(moveToTrashLabel)}`], { dialog: true });
             const folderDeletion = await ctx.waitFor(
                 async (activeContext) => ({
                     stat: await activeContext.app.fs.stat(filePath("renamed-folder")),
@@ -249,6 +390,137 @@ export default [
             await closeExplorerFixture(ctx, fixture);
         }
     }, { requires: ["desktop", "windows"] }),
+
+    test("Explorer Delete moves a file to the Recycle Bin", async (ctx) => {
+        const name = `${BIN_PREFIX}small.txt`;
+        const fixture = await openExplorerFixture(ctx, "us-2447/bin-small", { [name]: "Delete me.\n" });
+        const filePath = path.join(fixture.folderPath, name);
+        try {
+            await closePendingDialog(ctx);
+            await askToDelete(ctx, name);
+            await expectBinQuestion(ctx);
+            await press(ctx, "Enter");
+            await waitForNoDialog(ctx);
+            ctx.expect(await nodeFs.readFile(filePath, "utf8")).toBe("Delete me.\n");
+
+            await askToDelete(ctx, name);
+            await expectBinQuestion(ctx);
+            await clickButton(ctx, moveToTrashLabel);
+            await waitForGone(ctx, filePath);
+            await waitForExplorerEntry(ctx, fixture.pageId, name, false);
+            ctx.expect(await dialogText(ctx)).toBe("");
+        } finally {
+            await closePendingDialog(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
+        }
+    }),
+
+    test("Explorer asks before a permanent delete when there is no bin", async (ctx) => {
+        const name = `${BIN_PREFIX}huge.bin`;
+        const fixture = await openExplorerFixture(ctx, "us-2447/bin-huge", { "keep.txt": "keep\n" });
+        const filePath = path.join(fixture.folderPath, name);
+        try {
+            await closePendingDialog(ctx);
+            await createSparseFile(filePath);
+            await waitForExplorerEntry(ctx, fixture.pageId, name);
+            const askPermanently = async () => {
+                await askToDelete(ctx, name);
+                await expectBinQuestion(ctx);
+                await clickButton(ctx, moveToTrashLabel);
+                await waitForDialogText(ctx, "permanently");
+                const text = await dialogText(ctx);
+                ctx.expect(text).toContain("cannot be undone");
+                ctx.expect(text).toContain("too large");
+                await ctx.waitFor(() => focusedButton(ctx), (label) => label === "Cancel");
+            };
+
+            await askPermanently();
+            await press(ctx, "Enter");
+            await waitForNoDialog(ctx);
+            ctx.expect((await nodeFs.stat(filePath)).size).toBe(4 * 1024 ** 4);
+
+            await askPermanently();
+            await clickButton(ctx, "Delete permanently");
+            await waitForGone(ctx, filePath);
+            await waitForExplorerEntry(ctx, fixture.pageId, name, false);
+        } finally {
+            await closePendingDialog(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(filePath, { force: true });
+            await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
+        }
+    }, { requires: ["windows"] }),
+
+    test("Explorer never moves a neighbour of a name ending in a dot", async (ctx) => {
+        const name = `${BIN_PREFIX}dot`;
+        const fixture = await openExplorerFixture(ctx, "us-2447/bin-dot", { "keep.txt": "keep\n" });
+        const plainPath = path.resolve(fixture.folderPath, name);
+        // Only the long-path form addresses a name ending in a dot.
+        const dottedPath = `\\\\?\\${plainPath}.`;
+        const names = async () => (await nodeFs.readdir(fixture.folderPath)).filter((entry) => entry.startsWith(name)).sort();
+        try {
+            await closePendingDialog(ctx);
+            await nodeFs.writeFile(plainPath, "neighbour\n");
+            await nodeFs.writeFile(dottedPath, "dotted\n");
+            await waitForExplorerEntry(ctx, fixture.pageId, `${name}.`);
+            await waitForExplorerEntry(ctx, fixture.pageId, name);
+            const askPermanently = async () => {
+                await askToDelete(ctx, `${name}.`);
+                await expectBinQuestion(ctx);
+                await clickButton(ctx, moveToTrashLabel);
+                await waitForDialogText(ctx, "permanently");
+                ctx.expect(await dialogText(ctx)).toContain("ends with a dot or a space");
+            };
+
+            await askPermanently();
+            await clickButton(ctx, "Cancel");
+            await waitForNoDialog(ctx);
+            ctx.expect(await names()).toEqual([name, `${name}.`]);
+
+            await askPermanently();
+            await clickButton(ctx, "Delete permanently");
+            await ctx.waitFor(names, (entries) => entries.length === 1);
+            ctx.expect(await names()).toEqual([name]);
+            ctx.expect(await nodeFs.readFile(plainPath, "utf8")).toBe("neighbour\n");
+        } finally {
+            await closePendingDialog(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(dottedPath, { force: true });
+            await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
+        }
+    }, { requires: ["windows"] }),
+
+    test("Explorer deletes a folder while a file in its subfolder is open", async (ctx) => {
+        const fixtureFolder = "us-2447/open-inside";
+        const fixture = await openExplorerFixture(ctx, fixtureFolder, {
+            "outer/inner/open.txt": "Open in the page.\n",
+            "keep.txt": "keep\n",
+        });
+        const outerPath = ctx.fixture(`${fixtureFolder}/outer`);
+        try {
+            await closePendingDialog(ctx);
+            await fixture.pageRoot.panels.explorer.expand(outerPath);
+            await fixture.pageRoot.panels.explorer.expand(ctx.fixture(`${fixtureFolder}/outer/inner`));
+            await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "open.txt") });
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[fixture.pageId].content,
+                (value) => value === "Open in the page.\n",
+            );
+
+            await openTreeContextMenu(ctx, "outer");
+            await chooseTreeMenuItem(ctx, "delete");
+            await expectBinQuestion(ctx);
+            await clickButton(ctx, moveToTrashLabel);
+            await waitForGone(ctx, outerPath);
+            await waitForExplorerEntry(ctx, fixture.pageId, "outer", false);
+            ctx.expect(await dialogText(ctx)).toBe("");
+        } finally {
+            await closePendingDialog(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(fixture.folderPath, { recursive: true, force: true });
+        }
+    }),
 
     test("dragging an Explorer file row fails safely without moving the file or wedging the app", async (ctx) => {
         const fixture = await openExplorerFixture(ctx, "us-2039/explorer-drag-cancel", {

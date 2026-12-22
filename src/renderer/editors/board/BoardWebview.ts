@@ -1,7 +1,7 @@
 import color from "../../theme/color";
 import { pages } from "../../api/pages";
 import { CapabilityError } from "../../api/capability-error";
-import { isFocusInSidebar } from "../../core/utils/focus-utils";
+import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
@@ -84,7 +84,7 @@ export class BoardWebview extends VanillaView<BoardWebviewProps> {
     }
 
     private focusFrame(): void {
-        if (!isFocusInSidebar()) this.session?.frame?.contentWindow?.focus();
+        if (!isPageAutoFocusBlocked()) this.session?.frame?.contentWindow?.focus();
     }
 
     public sendToolbarControl(event: ToolbarAction): void {

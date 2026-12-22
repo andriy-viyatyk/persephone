@@ -10,7 +10,7 @@ import {
 } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { isFocusInSidebar } from "../../core/utils/focus-utils";
+import { isPageAutoFocusBlocked } from "../../api/dialogs/dialogs-state";
 import { showGridContextMenu } from "../../api/dialogs/grid-context-menu";
 import type { GridEditor, GridEditorState, GridQueueEvent } from "./GridEditor";
 import { getRowKey } from "./utils/grid-utils";
@@ -297,7 +297,7 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
     }
 
     private focusIfAllowed(): void {
-        if (!isFocusInSidebar()) {
+        if (!isPageAutoFocusBlocked()) {
             this.liveGrid?.focus();
         }
     }

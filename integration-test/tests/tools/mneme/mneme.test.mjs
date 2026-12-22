@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import path from "node:path";
+import { isWindows } from "../../../../src/shared/platform.ts";
 import { closePage } from "../../editors/helpers.mjs";
 
 const CONFIG_PAGE_ID = "mneme-config-page";
@@ -233,6 +234,22 @@ export default [
             await ctx.app.window.screen.click({ ref: notesRef });
             // A row click selects the folder; ArrowRight expands it (assets/guides/mneme.md).
             await ctx.app.window.screen.pressKey("ArrowRight");
+            // New File with a taken name is refused and the document is not emptied. Windows finds it in any case.
+            const takenName = isWindows ? "MNEME-FIXTURE.md" : "mneme-fixture.md";
+            await ctx.call("window.screen.click", [{ ref: await findTreeRowRef(ctx, "notes") }, { button: "right" }], { dialog: true });
+            await ctx.call("menus[0].click", ["new-file"], { dialog: true });
+            await ctx.waitFor((activeContext) => activeContext.call("dialogs.count", undefined, { dialog: true }), (count) => count === 1);
+            await ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', takenName], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Enter"], { dialog: true });
+            await ctx.waitFor(
+                async (activeContext) => (await activeContext.call("dialogs.count", undefined, { dialog: true })) === 0
+                    || Boolean(await activeContext.call("dialogs[0].error", undefined, { dialog: true }).catch(() => "")),
+                Boolean,
+                { timeout: 15000 },
+            );
+            ctx.expect(await ctx.call("fs.read", [documentPath], { dialog: true })).toContain(FIXTURE_MARKER);
+            ctx.expect(await ctx.call("dialogs[0].error", undefined, { dialog: true })).toContain(takenName);
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             const documentRef = await findTreeRowRef(ctx, "mneme-fixture.md");
             await ctx.app.window.screen.click({ ref: documentRef });
             // A document opens in the same page, which navigates from Mneme Root to the Markdown view.
@@ -243,6 +260,8 @@ export default [
             );
             ctx.expect(documentPage.some((page) => page.id === rootPageId && page.title.includes("mneme-fixture.md"))).toBe(true);
         } finally {
+            // A refused New File leaves its dialog open when an assertion fails; it would block the cleanup.
+            await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
             await disconnectInspector(ctx, inspectorPageId);
             // Keep the Config page open until the root is removed and the service stopped.
             await closeOwnedPages(ctx, new Set([...initialPageIds, CONFIG_PAGE_ID]));

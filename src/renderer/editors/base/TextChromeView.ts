@@ -1,6 +1,7 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { t } from "../../../shared/i18n/t";
 import { pages } from "../../api/pages";
+import { isModalOpen } from "../../api/dialogs/dialogs-state";
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import { EditorStatusBarView } from "./EditorStatusBarView";
 import { PageToolbarView } from "./PageToolbarView";
@@ -402,7 +403,7 @@ export class TextChromeView extends VanillaView<TextChromeViewProps> {
 
         this.focusTimer = setTimeout(() => {
             this.focusTimer = undefined;
-            if (!this.branchActive) return;
+            if (!this.branchActive || isModalOpen()) return;
             if (!this.root.contains(document.activeElement)) this.root.focus();
             this.model.focus();
         }, 200);

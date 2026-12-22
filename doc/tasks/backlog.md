@@ -232,6 +232,29 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-253 (file loss and dialogs)
+
+- [ ] **Deleting all rows of a CSV in the Grid writes `undefined` as the file text.** `rowsToCsvText` returns no text for
+  an empty row set. Belongs to EDC-3. (US-2448)
+- [ ] **An open Edit Columns popover stays after its page closes** and covers the next page. (US-2448)
+- [ ] **Ctrl+S does nothing while a Grid cell editor is open.** (US-2448)
+- [ ] **Overwrite in place:** saving a window recording (`window-recording.ts`) and local copies with Overwrite
+  (`copy-files.ts`) write straight into the old file, so a failed copy loses it. Use the rename-over pattern of
+  `src/main/replace-file.ts`; part of MAIN-7. `board-scaffold.ts` deletes `CLAUDE.md` before writing the new one. (US-2449)
+- [ ] **A kept download of a private page that moved to another window** is not listed there; its file goes when the
+  source window or the app closes. (US-2449)
+- [ ] **Mneme:** a case-only rename fails on Windows, and `write` has no "create only" mode, so New File checks first and
+  then writes. Both need a sidecar change. (US-2446)
+- [ ] **Page tab Rename** checks before it renames (a small gap) and refuses a case-only rename on Windows; it can use
+  `fs.rename` with `noReplace`. Same for a case-only board rename. "Save script to library" does not validate the name.
+  (US-2446)
+- [ ] **Focus after a question asked from the tab menu** stays on the page body (UI-B9, UI-1). (US-2444)
+- [ ] **Slovak and Lithuanian plurals:** `other` (5 and more) and `many` (decimals) are swapped or wrong in the older messages
+  of `sk.lang.json` and `lt.lang.json`, for example "5 položky". (US-2447)
+- [ ] **App shortcuts work behind a progress overlay** (a long delete or move): it is not in `isModalOpen`. (US-2444)
+- [ ] **Recycle Bin, not verified:** Linux wording and trash, a bin that is turned off, removable and mapped drives, a
+  volume mounted into a folder. (US-2447)
+
 ### Follow-ups from EPIC-252 (privacy and security fixes)
 
 - [ ] **Redirects fail in `session.fetch(…, { redirect: "manual" })` (functional bug).** In Electron 44 the call rejects

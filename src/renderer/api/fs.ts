@@ -5,7 +5,8 @@ import { decodeBuffer, encodeString, type CodecDiagnostic } from "../core/utils/
 import { api } from "../../ipc/renderer/api";
 import type { CommonFolder } from "../../ipc/api-param-types";
 import type { IFileSystem, ITextFile, IFileStat, IDirEntry, IFsWatchBatch } from "./types/fs";
-import { isArchivePath, parseArchivePath, isAsarFile, isAsarPath } from "../core/utils/file-path";
+import { isArchivePath, parseArchivePath, isAsarFile, isAsarPath, isCaseOnlyNameChange, fpNormalizeForCompare } from "../core/utils/file-path";
+import { t } from "../../shared/i18n/t";
 import { archiveService } from "./archive-service";
 import { beginPathMove, completePathMove, subscribe } from "./path-watch";
 
@@ -240,7 +241,8 @@ class FileSystem implements IFileSystem {
 
     // ── IFileSystem — File management ───────────────────────────────────
 
-    async rename(oldPath: string, newPath: string): Promise<void> {
+    /** Replaces an existing target unless `noReplace` (local paths only; not part of the script API). */
+    async rename(oldPath: string, newPath: string, options?: { noReplace?: boolean }): Promise<void> {
         if (isArchivePath(oldPath)) {
             const oldParsed = parseArchivePath(oldPath);
             const newParsed = parseArchivePath(newPath);
@@ -250,11 +252,28 @@ class FileSystem implements IFileSystem {
         const moveId = await beginPathMove(oldPath, newPath);
         let succeeded = false;
         try {
+            // Directly before the rename, after the await: nothing else of ours runs in between.
+            if (options?.noReplace && oldPath !== newPath) this._assertRenameTargetFree(oldPath, newPath);
             nodefs.renameSync(oldPath, newPath);
             succeeded = true;
         } finally {
             await completePathMove(moveId, succeeded);
         }
+    }
+
+    private _assertRenameTargetFree(oldPath: string, newPath: string): void {
+        try {
+            nodefs.lstatSync(newPath);
+        } catch (error: unknown) {
+            if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+            throw error;
+        }
+        const newName = path.basename(newPath);
+        // Case-only rename: the lookup found the item itself only if no entry has exactly the new spelling.
+        if (fpNormalizeForCompare(path.dirname(oldPath)) === fpNormalizeForCompare(path.dirname(newPath))
+            && isCaseOnlyNameChange(path.basename(oldPath), newName)
+            && !nodefs.readdirSync(path.dirname(newPath)).includes(newName)) return;
+        throw new Error(t("menus.nameAlreadyExists", { name: newName }));
     }
 
     async stat(filePath: string): Promise<IFileStat> {

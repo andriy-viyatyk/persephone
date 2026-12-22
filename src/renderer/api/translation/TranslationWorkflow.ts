@@ -75,7 +75,7 @@ export async function downloadTranslationRoute(
     isCancelled: () => boolean,
 ): Promise<boolean> {
     const answer = await ui.confirm(t("translation.downloadConsent", { size: formatBytes(route.missingBytes) }), {
-        title, buttons: [t("translation.download"), t("translation.cancel")],
+        title, buttons: [t("translation.download"), t("translation.cancel")], defaultButton: t("translation.cancel"),
     });
     if (answer !== t("translation.download") || isCancelled()) return false;
     const operation = providerClient.download(provider, from, to, scope, (progress: TranslationDownloadProgress) => {

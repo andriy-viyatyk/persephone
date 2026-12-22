@@ -266,6 +266,11 @@ export function fpNormalizeForCompare(filePath: string): string {
     return resolvedPathCompareKey(path.resolve(filePath));
 }
 
+/** A rename that changes only letter case: the same item on a case-insensitive file system. */
+export function isCaseOnlyNameChange(oldName: string, newName: string): boolean {
+    return oldName !== newName && oldName.toLowerCase() === newName.toLowerCase();
+}
+
 /** True for the URL and data values treated as virtual by page navigation. */
 export function isVirtualPath(path: string): boolean {
     return path.includes("://") || path.startsWith("data:");

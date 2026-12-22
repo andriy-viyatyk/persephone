@@ -45,6 +45,13 @@ async function setupMonacoTranslation(ctx, content) {
         }`], { dialog: true }),
         (isVisible) => isVisible === true,
     );
+    // The dialog takes the keyboard after paint and must not open a language list by doing so.
+    const focus = await ctx.waitFor(
+        (active) => active.call("window.screen.evaluate", [`() => ({ name: document.activeElement?.getAttribute('data-name') ?? '', options: Array.from(document.querySelectorAll('[role="option"]')).filter((o) => o.getClientRects().length).length })`], { dialog: true }),
+        (state) => state.name === "translation-cancel",
+        { timeout: 5000 },
+    );
+    ctx.expect(focus.options).toBe(0);
     return sourcePageId;
 }
 

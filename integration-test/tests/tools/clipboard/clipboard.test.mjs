@@ -197,10 +197,13 @@ export default [
             const newestFirst = await captureText(ctx, secondText);
             ctx.expect(newestFirst[0].preview).toBe(secondText);
             ctx.expect(newestFirst[1].preview).toBe(firstText);
-            const previewsVisible = await ctx.app.window.screen.evaluate(
-                `() => { const list = document.querySelector('[data-name="clipboard-history"]'); return Boolean(list && list.textContent.includes(${JSON.stringify(firstText)}) && list.textContent.includes(${JSON.stringify(secondText)})); }`,
+            // The panel paints its rows a frame after the call tree has the new item.
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.window.screen.evaluate(
+                    `() => { const list = document.querySelector('[data-name="clipboard-history"]'); return Boolean(list && list.textContent.includes(${JSON.stringify(firstText)}) && list.textContent.includes(${JSON.stringify(secondText)})); }`,
+                ),
+                Boolean,
             );
-            ctx.expect(previewsVisible).toBe(true);
         } finally {
             await cleanupClipboardTest(ctx, folder, initialPageIds, previousClipboardText, hubOwnership);
         }

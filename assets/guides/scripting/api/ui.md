@@ -24,6 +24,9 @@ Show a confirmation dialog. Returns the clicked button label, or `null` if dismi
 Options:
 - `title?: string` — dialog title (default: `"Confirmation"`)
 - `buttons?: string[]` — button labels (default: `["Yes", "Cancel"]`)
+- `defaultButton?: string` — button that has keyboard focus when the dialog opens. Without it, `"Cancel"` has focus,
+  then `"No"`, or the only button; with other labels no button has focus, so Enter does nothing. Name a confirming
+  button only when what it does can be undone.
 
 ```javascript
 // Simple yes/no

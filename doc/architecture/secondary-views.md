@@ -691,6 +691,10 @@ it, the same gestures work in both. `CategoryEditor` gates this with the shared
 policy the Explorer tree reads. Folder pages whose provider does not allow the plural actions, such
 as Archive and Mneme, stay single-select.
 
+**File safety** (tree and folder page) — the `..` row is never an item (`parent-row.ts`); New and Rename go
+through `resolveNewChild`, which never replaces an existing item; a tree with a trash capability (local files)
+deletes to the Recycle Bin / Trash and asks a separate question before a permanent delete (`delete-actions.ts`).
+
 What the gate turns on:
 
 - **Selection** — Ctrl/Shift+click, Ctrl+A, `Delete`, `Escape`. Shift is tested *before* Ctrl,

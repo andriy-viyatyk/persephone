@@ -142,9 +142,6 @@ export class CreateBoardDialogView extends VanillaView<DialogViewProps> {
         this.dialogView.mount();
         this.folderElement = this.folderInput.root.querySelector<HTMLInputElement>("input") ?? undefined;
         this.nameElement = this.nameInput.root.querySelector<HTMLInputElement>("input") ?? undefined;
-        this.bind(this.model.state, (state) => state.title, (title) => {
-            this.contentView.setTitle(title);
-        });
         this.bind(this.model.state, (state) => state.folder, (folder) => {
             this.folderInput.update({
                 name: "create-board-folder",

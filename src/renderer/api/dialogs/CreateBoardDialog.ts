@@ -1,5 +1,6 @@
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
+import { isDialogSubmitKey } from "../../uikit/Dialog/dialog-keys";
 import { fs } from "../../api/fs";
 import { ui } from "../../api/ui";
 import { createBoardFromTemplate } from "../../api/boards/board-scaffold";
@@ -41,7 +42,7 @@ class CreateBoardDialogModel extends TDialogModel<CreateBoardDialogState, Create
 
     handleKeyDown = (event: KeyboardEvent) => {
         // Single-line inputs → plain Enter submits.
-        if (event.key === "Enter") {
+        if (isDialogSubmitKey(event)) {
             event.preventDefault();
             void this.submit();
         }

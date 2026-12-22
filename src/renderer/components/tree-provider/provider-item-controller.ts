@@ -10,7 +10,6 @@ import { copyPathsToOsClipboard } from "./os-clipboard";
 import {
     createNewFile,
     createNewFolder,
-    deleteItemAction,
     pasteIntoDir,
     renameItem,
     type ItemCrudContext,
@@ -22,7 +21,8 @@ import {
     type ItemMenuActions,
 } from "./item-menus";
 import { hrefKey, sameHref } from "./href-utils";
-import { buildMultiItemMenuItems, deleteItemsBatch, pruneNestedItems, pruneProviderItems } from "./plural-actions";
+import { buildMultiItemMenuItems, pruneNestedItems, pruneProviderItems } from "./plural-actions";
+import { deleteItemAction, deleteItemsBatch } from "./delete-actions";
 import { writeBoardTreeClipboard } from "./tree-clipboard";
 import { downloadBoardTreeItems } from "./tree-download-actions";
 import { errMessage } from "../../../shared/utils";

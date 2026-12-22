@@ -464,6 +464,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             {
                 title: t("board.saveChangesTitle"),
                 buttons: [DialogButton.save, DialogButton.dontSave, DialogButton.cancel],
+                defaultButton: DialogButton.save,
             },
         );
         if (choice === DialogButton.dontSave) {

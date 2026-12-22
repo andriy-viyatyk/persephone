@@ -251,7 +251,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── menu-bar.ts         # MenuBarModel — reactive Menu Bar openness, folder selection, and legacy opener bridge
 │   ├── ui.ts               # IUserInterface implementation
 │   ├── dialogs/            # Dialog and app-popup models, state, types, and public show helpers
-│   │   ├── dialogs-state.ts # Dialog/popper state and close lifecycle events
+│   │   ├── dialogs-state.ts # Dialog/popper state and close lifecycle events; isModalOpen
 │   │   ├── dialog-types.ts  # Shared dialog/popper data and model contracts
 │   │   ├── dialog-view-registry.ts # View ID to native dialog/popover constructor registry
 │   │   ├── showPopupMenu.ts # App popup-menu model/state and callback activation
@@ -449,8 +449,10 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── board-tree-watches.ts # Explorer folder-watch intents and replay when the service registers again
 │   │   ├── tree-provider-factory.ts # Type-to-provider construction shared by tree hosts
 │   │   ├── tree-provider-identity.ts # Stable identity for persisted board tree sources
-│   │   ├── tree-provider-capabilities.ts # Classified watch batches, capability predicates, and treeActionPolicy
+│   │   ├── tree-provider-capabilities.ts # Classified watch batches, capability predicates, trash capability and treeActionPolicy
 │   │   ├── accepted-tree-provider-tracker.ts # Follows the board that owns a tree provider type
+│   │   ├── parent-row.ts    # The ".." row: openable, never an item
+│   │   ├── local-entry-name.ts # Which names a new local file or folder may have
 │   │   ├── tree-path-semantics.ts # Provider-declared href/path rules (parent, basename, equality, item key)
 │   │   ├── tree-provider-link.ts # tree-category:// link format (encode/decode)
 │   │   ├── MnemeTreeProvider.ts  # ITreeProvider over a Mneme root — browse like a filesystem; create/rename/delete; drag-drop import
@@ -563,6 +565,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   └── index.ts
 │   ├── grid/               # JSON/CSV/JSONL grid editor (text-bearing, content-host trait)
 │   │   ├── GridEditor.ts             # EditorModel — parsing, sort/filter/edit state
+│   │   ├── GridColumnSettings.ts     # Remembered column settings, applied without dropping data columns
 │   │   ├── GridEditorView.ts         # Native page view and toolbar
 │   │   ├── GridBodyView.ts            # Native DataGrid integration
 │   │   ├── formats/                  # JSON, JSONL, and CSV codecs
@@ -1100,8 +1103,9 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── CategoryViewModel.ts # Folder listing, selection, actions, and drops
 │   │   ├── provider-item-controller.ts # Shared CRUD/menu/key/drag actions for both provider-backed views
 │   │   ├── os-clipboard.ts  # OS file-clipboard actions (Cut/Copy/Paste ⇄ Windows Explorer) shared by the tree + category view models; file provider only
-│   │   ├── plural-actions.ts # Set-shaped actions shared by the tree + folder page: the multi-select gate, nested-item pruning, the plural menu, batch delete
-│   │   ├── item-crud-actions.ts # Shared create/rename/delete/paste operations and refresh handling
+│   │   ├── plural-actions.ts # Set-shaped actions shared by the tree + folder page: the multi-select gate, nested-item pruning, the plural menu
+│   │   ├── delete-actions.ts # Delete questions and flow (single and batch), Recycle Bin / Trash first where the tree supports it
+│   │   ├── item-crud-actions.ts # Shared create/rename/paste operations and refresh handling
 │   │   ├── item-menus.ts # Shared single-item and background menu construction
 │   │   ├── drop-dispatch.ts # Trait payload to provider-level move/import action resolution, plus the one drop executor
 │   │   ├── tree-live-source.ts # Owned page-independent source and transfer capability for clipboard and drop actions
@@ -1221,6 +1225,9 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── main-channel-table.ts   # Live channel records of a main-owned backend: quota, finish-once, owner watch, re-authorization
 ├── audio-backend.ts        # Audio capability adapter
 ├── json-file-store.ts       # Validated JSON persistence with serialized atomic writes
+├── replace-file.ts          # Replace a file without losing the old one on failure
+├── file-trash.ts            # Move a path to the Recycle Bin / Trash, or say why not
+├── file-trash-windows.ts    # Windows pre-checks before the OS trash
 ├── renderer-rpc.ts          # Typed main-to-renderer RPC client, cancellation and request lifecycle
 ├── application-profile.ts  # Profile argument validation and main-process profile identity
 ├── windows-env.ts          # Windows env backfill — reconstructs missing standard folder/system vars (APPDATA, LOCALAPPDATA, ProgramFiles*, …) at startup so child processes get a full env even when the app was launched from a degraded shell; win32-only, backfill-only

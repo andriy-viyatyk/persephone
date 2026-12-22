@@ -23,6 +23,11 @@ export interface IConfirmOptions {
     title?: string;
     /** Button labels. Defaults to ["Yes", "Cancel"]. */
     buttons?: string[];
+    /**
+     * Button that has keyboard focus when the dialog opens. Defaults to "Cancel", then "No", or the only button;
+     * with other labels no button has focus. Name a confirming button only when what it does can be undone.
+     */
+    defaultButton?: string;
 }
 
 /**

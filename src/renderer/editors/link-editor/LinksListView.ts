@@ -17,6 +17,7 @@ import type { LinksListProps } from "./LinksList";
 import type { ImageRoute } from "./routed-src";
 import { FaviconRowTracker } from "./FaviconRowTracker";
 import { t } from "../../../shared/i18n/t";
+import { isParentRow } from "../../content/tree-providers/parent-row";
 import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/ListBox/ListItem.css";
 import "../../uikit/Panel/Panel.css";
@@ -278,8 +279,8 @@ export class LinksListView extends VanillaView<LinksListProps> {
                 createIconElement(record.additionalIcon, { width: 16, height: 16 }),
             );
         }
-        this.syncActionButton(record, "edit", !!record.onEdit);
-        this.syncActionButton(record, "delete", !!record.onDelete);
+        this.syncActionButton(record, "edit", !!record.onEdit && !isParentRow(link));
+        this.syncActionButton(record, "delete", !!record.onDelete && !isParentRow(link));
         record.tooltip.update({
             content: this.tooltipContent(link, record),
             delayShow: 1200,

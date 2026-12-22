@@ -6,7 +6,7 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import type { ConfirmationDialogProps } from "../../api/dialogs/ConfirmationDialog";
+import { initialConfirmationButton, type ConfirmationDialogProps } from "../../api/dialogs/ConfirmationDialog";
 import "../../uikit/Button/Button.css";
 import "../../uikit/Dialog/Dialog.css";
 import { dialogButtonLabel, type DialogButtonDefinition } from "../../api/dialogs/dialog-buttons";
@@ -25,7 +25,7 @@ export class ConfirmationDialogView extends VanillaView<DialogViewProps> {
     public constructor(props: DialogViewProps) {
         const model = props.model as ConfirmationDialogModel;
         const state = model.state.get();
-        const messageElement = createTextElement(state.message);
+        const messageElement = createTextElement(state.message, { preWrap: true }); // lists of names come one per line
         const buttonsPanel = createPanelElement(
             { direction: "row", justify: "end", gap: "sm", padding: "md" },
             [],
@@ -44,9 +44,16 @@ export class ConfirmationDialogView extends VanillaView<DialogViewProps> {
             maxWidth: 800,
             children: contentChildren,
         });
-        const dialogView = new DialogView({
+        const dialogView: DialogView = new DialogView({
             name: "confirmation-dialog",
             onEscape: () => { void model.close(undefined); },
+            initialFocus: () => {
+                const { buttons = [], defaultButton } = model.state.get();
+                const list = buttons as DialogButtonDefinition[];
+                const id = initialConfirmationButton(list, defaultButton);
+                const index = list.findIndex((button) => button.id === id);
+                return (buttonsPanel.children[index] as HTMLElement | undefined) ?? dialogView.root;
+            },
             children: contentView.root,
         });
 

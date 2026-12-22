@@ -42,6 +42,8 @@ export const csvCodec: GridCodec<CsvCodecOptions> = {
             const keys = columnLetters(
                 headerlessRows.reduce((max, row) => Math.max(max, row.length), 0),
             );
+            // Every column, including one that exists only in rows detection does not sample.
+            columnOrder = keys;
             rows = headerlessRows.map((row) => {
                 const record: Record<string, string> = {};
                 row.forEach((value, index) => {

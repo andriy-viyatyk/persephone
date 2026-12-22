@@ -1,4 +1,5 @@
 import type { ProviderTreeLinkKind } from "../../../ipc/module-service-channels";
+import type { TrashOutcome } from "../../../ipc/contracts/files";
 import type { ILink, ITreeProvider, ITreeProviderItem, ITreeStat } from "../../api/types/io.tree";
 import { POSIX_PATH_SEMANTICS, type TreePathSemantics } from "./tree-path-semantics";
 
@@ -36,6 +37,15 @@ export interface TreeTransferCapability {
 export function treeTransferCapability(provider: ITreeProvider): TreeTransferCapability | undefined {
     const candidate = provider as ITreeProvider & { transfer?: TreeTransferCapability };
     return candidate.transfer;
+}
+
+/** A tree whose items can go to the Recycle Bin / Trash. `deleteItem` of the same tree still removes now. */
+export interface TreeTrashCapability {
+    moveToTrash(href: string): Promise<TrashOutcome>;
+}
+
+export function treeTrashCapability(provider: ITreeProvider): TreeTrashCapability | undefined {
+    return (provider as ITreeProvider & { trash?: TreeTrashCapability }).trash;
 }
 
 export type ClassifiedTreeWatchBatch =
@@ -97,6 +107,8 @@ export interface TreeActionPolicy {
     /** The provider supplies a live clipboard source (`transfer.createClipboardSource`). */
     readonly canDownload: boolean;
     readonly canDelete: boolean;
+    /** What the Delete action does: move to the Recycle Bin / Trash, or remove through `deleteItem`. */
+    readonly deleteMode: "trash" | "direct";
     readonly canRename: boolean;
     readonly canCreateFile: boolean;
     readonly canCreateFolder: boolean;
@@ -131,6 +143,7 @@ export function treeActionPolicy(provider: ITreeProvider): TreeActionPolicy {
         canPaste: localFilesystem || (clipboard === "snapshot" && writable),
         canDownload: !!transfer?.createClipboardSource,
         canDelete,
+        deleteMode: treeTrashCapability(provider) ? "trash" : "direct",
         canRename: writable && !!provider.rename,
         canCreateFile: writable && !!provider.addItem,
         canCreateFolder: writable && !!provider.mkdir,

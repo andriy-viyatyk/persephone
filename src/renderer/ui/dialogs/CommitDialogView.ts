@@ -126,9 +126,6 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
         this.contentView.mount();
         this.syncButtons();
         this.dialogView.mount();
-        this.bind(this.model.state, (state) => state.title, (title) => {
-            this.contentView.setTitle(title);
-        });
         this.bind(this.model.state, (state) => state.branch ?? "", (branch) => {
             this.branchInput.update({
                 name: "commit-branch",

@@ -1,7 +1,7 @@
 import { t } from "../../../../shared/i18n/t";
 import { TComponentState } from "../../../core/state/state";
 import type { CellEditEvent, Column, DataGridInstance, DataType } from "../../../uikit/DataGrid/types";
-import { resolveFilterMode, withFilterMode, type GridFilterMode } from "../utils/grid-utils";
+import { resolveFilterMode, rewriteRowKeys, withFilterMode, type GridFilterMode, type RowKeyChange } from "../utils/grid-utils";
 import { DataGridView } from "../../../uikit/DataGrid/DataGridView";
 import { PopoverView } from "../../../uikit/Popover/PopoverView";
 import type { PopoverViewProps } from "../../../uikit/Popover/PopoverView";
@@ -195,45 +195,39 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     private updateRows = (rows: any[]) => {
         const columns = this.liveRows();
         const { deleted } = this.state.get();
-        const deletedKeys = deleted
-            .map((r) => r.oldKey)
-            .filter((key) => !columns.find((c) => c.newKey === key));
-        const changedKeys = columns.filter(
-            (c) => c.oldKey && c.oldKey !== c.newKey
+        const dropped = new Set(
+            deleted
+                .map((r) => r.oldKey)
+                .filter((key): key is string => !!key && !columns.some((c) => c.newKey === key)),
         );
+        const changed = columns.filter((c) => c.newKey && c.oldKey !== c.newKey);
+        const change: RowKeyChange = {
+            renames: new Map(changed.filter((c) => c.oldKey).map((c) => [c.oldKey!, c.newKey!])),
+            dropped,
+            required: changed.map((c) => c.newKey!),
+        };
         const changedTypes = columns.filter(
             (c) => c.oldKey && c.oldDataType !== c.newDataType
         );
 
-        if (!deletedKeys.length && !changedKeys.length && !changedTypes.length) {
+        if (!dropped.size && !changed.length && !changedTypes.length) {
             return rows;
         }
 
         return rows.map((row) => {
-            const newRow = { ...row };
-            for (const delKey of deletedKeys) {
-                delete newRow[delKey];
-            }
-            for (const change of changedKeys) {
-                newRow[change.newKey] = newRow[change.oldKey];
-                delete newRow[change.oldKey];
-            }
-            for (const change of changedTypes) {
-                switch (change.newDataType) {
+            const newRow = rewriteRowKeys(row, change);
+            if (!newRow || typeof newRow !== "object") return newRow;
+            for (const typeChange of changedTypes) {
+                const key = typeChange.newKey!;
+                switch (typeChange.newDataType) {
                     case "number":
-                        newRow[change.newKey] = parseNumber(
-                            newRow[change.newKey]
-                        );
+                        newRow[key] = parseNumber(newRow[key]);
                         break;
                     case "boolean":
-                        newRow[change.newKey] = parseBoolean(
-                            newRow[change.newKey]
-                        );
+                        newRow[key] = parseBoolean(newRow[key]);
                         break;
                     default:
-                        newRow[change.newKey] = parseString(
-                            newRow[change.newKey]
-                        );
+                        newRow[key] = parseString(newRow[key]);
                         break;
                 }
             }
@@ -265,31 +259,55 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     };
 
     /**
-     * Drop the active filter of every column whose filter mode just changed — and only those.
+     * Drop the active filter of every column whose filter mode or key changed, and of deleted
+     * columns; drop the sort if it names a renamed or deleted key.
      *
-     * The two shapes cannot be converted into each other: a checklist filter's value is an array
-     * of display options, a text filter's is an operator object. Neither is meaningful as the
-     * other, so a mode change either discards that column's filter or leaves a filter the user
-     * can no longer see or remove, because the funnel now opens the other body.
+     * A filter's value only fits its own mode (checklist: an array, text: an operator object), and
+     * after a rename a filter or sort would silently apply to whichever column now has that key.
      *
      * It has to happen BEFORE `setColumns`. av-grid re-validates filters when it restores them,
      * not when the host replaces the columns, so a stale filter would simply keep matching by its
-     * old predicate behind the new popover. Going through `setFilters` also means the editor's
-     * own `onFiltersChange` records the narrowed list, so the persisted filters follow.
+     * old predicate behind the new popover. Going through `setFilters` / `setSort` also means the
+     * editor records the narrowed state, so the persisted settings follow.
      *
-     * Filters are matched on `oldKey`: they name the column as it is right now, which is before
-     * any rename in this same Apply.
+     * Columns are matched on `oldKey`: the name the column has right now, before this Apply.
      */
-    private dropFiltersForModeChanges = (grid: DataGridInstance<any>): void => {
-        const changed = new Set(
-            this.liveRows()
+    private dropStaleViewState = (grid: DataGridInstance<any>): void => {
+        const moved = new Set(
+            [
+                ...this.liveRows().filter((r) => r.oldKey && r.oldKey !== r.newKey),
+                ...this.state.get().deleted,
+            ].map((r) => r.oldKey as string),
+        );
+        const stale = new Set([
+            ...moved,
+            ...this.liveRows()
                 .filter((r) => r.oldKey && (r.oldFilterType ?? "options") !== (r.newFilterType ?? "options"))
                 .map((r) => r.oldKey as string),
+        ]);
+        if (stale.size) {
+            const filters = grid.getFilters();
+            const kept = filters.filter((f) => !stale.has(String(f.columnKey)));
+            if (kept.length !== filters.length) grid.setFilters(kept);
+        }
+        const sort = grid.getSort();
+        if (sort && !Array.isArray(sort) && moved.has((sort as { key: string }).key)) {
+            grid.setSort(undefined);
+        }
+    };
+
+    /**
+     * A rename onto a key the popover does not list but some row holds (column detection samples
+     * large data) would overwrite those values.
+     */
+    private wouldOverwriteUnlisted = (row: EditColumnRow): boolean => {
+        const key = row.newKey!;
+        if (!row.oldKey || row.oldKey === key) return false;
+        const listed = [...this.liveRows(), ...this.state.get().deleted].some((r) => r.oldKey === key);
+        if (listed) return false;
+        return (this.gridModel?.getRows() ?? []).some(
+            (data) => !!data && Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined,
         );
-        if (!changed.size) return;
-        const filters = grid.getFilters();
-        const kept = filters.filter((f) => !changed.has(String(f.columnKey)));
-        if (kept.length !== filters.length) grid.setFilters(kept);
     };
 
     private validate = () => {
@@ -304,6 +322,12 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
                     return false;
                 }
                 keys.add(row.newKey);
+                if (this.wouldOverwriteUnlisted(row)) {
+                    this.state.update((s) => {
+                        s.error = "Duplicate key";
+                    });
+                    return false;
+                }
             } else {
                 this.state.update((s) => {
                     s.error = "Key is required";
@@ -326,7 +350,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         this.onUpdateRows?.(this.updateRows);
         const grid = this.gridModel;
         if (grid) {
-            this.dropFiltersForModeChanges(grid);
+            this.dropStaleViewState(grid);
             grid.setColumns(this.updateColumns(grid.getColumns()));
         }
         this.close(undefined);

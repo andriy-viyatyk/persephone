@@ -1,7 +1,24 @@
 import { test } from "../../../lib/context.mjs";
 import { closeOrphanedUs2036Pages, closeOwnedPages, closePendingDialog, waitForDialog } from "../../helpers/shell-helpers.mjs";
 
+const dialogHeaderTitle = (ctx) => ctx.call("window.screen.evaluate", [`() => document.querySelector('[data-type="dialog"] [data-part="title"]')?.textContent.trim() ?? ""`], { dialog: true });
+
 export default [
+    test("The script library dialog opened from Settings shows its title", async (ctx) => {
+        let previousPath;
+        try {
+            await closePendingDialog(ctx);
+            previousPath = await ctx.app.settings.get("script-library.path");
+            await ctx.app.pages.showSettingsPage({ section: "script-library" });
+            await ctx.app.window.screen.click('[data-name="settings-panel-script-library"] button:has-text("Browse")');
+            await ctx.waitFor(() => dialogHeaderTitle(ctx), (value) => value === "Link Script Library", { timeout: 5000 });
+        } finally {
+            await closePendingDialog(ctx);
+            await closeOwnedPages(ctx, ["settings-page"]);
+            if (previousPath !== undefined) await ctx.app.settings.set("script-library.path", previousPath);
+        }
+    }),
+
     test("Open URL opens a fixture-server URL and Cancel opens no page", async (ctx) => {
         const ownedPageIds = [];
         let previousLinkBehavior;

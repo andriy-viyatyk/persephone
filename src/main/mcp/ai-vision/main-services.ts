@@ -69,7 +69,7 @@ const BOARD_DOWNLOAD_MEMBERS: readonly IAiMember[] = [
 ];
 
 const DOWNLOAD_MEMBERS: readonly IAiMember[] = [
-    { name: "getDownloads", kind: "method", signature: "getDownloads()", summary: "Download entries; status awaitingPath means transferred but waiting for a save location." },
+    { name: "getDownloads", kind: "method", signature: "getDownloads()", summary: "Download entries; status awaitingPath means transferred but waiting for a save location; a failed entry with canSaveAgain still holds the finished file." },
 ];
 
 const NETWORK_MEMBERS: readonly IAiMember[] = [

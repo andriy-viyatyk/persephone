@@ -43,6 +43,9 @@ export default [
             await ctx.waitFor((active) => active.app.window.screen.evaluate("() => Boolean(document.querySelector('[data-name=\"catalog-publish-site-extension-" + id + "\"]'))"), Boolean);
             await ctx.call("window.screen.click", ['[data-name="catalog-publish-site-extension-' + id + '"]'], { dialog: true });
             await ctx.waitFor((active) => active.call("window.screen.evaluate", ["() => document.querySelector('[data-name=\"catalog-publish-dialog\"]')?.textContent ?? ''"], { dialog: true }), (text) => Boolean(text) && !text.includes("Loading reviewed files"), { dialog: true });
+            // The dialog takes the keyboard after paint and must not open the source list by doing so.
+            const focus = await ctx.waitFor((active) => active.call("window.screen.evaluate", ["() => ({ name: document.activeElement?.getAttribute('data-name') ?? '', options: Array.from(document.querySelectorAll('[role=\"option\"]')).filter((o) => o.getClientRects().length).length })"], { dialog: true }), (state) => state.name === "catalog-publish-cancel", { dialog: true, timeout: 5000 });
+            ctx.expect(focus.options).toBe(0);
             await selectSource(ctx, slug);
             await ctx.waitFor((active) => active.call("window.screen.evaluate", ["() => document.querySelector('[data-name=\"catalog-publish-dialog\"]')?.textContent ?? ''"], { dialog: true }), (text) => Boolean(text) && !text.includes("Loading reviewed files"), { dialog: true });
             const before = git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]).trim();

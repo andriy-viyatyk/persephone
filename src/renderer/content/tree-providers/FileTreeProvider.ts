@@ -13,13 +13,16 @@ import { editorRegistry } from "../../editors/base/editorRegistry";
 import { editorCatalog } from "../../editors/base/editor-catalog";
 import type { PathWatchBatch } from "../../../ipc/api-types";
 import { subscribe } from "../../api/path-watch";
+import { api } from "../../../ipc/renderer/api";
 import { fs } from "../../api/fs";
 import { fpBasename, fpDirname, fpIsInside, fpJoin, fpNormalizeForCompare, isArchivePath, isAsarPath } from "../../core/utils/file-path";
 import { isKeyInside } from "../../../shared/path-containment";
-import { isWindows, toForwardSlashPath } from "../../../shared/platform";
-import { isValidTreeEntryName } from "../../../shared/board/board-tree-path";
+import { toForwardSlashPath } from "../../../shared/platform";
+import { t } from "../../../shared/i18n/t";
+import { assertLocalEntryName } from "./local-entry-name";
+import { isParentRow } from "./parent-row";
 import { LOCAL_PATH_SEMANTICS } from "./tree-path-semantics";
-import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTransferCapability } from "./tree-provider-capabilities";
+import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTransferCapability, TreeTrashCapability } from "./tree-provider-capabilities";
 
 // Direct Node.js imports — FileTreeProvider is a low-level filesystem provider
 // that intentionally bypasses app.fs archive transparency. Listed in
@@ -30,19 +33,6 @@ const path = require("path") as typeof import("path");
 const IMAGE_EXTENSIONS = new Set([
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".svg",
 ]);
-
-const parentRow = Symbol("FileTreeProvider.parentRow");
-type ParentRowItem = ITreeProviderItem & { [parentRow]: true };
-
-function isParentRow(item: ITreeProviderItem, rootPath: string): item is ParentRowItem {
-    if ((item as ParentRowItem)[parentRow] === true) return true;
-    // Folder View can pass rows through a script facade that copies only public link
-    // fields, dropping the provider-private symbol. The synthetic parent is the only
-    // row whose href is the parent of its listed category.
-    return item.isDirectory
-        && fpNormalizeForCompare(item.category) !== fpNormalizeForCompare(rootPath)
-        && fpNormalizeForCompare(fpDirname(item.category)) === fpNormalizeForCompare(item.href);
-}
 
 /** The editor a folder opens in: a claiming editor, else the category view. The one spelling of this rule. */
 function folderTarget(folderPath: string): string {
@@ -97,16 +87,21 @@ export class FileTreeProvider implements ITreeProvider {
             return item.href;
         },
         joinChild: (folderPath, name) => {
-            this.validateTransferName(name);
+            assertLocalEntryName(name);
             return fpJoin(folderPath, name);
         },
-        validateName: (name) => this.validateTransferName(name),
+        validateName: (name) => assertLocalEntryName(name),
         listChildren: async (folderPath) => this.listTransferChildren(folderPath),
         stat: async (itemPath) => this.statTransferPath(itemPath),
         resolveContentHref: async (itemPath) => itemPath,
         isInside: (parentPath, childPath) => fpIsInside(parentPath, childPath),
         deletionMode: () => "recursive",
         deleteEntry: async (entry) => this.deleteItem(entry.path),
+    };
+
+    /** Deletes of the Explorer go here; `deleteItem` removes now and is what a transfer uses. */
+    readonly trash: TreeTrashCapability = {
+        moveToTrash: async (href) => api.moveToTrash(this.requireInsideRoot(href)),
     };
 
     constructor(public readonly sourceUrl: string) {
@@ -178,15 +173,7 @@ export class FileTreeProvider implements ITreeProvider {
         const normalized = toForwardSlashPath(dirPath);
         const rootNormalized = toForwardSlashPath(this.sourceUrl);
         if (normalized !== rootNormalized) {
-            const parentItem: ParentRowItem = {
-                title: "..",
-                href: path.dirname(dirPath),
-                category: dirPath,
-                tags: [],
-                isDirectory: true,
-                [parentRow]: true,
-            };
-            result.push(parentItem);
+            result.push({ title: "..", href: path.dirname(dirPath), category: dirPath, tags: [], isDirectory: true });
         }
 
         return [...result, ...folders, ...files];
@@ -206,19 +193,8 @@ export class FileTreeProvider implements ITreeProvider {
         }
     }
 
-    private validateTransferName(name: string): void {
-        if (!isValidTreeEntryName(name)) {
-            throw new Error(`Invalid target name: ${name}`);
-        }
-        // eslint-disable-next-line no-control-regex -- Windows forbids ASCII control characters in file names.
-        if (isWindows && (/[:<>"|?*\x00-\x1f]/.test(name) || /[ .]$/.test(name)
-            || /^(con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name))) {
-            throw new Error(`Invalid Windows target name: ${name}`);
-        }
-    }
-
     private async listTransferChildren(folderPath: string): Promise<TransferEntry[]> {
-        const links = this.listStrict(folderPath).filter((item) => !isParentRow(item, this.rootPath));
+        const links = this.listStrict(folderPath).filter((item) => !isParentRow(item));
         const entries: TransferEntry[] = [];
         for (const link of links) {
             const itemPath = this.transfer.pathForLink(link);
@@ -254,7 +230,7 @@ export class FileTreeProvider implements ITreeProvider {
 
     getNavigationUrl(item: ITreeProviderItem): string {
         if (!item.isDirectory) return item.href;
-        return isParentRow(item, this.rootPath)
+        return isParentRow(item)
             ? folderEditorLinkFor(EditorId.categoryView, item.href, this.sourceUrl)
             : this.getFolderNavigationUrl(item.href);
     }
@@ -296,7 +272,13 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     async addItem(item: Partial<ITreeProviderItem> & { href: string }): Promise<ITreeProviderItem> {
-        nodefs.writeFileSync(item.href, "");
+        try {
+            // "wx": an existing file is never emptied, even if it appeared after the name check.
+            nodefs.writeFileSync(item.href, "", { flag: "wx" });
+        } catch (error: unknown) {
+            if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+            throw new Error(t("menus.nameAlreadyExists", { name: path.basename(item.href) }), { cause: error });
+        }
         const title = item.title || path.basename(item.href);
         return { href: item.href, title, category: item.category ?? "", tags: [], isDirectory: false };
     }
@@ -326,16 +308,29 @@ export class FileTreeProvider implements ITreeProvider {
         }
     }
 
+    /** The resolved path of an item strictly inside the tree root; throws for the root and anything outside it. */
+    private requireInsideRoot(itemPath: string): string {
+        const resolved = path.resolve(itemPath);
+        if (!path.isAbsolute(itemPath) || !fpIsInside(this.rootPath, resolved, { allowSame: false })) {
+            throw new Error(`Refused: "${itemPath}" is not inside the folder "${this.rootPath}".`);
+        }
+        return resolved;
+    }
+
     async rename(oldPath: string, newPath: string): Promise<void> {
-        await fs.rename(oldPath, newPath);
+        this.requireInsideRoot(oldPath);
+        this.requireInsideRoot(newPath);
+        await fs.rename(oldPath, newPath, { noReplace: true });
     }
 
     async deleteItem(href: string): Promise<void> {
-        const s = nodefs.lstatSync(href);
+        // The resolved path has no trailing separator, so `lstat` never follows a directory link.
+        const target = this.requireInsideRoot(href);
+        const s = nodefs.lstatSync(target);
         if (s.isDirectory() && !s.isSymbolicLink()) {
-            nodefs.rmSync(href, { recursive: true });
+            nodefs.rmSync(target, { recursive: true });
         } else {
-            nodefs.unlinkSync(href);
+            nodefs.unlinkSync(target);
         }
     }
 

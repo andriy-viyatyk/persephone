@@ -2,13 +2,14 @@ import fs from "node:fs";
 import { pathsAreCaseInsensitive } from "../../../shared/platform";
 import path from "node:path";
 import crypto from "node:crypto";
-import { dialog, shell } from "electron";
+import { dialog } from "electron";
 import type { BoardFileEncoding, BoardFolderEntry, BoardFolderPage, BoardFolderListOptions } from "../../../ipc/board-bridge/port-protocol";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { errMessage } from "../../../shared/utils";
 import { boardTrustService } from "../../board-trust-service";
 import { boardFileAccess } from "../../board-file-access";
+import { trashPath, trashRefusalText } from "../../file-trash";
 import { t } from "../../../shared/i18n/t";
 import { BoardRpcError, asBoardRpcError, fileAccessError } from "./errors";
 import { ownerWindow, boardName } from "./context";
@@ -244,8 +245,10 @@ trashFile: { handle: async (entry, requestedPath) => {
         const existing = await fs.promises.lstat(checkedPath).catch((): undefined => undefined);
         if (!existing) throw new BoardRpcError("not-found", "The file does not exist.");
         if (!existing.isFile()) throw new BoardRpcError("permission-denied", "Only a regular file can be moved to the Recycle Bin.");
-        try { await shell.trashItem(checkedPath); }
-        catch (error: unknown) { throw fileAccessError(error); }
+        const outcome = await trashPath(checkedPath);
+        if (outcome.status === "unavailable") throw fileAccessError(new Error(outcome.detail ?? trashRefusalText[outcome.reason]));
+        if (outcome.status === "no-answer") throw fileAccessError(new Error("The OS did not finish moving the file to the Recycle Bin."));
+        if (outcome.status === "missing") throw new BoardRpcError("not-found", "The file does not exist.");
     } }
 } satisfies BoardRpcSlice<FilesDomainKeys>;
 

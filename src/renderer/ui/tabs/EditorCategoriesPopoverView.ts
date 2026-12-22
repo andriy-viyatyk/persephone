@@ -1,3 +1,4 @@
+import { isDialogSubmitKey } from "../../uikit/Dialog/dialog-keys";
 import { t } from "../../../shared/i18n/t";
 import { app } from "../../api/app";
 import { boardRegistry } from "../../api/boards/board-registry";
@@ -209,7 +210,7 @@ export class EditorCategoriesPopoverView extends VanillaView<EditorCategoriesPop
                 : (this.activeIndex + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
             rows[this.activeIndex].focus();
             rows.forEach((row, index) => row.toggleAttribute("data-active", index === this.activeIndex));
-        } else if (event.key === "Enter") {
+        } else if (isDialogSubmitKey(event)) {
             const active = this.root.querySelector<HTMLButtonElement>("[data-part=row][data-active]")
                 ?? this.root.querySelector<HTMLButtonElement>("[data-part=row]");
             if (active) { event.preventDefault(); active.click(); }

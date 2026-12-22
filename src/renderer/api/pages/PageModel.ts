@@ -727,12 +727,21 @@ export class PageModel implements IPageHost {
 
     // ── Close ────────────────────────────────────────────────────────
 
+    /** One close at a time: a second request joins the question already asked. */
+    private pendingClose?: Promise<boolean>;
+    private pendingRelease?: { readonly reason: EditorReleaseReason; readonly answer: Promise<boolean> };
+
     /**
      * Close this page (tab). Iterates panel-contributing editors first, then
      * the main editor. Cancellation on any modified
      * editor aborts the close while leaving the page visible.
      */
-    async close(): Promise<boolean> {
+    close(): Promise<boolean> {
+        this.pendingClose ??= this.runClose().finally(() => { this.pendingClose = undefined; });
+        return this.pendingClose;
+    }
+
+    private async runClose(): Promise<boolean> {
         if (this.recovery) {
             if (!(await this.recovery.authorizeClose(() => this.confirmRelease()))) return false;
             this.onClose?.();
@@ -762,7 +771,18 @@ export class PageModel implements IPageHost {
             || !!this.mainEditor?.modified && this.mainEditor.needsReleaseConfirmation(reason);
     }
 
-    async confirmRelease(reason: EditorReleaseReason = "normal"): Promise<boolean> {
+    confirmRelease(reason: EditorReleaseReason = "normal"): Promise<boolean> {
+        const pending = this.pendingRelease;
+        // A pending "normal" question is the stricter one, so a quit may join it; never the reverse.
+        if (pending && (pending.reason === reason || pending.reason === "normal")) return pending.answer;
+        const answer: Promise<boolean> = this.runConfirmRelease(reason).finally(() => {
+            if (this.pendingRelease?.answer === answer) this.pendingRelease = undefined;
+        });
+        this.pendingRelease = { reason, answer };
+        return answer;
+    }
+
+    private async runConfirmRelease(reason: EditorReleaseReason): Promise<boolean> {
         if (this.recovery) {
             return !this.modified || await ui.confirm(t("editors.restoreFailedDiscard")) === "Yes";
         }

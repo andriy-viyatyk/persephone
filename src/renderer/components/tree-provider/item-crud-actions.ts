@@ -1,10 +1,10 @@
 import type { ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
-import { ui } from "../../api/ui";
 import { errMessage } from "../../../shared/utils";
 import { pasteTreeClipboardInto, reportTreePasteFailure } from "./tree-paste-actions";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
-import { joinTreeChild } from "./tree-path";
+import { showInputDialog } from "../../api/dialogs/InputDialog";
+import { resolveNewChild } from "./tree-provider-path";
 import { treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 
 export interface ItemCrudContext {
@@ -25,102 +25,96 @@ export async function pasteIntoDir(context: ItemCrudContext, directory: string):
 
 /** A tree with a transfer capability addresses a not-yet-listed child by path (a board tree asks
  *  its service for the href); others resolve it through their own link map. */
-async function newChildHref(provider: ITreeProvider, directory: string, name: string): Promise<string> {
+async function newChildHref(provider: ITreeProvider, path: string): Promise<string> {
     const transfer = treeTransferCapability(provider);
-    if (!transfer) return provider.resolveLink(joinTreeChild(directory, name));
-    return transfer.resolveContentHref(transfer.joinChild(directory, name));
+    return transfer ? transfer.resolveContentHref(path) : provider.resolveLink(path);
+}
+
+/** Runs a dialog's work; an error without a message gets the action's own. */
+async function withFailureMessage(fallback: string, work: () => Promise<void>): Promise<void> {
+    try {
+        await work();
+    } catch (error: unknown) {
+        throw new Error(errMessage(error, fallback), { cause: error });
+    }
 }
 
 export async function createNewFile(context: ItemCrudContext, directory: string): Promise<void> {
     const { provider } = context;
     if (!provider.writable || !provider.addItem) return;
 
-    const inputResult = await ui.input(t("menus.enterFileName"), {
+    let changed = false;
+    await showInputDialog({
+        message: t("menus.enterFileName"),
         title: t("menus.newFile"),
         buttons: [DialogButton.create, DialogButton.cancel],
+        submit: {
+            button: DialogButton.create,
+            run: (value, isOpen) => withFailureMessage(t("menus.failedCreateFile"), async () => {
+                const name = value.trim();
+                const path = await resolveNewChild(provider, directory, name, { nested: !treeTransferCapability(provider) });
+                if (!isOpen()) return; // cancelled while checking
+                await provider.addItem?.({
+                    href: await newChildHref(provider, path),
+                    title: name,
+                    category: directory,
+                    tags: [],
+                    isDirectory: false,
+                });
+                changed = true;
+                if (!isOpen()) void context.refresh(); // cancelled while creating
+            }),
+        },
     });
-    if (inputResult?.button !== DialogButton.create || !inputResult.value.trim()) return;
-
-    const name = inputResult.value.trim();
-    try {
-        const href = await newChildHref(provider, directory, name);
-        await provider.addItem({
-            href,
-            title: name,
-            category: directory,
-            tags: [],
-            isDirectory: false,
-        });
-    } catch (error) {
-        ui.notify(errMessage(error, t("menus.failedCreateFile")), "warning");
-        return;
-    }
-    await context.refresh();
+    if (changed) await context.refresh();
 }
 
 export async function createNewFolder(context: ItemCrudContext, directory: string): Promise<void> {
     const { provider } = context;
     if (!provider.writable || !provider.mkdir) return;
 
-    const inputResult = await ui.input(t("menus.enterFolderName"), {
+    let changed = false;
+    await showInputDialog({
+        message: t("menus.enterFolderName"),
         title: t("menus.newFolder"),
         buttons: [DialogButton.create, DialogButton.cancel],
+        submit: {
+            button: DialogButton.create,
+            run: (value, isOpen) => withFailureMessage(t("menus.failedCreateFolder"), async () => {
+                const path = await resolveNewChild(provider, directory, value.trim(), { nested: true });
+                if (!isOpen()) return;
+                await provider.mkdir?.(path);
+                changed = true;
+                if (!isOpen()) void context.refresh();
+            }),
+        },
     });
-    if (inputResult?.button !== DialogButton.create || !inputResult.value.trim()) return;
-
-    const name = inputResult.value.trim();
-    const folderPath = joinTreeChild(directory, name);
-    try {
-        await provider.mkdir(folderPath);
-    } catch (error) {
-        ui.notify(errMessage(error, t("menus.failedCreateFolder")), "warning");
-        return;
-    }
-    await context.refresh();
+    if (changed) await context.refresh();
 }
 
 export async function renameItem(context: ItemCrudContext, item: ITreeProviderItem): Promise<void> {
     const { provider } = context;
     if (!provider.writable || !provider.rename) return;
 
-    const inputResult = await ui.input(t("menus.enterNewName"), {
+    let changed = false;
+    await showInputDialog({
+        message: t("menus.enterNewName"),
         title: item.isDirectory ? t("menus.renameFolder") : t("menus.renameFile"),
         value: item.title,
         buttons: [DialogButton.rename, DialogButton.cancel],
         selectAll: true,
+        submit: {
+            button: DialogButton.rename,
+            run: (value, isOpen) => withFailureMessage(t("menus.failedRename"), async () => {
+                // An unchanged name (also one that already ends in a space) just closes.
+                if (value === item.title || value.trim() === item.title) return;
+                const path = await resolveNewChild(provider, item.category, value.trim(), { renaming: { name: item.title } });
+                if (!isOpen()) return;
+                await provider.rename?.(context.getItemPath(item), path);
+                changed = true;
+                if (!isOpen()) void context.refresh();
+            }),
+        },
     });
-    if (inputResult?.button !== DialogButton.rename || !inputResult.value.trim()) return;
-
-    const name = inputResult.value.trim();
-    const category = item.category;
-    const newPath = joinTreeChild(category, name);
-    try {
-        await provider.rename(context.getItemPath(item), newPath);
-    } catch (error) {
-        ui.notify(errMessage(error, t("menus.failedRename")), "warning");
-        return;
-    }
-    await context.refresh();
-}
-
-export async function deleteItemAction(
-    context: ItemCrudContext,
-    item: ITreeProviderItem,
-): Promise<void> {
-    const { provider } = context;
-    if (!provider.writable || !provider.deleteItem) return;
-
-    const button = await ui.confirm(
-        t("menus.deleteItemConfirmation", { title: item.title }),
-        { title: t("menus.deleteConfirmation"), buttons: [DialogButton.delete, DialogButton.cancel] },
-    );
-    if (button !== DialogButton.delete) return;
-
-    try {
-        await provider.deleteItem(item.href);
-    } catch (error) {
-        ui.notify(errMessage(error, t("menus.failedToDelete")), "warning");
-        return;
-    }
-    await context.refresh();
+    if (changed) await context.refresh();
 }

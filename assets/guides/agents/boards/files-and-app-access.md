@@ -44,7 +44,10 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   needs arbitrary user folders (a music library, say) should request `"full"` and be trusted once.
 - `persephone.trashFile(path)` → `Promise<void>` (bridge 1.41.0) — move a file to the OS Recycle
   Bin, so the user can restore it. Authorized exactly like `writeFile` (`fileSystem: "board"` or
-  `"full"`); rejects with `not-found` for a missing path and `permission-denied` for a folder. The
+  `"full"`); rejects with `not-found` for a missing path and `permission-denied` for a folder. It
+  also rejects, leaving the file in place, when the Recycle Bin cannot take it (a network location
+  or a drive without a bin, a switched-off bin, a file larger than the bin, a name ending in a dot
+  or space, or a file in use). It never deletes a file permanently instead. The
   board owns the confirmation prompt — ask before calling it.
 - `persephone.registerTypeScriptProject(root)` → `Promise<void>` (bridge 1.47.0) — register a TypeScript
   project folder (it must contain a `tsconfig.json`) so Monaco pages that edit `.ts`/`.tsx` files under

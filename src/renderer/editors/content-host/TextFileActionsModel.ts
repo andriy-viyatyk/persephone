@@ -32,7 +32,7 @@ export class TextFileActionsModel {
         pages.navigation.showPage(this.model.state.get().id);
         const confirmBt = await ui.confirm(
             t("editors.doYouWantToSaveChanges", { title }),
-            { title: t("editors.unsavedChanges"), buttons: [DialogButton.save, DialogButton.dontSave, DialogButton.cancel] },
+            { title: t("editors.unsavedChanges"), buttons: [DialogButton.save, DialogButton.dontSave, DialogButton.cancel], defaultButton: DialogButton.save },
         );
 
         switch (confirmBt) {

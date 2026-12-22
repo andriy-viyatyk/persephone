@@ -4,6 +4,7 @@ import path from "node:path";
 import { SerialQueue } from "../shared/serial-queue";
 import { errMessage } from "../shared/utils";
 import { getDataFolder } from "./utils";
+import { replaceFile } from "./replace-file";
 
 export interface JsonLoadResult<T> {
     status: "ok" | "missing" | "invalid";
@@ -113,21 +114,8 @@ export class JsonFileStore<T> {
 
     private async writeAsync(text: string): Promise<void> {
         const filePath = this.filePath();
-        const directory = path.dirname(filePath);
-        const temporary = this.tempPath(filePath);
-        await fs.promises.mkdir(directory, { recursive: true });
-        let handle: fs.promises.FileHandle | undefined;
-        try {
-            handle = await fs.promises.open(temporary, "wx");
-            await handle.writeFile(text, "utf8");
-            await handle.close();
-            handle = undefined;
-            await fs.promises.rename(temporary, filePath);
-        } catch (error) {
-            await handle?.close().catch((): undefined => undefined);
-            await fs.promises.rm(temporary, { force: true }).catch((): undefined => undefined);
-            throw error;
-        }
+        await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+        await replaceFile(filePath, (temporary) => fs.promises.writeFile(temporary, text, { encoding: "utf8", flag: "wx" }));
     }
 
     private handleSaveError(error: unknown): void {

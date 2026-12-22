@@ -1,6 +1,7 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { PAGE_ZOOM_DEFAULT, isValidPageZoom } from "../../../shared/browser-zoom";
 import { getPartitionString } from "../../../shared/browser-partition";
+import { downloads } from "../../api/downloads";
 import { englishMessage, t } from "../../../shared/i18n/t";
 import { TComponentState } from "../../core/state/state";
 import {
@@ -202,6 +203,7 @@ export class BrowserEditor extends EditorModel<
         this.pageClipboard = new BrowserClipboardRecorder(this);
         this.own(() => this.tabReleased.dispose());
         this.own(() => this.testRun.dispose());
+        this.own(() => downloads.discardUnsaved(this.id));
         this.webview.init();
         this.keyDownSub = globalKeyDown.subscribe((event) => this.handleBrowserShortcut(event, "global"));
         this.own(this.keyDownSub);
