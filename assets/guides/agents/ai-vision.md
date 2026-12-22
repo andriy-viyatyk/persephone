@@ -67,11 +67,13 @@ there is nothing to keep in sync on your side. What the host does *not* do is va
 arguments: `args` are passed to your function as given, so check them yourself and throw a readable
 error.
 
-The structured descriptor path, `$describe`, is available in `ai-vision` 1.2.0 and later. It is
-the programmatic counterpart to `$help`: consumers can read `members` and `children` as data
-without parsing prose. Boards do not install this package — Persephone supplies the matching host
-shim — but a web app that publishes and resolves its own model should use `ai-vision` 1.2.0 or
-later. `$describe` only describes a node; it does not invoke its members.
+`$describe` is the programmatic counterpart to `$help`: `members` and `children` as data. It
+invokes nothing. Boards do not install `ai-vision` — Persephone supplies the matching shim — but a
+web app that publishes its own model should use `ai-vision` 2.0 or later (1.x pages still work).
+
+**A path reaches only what you declared.** Below a value without a descriptor it reads plain data:
+object entries, array items, `length`. Methods (`items.slice(0, 5)`), assignments and class
+instances are refused with an error, so declare a method or a `writable` member for them.
 
 ## Boards
 
@@ -170,14 +172,11 @@ frame declares elements (below), but it does not publish a second model — a bo
 
 Exposing replaces any previous registration: call it once, after your DOM is wired.
 
-### 3. `refresh()` — the gotcha that actually bites
+### 3. `refresh()` — when a list gets its first items
 
-`expose()` derives the shape of an indexed item by probing `index(0)` **once**. If your
-collections are still empty at that moment — an async file load, a fresh board with no data —
-the item shape is empty, so `items[0]` has no described child members for an agent to traverse even
-if items appear later.
-
-Call `remote.refresh()` when a collection first becomes non-empty (or empty again):
+`expose()` derives the shape of an indexed item by probing `index(0)` **once**. Items of a list that
+was empty then still work, but each path through one takes two requests, and a page on `ai-vision` 1.x
+shows them without members. Call `remote.refresh()` when a collection first becomes non-empty (or empty again):
 
 ```js
 const collectionShape = () => [data.lists.length > 0, data.items.length > 0].join();

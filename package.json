@@ -87,8 +87,8 @@
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "ai-vision": "^1.6.1",
-    "av-grid": "2.14.1",
+    "ai-vision": "^2.0.0",
+    "av-grid": "2.16.0",
     "cheerio": "^1.2.0",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",

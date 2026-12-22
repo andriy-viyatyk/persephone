@@ -10,7 +10,7 @@ import { dialogs } from "../../automation/page-events";
 import { setViewport as setViewportOperation, clearViewport as clearViewportOperation } from "../../automation/page-state";
 import { navigateAndWait as navigateAndWaitOperation, navigateBackAndWait, waitForNavigationEvents, type UrlPatternInput } from "../../automation/navigation";
 import { resolveElementLocator } from "../../automation/locator";
-import { createRemoteProxy, DEFAULT_MAX_LENGTH, type IAiNodeShape, type IAiVisible, type IAiVisionDescriptor, type IAiVisionShape } from "ai-vision";
+import { createRemoteProxy, DEFAULT_MAX_LENGTH, type IAiNodeShape, type IAiRemoteResponse, type IAiVisible, type IAiVisionDescriptor, type IAiVisionShape } from "ai-vision";
 import type { IBrowserEditor, IBrowserElementLocator, IBrowserTab, IBrowserDialogPolicy, IBrowserViewportOptions, ITemporarySiteExtensionOptions, ITemporarySiteExtensionAttachResult, ITemporarySiteExtensionDetachResult, ITemporarySiteExtensionListItem, IBrowserStorage, IBrowserStorageState, IBrowserClipboard, IBrowserClock, BrowserRouteAction as BrowserRouteApiAction, BrowserRouteOptions as BrowserRouteApiOptions, BrowserUrlPattern } from "../../api/types/browser-editor";
 import type { BrowserTestRunRelease, BrowserTestRunStatus } from "../../../shared/browser-test-run-release";
 import type { SiteExtensionRequestRule } from "../../../shared/site-extension-request-rules";
@@ -198,7 +198,7 @@ export class BrowserEditorFacade extends EditorFacadeBase<BrowserEditor> impleme
                     timeout.ms,
                     this.callContext?.maxLength ?? request.maxLength ?? DEFAULT_MAX_LENGTH,
                     this.callContext?.allowNavigation === true,
-                ).catch((error: unknown) => {
+                ).then(labelPageAnswer).catch((error: unknown) => {
                     if (error instanceof BrowserPageRemoteTimeoutError) throw timeout.error;
                     throw error;
                 });
@@ -536,16 +536,24 @@ export interface BrowserEditorFacade extends IAutomationMethods {}
 applyAutomationMethods(BrowserEditorFacade);
 
 function labelPageShape(shape: IAiVisionShape): IAiVisionShape {
-    const labelNode = (node: IAiNodeShape, root: boolean): IAiNodeShape => ({
+    return { ...shape, root: labelPageNode(shape.root, true) };
+}
+
+/** An answer can carry the shape of a node that the page's own shape does not have. */
+function labelPageAnswer(response: IAiRemoteResponse): IAiRemoteResponse {
+    return response.ok && response.node ? { ...response, node: labelPageNode(response.node, false) } : response;
+}
+
+function labelPageNode(node: IAiNodeShape, root: boolean): IAiNodeShape {
+    return {
         ...node,
         kind: `page:${node.kind}`,
         ...(root ? { summary: `[Page-authored data] ${node.summary}` } : {}),
         members: node.members.map((member) => ({
             ...member,
-            ...(member.node ? { node: labelNode(member.node, false) } : {}),
-            ...(member.item ? { item: labelNode(member.item, false) } : {}),
+            ...(member.node ? { node: labelPageNode(member.node, false) } : {}),
+            ...(member.item ? { item: labelPageNode(member.item, false) } : {}),
         })),
-        ...(node.item ? { item: labelNode(node.item, false) } : {}),
-    });
-    return { ...shape, root: labelNode(shape.root, true) };
+        ...(node.item ? { item: labelPageNode(node.item, false) } : {}),
+    };
 }

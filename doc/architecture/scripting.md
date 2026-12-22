@@ -1098,10 +1098,10 @@ It is fully type-erased (no runtime cost) and names the offender on failure: `Ty
 
 ### AiVision path calls
 
-The Persephone integration uses `ai-vision` 1.3.0, which contains the process-neutral descriptor
+The Persephone integration uses `ai-vision` 2.x, which contains the process-neutral descriptor
 interfaces, path parser, resolver, hint builder, help search, and result shaper used by path callers.
-Its 1.2.1 release added whole top-level image results; 1.3.0 ranks `helpSearch` hits by query-token
-coverage and hit origin. Renderer wrappers and editor
+Since 2.0 a path reaches only declared members and, below a value without a descriptor, plain data;
+a call or an assignment that could not run is an error. Renderer wrappers and editor
 facades implement `IAiVisible` with descriptors beside their public members; dynamic pages and
 facades enumerate their own children so discovery does not probe side-effecting getters. Namespace
 objects that cannot carry a descriptor use the shared instance registry.

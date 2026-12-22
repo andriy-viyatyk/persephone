@@ -268,8 +268,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Agent `app.window` view (guarded `screen` for agent callers) | `/src/renderer/scripting/api-wrapper/AgentWindowView.ts` |
 | Script execution orchestration and unhandled-rejection window | `/src/renderer/scripting/ScriptRunner.ts` |
 | MCP agent-tip session registry and request-scoped browser observations | `/src/main/mcp/agent-tips.ts`, `/src/renderer/scripting/ai-vision/agent-tip-collector.ts` |
-| AiVision core package (help search, result shaping, and path resolution; external npm dependency 1.4.0) | `ai-vision` npm package |
-| AiVision compatibility patch (hidden descriptor members and exact unknown-member suggestions for the browser facade) | `/patches/ai-vision+1.4.0.patch` |
+| AiVision core package (help search, result shaping, and path resolution; external npm dependency 2.x) | `ai-vision` npm package |
 | Renderer AiVision root and namespace descriptors (the renderer side of path calls, including bounded `script.execute`/`script.result` handles) | `/src/renderer/scripting/ai-vision/` |
 | AiVision descriptor extensions (descriptor-owned `provide` for computed members, returned-node identity, and curated UI-element declarations with optional spatial phrases) | `ai-vision` npm package |
 | Remote AiVision timeout precedence (per-call, remote-declared, session `boards.callTimeoutMs`, and built-in fallback) | `/src/shared/ai-vision-timeout.ts` |

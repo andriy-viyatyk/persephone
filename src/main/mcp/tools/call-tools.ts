@@ -305,11 +305,10 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                         envelope.tip = tips.observe(observations);
                     }
                 }
-                // Record the kind and every shared member group printed in full (`$group:<key>`), so a
-                // group's lines are sent once per session even when the renderer answered.
-                const hint = (response.result as { hint?: { kind?: string; groups?: readonly string[] } } | undefined)?.hint;
-                if (hint?.kind) seenKinds.add(hint.kind);
-                for (const key of hint?.groups ?? []) seenKinds.add(key);
+                // Everything the hint has printed in full (the kind, its member list, shared member groups), so
+                // it is sent once per session even when the renderer answered.
+                const hint = (response.result as { hint?: { seen?: readonly string[] } } | undefined)?.hint;
+                for (const key of hint?.seen ?? []) seenKinds.add(key);
                 return toCallResult(response);
             },
         },
@@ -364,6 +363,15 @@ function callImageResult(value: unknown): ICallImageResult | undefined {
     };
 }
 
+/** What is missing: characters of a text, items of the value itself, or something deeper inside it. */
+function truncationDetail({ result, shown, total, totalLength }: ICallEnvelope): string {
+    if (typeof result === "string") {
+        return totalLength === undefined ? "only the first part is shown" : `showing ${result.length} of ${totalLength} chars`;
+    }
+    if (shown !== undefined && total !== undefined && shown < total) return `showing ${shown} of ${total} items`;
+    return "something inside is shortened";
+}
+
 /**
  * Two text blocks instead of one JSON dump: the value (or error) as JSON, then the hint as plain
  * text — a hint is prose for the agent to read, and escaping its newlines inside JSON makes it
@@ -415,10 +423,7 @@ function toCallResult(response: McpResponse): IMcpToolResult {
             add("body", body);
         }
         if (rest.truncated) {
-            const text = rest.shown !== undefined && rest.total !== undefined
-                ? `[truncated: showing ${rest.shown} of ${rest.total} items — raise maxLength or read a narrower path]`
-                : `[truncated: showing ${(rest.result as string).length} of ${rest.totalLength} chars — raise maxLength or read a narrower path]`;
-            add("truncated", text);
+            add("truncated", `[truncated: ${truncationDetail(rest)} — raise maxLength or read a narrower path]`);
         }
     }
     if (tip) add("tip", `--- tip (${tip.id}) ---\n${tip.text}`);

@@ -47,6 +47,9 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **`localhost:3000` and `myserver:8080` open from the URL bar.** They are treated as addresses, not as searches or unknown schemes.
 - **A page dialog you answer yourself no longer blocks automation** on that browser tab.
 - **Emptying a CSV in the Grid keeps its header row.**
+- **Grid edits land in the right cell.** Typing in a focused cell that is scrolled out of view, pasting a block with empty cells, and editing while the rows change no longer lose or misplace values. Text that is not a number becomes `0` in a number column.
+- **Agents get an error instead of a false success.** A path to something that isn't declared, a call that can't run and an assignment that a board or page refuses are now errors that say what is available.
+- **Agent callouts appear above dialogs,** and pointing at a hidden control says so instead of flashing.
 - **The web-app test runner can't pass by mistake.** Un-awaited calls, wrong-type matchers, test files that can't load and empty selections now fail, so a suite that was green may turn red. Tests an aborted run never reached are kept for `--rerun-failed`.
 
 ---

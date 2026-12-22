@@ -222,12 +222,13 @@ export default [
         try {
             const page = await ctx.app.pages.addEditorPage("monaco", "javascript", "us-2038-f5.js", 'page.data.shortcutF5 = "ran";\n');
             pageId = page.id;
-            ctx.expect(await ctx.app.pages[pageId].data.shortcutF5).toBe(null);
+            ctx.expect("shortcutF5" in (await ctx.app.pages[pageId].data)).toBe(false);
             await ctx.app.pages.showPage(pageId);
 
             await ctx.app.window.screen.click(`[data-name="page-slot"][data-page-id=${JSON.stringify(pageId)}] [data-name="page-editor"]`);
             await ctx.app.window.screen.pressKey("F5");
-            ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[pageId].data.shortcutF5, (value) => value === "ran")).toBe("ran");
+            const data = await ctx.waitFor((activeContext) => activeContext.app.pages[pageId].data, (value) => value.shortcutF5 === "ran");
+            ctx.expect(data.shortcutF5).toBe("ran");
         } finally {
             await closeOwnedPages(ctx, [pageId]);
             await closePagesCreatedSince(ctx, initialIds);

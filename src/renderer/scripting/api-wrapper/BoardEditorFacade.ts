@@ -30,7 +30,6 @@ import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../ai-visi
 import { remoteAppTimeout } from "../ai-vision/remote-app-call";
 import { toBrowserTab } from "./browser-tab-projection";
 import type { IAiCallContext } from "../ai-vision/root";
-import { errMessage } from "../../../shared/utils";
 import {
     APP_MEMBER,
     BOARD_AUTOMATION_TAB_MEMBERS,
@@ -236,7 +235,6 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
         const value = createRemoteProxy(registration.shape, (request) => this.sendAiVision(request, incarnation), {
             restricted: () => this.restricted(),
             onWarning: (message) => this.editor.aiVision.warn(message),
-            onError: (error) => this.editor.aiVision.warn(errMessage(error)),
         });
         this.aiVisionProxy = { token: registration.token, value };
         return value;

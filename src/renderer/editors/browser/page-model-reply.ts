@@ -14,9 +14,9 @@ export function normalizePageModelReply(
         const shown = webMcp ? shaped?.shown : response.shown;
         const total = webMcp ? shaped?.total : response.total;
         const totalLength = webMcp ? shaped?.totalLength : response.totalLength;
-        const detail = shown !== undefined && total !== undefined
+        const detail = shown !== undefined && total !== undefined && shown < total
             ? `showing ${shown} of ${total} items`
-            : totalLength !== undefined ? `${totalLength} characters total` : "reply exceeded the limit";
+            : totalLength !== undefined ? `${totalLength} characters total` : "something inside is shortened";
         return {
             ok: false,
             code: "result-truncated",

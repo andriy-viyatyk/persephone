@@ -116,7 +116,7 @@ const settingsElements = createElements(SETTINGS_ELEMENTS, highlightSettingsElem
 
 const SETTINGS_ELEMENT_MEMBERS: readonly IAiMember[] = settingsElements.members.map((member) =>
     member.name === "highlight"
-        ? { ...member, signature: "highlight(name: string, message?: string) -> { id, found, count, selector, highlighted?, error? }" }
+        ? { ...member, signature: "highlight(name: string, message?: string) -> { id, found, count, selector, highlighted?, reason?, error? }" }
         : member,
 );
 

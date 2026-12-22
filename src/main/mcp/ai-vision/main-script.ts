@@ -26,6 +26,11 @@ export interface MainScriptResult {
     result: unknown;
     isError: boolean;
     timedOut?: boolean;
+    /** `result` was cut; the counts say how much is missing. */
+    truncated?: boolean;
+    totalLength?: number;
+    shown?: number;
+    total?: number;
     consoleLogs: MainConsoleLogEntry[];
 }
 
@@ -173,7 +178,7 @@ export async function executeMainScript(code: string): Promise<MainScriptResult>
         if (outcome.type === "error") {
             return { result: errMessage(outcome.error), isError: true, consoleLogs };
         }
-        return { result: shapeResult(outcome.value).result, isError: false, consoleLogs };
+        return { ...shapeResult(outcome.value), isError: false, consoleLogs };
     } catch (error) {
         return { result: errMessage(error), isError: true, consoleLogs };
     } finally {

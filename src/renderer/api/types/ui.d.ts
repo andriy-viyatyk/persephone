@@ -149,8 +149,10 @@ export interface IHighlightResult {
     found: boolean;
     /** How many elements the selector matched (may exceed the number highlighted). */
     count: number;
-    /** How many were actually ringed (1 unless `all: true`; capped at 20). */
+    /** How many were actually ringed (1 unless `all: true`; capped at 20). 0 when every match is hidden. */
     highlighted?: number;
+    /** Why nothing was ringed although the selector matched. */
+    reason?: string;
     /** The selector that was used. */
     selector: string | null;
     /** Present only when the selector was malformed or missing. */
