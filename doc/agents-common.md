@@ -94,8 +94,8 @@ structure — the crate's own `README.md` is its primary documentation.
 #### Standalone tasks (no epic)
 
 1. Verify acceptance criteria
-2. Run the UI tests for the affected areas and fix the failures — see [UI tests at completion](#ui-tests-at-completion)
-3. Run `/review` — validate against architecture docs; if it changed code, rerun step 2's selection
+2. Smoke-test the change live in the running Persephone — see [Smoke test, not UI tests](#smoke-test-not-ui-tests)
+3. Run `/review` — validate against architecture docs
 4. Run `/document` — update developer docs in `/doc/`
 5. Run `/userdoc` — update the user-facing guides in `/assets/guides/`
 6. Translate new UI text — see [Translations at completion](#translations-at-completion)
@@ -114,32 +114,31 @@ re-reviewing the same code).
 
 - **Task within an epic completed:** verify acceptance criteria; keep it `[ ]` on the dashboard;
   do NOT run the skills unless the user asks.
-- **User requests review mid-epic** ("review done tasks"): run the UI tests for the areas those
-  tasks touched (below), then the three skills over all implemented-but-unreviewed tasks, then mark
-  them `[x]`.
-- **Completing the epic:** run the UI tests for the areas the epic's unreviewed tasks touched, then
-  the skills for those tasks, and mark them `[x]`; translate new UI text (below); move the entire
+- **User requests review mid-epic** ("review done tasks"): run the three skills over all
+  implemented-but-unreviewed tasks, then mark them `[x]`.
+- **Completing the epic:** smoke-test the epic's changes live (below), then run the skills for its
+  unreviewed tasks, and mark them `[x]`; translate new UI text (below); move the entire
   epic block to [epics/completed.md](epics/completed.md) and remove from dashboard; ask before
   deleting task folders.
 
 **Summary:** `[ ]` = implemented but unreviewed; `[x]` = reviewed. Review is mandatory before an
 epic closes.
 
-#### UI tests at completion
+#### Smoke test, not UI tests
 
-The UI suite ([standards/integration-tests.md](standards/integration-tests.md)) runs long, so it is
-a completion step, not an implementation step:
+**Agents never run the UI suite during development**: no full run, no area run, no single test, not at
+task or epic completion and not after `/review`. It takes too long. The full suite
+([standards/integration-tests.md](standards/integration-tests.md)) is a pre-release step that runs only
+when the user asks for it.
 
-- **During implementation:** do not run the suite or whole areas. A test the task adds or rewrites
-  may be run on its own (its module with `--area`) to check that it works.
-- **At completion:** run every area the work touched, plus the areas of tests it added or changed,
-  in one `npm run test:ui -- --area <prefixes> --keep-open` run (add `--with git`, `network` and so
-  on when those tests need it). Fix the app when it is wrong and the test when the change made it
-  out of date; never bend an assertion to current behavior. Rerun the failures until green, then the
-  whole selection once more.
-- **Order:** tests before `/review`, so the review also sees the fixes the tests forced. If
-  `/review` changes code, rerun the selection.
-- The full suite runs only when the user asks.
+- **Check the change** with `npm run typecheck`, `npm run lint` and a short live smoke test in the running
+  Persephone: use the changed feature once the way a user does. Use your own pages and throwaway files, and
+  close them afterwards.
+- **Tests may be written, not run.** Add a test for new behavior or a fixed bug where the suite can reach it,
+  and rewrite or remove a test whose functionality changed or no longer exists. Say in the task document
+  that the test has not been run.
+- **Before a release** the agent warns the user when the full suite has not run on the code being released
+  (step 0 of [standards/release-process.md](standards/release-process.md)).
 
 #### Translations at completion
 
@@ -349,7 +348,7 @@ Content pipes (`IContentPipe`) compose a provider (data source) with transformer
 const pipe = createPipe(new FileProvider(filePath), new ArchiveTransformer(entry));
 const text = await pipe.readText();  // FileProvider → ArchiveTransformer → decode
 ```
-TextFileIOModel uses dual pipes: primary (source file) + cache (auto-save). Pipe state persists in
+A text host has one source pipe; `SourceSync` saves and reloads it, and `EditorDraftStore` keeps unsaved drafts. Pipe state persists in
 `IEditorState.pipe` (`IPipeDescriptor`) for restore across restarts.
 
 ### 6. Event Channels

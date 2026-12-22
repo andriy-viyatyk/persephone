@@ -42,6 +42,15 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
 
 ### Phase 1: Prepare & Tag Release
 
+0. **Warn about the full UI test run.** The suite does not run during development, so compare the record below
+   with the code being released (`git log --oneline <commit>..HEAD -- src integration-test`). If code changed
+   since that run, or it had failures, tell the user before doing anything else and wait for the decision:
+   run the full suite now, or release without it. Never start the run without the user's word. After a full
+   run, update the record.
+
+   **Last full UI test run:** 2026-12-22, dev build, code of commit `7a4eb3d2b` (EPIC-254) before its last
+   small edits to the test runner: 757 passed, 0 failed, 6 skipped (`--with git,mneme`).
+
 1. **Check for uncommitted changes** on the working branch.
    - If there are any, stage and commit them with an appropriate message.
 
