@@ -251,7 +251,10 @@ copying lives in `copyPipeContent(sourcePipe, targetPipe, { signal, onBytes })`
 (`copy-pipe-content.ts`): size check, range chunking, buffered fallback, and write-session commit or
 abort; the caller owns both pipes. Public types and small helpers are in `tree-transfer-model.ts`.
 Tree UI entry points call `runTreeTransfer` (`components/tree-provider/tree-drop-actions.ts`, which
-takes an options object) for different-tree operations; same-tree rename and local-to-local copy keep
+takes an options object) for different-tree operations. `isTransferOntoItself`
+(`tree-provider-capabilities.ts`) is the one rule for an item that would be written onto itself (same
+backing store, same path): the entry point leaves it out and `TransferRun` skips it, so it is never
+deleted as a moved source. Among the other operations, same-tree rename and local-to-local copy keep
 their provider fast paths. When the target provider supports chunked writes, files stream through
 bounded reads and writes; otherwise the existing bounded write path applies.
 

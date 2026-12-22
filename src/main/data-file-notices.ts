@@ -12,7 +12,7 @@ export type DataFileNoticeKey =
     | "main.dataResetUiPreferences"
     | "main.dataResetRecentDownloads"
     | "main.dataResetCatalogSources"
-    | "main.dataResetCatalogAdoptions"
+    | "main.dataResetCatalogInstalls"
     | "main.dataResetBoardStorage";
 
 /** `copy` is the full path of the kept file; `board` names the board of `main.dataResetBoardStorage`. */

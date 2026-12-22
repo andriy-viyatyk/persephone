@@ -4,6 +4,9 @@ import { createHash } from "node:crypto";
 import type { CatalogCheckoutStatus } from "../../shared/catalog/catalog-checkout";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { hasTrackedCatalogChanges } from "../../shared/catalog/catalog-checkout";
+import { CATALOG_FOLDER_EXISTS } from "../../shared/catalog/catalog-install";
+import type { OnDemandCatalogKind } from "../../shared/catalog/catalog-result";
+import { codedError } from "../../shared/coded-error";
 import { isPathInside } from "../utils";
 import { errMessage } from "../../shared/utils";
 import { parseBatchCheck, parseNulList, type GitObjectCheck } from "../git/git-output";
@@ -12,7 +15,7 @@ import { catalogOperationQueue } from "../board-catalog/catalog-operation-queue"
 import { installCatalogIndex, isNotFound, resolveCatalogIndexPin, type CatalogIndexTarget } from "./catalog-index-store";
 
 export interface MappedCatalogCheckout extends CatalogIndexTarget {
-    catalogKind?: "toolset" | "siteExtension";
+    catalogKind?: OnDemandCatalogKind;
     sourceKey: string;
     itemId: string;
     itemPath: string;
@@ -31,13 +34,16 @@ export class CatalogCheckoutService {
         return catalogOperationQueue.runRootAndSource(target.rootKey ?? target.root, target.sourceKey, operation);
     }
 
-    async install(target: MappedCatalogCheckout, release: CatalogResolvedRelease): Promise<CatalogResolvedRelease> {
-        try { await fs.access(target.root); throw new Error("The target catalog folder already exists."); }
+    async install(target: MappedCatalogCheckout, release: CatalogResolvedRelease, recordInstall?: () => Promise<void>): Promise<CatalogResolvedRelease> {
+        const exists = () => codedError(CATALOG_FOLDER_EXISTS, "The target catalog folder already exists.");
+        try { await fs.access(target.root); throw exists(); }
         catch (error) { if (!isNotFound(error)) throw error; }
         await fs.mkdir(path.dirname(target.root), { recursive: true });
+        // Recorded before the folder is made: a crash never leaves a folder that nothing owns.
+        await recordInstall?.();
         await fs.mkdir(target.root);
-        await fs.mkdir(path.dirname(target.index), { recursive: true });
         try {
+            await fs.mkdir(path.dirname(target.index), { recursive: true });
             await this.raw(target, false, ["read-tree", "-u", "--reset", `${release.commit}:${target.itemPath}`]);
             await this.raw(target, true, ["update-ref", target.pin, release.commit]);
             return release;
@@ -175,12 +181,15 @@ export class CatalogCheckoutService {
         next: CatalogResolvedRelease,
         status: CatalogCheckoutStatus,
         rollbackErrorLabel = "Checkout",
+        /** `localOnly` never fetches a missing blob. */
+        options: { localOnly?: boolean } = {},
     ): Promise<void> {
+        const noLazyFetch = options.localOnly === true;
         if (hasTrackedCatalogChanges(status)) throw new Error("Tracked catalog files have local changes.");
         const gitTarget = this.gitTarget(target);
-        try { await runGit(gitTarget, ["read-tree", "-u", "-m", current.treeHash, next.treeHash], { noLazyFetch: false }); }
+        try { await runGit(gitTarget, ["read-tree", "-u", "-m", current.treeHash, next.treeHash], { noLazyFetch }); }
         catch (error) {
-            try { await runGit(gitTarget, ["read-tree", "-u", "--reset", current.treeHash], { noLazyFetch: false }); }
+            try { await runGit(gitTarget, ["read-tree", "-u", "--reset", current.treeHash], { noLazyFetch }); }
             catch (rollbackError) {
                 throw new Error(`${rollbackErrorLabel} failed: ${errMessage(error)} Rollback failed: ${errMessage(rollbackError)}`, { cause: rollbackError });
             }
@@ -189,7 +198,7 @@ export class CatalogCheckoutService {
         try { await runGit(gitTarget, ["update-ref", target.pin, next.commit], { noLazyFetch: true }); }
         catch (error) {
             const failures: string[] = [];
-            try { await runGit(gitTarget, ["read-tree", "-u", "--reset", current.treeHash], { noLazyFetch: false }); }
+            try { await runGit(gitTarget, ["read-tree", "-u", "--reset", current.treeHash], { noLazyFetch }); }
             catch (rollbackError) { failures.push(`tree rollback: ${errMessage(rollbackError)}`); }
             try { await runGit(gitTarget, ["update-ref", target.pin, current.commit], { noLazyFetch: true }); }
             catch (pinError) { failures.push(`pin restore: ${errMessage(pinError)}`); }

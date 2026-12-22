@@ -122,7 +122,7 @@ export class BoardPublishService {
     private async link(location: CatalogBoardLocation, source: RegisteredCatalogSource, commit: string, tree: string, version: string, identicalLink: boolean): Promise<PublishGitBoardResult> {
         return linkCatalogPublish(identicalLink, async () => {
             const linked = await boardRemoteUpdate.link(location, source, { branch: source.branch, commit, tree, version, expectedPath: proposeBoardCatalogPath(location.boardId) }, LINK_ERRORS);
-            return { kind: "done", ...linked, branch: source.branch };
+            return { kind: "done", ...linked, branch: source.branch, path: proposeBoardCatalogPath(location.boardId) };
         }, (identical, detail, cause) => {
             const prefix = identical ? "The identical published content could not be linked" : "The pushed board could not be linked";
             return new Error(`${prefix}: ${detail} Retry with the same content to recover.`, { cause });

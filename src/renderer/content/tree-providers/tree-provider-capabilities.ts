@@ -39,6 +39,18 @@ export function treeTransferCapability(provider: ITreeProvider): TreeTransferCap
     return candidate.transfer;
 }
 
+/** Copying or moving `item` into `folderPath` of `target` would write it onto itself: same storage, same path. */
+export function isTransferOntoItself(source: ITreeProvider, item: ILink, target: ITreeProvider, folderPath: string): boolean {
+    const from = treeTransferCapability(source);
+    const to = treeTransferCapability(target);
+    if (!from || !to || from.backingStoreKey !== to.backingStoreKey) return false;
+    try {
+        return treePathSemantics(target).same(from.pathForLink(item), to.joinChild(folderPath, item.title));
+    } catch {
+        return false; // an item or a name the provider refuses is reported by the transfer itself
+    }
+}
+
 /** A tree whose items can go to the Recycle Bin / Trash. `deleteItem` of the same tree still removes now. */
 export interface TreeTrashCapability {
     moveToTrash(href: string): Promise<TrashOutcome>;

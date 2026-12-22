@@ -107,12 +107,7 @@ export class CatalogRefreshFlow {
                 ...(previous.result ? { result: previous.result } : {}),
                 lastError: failure,
             };
-            try {
-                await this.results.save(sourceKey, state);
-            } catch (saveError) {
-                const saveMessage = redactCatalogErrorDetail(errMessage(saveError));
-                throw new Error(`Catalog refresh failed (${failure.message}) and its error state could not be persisted: ${saveMessage}`, { cause: saveError });
-            }
+            await this.results.save(sourceKey, state);
             return state;
         }
     }

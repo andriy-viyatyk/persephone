@@ -54,13 +54,6 @@ function versionsUrl(id: string): string | undefined {
 }
 
 /**
- * A board `id` becomes a folder name (`<userData>/data/boards/<id>`) and is interpolated into
- * install/staging paths, so it must never carry a path separator or `..`. Require it to start and
- * end with an alphanumeric, allowing `.`/`-`/`_` only in between — this rejects `.`, `..`, leading
- * dots, and any `/`/`\`, closing the catalog-driven path-traversal vector at the point of trust
- * (a malformed/hostile catalog entry is simply dropped, so it never reaches the install engine).
- */
-/**
  * A catalog-declared asset name (currently only `screenshot`) is interpolated into a raw
  * URL under the board's own folder, so it must be a bare file name. The same charset rule
  * as `isSafeBoardId` rejects `/`, `\`, `..`, a leading dot, and anything carrying a scheme

@@ -157,6 +157,8 @@ export const toolsCatalog = {
     hosts: { message: "Hosts:" },
     fetchHosts: { message: "Fetch hosts:" },
     requestRules: { message: "Request block rules:" },
+    catalogActionFailed: { message: "Catalog action failed.", note: "Fallback error when a catalog action fails without an error message." },
+    catalogNone: { message: "None", note: "An empty list of tools or environment variable names in a toolset catalog question." },
     noRequestRules: { message: "None" },
     noFetchHosts: { message: "None" },
     problem: { message: "Problem:" },
@@ -192,7 +194,6 @@ export const toolsCatalog = {
     catalogPublishStrictSemVer: { message: "Enter a strict SemVer version." },
     catalogPublishSelectSource: { message: "Select a catalog source." },
     catalogPublishRecordUnavailable: { message: "The catalog install record is unavailable." },
-    catalogPublishManifestUnavailable: { message: "The catalog manifest is not configured." },
 
     storybookDark: { message: "Dark" },
     storybookDefault: { message: "Default" },

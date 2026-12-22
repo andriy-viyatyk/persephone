@@ -61,6 +61,11 @@ different folder; **Use default** returns to the default data folder. Changing f
 site extension trust, so each extension in the selected folder must be trusted again. A page that
 already ran an extension keeps its current code until you reload or navigate away.
 
+For an extension installed from a [catalog repository](./catalog-repositories.md): if the new folder
+also holds a folder with its ID, it stays a catalog extension there, with **Update** and
+**Release**. If not, it is no longer listed as installed, and you can install it from Search into
+the new folder.
+
 The section shows how many extensions are installed and trusted. Select **Open site extensions**
 to go to the management list in **Tools & Editors → Site extensions**.
 

@@ -14,12 +14,14 @@ import type { AddCatalogSourceResult, BoardAdoptionResult, BoardBranchEntry, Boa
 import type { CatalogRefreshState } from "../../shared/board/catalog-result";
 import type { OnDemandCatalogKind, OnDemandCatalogSourceResult } from "../../shared/catalog/catalog-result";
 import type { CatalogSourceInput } from "../../shared/board/catalog-source";
-import type { CatalogCheckoutStatus, CatalogInstallRequest, CatalogRecordedCheckoutRequest, CatalogReleaseCheckoutRequest } from "../../shared/catalog/catalog-checkout";
+import type { CatalogCheckoutStatus } from "../../shared/catalog/catalog-checkout";
+import type { CatalogInstallRecord, CatalogInstallSnapshot, CatalogItemKey, CatalogReleaseRef } from "../../shared/catalog/catalog-install";
 import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseRequest, CatalogKindReleaseResult, CatalogPublishFile } from "../../shared/catalog/catalog-publish";
 import type { ListBoardPublishFilesRequest, PublishGitBoardRequest, PublishGitBoardResult, SetGitIdentityRequest, BoardPublishFile,
     ListBoardPushFilesRequest, BoardPushRequest, BoardPushResult, BoardReleaseRequest, BoardReleaseResult } from "../../shared/board/board-publish";
 
-export interface GitBoardRequest { sourceKey: string; boardId: string; root: string; }
+/** `path`: the catalog path kept in the install record, so a board that left the catalog still works. */
+export interface GitBoardRequest { sourceKey: string; boardId: string; root: string; path?: string; }
 export interface GitBoardRecordedRequest extends GitBoardRequest { commit: string; treeHash: string; }
 
 export interface BoardsApi {
@@ -78,8 +80,8 @@ export interface BoardsApi {
     authorizeBoardFilePath: (boardRoot: string, requestedPath: string, intent?: "read" | "write") => Promise<string>;
     bindBoardSessionSource: (handle: string, boardRoot: string) => Promise<string>;
     setDisabledBundledBoards: (ids: string[]) => Promise<void>;
-    installGitBoard: (request: GitBoardRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string }>;
-    switchGitBoard: (request: GitBoardRecordedRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string }>;
+    installGitBoard: (request: GitBoardRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string; path: string }>;
+    switchGitBoard: (request: GitBoardRecordedRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string; path: string }>;
     getGitBoardStatus: (request: GitBoardRecordedRequest) => Promise<BoardCheckoutStatus>;
     discardGitBoardChanges: (request: GitBoardRecordedRequest) => Promise<BoardCheckoutStatus>;
     adoptGitBoard: (request: GitBoardRequest & { version: string }) => Promise<BoardAdoptionResult>;
@@ -90,10 +92,13 @@ export interface BoardsApi {
     getBoardCatalogLastResult: (sourceKey?: string) => Promise<CatalogRefreshState>;
     refreshBoardCatalog: (sourceKey?: string) => Promise<CatalogRefreshState>;
     loadOnDemandCatalog: (kind: OnDemandCatalogKind) => Promise<OnDemandCatalogSourceResult[]>;
-    installCatalogItem: (request: CatalogReleaseCheckoutRequest) => Promise<{ commit: string; treeHash: string; version: string }>;
-    getCatalogItemStatus: (request: CatalogRecordedCheckoutRequest) => Promise<CatalogCheckoutStatus>;
-    switchCatalogItem: (request: CatalogRecordedCheckoutRequest & { ref: CatalogReleaseCheckoutRequest["ref"] }) => Promise<{ commit: string; treeHash: string; version: string }>;
-    dropCatalogItemIndex: (request: CatalogInstallRequest) => Promise<void>;
+    listCatalogInstalls: () => Promise<CatalogInstallSnapshot>;
+    installCatalogItem: (request: CatalogItemKey & { sourceKey: string; root: string; ref: CatalogReleaseRef }) => Promise<CatalogInstallRecord>;
+    getCatalogItemStatus: (request: CatalogItemKey) => Promise<CatalogCheckoutStatus>;
+    updateCatalogItem: (request: CatalogItemKey & { commit: string; ref: CatalogReleaseRef }) => Promise<CatalogInstallRecord>;
+    revertCatalogItem: (request: CatalogItemKey & { commit: string }) => Promise<void>;
+    uninstallCatalogItem: (request: CatalogItemKey & { commit: string }) => Promise<void>;
+    detachCatalogItems: (request: { kind: OnDemandCatalogKind; sourceKey: string; ids: string[] }) => Promise<void>;
     listBoardCatalogSources: () => Promise<BoardCatalogSourceEntry[]>;
     addBoardCatalogSource: (input: CatalogSourceInput) => Promise<AddCatalogSourceResult>;
     setBoardCatalogSourceEnabled: (key: string, enabled: boolean) => Promise<void>;
@@ -117,6 +122,7 @@ export interface BoardsEvents {
     eBoardSnapshotChanged: EventObject<import("../board-snapshot-channels").BoardSnapshot>;
     eBoardCatalogRefreshed: EventObject<{ sourceKey: string }>;
     eBoardCatalogSourcesChanged: EventObject<{}>;
+    eCatalogInstallsChanged: EventObject<CatalogInstallSnapshot>;
 }
 
 export type BoardLogLevel = "info" | "warn" | "warning" | "error" | "stdout" | "stderr";
@@ -153,10 +159,12 @@ export const boardTimeoutExemptions = {
     listGitBoardCommits: "Reads capped Git history for the selected board path.",
     refreshBoardCatalog: "Catalog refresh can fetch a remote repository.",
     loadOnDemandCatalog: "On-demand catalog loading can fetch enabled remote repositories.",
+    listCatalogInstalls: "Waits for the root and source lock of a moved or deleted item folder.",
     installCatalogItem: "Catalog checkout can materialize Git blobs and create an install folder.",
     getCatalogItemStatus: "Waits for queued catalog checkout and index refresh.",
-    switchCatalogItem: "Queued catalog checkout can materialize Git blobs.",
-    dropCatalogItemIndex: "Waits for in-flight operations for the catalog folder and source.",
+    updateCatalogItem: "Queued catalog checkout can materialize Git blobs.",
+    revertCatalogItem: "Waits for in-flight operations for the catalog folder and source.",
+    uninstallCatalogItem: "Waits for in-flight operations and removes the item folder.",
     addBoardCatalogSource: "Initial catalog clone, refresh, or rollback can take several minutes.",
     removeBoardCatalogSource: "Waits for refresh and removes catalog repository data.",
     listBoardPublishFiles: "Queued file enumeration and ignore checks are not request-bounded.",

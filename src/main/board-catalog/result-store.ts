@@ -72,6 +72,7 @@ function storeFor(key: string): JsonFileStore<CatalogRefreshState> {
             validate: (raw, ctx) => validateState(raw, key, ctx),
             defaultValue: () => ({}),
             notice: null, // a cache: the next refresh writes it again
+            onSaveError: "warn", // and a failed write must not fail the source list or a refresh
         });
         stores.set(key, store);
     }

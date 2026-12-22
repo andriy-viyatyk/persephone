@@ -62,6 +62,9 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Folders and searches say when they fail.** Folder pages and trees show the reason with **Retry** instead of looking empty, a failed file search shows its error, and pasting items into the folder they are already in says so.
 - **Git diff never puts another revision into your file** when a revision loads late or after Undo.
 - **Dragging to copy inside Explorer asks before it overwrites.**
+- **Pasting an item onto itself through another tree no longer deletes it.**
+- **Toolsets and site extensions from catalogs can be released and removed.** The Release dialog takes release notes, a failed update goes back even offline, deleting a folder by hand no longer blocks the catalog, and changing the site extensions folder no longer leaves installs stuck.
+- **A failed board download, install or update leaves nothing half-finished,** and every installed board can be renamed and uninstalled, also after its catalog drops it.
 
 ---
 

@@ -19,7 +19,7 @@ export interface ResolvedBoardCheckout {
 export interface BoardCheckoutStatus extends CatalogCheckoutStatus {}
 
 export type BoardAdoptionResult =
-    | { kind: "adopted"; tag: string; commit: string; treeHash: string; changes: BoardCheckoutStatus }
+    | { kind: "adopted"; tag: string; commit: string; treeHash: string; path: string; changes: BoardCheckoutStatus }
     | { kind: "no-release" };
 
 export interface BoardCommitEntry {

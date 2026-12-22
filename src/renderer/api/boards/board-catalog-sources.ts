@@ -3,6 +3,8 @@ import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checko
 import type { CatalogErrorCode } from "../../../shared/board/catalog-error";
 import type { CatalogSource } from "../../../shared/board/catalog-source";
 import type { CatalogKindId } from "../../../shared/catalog/catalog-kind";
+import { CATALOG_INSTALLS_CHANGED } from "../../../shared/catalog/catalog-install";
+import { isCoded } from "../../../shared/coded-error";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
@@ -10,8 +12,8 @@ import { boardGitCatalog } from "./board-git-catalog";
 import { BoardInstallRegistryChangedError } from "./board-install-registry";
 import { CatalogInstallRegistryChangedError } from "../catalog/catalog-install-registry";
 import { detachRegisteredCatalogInstallsBySource, listRegisteredCatalogInstallsBySource, type CatalogInstallDetachMessageKey } from "../catalog/catalog-install-kinds";
-import { loadSiteExtensionCatalogInstalls } from "../site-extension-catalog-install";
-import { loadToolsetCatalogInstalls } from "../tools/toolset-catalog-install";
+// Registers the on-demand catalog kinds with the handler map above.
+import "../catalog/catalog-lifecycles";
 
 export type AddSourceOutcome =
     | { kind: "declined" }
@@ -43,8 +45,6 @@ export type RemoveSourceOutcome =
     | { kind: "removed"; name: string }
     | { kind: "detached-not-removed"; error: string };
 
-/** Installed boards that are tracked against this source. A ZIP install (no `source`) is not detached: it belongs to
- *  the default source, which cannot be removed (so `owningSourceKey` is deliberately not used here). */
 /** The source if it is still registered and removable (re-read once: other windows can change the list). */
 async function removableSource(key: string): Promise<BoardCatalogSourceEntry | undefined> {
     await boardGitCatalog.reloadSources();
@@ -90,7 +90,8 @@ export async function removeSource(
             if (!sameInstalledByKind(current, installed)) { installed = current; continue; }
             try { await detachRegisteredCatalogInstallsBySource(key, installed); }
             catch (error) {
-                if (error instanceof BoardInstallRegistryChangedError || error instanceof CatalogInstallRegistryChangedError) {
+                if (error instanceof BoardInstallRegistryChangedError || error instanceof CatalogInstallRegistryChangedError
+                    || isCoded(error) && error.code === CATALOG_INSTALLS_CHANGED) {
                     installed = await installedByKind(key);
                     continue;
                 }
@@ -107,8 +108,6 @@ export async function removeSource(
 }
 
 async function installedByKind(key: string): Promise<{ kind: CatalogKindId; ids: readonly string[]; messageKey: CatalogInstallDetachMessageKey }[]> {
-    await loadSiteExtensionCatalogInstalls();
-    await loadToolsetCatalogInstalls();
     return listRegisteredCatalogInstallsBySource(key);
 }
 

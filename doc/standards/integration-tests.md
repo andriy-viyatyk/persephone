@@ -398,7 +398,8 @@ assets live under `fixtures/http/browser/<module>/`.
 Board platform tests live under `tests/boards/`: `lifecycle/`, `permissions/`, `info/`, `bridge/`,
 `extensions/`, `catalog/`, `published/`, `excalidraw/`, and `rest-client/`. Shared board setup and
 trust helpers belong in `tests/helpers/boards.mjs`; the cross-area checkout registration helper is
-`tests/helpers/published-boards.mjs`. Cross-cutting capability tests live under
+`tests/helpers/published-boards.mjs`. Catalog toolset and site-extension steps are in
+`tests/helpers/catalog-items.mjs`; `tests/helpers/deny-access.mjs` makes a write fail on Windows. Cross-cutting capability tests live under
 `tests/capabilities/<module>/`; current modules cover `proc/`, `terminal/`, `proxy/`,
 `module-service/`, `translate/`, and `speech/`. Their fixtures live under
 `fixtures/boards/module-service/`, `fixtures/boards/translate/`, `fixtures/boards/speech/`,

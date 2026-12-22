@@ -33,6 +33,7 @@ import { boardReleaseService } from "../../main/board-catalog/board-release";
 import { onDemandCatalogService } from "../../main/catalog/on-demand-catalog-service";
 import { catalogInstallService } from "../../main/catalog/catalog-install-service";
 import { catalogPublishKindService } from "../../main/catalog/catalog-publish-kind-service";
+import { onDemandCatalogKinds } from "../../shared/catalog/catalog-kinds";
 
 export function initBoardHandlers(): void {
     bindDomain<BoardsApi>({
@@ -233,13 +234,16 @@ export function initBoardHandlers(): void {
         getBoardCatalogLastResult: async (_event, sourceKey) => boardCatalogService.getLastResult(sourceKey),
         refreshBoardCatalog: async (_event, sourceKey) => boardCatalogService.refresh(sourceKey),
         loadOnDemandCatalog: async (_event, kind) => {
-            if (kind !== "toolset" && kind !== "siteExtension") throw new TypeError("Invalid on-demand catalog kind.");
+            if (!Object.hasOwn(onDemandCatalogKinds, kind)) throw new TypeError("Invalid on-demand catalog kind.");
             return onDemandCatalogService.load(kind);
         },
+        listCatalogInstalls: async () => catalogInstallService.list(),
         installCatalogItem: async (_event, request) => catalogInstallService.install(request),
         getCatalogItemStatus: async (_event, request) => catalogInstallService.status(request),
-        switchCatalogItem: async (_event, request) => catalogInstallService.switch(request),
-        dropCatalogItemIndex: async (_event, request) => catalogInstallService.drop(request),
+        updateCatalogItem: async (_event, request) => catalogInstallService.update(request),
+        revertCatalogItem: async (_event, request) => catalogInstallService.revert(request),
+        uninstallCatalogItem: async (_event, request) => catalogInstallService.uninstall(request),
+        detachCatalogItems: async (_event, request) => catalogInstallService.detach(request),
         listBoardCatalogSources: async () => boardCatalogService.listBoardCatalogSources(),
         addBoardCatalogSource: async (_event, input) => boardCatalogService.addSource(input),
         setBoardCatalogSourceEnabled: async (_event, key, enabled) => boardCatalogService.setSourceEnabled(key, enabled),

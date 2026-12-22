@@ -83,8 +83,6 @@ class BoardLifecycle {
                     ? !sameInstalledBoardEntry(current, installedBeforeDelete, { ignoreInstalledAt: true })
                     : current !== undefined) return false;
                 await api.stopModuleService(root);
-                if (installedBeforeDelete?.source) await api.dropGitBoardIndex({ sourceKey: installedBeforeDelete.source,
-                    boardId: installedBeforeDelete.id, root: installedBeforeDelete.root });
                 await fs.removeDir(root, true);
             } catch (err) {
                 void ui.notify(errMessage(err, t("api.failedToDeleteBoardFolder")), "error");
@@ -95,6 +93,13 @@ class BoardLifecycle {
         await boardInstallRegistry.load();
         const installed = boardInstallRegistry.getByRoot(root);
         if (installed) await boardInstallRegistry.remove(installed.id);
+        // Last and best effort: the board is gone already, and a leftover index does no harm.
+        if (installedBeforeDelete?.source) {
+            try {
+                await api.dropGitBoardIndex({ sourceKey: installedBeforeDelete.source,
+                    boardId: installedBeforeDelete.id, root: installedBeforeDelete.root });
+            } catch (error) { console.warn(`Could not drop the Git index of a deleted board: ${errMessage(error)}`); }
+        }
         invalidateBoardDisplayText(root);
         return true;
     }
@@ -126,7 +131,7 @@ class BoardLifecycle {
         if (BoardRoot.from(newRoot).equals(boardRoot)) return boardRoot;
         if (await fs.exists(newRoot)) throw new Error(`Cannot rename: "${newRoot}" already exists.`);
 
-        // Capture BEFORE the rename: the install registry's load() prunes entries whose root no longer holds a manifest.
+        // Capture BEFORE the rename: both are looked up by the old root.
         const wasTrusted = boardRegistry.isTrusted(boardRoot);
         await boardInstallRegistry.load();
         const installEntry = boardInstallRegistry.getByRoot(boardRoot);
@@ -138,15 +143,20 @@ class BoardLifecycle {
         if (installEntry ? !sameInstalledBoardEntry(currentInstallEntry, installEntry, { ignoreInstalledAt: true }) : currentInstallEntry !== undefined) {
             throw new Error(t("board.gitBoardChangedWhileRenaming"));
         }
-        await renameReleasedFolder(boardRoot, newRoot);
-        if (installEntry?.source) {
+        if (currentInstallEntry) {
+            // One step, so no load() sees the old root without a manifest and drops the record.
+            await boardInstallRegistry.recordWithFiles({ ...currentInstallEntry, root: newRoot }, currentInstallEntry, {
+                apply: () => renameReleasedFolder(boardRoot, newRoot),
+                undo: () => renameReleasedFolder(newRoot, boardRoot),
+            });
+        } else {
+            await renameReleasedFolder(boardRoot, newRoot);
+        }
+        if (currentInstallEntry?.source) {
+            // The index of the new root is built on the next status check.
             try {
-                await api.dropGitBoardIndex({ sourceKey: installEntry.source, boardId: installEntry.id, root: boardRoot });
-            } catch (error) {
-                try { await renameReleasedFolder(newRoot, boardRoot); }
-                catch (rollbackError) { console.warn("Failed to restore a Git board folder after index cleanup failed.", rollbackError); }
-                throw error;
-            }
+                await api.dropGitBoardIndex({ sourceKey: currentInstallEntry.source, boardId: currentInstallEntry.id, root: boardRoot });
+            } catch (error) { console.warn(`Could not drop the Git index of a renamed board: ${errMessage(error)}`); }
         }
         // Carry the category membership FIRST (US-1836 D4): `untrust(old)` makes this window's model prune `old`,
         // and with the ref already re-keyed there is nothing left to drop.
@@ -155,7 +165,6 @@ class BoardLifecycle {
             await boardRegistry.untrust(boardRoot);
             await boardRegistry.trust(newRoot);
         }
-        if (installEntry) await boardInstallRegistry.recordUpdate({ ...installEntry, root: newRoot }, installEntry);
         invalidateBoardDisplayText(boardRoot);
         for (const page of matchingPages) {
             const host = asBoardHostEditor(page.mainEditor);
@@ -257,7 +266,7 @@ class BoardLifecycle {
             if (!this.isIdle(root)) return false;
             const checkout = requireGitCheckout(entry);
             await ui.showProgress(api.discardGitBoardChanges({ sourceKey: checkout.source, boardId: entry.id,
-                root, commit: checkout.commit, treeHash: checkout.treeHash }), t("board.discardGitChangesProgress"));
+                root, path: entry.path, commit: checkout.commit, treeHash: checkout.treeHash }), t("board.discardGitChangesProgress"));
             const reconciled = boardInstallRegistry.getByRoot(root);
             if (reconciled?.source) await reconcileGitBoard(reconciled);
             await afterInstalledBoardChanged(root);

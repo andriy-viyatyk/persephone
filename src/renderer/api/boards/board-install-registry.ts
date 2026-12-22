@@ -8,15 +8,17 @@
  * a separate consent step.
  *
  * Mirrors `board-registry.ts`: a reactive `TGlobalState` + lazy `load()` + the `fs`
- * data-file helpers. One entry per catalog id — re-downloading to a different dir moves
- * the entry. Entries whose root no longer holds a board manifest (folder deleted
- * manually) are pruned on `load()`.
+ * data-file helpers. One entry per catalog id — recording an id that is already there is
+ * refused. Entries whose root no longer holds a board manifest (folder deleted manually)
+ * are pruned on `load()`, unless the parent folder is missing.
  */
 import { BoardRoot } from "../../../shared/board/board-root";
 import { t } from "../../../shared/i18n/t";
 import { TGlobalState } from "../../core/state/state";
 import { isBoardFolder } from "./board-manifest-io";
 import { api } from "../../../ipc/renderer/api";
+import { fpDirname } from "../../core/utils/file-path";
+import { fs } from "../fs";
 import { isCatalogSourceKey, isValidCatalogBranch } from "../../../shared/board/catalog-source";
 import { isGitObjectId } from "../../../shared/git-object-id";
 import { isMatchingBoardRelease } from "../../../shared/board/board-checkout";
@@ -43,6 +45,8 @@ export interface InstalledBoardEntry {
     branch?: string;
     commit?: string;
     treeHash?: string;
+    /** Catalog path of a Git install. Not validated here: main checks it, and a bad value must not drop the record. */
+    path?: string;
 }
 
 export class BoardInstallRegistryChangedError extends Error {
@@ -81,12 +85,14 @@ const boardCatalogInstallRecords = new CatalogInstallRegistry<InstalledBoardEntr
     kindOf: () => "board",
     idOf: (entry) => entry.id,
     sourceKeyOf: (entry) => entry.source,
-    isLive: (entry) => isBoardFolder(entry.root),
+    /** Dead only when the folder is gone and its parent is there (a drive that is not connected keeps its records). */
+    isLive: async (entry) => await isBoardFolder(entry.root) || !(await fs.exists(fpDirname(entry.root))),
     sameRecord: sameInstalledBoardEntry,
     onStale: async (entry) => {
+        // Not awaited: main queues this behind running Git operations, and the registry lock is held here.
         if (entry.source) {
-            try { await api.dropGitBoardIndex({ sourceKey: entry.source, boardId: entry.id, root: entry.root }); }
-            catch (error) { console.warn("Failed to drop stale Git board index", error); }
+            void api.dropGitBoardIndex({ sourceKey: entry.source, boardId: entry.id, root: entry.root })
+                .catch((error: unknown) => console.warn("Failed to drop stale Git board index", error));
         }
     },
 });
@@ -110,7 +116,7 @@ class BoardInstallRegistry {
         }
     }
 
-    /** Record (insert or replace-by-id). One entry per id — re-installing to a new dir moves it. */
+    /** Record a new install. One entry per id — an id that is already recorded is refused. */
     async record(entry: InstalledBoardEntry): Promise<void> {
         await this.load();
         await boardCatalogInstallRecords.record(entry);
@@ -121,6 +127,13 @@ class BoardInstallRegistry {
     async recordUpdate(entry: InstalledBoardEntry, expected: InstalledBoardEntry): Promise<void> {
         await this.load();
         await boardCatalogInstallRecords.recordUpdate(entry, expected);
+        this.syncState();
+    }
+
+    /** Change the files and the entry as one step (see `CatalogInstallRegistry.recordWithFiles`). No `load()` first. */
+    async recordWithFiles(entry: InstalledBoardEntry, expected: InstalledBoardEntry,
+        files: { apply(): Promise<void>; undo(): Promise<void> }): Promise<void> {
+        await boardCatalogInstallRecords.recordWithFiles(entry, expected, files);
         this.syncState();
     }
 

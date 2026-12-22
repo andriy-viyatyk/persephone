@@ -36,6 +36,13 @@ export async function readCatalogRemoteTag(location: CatalogTreeLocation, tag: s
     return object?.split(/\s+/)[0];
 }
 
+/** Make a remote tag's commit and trees available locally. */
+export async function fetchCatalogRemoteTag(location: CatalogTreeLocation, tag: string): Promise<void> {
+    await runGit(catalogGitTarget({ repo: location.repo, root: location.root.path, index: location.index }),
+        ["fetch", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", "origin", `+refs/tags/${tag}:refs/tags/${tag}`],
+        { noLazyFetch: false, deadlineMs: GIT_PUSH_DEADLINE_MS });
+}
+
 export async function catalogRemoteBranchContains(location: CatalogTreeLocation, branch: string, commit: string): Promise<boolean> {
     const target = catalogGitTarget({ repo: location.repo, root: location.root.path, index: location.index });
     const output = await runGit(target, ["ls-remote", "origin", `refs/heads/${branch}`], { noLazyFetch: false, deadlineMs: GIT_PUSH_DEADLINE_MS });

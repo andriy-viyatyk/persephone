@@ -6,7 +6,6 @@ import { BoardPublishModel, type BoardPublishAction } from "./BoardPublishModel"
 import { CatalogPublishDialogView } from "../../components/catalog-publish/CatalogPublishDialogView";
 import { CatalogPublishModel, type CatalogPublishOutcomeDisplay, type CatalogPublishPolicy } from "../../components/catalog-publish/CatalogPublishModel";
 import { t } from "../../../shared/i18n/t";
-import { openExternal } from "../../api/shell/shell-calls";
 
 export const boardPublishDialogId = Symbol("boardPublishDialog");
 
@@ -49,7 +48,7 @@ function boardPolicy(coordinator: BoardPublishModel, action: BoardPublishAction)
         setVersion: coordinator.setVersion, setNotes: coordinator.setNotes, setMessage: coordinator.setMessage,
         setPullRequest: coordinator.setPullRequest, setIdentityName: coordinator.setIdentityName, setIdentityEmail: coordinator.setIdentityEmail,
         submit: async () => { await coordinator.submit(); }, retryAsPullRequest: async () => { coordinator.setPullRequest(true); await coordinator.submit(); },
-        configureIdentityAndRetry: () => coordinator.configureIdentityAndRetry(), openExternal,
+        configureIdentityAndRetry: () => coordinator.configureIdentityAndRetry(),
         dataNames: {
             dialog: "board-publish-dialog", file: "board-publish-file", version: "board-release-version", notes: "board-release-notes",
             message: "board-push-message", pullRequest: "board-publish-pull-request", error: "board-publish-error",

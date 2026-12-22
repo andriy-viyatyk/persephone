@@ -13,7 +13,7 @@ import { copyPathsInto, isAlreadyInFolder } from "../../api/copy-files";
 import { fpBasename, fpDirname, fpIsInside } from "../../core/utils/file-path";
 import { hrefCompareKey } from "../../../shared/path-containment";
 import { pruneNestedItems } from "./plural-actions";
-import { isLinkCategory, treeActionPolicy, treeLinkCapability, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { isLinkCategory, isTransferOntoItself, treeActionPolicy, treeLinkCapability, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
@@ -101,12 +101,9 @@ export async function moveTreeItemsWithResults(
     return outcomes;
 }
 
-/** Leaves out the items that already sit in `targetDir`; says so when that leaves nothing to bring. */
-export function itemsToBring<T>(items: T[], pathOf: (item: T) => string | undefined, targetDir: string): T[] {
-    const rest = items.filter((item) => {
-        const path = pathOf(item);
-        return !path || !isAlreadyInFolder(path, targetDir);
-    });
+/** Leaves out the items that already sit in the target folder; says so when that leaves nothing to bring. */
+export function itemsToBring<T>(items: T[], isThere: (item: T) => boolean): T[] {
+    const rest = items.filter((item) => !isThere(item));
     if (items.length && !rest.length) {
         ui.notify(t("menus.itemsAlreadyInFolder", { count: items.length }), "info");
     }
@@ -115,7 +112,7 @@ export function itemsToBring<T>(items: T[], pathOf: (item: T) => string | undefi
 
 export async function copyLocalItemsInto(provider: ITreeProvider, sourceItems: ILink[], target: DropTarget): Promise<boolean> {
     if (!treeActionPolicy(provider).localFilesystem) return false;
-    const items = itemsToBring(sourceItems, (item) => item.href, target.path);
+    const items = itemsToBring(sourceItems, (item) => isAlreadyInFolder(item.href, target.path));
     if (!items.length) return false;
     const button = await ui.confirm(t("dialogs.treeTransferLocalCopyConfirm", {
         countLabel: t("dialogs.treeTransferItemCount", { count: items.length }), target: target.title,
@@ -257,10 +254,12 @@ async function runTreeTransfer(
 ): Promise<TreeTransferResult["items"]> {
     const { sharedChoice, showSummary = true, skipConfirmation = false, controller: externalController } = options;
     const moveLabel = mode === "move" ? DialogButton.move : DialogButton.copy;
+    const bring = itemsToBring(items, (item) => isTransferOntoItself(sourceProvider, item, targetProvider, target.path));
+    if (items.length && !bring.length) return [];
     if (!skipConfirmation) {
         const confirmed = await ui.confirm(t("dialogs.treeTransferConfirm", {
             action: t(mode === "move" ? "dialogs.treeTransferMove" : "dialogs.treeTransferCopy"),
-            countLabel: t("dialogs.treeTransferItemCount", { count: items.length }),
+            countLabel: t("dialogs.treeTransferItemCount", { count: bring.length }),
             target: targetProvider.displayName,
             folder: target.title,
         }), { title: t("dialogs.treeTransferTitle"), buttons: [moveLabel, DialogButton.cancel] });
@@ -275,7 +274,7 @@ async function runTreeTransfer(
     progress.signal.addEventListener("abort", cancelExternal, { once: true });
     try {
         const result = await progress.show(new TreeTransfer().transfer(
-            { provider: sourceProvider, items },
+            { provider: sourceProvider, items: bring },
             { provider: targetProvider, folderPath: target.path },
             {
                 move,
@@ -309,7 +308,7 @@ async function runTreeTransfer(
     } catch (error: unknown) {
         progress.signal.removeEventListener("abort", cancelExternal);
         if (!progress.signal.aborted) ui.notify(errMessage(error, t("dialogs.treeTransferFailed")), "warning");
-        return [{ source: items[0] ?? { title: "", href: "", category: "", tags: [], isDirectory: false }, status: "failed", failures: [errMessage(error, t("dialogs.treeTransferFailed"))] }];
+        return [{ source: bring[0] ?? { title: "", href: "", category: "", tags: [], isDirectory: false }, status: "failed", failures: [errMessage(error, t("dialogs.treeTransferFailed"))] }];
     }
 }
 
@@ -523,7 +522,7 @@ export async function dropOsFilesInto(
     if (!provider.writable || !treeActionPolicy(provider).localFilesystem) return false;
 
     const targetDir = target.path;
-    const items = itemsToBring(droppedItems, (item) => item.filePath, targetDir);
+    const items = itemsToBring(droppedItems, (item) => !!item.filePath && isAlreadyInFolder(item.filePath, targetDir));
     if (!items.length) return false;
     const paths = items.map((i) => i.filePath).filter((p): p is string => !!p);
     const allRealFiles = paths.length > 0 && paths.length === items.length;

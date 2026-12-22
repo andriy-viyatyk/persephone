@@ -41,7 +41,7 @@ export async function installGitBoardRelease(args: {
         ? args.tag : releaseTag(args.sourceKey, args.boardId, result.version, result.commit);
     if (!tag) throw new Error(t("board.gitReleaseUnavailable"));
     const entry: InstalledBoardEntry = { id: args.boardId, root: args.root, version: result.version,
-        installedAt: Date.now(), source: args.sourceKey, tag, commit: result.commit, treeHash: result.treeHash };
+        installedAt: Date.now(), source: args.sourceKey, tag, commit: result.commit, treeHash: result.treeHash, path: result.path };
     const lateConflict = await installedBoardConflictMessage(args.boardId);
     if (lateConflict) throw new Error(lateConflict);
     await boardInstallRegistry.load();
@@ -52,7 +52,7 @@ export async function installGitBoardRelease(args: {
 
 export async function reconcileGitBoard(entry: InstalledBoardEntry): Promise<InstalledBoardEntry> {
     const { source: sourceKey, commit, treeHash } = requireGitCheckout(entry);
-    const status = await api.getGitBoardStatus({ sourceKey, boardId: entry.id, root: entry.root, commit, treeHash });
+    const status = await api.getGitBoardStatus({ sourceKey, boardId: entry.id, root: entry.root, path: entry.path, commit, treeHash });
     if (!status.commit || !status.treeHash) throw new Error(t("board.gitMetadataInvalid"));
     const checkedOutCommit = status.commit;
     const checkedOutTree = status.treeHash;
@@ -83,14 +83,14 @@ export async function switchGitBoardFiles(entry: InstalledBoardEntry, ref: Board
     const reconciled = await reconcileGitBoard(entry);
     const { source, commit, treeHash } = requireGitCheckout(reconciled);
     const result = await api.switchGitBoard({ sourceKey: source, boardId: reconciled.id,
-        root: reconciled.root, commit, treeHash, ref });
+        root: reconciled.root, path: reconciled.path, commit, treeHash, ref });
     const manifest = await readBoardManifest(reconciled.root);
     if (!manifest || manifest.version !== result.version) throw new Error(t("board.gitManifestMismatch"));
     try { await boardGitCatalog.sync(); }
     catch (error) { console.warn(`Could not refresh Git catalog metadata after checkout: ${errMessage(error)}`); }
     const tag = ref.kind === "release" ? releaseTag(source, reconciled.id, result.version, result.commit) : undefined;
     const next: InstalledBoardEntry = { id: reconciled.id, root: reconciled.root, version: result.version,
-        installedAt: Date.now(), source, commit: result.commit, treeHash: result.treeHash,
+        installedAt: Date.now(), source, commit: result.commit, treeHash: result.treeHash, path: result.path,
         ...(tag ? { tag } : ref.kind === "branch" ? { branch: ref.name } : {}) };
     await boardInstallRegistry.recordUpdate(next, reconciled);
     return next;

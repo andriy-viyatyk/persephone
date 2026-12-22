@@ -1,9 +1,8 @@
 import type { OnDemandCatalogSourceResult } from "../../shared/catalog/catalog-result";
-import { siteExtensionOnDemandCatalog } from "./catalog/on-demand-catalog";
-import { installSiteExtensionFromCatalog, type CatalogInstallResult } from "./site-extension-catalog-install";
-import { updateSiteExtensionFromCatalog } from "./site-extension-catalog-updates";
-import { reviewSiteExtensionCatalogPublish, publishSiteExtensionToCatalog, releaseSiteExtensionFromCatalog } from "./catalog/catalog-publish-actions";
 import type { CatalogKindReleaseResult, CatalogKindPublishResult, CatalogPublishFile } from "../../shared/catalog/catalog-publish";
+import type { CatalogInstallResult } from "./catalog/catalog-item-kind";
+import { catalogLifecycles } from "./catalog/catalog-lifecycles";
+import { siteExtensionOnDemandCatalog } from "./catalog/on-demand-catalog";
 
 export interface SiteExtensionCatalog {
     readonly kind: "siteExtension";
@@ -21,9 +20,9 @@ export const siteExtensionCatalog: SiteExtensionCatalog = {
     kind: "siteExtension",
     search: (query) => siteExtensionOnDemandCatalog.search(query),
     refresh: () => siteExtensionOnDemandCatalog.refresh(),
-    install: (id, options) => installSiteExtensionFromCatalog(id, options, updateSiteExtensionFromCatalog),
-    update: (id) => updateSiteExtensionFromCatalog(id),
-    review: reviewSiteExtensionCatalogPublish,
-    publish: publishSiteExtensionToCatalog,
-    release: releaseSiteExtensionFromCatalog,
+    install: (id, options) => catalogLifecycles.siteExtension.install(id, options),
+    update: (id) => catalogLifecycles.siteExtension.update(id),
+    review: (id, sourceKey) => catalogLifecycles.siteExtension.review(id, sourceKey),
+    publish: (id) => catalogLifecycles.siteExtension.publish(id),
+    release: (id) => catalogLifecycles.siteExtension.release(id),
 };

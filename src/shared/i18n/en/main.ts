@@ -20,6 +20,6 @@ export const mainCatalog = {
     dataResetUiPreferences: { message: "Saved layout preferences could not be read and were reset. The old file was kept as {copy}" },
     dataResetRecentDownloads: { message: "The list of recent downloads could not be read and was reset. The old file was kept as {copy}" },
     dataResetCatalogSources: { message: "The list of board catalog sources could not be read and was reset to the default. The old file was kept as {copy}" },
-    dataResetCatalogAdoptions: { message: "The list of installed catalog items could not be read and was reset. The old file was kept as {copy}" },
+    dataResetCatalogInstalls: { message: "The list of installed catalog items could not be read and was reset. The old file was kept as {copy}" },
     dataResetBoardStorage: { message: "The stored data of board \"{board}\" could not be read; the board starts with empty data. The old file was kept as {copy}" },
 } satisfies Record<string, EnglishCatalogEntry>;

@@ -1,10 +1,10 @@
-import type { OnDemandCatalogEntry } from "../../../shared/catalog/catalog-result";
-import { releaseFor } from "../../api/catalog/catalog-install-coordinator";
+import type { OnDemandCatalogEntry, OnDemandCatalogKind } from "../../../shared/catalog/catalog-result";
+import { catalogKindUi } from "../../api/catalog/catalog-kind-ui";
+import { releaseFor } from "../../api/catalog/catalog-release-selection";
 import { t } from "../../../shared/i18n/t";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { ExtensionIcon, ToolsIcon } from "../../theme/icons";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Button/Button.css";
 import "../../uikit/Panel/Panel.css";
@@ -12,7 +12,7 @@ import "../../uikit/Text/Text.css";
 import "./CatalogSearchCardView.css";
 
 export interface CatalogSearchCardProps {
-    kind: "toolset" | "siteExtension";
+    kind: OnDemandCatalogKind;
     entry: OnDemandCatalogEntry;
     sourceName: string;
     duplicateCount: number;
@@ -38,7 +38,7 @@ export class CatalogSearchCardView extends VanillaView<CatalogSearchCardProps> {
         const { kind, entry, sourceName, duplicateCount, action } = this.props;
         const release = releaseFor(entry);
         const heading = createPanelElement({ direction: "row", align: "center", gap: "sm" });
-        const icon = (kind === "toolset" ? ToolsIcon : ExtensionIcon).createElement({ width: 18, height: 18 });
+        const icon = catalogKindUi[kind].icon.createElement({ width: 18, height: 18 });
         icon.dataset.part = "icon";
         const title = createTextElement(entry.name);
         title.dataset.part = "title";
@@ -57,7 +57,7 @@ export class CatalogSearchCardView extends VanillaView<CatalogSearchCardProps> {
         const footer = createPanelElement({ direction: "row", align: "center", justify: "between", gap: "sm", wrap: true });
         footer.dataset.part = "tile-actions";
         if (action.detail) footer.append(createTextElement(action.detail, { color: "light", size: "xs" }));
-        const button = this.child(new ButtonView({ name: `catalog-search-${kind === "siteExtension" ? "siteExtension" : "toolset"}-${entry.id}`, variant: "link", background: "light", size: "sm", disabled: action.disabled, children: action.label, onClick: () => { void action.onClick(); } }));
+        const button = this.child(new ButtonView({ name: `catalog-search-${kind}-${entry.id}`, variant: "link", background: "light", size: "sm", disabled: action.disabled, children: action.label, onClick: () => { void action.onClick(); } }));
         this.actionButton = button;
         footer.append(button.root); this.root.append(footer); button.mount();
     }

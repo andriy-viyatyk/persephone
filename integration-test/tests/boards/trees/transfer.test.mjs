@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
-import { chooseTreeMenuItem } from "../../helpers/sidebar-helpers.mjs";
+import { chooseTreeMenuItem, dismissAlerts } from "../../helpers/sidebar-helpers.mjs";
 
 const BOARD = "trees/tree-board";
 const WORK = "us-2256-transfer";
@@ -134,6 +134,29 @@ async function withBoard(ctx, run) {
         await closeBoardPage(ctx, board?.id);
         await untrustBoard(ctx, root);
     }
+}
+
+/** Paste, then answer every question the way a user who wants the paste would, until the app says nothing was to bring. */
+async function pasteWhereItAlreadyIs(ctx, pageId, name) {
+    await activatePage(ctx, pageId);
+    await openTreeContextMenu(ctx, pageId, name);
+    await chooseTreeMenuItem(ctx, "paste");
+    const questions = [];
+    for (;;) {
+        const seen = await ctx.waitFor(async (active) => {
+            const buttons = await active.call("dialogs[0].buttons", undefined, { dialog: true }).catch(() => null);
+            if (Array.isArray(buttons) && buttons.length) return { buttons };
+            const alerts = await active.call("ui.alerts.list", [], { dialog: true });
+            return alerts.some((alert) => alert.message.includes("already in this folder")) ? { said: true } : null;
+        }, Boolean, { timeout: 10000, message: "the paste answers with a message or a question" });
+        if (seen.said) break;
+        const label = ["Move", "Copy", "Overwrite", "Close", "OK"].find((value) => seen.buttons.includes(value));
+        questions.push(label);
+        await ctx.call("dialogs[0].click", [label], { dialog: true });
+        if (label === "Close" || label === "OK" || questions.length > 5) break;
+    }
+    await dismissAlerts(ctx);
+    return questions;
 }
 
 export default [
@@ -391,6 +414,57 @@ export default [
             for (const unavailable of ['"cut"', '"paste"', '"rename"', '"delete"', '"new-file"', '"new-folder"']) {
                 ctx.expect(serializedMenu).not.toContain(unavailable);
             }
+        });
+    }, { requires: ["launch"] }),
+
+    test("pasting an item onto itself through two trees keeps it", async (ctx) => {
+        await withTempFolder(ctx, async (folder) => {
+        const localIds = [];
+        await withBoard(ctx, async (_root, board) => {
+            const read = async (path) => (await board.editor.evaluate(
+                `async () => await window.persephone.service.request(${JSON.stringify({ op: "read-file", path })})`,
+            )).content;
+            const guide = "/docs/nested/guide.txt";
+            try {
+                const whole = await openTree(ctx, board, "a", "/");
+                const docs = await openTree(ctx, board, "a", "/docs");
+                const nested = await openTree(ctx, board, "a", "/docs/nested");
+
+                // A file, cut in one tree and pasted into its own folder through another.
+                await activatePage(ctx, nested);
+                await copyFromMenu(ctx, nested, "guide.txt", true);
+                let questions = await pasteWhereItAlreadyIs(ctx, docs, "nested");
+                ctx.expect(await read(guide)).toBe("Original guide bytes.\n");
+                ctx.expect(questions).toEqual([]);
+
+                // The same with a copy.
+                await activatePage(ctx, nested);
+                await copyFromMenu(ctx, nested, "guide.txt");
+                questions = await pasteWhereItAlreadyIs(ctx, docs, "nested");
+                ctx.expect(questions).toEqual([]);
+
+                // A folder, pasted into its own parent through another tree.
+                await activatePage(ctx, docs);
+                await copyFromMenu(ctx, docs, "nested", true);
+                questions = await pasteWhereItAlreadyIs(ctx, whole, "docs");
+                ctx.expect(await read(guide)).toBe("Original guide bytes.\n");
+                ctx.expect(questions).toEqual([]);
+
+                // Two Explorer trees with different roots over the same folder.
+                mkdirSync(`${folder}/kept-sub`);
+                writeFileSync(`${folder}/kept-sub/kept.txt`, "kept local bytes\n");
+                localIds.push(await openLocalTree(ctx, folder));
+                localIds.push(await openLocalTree(ctx, `${folder}/kept-sub`));
+                await activatePage(ctx, localIds[1]);
+                await copyFromMenu(ctx, localIds[1], "kept.txt", true);
+                questions = await pasteWhereItAlreadyIs(ctx, localIds[0], "kept-sub");
+                ctx.expect(readFileSync(`${folder}/kept-sub/kept.txt`, "utf8")).toBe("kept local bytes\n");
+                ctx.expect(questions).toEqual([]);
+            } finally {
+                await dismissAlerts(ctx);
+                for (const id of localIds) await ctx.app.pages.closePage(id).catch(() => undefined);
+            }
+        });
         });
     }, { requires: ["launch"] }),
 

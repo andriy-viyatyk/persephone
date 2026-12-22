@@ -2,6 +2,7 @@ import { net } from "electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
 import { openWindows } from "./open-windows";
 import { getDataFolder, preparePath } from "./utils";
 import { BoardArchiveDownloadRequest } from "../ipc/api-param-types";
@@ -40,7 +41,6 @@ export async function downloadBoardArchive(req: BoardArchiveDownloadRequest): Pr
     // Delete a same-id leftover before we start (defensive — installId is unique per call).
     try { fs.rmSync(tempPath, { force: true }); } catch { /* best-effort */ }
     const hash = createHash("sha256");
-    const out = fs.createWriteStream(tempPath);
     let received = 0;
     let lastSent = 0;
 
@@ -61,23 +61,25 @@ export async function downloadBoardArchive(req: BoardArchiveDownloadRequest): Pr
         }
         const total = size || Number(response.headers.get("content-length")) || 0;
 
-        const reader = response.body.getReader();
-        for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            const chunk = Buffer.from(value);
-            hash.update(chunk);
-            received += chunk.length;
-            await new Promise<void>((res, rej) =>
-                out.write(chunk, (err) => (err ? rej(err) : res())),
-            );
-            const now = Date.now();
-            if (now - lastSent >= PROGRESS_THROTTLE_MS) {
-                lastSent = now;
-                sendProgress(total);
+        // `pipeline` turns a failed write (full disk, refused file) into a rejection of this call.
+        const body = response.body;
+        await pipeline(async function* () {
+            const reader = body.getReader();
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) return;
+                const chunk = Buffer.from(value);
+                received += chunk.length;
+                if (size && received > size) throw new Error(`Download failed: the file is larger than the declared ${size} bytes`);
+                hash.update(chunk);
+                const now = Date.now();
+                if (now - lastSent >= PROGRESS_THROTTLE_MS) {
+                    lastSent = now;
+                    sendProgress(total);
+                }
+                yield chunk;
             }
-        }
-        await new Promise<void>((res, rej) => out.end((err?: Error) => (err ? rej(err) : res())));
+        }, fs.createWriteStream(tempPath), { signal: controller.signal });
 
         const digest = hash.digest("hex").toLowerCase();
         if (digest !== sha256.toLowerCase()) {
@@ -87,7 +89,7 @@ export async function downloadBoardArchive(req: BoardArchiveDownloadRequest): Pr
         sendProgress(total || received); // final 100% frame
         return tempPath;
     } catch (err) {
-        out.destroy();
+        controller.abort(); // stop an abandoned response
         try { fs.rmSync(tempPath, { force: true }); } catch { /* best-effort */ }
         throw err;
     } finally {

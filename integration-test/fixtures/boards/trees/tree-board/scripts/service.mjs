@@ -19,6 +19,10 @@ persephone.service.onRequest((message) => {
         treeFor("a").set(path, { isDirectory: false, content: new TextEncoder().encode("added by the test\n") });
         return { added: path };
     }
+    if (op === "read-file" && typeof path === "string") {
+        const item = treeFor("a").get(path);
+        return { content: item && !item.isDirectory ? new TextDecoder().decode(item.content) : null };
+    }
     if (op === "hold-next-list" && typeof path === "string") {
         listPathsToHold.add(path);
         return { holding: path };

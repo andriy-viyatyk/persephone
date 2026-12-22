@@ -8,8 +8,9 @@ summary: "Add Git repositories to discover, publish, release, and install boards
 
 Catalog repositories are Git repositories that list reusable boards, Agent Tools toolsets, and
 Browser site extensions. You can use one repository for all three kinds, or keep them in separate
-repositories. Persephone loads toolset and site-extension listings when you open their Search tabs;
-it does not fetch those catalogs in the background.
+repositories. Persephone loads toolset and site-extension listings when you open a view that shows
+them (their Search tabs, **Tools**, or **Site extensions**); it does not check those catalogs on a
+schedule.
 
 ## Add a repository
 
@@ -94,14 +95,18 @@ the selected files before publishing; do not add secrets.
   Git source, Board Info also offers **Push** for changes and **Release** for a new version. See
   [Publishing a board you built](./boards/published-boards.md#publishing-a-board-you-built) for
   board-specific details.
-- **Toolset:** In **Tools & Editors** > **Tools**, choose **Publish to catalog** on a valid local
-  toolset. A catalog-installed toolset shows **Release** in its row actions.
-- **Site extension:** In **Tools & Editors** > **Site extensions**, choose **Publish to catalog**
-  for a valid local extension. A catalog-installed extension shows **Release** in its row actions.
+- **Toolset:** In **Tools & Editors** > **Tools**, choose **Publish toolset…** on a valid local
+  toolset.
+- **Site extension:** In **Tools & Editors** > **Site extensions**, choose **Publish site
+  extension…** on the card of a valid local extension.
 
-Release creates a Git tag in the format for that kind. Choose a valid, newer semantic version; the
-dialog suggests the next patch version for an installed toolset or extension. You can add release
-notes. If you choose the pull-request option, merge the request before relying on the published
+A published toolset or extension stays in its folder and then counts as installed from that
+repository: like one installed from Search, its row or card offers **Release toolset…** or
+**Release site extension…**, and you can remove it.
+
+Release creates a Git tag in the format for that kind, in the repository the item belongs to.
+Choose a valid, newer semantic version; the dialog suggests the next patch version for a toolset or
+extension. You can add release notes. If you choose the pull-request option, merge the request before relying on the published
 change; a release requested through a pull request is tagged after you run Release again for the
 merged version. A direct push can be refused by the repository host; the dialog lets you retry as a
 pull request.
@@ -114,11 +119,23 @@ extensions** sub-tab. Use Refresh if the item does not appear yet, then choose I
 Search installs the latest stable release. For a board, open its Board Info page to review the
 available versions.
 
-Persephone asks you to review and trust items before they can run. A board must be registered or
-trusted before it is offered as an editor. Toolsets run programs with your user permissions, and
-site extensions run scripts on their listed websites, so inspect them and accept only the trust
-prompt whose access you understand. Installing an item does not automatically install it on your
+Nothing runs until you agree to it. A board must be registered or trusted before it is offered as
+an editor. For a toolset or site extension, the **Install** question lists what it declares (tools
+and environment variable names, or hosts and request rules), and confirming it installs **and
+trusts** the item. Toolsets run programs with your user permissions, and site extensions run scripts
+on their listed websites, so confirm only access you understand. Installing an item does not automatically install it on your
 other computers; add the repository and install it on each computer separately.
+
+## Update and remove
+
+When the repository has a newer stable release, an installed toolset or extension offers **Update**.
+Tracked files you have edited block the update. If an update fails, the previous version is put
+back, also when you are offline.
+
+**Remove** (on a toolset row) or **×** (on an extension card) asks first, then deletes the item's
+folder and its trust, also for an item you published from your own folder. If you delete the folder
+yourself, Persephone forgets the install, so you can install the item again. Removing a repository
+in **Search** keeps the installed folders and makes those items local.
 
 For item-specific guidance, see [Boards](./boards/index.md), [Agent Tools](./agent-tools.md), and
 [Site Extensions](./site-extensions.md).

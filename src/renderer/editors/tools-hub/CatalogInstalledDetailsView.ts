@@ -1,4 +1,8 @@
+import { errMessage } from "../../../shared/utils";
+import { ui } from "../../api/ui";
+import type { OnDemandCatalogKind } from "../../../shared/catalog/catalog-result";
 import { t } from "../../../shared/i18n/t";
+import { catalogKindUi } from "../../api/catalog/catalog-kind-ui";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
@@ -8,7 +12,7 @@ import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 
 export interface CatalogInstalledDetailsProps {
-    kind: "toolset" | "siteExtension";
+    kind: OnDemandCatalogKind;
     id: string;
     source: string;
     installedVersion: string;
@@ -48,7 +52,9 @@ export class CatalogInstalledDetailsView extends VanillaView<CatalogInstalledDet
         this.root.replaceChildren(sourceVersion);
         if (onRelease) {
             const release = this.child(new ButtonView({ name: `catalog-${kind}-release-${id}`, variant: buttonVariant, background, size: "sm",
-                children: t(`tools.catalogRelease${kind === "toolset" ? "Toolset" : "SiteExtension"}`), onClick: () => { void onRelease(); } }));
+                children: t(catalogKindUi[kind].releaseTitle), onClick: () => {
+                    void Promise.resolve(onRelease()).catch((error: unknown) => ui.notify(errMessage(error, t(catalogKindUi[kind].actionFailed)), "error"));
+                } }));
             this.buttons.push(release);
             this.root.append(release.root);
             release.mount();

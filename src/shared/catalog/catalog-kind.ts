@@ -1,4 +1,5 @@
-export type DeferredCatalogInstallSlot = { readonly kind: "not-implemented" };
+import type { OnDemandCatalogKind } from "./catalog-result";
+
 export type CatalogKindId = CatalogKindDescription["kind"];
 
 export interface CatalogKindDescription {
@@ -10,6 +11,11 @@ export interface CatalogKindDescription {
     readonly formatTag: (id: string, version: string) => string;
     readonly manifestFile: string;
     readonly readReleaseVersion: (text: string, id: string, tagVersion: string) => { version: string } | { error: string };
-    readonly installParent: DeferredCatalogInstallSlot | { readonly kind: "siteExtensionsSetting" | "userDataTools" };
-    readonly registration: DeferredCatalogInstallSlot | { readonly kind: "siteExtensionTrust" | "toolsTrust" };
+}
+
+/** The kinds that are installed on demand (every catalog kind but boards). */
+export interface OnDemandCatalogKindDescription extends CatalogKindDescription {
+    readonly kind: OnDemandCatalogKind;
+    readonly label: "toolset" | "site extension";
+    readonly validateManifest: (text: string, id: string) => { version?: string };
 }

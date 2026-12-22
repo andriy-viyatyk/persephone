@@ -110,6 +110,9 @@ export interface CatalogReleaseFlowPolicy<TLocation, TSource, TSnapshot extends 
     readonly planFolderUpdate: (location: TLocation, source: TSource, branch: string, path: string, include: string[], state: { base: string; rebases: number }, overrides?: Map<string, string>) => Promise<CatalogFolderPlan<TSnapshot, TResult>>;
     readonly remoteTag: (location: TLocation, tag: string) => Promise<string | undefined>;
     readonly remoteBranchContains: (location: TLocation, branch: string, commit: string) => Promise<boolean>;
+    readonly snapshotTree: (location: TLocation, path: string, include: string[], base: string, overrides: Map<string, string>) => Promise<string>;
+    /** The item's tree at a published tag's commit. */
+    readonly taggedTree: (location: TLocation, tag: string, commit: string, path: string) => Promise<string | undefined>;
     readonly createTag: (location: TLocation, tag: string, commit: string, message: string) => Promise<void>;
     readonly formatTag: (id: string, version: string) => string;
     readonly writeManifest: (location: TLocation, original: string, updated: string, action: string) => Promise<void>;
@@ -163,9 +166,19 @@ export async function releaseCatalogFolder<TLocation, TSource, TSnapshot extends
     const { source, branch, path: folderPath } = target;
     const { version } = release;
     const tag = policy.formatTag(request.id, version);
+    const overrides = new Map([[release.manifestFile, release.updatedManifest]]);
     return retryOnceWhenMoved<TResult>(async () => {
-        const plan = await policy.planFolderUpdate(location, source, branch, folderPath, include, state,
-            new Map([[release.manifestFile, release.updatedManifest]]));
+        // Before planning: a later change of the item on the branch must not be merged into an already released folder.
+        const published = await policy.remoteTag(location, tag);
+        if (published) {
+            const tree = await policy.snapshotTree(location, folderPath, include, state.base, overrides);
+            // The same tree under this tag means an earlier release landed and only the steps after the push are left.
+            if (await policy.taggedTree(location, tag, published, folderPath) === tree) {
+                await policy.writeManifest(location, release.originalManifest, release.updatedManifest, "remote release");
+                return policy.releaseDone(await policy.link(location, source, branch, published, tree, version), tag);
+            }
+        }
+        const plan = await policy.planFolderUpdate(location, source, branch, folderPath, include, state, overrides);
         if (plan.kind === "conflict") return plan.result;
         const { snapshot } = plan;
         const tagOnly = plan.kind === "same";

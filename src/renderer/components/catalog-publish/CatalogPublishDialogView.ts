@@ -12,6 +12,8 @@ import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import type { CatalogPublishDialogModel } from "./CatalogPublishDialog";
 import { t } from "../../../shared/i18n/t";
+import { openExternal } from "../../api/shell/shell-calls";
+import { isHttpUrl } from "../../content/link-utils";
 import "../../uikit/Button/Button.css";
 import "../../uikit/Checkbox/Checkbox.css";
 import "../../uikit/Dialog/Dialog.css";
@@ -26,6 +28,7 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
     private dialog?: DialogView;
     private content?: DialogContentView;
     private readonly dynamicChildren: VanillaView<unknown>[] = [];
+    private renderedState?: string;
 
     constructor(props: DialogViewProps) {
         const model = props.model as CatalogPublishDialogModel;
@@ -47,6 +50,10 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
     }
 
     private render(): void {
+        // A rebuild would move the caret to the start of the notes, and the textarea already shows its own text.
+        const rest = JSON.stringify({ ...this.dialogModel.state.get().publisher.policy.getState(), notes: undefined });
+        if (this.content && rest === this.renderedState) return;
+        this.renderedState = rest;
         const active = document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement)
             ? document.activeElement.dataset.name : undefined;
         const selection = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement
@@ -56,7 +63,7 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
         const publisher = this.dialogModel.state.get().publisher;
         const policy = publisher.policy;
         const state = publisher.state;
-        const action = state.action ?? "publish";
+        const action = state.action;
         const names = policy.dataNames;
         const body = createPanelElement({ direction: "column", gap: "md", padding: "lg" });
 
@@ -124,7 +131,7 @@ export class CatalogPublishDialogView extends VanillaView<DialogViewProps> {
             result.dataset.name = names.outcome;
             body.append(result);
             if (outcome.url) {
-                const link = new ButtonView({ name: names.openPullRequest, variant: "link", children: t("board.openPullRequest"), onClick: () => { void policy.openExternal?.(outcome.url as string); } });
+                const link = new ButtonView({ name: names.openPullRequest, variant: "link", children: t("board.openPullRequest"), onClick: () => { const url = outcome.url as string; if (isHttpUrl(url)) void openExternal(url); } });
                 body.append(this.button(link).root);
             }
             if (outcome.guidance) body.append(createTextElement(outcome.guidance, { size: "sm" }));

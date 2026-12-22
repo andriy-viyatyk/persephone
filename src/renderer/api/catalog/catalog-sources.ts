@@ -61,3 +61,8 @@ export class CatalogSources {
 }
 
 export const catalogSources = new CatalogSources();
+
+/** The repository's name, also when it is disabled; the key when it is not registered. */
+export function catalogSourceName(key: string): string {
+    return catalogSources.getSources().find((source) => source.key === key)?.displayName ?? key;
+}

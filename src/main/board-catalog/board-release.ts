@@ -39,6 +39,8 @@ const LINK_ERRORS: LinkErrors = {
 };
 
 type PushFamilyRequest = ListBoardPushFilesRequest | BoardPushRequest | BoardReleaseRequest;
+/** A flow result before the board's catalog path is added to it. */
+type Unplaced<T> = T extends { kind: "done" } ? Omit<T, "path"> : T;
 const done = (linked: { commit: string; treeHash: string; version: string }, branch: string) => ({ kind: "done" as const, ...linked, branch });
 
 export class BoardReleaseService {
@@ -60,9 +62,10 @@ export class BoardReleaseService {
             // The pin is the truth for what is checked out (EPIC-227 Decision 10); a stale recorded commit is only a fallback.
             const state = { base: await resolveCatalogBaseCommit(boardIndexTarget(location), boardPath,
                 { commit: request.commit, treeHash: request.treeHash }, resolveBoardIndexPin), rebases: 0 };
-            return await pushCatalogFolderUpdate(location, { source, branch, path: boardPath }, {
+            const result = await pushCatalogFolderUpdate(location, { source, branch, path: boardPath }, {
                 id: request.boardId, pullRequest: request.pullRequest, message: request.message,
-            }, request.include, state, this.flowPolicy()) as BoardPushResult;
+            }, request.include, state, this.flowPolicy()) as Unplaced<BoardPushResult>;
+            return result.kind === "done" ? { ...result, path: boardPath } : result;
         });
     }
 
@@ -77,9 +80,10 @@ export class BoardReleaseService {
             const updatedText = replaceBoardManifestVersion(originalText, version);
             const state = { base: await resolveCatalogBaseCommit(boardIndexTarget(location), boardPath,
                 { commit: request.commit, treeHash: request.treeHash }, resolveBoardIndexPin), rebases: 0 };
-            return await releaseCatalogFolder(location, { source, branch, path: boardPath }, {
+            const result = await releaseCatalogFolder(location, { source, branch, path: boardPath }, {
                 id: request.boardId, pullRequest: request.pullRequest, version, notes: request.notes,
-            }, request.include, state, { version, originalManifest: originalText, updatedManifest: updatedText, manifestFile: "board-manifest.json" }, this.flowPolicy()) as BoardReleaseResult;
+            }, request.include, state, { version, originalManifest: originalText, updatedManifest: updatedText, manifestFile: "board-manifest.json" }, this.flowPolicy()) as Unplaced<BoardReleaseResult>;
+            return result.kind === "done" ? { ...result, path: boardPath } : result;
         });
     }
 
@@ -104,7 +108,7 @@ export class BoardReleaseService {
         return { path: board.path };
     }
 
-    private flowPolicy(): CatalogReleaseFlowPolicy<CatalogBoardLocation, RegisteredCatalogSource, FolderSnapshot, BoardPushResult | BoardReleaseResult> {
+    private flowPolicy(): CatalogReleaseFlowPolicy<CatalogBoardLocation, RegisteredCatalogSource, FolderSnapshot, Unplaced<BoardPushResult | BoardReleaseResult>> {
         return {
             requireIdentity: (location) => boardTreeBuilder.requireIdentity(location),
             buildCommit: (location, request) => boardTreeBuilder.buildCommit(location, {
@@ -137,6 +141,8 @@ export class BoardReleaseService {
                 conflict: (remote, local) => ({ kind: "conflict", remote, local }),
             }, overrides),
             remoteTag: (location, tag) => boardRemoteUpdate.remoteTag(location, tag),
+            snapshotTree: async (location, folder, files, base, updated) => (await boardTreeBuilder.snapshotFolder(location, files, folder, base, updated)).tree,
+            taggedTree: async (location, tag, commit, folder) => { await boardRemoteUpdate.fetchTag(location, tag); return boardTreeBuilder.pathTree(location, commit, folder); },
             remoteBranchContains: (location, branch, commit) => boardRemoteUpdate.remoteBranchContains(location, branch, commit),
             createTag: async (location, tag, commit, message) => { await runCatalogGit(catalogGitTarget(location), ["tag", "-a", "-f", tag, commit, "-m", message]); },
             formatTag: formatCatalogReleaseTag,

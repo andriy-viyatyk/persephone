@@ -1,6 +1,7 @@
 import { api } from "../../../ipc/renderer/api";
 import type { OnDemandCatalogEntry, OnDemandCatalogKind, OnDemandCatalogSourceResult } from "../../../shared/catalog/catalog-result";
 import { stringRule, validateCallArguments } from "ai-vision";
+import { errMessage } from "../../../shared/utils";
 import { TGlobalState } from "../../core/state/state";
 import { catalogSources } from "./catalog-sources";
 
@@ -8,6 +9,8 @@ export interface OnDemandCatalogState {
     loaded: boolean;
     loading: boolean;
     sources: OnDemandCatalogSourceResult[];
+    /** Why the last load failed. */
+    error?: string;
 }
 
 const SEARCH_ARGUMENTS = [stringRule("query", 'catalog.search("manifest")', { required: false })] as const;
@@ -55,34 +58,42 @@ export class OnDemandCatalog {
     async search(query?: unknown): Promise<OnDemandCatalogSourceResult[]> {
         const [validQuery] = validateCallArguments("catalog.search", [query], SEARCH_ARGUMENTS);
         await this.load();
-        const normalized = validQuery?.trim().toLocaleLowerCase();
-        if (!normalized) return this.state.get().sources;
-        return this.state.get().sources.map((source) => ({
-            ...source,
-            entries: source.entries.filter((entry) => matchesQuery(entry, normalized)),
-        }));
+        return filterCatalogSources(this.state.get().sources, validQuery);
+    }
+
+    /** For change notifications: fills the cache after a reset, and never retries a failed load. */
+    loadAfterReset(): Promise<void> {
+        const { loaded, loading, error } = this.state.get();
+        if (loaded || loading || error !== undefined) return Promise.resolve();
+        return this.load().catch((): undefined => undefined);
     }
 
     subscribe(listener: () => void): () => void { return this.state.subscribe(listener); }
 
     private async loadOnce(generation: number): Promise<void> {
-        await catalogSources.load();
-        if (generation !== this.generation) return this.load();
-        const revision = catalogSources.getRevision();
-        if (this.state.get().loaded && this.cachedRevision === revision) return;
-        this.state.update((state) => { state.loading = true; });
         try {
+            await catalogSources.load();
+            if (generation !== this.generation) return this.load();
+            const revision = catalogSources.getRevision();
+            if (this.state.get().loaded && this.cachedRevision === revision) return;
+            this.state.update((state) => { state.loading = true; state.error = undefined; });
             const sources = await api.loadOnDemandCatalog(this.kind);
             if (generation !== this.generation || revision !== catalogSources.getRevision()) return this.load();
             this.state.set({ loaded: true, loading: true, sources });
             this.cachedRevision = revision;
         } catch (error) {
             if (generation === this.generation) {
-                this.state.update((state) => { state.loaded = false; state.sources = []; });
+                this.state.set({ loaded: false, loading: false, sources: [], error: errMessage(error) });
             }
             throw error;
         }
     }
+}
+
+export function filterCatalogSources(sources: OnDemandCatalogSourceResult[], query?: string): OnDemandCatalogSourceResult[] {
+    const normalized = query?.trim().toLocaleLowerCase();
+    if (!normalized) return sources;
+    return sources.map((source) => ({ ...source, entries: source.entries.filter((entry) => matchesQuery(entry, normalized)) }));
 }
 
 function matchesQuery(entry: OnDemandCatalogEntry, query: string): boolean {

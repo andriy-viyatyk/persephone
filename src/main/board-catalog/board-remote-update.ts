@@ -10,7 +10,7 @@ import { boardTreeBuilder } from "./board-tree-builder";
 import type { CatalogBoardLocation } from "./board-location";
 import type { RegisteredCatalogSource } from "./source-registry";
 import {
-    catalogRemoteBranchContains, linkCatalogCheckout, pushCatalogRefspecs, readCatalogRemoteTag,
+    catalogRemoteBranchContains, linkCatalogCheckout, pushCatalogRefspecs, readCatalogRemoteTag, fetchCatalogRemoteTag,
     type CatalogLinkTarget,
 } from "../catalog/catalog-remote-update";
 
@@ -41,6 +41,10 @@ export class BoardRemoteUpdate {
 
     remoteTag(location: CatalogBoardLocation, tag: string): Promise<string | undefined> {
         return readCatalogRemoteTag({ ...location, id: location.boardId }, tag);
+    }
+
+    fetchTag(location: CatalogBoardLocation, tag: string): Promise<void> {
+        return fetchCatalogRemoteTag({ ...location, id: location.boardId }, tag);
     }
 
     remoteBranchContains(location: CatalogBoardLocation, branch: string, commit: string): Promise<boolean> {

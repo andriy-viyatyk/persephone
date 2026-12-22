@@ -1,31 +1,27 @@
 import { api } from "../../../ipc/renderer/api";
-import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseRequest, CatalogKindReleaseResult } from "../../../shared/catalog/catalog-publish";
+import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseResult } from "../../../shared/catalog/catalog-publish";
 import { CATALOG_GIT_IDENTITY_MISSING, CATALOG_RELEASE_TAG_CONFLICT } from "../../../shared/catalog/catalog-publish";
-import type { CatalogInstallRef } from "../../../shared/catalog/catalog-checkout";
-import { toolsetCatalogKind, siteExtensionCatalogKind } from "../../../shared/catalog/catalog-kinds";
 import { parseStrictSemVer } from "../../../shared/version-utils";
 import { errMessage } from "../../../shared/utils";
 import { isCoded } from "../../../shared/coded-error";
 import { t } from "../../../shared/i18n/t";
 import { catalogSources } from "../../api/catalog/catalog-sources";
-import { assertToolsetCatalogPublishAllowed, recordPublishedToolset, recordToolsetCatalogUpdate, type InstalledToolsetCatalogRecord } from "../../api/tools/toolset-catalog-install";
-import { assertSiteExtensionCatalogPublishAllowed, recordPublishedSiteExtension, recordSiteExtensionCatalogUpdate, type InstalledSiteExtensionCatalogRecord } from "../../api/site-extension-catalog-install";
-import { registeredTools } from "../../api/tools/registered-tools";
-import { siteExtensionStore } from "../../api/site-extensions";
-import { toolsetOnDemandCatalog, siteExtensionOnDemandCatalog } from "../../api/catalog/on-demand-catalog";
+import { catalogKindUi } from "../../api/catalog/catalog-kind-ui";
 import { fs } from "../../api/fs";
 import { fpJoin } from "../../core/utils/file-path";
 import { TComponentState } from "../../core/state/state";
 import type { CatalogPublishPolicy, CatalogPublishState, CatalogPublishSurfaceOptions } from "./CatalogPublishModel";
-const initialState = (): CatalogPublishState => ({ sources: [], sourceKey: "", files: [], selected: [], version: "", notes: "", pullRequest: false, loading: false, busy: false, identityRequired: false, identityName: "", identityEmail: "" });
+const initialState = (action: CatalogPublishState["action"]): CatalogPublishState => ({ action, sources: [], sourceKey: "", files: [], selected: [], version: "", notes: "", pullRequest: false, loading: false, busy: false, identityRequired: false, identityName: "", identityEmail: "" });
 
 export class CatalogPublishCoordinator {
-    readonly state = new TComponentState<CatalogPublishState>(initialState());
+    readonly state: TComponentState<CatalogPublishState>;
     private dialogOpen = false;
     private disposeWhenDialogEnds = false;
     private disposed = false;
 
-    constructor(readonly options: CatalogPublishSurfaceOptions) {}
+    constructor(readonly options: CatalogPublishSurfaceOptions) {
+        this.state = new TComponentState<CatalogPublishState>(initialState(options.action));
+    }
 
     beginDialog(): boolean { if (this.dialogOpen || this.disposed || this.state.get().busy) return false; this.dialogOpen = true; return true; }
     endDialog(): void { this.dialogOpen = false; if (this.disposeWhenDialogEnds) this.dispose(); }
@@ -35,25 +31,26 @@ export class CatalogPublishCoordinator {
     }
 
     asPolicy(): CatalogPublishPolicy {
-        const actionTitle = this.options.action === "publish"
-            ? this.options.kind === "toolset" ? t("tools.catalogPublishToolset") : t("tools.catalogPublishSiteExtension")
-            : this.options.kind === "toolset" ? t("tools.catalogReleaseToolset") : t("tools.catalogReleaseSiteExtension");
+        const { kind } = this.options.host;
+        const actionTitle = t(this.options.action === "publish" ? this.ui.publishTitle : this.ui.releaseTitle);
         return {
             title: actionTitle,
-            kindLabel: this.options.kind === "toolset" ? t("tools.catalogToolsetKind") : t("tools.catalogSiteExtensionKind"),
-            dataNamePrefix: `catalog-${this.options.kind}-`,
-            sourceSelectName: `catalog-publish-${this.options.kind}-source`,
+            kindLabel: this.kindLabel,
+            dataNamePrefix: `catalog-${kind}-`,
+            sourceSelectName: this.sourceSelectName,
             versionPrompt: t("tools.catalogVersionPlaceholder"),
             submitLabel: actionTitle,
             workingText: t("board.publishWorking"),
+            releaseNotesPlaceholder: t("board.releaseNotesPlaceholder"),
+            reviewSummaryText: (count: number) => t("board.publishLocalChanges", { count }),
             fileRowType: "catalog-publish-file-row",
             dataNames: {
                 dialog: "catalog-publish-dialog", file: "catalog-publish-file", error: "catalog-publish-error",
                 outcome: "catalog-publish-outcome", cancel: "catalog-publish-cancel", openPullRequest: "catalog-publish-open-pull-request",
-                submit: `catalog-${this.options.action}-${this.options.kind}`,
-                version: `catalog-${this.options.action}-${this.options.kind}-version`,
-                notes: `catalog-${this.options.kind}-release-notes`, retry: "catalog-publish-retry-pull-request",
-                pullRequest: `catalog-${this.options.kind}-pull-request`,
+                submit: `catalog-${this.options.action}-${kind}`,
+                version: `catalog-${this.options.action}-${kind}-version`,
+                notes: `catalog-${kind}-release-notes`, retry: "catalog-publish-retry-pull-request",
+                pullRequest: `catalog-${kind}-pull-request`,
                 gitName: "catalog-publish-git-name", gitEmail: "catalog-publish-git-email",
             },
             defaultPath: this.options.path,
@@ -76,8 +73,9 @@ export class CatalogPublishCoordinator {
         };
     }
 
-    get kindLabel(): string { return this.options.kind === "toolset" ? t("tools.catalogToolsetKind") : t("tools.catalogSiteExtensionKind"); }
-    get sourceSelectName(): string { return `catalog-publish-${this.options.kind}-source`; }
+    private get ui() { return catalogKindUi[this.options.host.kind]; }
+    get kindLabel(): string { return t(this.ui.kindLabel); }
+    get sourceSelectName(): string { return `catalog-publish-${this.options.host.kind}-source`; }
 
     async open(): Promise<void> {
         this.state.update((state) => { state.error = undefined; state.outcome = undefined; state.loading = true; });
@@ -92,14 +90,14 @@ export class CatalogPublishCoordinator {
             if (this.options.action === "release" && this.options.record) {
                 this.state.update((state) => { state.version = nextPatch(this.options.record?.version); });
             }
-        } catch (error) { this.state.update((state) => { state.error = errMessage(error, t("tools.siteExtensionActionFailed")); }); }
+        } catch (error) { this.state.update((state) => { state.error = errMessage(error, t(this.ui.actionFailed)); }); }
         finally { this.state.update((state) => { state.loading = false; }); }
     }
 
     async selectSource(sourceKey: string): Promise<void> {
         this.state.update((state) => { state.sourceKey = sourceKey; state.files = []; state.selected = []; state.error = undefined; state.loading = true; });
         try { await this.loadFiles(sourceKey); }
-        catch (error) { this.state.update((state) => { state.error = errMessage(error, t("tools.siteExtensionActionFailed")); }); }
+        catch (error) { this.state.update((state) => { state.error = errMessage(error, t(this.ui.actionFailed)); }); }
         finally { this.state.update((state) => { state.loading = false; }); }
     }
 
@@ -128,8 +126,8 @@ export class CatalogPublishCoordinator {
         if (this.state.get().busy || this.state.get().loading) return;
         const current = this.state.get();
         if (!parseStrictSemVer(current.version)) {
-            this.state.update((state) => { state.error = this.options.kind === "toolset" && this.options.action === "publish"
-                ? t("tools.catalogPublishToolsetVersionRequired") : t("tools.catalogPublishStrictSemVer"); });
+            this.state.update((state) => { state.error = t(this.options.action === "publish"
+                ? this.ui.publishVersionRequired : "tools.catalogPublishStrictSemVer"); });
             return;
         }
         if (this.options.action === "publish" && !current.sourceKey) {
@@ -138,54 +136,35 @@ export class CatalogPublishCoordinator {
         }
         this.state.update((state) => { state.busy = true; state.error = undefined; state.outcome = undefined; });
         try {
+            const { host } = this.options;
             if (this.options.action === "publish") {
-                const request: CatalogKindPublishRequest = { kind: this.options.kind, id: this.options.id, sourceKey: current.sourceKey,
-                    root: this.options.root, path: this.options.path, include: [...current.selected], version: current.version, pullRequest: current.pullRequest };
-                if (request.kind === "toolset") await assertToolsetCatalogPublishAllowed(request.id, request.root, request.sourceKey);
-                else await assertSiteExtensionCatalogPublishAllowed(request.id, request.root, request.sourceKey);
-                const outcome = await api.publishCatalogItem(request);
-                await recordPublishedToolset(request, outcome);
-                await recordPublishedSiteExtension(request, outcome);
+                const outcome = await host.publishItem({ kind: host.kind, id: this.options.id, sourceKey: current.sourceKey,
+                    root: this.options.root, path: this.options.path, include: [...current.selected], version: current.version, pullRequest: current.pullRequest });
                 this.state.update((state) => { state.outcome = outcome; });
             } else {
                 const record = this.options.record;
                 if (!record) throw new Error(t("tools.catalogPublishRecordUnavailable"));
-                const request: CatalogKindReleaseRequest = { kind: this.options.kind, id: this.options.id, sourceKey: record.sourceKey,
-                    root: record.root, path: record.path, include: [...current.selected], version: current.version,
-                    commit: record.commit, treeHash: record.treeHash, branch: record.ref.kind === "branch" ? record.ref.branch : undefined,
-                    pullRequest: current.pullRequest, notes: current.notes };
-                const outcome = await api.releaseCatalogItem(request);
-                if (outcome.kind === "done") {
-                    const next = { ...record, version: outcome.version, ref: { kind: "release", tag: outcome.tag } as CatalogInstallRef,
-                        commit: outcome.commit, treeHash: outcome.treeHash };
-                    if (record.kind === "toolset") await recordToolsetCatalogUpdate(next as InstalledToolsetCatalogRecord, record as InstalledToolsetCatalogRecord);
-                    else await recordSiteExtensionCatalogUpdate(next as InstalledSiteExtensionCatalogRecord, record as InstalledSiteExtensionCatalogRecord);
-                }
+                const outcome = await host.releaseItem(record, { include: [...current.selected], version: current.version,
+                    pullRequest: current.pullRequest, notes: current.notes });
                 this.state.update((state) => { state.outcome = outcome; });
             }
-            if (this.options.kind === "toolset") {
-                await toolsetOnDemandCatalog.refresh();
-                await registeredTools.refresh();
-            } else {
-                await siteExtensionOnDemandCatalog.refresh();
-                await siteExtensionStore.list();
-            }
+            await host.afterPublish();
             await this.options.onChanged();
         } catch (error) { this.state.update((state) => {
             state.error = isCoded(error) && error.code === CATALOG_GIT_IDENTITY_MISSING
                 ? t("board.publishIdentityMissing")
                 : isCoded(error) && error.code === CATALOG_RELEASE_TAG_CONFLICT
                     ? t("tools.catalogPublishAlreadyReleased", { version: current.version })
-                    : errMessage(error, t("tools.siteExtensionActionFailed"));
+                    : errMessage(error, t(this.ui.actionFailed));
             state.identityRequired = isCoded(error) && error.code === CATALOG_GIT_IDENTITY_MISSING;
         }); }
         finally { this.state.update((state) => { state.busy = false; }); }
     }
 
     private async loadFiles(sourceKey: string): Promise<void> {
-        const descriptor = this.options.kind === "toolset" ? toolsetCatalogKind : siteExtensionCatalogKind;
+        const { descriptor } = this.ui;
         const record = this.options.record;
-        const request: CatalogKindPublishRequest = { kind: this.options.kind, id: this.options.id, sourceKey, root: this.options.root,
+        const request: CatalogKindPublishRequest = { kind: this.options.host.kind, id: this.options.id, sourceKey, root: this.options.root,
             path: this.options.path, include: [], version: record?.version ?? "0.1.0" };
         const files = await api.listCatalogPublishFiles(request);
         const manifest = await fs.readFile(fpJoin(this.options.root, descriptor.manifestFile));
@@ -199,7 +178,6 @@ export class CatalogPublishCoordinator {
             state.selected = files.filter((file) => file.included).map((file) => file.path);
             if (this.options.action === "publish" && manifestVersion) state.version = manifestVersion;
         });
-        if (!descriptor.manifestFile) throw new Error(t("tools.catalogPublishManifestUnavailable"));
     }
 }
 

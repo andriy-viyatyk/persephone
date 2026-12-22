@@ -1,3 +1,19 @@
+## EPIC-259 — Catalog items
+
+Completed 2026-12-23. Roadmap item 2.1 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (CAT-1, CAT-2, CAT-7 with NAV-4,
+every open CAT-B bug) and CORE-B18. Main owns the install record of toolsets and site extensions (`CatalogInstallStore`, the same two files as
+before, so nothing is migrated) and changes files and record in one lock (`CatalogInstallService`: install, update, revert, uninstall, detach).
+The renderer has one `CatalogItemLifecycle` with a small policy per kind. Boards keep their own flow; their record knows the catalog path, and
+files and record change as one step. No bridge change; 3 new and 2 removed messages in all 17 packs. Planned and implemented by Sonnet 5.6; plans and
+the main-process and data-loss diffs reviewed by Opus 5.6. Only the 22 new UI tests were run (user's rule): all passed; the full suite has not
+run on this code. [Epic doc](EPIC-259.md).
+
+- [x] US-2472: main owns the install record and its transactions.
+- [x] US-2473: one lifecycle class for toolsets and site extensions.
+- [x] US-2474: the Release dialog releases, and a retry finds its own tag.
+- [x] US-2475: board installs survive failures and a changed catalog.
+- [x] US-2476: pasting an item onto itself through two trees never deletes it.
+
 ## EPIC-258 — Tree and link operations act on the right item
 
 Completed 2026-12-23. Roadmap item 1.4 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (EDT-2, EDT-3, EDT-6).

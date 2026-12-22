@@ -74,8 +74,8 @@ fixing**.
 | Bug | What happens | Checked |
 |---|---|---|
 | [UI-B1](code-review-2026-12-21/10-uikit-shell.md) | Confirmation dialogs get no keyboard focus, and Escape does not close them. The report adds that typing can reach the document behind. Regression from August. | Fixed (EPIC-253) |
-| [CAT-B1](code-review-2026-12-21/03-catalogs-tools.md) | Removing a toolset that was published in place breaks all toolset catalog functions, and nothing in the app repairs it. | Traced |
-| [CAT-B2](code-review-2026-12-21/03-catalogs-tools.md) | Release is always refused for toolsets and site extensions installed from a catalog. | Traced |
+| [CAT-B1](code-review-2026-12-21/03-catalogs-tools.md) | Removing a toolset that was published in place breaks all toolset catalog functions, and nothing in the app repairs it. | Fixed (EPIC-259) |
+| [CAT-B2](code-review-2026-12-21/03-catalogs-tools.md) | Release is always refused for toolsets and site extensions installed from a catalog. | Fixed (EPIC-259) |
 | [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | A script that runs longer than its `call`, or overlaps another run, loses `ui`. | Traced |
 | [SCR-B2](code-review-2026-12-21/07-scripting-agent-surface.md) | Scripts that end in `});` or a multi-line call fail with `SyntaxError`. | Traced |
 | [SCR-B3](code-review-2026-12-21/07-scripting-agent-surface.md) | Non-ASCII text in a large MCP request is corrupted without an error. | Fixed (EPIC-254) |
@@ -153,8 +153,8 @@ page out before the target has it (PLAT-B2). The startup window list is saved be
 
 ### 3.7 The same fact is stored twice
 
-Catalog installs are recorded in main *and* in the renderer; that causes CAT-B1 and CAT-B2. Boards, toolsets and
-extensions share one Git engine, but toolsets and extensions have near-copies of the install flow. Private-page rules are
+Catalog installs were recorded in main *and* in the renderer; that caused CAT-B1 and CAT-B2 (fixed in EPIC-259). Boards, toolsets and
+extensions share one Git engine; toolsets and extensions now share one lifecycle too. Private-page rules are
 applied per reader, so a new reader forgets them (BRW-B1).
 
 **Target:** one main-owned install record plus one `CatalogItemLifecycle` (CAT-1, CAT-2); a `PageNetworkLog` that knows its
@@ -223,7 +223,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
 
 ### 5.3 Phase 2: owners for the remaining causes
 
-- **2.1 Catalog items:** CAT-1, CAT-2, with CAT-7 (NAV-4) folded in. (CAT-6: done in EPIC-252.)
+- **2.1 Catalog items: done** in [EPIC-259](../epics/EPIC-259.md): CAT-1 and CAT-2, with CAT-7 (NAV-4 without its file moves), all open
+  CAT-B bugs (B1 to B6, B8 to B17) and CORE-B18. (CAT-6 and CAT-B7: done in EPIC-252.)
 - **2.2 Private browsing and guests:** BRW-1, BRW-2, BRW-3, BRW-5, BRW-7.
 - **2.3 Script runs:** SCR-1, SCR-2, SCR-3.
 - **2.4 Dialogs and focus:** UI-1, UI-2, UI-4.
@@ -324,8 +325,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [MAIN-B1](code-review-2026-12-21/01-main-services.md) | High | Confirmed | A second launch during startup creates a window before the saved windows are loaded |
 | [PLAT-B1](code-review-2026-12-21/02-board-platform.md) | High | Fixed (EPIC-257) | Board storage is written in place, so an interrupted write destroys all of a board's data |
 | [PLAT-B2](code-review-2026-12-21/02-board-platform.md) | High | Confirmed | A page move that fails after the source gave the page up loses the tab |
-| [CAT-B1](code-review-2026-12-21/03-catalogs-tools.md) | High | Confirmed | Removing a toolset that was published in place breaks all toolset catalog functions for good |
-| [CAT-B2](code-review-2026-12-21/03-catalogs-tools.md) | High | Confirmed | Release always fails for a toolset or site extension that was installed from a catalog |
+| [CAT-B1](code-review-2026-12-21/03-catalogs-tools.md) | High | Fixed (EPIC-259) | Removing a toolset that was published in place breaks all toolset catalog functions for good |
+| [CAT-B2](code-review-2026-12-21/03-catalogs-tools.md) | High | Fixed (EPIC-259) | Release always fails for a toolset or site extension that was installed from a catalog |
 | [CORE-B1](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | Unsaved edits to a non-UTF-8 file come back as garbage after a restart, tab move or duplicate |
 | [CORE-B2](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | Unsaved edits to a file inside an archive are lost on restart, tab move or duplicate |
 | [CORE-B3](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | Locking or unlocking an encrypted file throws away unsaved edits |
@@ -369,16 +370,16 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [PLAT-B6](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | A board service cannot use a capability that has an `open` method |
 | [PLAT-B7](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | One unreadable entry makes `persephone.listFolder()` fail for the whole folder |
 | [PLAT-B8](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | Two calls at first use start two terminal hosts, and the first caller waits 10 s and fails |
-| [PLAT-B9](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | A disk error during a board download is an uncaught exception in main |
+| [PLAT-B9](code-review-2026-12-21/02-board-platform.md) | Medium | Fixed (EPIC-259) | A disk error during a board download is an uncaught exception in main |
 | [PLAT-B10](code-review-2026-12-21/02-board-platform.md) | Medium | Plausible | Accepting a permission change drops the board's remembered files and folders |
-| [CAT-B3](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | The Release dialog for toolsets and site extensions is shown as a Publish form |
-| [CAT-B4](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | A Git board whose entry left the catalog cannot be uninstalled, deleted or renamed |
-| [CAT-B5](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | One unreadable `refresh.json` disables every repository and makes the hub retry without end |
-| [CAT-B6](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | Changing the site extensions folder leaves catalog extensions stuck |
+| [CAT-B3](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | The Release dialog for toolsets and site extensions is shown as a Publish form |
+| [CAT-B4](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | A Git board whose entry left the catalog cannot be uninstalled, deleted or renamed |
+| [CAT-B5](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | One unreadable `refresh.json` disables every repository and makes the hub retry without end |
+| [CAT-B6](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | Changing the site extensions folder leaves catalog extensions stuck |
 | [CAT-B7](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-252) | A secrets file named `.ENV` is published by default on Windows |
-| [CAT-B8](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | Installing or updating one item fetches every enabled repository again and waits for the slowest |
-| [CAT-B9](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | A failed update cannot be rolled back when offline or after a publish |
-| [CAT-B10](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Plausible | Install records can be lost when two writes overlap |
+| [CAT-B8](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | Installing or updating one item fetches every enabled repository again and waits for the slowest |
+| [CAT-B9](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | A failed update cannot be rolled back when offline or after a publish |
+| [CAT-B10](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | Install records can be lost when two writes overlap |
 | [CORE-B7](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | A modified tab whose draft is missing opens empty, and saving it empties the file |
 | [CORE-B8](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | A failed draft write counts as success, and a running one is not awaited |
 | [CORE-B9](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Slow navigation in a page can replace the wrong editor and drop its edits |
@@ -389,7 +390,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CORE-B15](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-257) | The open-tabs file is not written atomically, and an unreadable one is overwritten |
 | [CORE-B16](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Closing to the tray while tabs are still restoring leaves them loading forever |
 | [CORE-B17](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | After a tab moves to another window, its old model stays alive and can overwrite the draft |
-| [CORE-B18](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Cut and paste of an item onto itself through two trees deletes it |
+| [CORE-B18](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-259) | Cut and paste of an item onto itself through two trees deletes it |
 | [BRW-B2](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-252) | Content opened out of a private page becomes an ordinary page that is saved to disk |
 | [BRW-B3](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | An Incognito or Tor session outlives its page when the page moves to another window or its window closes |
 | [BRW-B4](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A permission request made while a page is loading is denied, and its bar stays on screen but does nothing |
@@ -476,13 +477,13 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [PLAT-B17](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | `storage.get()` breaks on names every object has |
 | [PLAT-B18](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | Deleting `ui.log` can stop a board's logging until restart |
 | [PLAT-B19](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | The first watch on a board provider is subscribed twice |
-| [CAT-B11](code-review-2026-12-21/03-catalogs-tools.md) | Low | Confirmed | A toolset name conflict blocks all toolset catalog actions, including the one that would solve it |
-| [CAT-B12](code-review-2026-12-21/03-catalogs-tools.md) | Low | Confirmed | "Open pull request" does nothing after publishing a toolset or site extension |
-| [CAT-B13](code-review-2026-12-21/03-catalogs-tools.md) | Low | Confirmed | An old adoption record blocks publishing the item from another folder |
-| [CAT-B14](code-review-2026-12-21/03-catalogs-tools.md) | Low | Confirmed | Retrying a release after a failed link reports "already released" |
-| [CAT-B15](code-review-2026-12-21/03-catalogs-tools.md) | Low | Confirmed | A failed ZIP install or update of a board leaves a half-finished state |
-| [CAT-B16](code-review-2026-12-21/03-catalogs-tools.md) | Low | Confirmed | A disk error during a board download is an uncaught exception in main |
-| [CAT-B17](code-review-2026-12-21/03-catalogs-tools.md) | Low | Confirmed | Items from a disabled repository show a hex key as their source name |
+| [CAT-B11](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | A toolset name conflict blocks all toolset catalog actions, including the one that would solve it |
+| [CAT-B12](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | "Open pull request" does nothing after publishing a toolset or site extension |
+| [CAT-B13](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | An old adoption record blocks publishing the item from another folder |
+| [CAT-B14](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | Retrying a release after a failed link reports "already released" |
+| [CAT-B15](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | A failed ZIP install or update of a board leaves a half-finished state |
+| [CAT-B16](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | A disk error during a board download is an uncaught exception in main |
+| [CAT-B17](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | Items from a disabled repository show a hex key as their source name |
 | [CORE-B19](code-review-2026-12-21/04-renderer-core.md) | Low | Fixed (EPIC-257) | A pending settings or side-menu change is lost when the file reloads first |
 | [CORE-B20](code-review-2026-12-21/04-renderer-core.md) | Low | Confirmed | `app.fs.delete()` and `mkdir()` hide failures; a "moved" file can stay behind |
 | [CORE-B21](code-review-2026-12-21/04-renderer-core.md) | Low | Confirmed | Changing the script library folder twice quickly can leave the old folder active |

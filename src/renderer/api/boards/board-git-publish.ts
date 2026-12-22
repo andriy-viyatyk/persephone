@@ -51,6 +51,7 @@ export async function publishLocalGitBoard(args: Omit<PublishGitBoardRequest, "b
         branch: result.branch,
         commit: result.commit,
         treeHash: result.treeHash,
+        path: result.path,
     };
     await boardInstallRegistry.record(entry);
     await boardGitCatalog.sync();
@@ -69,7 +70,7 @@ export async function pushInstalledGitBoard(args: BoardPushRequest): Promise<Boa
     const result = await api.pushGitBoard({ ...args, sourceKey: checkout.source, boardId: before.id,
         root: before.root, commit: checkout.commit, treeHash: checkout.treeHash, branch: args.branch ?? before.branch });
     if (result.kind !== "done") return result;
-    await recordUpdatedGitBoard(before, { commit: result.commit, treeHash: result.treeHash, version: result.version, branch: result.branch });
+    await recordUpdatedGitBoard(before, { commit: result.commit, treeHash: result.treeHash, version: result.version, path: result.path, branch: result.branch });
     return result;
 }
 
@@ -79,7 +80,7 @@ export async function releaseInstalledGitBoard(args: BoardReleaseRequest): Promi
     const result = await api.releaseGitBoard({ ...args, sourceKey: checkout.source, boardId: before.id,
         root: before.root, commit: checkout.commit, treeHash: checkout.treeHash, branch: args.branch ?? before.branch });
     if (result.kind !== "done") return result;
-    await recordUpdatedGitBoard(before, { commit: result.commit, treeHash: result.treeHash, version: result.version, tag: result.tag });
+    await recordUpdatedGitBoard(before, { commit: result.commit, treeHash: result.treeHash, version: result.version, path: result.path, tag: result.tag });
     return result;
 }
 
@@ -94,7 +95,7 @@ async function requireInstalledGitBoard(args: { sourceKey: string; boardId: stri
 }
 
 async function recordUpdatedGitBoard(before: InstalledBoardEntry, update: {
-    commit: string; treeHash: string; version: string; branch?: string; tag?: string;
+    commit: string; treeHash: string; version: string; path: string; branch?: string; tag?: string;
 }): Promise<void> {
     await boardInstallRegistry.load();
     const current = boardInstallRegistry.getById(before.id);
@@ -106,7 +107,7 @@ async function recordUpdatedGitBoard(before: InstalledBoardEntry, update: {
         throw new Error(t("board.gitRemoteDoneManifestMismatch"));
     }
     const next: InstalledBoardEntry = { ...before, version: update.version, commit: update.commit, treeHash: update.treeHash,
-        branch: update.branch, tag: update.tag };
+        path: update.path, branch: update.branch, tag: update.tag };
     await boardInstallRegistry.recordUpdate(next, before);
     await boardGitCatalog.sync();
     await afterInstalledBoardChanged(before.root);

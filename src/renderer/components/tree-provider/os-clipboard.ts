@@ -8,7 +8,7 @@
 import type { ITreeProvider } from "../../api/types/io.tree";
 import { api } from "../../../ipc/renderer/api";
 import { ui } from "../../api/ui";
-import { copyPathsInto } from "../../api/copy-files";
+import { copyPathsInto, isAlreadyInFolder } from "../../api/copy-files";
 import { fpBasename } from "../../core/utils/file-path";
 import { t } from "../../../shared/i18n/t";
 import { isLinux } from "../../../shared/platform";
@@ -55,7 +55,7 @@ export async function pasteOsClipboardInto(
 
     // Collision confirm BEFORE the progress overlay (same wording as the
     // drag-drop import in TreeProviderViewModel.importFiles).
-    const paths = itemsToBring(clip.paths, (path) => path, targetDir);
+    const paths = itemsToBring(clip.paths, (path) => isAlreadyInFolder(path, targetDir));
     if (!paths.length) return false;
     if (!await confirmOverwriteClashes(provider, targetDir, paths.map((path) => fpBasename(path)), "items")) return false;
 

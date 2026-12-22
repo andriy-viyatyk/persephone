@@ -25,12 +25,17 @@ const TOOLSET_CATALOG_MEMBERS: readonly IAiMember[] = [
     { name: "release", kind: "method", signature: "release(id)", summary: "Open the confirmed release dialog for an installed toolset.", help: "The user reviews local changes, confirms the version and release, and the result resolves after the dialog closes.", caution: "publishes executable scripts" },
 ];
 
+const CATALOG_DESCRIPTIONS: Record<OnDemandCatalogKind, { members: readonly IAiMember[]; summary: string }> = {
+    toolset: { members: TOOLSET_CATALOG_MEMBERS, summary: "Toolset releases from enabled catalog sources." },
+    siteExtension: { members: SITE_EXTENSION_CATALOG_MEMBERS, summary: "Site-extension releases from enabled catalog sources." },
+};
+
 export function describeCatalog(instance: unknown): IAiVisionDescriptor {
     const kind = (instance as { readonly kind: OnDemandCatalogKind }).kind;
-    const members = kind === "siteExtension" ? SITE_EXTENSION_CATALOG_MEMBERS : TOOLSET_CATALOG_MEMBERS;
+    const { members, summary } = CATALOG_DESCRIPTIONS[kind];
     return {
         kind: "Catalog",
-        summary: kind === "toolset" ? "Toolset releases from enabled catalog sources." : "Site-extension releases from enabled catalog sources.",
+        summary,
         members,
         summarize: () => ({ kind: "Catalog", catalogKind: kind }),
     };

@@ -3,6 +3,9 @@ import path from "node:path";
 import { assertCatalogSourceKey, catalogSourceDisplayName, catalogSourceIdentity, DEFAULT_CATALOG_SOURCE, isCatalogSourceKey, normalizeCatalogSourceInput,
     type CatalogSource, type CatalogSourceInput } from "../../shared/board/catalog-source";
 import type { CatalogRefreshState } from "../../shared/board/catalog-result";
+import { CATALOG_SOURCE_UNAVAILABLE } from "../../shared/catalog/catalog-install";
+import { codedError } from "../../shared/coded-error";
+import { catalogInstallStore } from "../catalog/catalog-install-store";
 import { coalescePendingCall } from "../coalesce-pending-call";
 import { SerialQueue } from "../../shared/serial-queue";
 import { errMessage } from "../../shared/utils";
@@ -71,10 +74,10 @@ export class CatalogService {
             : `Catalog source ${key} is not registered or is being removed.`;
         const messages = requirement.messages ?? {};
         const phase = this.phases.get(key)?.phase;
-        if (phase === "removing" || (phase === "adding" && requirement.rejectAdding)) throw new Error(messages.busy ?? fallback);
+        if (phase === "removing" || (phase === "adding" && requirement.rejectAdding)) throw codedError(CATALOG_SOURCE_UNAVAILABLE, messages.busy ?? fallback);
         const source = await this.registry.getSource(key);
-        if (!source) throw new Error(messages.missing ?? fallback);
-        if (requirement.enabled && !source.enabled) throw new Error(messages.disabled ?? fallback);
+        if (!source) throw codedError(CATALOG_SOURCE_UNAVAILABLE, messages.missing ?? fallback);
+        if (requirement.enabled && !source.enabled) throw codedError(CATALOG_SOURCE_UNAVAILABLE, messages.disabled ?? fallback);
         return source;
     }
 
@@ -121,6 +124,7 @@ export class CatalogService {
                 this.phases.set(key, { phase: "removing", identity: catalogSourceIdentity(source) });
                 await this.inFlight.get(key)?.catch((): undefined => undefined);
                 await catalogOperationQueue.runSource(key, async () => {
+                    await catalogInstallStore.removeSource(key);
                     await fs.rm(this.sourceDirectory(key), { recursive: true, force: true });
                     await this.registry.removeSource(key);
                     catalogResultStore.clear(key);

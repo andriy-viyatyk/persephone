@@ -2,6 +2,7 @@ import { isGitObjectId } from "../git-object-id";
 import { compareVersions, parseStrictSemVer } from "../version-utils";
 import { parseCatalogDocument } from "./catalog-format";
 import type { CatalogKindDescription } from "./catalog-kind";
+import type { OnDemandCatalogKind } from "./catalog-result";
 
 export const CATALOG_GIT_IDENTITY_MISSING = "catalog-git-identity-missing";
 export const CATALOG_RELEASE_TAG_CONFLICT = "catalog-release-tag-conflict";
@@ -17,7 +18,7 @@ export interface CatalogPublishRequest { kind: CatalogKindDescription["kind"]; i
 export interface CatalogPushRequest extends CatalogPublishRequest { commit: string; treeHash: string; branch?: string; pullRequest?: boolean; message?: string; }
 export interface CatalogReleaseRequest extends Omit<CatalogPushRequest, "message"> { version: string; notes?: string; }
 export interface CatalogKindPublishRequest {
-    kind: "toolset" | "siteExtension";
+    kind: OnDemandCatalogKind;
     sourceKey: string;
     id: string;
     root: string;
@@ -30,11 +31,14 @@ export type CatalogKindPublishResult =
     | { kind: "done"; commit: string; treeHash: string; version: string; branch: string }
     | { kind: "refused" }
     | { kind: "pull-request"; branch: string; url?: string; reason?: string };
-export interface CatalogKindReleaseRequest extends Omit<CatalogKindPublishRequest, "version"> {
+/** Release an installed item; main takes its folder, path and repository from its own record. */
+export interface CatalogKindReleaseRequest {
+    kind: OnDemandCatalogKind;
+    id: string;
     commit: string;
-    treeHash: string;
-    branch?: string;
+    include: string[];
     version: string;
+    pullRequest?: boolean;
     notes?: string;
 }
 export type CatalogKindReleaseResult =

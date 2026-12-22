@@ -3,11 +3,12 @@ import path from "node:path";
 import { BoardRoot } from "../../shared/board/board-root";
 import { isSafeBoardId } from "../../shared/board/board-data-id";
 import { isCatalogSourceKey, isValidCatalogBranch } from "../../shared/board/catalog-source";
-import { BOARD_INCOMPATIBLE, BOARD_LOCAL_CHANGES, BOARD_TARGET_MOVED, MAX_BOARD_MANIFEST_BYTES, parseBoardCheckoutManifest, type BoardBranchEntry, type BoardCheckoutRef, type BoardCheckoutStatus, type BoardCommitEntry, type BoardReleaseEntry } from "../../shared/board/board-checkout";
+import { BOARD_INCOMPATIBLE, BOARD_LOCAL_CHANGES, BOARD_TARGET_MOVED, MAX_BOARD_MANIFEST_BYTES, parseBoardCheckoutManifest, type BoardAdoptionResult, type BoardBranchEntry, type BoardCheckoutRef, type BoardCheckoutStatus, type BoardCommitEntry, type BoardReleaseEntry } from "../../shared/board/board-checkout";
 import { codedError } from "../../shared/coded-error";
 import { getBoardCompatibility, parseStrictSemVer } from "../../shared/version-utils";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { hasTrackedCatalogChanges } from "../../shared/catalog/catalog-checkout";
+import { validateCatalogEntryPath } from "../../shared/catalog/catalog-format";
 import { errMessage } from "../../shared/utils";
 import { catalogRepository } from "./catalog-repository";
 import { catalogRepositoryDirectory } from "../catalog/catalog-repository";
@@ -20,13 +21,20 @@ import { GIT_FETCH_DEADLINE_MS, runGit } from "../git/git-runner";
 import { boardIndexLocation, boardIndexTarget, catalogGitTarget, installIndex, markBoardIndexOmissions, refreshIndex } from "./board-index-store";
 import { BOARD_BRANCH_FETCH_REFSPEC, BOARD_BRANCH_NAMESPACE, boardBranchRef } from "./board-branch-ref";
 
-interface RequestBase { sourceKey: string; boardId: string; root: string; }
+interface RequestBase { sourceKey: string; boardId: string; root: string; path?: string; }
 interface RecordedRequest extends RequestBase { commit: string; treeHash: string; }
-interface BoardLocation { repo: string; root: BoardRoot; index: string; pin: string; path: string; sourceKey: string; boardId: string; }
+/** `path` is where the installed files live in the repository; `catalogPath` is what the catalog says now. */
+interface BoardLocation { repo: string; root: BoardRoot; index: string; pin: string; path: string; catalogPath?: string; sourceKey: string; boardId: string; }
 interface Resolved { commit: string; treeHash: string; version: string; tag?: string; minAppVersion?: string; rawManifest?: string; }
 
+/** The catalog path kept in the install record; absent for older records and for an invalid value. */
+function recordedPath(request: RequestBase): string | undefined {
+    if (request.path === undefined) return undefined;
+    try { return validateCatalogEntryPath(request.boardId, request.path, "board"); } catch { return undefined; }
+}
+
 export class BoardCheckoutService {
-    async install(request: RequestBase & { ref: BoardCheckoutRef }): Promise<{ commit: string; treeHash: string; version: string }> {
+    async install(request: RequestBase & { ref: BoardCheckoutRef }): Promise<{ commit: string; treeHash: string; version: string; path: string }> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
             await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
@@ -44,7 +52,7 @@ export class BoardCheckoutService {
                 const installed = parseBoardCheckoutManifest(installedManifest);
                 if (installed.version !== resolved.version) throw new Error("Installed manifest version does not match the selected ref.");
                 await this.raw(location, true, ["update-ref", location.pin, resolved.commit]);
-                return { commit: resolved.commit, treeHash: resolved.treeHash, version: installed.version };
+                return { commit: resolved.commit, treeHash: resolved.treeHash, version: installed.version, path: location.path };
             } catch (error) {
                 const failures: string[] = [];
                 try { await catalogCheckoutService.cleanupCreatedInstall(this.checkoutTarget(location), !existing); } catch (cleanupError) { failures.push(errMessage(cleanupError)); }
@@ -65,19 +73,21 @@ export class BoardCheckoutService {
         });
     }
 
-    async switch(request: RecordedRequest & { ref: BoardCheckoutRef }): Promise<{ commit: string; treeHash: string; version: string }> {
+    async switch(request: RecordedRequest & { ref: BoardCheckoutRef }): Promise<{ commit: string; treeHash: string; version: string; path: string }> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
             await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocationCurrent(location);
-            const target = await this.resolve(location, request.ref);
+            // The target follows the catalog; a board that left it stays on the recorded path.
+            const next = { ...location, path: location.catalogPath ?? location.path };
+            const target = await this.resolve(next, request.ref);
             const installed = await this.currentCheckout(location, request);
             const changes = await this.readStatus(location, installed.commit, installed.treeHash);
             if (hasTrackedCatalogChanges(changes)) {
                 throw codedError(BOARD_LOCAL_CHANGES, "Tracked board files have local changes. Discard them before switching.");
             }
-            await catalogCheckoutService.switch(this.checkoutTarget(location), installed, target, changes, "Switch");
-            return { commit: target.commit, treeHash: target.treeHash, version: target.version };
+            await catalogCheckoutService.switch(this.checkoutTarget(next), installed, target, changes, "Switch");
+            return { commit: target.commit, treeHash: target.treeHash, version: target.version, path: next.path };
         });
     }
 
@@ -95,7 +105,7 @@ export class BoardCheckoutService {
         });
     }
 
-    async adopt(request: RequestBase & { version: string }): Promise<{ kind: "adopted"; tag: string; commit: string; treeHash: string; changes: BoardCheckoutStatus } | { kind: "no-release" }> {
+    async adopt(request: RequestBase & { version: string }): Promise<BoardAdoptionResult> {
         const location = await this.location(request);
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
             await boardCatalogService.requireSource(request.sourceKey, { enabled: true });
@@ -107,20 +117,22 @@ export class BoardCheckoutService {
             const pinnedCommit = (await this.raw(location, true, ["for-each-ref", "--format=%(objectname)", location.pin])).trim();
             if (indexExists && pinnedCommit.toLowerCase() === target.commit.toLowerCase()) {
                 const changes = await this.readStatus(location, target.commit, target.treeHash);
-                return { kind: "adopted", tag: target.tag ?? release.tag, commit: target.commit, treeHash: target.treeHash, changes };
+                return { kind: "adopted", tag: target.tag ?? release.tag, commit: target.commit, treeHash: target.treeHash, path: location.path, changes };
             }
             await installIndex(boardIndexTarget(location), { commit: target.commit, tree: target.treeHash, manifestText: target.rawManifest ?? "" });
             const changes = await this.readStatus(location, target.commit, target.treeHash);
-            return { kind: "adopted", tag: target.tag ?? release.tag, commit: target.commit, treeHash: target.treeHash, changes };
+            return { kind: "adopted", tag: target.tag ?? release.tag, commit: target.commit, treeHash: target.treeHash, path: location.path, changes };
         });
     }
 
+    /** Needs no catalog entry and no registered source: a removed board must stay removable. */
     async dropIndex(request: RequestBase): Promise<void> {
-        const location = await this.location(request);
-        return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
-            await this.assertLocationCurrent(location);
-            await catalogCheckoutService.dropIndex(this.checkoutTarget(location));
+        if (!request || !isCatalogSourceKey(request.sourceKey) || !isSafeBoardId(request.boardId)) throw new TypeError("Invalid board checkout request.");
+        const root = BoardRoot.from(request.root);
+        return catalogOperationQueue.runRootAndSource(root.key, request.sourceKey, async () => {
+            const repo = catalogRepositoryDirectory(request.sourceKey);
+            await catalogCheckoutService.dropIndex({ ...boardIndexTarget({ repo, root, ...boardIndexLocation(repo, root) }),
+                sourceKey: request.sourceKey, itemId: request.boardId, itemPath: "" });
         });
     }
 
@@ -185,17 +197,18 @@ export class BoardCheckoutService {
         if (!request || !isCatalogSourceKey(request.sourceKey) || !isSafeBoardId(request.boardId)) throw new TypeError("Invalid board checkout request.");
         const root = BoardRoot.from(request.root);
         const state = await boardCatalogService.getLastResult(request.sourceKey);
-        const board = state.result?.boards.find((entry) => entry.id === request.boardId);
-        if (!board) throw new Error("This board is not present in the last successful catalog result.");
+        const catalogPath = state.result?.boards.find((entry) => entry.id === request.boardId)?.path;
+        const itemPath = recordedPath(request) ?? catalogPath;
+        if (!itemPath) throw new Error("This board is not present in the last successful catalog result.");
         const repo = catalogRepositoryDirectory(request.sourceKey);
         const { index, pin } = boardIndexLocation(repo, root);
-        return { repo, root, index, pin, path: board.path, sourceKey: request.sourceKey, boardId: request.boardId };
+        return { repo, root, index, pin, path: itemPath, catalogPath, sourceKey: request.sourceKey, boardId: request.boardId };
     }
 
     private async assertLocationCurrent(location: BoardLocation): Promise<void> {
         const state = await boardCatalogService.getLastResult(location.sourceKey);
         const board = state.result?.boards.find((entry) => entry.id === location.boardId);
-        if (!board || board.path !== location.path) throw new Error("The board path changed in the catalog; refresh and retry.");
+        if (board?.path !== location.catalogPath) throw new Error("The board path changed in the catalog; refresh and retry.");
     }
 
     private async currentCheckout(location: BoardLocation, fallback: RecordedRequest): Promise<{ commit: string; treeHash: string }> {

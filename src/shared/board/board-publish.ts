@@ -26,7 +26,7 @@ export const BOARD_PUBLISH_EXCLUDES = DEFAULT_CATALOG_PUBLISH_EXCLUDES;
 export interface BoardPublishFile { path: string; kind: "file" | "directory"; included: boolean; }
 export interface ListBoardPublishFilesRequest { sourceKey: string; root: string; boardId: string; }
 export interface PublishGitBoardRequest extends ListBoardPublishFilesRequest { path: string; include: string[]; pullRequest?: boolean; }
-export interface PublishGitBoardDone { kind: "done"; commit: string; treeHash: string; version: string; branch: string; }
+export interface PublishGitBoardDone { kind: "done"; commit: string; treeHash: string; version: string; branch: string; path: string; }
 export type PublishGitBoardResult = PublishGitBoardDone | BoardPushRefused | BoardPullRequestResult;
 export interface SetGitIdentityRequest { name: string; email: string; }
 
@@ -37,8 +37,8 @@ export interface BoardPushRequest {
 export interface BoardReleaseRequest extends Omit<BoardPushRequest, "message"> {
     version: string; notes?: string;
 }
-export interface BoardPushDone { kind: "done"; commit: string; treeHash: string; version: string; branch: string; }
-export interface BoardReleaseDone { kind: "done"; commit: string; treeHash: string; version: string; tag: string; }
+export interface BoardPushDone { kind: "done"; commit: string; treeHash: string; version: string; branch: string; path: string; }
+export interface BoardReleaseDone { kind: "done"; commit: string; treeHash: string; version: string; tag: string; path: string; }
 export interface BoardPushConflict { kind: "conflict"; remote: string[]; local: string[]; }
 export interface BoardPushRefused { kind: "refused"; }
 export interface BoardPullRequestResult { kind: "pull-request"; branch: string; url?: string; reason?: string; }
