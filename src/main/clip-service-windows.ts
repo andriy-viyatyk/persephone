@@ -14,7 +14,8 @@ async function readWindowsClipboardFiles(): Promise<ClipboardFileList> {
         });
         const chunks: Buffer[] = [];
         child.stdout.on("data", (chunk: Buffer) => { chunks.push(chunk); });
-        child.stderr.on("data", (chunk: Buffer) => console.error("clip-tool:", chunk.toString()));
+        child.stderr.setEncoding("utf8");
+        child.stderr.on("data", (chunk: string) => console.error("clip-tool:", chunk));
         child.on("close", (code) => {
             if (code !== 0 || chunks.length === 0) {
                 resolve(EMPTY);
@@ -50,7 +51,8 @@ async function writeWindowsClipboardFiles(paths: string[], cut: boolean): Promis
             stdio: ["pipe", "ignore", "pipe"],
             windowsHide: true,
         });
-        child.stderr.on("data", (chunk: Buffer) => console.error("clip-tool:", chunk.toString()));
+        child.stderr.setEncoding("utf8");
+        child.stderr.on("data", (chunk: string) => console.error("clip-tool:", chunk));
         child.on("close", (code) => resolve(code === 0));
         child.on("error", (err) => {
             console.error("Failed to start clip tool:", err);

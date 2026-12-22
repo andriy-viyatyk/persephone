@@ -9,7 +9,7 @@ import { createTimeouts, DEV_MAIN_PATH, HTTP_FIXTURE_PORT, HTTP_FIXTURE_URL, HTT
 import { APP_PORTS, assertPortsFree, assertProductionBuildAllowed, buildProduction, createLauncher, packagedTestCommand, prepareProfile, refreshFixtures, validateExecutable, verifyDevTarget } from "./lib/launcher.mjs";
 import { McpClient } from "./lib/client.mjs";
 import { fixtureCertificateFingerprint, startHttpFixtures } from "./lib/http-fixtures.mjs";
-import { collectModuleReport, writeAggregateReport } from "./lib/aggregate-report.mjs";
+import { collectModuleReport, isFileHookName, writeAggregateReport } from "./lib/aggregate-report.mjs";
 import electronPath from "electron";
 import { isWindows } from "../src/shared/platform.ts";
 import { automaticRequirementReason, isAutomaticRequirement } from "../src/shared/test-requirements.ts";
@@ -150,13 +150,18 @@ async function selectTests(options, discovered) {
         if (saved?.version !== 1 || !Array.isArray(saved.failed) || saved.failed.some((id) => typeof id?.file !== "string" || typeof id?.name !== "string")) {
             throw new Error(`Invalid --rerun-failed file: ${filename} must contain version 1 and a failed array of {file,name}.`);
         }
-        const failedIds = new Set(saved.failed.map((id) => `${id.file}\0${id.name}`));
+        if (!saved.failed.length) return [];
+        // A saved file hook stands for every test of its file.
+        const failedIds = new Set(saved.failed.flatMap((id) => {
+            const fileTests = isFileHookName(id.name) ? discovered.filter((test) => test.file === id.file) : [];
+            return (fileTests.length ? fileTests : [id]).map((test) => `${test.file}\0${test.name}`);
+        }));
         const knownIds = new Set(discovered.map((test) => `${test.file}\0${test.name}`));
         const gone = [...failedIds].filter((id) => !knownIds.has(id));
         options.gone = gone.map((id) => { const [file, name] = id.split("\0"); return { file, name }; });
         if (gone.length) console.warn(`Gone failed test IDs (no longer present): ${gone.map((id) => id.replace("\0", " — ")).join(", ")}`);
         const currentFailed = [...failedIds].filter((id) => knownIds.has(id));
-        if (failedIds.size > 0 && currentFailed.length === 0) return [];
+        if (!currentFailed.length) throw new Error("None of the saved failed tests exist any more; run the whole suite.");
         const currentFailedSet = new Set(currentFailed);
         selection = selection.filter((test) => currentFailedSet.has(`${test.file}\0${test.name}`));
     }
@@ -294,7 +299,7 @@ async function main() {
         }
     } catch (error) { console.error(error.message); process.exitCode = 1; return; }
     if (options.rerunFailed && selection.length === 0) {
-        console.log("No current failed test IDs remain after removing gone IDs; nothing to run.");
+        console.log("No failed tests are saved; nothing to run.");
         return;
     }
 
@@ -447,8 +452,10 @@ async function main() {
     } catch (error) {
         unhandledFailure = error;
         if (options.open) process.exitCode = 1;
-        if (!options.open && results.length === 0) {
+        if (!options.open) {
+            const reported = new Set(results.map((result) => `${result.file}\0${result.name}`));
             for (const descriptor of selection) {
+                if (reported.has(`${descriptor.file}\0${descriptor.name}`)) continue;
                 const reason = skipped.get(descriptor);
                 results.push(reason ? { ...descriptor, status: "skipped", durationMs: 0, skipReason: reason } : failureResult(descriptor, error.message, options.attach ? "attach preflight" : "preflight"));
             }

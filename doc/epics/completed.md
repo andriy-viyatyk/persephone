@@ -1,3 +1,23 @@
+## EPIC-254 — A test runner that cannot pass by mistake, and seven quick bug fixes
+
+Completed 2026-12-22. Roadmap items 0.4 and 0.6 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md),
+plus one data-loss bug from the backlog. The test runner refuses promises and wrong types in `expect`, fails a test that
+does not await a host call (`TestLifetime`), always keeps a file that cannot load, treats an empty selection as an error,
+and records unreached tests in one place (`RunPlan.markNotRun`). Path links share one codec (`content/link-payload.ts`)
+that keeps the bytes of every saved link. No bridge change and no new messages. Planned and implemented by Sonnet 5.6,
+plans and code diffs reviewed by Opus 5.6. Final gate, the whole suite with `--with git,mneme` because the runner change
+affects every area: 757 passed, 0 failed, 6 skipped. After the review edits: `tools/test-runner` and `core/smoke` 14
+passed, 0 failed. [Epic doc](EPIC-254.md).
+
+- [x] US-2450: assertions cannot pass by mistake; a host call without `await` fails the test.
+- [x] US-2451: no test disappears from a run; zero selected tests is an error; aborted runs keep their rerun list.
+- [x] US-2452: streamed text is decoded once; invalid JSON in an MCP request answers 400.
+- [x] US-2453: script errors show their name and the line of the script.
+- [x] US-2454: Git Tree, wiki, board and toolset links work for any path; saved links still open.
+- [x] US-2455: `localhost:3000` and `myserver:8080` in the URL bar are addresses.
+- [x] US-2456: a page dialog that was closed by anybody no longer blocks automation on the tab.
+- [x] US-2457: an emptied CSV keeps its header line.
+
 ## EPIC-253 — Stop file loss in everyday actions, and make dialogs work from the keyboard
 
 Completed 2026-12-22. Roadmap items 0.1 and 0.3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md),

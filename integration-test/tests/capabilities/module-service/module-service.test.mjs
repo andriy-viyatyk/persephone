@@ -1,4 +1,5 @@
 import { test } from "../../../lib/context.mjs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { isLinux, isWindows } from "../../../../src/shared/platform.ts";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
@@ -116,6 +117,28 @@ export default [
             const service = running.find((board) => sameRoot(board.root, root)).service;
             ctx.expect(service.pid).toBeTruthy();
             ctx.expect(service.startedAt).toBeTruthy();
+        } finally {
+            await cleanupFixture(ctx, root, [page?.id]);
+        }
+    }),
+
+    serviceTest("service output split inside characters is logged intact", async (ctx) => {
+        const root = fixtureBoard(ctx, ROUND_TRIP_BOARD);
+        const logPath = path.join(root, "ui.log");
+        let page;
+        try {
+            await trustFixtureBoard(ctx, root);
+            await ctx.app.fs.write(logPath, "");
+            page = await openBoardPage(ctx, root);
+            await page.editor.evaluate("async () => await window.persephone.service.request({ op: 'split-output' })");
+            // Each piece may become its own log line, so the messages are joined without a separator.
+            const logged = await ctx.waitFor(
+                async () => (await readFile(logPath, "utf8")).split("\n")
+                    .flatMap((line) => line.match(/^\[[^\]]+\] \[stdout\] (.*)$/)?.slice(1) ?? [])
+                    .join(""),
+                (text) => text.endsWith("END"),
+            );
+            ctx.expect(logged).toBe("Привіт 世界 🙂 кінець END");
         } finally {
             await cleanupFixture(ctx, root, [page?.id]);
         }

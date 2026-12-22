@@ -4,7 +4,7 @@ import type { beginPageOwnership } from "./browser-helpers.js";
 import type { FailureCapture } from "./failure-bundle.js";
 import type { RunSession } from "./run-session.js";
 import { openPhase } from "./scoped-phase.js";
-import { TestTimeoutError } from "./test-timeout.js";
+import { LifetimeError } from "./test-timeout.js";
 import { errMessage } from "../shared/utils.js";
 import { EnvironmentStopError } from "./attention-policy.js";
 import type { TestResult } from "./results.js";
@@ -28,15 +28,18 @@ export async function runFileHook(session: RunSession, input: FileHookInput): Pr
     try {
         await phase.begin(input.baseline);
         const extended = await phase.setup(input.name, "file hook setup");
+        let outcome: Awaited<ReturnType<typeof invokeHook>> | undefined;
         try {
-            const outcome = await lifetime.run(async () => invokeHook(input.hookName, input.hook, extended), () => context._state.step === input.hookName ? input.hookName : `${input.hookName}: ${context._state.step}`, input.name, timeout);
-            failure = outcome.error;
-            step = outcome.step;
+            // The hook's error is thrown inside `run`, which would otherwise take the hook for a successful one.
+            await lifetime.run(async () => {
+                outcome = await invokeHook(input.hookName, input.hook, extended);
+                if (outcome.error !== undefined) throw outcome.error;
+            }, () => context._state.step === input.hookName ? input.hookName : `${input.hookName}: ${context._state.step}`, input.name, timeout);
             logHookResult(log, { file: input.file, test: input.name }, input.hookName, Date.now() - hookStarted, failure, step);
             hookResultLogged = true;
         } catch (error) {
             failure = error;
-            step = error instanceof TestTimeoutError ? error.step : context._state.stepOf(error);
+            step = outcome?.step ?? (error instanceof LifetimeError ? error.step : context._state.stepOf(error));
             logHookResult(log, { file: input.file, test: input.name }, input.hookName, Date.now() - hookStarted, failure, step);
             hookResultLogged = true;
         }

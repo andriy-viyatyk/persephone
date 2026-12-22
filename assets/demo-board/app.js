@@ -270,7 +270,8 @@
                     "let i=0;const t=setInterval(()=>{console.log('tick '+(++i));if(i>=3){clearInterval(t)}},300)",
                 ),
             );
-            h.on("stdout", (chunk) => print("live: " + dec.decode(chunk).trim()));
+            const decoder = new TextDecoder();
+            h.on("stdout", (chunk) => print("live: " + decoder.decode(chunk, { stream: true }).trim()));
             h.on("exit", (info) => print("exit code=" + info.code + " signal=" + info.signal));
         },
         async stdin() {
@@ -310,8 +311,9 @@
         async nodeServer() {
             header("executeNode → resident server (spawn once, JSON lines over stdin)");
             const srv = P.executeNode("scripts/node-server.mjs", [], { name: "demo-server" });
+            const decoder = new TextDecoder();
             srv.on("stdout", (chunk) => {
-                for (const line of dec.decode(chunk).split("\n")) {
+                for (const line of decoder.decode(chunk, { stream: true }).split("\n")) {
                     if (line.trim()) print("← " + line.trim());
                 }
             });

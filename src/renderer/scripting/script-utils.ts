@@ -1,44 +1,48 @@
-const RENDERER_INTERNAL_STACK_PATHS = [
-    "src/renderer/scripting/script-engine.ts",
-    "src/renderer/scripting/ScriptRunner.ts",
-    "node_modules/ai-vision/dist/core/resolver.js",
-] as const;
+import { errMessage } from "../../shared/utils";
+import { SCRIPT_LINE_OFFSET, SCRIPT_SOURCE_NAME } from "./script-engine";
 
-/**
- * A frame from the submitted script, e.g.
- * `at failHere (eval at execute (http://…/script-engine.ts:74:14), <anonymous>:3:29)`.
- *
- * These must be **kept**, not dropped: the `<anonymous>:line:column` is the caller's own script
- * location and the only debuggable thing in the whole trace. They are only recognisable as script
- * frames *because* they name a Persephone file, so a plain "drop every internal path" filter
- * removes exactly the frames worth keeping — which is what the first cut of this did.
- */
-const SCRIPT_FRAME = /^(\s*)at\s+(?:(.+?)\s+\()?(?:eval at .*?,\s*)?<anonymous>:(\d+:\d+)\)?\s*$/;
+const STACK_FRAME = /^\s*at /;
+/** A frame from the submitted script, e.g. `at failHere (persephone-script:7:11)`. */
+const SCRIPT_FRAME = new RegExp(`^(\\s*)at (?:(.+?) \\()?${SCRIPT_SOURCE_NAME}:(\\d+):(\\d+)\\)?$`);
+/** Persephone's own code is loaded by URL, in dev and packaged; `new Function` is the script compile. */
+const HOST_FRAME = /https?:\/\/|file:|node:|app\.asar|^\s*at new Function\b/;
+/** Names V8 gives the compiled wrapper; the receiver is the context class, which minification renames. */
+const WRAPPER_NAME = /^(async )?([\w$]+\.)?eval$/;
 
-function filterRendererInternalFrames(stack: string | undefined): string {
-    if (!stack) return "";
-
-    const [errorHeader, ...frameLines] = stack.split(/\r?\n/);
-    const userFrameLines: string[] = [];
-
-    for (const line of frameLines) {
+/** The frames of a stack that belong to the script and what it loaded, with script line numbers. */
+function userStackFrames(stack: string | undefined): string {
+    const frames: string[] = [];
+    for (const line of (stack ?? "").split(/\r?\n/)) {
+        if (!STACK_FRAME.test(line)) continue;
         const scriptFrame = SCRIPT_FRAME.exec(line);
         if (scriptFrame) {
-            // Rewrite the eval-origin noise away but keep the name and the script position.
-            const [, indent, functionName, position] = scriptFrame;
-            userFrameLines.push(functionName
-                ? `${indent}at ${functionName} (script:${position})`
-                : `${indent}at script:${position}`);
-            continue;
+            const [, indent, name, lineNumber, column] = scriptFrame;
+            const position = `script:${Number(lineNumber) - SCRIPT_LINE_OFFSET}:${column}`;
+            frames.push(name && !WRAPPER_NAME.test(name)
+                ? `${indent}at ${name} (${position})`
+                : `${indent}at ${position}`);
+        } else if (!HOST_FRAME.test(line)) {
+            frames.push(line);
         }
-        const normalizedLine = line.replace(/\\/g, "/");
-        const isInternal = RENDERER_INTERNAL_STACK_PATHS.some((sourcePath) =>
-            normalizedLine.includes("/" + sourcePath) || normalizedLine.startsWith(sourcePath));
-        if (!isInternal) userFrameLines.push(line);
     }
+    return frames.join("\n");
+}
 
-    if (!userFrameLines.some((line) => line.trim())) return "";
-    return [errorHeader, ...userFrameLines].join("\n");
+/** The `Error` to report for anything a script threw, keeping the name and stack of a real one. */
+export function toScriptError(thrown: unknown): Error {
+    if (thrown instanceof Error) return thrown;
+    // An Error from another realm (frame, vm context) fails `instanceof`.
+    if (Object.prototype.toString.call(thrown) === "[object Error]") {
+        const { message, name, stack } = thrown as Error;
+        return Object.assign(new Error(message), { name, stack });
+    }
+    let described: string;
+    try {
+        described = JSON.stringify(thrown) ?? String(thrown);
+    } catch {
+        described = String(thrown);
+    }
+    return new Error(errMessage(thrown, described));
 }
 
 /**
@@ -47,8 +51,8 @@ function filterRendererInternalFrames(stack: string | undefined): string {
 export function convertToText(value: unknown): { text: string; language: string } {
     // Handle Error objects (including exceptions)
     if (value instanceof Error) {
-        let errorText = `Error: ${value.message}\n`;
-        const userStack = filterRendererInternalFrames(value.stack);
+        let errorText = `${value.name || "Error"}: ${value.message}\n`;
+        const userStack = userStackFrames(value.stack);
         if (userStack) {
             errorText += `\nStack trace:\n${userStack}`;
         }

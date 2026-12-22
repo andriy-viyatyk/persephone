@@ -113,7 +113,8 @@ The selected app is never stopped by attach.
 `--area` selects whole-segment path prefixes and `--test` selects a substring of the descriptor
 name. `--list` prints the filtered suite without starting the app. `--rerun-failed` selects current
 file/name identities from the wrapper's `reports/last-failed.json` and reports removed identities
-as gone. `--with` accepts opt-in tags such as `network`, `mic`, `tor`, `git`, and `mneme`; automatic
+as gone. A saved `<beforeAll>` or `<afterAll>` name selects its whole file. An empty
+list exits 0 and writes no reports; a list whose tests are all gone exits 1 and is kept. `--with` accepts opt-in tags such as `network`, `mic`, `tor`, `git`, and `mneme`; automatic
 tags (`launch`, `windows`, `linux`, `webgl`, `desktop`, and `published-board-checkout`) cannot be supplied. The seed sets `link-open-behavior` to
 `internal-browser`, keeping URL actions on local fixtures inside the test app instead of opening
 the operating system's default browser.
@@ -199,6 +200,14 @@ Timeout covers `beforeEach` and the body; `afterEach` uses a separate bound of t
 File hooks use the scaled run-level timeout. Failure capture and cleanup use their own bounds. An
 already dispatched MCP call or arbitrary JavaScript cannot be cancelled and may finish after expiry;
 later context and retained setup-adapter calls reject.
+
+A body or hook that returns fails if a host operation it started (a context call, a stand-in call,
+`waitFor`, `expect.poll`, a setup-adapter call) was never awaited or is still running; starting a call
+and awaiting it later is allowed, and so is `Promise.all`. The host tracks this at the public context
+surface (`TestLifetime.track`), and its own reads are not tracked. After such a failure, or a body that
+threw, it waits for the running operations for at most the scaled request timeout (30000 ms), so they
+do not run into the next test; after a timeout it does not wait. `tools/test-runner/assertions` covers
+these rules and the matcher type rules by running the product runner on fixture files.
 
 Named `beforeAll`, `beforeEach`, `afterEach`, and `afterAll` exports are optional file hooks. They
 receive context instances with independent lifetimes and per-hook `--test-setup` extensions.
@@ -335,6 +344,19 @@ request metadata only, without request or response headers or bodies. Outside te
 logging is inactive.
 
 ## Reports and parity
+
+A run never drops a test silently:
+
+- A test file that cannot load is a failed `<module import>` result under every filter.
+- Zero selected tests is a setup failure (exit 1, no app). `--rerun-failed` with nothing saved exits 0
+  and writes nothing.
+- When a run ends early, every planned test without a result is `not-run` and is listed for rerun.
+- Only a run that planned tests replaces the product `last-failed.json`; clearing the default
+  `test-results/` folder keeps the file.
+- Exit codes: 0 pass, 1 failure or setup/argument error, 3 environment stop.
+
+The wrapper lists `failed` and `not-run` results for rerun, keeps failed hook results, and records
+every selected test as failed when the product run cannot report it.
 
 Each invocation writes `report.md`, `report.json`, `last-failed.json`, `tests.log`, screenshots,
 and app logs under the unique ignored path `integration-test/reports/runs/<run-id>/<module-id>/`.

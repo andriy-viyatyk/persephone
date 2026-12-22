@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import { loadSdk, requireSdk } from "./sdk";
-import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody } from "./mcp-session-host";
+import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody, respondParseError } from "./mcp-session-host";
 import { createMcpServer } from "./server-factory";
 import { codedError } from "../../shared/coded-error";
 import { BoardRoot } from "../../shared/board/board-root";
@@ -130,6 +130,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
             res.end("Method not allowed");
         }
     } catch (error) {
+        if (respondParseError(res, error)) return;
         console.error("Private MCP HTTP handler error:", error);
         if (!res.headersSent) { res.writeHead(500); res.end(JSON.stringify({ error: "Internal server error" })); }
     }

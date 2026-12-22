@@ -121,7 +121,8 @@ rows directly before the focused row in the file's own order, wherever the sort 
 a row added by moving past the last row goes at the end of the file. The new row stays where you
 inserted it while you fill it in, and takes its sorted place (or is hidden by the filter) when you
 next change the sort or filter. `Ctrl+Delete` deletes only the selected rows you can see; rows
-hidden by a filter are never deleted.
+hidden by a filter are never deleted. Deleting every row of a CSV with a header row keeps the header
+line; without a header row the file becomes empty.
 
 ## Copy and paste
 

@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>User-answered dialogs fixture</title></head>
+<body>
+    <button id="confirm" onclick="document.querySelector('#result').textContent = String(confirm('us2456-click'))">Confirm</button>
+    <output id="result"></output>
+    <iframe id="other" hidden></iframe>
+    <script>
+        // The delay lets a test raise the dialog after the automation window of its own call has ended.
+        function armConfirm(ms) {
+            setTimeout(() => { document.querySelector("#result").textContent = String(confirm("us2456-confirm")); }, ms);
+        }
+        // A page waits in confirm(), so the second dialog comes from a cross-site frame (its own process).
+        const other = document.querySelector("#other");
+        const otherReady = new Promise((resolve) => { other.onload = resolve; });
+        function armTwo(ms) {
+            otherReady.then(() => {
+                setTimeout(() => { confirm("us2456-first"); }, ms);
+                other.contentWindow.postMessage(ms + 500, "*");
+            });
+        }
+        if (window === window.top) {
+            other.src = location.href.replace("//127.0.0.1", "//localhost");
+        } else {
+            addEventListener("message", (event) => { setTimeout(() => { confirm("us2456-second"); }, event.data); });
+        }
+    </script>
+</body>
+</html>

@@ -169,6 +169,58 @@ export default [
         }
     }),
 
+    test("F5 shows the error name and script line on the output page", async (ctx) => {
+        const openedPageIds = [];
+        try {
+            const page = await ctx.app.pages.addEditorPage("monaco", "javascript", "us-2453-f5.js", "const a = 1;\nconst m = null;\n\nm.value;\nconst d = 1;");
+            openedPageIds.push(page.id);
+            await ctx.app.pages.showPage(page.id);
+            await ctx.app.window.screen.click(`[data-name="page-slot"][data-page-id=${JSON.stringify(page.id)}] [data-name="page-editor"]`);
+            await ctx.app.window.screen.pressKey("F5");
+
+            const grouped = await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[page.id].grouped,
+                (value) => Boolean(value?.id),
+            );
+            openedPageIds.push(grouped.id);
+            const output = await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[grouped.id].content,
+                (value) => typeof value === "string" && value.includes("reading 'value'"),
+            );
+            ctx.expect(output).toContain("TypeError: ");
+            ctx.expect(output).toContain("at script:4:");
+            ctx.expect(/http:\/\/|src\/renderer/.test(output)).toBe(false);
+        } finally {
+            await closePages(ctx, openedPageIds);
+        }
+    }),
+
+    test("script.execute reports the error name and script line", async (ctx) => {
+        const openedPageIds = [];
+        try {
+            const page = await ctx.app.pages.addEmptyPage();
+            openedPageIds.push(page.id);
+            await ctx.app.pages.showPage(page.id);
+            const rows = [
+                ["const a = 1;\nawait new Promise(r => setTimeout(r, 5));\nthrow new TypeError('late');", "javascript", ["TypeError: late", "script:3:"]],
+                ["\n\nnull.x;", "javascript", ["TypeError: ", "script:3:"]],
+                ["page.data.us2453.y();", "javascript", ["TypeError: ", "script:1:"]],
+                ["const a = null;\na.x;\n// trailing comment", "javascript", ["TypeError: ", "script:2:"]],
+                ["type T = {\n a: number\n};\nthrow new RangeError('ts');", "typescript", ["RangeError: ts", "script:4:"]],
+                ["const a = 1;\nconst b = 2;\nconst c = ;", "javascript", ["SyntaxError: ", "(3:11)"]],
+                ["throw { code: 7 };", "javascript", ['Error: {"code":7}']],
+            ];
+            for (const [code, language, expected] of rows) {
+                const failure = await ctx.app.script.execute(code, page.id, language);
+                ctx.expect(failure.isError).toBe(true);
+                for (const part of expected) ctx.expect(failure.text).toContain(part);
+                ctx.expect(/http:\/\/|src\/renderer/.test(failure.text)).toBe(false);
+            }
+        } finally {
+            await closePages(ctx, openedPageIds);
+        }
+    }),
+
     test("a failing expression script runs once and reports its error", async (ctx) => {
         const openedPageIds = [];
         try {

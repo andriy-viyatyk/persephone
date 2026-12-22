@@ -1,9 +1,39 @@
 import { settings } from "../../api/settings";
 import { searchHistoryManager } from "./browser-search-history";
 import { isPrivateBrowserSession } from "./agent-access";
+import { isLoopbackHost } from "./url-display";
 import { SEARCH_ENGINES, detectSearchEngine, type SearchEngine } from "./search-engines";
 import { DEFAULT_URL, type BrowserTabData } from "./browser-state";
 import type { BrowserEditor } from "./BrowserEditor";
+
+/** A dotless name with a port and nothing after it is an address from this port on (and for 80, 443).
+ *  Below it `word:number` is mostly a search: python:3, node:20, psalm:119, tel:911. */
+const MIN_BARE_PORT = 1000;
+const DOTLESS_HOST = /^(?=[a-z0-9_-]*[a-z])[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/i;
+/** Scheme names that look like a dotless host: `tel:5551` and `javascript:80/x` are not host:port. */
+const SCHEME_NAMES = new Set([
+    "about", "blob", "chrome", "data", "file", "ftp", "http", "https", "javascript", "mailto", "sms", "tel",
+    "view-source", "ws", "wss",
+    // Persephone's own; `persephone-*` is matched by prefix.
+    "app-asset", "board", "board-editor", "board-secondary", "folder-editor", "git-tree", "html-preview",
+    "mneme", "mneme-folder", "profile-src", "session-src", "tor-src", "tree-category",
+]);
+
+/** The URL for a typed loopback or dotless-name address, else undefined. Only ever adds http(s). */
+function localAddressUrl(input: string): string | undefined {
+    const match = /^(\[::1\]|[a-z0-9_.-]+)(?::(\d{1,5}))?([/?#]\S*)?$/i.exec(input);
+    if (!match) return undefined;
+    const [, host, portText, rest] = match;
+    const port = portText === undefined ? undefined : Number(portText);
+    if (port !== undefined && (port < 1 || port > 65535)) return undefined;
+    if (!isLoopbackHost(host)) {
+        if (port === undefined || !DOTLESS_HOST.test(host)) return undefined;
+        const name = host.toLowerCase();
+        if (SCHEME_NAMES.has(name) || name.startsWith("persephone-")) return undefined;
+        if (rest === undefined && port < MIN_BARE_PORT && port !== 80 && port !== 443) return undefined;
+    }
+    return `${port === 443 ? "https" : "http"}://${input}`;
+}
 
 /** Address resolution, search engines, tab navigation and per-tab navigation history for one browser page. */
 export class BrowserNavigationModel {
@@ -103,6 +133,9 @@ export class BrowserNavigationModel {
                 // Fall through to the existing search/scheme heuristic.
             }
         }
+
+        const localUrl = localAddressUrl(normalizedUrl);
+        if (localUrl) return localUrl;
 
         const isHostWithPort = /^[^:/\s]+:\d+(?:\/|$)/.test(normalizedUrl);
         const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(normalizedUrl) && !isHostWithPort;

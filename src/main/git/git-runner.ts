@@ -1,3 +1,4 @@
+import { StringDecoder } from "node:string_decoder";
 import type { SimpleGit } from "simple-git";
 import { catalogGit } from "../git-binary";
 import { errMessage } from "../../shared/utils";
@@ -45,17 +46,20 @@ async function execute<T>(
             ...(options.input === undefined ? {} : { input: () => options.input }),
         });
         git.outputHandler((_command, stdout, stderr) => {
-            const count = (chunk: Buffer | string, keepTail: boolean): void => {
+            // Not setEncoding: simple-git reads these streams as bytes.
+            const stdoutDecoder = new StringDecoder("utf8");
+            const stderrDecoder = new StringDecoder("utf8");
+            const count = (chunk: Buffer | string, keepTail: boolean, decoder: StringDecoder): void => {
                 outputBytes += Buffer.byteLength(chunk);
                 // A binary stdout is not text, so it never enters the error tail; stderr always does.
-                if (keepTail) outputTail = `${outputTail}${chunk.toString()}`.slice(-MAX_ERROR_OUTPUT_BYTES);
+                if (keepTail) outputTail = `${outputTail}${typeof chunk === "string" ? chunk : decoder.write(chunk)}`.slice(-MAX_ERROR_OUTPUT_BYTES);
                 if (outputBytes > limit && !exceeded) {
                     exceeded = true;
                     controller.abort();
                 }
             };
-            stdout.on("data", (chunk: Buffer | string) => count(chunk, !binary));
-            stderr.on("data", (chunk: Buffer | string) => count(chunk, true));
+            stdout.on("data", (chunk: Buffer | string) => count(chunk, !binary, stdoutDecoder));
+            stderr.on("data", (chunk: Buffer | string) => count(chunk, true, stderrDecoder));
         });
         return await invoke(git);
     } catch (error) {

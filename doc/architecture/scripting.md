@@ -1345,6 +1345,8 @@ Located in `/src/renderer/scripting/script-engine.ts`.
 
 The stateless `scriptEngine` takes a `ScriptContext` parameter and does not create or own context. `compile(script)` classifies statement-leading input while retaining the original script. `execute(compiled, context)` tries expressions first and falls through to implicit-return statement handling only when the expression wrapper does not compile. A runtime error or rejection of the expression reaches the caller: falling through then would run the script a second time. The leaf `script-globals.ts` owns the ordered `SCRIPT_GLOBALS` list and generates `SCRIPT_PREFIX` and `MODULE_CONTEXT_PREFIX`; the engine owns the expression and implicit-return heuristics. The `execute(compiled, context)` signature remains unchanged.
 
+The engine also owns script line numbers. Every form is built by one wrapper, which names the source `persephone-script` (`SCRIPT_SOURCE_NAME`) and keeps the script's own lines in place; `SCRIPT_LINE_OFFSET` is the number of lines in front of them in a stack frame, so a change to the wrapper must change the constant. `toScriptError()` in `script-utils.ts` keeps the name and stack of a thrown `Error`, and `convertToText` subtracts the offset. V8 gives a `new Function` syntax error no position, so the engine takes one from `scriptLibrary.findSyntaxErrorPosition()`.
+
 ### Script library
 
 Located in `/src/renderer/scripting/ScriptLibrary.ts`. The `scriptLibrary` singleton owns lazy sucrase loading, `transpileIfNeeded()`, the initially dirty library cache flag, `invalidateLibraryCache()`, and `prepare()`. Top-level runs transpile TypeScript before preparation, then compile and execute through `scriptEngine`. Preparation loads sucrase, registers library extensions when a path exists, and clears the full cache only when dirty and a path exists.
@@ -1375,7 +1377,7 @@ Located in `/src/renderer/scripting/script-utils.ts`. Converts any JS value to d
 |-------------|--------|----------|
 | `string` | As-is | `"plaintext"` |
 | `object`, `array` | `JSON.stringify` formatted | `"json"` |
-| `Error` | Message + user stack frames (renderer-internal frames are filtered) | `"plaintext"` |
+| `Error` | `Name: message` + user stack frames as `script:L:C` (renderer-internal frames are filtered) | `"plaintext"` |
 | `undefined` | `"undefined"` | `"plaintext"` |
 | `Date`, `RegExp`, `Map`, `Set` | Appropriate string representation | varies |
 

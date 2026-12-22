@@ -67,7 +67,10 @@ path and how to set the override. Do not pass this wrapper-owned tag to `--with`
 `--area` accepts comma-separated whole-segment prefixes: `core` includes `core/smoke` but not
 `core-x`. `--test` selects a substring of the descriptor name. `--list` prints the area/module
 tree without launching an app. `--rerun-failed` uses exact file/name identities from
-`reports/last-failed.json` and reports removed identities as gone. Suite requirement tags are
+`reports/last-failed.json` (failed and not-run tests) and reports removed identities as gone. A saved
+hook name selects its whole file. With an empty list it prints that there is
+nothing to run and exits 0 without writing reports; when every saved test is gone it exits 1 and keeps
+the list. Suite requirement tags are
 `network`, `mic`, `tor`, `git`, and `mneme`; each missing tag skips its test with a reason. The
 built-in `launch` requirement works on owned runs and is skipped by the product host under
 `--attach`. The Tor network test also requires `PERSEPHONE_TEST_TOR_EXE` to name a compatible

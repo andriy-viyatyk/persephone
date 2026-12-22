@@ -37,8 +37,9 @@ export async function startScreenSnip(hideWindows: boolean): Promise<string | nu
 
             const chunks: Buffer[] = [];
             child.stdout.on("data", (chunk: Buffer) => { chunks.push(chunk); });
-            child.stderr.on("data", (chunk: Buffer) => {
-                console.error("snip-tool:", chunk.toString());
+            child.stderr.setEncoding("utf8");
+            child.stderr.on("data", (chunk: string) => {
+                console.error("snip-tool:", chunk);
             });
 
             child.on("close", (code) => {

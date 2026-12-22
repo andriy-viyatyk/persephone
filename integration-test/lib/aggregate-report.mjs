@@ -9,12 +9,30 @@ export function relativeIdentity(file, name) {
     return `${process.platform === "win32" ? normalized.toLowerCase() : normalized}\0${name}`;
 }
 
+/** A result of a file hook, which stands for its whole file. */
+export function isFileHookName(name) {
+    return name === "<beforeAll>" || name === "<afterAll>";
+}
+
 export async function collectModuleReport(stageDirectory, selected, target) {
+    const unreached = (item, message) => {
+        const reason = skipReason(item, target);
+        return reason
+            ? { file: item.file, name: item.name, requires: item.requires, status: "skipped", durationMs: 0, skipReason: reason }
+            : { file: item.file, name: item.name, requires: item.requires, status: "failed", durationMs: 0,
+                failure: { message, step: "product runner setup or launch", path: "", response: "" }, appMainLog: path.join(stageDirectory, "app-main.log") };
+    };
     try {
         const report = JSON.parse(await readFile(path.join(stageDirectory, "report.json"), "utf8"));
         const results = [];
         for (const item of report.results ?? []) {
-            const result = selected.find((candidate) => candidate.name === item.name && path.resolve(candidate.absoluteFile) === path.resolve(item.file));
+            const sameFile = (candidate) => path.resolve(candidate.absoluteFile) === path.resolve(item.file);
+            let result = selected.find((candidate) => candidate.name === item.name && sameFile(candidate));
+            // A failed file hook is no selected test, but it must fail the suite and be saved for a rerun.
+            if (!result && item.status === "failed" && isFileHookName(item.name)) {
+                const owner = selected.find(sameFile);
+                if (owner) result = { file: owner.file, name: item.name, requires: [] };
+            }
             if (!result) continue;
             const aggregate = { file: result.file, name: result.name, requires: result.requires, status: item.status, durationMs: item.durationMs ?? 0,
                 ...(item.skipReason ? { skipReason: item.skipReason } : {}),
@@ -32,18 +50,12 @@ export async function collectModuleReport(stageDirectory, selected, target) {
                 }
                 aggregate.failure.screenshots = names;
             }
-            results.push(aggregate);
+            // After a setup failure the product reports the tests it never reached as not-run.
+            results.push(report.setupFailure && item.status === "not-run" ? unreached(result, report.setupFailure) : aggregate);
         }
-        if (report.setupFailure || results.length < selected.length) {
-            const message = report.setupFailure ?? `Product runner exited with code ${report.summary?.failed ? 1 : 0} without reporting every selected identity.`;
-            const present = new Set(results.map((result) => `${result.file}\0${result.name}`));
-            for (const item of selected) if (!present.has(`${item.file}\0${item.name}`)) {
-                const reason = skipReason(item, target);
-                results.push(reason
-                    ? { ...item, status: "skipped", durationMs: 0, skipReason: reason }
-                    : { ...item, status: "failed", durationMs: 0, failure: { message, step: "product runner setup or launch", path: "", response: "" }, appMainLog: path.join(stageDirectory, "app-main.log") });
-            }
-        }
+        const present = new Set(results.map((result) => `${result.file}\0${result.name}`));
+        const message = report.setupFailure ?? `Product runner exited with code ${report.summary?.failed ? 1 : 0} without reporting every selected identity.`;
+        for (const item of selected) if (!present.has(`${item.file}\0${item.name}`)) results.push(unreached(item, message));
         for (const result of results) result.target = target.name;
         return results;
     } catch (error) {
@@ -115,7 +127,7 @@ export async function writeAggregateReport(results, { target, selection, started
     await mkdir(REPORT_ROOT, { recursive: true });
     await atomic(path.join(REPORT_ROOT, "latest.json"), `${JSON.stringify(payload, null, 2)}\n`);
     await atomic(path.join(REPORT_ROOT, "latest.md"), `${lines.join("\n")}\n`);
-    const rerun = results.filter((item) => item.status === "failed" || (environmentStop && item.status === "not-run"));
+    const rerun = results.filter((item) => item.status === "failed" || item.status === "not-run");
     await atomic(path.join(REPORT_ROOT, "last-failed.json"), `${JSON.stringify({ version: 1, failed: rerun.map(({ file, name }) => ({ file, name })) }, null, 2)}\n`);
     console.log(`Integration tests: ${passed.length} passed, ${failed.length} failed, ${skipped.length} skipped${comparison ? `; baseline changes ${changed.length}` : ""}. Reports: ${REPORT_ROOT}`);
     for (const item of changed) console.log(`BASELINE ${item.outcome}: ${item.file} — ${item.name} (${item.baselineStatus} → ${item.newStatus})`);

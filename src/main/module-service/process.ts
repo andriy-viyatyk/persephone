@@ -97,8 +97,10 @@ export class ModuleServiceProcess {
             handshake.timer = setTimeout(() => {
                 this.fail(new ServiceError(handshake.ready ? "port-not-listening" : "handshake-timeout"));
             }, SERVICE_HANDSHAKE_TIMEOUT_MS);
-            this.child.stdout?.on("data", (chunk: unknown) => this.appendOutput("stdout", chunk));
-            this.child.stderr?.on("data", (chunk: unknown) => this.appendOutput("stderr", chunk));
+            this.child.stdout?.setEncoding("utf8");
+            this.child.stderr?.setEncoding("utf8");
+            this.child.stdout?.on("data", (chunk: string) => this.appendOutput("stdout", chunk));
+            this.child.stderr?.on("data", (chunk: string) => this.appendOutput("stderr", chunk));
             this.child.on("message", (rawMessage: unknown) => this.dispatch(rawMessage));
             this.child.on("exit", (code: number) => this.handleChildExit(code));
             try {
@@ -224,12 +226,7 @@ export class ModuleServiceProcess {
         handshake.reject(error);
     }
 
-    private appendOutput(level: "stdout" | "stderr", chunk: unknown): void {
-        const text = Buffer.isBuffer(chunk)
-            ? chunk.toString("utf8")
-            : chunk instanceof Uint8Array
-                ? Buffer.from(chunk).toString("utf8")
-                : String(chunk);
+    private appendOutput(level: "stdout" | "stderr", text: string): void {
         for (const line of text.split(/\r?\n/).filter((entry) => entry.length > 0)) {
             void boardLog.append(this.record.boardRoot, level, line).catch(() => {});
         }

@@ -94,8 +94,9 @@ function runDialogCommand(args: string[]): Promise<NativeDialogCommandResult | u
         }
         const chunks: Buffer[] = [];
         child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
-        child.stderr.on("data", (chunk: Buffer) => {
-            console.warn("[native-dialog] " + chunk.toString("utf8").trim());
+        child.stderr.setEncoding("utf8");
+        child.stderr.on("data", (chunk: string) => {
+            console.warn("[native-dialog] " + chunk.trim());
         });
         child.on("error", error => {
             console.warn("[native-dialog] Dialog helper failed: " + errMessage(error));

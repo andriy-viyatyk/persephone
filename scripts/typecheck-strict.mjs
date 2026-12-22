@@ -12,6 +12,7 @@ const strictDirectories = [
     "src/renderer/automation",
     "src/renderer/api", "src/ipc", "src/main/git", "src/module-service-host",
     "src/renderer/scripting", "src/renderer/ui",
+    "src/renderer/editors/grid/formats",
 ].map((directory) => path.resolve(root, directory));
 const strictFiles = ["src/board-shim.ts", "src/preload-webview.ts"]
     .map((file) => path.resolve(root, file));

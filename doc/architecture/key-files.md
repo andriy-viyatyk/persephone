@@ -775,6 +775,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Mneme tree provider (browse a root like a filesystem; create/rename/delete; drag-drop import) | `/src/renderer/content/tree-providers/MnemeTreeProvider.ts` |
 | Mneme link traits (`MnemeLink`: `LINK` + `FILE_LINK`) | `/src/renderer/content/tree-providers/mnemeLinkTraits.ts` |
 | `mneme-folder://` link format (encode/decode a root) | `/src/renderer/content/mneme-folder-link.ts` |
+| Payload codec of `scheme://base64(JSON)` links (keeps saved Latin-1 bytes; `v1.` UTF-8 above U+00FF) | `/src/renderer/content/link-payload.ts` |
 | Folder-editor link routing (UTF-8-safe `folder-editor://` payloads for board editor ids plus mapping of built-in folder editors to their existing category, Git Tree, or Mneme schemes) | `/src/renderer/content/folder-editor-link.ts` |
 | `mneme://` document scheme — canonical href ⇄ MCP address (`toMnemeHref`/`toMnemeAddress`) | `/src/renderer/content/mneme-link.ts` |
 | Mneme config & monitoring editor (roots, include/ignore, reindex + progress, model, log) | `/src/renderer/editors/mneme-config/MnemeConfigEditorModel.ts` |

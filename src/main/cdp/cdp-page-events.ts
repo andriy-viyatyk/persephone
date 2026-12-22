@@ -1,5 +1,6 @@
 import type { WebContents } from "electron";
 import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
+import { errMessage } from "../../shared/utils";
 import type { PageConsoleLevel, PageConsoleRecord, PageDialogPolicy, PageDialogRecord, PageErrorRecord, PageEventsSnapshot } from "../../ipc/browser-ipc";
 import { ensureNetworkCollector } from "./cdp-network-collector";
 import type { CdpFeatureTarget, CdpTarget } from "./CdpTarget";
@@ -19,7 +20,11 @@ interface PageEventState {
 const pageEventStates = new Map<string, PageEventState>();
 const targetStateKeys = new Map<string, Set<string>>();
 const automationActivity = new Map<string, { count: number; graceUntil: number }>();
-const dialogCommandPromises = new WeakMap<PageDialogRecord, Promise<void>>();
+const dialogCommandPromises = new WeakMap<PageDialogRecord, Promise<boolean>>();
+/** Frame that opened each dialog. Kept outside the record, so `dialogs()` output does not change. */
+const dialogFrames = new WeakMap<PageDialogRecord, string>();
+const NO_DIALOG_SHOWING = /\bNo dialog is showing\b/;
+const NO_PENDING_DIALOG = "No pending JavaScript dialog is open on this page.";
 
 export interface PageEventsTarget { webContents: WebContents; cdp: CdpTarget; sessionId?: string; isBoard: boolean }
 type ResolveBoardSession = (registration: Extract<CdpFeatureTarget, { kind: "board" }>['registration']) => Promise<string | undefined>;
@@ -50,6 +55,23 @@ function normalizeConsoleLevel(value: unknown): PageConsoleLevel {
     if (value === "debug" || value === "trace") return "debug";
     if (value === "info") return "info";
     return "log";
+}
+
+/** The one rule for leaving `pending`: the first close wins. */
+function settleDialog(record: PageDialogRecord, accepted: boolean): void {
+    if (record.disposition === "pending") record.disposition = accepted ? "accepted" : "dismissed";
+}
+
+/** The newest dialog that automation can answer (Chromium's handler holds only the newest). */
+function latestAnswerableDialog(state: PageEventState): PageDialogRecord | undefined {
+    return state.dialogs.findLast(dialog => dialog.disposition === "pending" && dialog.type !== "beforeunload");
+}
+
+/** The frame's document is gone, so its dialogs are gone too. No `frameId`: all frames. */
+function dismissDialogs(state: PageEventState, frameId?: string): void {
+    for (const record of state.dialogs) {
+        if (!frameId || dialogFrames.get(record) === frameId) settleDialog(record, false);
+    }
 }
 
 /** An automation call on the target is running, or ended less than the grace period ago. */
@@ -86,7 +108,7 @@ function createPageEventState(
     const state: PageEventState = {
         key, sessionId, wc, send, policy: "dismiss", dialogs: [], consoleMessages: [], pageErrors: [], cleanup: () => {},
     };
-    state.cleanup = cdp.subscribeCdpEvents((method, rawParams, eventSessionId) => {
+    const unsubscribe = cdp.subscribeCdpEvents((method, rawParams, eventSessionId) => {
         if ((eventSessionId || undefined) !== sessionId || !rawParams || typeof rawParams !== "object") return;
         const params = rawParams as Record<string, unknown>;
         const timestamp = Date.now();
@@ -100,11 +122,30 @@ function createPageEventState(
                 disposition: "pending",
                 reported: false,
             };
+            if (typeof params.frameId === "string") dialogFrames.set(record, params.frameId);
             appendBounded(state.dialogs, record);
             if (type === "beforeunload" || key === APP_WINDOW_CDP_KEY) return;
             if (!inAutomationWindow(key, timestamp) || state.policy === "manual") return;
             const accept = state.policy === "accept";
             void sendDialogCommand(state, accept, undefined, record).catch(() => { /* Keep the dialog pending if Chromium rejects CDP handling. */ });
+            return;
+        }
+        if (method === "Page.javascriptDialogClosed") {
+            // Newest first: a second dialog is answered and closed before the one already open.
+            const record = state.dialogs.findLast(dialog => {
+                const frameId = dialogFrames.get(dialog);
+                return dialog.disposition === "pending" && (!frameId || !params.frameId || frameId === params.frameId);
+            });
+            if (record) settleDialog(record, params.result === true);
+            return;
+        }
+        if (method === "Page.frameNavigated") {
+            const frame = params.frame as { id?: string; parentId?: string } | undefined;
+            dismissDialogs(state, frame?.parentId ? frame.id : undefined);
+            return;
+        }
+        if (method === "Page.frameDetached") {
+            if (params.reason !== "swap" && typeof params.frameId === "string") dismissDialogs(state, params.frameId);
             return;
         }
         if (method === "Runtime.consoleAPICalled") {
@@ -134,6 +175,12 @@ function createPageEventState(
             });
         }
     });
+    const onGone = () => dismissDialogs(state);
+    if (!sessionId) wc.on("render-process-gone", onGone);
+    state.cleanup = () => {
+        if (!sessionId && !wc.isDestroyed()) wc.removeListener("render-process-gone", onGone);
+        unsubscribe();
+    };
     pageEventStates.set(stateKey, state);
     let keys = targetStateKeys.get(key);
     if (!keys) { keys = new Set(); targetStateKeys.set(key, keys); }
@@ -141,25 +188,30 @@ function createPageEventState(
     return state;
 }
 
+/** Resolves `false` when there was nothing to answer. */
 async function sendDialogCommand(
     state: PageEventState,
     accept: boolean,
     promptText?: string,
     selectedDialog?: PageDialogRecord,
-): Promise<void> {
-    const pending = selectedDialog ?? state.dialogs.find(dialog => dialog.disposition === "pending" && dialog.type !== "beforeunload");
-    if (!pending || pending.disposition !== "pending") return;
+): Promise<boolean> {
+    const pending = selectedDialog ?? latestAnswerableDialog(state);
+    if (!pending || pending.disposition !== "pending") return false;
     const existing = dialogCommandPromises.get(pending);
     if (existing) return existing;
     const command = Promise.resolve().then(() => state.send("Page.handleJavaScriptDialog", {
         accept,
         ...(promptText !== undefined ? { promptText } : {}),
-    })).then(() => {
-        pending.disposition = accept ? "accepted" : "dismissed";
-    });
+    })).then(
+        () => { settleDialog(pending, accept); return true; },
+        (error: unknown) => {
+            if (!NO_DIALOG_SHOWING.test(errMessage(error))) throw error;
+            settleDialog(pending, false); // Chromium has no dialog: it was closed without an event.
+            return false;
+        });
     dialogCommandPromises.set(pending, command);
     try {
-        await command;
+        return await command;
     } finally {
         if (dialogCommandPromises.get(pending) === command) dialogCommandPromises.delete(pending);
     }
@@ -246,25 +298,24 @@ export async function setDialogPolicy(key: string, policy: PageDialogPolicy, rou
     const state = await pageEventsForSender(key, route, resolveBoardSession);
     state.policy = policy;
     if (policy !== "manual") {
-        const pending = state.dialogs.find(record => record.disposition === "pending" && record.type !== "beforeunload");
-        if (pending) await sendDialogCommand(state, policy === "accept");
+        const pending = latestAnswerableDialog(state);
+        if (pending) await sendDialogCommand(state, policy === "accept", undefined, pending);
     }
     return policy;
 }
 
 export async function handleDialog(key: string, accept: boolean, promptText: string | undefined, route: CdpFeatureTarget, resolveBoardSession: ResolveBoardSession): Promise<void> {
     const state = await pageEventsForSender(key, route, resolveBoardSession);
-    const pending = key === APP_WINDOW_CDP_KEY ? undefined : state.dialogs.find(record => record.disposition === "pending" && record.type !== "beforeunload");
-    if (!pending) throw new Error("No pending JavaScript dialog is open on this page.");
-    await sendDialogCommand(state, accept, promptText);
+    const pending = key === APP_WINDOW_CDP_KEY ? undefined : latestAnswerableDialog(state);
+    if (!pending || !await sendDialogCommand(state, accept, promptText, pending)) throw new Error(NO_PENDING_DIALOG);
 }
 
 export async function automationBegin(key: string, route: CdpFeatureTarget, resolveBoardSession: ResolveBoardSession): Promise<void> {
     const state = await pageEventsForSender(key, route, resolveBoardSession);
-    const pending = key === APP_WINDOW_CDP_KEY ? undefined : state.dialogs.find(record => record.disposition === "pending" && record.type !== "beforeunload");
+    const pending = key === APP_WINDOW_CDP_KEY ? undefined : latestAnswerableDialog(state);
     if (pending) {
         if (state.policy === "manual") throw new Error(`A ${pending.type}("${pending.message}") dialog is open on this page — call handleDialog(accept, promptText?) or set dialogs({ policy })`);
-        await sendDialogCommand(state, state.policy === "accept");
+        await sendDialogCommand(state, state.policy === "accept", undefined, pending);
     }
     const activity = automationActivity.get(key) ?? { count: 0, graceUntil: 0 };
     activity.count++;

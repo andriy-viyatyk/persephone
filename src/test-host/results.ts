@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
-import { normalizeTestFile, testIdentityKey } from "./test-identity.js";
+import { isWholeFileName, normalizeTestFile, testIdentityKey } from "./test-identity.js";
 import { EnvironmentStopError } from "./attention-policy.js";
 import type { StorageStateRedactor } from "./storage-state-redaction.js";
 import type { DownloadAttachment } from "./captured-downloads.js";
@@ -56,22 +56,28 @@ export async function readFailedSelection(directory: string): Promise<RerunSelec
 }
 
 export async function prepareLogDirectory(directory: string, replaceDefault: boolean): Promise<void> {
-    if (replaceDefault) await fs.rm(directory, { recursive: true, force: true });
     await fs.mkdir(directory, { recursive: true });
+    if (!replaceDefault) return;
+    // The saved rerun list stays until a run that planned tests replaces it.
+    for (const entry of await fs.readdir(directory)) {
+        if (entry !== "last-failed.json") await fs.rm(path.join(directory, entry), { recursive: true, force: true });
+    }
 }
 
 export function selectForRerun(
-    discovered: Array<{ file: string; tests: Array<{ name: string }> }>,
+    discovered: Array<{ file: string; tests: Array<{ name: string }>; loadFailure?: unknown }>,
     selection: RerunSelection | undefined,
 ): { selected: Set<string> | undefined; stale: FailedIdentity[] } {
     if (!selection) return { selected: undefined, stale: [] };
-    const files = new Map(discovered.map(({ file, tests }) => [identityKey(file, "<file>"), { file, tests }]));
+    const files = new Map(discovered.map((group) => [identityKey(group.file, "<file>"), group]));
     const available = new Set(discovered.flatMap(({ file, tests }) => tests.map(({ name }) => identityKey(file, name))));
     const selected = new Set<string>();
     const stale: FailedIdentity[] = [];
     for (const identity of selection.identities) {
-        if (identity.name === "<beforeAll>" || identity.name === "<afterAll>") {
-            const group = files.get(identityKey(identity.file, "<file>"));
+        const group = files.get(identityKey(identity.file, "<file>"));
+        // A file that still cannot load is in the run anyway.
+        if (group?.loadFailure) continue;
+        if (isWholeFileName(identity.name)) {
             if (!group) { stale.push(identity); continue; }
             for (const descriptor of group.tests) selected.add(identityKey(group.file, descriptor.name));
             continue;
@@ -89,11 +95,11 @@ export function matchesSelection(file: string, name: string, selected: Set<strin
 
 export async function writeReports(
     results: TestResult[],
-    options: { directory: string; target: string; startedAt: string; stale: FailedIdentity[]; setupFailure?: unknown; retainedApp?: { pid: number; url: string }; environmentStop?: string; redactor?: StorageStateRedactor },
+    options: { directory: string; target: string; startedAt: string; stale: FailedIdentity[]; setupFailure?: unknown; retainedApp?: { pid: number; url: string }; environmentStop?: string; redactor?: StorageStateRedactor; keepRerunList?: boolean },
 ): Promise<void> {
     await fs.mkdir(options.directory, { recursive: true });
     const summary = totals(results, Boolean(options.setupFailure));
-    const failedForRerun = results.filter((result) => isFailing(result) || (options.environmentStop && result.status === "not-run"));
+    const failedForRerun = results.filter((result) => isFailing(result) || result.status === "not-run");
     const sanitizedResults = options.redactor?.redact(results) as TestResult[] | undefined ?? results;
     const setupFailureText = options.setupFailure ? options.redactor?.scrub(errMessage(options.setupFailure)) ?? errMessage(options.setupFailure) : undefined;
     const environmentStopText = options.environmentStop ? options.redactor?.scrub(options.environmentStop) ?? options.environmentStop : undefined;
@@ -134,7 +140,7 @@ export async function writeReports(
     if (options.retainedApp) lines.push(`Owned app retained after failure: PID ${options.retainedApp.pid}, MCP ${markdown(options.retainedApp.url)}`, "");
     await atomicWrite(path.join(options.directory, "report.json"), `${JSON.stringify(payload, null, 2)}\n`);
     await atomicWrite(path.join(options.directory, "report.md"), `${lines.join("\n")}\n`);
-    await atomicWrite(path.join(options.directory, "last-failed.json"), `${JSON.stringify({ version: 1, failed: failedForRerun.map(({ file, name }) => ({ file: normalizeTestFile(file), name })) }, null, 2)}\n`);
+    if (!options.keepRerunList) await atomicWrite(path.join(options.directory, "last-failed.json"), `${JSON.stringify({ version: 1, failed: failedForRerun.map(({ file, name }) => ({ file: normalizeTestFile(file), name })) }, null, 2)}\n`);
 }
 
 function identityKey(file: string, name: string): string {

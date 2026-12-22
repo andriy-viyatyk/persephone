@@ -32,4 +32,4 @@ export const MODULE_CONTEXT_PREFIX = "var __ctx=globalThis.__activeScriptContext
         if (name === "require") return "require=__ctx?__ctx.moduleRequire(require):require";
         const fallback = entry.length === 3 ? entry[2] : undefined;
         return `${name}=__ctx?.${property}${fallback ? `||${fallback}` : ""}`;
-    }).join(",") + ";\n";
+    }).join(",") + ";";

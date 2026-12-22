@@ -119,7 +119,10 @@ no certificate-error bypass, so an `https:` URL never commits content without a 
 
 Address input is normalized by `BrowserNavigationModel.resolveAddressInput()` (`editor.navigation`) before navigation or tab
 creation: blank input stays blank, Windows drive/UNC paths become `file://` URLs, bare hosts gain
-`https://`, and other scheme-less text becomes a URL from the selected search engine. The resolver
+`https://`, and other scheme-less text becomes a URL from the selected search engine. A loopback
+host, or a name without a dot followed by a port, is an address too: it gets `http://` (`https://`
+for port 443). A dotless name needs a port of 1000 or more, or 80 or 443, or a `/`, `?` or `#` after
+the port, so `python:3` stays a search; scheme names (`tel`, `javascript`, ...) are never host names. The resolver
 also records search history. Browser page creation and `openUrlInBrowserTab()` use this same
 resolver, so script- or MCP-supplied search text follows the same path as text entered in the URL
 bar.
@@ -1499,6 +1502,14 @@ otherwise Electron's handler stays, with `safeDialogs` set on browser webviews b
 `applyPageDialogPreferences()` in `will-attach-webview` as the fallback. Re-check this on each Electron
 upgrade.
 
+A dialog record (`cdp/cdp-page-events.ts`) leaves `pending` when automation's answer succeeds, on
+`Page.javascriptDialogClosed` (the user's answer; the newest pending record of the same frame), when
+its frame navigates or is detached, when the renderer process is gone, and when Chromium reports
+`No dialog is showing`. The first close wins. Chromium's order: one dialog is Opening, Closed; a second
+one from a cross-site frame while the first box is open is Opening 1, Opening 2, Closed 2, Closed 1.
+A waiting page is not cancelled by a reload (the box stays until answered); a navigation that commits
+in another process sends `Page.frameNavigated` and no Closed event.
+
 ### Download limits
 
 `download-service.ts` applies three rules to browser downloads:
@@ -1956,7 +1967,8 @@ and lifecycle/navigation state. Browser webview registration preserves that stat
 An automation activity begins before an operation. Dialog preflight handles a pending dialog under
 the configured policy or blocks the operation in manual mode. During automation and a two-second
 grace period, the default dismiss policy handles dialogs and records them; a dialog opened while
-the agent is idle stays user-controlled. `dialogs()` reports pending and handled records.
+the agent is idle stays user-controlled. `dialogs()` reports pending and handled records; a record
+closes as described in [JavaScript dialogs](#javascript-dialogs).
 
 Navigation waiters arm against main-process Page lifecycle events before triggering navigation,
 then await the selected `load`, `domcontentloaded`, or `networkidle` condition. `navigateAndWait`,

@@ -162,6 +162,15 @@ the next `--rerun-failed` run. A failed `<beforeAll>` or `<afterAll>` identity e
 discovered descriptors on rerun; normal filters and skip rules still apply. Failure screenshots are saved under `screenshots/` and their paths
 appear in the report and `tests.log`.
 
+A test file that cannot load (a failed import, a missing or invalid default export, a bad hook export)
+is reported as a failed `<module import>` test. `--grep`, `test.only`, `--rerun-failed` and
+`--test-selection` cannot filter it out, and a rerun after the fix runs every test of that file.
+
+If a run ends early (lost app, setup failure, environment stop), every planned test without a result is
+`not-run`, with the cause, and is saved in `last-failed.json` with the failures. A run that planned no
+test (nothing matched, or setup failed before selection) and a killed run leave `last-failed.json`
+as it was.
+
 Per-test timeout errors name the effective scaled duration and the step active at expiry. The
 timeout snapshot remains the result step even if abandoned asynchronous work settles later. The
 runner captures failure diagnostics and then performs page cleanup using their existing independent

@@ -423,6 +423,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── source-watch.ts     # Shared provider-availability and moved-source watch lifecycle
 │   ├── source-recovery.ts  # Shared typed provider-error reporting
 │   ├── open-handler.ts     # Layer 3: open handler on openContent — creates/navigates pages
+│   ├── link-payload.ts     # payload codec of scheme://base64(JSON) links (git-tree, mneme-folder, board, toolset, folder-editor, tree-category)
 │   ├── folder-editor-link.ts # folder-editor:// UTF-8-safe board-folder link; maps built-in folder ids to their existing links
 │   ├── persephone-board-link.ts # persephone-board:// link encode/decode (addresses a board root); dispatched by the registered-scheme adapter → target "board-view"
 │   ├── persephone-toolset-link.ts # persephone-toolset:// link encode/decode (addresses a toolset root) + openToolset() helper; dispatched by the registered-scheme adapter → target "toolset-view"

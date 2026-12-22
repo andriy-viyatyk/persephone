@@ -78,9 +78,9 @@ fixing**.
 | [CAT-B2](code-review-2026-12-21/03-catalogs-tools.md) | Release is always refused for toolsets and site extensions installed from a catalog. | Traced |
 | [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | A script that runs longer than its `call`, or overlaps another run, loses `ui`. | Traced |
 | [SCR-B2](code-review-2026-12-21/07-scripting-agent-surface.md) | Scripts that end in `});` or a multi-line call fail with `SyntaxError`. | Traced |
-| [SCR-B3](code-review-2026-12-21/07-scripting-agent-surface.md) | Non-ASCII text in a large MCP request is corrupted without an error. | Traced |
-| [AUT-B1](code-review-2026-12-21/06-automation-testing.md) | If you answer a page's dialog yourself, all later automation on that tab fails. | Traced (our side) |
-| [AUT-B2](code-review-2026-12-21/06-automation-testing.md) | The test runner's `expect()` passes on a promise that was not awaited, and `.not` matchers pass on `undefined`. | Traced |
+| [SCR-B3](code-review-2026-12-21/07-scripting-agent-surface.md) | Non-ASCII text in a large MCP request is corrupted without an error. | Fixed (EPIC-254) |
+| [AUT-B1](code-review-2026-12-21/06-automation-testing.md) | If you answer a page's dialog yourself, all later automation on that tab fails. | Fixed (EPIC-254) |
+| [AUT-B2](code-review-2026-12-21/06-automation-testing.md) | The test runner's `expect()` passes on a promise that was not awaited, and `.not` matchers pass on `undefined`. | Fixed (EPIC-254) |
 
 ### 2.4 In the uncommitted US-2437 work
 
@@ -205,10 +205,10 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
 - **0.2 Privacy and security: done** in [EPIC-252](../epics/EPIC-252.md), with CAT-B7 (through CAT-6), EDC-B9 and BRW-B2
   (D5) added. BRW-B1, CORE-B11 with MAIN-B13, EDC-B8 (through EDC-7), MAIN-B20.
 - **0.3 Dialogs: done** in EPIC-253: UI-B1, UI-B3 (Enter on Cancel submits), UI-B4 (empty titles), with UI-B2 added.
-- **0.4 Test runner:** AUT-B2, AUT-B3, AUT-B4. Early on purpose: everything later relies on these tests.
+- **0.4 Test runner: done** in [EPIC-254](../epics/EPIC-254.md): AUT-B2, AUT-B3, AUT-B4.
 - **0.5 US-2437:** PLAT-B4, B12 and B13 through PLAT-4 and PLAT-7, before the task closes.
-- **0.6 Quick wins:** SCR-B3, SCR-B7 (script errors lost their line number), CORE-B13 (links fail for Cyrillic paths),
-  BRW-B11 (`localhost:3000` goes to web search), AUT-B1.
+- **0.6 Quick wins: done** in EPIC-254: SCR-B3, SCR-B7, CORE-B13 (its codec covers CORE-6 except moving `openToolset`),
+  BRW-B11, AUT-B1. Added: an emptied CSV in the Grid stays a valid file.
 
 ### 5.2 Phase 1: documents and data
 
@@ -330,11 +330,11 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CORE-B6](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | Saving silently overwrites changes another program made to the same file |
 | [CORE-B11](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-252) | HTTP redirects send `Authorization` and `Cookie` to other sites |
 | [BRW-B1](code-review-2026-12-21/05-browser.md) | High | Fixed (EPIC-252) | `main.networkLog` shows agents the URLs of the user's Incognito and Tor pages |
-| [AUT-B1](code-review-2026-12-21/06-automation-testing.md) | High | Confirmed | A dialog the user answered blocks all later automation on that tab |
-| [AUT-B2](code-review-2026-12-21/06-automation-testing.md) | High | Confirmed | Wrong assertions pass: un-awaited promises and negated matchers on the wrong type |
+| [AUT-B1](code-review-2026-12-21/06-automation-testing.md) | High | Fixed (EPIC-254) | A dialog the user answered blocks all later automation on that tab |
+| [AUT-B2](code-review-2026-12-21/06-automation-testing.md) | High | Fixed (EPIC-254) | Wrong assertions pass: un-awaited promises and negated matchers on the wrong type |
 | [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | A script that outlives its `call` loses the `ui` global; overlapping runs mix their logs |
 | [SCR-B2](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | Ordinary scripts fail with `SyntaxError` or return `undefined` |
-| [SCR-B3](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | Non-ASCII text in a large MCP request is corrupted |
+| [SCR-B3](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Fixed (EPIC-254) | Non-ASCII text in a large MCP request is corrupted |
 | [EDC-B1](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-253) | Grid hides columns that are not in the remembered column settings; the next CSV edit deletes them |
 | [EDC-B2](code-review-2026-12-21/08-editors-content.md) | High | Confirmed | A failed editor switch leaves the page without its document |
 | [EDC-B3](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-253) | Edit Columns loses data when keys are swapped or shifted |
@@ -380,7 +380,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CORE-B9](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Slow navigation in a page can replace the wrong editor and drop its edits |
 | [CORE-B10](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Characters the file's encoding cannot hold are saved as `?` |
 | [CORE-B12](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | A compressed response that is cut off never finishes |
-| [CORE-B13](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Git Tree, Mneme, board and toolset links fail for paths outside Latin-1 |
+| [CORE-B13](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-254) | Git Tree, Mneme, board and toolset links fail for paths outside Latin-1 |
 | [CORE-B14](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | A settings file with a syntax error is replaced by defaults at the next settings change |
 | [CORE-B15](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | The open-tabs file is not written atomically, and an unreadable one is overwritten |
 | [CORE-B16](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Closing to the tray while tabs are still restoring leaves them loading forever |
@@ -395,10 +395,10 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [BRW-B8](code-review-2026-12-21/05-browser.md) | Medium | Plausible | A page can use a permission of the site the user is going to |
 | [BRW-B9](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A same-document navigation cancels an open permission prompt |
 | [BRW-B10](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A page can open a popup window that the user cannot close |
-| [BRW-B11](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | Typing `localhost:3000` in the URL bar searches the web |
+| [BRW-B11](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-254) | Typing `localhost:3000` in the URL bar searches the web |
 | [BRW-B12](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-253) | A failed save destroys both the old file and the new download |
-| [AUT-B3](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A test file that fails to import can disappear, and an empty selection exits 0 |
-| [AUT-B4](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | An aborted run loses its unreached tests and overwrites the rerun list |
+| [AUT-B3](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-254) | A test file that fails to import can disappear, and an empty selection exits 0 |
+| [AUT-B4](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-254) | An aborted run loses its unreached tests and overwrites the rerun list |
 | [AUT-B5](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A snapshot makes response waits and board events go deaf |
 | [AUT-B6](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | Any failed CDP command on a board replaces its session and resets dialog policy and page events |
 | [AUT-B7](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | `pressKey` silently does something else for an unknown modifier or key |
@@ -414,7 +414,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [SCR-B4](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | A `script.execute` result over 20,000 characters comes back as an empty object |
 | [SCR-B5](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | `script.result` can lose a finished run |
 | [SCR-B6](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | `tools.execute` and other slow members are cut at 30 s and their result is lost |
-| [SCR-B7](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | Script errors no longer show where the script failed |
+| [SCR-B7](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-254) | Script errors no longer show where the script failed |
 | [SCR-B8](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | `main.script.execute` runs the last statement twice |
 | [SCR-B9](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | An expired MCP session is answered with 400, so clients do not reconnect |
 | [SCR-B10](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | The MCP Inspector mixes up saved stdio servers that share a command |

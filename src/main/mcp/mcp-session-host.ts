@@ -156,16 +156,30 @@ export function isAllowedLoopbackHost(host: string | undefined,
     return allowedHosts.includes(value);
 }
 
+export class InvalidJsonBodyError extends Error {
+    constructor() { super("Invalid JSON"); }
+}
+
+/** Answers an unreadable request body. Returns false for any other error. */
+export function respondParseError(res: http.ServerResponse, error: unknown): boolean {
+    if (!(error instanceof InvalidJsonBodyError)) return false;
+    res.writeHead(400, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32700, message: "Parse error" }, id: null }));
+    return true;
+}
+
 /** Read the full request stream, treating an empty body as undefined. */
 export function parseJsonBody(req: http.IncomingMessage): Promise<unknown> {
     return new Promise((resolve, reject) => {
-        let data = "";
-        req.on("data", (chunk: Buffer) => { data += chunk.toString(); });
+        const chunks: Buffer[] = [];
+        req.on("data", (chunk: Buffer) => { chunks.push(chunk); });
         req.on("end", () => {
+            // Decoded once: a chunk can end inside a multi-byte character.
+            const data = Buffer.concat(chunks).toString("utf8");
             try {
                 resolve(data ? JSON.parse(data) : undefined);
             } catch {
-                reject(new Error("Invalid JSON"));
+                reject(new InvalidJsonBodyError());
             }
         });
         req.on("error", reject);

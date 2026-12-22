@@ -87,8 +87,10 @@ export class TestLauncher {
         const environment = this.appEnvironment();
         const childProcess = spawn(this.configuration.executable, this.arguments(), { cwd: this.configuration.cwd, stdio: ["ignore", "pipe", "pipe"], windowsHide: false, detached: this.configuration.keepOpen, ...(environment ? { env: environment } : {}) });
         let startupStderr = "";
+        // No setEncoding: pipeOutput reads the same stream as bytes.
+        const startupDecoder = new StringDecoder("utf8");
         childProcess.stderr?.on("data", (chunk: Buffer | string) => {
-            startupStderr = `${startupStderr}${chunk.toString()}`.slice(-8_192);
+            startupStderr = `${startupStderr}${typeof chunk === "string" ? chunk : startupDecoder.write(chunk)}`.slice(-8_192);
         });
         const outputsClosed = new Promise<void>((resolve) => {
             let openStreams = 2;

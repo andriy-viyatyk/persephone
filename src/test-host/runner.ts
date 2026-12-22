@@ -49,10 +49,30 @@ async function discover(target: string): Promise<DiscoveredFile[]> {
             validateTestDescriptors(moduleDefault);
             discovered.push({ file, tests: Array.isArray(moduleDefault) ? moduleDefault : [moduleDefault], hooks: readFileHooks(imported) });
         } catch (error) {
-            discovered.push({ file, tests: [{ name: "<module import>", requires: [], run: async () => { throw error; } }], hooks: {} });
+            discovered.push({ file, tests: [], hooks: {}, loadFailure: { error } });
         }
     }
     return discovered;
+}
+
+/** The path of the saved list when `--rerun-failed` has nothing to do; undefined when the run must go on. */
+async function nothingToRerun(configuration: HostConfiguration): Promise<string | undefined> {
+    if (!configuration.rerunFailed) return undefined;
+    try {
+        const directory = await resolveLogDirectory(configuration);
+        if ((await readFailedSelection(directory)).identities.length) return undefined;
+        if ((await discover(configuration.testPath)).some((file) => file.loadFailure)) return undefined;
+        return path.join(directory, "last-failed.json");
+    } catch {
+        // The run itself meets the same error and reports it.
+        return undefined;
+    }
+}
+
+function noTestsMessage(configuration: HostConfiguration, noSavedTestExists: boolean): string {
+    const detail = noSavedTestExists ? " None of the saved failed tests exist; run the whole suite."
+        : configuration.grep === undefined ? "" : ` (--grep ${configuration.grep})`;
+    return `No tests matched the selection in ${configuration.testPath}.${detail}`;
 }
 
 export async function run(configuration: HostConfiguration, attachPort?: number): Promise<number> {
@@ -70,6 +90,13 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
     let stale: Array<{ file: string; name: string }> = [];
     let retainedApp: { pid: number; url: string } | undefined, environmentStop: string | undefined;
     const attached = configuration.attach ? new AttachedSession() : undefined;
+    const emptyList = await nothingToRerun(configuration);
+    if (emptyList) {
+        console.log(`No failed tests are saved in ${emptyList}; nothing to run.`);
+        jsonLines?.runStart(started, 0, 0);
+        jsonLines?.runEnd(started, new Date().toISOString(), Date.now() - startedAtMs, totals([], false), null, undefined);
+        return 0;
+    }
     try {
         if (attachPort !== undefined) configuration.port = attachPort;
         let rerunSelection;
@@ -93,9 +120,9 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
         const rerun = selectForRerun(files, rerunSelection);
         stale = rerun.stale;
         for (const identity of stale) log.write({ event: "rerun-stale", ...identity });
-        if (configuration.rerunFailed && rerun.selected?.size === 0) console.warn("No saved failed tests were discovered; see stale identities in report.md.");
         plan = RunPlan.build(files, { manifest: selected, rerun: rerun.selected, grep: configuration.grep });
         selectedTestCount = plan.selectedCount;
+        if (!selectedTestCount) throw new Error(noTestsMessage(configuration, rerun.selected?.size === 0));
         if (plan.hasOnly) console.log("Focused run: executing test.only descriptors only.");
         session = new RunSession({ configuration, timeouts, launcher, log, outputDirectory, setup });
         await session.startApp();
@@ -111,6 +138,7 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
         else setupFailure = error;
     } finally {
         if (attached) ({ setupFailure, environmentStop } = await attached.dispose({ client: session?.currentClient, testWindow: session?.hasTestWindow ? session.testWindow : undefined }, { setupFailure, environmentStop }));
+        plan?.markNotRun(results, setupFailure ? errMessage(setupFailure) : environmentStop ?? "The run ended before this test.");
         try {
             if (configuration.keepOpen && !configuration.attach && (results.some(isFailing) || setupFailure)) retainedApp = await launcher.retain();
             else await launcher.stop();
@@ -119,10 +147,10 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
         if (jsonLines) {
             if (!runStartEmitted) jsonLines.runStart(started, discoveredFileCount, selectedTestCount);
             const redact = (event: TestLogEvent) => (log ? log.redactor.redact(event) : event) as TestLogEvent;
-            jsonLines.completeUnreached(plan?.identities() ?? [], results, setupFailure ? errMessage(setupFailure) : environmentStop, redact);
+            jsonLines.completeUnreached(plan?.identities() ?? [], results, redact);
         }
         if (outputDirectory) {
-            try { await writeReports(results, { directory: outputDirectory, target: configuration.testPath, startedAt: started, stale, setupFailure, retainedApp, environmentStop, redactor: log?.redactor }); }
+            try { await writeReports(results, { directory: outputDirectory, target: configuration.testPath, startedAt: started, stale, setupFailure, retainedApp, environmentStop, redactor: log?.redactor, keepRerunList: !plan?.selectedCount }); }
             catch (error) { setupFailure ??= error; }
         }
         const runTotals = totals(results, Boolean(setupFailure));

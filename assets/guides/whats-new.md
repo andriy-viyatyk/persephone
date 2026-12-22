@@ -38,6 +38,13 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Markdown from the web can't load local files.** Mermaid diagrams in it show as code.
 - **Links with percent codes work in Markdown.** Links and images containing codes like `%20` now open and load correctly.
 - **Programs are no longer picked up from the current folder.** Terminal, Tor and VLC paths in Settings must be a name on `PATH` or a full path.
+- **Large non-ASCII text from agents arrives intact.** Big writes over MCP could damage characters outside plain English; output from processes and services is decoded correctly too.
+- **Script errors show their name and line again.** The line counts from the start of the script or selection you ran.
+- **Paths in Cyrillic, Greek or CJK open.** This covers links to folders, boards, toolsets and wikis.
+- **`localhost:3000` and `myserver:8080` open from the URL bar.** They are treated as addresses, not as searches or unknown schemes.
+- **A page dialog you answer yourself no longer blocks automation** on that browser tab.
+- **Emptying a CSV in the Grid keeps its header row.**
+- **The web-app test runner can't pass by mistake.** Un-awaited calls, wrong-type matchers, test files that can't load and empty selections now fail, so a suite that was green may turn red. Tests an aborted run never reached are kept for `--rerun-failed`.
 
 ---
 

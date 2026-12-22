@@ -121,7 +121,7 @@ the pair is missing, not comparable, or not currently in compare mode.
 When a script runs, the result is displayed in a grouped (side-by-side) output page:
 
 - **On success:** The return value is written to the output page
-- **On error:** The error message and submitted-script stack frames are displayed; renderer-internal frames are filtered
+- **On error:** `Name: message` and the script's stack frames as `at script:line:column` are displayed; renderer-internal frames are filtered. Lines count from the start of the script, or of the selection when you run a selection. Some JavaScript syntax errors give a position `(line:col)`, others (a duplicate declaration) give none
 - **No return value:** Shows "undefined"
 
 ```javascript

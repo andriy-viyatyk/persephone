@@ -92,8 +92,8 @@ so it never throws over the test's original result.
 
 Matcher failures are recorded as the current test step. `toThrow` accepts a synchronous function and
 optionally a string, regular expression, or error constructor to match. `toHaveProperty` accepts a
-dotted path and an optional expected value. Pass ordinary values to `expect`; await a stand-in or
-read one of its properties first.
+dotted path and an optional expected value. Pass ordinary values to `expect`, not promises or
+stand-ins; await them or read a property first.
 
 Use modifiers to focus, skip, or document a known failure:
 

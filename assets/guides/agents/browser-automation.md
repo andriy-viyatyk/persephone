@@ -166,12 +166,12 @@ boards and `window.screen` return `[]`. Response bodies are omitted by default. 
 Request routing and captured downloads for web-app tests are covered in [Browser](./browser.md#capturing-a-download-in-a-web-app-test),
 [Browser request routing](./browser-request-routing.md), and the [web-app test guide](./web-app-tests/index.md).
 
-JavaScript dialogs default to dismiss during automation activity and its two-second grace period.
-Dialogs opened while the agent is idle remain user-controlled. `dialogs()` reads pending/handled
-state and can set `accept`, `dismiss`, or `manual`; under `manual`, the next operation waits for
-`handleDialog(accept, promptText?)`. `window.prompt()` is not available in browser pages (the
-Electron runtime throws instead of showing it), so only `alert`, `confirm` and `beforeunload`
-dialogs occur. `consoleMessages()` and `pageErrors()` return bounded recent records.
+JavaScript dialogs default to dismiss during automation and for two seconds after. Dialogs opened
+while the agent is idle are the user's. `dialogs()` reads pending/handled state and can set
+`accept`, `dismiss`, or `manual`; under `manual`, the next operation waits for
+`handleDialog(accept, promptText?)`. A dialog the user answers, or a navigation closes, is reported
+as `accepted` or `dismissed`. `window.prompt()` throws in browser pages, so only `alert`, `confirm`
+and `beforeunload` dialogs occur. `consoleMessages()` and `pageErrors()` return bounded recent records.
 
 ## Other operations
 

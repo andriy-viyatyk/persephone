@@ -12,7 +12,7 @@ import { runnableReason, type TestFileHooks } from "./file-hooks.js";
 import { errMessage } from "../shared/utils.js";
 import { desktopRequirementReason } from "./desktop-requirement.js";
 
-export interface DiscoveredFile { file: string; tests: TestDescriptor[]; hooks: TestFileHooks; }
+export interface DiscoveredFile { file: string; tests: TestDescriptor[]; hooks: TestFileHooks; loadFailure?: { error: unknown }; }
 export interface FileRunState { environmentStop?: string; }
 export async function runSelectedFiles(session: RunSession, plan: RunPlan, results: TestResult[]): Promise<FileRunState> {
     const { configuration, log, testWindow } = session;
@@ -22,8 +22,7 @@ export async function runSelectedFiles(session: RunSession, plan: RunPlan, resul
         results.push(result);
         log.write({ event: "test-outcome", file: group.file, test: descriptor.name, status: result.status, durationMs, reason, skipReason: reason });
     };
-    for (let groupIndex = 0; groupIndex < plan.files.length; groupIndex++) {
-        const { file: group, selected: selectedTests } = plan.files[groupIndex];
+    for (const { file: group, selected: selectedTests } of plan.files) {
         const runnable = selectedTests.filter((descriptor) => !runnableReason(descriptor, configuration.attach, configuration.with).reason);
         if (!runnable.length) {
             for (const descriptor of selectedTests) {
@@ -41,7 +40,6 @@ export async function runSelectedFiles(session: RunSession, plan: RunPlan, resul
         } catch (error) {
             if (!(error instanceof EnvironmentStopError)) throw error;
             state.environmentStop = error.message;
-            markRemaining(groupIndex, error.message);
             break;
         }
         let beforeAllFailed = false;
@@ -56,7 +54,6 @@ export async function runSelectedFiles(session: RunSession, plan: RunPlan, resul
             } catch (error) {
                 if (!(error instanceof EnvironmentStopError)) throw error;
                 state.environmentStop = error.message;
-                markRemaining(groupIndex, error.message);
                 break;
             }
         }
@@ -90,7 +87,6 @@ export async function runSelectedFiles(session: RunSession, plan: RunPlan, resul
                     state.environmentStop = error.message;
                     results.push({ file: group.file, name: descriptor.name, status: "not-run", durationMs: Date.now() - started, error: error.message, reason: error.message });
                     log.write({ event: "test-outcome", ...identity, status: "not-run", durationMs: Date.now() - started, error: error.message });
-                    markRemaining(groupIndex, error.message);
                     break;
                 }
                 attachments = finalAttempt.attachments;
@@ -133,11 +129,6 @@ export async function runSelectedFiles(session: RunSession, plan: RunPlan, resul
     }
     return state;
 
-    function markRemaining(groupIndex: number, reason: string): void {
-        for (const { file, descriptor } of plan.unreached(groupIndex, results)) {
-            results.push({ file, name: descriptor.name, status: "not-run", durationMs: 0, error: reason, reason });
-        }
-    }
     function addCleanupResult(file: string, errors: string[]): void {
         let result = results.find((item) => item.file === file && item.name === "<afterAll>");
         if (!result) {

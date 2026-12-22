@@ -1,6 +1,8 @@
+import { readFile } from "node:fs/promises";
 import { test } from "../../../lib/context.mjs";
 import { closeBrowserPage, fixturePage, openBrowserPage } from "../../browser/helpers.mjs";
 import { untrustBoard } from "../../helpers/boards.mjs";
+import { postRaw, rawMcp } from "../../helpers/split-write.mjs";
 
 const closePages = async (ctx, pageIds) => {
     for (const pageId of pageIds) {
@@ -15,7 +17,53 @@ const closePages = async (ctx, pageIds) => {
     }
 };
 
+// About 300 KB of multi-byte characters, sent in pieces cut inside 40 of them.
+const SPLIT_TEXT = "Привіт, світе! 世界你好 🙂🚀\n".repeat(6000);
+const SPLIT_CUTS = 40;
+
+/** Compares without putting the whole text into the failure message. */
+const expectSameText = (ctx, actual) => {
+    ctx.expect(actual.split("\uFFFD").length - 1).toBe(0);
+    ctx.expect(actual === SPLIT_TEXT).toBe(true);
+};
+
 export default [
+    test("a large fs.write split inside characters keeps the text", async (ctx) => {
+        const file = ctx.fixture("us2452-mcp/written.txt");
+        await ctx.app.fs.write(file, "");
+        const client = await rawMcp();
+        try {
+            await client.callTool({ path: "fs.write", args: [file, SPLIT_TEXT] }, SPLIT_CUTS);
+        } finally {
+            await client.close();
+        }
+        expectSameText(ctx, await readFile(file, "utf8"));
+    }),
+
+    test("a large page.content assignment split inside characters is saved intact", async (ctx) => {
+        const file = ctx.fixture("us2452-mcp/assigned.txt");
+        await ctx.app.fs.write(file, "");
+        const page = await ctx.app.pages.openFile(file);
+        try {
+            const client = await rawMcp();
+            try {
+                await client.callTool({ path: "page.content", value: SPLIT_TEXT }, SPLIT_CUTS);
+            } finally {
+                await client.close();
+            }
+            ctx.expect(await ctx.app.pages[page.id].editor.saveFile()).toBe(true);
+            expectSameText(ctx, await readFile(file, "utf8"));
+        } finally {
+            await closePages(ctx, [page.id]);
+        }
+    }),
+
+    test("an invalid JSON request answers 400 with a parse error", async (ctx) => {
+        const response = await postRaw("{not json");
+        ctx.expect(response.status).toBe(400);
+        ctx.expect(JSON.parse(response.body).error.code).toBe(-32700);
+    }),
+
     test("the MCP call description and root help expose the live object-model namespaces", async (ctx) => {
         const { tools } = await ctx._getClient().client.listTools();
         const callTool = tools.find((tool) => tool.name === "call");

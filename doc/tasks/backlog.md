@@ -234,8 +234,6 @@ written; the doc carries the research notes.
 
 ### Follow-ups from EPIC-253 (file loss and dialogs)
 
-- [ ] **Deleting all rows of a CSV in the Grid writes `undefined` as the file text.** `rowsToCsvText` returns no text for
-  an empty row set. Belongs to EDC-3. (US-2448)
 - [ ] **An open Edit Columns popover stays after its page closes** and covers the next page. (US-2448)
 - [ ] **Ctrl+S does nothing while a Grid cell editor is open.** (US-2448)
 - [ ] **Overwrite in place:** saving a window recording (`window-recording.ts`) and local copies with Overwrite
@@ -776,6 +774,14 @@ Either resolve through the same board-aware path, or document the limitation on 
 **Goal:** The root `clipboard` namespace (`scripting/ai-vision/namespaces/clipboard.ts`: `items`, `list`, `read`) returns the user's stored clipboard history, but the shared sensitive-member classifier (`src/shared/ai-vision-call-policy.ts`) only covers members under `editor`, so the MCP request log and the test runner log those reads unredacted. Found while doing US-2326, which left it out: different trust model (the agent is granted it by `clipboard.enabled`) and a different host.
 
 **Complexity:** Low-Medium (a root-level sensitive anchor next to the `editor` one, plus per-kind rules).
+
+---
+
+### An automation call leaves the user's native dialog box on screen
+
+**Goal:** An automation call made while the user's own `confirm`/`alert` box is open (`page-dialog-guard.ts`) answers the dialog through CDP (dialog policy) but leaves the box on screen; its later answer is ignored. Close the box with it, or leave the dialog to the user. Seen in US-2456. Check at the same time: the comment in `page-dialog-guard.ts` says a guest page does not wait for the answer; in the US-2456 tests a page waited in `confirm()`.
+
+**Complexity:** Low-Medium
 
 ---
 

@@ -73,7 +73,7 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
         if (!log || quietDepth > 0) return;
         log.write({ event, ...identity, operation, path: loggedPath(apiPath),...(stepEventArguments(operation, apiPath, args, log.redactor) === undefined ? {} : { args: stepEventArguments(operation, apiPath, args, log.redactor) }), ...details });
     };
-    const call = async (apiPath?: string, args?: unknown, options: CallOptions = {}, prestarted = false) => {
+    const runCall = async (apiPath?: string, args?: unknown, options: CallOptions = {}, prestarted = false) => {
         lifetime.assertActive();
         session.client.setStorageStateRedactor(log.redactor);
         state.step = formatStep("call", apiPath, args);
@@ -107,7 +107,10 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
             throw error;
         }
     };
-    const callText = async (apiPath?: string, args?: unknown, options: CallOptions = {}) => {
+    // The public surface is tracked; the host's own reads call the `run*` functions, so they are not listed twice.
+    const call = (apiPath?: string, args?: unknown, options: CallOptions = {}, prestarted = false) =>
+        lifetime.track(formatStep("call", apiPath, args), () => runCall(apiPath, args, options, prestarted));
+    const runCallText = async (apiPath?: string, args?: unknown, options: CallOptions = {}) => {
         lifetime.assertActive();
         session.client.setStorageStateRedactor(log.redactor);
         state.step = formatStep("callText", apiPath, args);
@@ -125,7 +128,9 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
             throw error;
         }
     };
-    const set = async (apiPath: string, value: unknown, options: { timeout?: number } = {}) => {
+    const callText = (apiPath?: string, args?: unknown, options: CallOptions = {}) =>
+        lifetime.track(formatStep("callText", apiPath, args), () => runCallText(apiPath, args, options));
+    const runSet = async (apiPath: string, value: unknown, options: { timeout?: number } = {}) => {
         lifetime.assertActive();
         session.client.setStorageStateRedactor(log.redactor);
         state.step = formatStep("set", apiPath, value);
@@ -143,6 +148,8 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
             throw error;
         }
     };
+    const set = (apiPath: string, value: unknown, options: { timeout?: number } = {}) =>
+        lifetime.track(formatStep("set", apiPath, value), () => runSet(apiPath, value, options));
     const registerSensitiveCall = (apiPath: string | undefined, value: unknown) => {
         const kind = sensitiveKindOfPath(apiPath);
         if (!kind || !log) return;
@@ -179,79 +186,92 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
         lifetime.assertActive();
         return result;
     };
-    const rootProxyCall = (apiPath?: string, args?: unknown, options: CallOptions = {}) => rootCall(apiPath, args, options);
+    const rootProxyCall = (apiPath?: string, args?: unknown, options: CallOptions = {}) =>
+        lifetime.track(formatStep("call", apiPath, args), () => rootCall(apiPath, args, options));
     const root = createAppProxy(rootProxyCall, beforeProxyCall, onProxyError, true);
     const context: TestContext = {
         app, root, call, callText, set,
-        async openBrowser(url, options = {}) {
-            lifetime.assertActive();
-            return openBrowserHelper(context, url, options, timeouts.wait, timeouts.request,
-                (pageId) => { lifetime.assertActive(); state.ownedPages.add(pageId); }, identity?.file,
-                (pageId, id) => testWindow.call(session.client, `pages[${JSON.stringify(pageId)}].editor.removeInitScript`, [id], { timeout: timeouts.cleanup }));
+        openBrowser(url, options = {}) {
+            return lifetime.track("openBrowser", async () => {
+                lifetime.assertActive();
+                return openBrowserHelper(context, url, options, timeouts.wait, timeouts.request,
+                    (pageId) => { lifetime.assertActive(); state.ownedPages.add(pageId); }, identity?.file,
+                    (pageId, id) => testWindow.call(session.client, `pages[${JSON.stringify(pageId)}].editor.removeInitScript`, [id], { timeout: timeouts.cleanup }));
+            });
         },
-        async usePage(options) {
-            lifetime.assertActive();
-            const result = await usePageHelper(context, options, testWindow, () => session.client, timeouts.request, state.sessionPages, lifetime.assertActive);
-            lifetime.assertActive();
-            return result;
+        usePage(options) {
+            return lifetime.track("usePage", async () => {
+                lifetime.assertActive();
+                const result = await usePageHelper(context, options, testWindow, () => session.client, timeouts.request, state.sessionPages, lifetime.assertActive);
+                lifetime.assertActive();
+                return result;
+            });
         },
         handle(node, metadata) { return asHandle(node, proxyCall, beforeProxyCall, onProxyError, metadata, rootProxyCall); },
-        async waitFor(pathOrCallback, predicate, options = {}) {
-            const timeout = options.timeout === undefined ? timeouts.wait : scaleTimeout(options.timeout, timeouts.scale);
+        waitFor(pathOrCallback, predicate, options = {}) {
             const target = typeof pathOrCallback === "string" ? pathOrCallback : "callback";
-            const result = await runHostPoll({
-                target, timeout, interval: timeouts.poll, timeouts, log, identity,
-                quiet(change) { quietDepth += change; }, setStep(step) { state.step = step; }, markFailure,
-                setError(message) { state.error = message; }, check: checkAborted,
-                read: () => typeof pathOrCallback === "string"
-                    ? call(pathOrCallback, undefined, { maxLength: options.maxLength, dialog: options.dialog, allowNavigation: options.allowNavigation }, true)
-                    : Promise.resolve(pathOrCallback(context)),
-                retryReadError: (error) => options.retryErrors === true && !(error instanceof EnvironmentStopError),
-                match: (value) => predicate(value),
-                step: `wait for ${target}`,
-                timeoutError(outcome, _polls, scaledTimeout) {
-                    if (outcome.kind === "error") {
-                        const lastError = log?.redactor.scrub(errMessage(outcome.error)) ?? errMessage(outcome.error);
-                        const base = `Timed out after ${scaledTimeout} ms waiting for ${target}; Last error: ${safePreview(lastError)}`;
-                        return new Error(options.message === undefined ? base : `${log?.redactor.scrub(options.message) ?? options.message}\n${base}`);
-                    }
-                    const value = outcome.value;
-                    const sensitiveKind = sensitiveKindOfPath(typeof pathOrCallback === "string" ? pathOrCallback : undefined);
-                    const lastValue = sensitiveKind
-                        ? summarizeSensitive(sensitiveKind, "value", value)
-                        : log?.redactor.scrub(safePreview(value)) ?? safePreview(value);
-                    const base = `Timed out after ${scaledTimeout} ms waiting for ${target}; last value: ${lastValue}`;
-                    return new Error(options.message === undefined ? base : `${options.message}\n${base}`);
-                },
+            return lifetime.track(`waitFor ${loggedPath(target)}`, async () => {
+                const timeout = options.timeout === undefined ? timeouts.wait : scaleTimeout(options.timeout, timeouts.scale);
+                const result = await runHostPoll({
+                    target, timeout, interval: timeouts.poll, timeouts, log, identity,
+                    quiet(change) { quietDepth += change; }, setStep(step) { state.step = step; }, markFailure,
+                    setError(message) { state.error = message; }, check: checkAborted,
+                    read: () => typeof pathOrCallback === "string"
+                        ? runCall(pathOrCallback, undefined, { maxLength: options.maxLength, dialog: options.dialog, allowNavigation: options.allowNavigation }, true)
+                        : Promise.resolve(pathOrCallback(context)),
+                    retryReadError: (error) => options.retryErrors === true && !(error instanceof EnvironmentStopError),
+                    match: (value) => predicate(value),
+                    step: `wait for ${target}`,
+                    timeoutError(outcome, _polls, scaledTimeout) {
+                        if (outcome.kind === "error") {
+                            const lastError = log?.redactor.scrub(errMessage(outcome.error)) ?? errMessage(outcome.error);
+                            const base = `Timed out after ${scaledTimeout} ms waiting for ${target}; Last error: ${safePreview(lastError)}`;
+                            return new Error(options.message === undefined ? base : `${log?.redactor.scrub(options.message) ?? options.message}\n${base}`);
+                        }
+                        const value = outcome.value;
+                        const sensitiveKind = sensitiveKindOfPath(typeof pathOrCallback === "string" ? pathOrCallback : undefined);
+                        const lastValue = sensitiveKind
+                            ? summarizeSensitive(sensitiveKind, "value", value)
+                            : log?.redactor.scrub(safePreview(value)) ?? safePreview(value);
+                        const base = `Timed out after ${scaledTimeout} ms waiting for ${target}; last value: ${lastValue}`;
+                        return new Error(options.message === undefined ? base : `${options.message}\n${base}`);
+                    },
+                });
+                if (result.outcome.kind === "error") throw result.outcome.error;
+                return result.outcome.value;
             });
-            if (result.outcome.kind === "error") throw result.outcome.error;
-            return result.outcome.value;
         },
         expect: undefined as unknown as Expect,
-        async script(code) {
-            lifetime.assertActive();
-            const result = await call("script.execute", [code]);
-            lifetime.assertActive();
-            if (!result || typeof result !== "object") throw new Error("Script did not return completed text.");
-            if ("isError" in result && result.isError) throw new Error(`Script failed: ${"text" in result ? String(result.text) : "unknown script error"}`);
-            if (("runId" in result && result.runId) || ("pending" in result && result.pending)) throw new Error(`Script is still pending (run ${"runId" in result ? result.runId : "unknown"}).`);
-            if (!("text" in result) || typeof result.text !== "string") throw new Error("Script did not return completed text.");
-            return result.text;
+        script(code) {
+            return lifetime.track("script", async () => {
+                lifetime.assertActive();
+                const result = await runCall("script.execute", [code]);
+                lifetime.assertActive();
+                if (!result || typeof result !== "object") throw new Error("Script did not return completed text.");
+                if ("isError" in result && result.isError) throw new Error(`Script failed: ${"text" in result ? String(result.text) : "unknown script error"}`);
+                if (("runId" in result && result.runId) || ("pending" in result && result.pending)) throw new Error(`Script is still pending (run ${"runId" in result ? result.runId : "unknown"}).`);
+                if (!("text" in result) || typeof result.text !== "string") throw new Error("Script did not return completed text.");
+                return result.text;
+            });
         },
-        async restartApp() {
-            lifetime.assertActive();
-            if (attach) throw new Error('restartApp is unavailable with --attach; declare requires: ["launch"].');
-            const restarted = lifetime.trackRestart(launcher.restart());
-            await restarted;
-            lifetime.assertActive();
-            session.client.setStorageStateRedactor(log.redactor);
+        restartApp() {
+            return lifetime.track("restartApp", async () => {
+                lifetime.assertActive();
+                if (attach) throw new Error('restartApp is unavailable with --attach; declare requires: ["launch"].');
+                const restarted = lifetime.trackRestart(launcher.restart());
+                await restarted;
+                lifetime.assertActive();
+                session.client.setStorageStateRedactor(log.redactor);
+            });
         },
-        async launchSecondInstance(args = []) {
-            lifetime.assertActive();
-            if (attach) throw new Error('launchSecondInstance is unavailable with --attach; declare requires: ["launch"].');
-            const code = await launcher.launchSecondInstance(args);
-            lifetime.assertActive();
-            return code;
+        launchSecondInstance(args = []) {
+            return lifetime.track("launchSecondInstance", async () => {
+                lifetime.assertActive();
+                if (attach) throw new Error('launchSecondInstance is unavailable with --attach; declare requires: ["launch"].');
+                const code = await launcher.launchSecondInstance(args);
+                lifetime.assertActive();
+                return code;
+            });
         },
         file(relative) {
             if (typeof relative !== "string" || !relative) throw new TypeError("ctx.file(relative) requires a relative path string.");
@@ -270,7 +290,7 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
     context.expect = createContextExpect({
         create: (value, message) => createExpect(value, message, check), context, timeouts, log, identity,
         quiet(change) { quietDepth += change; }, setStep(step) { lifetime.assertActive(); state.step = step; }, markFailure,
-        setError(message) { state.error = message; }, check: checkAborted,
+        setError(message) { state.error = message; }, check: checkAborted, track: lifetime.track,
     });
     return context;
 }

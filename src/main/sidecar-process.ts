@@ -288,8 +288,9 @@ export class SidecarProcess {
             }, this.options.readinessTimeoutMs);
 
             let stdoutRemainder = "";
-            proc.stdout.on("data", (data: Buffer) => {
-                stdoutRemainder += data.toString();
+            proc.stdout.setEncoding("utf8");
+            proc.stdout.on("data", (data: string) => {
+                stdoutRemainder += data;
                 const lines = stdoutRemainder.split(/\r?\n/);
                 stdoutRemainder = lines.pop() ?? "";
                 for (const rawLine of lines) {
@@ -306,8 +307,9 @@ export class SidecarProcess {
                 }
             });
 
-            proc.stderr.on("data", (data: Buffer) => {
-                const text = data.toString().trim();
+            proc.stderr.setEncoding("utf8");
+            proc.stderr.on("data", (data: string) => {
+                const text = data.trim();
                 if (text) log(text);
             });
 

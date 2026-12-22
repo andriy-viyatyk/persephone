@@ -30,10 +30,12 @@ export interface ContextExpectOptions {
     markFailure(error: unknown): void;
     setError(message: string): void;
     check(): void;
+    track(label: string, start: () => Promise<void>, stack: string): Promise<void>;
 }
 
 export function createContextExpect(dependencies: ContextExpectOptions): Expect {
-    return Object.assign(dependencies.create, { poll: createPollExpect((callback, matcher, options, stack) => runPoll(dependencies, callback, matcher, options, stack)) });
+    return Object.assign(dependencies.create, { poll: createPollExpect((callback, matcher, options, stack) =>
+        dependencies.track(`expect.poll ${matcher.expectedText}`, () => runPoll(dependencies, callback, matcher, options, stack), stack)) });
 }
 
 async function runPoll(dependencies: ContextExpectOptions, callback: (ctx: TestContext) => unknown | Promise<unknown>, matcher: PreparedMatcher, options: PollOptions, stack: string): Promise<void> {
@@ -46,13 +48,15 @@ async function runPoll(dependencies: ContextExpectOptions, callback: (ctx: TestC
         setError: dependencies.setError, check: dependencies.check,
         read: async () => await callback(dependencies.context),
         retryReadError(error) { return !(error instanceof EnvironmentStopError); },
-        match: (value) => matcher.evaluate(value),
+        // A wrong received type is "not yet", negated or not: the value may still be on its way.
+        match: (value) => matcher.receivedProblem(value) === undefined && matcher.evaluate(value),
         step: `assert poll ${matcher.expectedText}`,
         timeoutError(outcome: PollOutcome, _polls: number, _scaledTimeout: number) {
             const details = outcome.kind === "value"
                 ? `Last actual: ${safePreview(outcome.value)}`
                 : `Last error: ${safePreview(errMessage(outcome.error))}`;
-            const lines = [options.message, `Expected: ${matcher.expectedText}`, details].filter((line) => line !== undefined);
+            const problem = outcome.kind === "value" ? matcher.receivedProblem(outcome.value) : undefined;
+            const lines = [options.message, `Expected: ${matcher.expectedText}`, details, problem].filter((line) => line !== undefined);
             const error = new assert.AssertionError({ message: lines.join("\n"), actual: outcome.kind === "value" ? outcome.value : outcome.error, expected: matcher.expected, operator: matcher.name });
             error.stack = `${error.name}: ${error.message}\n${stack.split("\n").slice(1).join("\n")}`;
             return error;

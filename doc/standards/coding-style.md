@@ -507,6 +507,13 @@ a real message, and `String()` would render them as `"[object Object]"`.
 One place it cannot be used: code inside a template literal that is *itself* worker source
 (`main/worker-host.ts`'s `WORKER_CODE`). That string has no access to host imports.
 
+### Decode Streamed Text Once
+
+A chunk of a socket, pipe or request body can end inside a multi-byte character, so never call
+`chunk.toString()` per chunk. Use `stream.setEncoding("utf8")`, or collect the buffers and decode
+once at the end. Where another consumer needs the same stream as bytes, decode with a
+`StringDecoder` from `node:string_decoder`.
+
 ### Reporting a Failure as a Toast
 
 When the whole catch body is "tell the user and carry on", use `guard(label, fn, level?)` from

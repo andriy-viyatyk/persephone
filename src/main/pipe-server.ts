@@ -55,8 +55,9 @@ function dispatchInputs(inputs: ReturnType<typeof parseLaunchArguments>): void {
 function handleConnection(socket: net.Socket): void {
     let buffer = "";
 
-    socket.on("data", (data) => {
-        buffer += data.toString("utf-8");
+    socket.setEncoding("utf8");
+    socket.on("data", (data: string) => {
+        buffer += data;
 
         let newlineIndex: number;
         while ((newlineIndex = buffer.indexOf("\n")) !== -1) {

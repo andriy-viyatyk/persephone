@@ -19,8 +19,8 @@ const output = await app.proc.execute("git log --oneline -10").getText();
 
 // Streaming: render output as it arrives
 const h = app.proc.execute("npm run build");
-const dec = new TextDecoder();
-h.on("stdout", (chunk) => console.log(dec.decode(chunk)));
+const dec = new TextDecoder(); // one decoder per stream: a chunk can end inside a character
+h.on("stdout", (chunk) => console.log(dec.decode(chunk, { stream: true })));
 h.on("exit", ({ code }) => console.log("Done, exit code:", code));
 
 // With options: custom cwd and env

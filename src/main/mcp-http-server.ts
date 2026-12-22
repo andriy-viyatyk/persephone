@@ -1,7 +1,7 @@
 import http from "node:http";
 import { cancelRendererRequests } from "./renderer-rpc";
 import { loadSdk, requireSdk } from "./mcp/sdk";
-import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody } from "./mcp/mcp-session-host";
+import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody, respondParseError } from "./mcp/mcp-session-host";
 import { createMcpServer } from "./mcp/server-factory";
 import { initializePrivateMcpEndpoints, type PrivateMcpEndpointStartDependencies } from "./mcp/private-session-endpoints";
 import { getSessionSnapshots, type McpSessionSnapshot } from "./mcp/session-snapshots";
@@ -113,6 +113,7 @@ async function handleHttpRequest(req: http.IncomingMessage, res: http.ServerResp
             res.end("Method not allowed");
         }
     } catch (error) {
+        if (respondParseError(res, error)) return;
         console.error("MCP HTTP handler error:", error);
         if (!res.headersSent) {
             res.writeHead(500, { "Content-Type": "application/json" });

@@ -5,7 +5,7 @@ import type { FailureCapture } from "./failure-bundle.js";
 import type { RunSession } from "./run-session.js";
 import { openPhase } from "./scoped-phase.js";
 import { EnvironmentStopError } from "./attention-policy.js";
-import { TestTimeoutError } from "./test-timeout.js";
+import { LifetimeError } from "./test-timeout.js";
 import { invokeHook, logHookResult, logHookStart } from "./file-hooks.js";
 import type { DownloadAttachment } from "./captured-downloads.js";
 
@@ -61,11 +61,11 @@ export async function runAttempt(session: RunSession, input: AttemptInput): Prom
                     await descriptor.run(contextSetup);
                 }, () => phase === "beforeEach" && context._state.step !== "beforeEach" ? `beforeEach: ${context._state.step}` : context._state.step, "test", timeout);
             } catch (caught) {
-                if (phase === "beforeEach" && hookStarted) logHookResult(log, { ...identity, attempt: input.attempt }, "beforeEach", Date.now() - hookStarted, caught, caught instanceof TestTimeoutError ? caught.step : step);
+                if (phase === "beforeEach" && hookStarted) logHookResult(log, { ...identity, attempt: input.attempt }, "beforeEach", Date.now() - hookStarted, caught, caught instanceof LifetimeError ? caught.step : step);
                 thrown = caught;
                 error = errMessage(caught);
                 const innerStep = context._state.stepOf(caught);
-                step = caught instanceof TestTimeoutError ? caught.step : phase === "beforeEach" && innerStep !== "beforeEach" ? `beforeEach: ${innerStep}` : innerStep;
+                step = caught instanceof LifetimeError ? caught.step : phase === "beforeEach" && innerStep !== "beforeEach" ? `beforeEach: ${innerStep}` : innerStep;
                 await capturePrimary(caught);
             }
         }
@@ -82,10 +82,10 @@ export async function runAttempt(session: RunSession, input: AttemptInput): Prom
                 }, () => context._state.step === "afterEach" ? "afterEach" : `afterEach: ${context._state.step}`, "afterEach", timeout);
                 logHookResult(log, { ...identity, attempt: input.attempt }, "afterEach", Date.now() - hookStarted);
             } catch (caught) {
-                logHookResult(log, { ...identity, attempt: input.attempt }, "afterEach", Date.now() - hookStarted, caught, caught instanceof TestTimeoutError ? caught.step : `afterEach: ${context._state.stepOf(caught)}`);
+                logHookResult(log, { ...identity, attempt: input.attempt }, "afterEach", Date.now() - hookStarted, caught, caught instanceof LifetimeError ? caught.step : `afterEach: ${context._state.stepOf(caught)}`);
                 if (caught instanceof EnvironmentStopError) throw caught;
                 const innerStep = context._state.stepOf(caught);
-                const afterStep = caught instanceof TestTimeoutError ? caught.step : innerStep === "afterEach" ? innerStep : `afterEach: ${innerStep}`;
+                const afterStep = caught instanceof LifetimeError ? caught.step : innerStep === "afterEach" ? innerStep : `afterEach: ${innerStep}`;
                 const afterLocation = phaseScope.locationOf(caught);
                 const note = `${afterStep}: ${errMessage(caught)}${afterLocation ? ` (${afterLocation})` : ""}`;
                 if (previousFailure) cleanupErrors.push(note);

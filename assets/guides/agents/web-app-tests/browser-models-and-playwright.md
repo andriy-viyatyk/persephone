@@ -32,6 +32,19 @@ await ctx.expect.poll(() => site.app.heading()).toBe("Mock list");
 `toMatchObject` takes an object. Numeric comparisons and `toHaveLength` take numbers. `toThrow`
 takes a synchronous function and may also take a string, `RegExp`, or `Error` constructor.
 
+A matcher that cannot judge the received value throws, with or without `.not`: `toContain` needs a
+string or an iterable (and a string as expected value for a string), `toContainEqual` an iterable,
+`toHaveLength` a numeric `length`, `toHaveProperty` anything but `null`/`undefined`, `toMatch` a
+string, `toMatchObject` an object, the four comparisons a number or bigint, and `toThrow` a function.
+In `expect.poll` a wrong type means "not yet", so the poll goes on.
+
+Never give a promise to `ctx.expect`; write `ctx.expect(await ...)`. `toThrow` fails on an async
+function; catch the error around `await fn()` and assert the caught value.
+
+Await every host call (`ctx.call`, a stand-in method, `ctx.waitFor`, `ctx.expect.poll`, and the other
+`ctx` operations). A test body or hook that returns while one was never awaited, or is still running,
+fails and names it. Starting a call now and awaiting it later is allowed.
+
 Polling accepts only `timeout`, `interval`, and `message`:
 
 ```js

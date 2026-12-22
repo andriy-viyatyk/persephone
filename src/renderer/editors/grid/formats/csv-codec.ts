@@ -3,7 +3,7 @@ import { csvToRecords } from "../../../core/utils/csv-utils";
 import { columnLetters } from "../utils/grid-utils";
 import type { CsvCodecOptions, GridCodec } from "./GridCodec";
 import { toGridCodecError } from "./GridCodec";
-import { rowsToCsvText } from "../../../uikit/DataGrid";
+import { recordsToCsv, rowsToCsvText } from "../../../uikit/DataGrid";
 
 export type { CsvCodecOptions } from "./GridCodec";
 
@@ -55,7 +55,16 @@ export const csvCodec: GridCodec<CsvCodecOptions> = {
         return { rows, error, columnOrder };
     },
     serialize(rows: readonly unknown[], columns: readonly Column[], options): string {
-        return rowsToCsvText(rows, [...columns], options.csvWithColumns, options.csvDelimiter);
+        if (!columns.length) return "";
+        if (!rows.length) {
+            // rowsToCsvText has no text for an empty table; a header row must survive it.
+            if (!options.csvWithColumns) return "";
+            return recordsToCsv([], columns.map((_, index) => String(index)), {
+                headerNames: columns.map((column) => column.name ?? String(column.key)),
+                delimiter: options.csvDelimiter,
+            });
+        }
+        return rowsToCsvText(rows, [...columns], options.csvWithColumns, options.csvDelimiter) ?? "";
     },
     detectOptions(content) {
         const firstLine = content.split("\n").slice(0, 5).join("") || "";

@@ -4,12 +4,11 @@ import type { EditorModelInstance as EditorModel } from "../editors/base";
 import { pages } from "../api/pages";
 import type { ConsoleLogEntry, ScriptOutputFlags } from "./ScriptContext";
 import { settings } from "../api/settings";
-import { convertToText } from "./script-utils";
+import { convertToText, toScriptError } from "./script-utils";
 import { scriptEngine } from "./script-engine";
 import { scriptLibrary } from "./ScriptLibrary";
 import { t } from "../../shared/i18n/t";
 import { ui } from "../api/ui";
-import { errMessage } from "../../shared/utils";
 
 const SCRIPT_REJECTION_GRACE_MS = 1000;
 
@@ -136,7 +135,7 @@ class ScriptRunner {
             return { result, outputFlags: scriptContext.outputFlags };
         } catch (error) {
             return {
-                result: new Error(errMessage(error)),
+                result: toScriptError(error),
                 outputFlags: scriptContext?.outputFlags ?? { outputPrevented: false, groupedContentWritten: false },
             };
         } finally {

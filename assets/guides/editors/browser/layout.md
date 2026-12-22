@@ -60,6 +60,10 @@ focusing the bar shows the full address for editing. A plain `http:` page (other
 and `127.0.0.1`) shows **Not secure** at the start of the bar: what you send or receive there can be
 read or changed on the network.
 
+A typed `localhost` or loopback address, or a name without a dot followed by a port
+(`myserver:8080`), opens over HTTP (HTTPS on port 443). After a name without a dot, a port below 1000
+other than 80 or 443 needs a trailing `/`.
+
 ### When URL suggestions are open
 
 ```

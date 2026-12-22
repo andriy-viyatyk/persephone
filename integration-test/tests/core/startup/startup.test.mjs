@@ -1,5 +1,14 @@
+import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { isWindows } from "../../../../src/shared/platform.ts";
+import { profileSocketName } from "../../../../src/shared/profile-socket.ts";
+import { cutInsideCharacters, writeSplit } from "../../helpers/split-write.mjs";
+
+const testPipePath = () => isWindows
+    ? `\\\\.\\pipe\\persephone-${os.userInfo().username}-uitest`
+    : path.join(process.env.XDG_RUNTIME_DIR, profileSocketName("uitest"));
 
 export default [
     test("fresh profile opens a ready window with one default page", async (ctx) => {
@@ -41,6 +50,30 @@ export default [
         ctx.expect(await ctx.launchSecondInstance()).toBe(0);
         ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.windows.count, (count) => count === 1)).toBe(1);
         ctx.expect((await ctx.app.pages.all).length > 0).toBe(true);
+    }, { requires: ["launch"] }),
+
+    test("a pipe message split inside a character opens the right file", async (ctx) => {
+        const name = "Тест 🙂.txt";
+        const filePath = ctx.fixture(`us2452-pipe/${name}`);
+        await ctx.app.fs.write(filePath, "Opened through the pipe.\n");
+        const message = Buffer.from(`OPEN ${filePath}\nEND\n`, "utf8");
+        const nameStart = message.indexOf(name, 0, "utf8");
+        const cuts = cutInsideCharacters(Buffer.from(name, "utf8"), 5).map((offset) => nameStart + offset);
+
+        const socket = net.connect(testPipePath());
+        let openedPage;
+        try {
+            await new Promise((resolve, reject) => { socket.once("connect", resolve); socket.once("error", reject); });
+            await writeSplit(socket, message, cuts);
+            const pages = await ctx.waitFor(
+                (activeContext) => activeContext.app.pages.all,
+                (currentPages) => currentPages.find((page) => page.filePath === filePath),
+            );
+            openedPage = pages.find((page) => page.filePath === filePath);
+        } finally {
+            socket.destroy();
+            if (openedPage) await ctx.app.pages.closePage(openedPage.id);
+        }
     }, { requires: ["launch"] }),
 
     test("window maximize and restore state follows each action", async (ctx) => {

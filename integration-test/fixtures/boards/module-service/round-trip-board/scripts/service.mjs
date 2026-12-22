@@ -5,7 +5,20 @@ const ENVIRONMENT_KEYS = [
     "CLAUDE_CONFIG_DIR", "CODEX_HOME", "PATH", "PATHEXT", "SystemRoot",
 ];
 
+// Writes each piece on its own, so the reader gets chunks that end inside a character.
+async function writeSplitOutput() {
+    const output = Buffer.from("Привіт 世界 🙂 кінець END\n", "utf8");
+    const cuts = [1, ...["世", "界", "🙂"].map((character) => output.indexOf(character) + 1), output.length];
+    let start = 0;
+    for (const end of cuts) {
+        process.stdout.write(output.subarray(start, end));
+        start = end;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+}
+
 persephone.service.onRequest((message) => {
+    if (message?.op === "split-output") return writeSplitOutput().then(() => ({ written: true }));
     if (message?.op === "identity") return { pid: process.pid };
     if (message?.op === "environment") return {
         boardData: process.env.PERSEPHONE_BOARD_DATA ?? null,

@@ -87,8 +87,10 @@ consumed once. Pending results expire after five minutes and the renderer keeps 
 
 What failures actually look like in the `script.execute` result (verified against the app):
 
-- **A thrown exception** (or syntax error) returns `isError: true` with the error message and
-  submitted-script stack frames in `text`; renderer-internal frames are filtered out. Any
+- **A thrown exception** (or syntax error) returns `isError: true` with `Name: message` and
+  `at script:line:column` stack frames in `text`; renderer-internal frames are filtered out. Lines
+  count from the first line of the submitted code (rely on the line, the column can be shifted). Some
+  JavaScript syntax errors add a position `(line:col)`; others (a duplicate declaration) give none. Any
   `consoleLogs` captured before the throw are preserved. There is no partial return value — but side effects the script performed before
   throwing (files written, pages created) **have already happened**.
 - **Reserved globals.** `page` and `app` are injected into the script scope — declaring
