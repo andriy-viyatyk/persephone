@@ -16,7 +16,6 @@ import { FaviconRowTracker } from "./FaviconRowTracker";
 import { getPipeImageSrcSync, resolvePipeImageSrc } from "./pipe-image-src";
 import { resolveRoutedSrc, type ImageRoute } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
-import { isParentRow } from "../../content/tree-providers/parent-row";
 import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/Panel/Panel.css";
 
@@ -351,9 +350,10 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
         const props = this.props;
         const getId = props.getId ?? defaultGetId;
         const dimensions = TILE_DIMENSIONS[props.viewMode];
-        const selected = props.selectedIds
+        const isParent = link === props.parentRow;
+        const selected = !isParent && (props.selectedIds
             ? props.selectedIds.has(getId(link))
-            : getId(link) === props.selectedId;
+            : getId(link) === props.selectedId);
         const dropTarget = !!props.dropTargetId && getId(link) === props.dropTargetId;
         const imageSource = this.imageSource(link.imgSrc, props.imageProxy);
 
@@ -364,14 +364,14 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
         record.dropTarget = dropTarget;
         record.isDragging = false;
         record.imageProxy = props.imageProxy;
-        record.dragSourceId = props.dragSourceId;
+        record.dragSourceId = isParent ? undefined : props.dragSourceId;
         record.additionalIcon = props.getAdditionalIcon?.(link);
         record.onDragStartOverride = props.onDragStartOverride;
         record.onSelect = props.onSelect;
         record.onEdit = props.onEdit;
         record.onDelete = props.onDelete;
         record.onDoubleClick = props.onDoubleClick;
-        record.onContextMenu = props.onContextMenu;
+        record.onContextMenu = isParent ? undefined : props.onContextMenu;
         record.onDragEnter = props.onItemDragEnter;
         record.onDragOver = props.onItemDragOver;
         record.onDragLeave = props.onItemDragLeave;
@@ -388,8 +388,8 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
         this.syncPanelState(record);
         this.syncImage(record, link);
         this.syncAdditionalIcon(record);
-        this.syncActionButton(record, "edit", !!record.onEdit && !isParentRow(link));
-        this.syncActionButton(record, "delete", !!record.onDelete && !isParentRow(link));
+        this.syncActionButton(record, "edit", !!record.onEdit && !isParent);
+        this.syncActionButton(record, "delete", !!record.onDelete && !isParent);
         this.syncOverlay(record);
     }
 

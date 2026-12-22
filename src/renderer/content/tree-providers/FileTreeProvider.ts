@@ -20,7 +20,6 @@ import { isKeyInside } from "../../../shared/path-containment";
 import { toForwardSlashPath } from "../../../shared/platform";
 import { t } from "../../../shared/i18n/t";
 import { assertLocalEntryName } from "./local-entry-name";
-import { isParentRow } from "./parent-row";
 import { LOCAL_PATH_SEMANTICS } from "./tree-path-semantics";
 import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTransferCapability, TreeTrashCapability } from "./tree-provider-capabilities";
 
@@ -115,11 +114,7 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     async list(dirPath: string): Promise<ITreeProviderItem[]> {
-        try {
-            return this.listStrict(dirPath);
-        } catch {
-            return [];
-        }
+        return this.listStrict(dirPath);
     }
 
     async listIncremental(dirPath: string): Promise<ITreeProviderItem[]> {
@@ -168,15 +163,7 @@ export class FileTreeProvider implements ITreeProvider {
             return a.title.localeCompare(b.title);
         });
 
-        // Add ".." entry to navigate to parent (unless at root)
-        const result: ITreeProviderItem[] = [];
-        const normalized = toForwardSlashPath(dirPath);
-        const rootNormalized = toForwardSlashPath(this.sourceUrl);
-        if (normalized !== rootNormalized) {
-            result.push({ title: "..", href: path.dirname(dirPath), category: dirPath, tags: [], isDirectory: true });
-        }
-
-        return [...result, ...folders, ...files];
+        return [...folders, ...files];
     }
 
     async stat(filePath: string): Promise<ITreeStat> {
@@ -194,7 +181,7 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     private async listTransferChildren(folderPath: string): Promise<TransferEntry[]> {
-        const links = this.listStrict(folderPath).filter((item) => !isParentRow(item));
+        const links = this.listStrict(folderPath);
         const entries: TransferEntry[] = [];
         for (const link of links) {
             const itemPath = this.transfer.pathForLink(link);
@@ -229,10 +216,7 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     getNavigationUrl(item: ITreeProviderItem): string {
-        if (!item.isDirectory) return item.href;
-        return isParentRow(item)
-            ? folderEditorLinkFor(EditorId.categoryView, item.href, this.sourceUrl)
-            : this.getFolderNavigationUrl(item.href);
+        return item.isDirectory ? this.getFolderNavigationUrl(item.href) : item.href;
     }
 
     /** Build the same link used when an Explorer folder row is opened directly. */

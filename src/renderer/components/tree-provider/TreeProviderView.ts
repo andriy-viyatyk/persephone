@@ -416,7 +416,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
             if (state.loadingHrefs.some(href => hrefKey(href) === key)) {
                 return createTextElement(t("menus.loading"), { variant: "default", size: "sm", color: "light" });
             }
-            const error = state.loadErrors[key];
+            const error = node.data.isDirectory ? state.loadErrors[key] : undefined;
             if (error) {
                 const props = {
                     name: "tree-provider-folder-retry",

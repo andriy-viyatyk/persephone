@@ -57,6 +57,7 @@ export const linksCatalog = {
     deleteLinkTitle: { message: "Delete Link" },
     thisLink: { message: "this link" },
     moveCategoryConfirmation: { message: { one: "Move {count} link from \"{fromCategory}\" to \"{toCategory}\"?", other: "Move {count} links from \"{fromCategory}\" to \"{toCategory}\"?" } },
+    foldersNotImported: { message: "Could not read these folders, so nothing was imported from them: {names}" },
     moveCategoryTitle: { message: "Move Category" },
     list: { message: "List" },
     landscape: { message: "Landscape" },

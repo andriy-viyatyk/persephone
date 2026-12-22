@@ -56,6 +56,12 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **The web-app test runner can't pass by mistake.** Un-awaited calls, wrong-type matchers, test files that can't load and empty selections now fail, so a suite that was green may turn red. Tests an aborted run never reached are kept for `--rerun-failed`.
 - **A damaged data file is no longer lost.** Settings, open tabs, trusted boards, board storage and other data files are written safely; one that cannot be read is kept as a `.bad` copy and you are told, and one locked by another program is not overwritten. A setting changed in the app and another in the file at the same moment both stay.
 - **A file its editor can't load opens in the Text editor** with a message, and `Ctrl+S` and the close question work while an editor switch is still loading.
+- **Link actions change the link you chose.** Files whose links have no ids, and two links with one address, work; a category no longer shows links of categories with longer names; clearing an image saves.
+- **Link categories behave safely.** Moving one asks first, **Delete** and **New File** are no longer offered for it, and items dropped on **All** go to the root.
+- **Importing links keeps each link's target editor,** and a cancelled import changes nothing.
+- **Folders and searches say when they fail.** Folder pages and trees show the reason with **Retry** instead of looking empty, a failed file search shows its error, and pasting items into the folder they are already in says so.
+- **Git diff never puts another revision into your file** when a revision loads late or after Undo.
+- **Dragging to copy inside Explorer asks before it overwrites.**
 
 ---
 

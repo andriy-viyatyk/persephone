@@ -5,14 +5,53 @@ const connections = new Map();
 const failedNestedLists = new Set();
 const stagedWrites = new Set();
 let rootReadOnly = false;
+const listPathsToHold = new Set();
+const heldListReleases = new Set();
+const failingListPaths = new Set();
 
 persephone.service.onRequest((message) => {
-    if (message?.op !== "set-root-read-only" || typeof message.value !== "boolean") {
-        throw new Error("tree-test-invalid-service-operation");
+    const { op, path, value } = message ?? {};
+    if (op === "set-root-read-only" && typeof value === "boolean") {
+        rootReadOnly = value;
+        return { readOnly: rootReadOnly };
     }
-    rootReadOnly = message.value;
-    return { readOnly: rootReadOnly };
+    if (op === "add-file" && typeof path === "string") {
+        treeFor("a").set(path, { isDirectory: false, content: new TextEncoder().encode("added by the test\n") });
+        return { added: path };
+    }
+    if (op === "hold-next-list" && typeof path === "string") {
+        listPathsToHold.add(path);
+        return { holding: path };
+    }
+    if (op === "held-lists") return { count: heldListReleases.size };
+    if (op === "release-lists") {
+        const releases = [...heldListReleases];
+        heldListReleases.clear();
+        for (const release of releases) release();
+        return { released: releases.length };
+    }
+    if (op === "fail-list" && typeof path === "string" && typeof value === "boolean") {
+        if (value) failingListPaths.add(path);
+        else failingListPaths.delete(path);
+        return { path, failing: value };
+    }
+    throw new Error("tree-test-invalid-service-operation");
 });
+
+function waitForRelease(signal) {
+    return new Promise((resolve, reject) => {
+        const release = () => {
+            signal.removeEventListener("abort", abort);
+            resolve();
+        };
+        const abort = () => {
+            heldListReleases.delete(release);
+            reject(new Error("tree-test-request-cancelled"));
+        };
+        signal.addEventListener("abort", abort, { once: true });
+        heldListReleases.add(release);
+    });
+}
 
 function hrefFor(connection, path) {
     const encodedPath = path.split("/").map((part) => encodeURIComponent(part)).join("/");
@@ -188,61 +227,70 @@ persephone.providers.register(TYPE, {
     },
 });
 
+async function listTree(config, path, signal) {
+    if (signal.aborted) throw new Error("tree-test-request-cancelled");
+    if (path === "/_test/service-vars") {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        let outcomes;
+        try {
+            const seed = await persephone.var.get("TREE_SERVICE_SEED");
+            await persephone.var.set("TREE_SERVICE_WRITTEN", "synthetic-service-value");
+            await persephone.var.delete("TREE_SERVICE_DELETE");
+            const names = await persephone.var.keys();
+            const foreign = await persephone.var.get("TREE_FOREIGN_ONLY");
+            outcomes = [
+                ["seed-read", seed === "synthetic-seed"],
+                ["set-written", names.includes("TREE_SERVICE_WRITTEN")],
+                ["delete-removed", !names.includes("TREE_SERVICE_DELETE")],
+                ["foreign-hidden", foreign === undefined],
+            ];
+        } catch (error) {
+            outcomes = [[error?.code === "board-vars-declined" ? "board-vars-declined" : "service-error", false]];
+        }
+        return {
+            items: outcomes.map(([outcome, passed]) => `${outcome}:${passed ? "ok" : "failed"}`).map((name) => ({
+                name,
+                path: `${path}/${name}`,
+                href: hrefFor(config.conn, `${path}/${name}`),
+                isDirectory: false,
+                size: 0,
+            })),
+            truncated: false,
+        };
+    }
+    if (path === "/_test/slow") await new Promise((resolve) => setTimeout(resolve, 1200));
+    if (path === "/_test/fail/nested") {
+        const key = `${config.conn}:${path}`;
+        if (!failedNestedLists.has(key)) {
+            failedNestedLists.add(key);
+            throw new Error("tree-test-nested-list-failed-once");
+        }
+    }
+    if (path === "/_test/truncated") {
+        const items = Array.from({ length: MAX_ITEMS + 1 }, (_, index) => {
+            const name = `entry-${String(index).padStart(4, "0")}.txt`;
+            const itemPath = `${path}/${name}`;
+            return { name, path: itemPath, href: hrefFor(config.conn, itemPath), isDirectory: false, size: 0 };
+        });
+        return { items: items.slice(0, MAX_ITEMS), truncated: true,
+            ...(config.conn === "ro" || (config.conn === "a" && rootReadOnly) ? { readOnly: true } : {}) };
+    }
+    const tree = treeFor(config.conn);
+    const entries = directChildren(tree, path);
+    return {
+        items: treeItems(config, path, entries.slice(0, MAX_ITEMS)), truncated: entries.length > MAX_ITEMS,
+        ...(config.conn === "ro" || (config.conn === "a" && rootReadOnly) ? { readOnly: true } : {}),
+    };
+}
+
 persephone.treeProviders.register(TYPE, {
     async list(config, path, { signal }) {
-        if (signal.aborted) throw new Error("tree-test-request-cancelled");
-        if (path === "/_test/service-vars") {
-            await new Promise((resolve) => setTimeout(resolve, 50));
-            let outcomes;
-            try {
-                const seed = await persephone.var.get("TREE_SERVICE_SEED");
-                await persephone.var.set("TREE_SERVICE_WRITTEN", "synthetic-service-value");
-                await persephone.var.delete("TREE_SERVICE_DELETE");
-                const names = await persephone.var.keys();
-                const foreign = await persephone.var.get("TREE_FOREIGN_ONLY");
-                outcomes = [
-                    ["seed-read", seed === "synthetic-seed"],
-                    ["set-written", names.includes("TREE_SERVICE_WRITTEN")],
-                    ["delete-removed", !names.includes("TREE_SERVICE_DELETE")],
-                    ["foreign-hidden", foreign === undefined],
-                ];
-            } catch (error) {
-                outcomes = [[error?.code === "board-vars-declined" ? "board-vars-declined" : "service-error", false]];
-            }
-            return {
-                items: outcomes.map(([outcome, passed]) => `${outcome}:${passed ? "ok" : "failed"}`).map((name) => ({
-                    name,
-                    path: `${path}/${name}`,
-                    href: hrefFor(config.conn, `${path}/${name}`),
-                    isDirectory: false,
-                    size: 0,
-                })),
-                truncated: false,
-            };
-        }
-        if (path === "/_test/slow") await new Promise((resolve) => setTimeout(resolve, 1200));
-        if (path === "/_test/fail/nested") {
-            const key = `${config.conn}:${path}`;
-            if (!failedNestedLists.has(key)) {
-                failedNestedLists.add(key);
-                throw new Error("tree-test-nested-list-failed-once");
-            }
-        }
-        if (path === "/_test/truncated") {
-            const items = Array.from({ length: MAX_ITEMS + 1 }, (_, index) => {
-                const name = `entry-${String(index).padStart(4, "0")}.txt`;
-                const itemPath = `${path}/${name}`;
-                return { name, path: itemPath, href: hrefFor(config.conn, itemPath), isDirectory: false, size: 0 };
-            });
-            return { items: items.slice(0, MAX_ITEMS), truncated: true,
-                ...(config.conn === "ro" || (config.conn === "a" && rootReadOnly) ? { readOnly: true } : {}) };
-        }
-        const tree = treeFor(config.conn);
-        const entries = directChildren(tree, path);
-        return {
-            items: treeItems(config, path, entries.slice(0, MAX_ITEMS)), truncated: entries.length > MAX_ITEMS,
-            ...(config.conn === "ro" || (config.conn === "a" && rootReadOnly) ? { readOnly: true } : {}),
-        };
+        if (failingListPaths.has(path)) throw new Error("tree-test-list-failed");
+        const hold = listPathsToHold.delete(path);
+        // A held call answers with the items as they were when it was made.
+        const result = await listTree(config, path, signal);
+        if (hold) await waitForRelease(signal);
+        return result;
     },
     stat(config, path) {
         const item = treeFor(config.conn).get(path);

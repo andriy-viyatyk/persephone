@@ -87,7 +87,8 @@ for example because a file is in use), a second question asks whether to delete 
 For several items that second question is asked once and lists them. Other trees (boards, Mneme,
 links) delete directly after their own confirmation.
 
-The `..` row opens the parent folder and accepts dropped items. It cannot be selected, renamed, deleted, copied or
+Every folder page below its root, including folders of archives and board trees, starts with a `..` row.
+It opens the parent folder and accepts dropped items. It cannot be selected, renamed, deleted, copied or
 dragged, and `Ctrl+A` leaves it out; right-clicking it shows the menu of the open folder.
 
 ### Drag and drop
@@ -103,6 +104,9 @@ state. The verified elements are `category-breadcrumb` and `folder-view-mode`; t
 transient selection actions are not in the current static facade inventory.
 
 ## Errors and limits
+
+A folder that cannot be read (missing, or access denied) shows the reason and a **Retry** button instead of
+an empty list.
 
 Permissions, missing paths, and archive read-only rules limit the available file operations. A folder
 is not a general content page and should be opened through Explorer or the Archive panel.

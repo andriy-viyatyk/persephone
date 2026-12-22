@@ -16,4 +16,8 @@
     .tree-provider-empty {
         padding: var(--space-md, 8px);
     }
+
+    .tree-provider-error {
+        overflow-wrap: anywhere;
+    }
 }

@@ -10,17 +10,21 @@
 import * as monaco from "monaco-editor";
 import { TComponentModel } from "../../core/state/model";
 import { git } from "../../api/git";
+import { LatestRequest } from "../../core/utils/latest-request";
 import type { MonacoDiffEditorHostView } from "../shared/MonacoDiffEditorHostView";
 import type { FileDiffEditor, RevSel } from "./FileDiffEditor";
 
 export interface FileDiffBodyState {
     fromText: string;
     toText: string;
+    /** `revKey` of the revision whose text is in `toText`; "" before the first load. */
+    toRev: string;
 }
 
 export const defaultFileDiffBodyState: FileDiffBodyState = {
     fromText: "",
     toText: "",
+    toRev: "",
 };
 
 export interface FileDiffBodyProps {
@@ -34,6 +38,7 @@ function revKey(sel: RevSel): string {
 
 export class FileDiffBodyModel extends TComponentModel<FileDiffBodyState, FileDiffBodyProps> {
     private modifiedEditor: monaco.editor.ICodeEditor | null = null;
+    private readonly requests = { from: new LatestRequest(), to: new LatestRequest() };
     private get editor(): FileDiffEditor {
         return this.props.model;
     }
@@ -56,13 +61,18 @@ export class FileDiffBodyModel extends TComponentModel<FileDiffBodyState, FileDi
         return git.show(root, sel.hash, relPath);
     }
 
-    private resolveAndSet = async (side: "from" | "to"): Promise<void> => {
-        const st = this.editor.state.get();
-        const text = await this.resolveSide(side === "from" ? st.from : st.to);
-        if (!this.isLive) return;
-        this.state.update((s) => {
-            if (side === "from") s.fromText = text;
-            else s.toText = text;
+    /** The latest request of a side wins. `resolveSide` cannot reject (`git.show` returns ""). */
+    private resolveAndSet = (side: "from" | "to"): Promise<void> => {
+        const sel = this.editor.state.get()[side];
+        return this.requests[side].run(() => this.resolveSide(sel), (text) => {
+            this.state.update((s) => {
+                if (side === "from") {
+                    s.fromText = text;
+                } else {
+                    s.toText = text;
+                    s.toRev = revKey(sel);
+                }
+            });
         });
     };
 
@@ -100,7 +110,8 @@ export class FileDiffBodyModel extends TComponentModel<FileDiffBodyState, FileDi
     onDiffMount = (host: MonacoDiffEditorHostView): void => {
         this.modifiedEditor = host.getEditor().getModifiedEditor();
         host.listenToModifiedContent(() => {
-            if (this.editor.state.get().to.kind !== "unstaged") return;
+            // Only the shown working text is written back, never another revision's.
+            if (this.editor.state.get().to.kind !== "unstaged" || this.state.get().toRev !== "unstaged") return;
             const host = this.editor.host;
             if (!host || !this.modifiedEditor) return;
             const val = this.modifiedEditor.getValue();
@@ -109,6 +120,8 @@ export class FileDiffBodyModel extends TComponentModel<FileDiffBodyState, FileDi
     };
 
     dispose(): void {
+        this.requests.from.cancel();
+        this.requests.to.cancel();
         this.modifiedEditor = null;
     }
 }

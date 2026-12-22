@@ -455,9 +455,9 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── board-tree-watches.ts # Explorer folder-watch intents and replay when the service registers again
 │   │   ├── tree-provider-factory.ts # Type-to-provider construction shared by tree hosts
 │   │   ├── tree-provider-identity.ts # Stable identity for persisted board tree sources
-│   │   ├── tree-provider-capabilities.ts # Classified watch batches, capability predicates, trash capability and treeActionPolicy
+│   │   ├── tree-provider-capabilities.ts # Classified watch batches, capability predicates, trash and link capabilities, treeActionPolicy
 │   │   ├── accepted-tree-provider-tracker.ts # Follows the board that owns a tree provider type
-│   │   ├── parent-row.ts    # The ".." row: openable, never an item
+│   │   ├── parent-row.ts    # The folder page's ".." row (parentRowFor): openable, never a listed item
 │   │   ├── local-entry-name.ts # Which names a new local file or folder may have
 │   │   ├── tree-path-semantics.ts # Provider-declared href/path rules (parent, basename, equality, item key)
 │   │   ├── tree-provider-link.ts # tree-category:// link format (encode/decode)
@@ -684,7 +684,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── linkTypes.ts
 │   │   ├── link-open.ts              # buildLinkEditorContent — links → .link.json content; dependency-light for the sync openLinks API
 │   │   ├── routed-src.ts             # ImageRoute + resolveRoutedSrc — rewrites remote image src → tor-src:// or profile-src:// when the editor is hosted by a Tor or proxied browser page (the app renderer is unproxied); local schemes pass through
-│   │   ├── pipe-image-src.ts         # usePipeImageSrc — reads an archive-entry imgSrc through a content pipe into a cached blob URL; every other src shape passes through
+│   │   ├── pipe-image-src.ts         # resolvePipeImageSrc — reads an archive-entry imgSrc through a content pipe into a cached blob URL; every other src shape passes through
 │   │   ├── panels/                   # Shared panel components (inline + secondary view)
 │   │   │   ├── LinkCategoryPanel.ts         # Categories tree panel
 │   │   │   ├── LinkTagsPanel.ts             # Tags list panel
@@ -1160,6 +1160,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── echo-guard.ts   # Bounded exact-value self-write echo guard
 │   │   ├── parse-utils.ts  # JSON/JSON5 parsing, tryParseJson fallback
 │   │   ├── guard.ts        # guard(label, fn) — run and report failure as a toast
+│   │   ├── latest-request.ts # LatestRequest — only the latest async load is applied
 │   │   ├── csv-utils.ts    # CSV parsing/generation
 │   │   ├── html-resources.ts  # HTML resource extraction (cheerio)
 │   │   ├── file-path.ts    # Archive-aware path utility (wraps ALL path.* usage)

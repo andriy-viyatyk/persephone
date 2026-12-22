@@ -18,9 +18,10 @@ const FOLDER_VIEW_MEMBERS: readonly IAiMember[] = [
     {
         name: "items", kind: "property", summary: "IFolderItem[] of the shown folder; below the provider root it starts with a \"..\" row.",
         help: "IFolderItem: { id?, title, href, category, tags, isDirectory, size?, mtime?, imgSrc?, hasSubDirectories?, hasItems?, target?, icon? }. "
-            + "An empty folder is []; the \"..\" parent row appears only in local file listings.",
+            + "Below the provider root the list starts with a \"..\" row (href = the parent folder; openItem on it goes up), "
+            + "in every provider. An empty folder is [] at the root and only that row below it.",
     },
-    { name: "itemCount", kind: "property", summary: "Number of items in the shown folder." },
+    { name: "itemCount", kind: "property", summary: "Number of items in the shown folder, the \"..\" row included." },
     {
         name: "viewMode", kind: "property", summary: "\"list\" or a \"tiles-*\" layout; read-only.",
         help: "No setter: click the folder-view-mode element, then menus[0].click(\"list\") or a tiles-* id. A subfolder without its own choice inherits the nearest parent's mode.",

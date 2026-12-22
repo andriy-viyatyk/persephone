@@ -181,7 +181,14 @@ export async function captureBoardSourceContext(
     }
     const provider = findSourceProvider(page, sourceLink.sourceId);
     if (!provider) return undefined;
-    const result = await getSiblingItems({ ...options, page, sourceLink, currentHref });
+    let result: Awaited<ReturnType<typeof getSiblingItems>>;
+    try {
+        result = await getSiblingItems({ ...options, page, sourceLink, currentHref });
+    } catch (error: unknown) {
+        // The context is optional: a folder that cannot be listed must not stop the open.
+        console.warn("Board source context unavailable", error);
+        return undefined;
+    }
     if (!result) return undefined;
 
     const all = result.items;

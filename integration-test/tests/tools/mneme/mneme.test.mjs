@@ -160,6 +160,8 @@ export default [
         try {
             await removeFixtureDirectory(ctx, fixtureFolder);
             await ctx.app.fs.mkdir(notesFolder);
+            // A folder with no documents: nothing has listed it when the connection is cut.
+            await ctx.app.fs.mkdir(path.join(fixtureFolder, "spare"));
             await ctx.app.fs.write(documentPath, `# Mneme fixture\n\n${FIXTURE_MARKER}\n`);
             await openConfigPage(ctx);
             await enableMneme(ctx);
@@ -250,6 +252,31 @@ export default [
             ctx.expect(await ctx.call("fs.read", [documentPath], { dialog: true })).toContain(FIXTURE_MARKER);
             ctx.expect(await ctx.call("dialogs[0].error", undefined, { dialog: true })).toContain(takenName);
             await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+
+            const folderRetry = () => ctx.app.window.screen.evaluate(
+                "() => Boolean(document.querySelector('[data-name=tree-provider-folder-retry]'))",
+            );
+            const spareRef = await findTreeRowRef(ctx, "spare");
+            await ctx.app.settings.set("mneme.enabled", false);
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[CONFIG_PAGE_ID].editor.running,
+                (running) => running === false,
+                { timeout: 30000 },
+            );
+            try {
+                await ctx.app.window.screen.click({ ref: spareRef });
+                await ctx.app.window.screen.pressKey("ArrowRight");
+                await ctx.waitFor(() => ctx.app.window.screen.evaluate(
+                    "() => [...document.querySelectorAll('[role=treeitem]')].find((row) => row.innerText.includes('spare'))?.getAttribute('aria-expanded')",
+                ), (expanded) => expanded === "true", { message: "spare is expanded" });
+                await ctx.waitFor(folderRetry, Boolean,
+                    { timeout: 10000, message: "a folder that cannot be listed offers Retry" });
+            } finally {
+                await enableMneme(ctx);
+            }
+            await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]');
+            await ctx.waitFor(folderRetry, (shown) => !shown, { timeout: 10000 });
+
             const documentRef = await findTreeRowRef(ctx, "mneme-fixture.md");
             await ctx.app.window.screen.click({ ref: documentRef });
             // A document opens in the same page, which navigates from Mneme Root to the Markdown view.

@@ -60,7 +60,7 @@ function pushEditGroup(
             onClick: () => actions.rename(item),
         });
     }
-    if (allowRenameDelete && policy.canDelete) {
+    if (allowRenameDelete && policy.canDeleteItem(item)) {
         items.push({
             id: "delete",
             label: t("menus.delete"),

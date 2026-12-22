@@ -25,6 +25,7 @@ type ChromeState = Pick<
     | "excludePattern"
     | "showFilters"
     | "isSearching"
+    | "error"
     | "filesSearched"
     | "totalMatches"
     | "totalFiles"
@@ -136,6 +137,7 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
             excludePattern: state.excludePattern,
             showFilters: state.showFilters,
             isSearching: state.isSearching,
+            error: state.error,
             filesSearched: state.filesSearched,
             totalMatches: state.totalMatches,
             totalFiles: state.totalFiles,
@@ -222,6 +224,7 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
     private statusText(state: ChromeState): string {
         if (state.isSearching) return t("menus.searchingFiles", { count: state.filesSearched });
         if (!state.query.trim()) return "";
+        if (state.error) return t("menus.searchFailed", { error: state.error });
         if (state.totalFiles === 0) return t("menus.noResults");
         const text = state.truncated
             ? t("menus.truncatedResultSummary", {
@@ -232,14 +235,14 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
         return text;
     }
 
-    private applyArm(state: Pick<FileSearchInternalState, "query" | "isSearching">): void {
+    private applyArm(state: Pick<FileSearchInternalState, "query" | "isSearching" | "error">): void {
         if (this.filtered.length > 0) {
             this.pooledRows?.enter();
         } else {
             this.pooledRows?.leave();
         }
 
-        const showEmpty = Boolean(this.filtered.length === 0 && state.query.trim() && !state.isSearching);
+        const showEmpty = Boolean(this.filtered.length === 0 && state.query.trim() && !state.isSearching && !state.error);
         this.emptyHost.toggleAttribute("data-hidden", !showEmpty);
     }
 

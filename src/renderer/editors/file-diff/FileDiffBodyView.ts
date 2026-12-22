@@ -20,10 +20,10 @@ import {
 import type { FileDiffEditor, RevSel } from "./FileDiffEditor";
 import "../../uikit/Button/Button.css";
 
-type BodyProjection = Pick<FileDiffBodyState, "fromText" | "toText">;
+type BodyProjection = Pick<FileDiffBodyState, "fromText" | "toText" | "toRev">;
 
 function selectBodyProjection(state: FileDiffBodyState): BodyProjection {
-    return { fromText: state.fromText, toText: state.toText };
+    return { fromText: state.fromText, toText: state.toText, toRev: state.toRev };
 }
 
 type HostProjection = Pick<TextFileEditorModelState, "gitRepo" | "language" | "filePath">;
@@ -146,6 +146,8 @@ export class FileDiffBodyView extends VanillaView<FileDiffBodyProps> {
     private readonly languageGate: DepsGate = createDepsGate();
     private bodyProjection: BodyProjection;
     private revision: RevSel;
+    /** `toRev` of the text the diff editor holds. */
+    private appliedToRev = "";
     private hostProjection: HostProjection = EMPTY_HOST_PROJECTION;
     private boundHost: FileDiffEditor["host"] = null;
     private hostUnsubscribe: (() => void) | undefined;
@@ -208,15 +210,17 @@ export class FileDiffBodyView extends VanillaView<FileDiffBodyProps> {
 
     private syncCurrentBody(): void {
         this.syncHostBinding();
-        const { fromText, toText } = this.bodyProjection;
+        const { fromText, toText, toRev } = this.bodyProjection;
         const { filePath, gitRepo, language } = this.hostProjection;
         const branchKey = gitRepo && filePath ? "diff" : "empty";
         const branchChanged = this.syncBranch(branchKey, fromText, toText, language);
 
-        const diffDependencies = [filePath, fromText, gitRepo, toText];
+        const diffDependencies = [filePath, fromText, gitRepo, toText, toRev];
         if (this.diffValuesGate.changed(diffDependencies)) {
             if (gitRepo && filePath) {
-                this.activeDiffHost?.setDiffValues(fromText, toText);
+                // Another revision replaces the text without an undo entry.
+                this.activeDiffHost?.setDiffValues(fromText, toText, toRev !== this.appliedToRev);
+                this.appliedToRev = toRev;
             }
         }
 
@@ -228,6 +232,7 @@ export class FileDiffBodyView extends VanillaView<FileDiffBodyProps> {
         }
 
         if (branchChanged) {
+            this.appliedToRev = toRev;
             this.diffValuesGate.prime(diffDependencies);
             this.languageGate.prime(languageDependencies);
         }
@@ -314,7 +319,8 @@ export class FileDiffBodyView extends VanillaView<FileDiffBodyProps> {
             fromText,
             toText,
             language,
-            readOnly: this.revision.kind !== "unstaged",
+            // Editable only when the working tree is chosen and its text is the one shown.
+            readOnly: !(this.revision.kind === "unstaged" && this.bodyProjection.toRev === "unstaged"),
         };
     }
 

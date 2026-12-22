@@ -122,6 +122,8 @@ export const menusCatalog = {
     deletingProgress: { message: "Deleting {done} of {total}: {name}", note: "Deletion progress status; `{name}` is the current file or folder name." },
     movingProgress: { message: "Moving {done} of {total}: {name}", note: "Move progress status; `{name}` is the current file or folder name." },
     retry: { message: "Retry" },
+    searchFailed: { message: "Search failed: {error}" },
+    itemsAlreadyInFolder: { message: { one: "The item is already in this folder.", other: "The items are already in this folder." } },
     closePage: { message: "Close page" },
     contentLoadingProgress: { message: "Content loading progress" },
     closeSearch: { message: "Close Search" },

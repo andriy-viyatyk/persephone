@@ -676,10 +676,14 @@ the row is opened, rather than trusting the `target` cached for its displayed ic
 This lets Explorer and Folder View honor a trust or manifest refresh without relisting; icons
 update on the next listing. The root row uses the same folder-presentation helper through the
 provider's optional `describeRoot()` hint, so it shows the same board or editor folder icon as a
-child row for that folder; providers without the hint keep the default root folder icon. The
-synthetic parent row keeps Folder View even when its parent folder is claimed. It is privately
-marked when listed, with a category-parent check covering copies that pass through a facade and
-drop the private marker.
+child row for that folder; providers without the hint keep the default root folder icon.
+
+`provider.list()` returns real children only, and it throws when it cannot read the folder; the tree
+and the folder page show the error with Retry. The `..` row belongs to the folder page:
+`parentRowFor(provider, category)` in `content/tree-providers/parent-row.ts` builds it for any
+provider when the category is strictly below the root (`TreePathSemantics.parentWithin`), and
+`isParentRowOf` recognizes it, including a copy that passed through the scripting facade. It opens
+the parent's folder view, even when the parent folder is claimed.
 
 The UIKit `Breadcrumb` is used with its opt-in `clipStart` prop: on overflow it shrinks within the toolbar row and clips the **start** (root) side, keeping the trailing (current) folder visible. See [`uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md) for the component contract.
 
@@ -691,9 +695,18 @@ it, the same gestures work in both. `CategoryEditor` gates this with the shared
 policy the Explorer tree reads. Folder pages whose provider does not allow the plural actions, such
 as Archive and Mneme, stay single-select.
 
-**File safety** (tree and folder page) — the `..` row is never an item (`parent-row.ts`); New and Rename go
-through `resolveNewChild`, which never replaces an existing item; a tree with a trash capability (local files)
-deletes to the Recycle Bin / Trash and asks a separate question before a permanent delete (`delete-actions.ts`).
+**File safety** (tree and folder page) — the `..` row is never an item: the folder page keeps it apart from
+the listed items, so selection, delete, copy and drag cannot reach it (it can be opened and dropped on). New
+and Rename go through `resolveNewChild`, which never replaces an existing item; a tree with a trash capability
+(local files) deletes to the Recycle Bin / Trash and asks a separate question before a permanent delete
+(`delete-actions.ts`). An overwrite check that cannot list the target stops the action with a message, and
+items that already sit in the target folder are left out (`itemsToBring`, `isAlreadyInFolder` in
+`api/copy-files.ts`).
+
+**Link trees** expose `TreeLinkCapability` (`treeLinkCapability(provider)`): their items are links, not files,
+so delete and move take the item (two links can share an href). The policy offers no New File, and
+`policy.canDeleteItem(item)` refuses a category (`isLinkCategory`). `LinkCollection` owns the data rules
+(`isInCategory`, `movedCategoryPath`); `LinkEditor` asks the user before a category move.
 
 What the gate turns on:
 

@@ -15,12 +15,13 @@ import { createLinkData } from "../../../shared/link-data";
 import { LinkTreeProvider } from "./LinkTreeProvider";
 import { englishMessage, t, untranslated } from "../../../shared/i18n/t";
 import type { ILinkSource, LinkItem, LinkEditorData, LinkViewMode } from "./linkTypes";
-import { LinkCollection, type LinkFilterCriteria } from "./link-collection";
+import { LinkCollection, isInCategory, movedCategoryPath, type LinkFilterCriteria } from "./link-collection";
 import { LinkImporter } from "./link-importer";
 import { showEditLinkDialog } from "./EditLinkDialog";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 
 const IMPORT_ALL = englishMessage("links.importAll");
+const MAX_LISTED_FOLDERS = 5;
 import type { ImageRoute } from "./routed-src";
 import { isBoardContextSourceId } from "../base/editor-ids";
 import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
@@ -519,9 +520,10 @@ export class LinkEditor
 
     private createLinkItem(link?: Partial<LinkItem>): LinkItem {
         const defaults = this.getLinkDefaults();
-        const category = link?.category || defaults.category || "";
-        const tags = link?.tags?.length ? link.tags : defaults.tags || [];
-        const title = link?.title || defaults.title || "";
+        // Defaults only for omitted values: an empty string or list the caller gave stays empty.
+        const category = link?.category ?? defaults.category ?? "";
+        const tags = link?.tags ?? defaults.tags ?? [];
+        const title = link?.title ?? defaults.title ?? "";
         return {
             id: crypto.randomUUID(),
             title,
@@ -530,6 +532,7 @@ export class LinkEditor
             tags,
             isDirectory: false,
             imgSrc: link?.imgSrc,
+            target: link?.target,
         };
     }
 
@@ -543,22 +546,9 @@ export class LinkEditor
         items: ILink[],
         opts?: { moveExistingToCategory?: string },
     ): Promise<void> => {
-        let movedCount = 0;
         const SCAN_LIMIT = 100;
-        const onExistingMoved = (link: LinkItem, category: string): void => {
-            const current = this.getLinkById(link.id);
-            if (current && current.category !== category) {
-                this.moveLinkToCategory(current.id, category);
-                movedCount++;
-            }
-        };
-        let prepared = await this.importer.prepare(
-            items,
-            this.state.get().data.links,
-            opts?.moveExistingToCategory,
-            onExistingMoved,
-            SCAN_LIMIT,
-        );
+        const target = opts?.moveExistingToCategory;
+        let prepared = await this.importer.prepare(items, this.state.get().data.links, target, SCAN_LIMIT);
 
         if (prepared.limitReached) {
             const choice = await ui.confirm(
@@ -566,32 +556,31 @@ export class LinkEditor
                 { title: t("links.importFolderTitle"), buttons: [IMPORT_ALL, DialogButton.cancel] },
             );
             if (choice !== IMPORT_ALL) return;
-            prepared = await this.importer.prepare(
-                items,
-                this.state.get().data.links,
-                opts?.moveExistingToCategory,
-                onExistingMoved,
-                0,
-            );
+            prepared = await this.importer.prepare(items, this.state.get().data.links, target, 0);
         }
 
-        const allLinks = prepared.links;
-
-        if (!allLinks.length) {
-            app.ui.notify(
-                movedCount
-                    ? t("links.movedLinks", { count: movedCount })
-                    : t("links.allLinksAlreadyExist"),
-                "info",
-            );
-            return;
+        // Nothing changes before this point, so Cancel leaves the collection as it was.
+        let moved = 0;
+        for (const { id, category } of prepared.moves) {
+            if (this.collection.moveToCategory(id, category)) moved++;
         }
+        const added = prepared.links;
+        if (added.length) this.collection.addMany(added.map((link) => this.createLinkItem(link)));
+        if (moved || added.length) this.publish();
 
-        this.collection.addMany(allLinks.map((link) => this.createLinkItem(link)));
-        this.publish();
-
-        if (allLinks.length > 1) {
-            app.ui.notify(t("links.importedLinks", { count: allLinks.length }), "info");
+        const { unreadable } = prepared;
+        if (unreadable.length) {
+            const names = unreadable.slice(0, MAX_LISTED_FOLDERS);
+            const remaining = unreadable.length - names.length;
+            if (remaining > 0) names.push(t("menus.andMoreItems", { count: remaining }));
+            app.ui.notify(t("links.foldersNotImported", { names: names.join(", ") }), "warning");
+        }
+        if (added.length > 1) {
+            app.ui.notify(t("links.importedLinks", { count: added.length }), "info");
+        } else if (!added.length && moved) {
+            app.ui.notify(t("links.movedLinks", { count: moved }), "info");
+        } else if (!added.length && !unreadable.length) {
+            app.ui.notify(t("links.allLinksAlreadyExist"), "info");
         }
     };
 
@@ -627,19 +616,10 @@ export class LinkEditor
     };
 
     moveCategory = async (fromCategory: string, toCategory: string): Promise<void> => {
-        if (!fromCategory) return;
-        if (fromCategory === toCategory) return;
-        if (toCategory.startsWith(fromCategory + "/")) return;
-
-        const leafName = fromCategory.split("/").pop() || "";
-        const newCategory = toCategory ? `${toCategory}/${leafName}` : leafName;
-
-        if (newCategory === fromCategory) return;
-
-        const links = this.state.get().data.links;
-        const count = links.filter(
-            (l) => l.category === fromCategory || l.category.startsWith(fromCategory + "/"),
-        ).length;
+        const newCategory = movedCategoryPath(fromCategory, toCategory);
+        if (newCategory === undefined) return;
+        const count = this.state.get().data.links.filter((l) => isInCategory(l.category, fromCategory)).length;
+        if (!count) return;
 
         const result = await ui.confirm(
             t("links.moveCategoryConfirmation", { count, ...{ fromCategory, toCategory: newCategory } }),
@@ -648,13 +628,11 @@ export class LinkEditor
 
         if (result !== DialogButton.move) return;
 
-        this.collection.moveCategory(fromCategory, toCategory);
+        if (this.collection.moveCategory(fromCategory, toCategory) === undefined) return;
         this.publish((s) => {
-            const sel = s.selectedCategory;
-            if (sel === fromCategory) {
-                s.selectedCategory = newCategory;
-            } else if (sel.startsWith(fromCategory + "/")) {
-                s.selectedCategory = newCategory + sel.slice(fromCategory.length);
+            const selected = s.selectedCategory;
+            if (selected && isInCategory(selected, fromCategory)) {
+                s.selectedCategory = newCategory + selected.slice(fromCategory.length);
             }
         });
     };

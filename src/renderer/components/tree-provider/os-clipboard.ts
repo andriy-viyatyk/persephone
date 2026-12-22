@@ -16,7 +16,7 @@ import { treeActionPolicy } from "../../content/tree-providers/tree-provider-cap
 import { errMessage } from "../../../shared/utils";
 import type { ClipboardFileList } from "../../../ipc/clipboard-ipc";
 import { writeLocalTreeClipboard } from "./tree-clipboard";
-import { confirmOverwriteClashes } from "./tree-drop-actions";
+import { confirmOverwriteClashes, itemsToBring } from "./tree-drop-actions";
 
 /** Put N files/folders on the OS clipboard (Windows Explorer can paste them).
  *  `cut: true` marks them for move — pasting (here or in Explorer) relocates them. */
@@ -55,14 +55,16 @@ export async function pasteOsClipboardInto(
 
     // Collision confirm BEFORE the progress overlay (same wording as the
     // drag-drop import in TreeProviderViewModel.importFiles).
-    if (!await confirmOverwriteClashes(provider, targetDir, clip.paths.map((p) => fpBasename(p)), "items")) return false;
+    const paths = itemsToBring(clip.paths, (path) => path, targetDir);
+    if (!paths.length) return false;
+    if (!await confirmOverwriteClashes(provider, targetDir, paths.map((path) => fpBasename(path)), "items")) return false;
 
     const progress = await ui.createProgress(move
         ? t("menus.movingProgressTitle")
         : t("menus.copyingProgressTitle"));
     try {
         const result = await progress.show(
-            copyPathsInto(clip.paths, targetDir, {
+            copyPathsInto(paths, targetDir, {
                 move,
                 onProgress: (done, total, name) => {
                     progress.label = move

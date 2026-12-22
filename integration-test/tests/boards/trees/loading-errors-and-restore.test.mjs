@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { elementShown, explorerTreeRows } from "../../helpers/sidebar-helpers.mjs";
 
 const BOARD = "trees/tree-board";
 
@@ -89,6 +90,65 @@ export default [
         }
     }, { requires: ["launch"] }),
 
+    test("Retry reloads a board folder that failed to refresh", async (ctx) => {
+        const retry = '[data-name="tree-provider-folder-retry"]';
+        await withTree(ctx, async ({ id, service, board }) => {
+            const explorer = ctx.app.pages[id].panels.explorer;
+            await explorer.expand("/docs");
+            await explorer.expand("/docs/nested");
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("guide.txt"));
+            await service({ op: "fail-list", path: "/docs/nested", value: true });
+            await board.editor.evaluate(REFRESH_TREE);
+            await ctx.waitFor(() => elementShown(ctx, retry), Boolean, { message: "the folder offers Retry" });
+            ctx.expect((await explorerTreeRows(ctx)).includes("guide.txt")).toBe(true);
+
+            await service({ op: "fail-list", path: "/docs/nested", value: false });
+            await ctx.app.window.screen.click(retry);
+            await ctx.waitFor(() => elementShown(ctx, retry), (shown) => !shown,
+                { timeout: 10000, message: "Retry reloads the folder and the button goes away" });
+            ctx.expect((await explorerTreeRows(ctx)).includes("guide.txt")).toBe(true);
+        });
+    }, { requires: ["launch"] }),
+
+    test("text typed while a tree rebuilds filters the rebuilt rows", async (ctx) => {
+        const view = '[data-type="tree-provider-view"]';
+        const input = '[data-name="tree-provider-search-input"] input';
+        await withTree(ctx, async ({ id, service, board }) => {
+            await ctx.app.pages[id].panels.explorer.expand("/data");
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("sample.json"));
+            await ctx.app.window.screen.pressKey("Control+f", { target: view });
+            await ctx.app.window.screen.type(input, "rea");
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("readme.md") && !rows.includes("sample.json"));
+            try {
+                // The new root listing has this row. It shows once the held forced reload below is released.
+                await service({ op: "add-file", path: "/sample-new.txt" });
+                await service({ op: "hold-next-list", path: "/" });
+                await board.editor.evaluate(`() => { window.treeRefresh = (${REFRESH_TREE})(); return true; }`);
+                await ctx.waitFor(() => service({ op: "held-lists" }), (held) => held.count === 1);
+
+                await ctx.app.window.screen.type(input, "sam");
+                ctx.expect(await ctx.app.window.screen.evaluate(`() => document.querySelector('${input}').value`)).toBe("sam");
+                // The forced reload of "/" that follows the build is held too: it would filter the rows again.
+                await service({ op: "hold-next-list", path: "/" });
+                await service({ op: "release-lists" });
+                // It arrives after the build was published.
+                await ctx.waitFor(() => service({ op: "held-lists" }), (held) => held.count === 1);
+
+                // The build keeps the old rows of an open folder until that reload, filtered by the box text.
+                await ctx.waitFor(() => explorerTreeRows(ctx),
+                    (rows) => rows.includes("sample.json") && !rows.includes("readme.md"),
+                    { timeout: 10000, message: "the rebuilt tree is filtered by the text in the box" });
+
+                await service({ op: "release-lists" });
+                await ctx.waitFor(() => explorerTreeRows(ctx),
+                    (rows) => rows.includes("sample-new.txt") && !rows.includes("readme.md"),
+                    { timeout: 10000, message: "the reloaded root is filtered by the text in the box" });
+            } finally {
+                await service({ op: "release-lists" });
+            }
+        });
+    }, { requires: ["launch"] }),
+
     test("both connection descriptors restore their tree, expansion, and selected item after restart", async (ctx) => {
         const root = fixtureBoard(ctx, BOARD);
         let board;
@@ -156,6 +216,27 @@ export default [
         }
     }, { requires: ["launch"] }),
 ];
+
+const REFRESH_TREE = 'async () => await window.persephone.refreshTree({ type: "test/tree", config: { conn: "a" } })';
+
+/** Open the fixture tree, run `body`, then close the pages and untrust the board. */
+async function withTree(ctx, body) {
+    const root = fixtureBoard(ctx, BOARD);
+    let board;
+    try {
+        await trustFixtureBoard(ctx, root);
+        board = await openBoardPage(ctx, root);
+        const id = await openTree(ctx, board);
+        const service = (request) => board.editor.evaluate(
+            `async () => await window.persephone.service.request(${JSON.stringify(request)})`,
+        );
+        await body({ id, board, service });
+    } finally {
+        for (const id of await treePageIds(ctx)) await ctx.app.pages.closePage(id).catch(() => undefined);
+        await closeBoardPage(ctx, board?.id);
+        await untrustBoard(ctx, root);
+    }
+}
 
 // Board-tree paths resolve only after their parent is listed, so wait for the root listing.
 async function openTree(ctx, ...args) {

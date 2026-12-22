@@ -60,7 +60,8 @@ export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostPr
         editor.updateOptions(props.options ?? {});
     }
 
-    public setDiffValues(original: string, modified: string): void {
+    /** `replaceModified` sets the modified side without an undo entry (another document version). */
+    public setDiffValues(original: string, modified: string, replaceModified = false): void {
         const editor = this.assertReady();
         const originalModel = this.ownedOriginal;
         const modifiedModel = this.ownedModified;
@@ -73,7 +74,7 @@ export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostPr
             if (originalModel.getValue() !== original) originalModel.setValue(original);
             if (modifiedModel.getValue() === modified) return;
             const modifiedEditor = editor.getModifiedEditor();
-            if (modifiedEditor.getOption(monaco.editor.EditorOption.readOnly)) {
+            if (replaceModified || modifiedEditor.getOption(monaco.editor.EditorOption.readOnly)) {
                 modifiedEditor.setValue(modified);
             } else {
                 modifiedEditor.executeEdits("external-sync", [{

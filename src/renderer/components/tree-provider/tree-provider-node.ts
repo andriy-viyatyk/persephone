@@ -30,6 +30,13 @@ export function findNode(
     return null;
 }
 
+/** Every node with this href, in tree order. */
+export function findNodes(tree: TreeProviderNode | null | undefined, href: string): TreeProviderNode[] {
+    if (!tree) return [];
+    const own = sameHref(tree.data.href, href) ? [tree] : [];
+    return own.concat(...(tree.items ?? []).map((child) => findNodes(child, href)));
+}
+
 export function findParent(tree: TreeProviderNode | null, href: string): TreeProviderNode | null {
     if (!tree || !tree.items) return null;
     for (const child of tree.items) {

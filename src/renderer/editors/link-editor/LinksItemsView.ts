@@ -10,6 +10,8 @@ import type { LinkViewMode } from "./linkTypes";
 
 export interface LinkCollectionViewProps {
     links: ILink[];
+    /** A navigation row: no buttons, menu, drag or selection. */
+    parentRow?: ILink;
     selectedId?: string;
     selectedIds?: ReadonlySet<string>;
     getId?: (link: ILink) => string;

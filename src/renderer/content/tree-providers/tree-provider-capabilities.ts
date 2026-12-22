@@ -48,6 +48,21 @@ export function treeTrashCapability(provider: ITreeProvider): TreeTrashCapabilit
     return (provider as ITreeProvider & { trash?: TreeTrashCapability }).trash;
 }
 
+/** A tree whose items are links, not files: operations take the item, because two links can share an href. */
+export interface TreeLinkCapability {
+    deleteLink(item: ILink): Promise<void>;
+    moveLinks(items: ILink[], category: string): Promise<void>;
+}
+
+export function treeLinkCapability(provider: ITreeProvider): TreeLinkCapability | undefined {
+    return (provider as ITreeProvider & { links?: TreeLinkCapability }).links;
+}
+
+/** A category row of a link tree. A saved link can point to a folder (`isDirectory`), but only links have an id. */
+export function isLinkCategory(provider: ITreeProvider, item: Pick<ILink, "id" | "isDirectory">): boolean {
+    return !!treeLinkCapability(provider) && item.isDirectory && item.id === undefined;
+}
+
 export type ClassifiedTreeWatchBatch =
     | { relist: Array<{ href: string; changedPaths?: string[] }> }
     | { rebuild: true };
@@ -107,6 +122,8 @@ export interface TreeActionPolicy {
     /** The provider supplies a live clipboard source (`transfer.createClipboardSource`). */
     readonly canDownload: boolean;
     readonly canDelete: boolean;
+    /** Delete is offered for this item: a link tree deletes links, never a category. */
+    canDeleteItem(item: Pick<ILink, "id" | "isDirectory">): boolean;
     /** What the Delete action does: move to the Recycle Bin / Trash, or remove through `deleteItem`. */
     readonly deleteMode: "trash" | "direct";
     readonly canRename: boolean;
@@ -133,6 +150,7 @@ export function treeActionPolicy(provider: ITreeProvider): TreeActionPolicy {
         : transfer?.createClipboardSource ? "snapshot" : "none";
     const writable = !!provider.writable;
     const canDelete = writable && !!provider.deleteItem;
+    const links = treeLinkCapability(provider);
     return {
         pathSemantics,
         localFilesystem,
@@ -143,9 +161,10 @@ export function treeActionPolicy(provider: ITreeProvider): TreeActionPolicy {
         canPaste: localFilesystem || (clipboard === "snapshot" && writable),
         canDownload: !!transfer?.createClipboardSource,
         canDelete,
+        canDeleteItem: (item) => canDelete && !isLinkCategory(provider, item),
         deleteMode: treeTrashCapability(provider) ? "trash" : "direct",
         canRename: writable && !!provider.rename,
-        canCreateFile: writable && !!provider.addItem,
+        canCreateFile: writable && !!provider.addItem && !links,
         canCreateFolder: writable && !!provider.mkdir,
         osDrag: localFilesystem,
         multiSelect: clipboard !== "none",

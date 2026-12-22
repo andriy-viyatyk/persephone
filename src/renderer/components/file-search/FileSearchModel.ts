@@ -70,6 +70,8 @@ export interface FileSearchState {
 export interface FileSearchInternalState
     extends Omit<FileSearchState, "results"> {
     isSearching: boolean;
+    /** Why the last search failed. Not saved: the saved state is the last completed search. */
+    error: string | null;
     filesSearched: number;
     /** Bumped once per arriving batch — the view's cue to rebuild its filtered rows. */
     resultsVersion: number;
@@ -86,6 +88,7 @@ export const defaultFileSearchState: FileSearchInternalState = {
     showFilters: false,
     searchFolder: "",
     isSearching: false,
+    error: null,
     totalMatches: 0,
     totalFiles: 0,
     filesSearched: 0,
@@ -114,6 +117,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
             ? {
                   ...savedState,
                   isSearching: false,
+                  error: null,
                   filesSearched: 0,
                   resultsVersion: 0,
                   firstChangedRow: 0,
@@ -203,6 +207,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
             if (data.searchId !== this.currentSearchId) return;
             this.state.update((s) => {
                 s.isSearching = false;
+                s.error = data.message;
             });
             console.error("Search error:", data.message);
         });
@@ -224,6 +229,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
         this.allResults = [];
         this.state.update((s) => {
             s.isSearching = true;
+            s.error = null;
             s.totalMatches = 0;
             s.totalFiles = 0;
             s.filesSearched = 0;
@@ -257,6 +263,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
             this.currentSearchId = null;
             this.state.update((s) => {
                 s.isSearching = false;
+                s.error = null;
             });
         }
     };
@@ -286,6 +293,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
             this.cancelSearch();
             this.allResults = [];
             this.state.update((s) => {
+                s.error = null;
                 s.totalMatches = 0;
                 s.totalFiles = 0;
                 s.filesSearched = 0;
@@ -368,6 +376,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
             s.includePattern = "";
             s.excludePattern = "";
             s.isSearching = false;
+            s.error = null;
             s.totalMatches = 0;
             s.totalFiles = 0;
             s.filesSearched = 0;

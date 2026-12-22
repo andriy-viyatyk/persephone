@@ -1062,6 +1062,7 @@
     "links.discoveredImages": "Felfedezett képek",
     "links.edit": "Szerkesztés",
     "links.editLink": "Hivatkozás szerkesztése",
+    "links.foldersNotImported": "Ezeket a mappákat nem sikerült beolvasni, ezért belőlük semmi sem lett importálva: {names}",
     "links.footerFilteredLinkCount": {
       "one": "{shown}/{count} hivatkozás",
       "other": "{shown}/{count} hivatkozás"
@@ -1190,6 +1191,10 @@
     "menus.deleteConfirmation": "Törlés megerősítése",
     "menus.deleteCount": "Törlés ({count})",
     "menus.deleteItemConfirmation": "Biztosan törlöd a(z) „{title}” elemet?",
+    "menus.itemsAlreadyInFolder": {
+      "one": "Az elem már ebben a mappában van.",
+      "other": "Az elemek már ebben a mappában vannak."
+    },
     "menus.moveToRecycleBin": "Áthelyezés a Lomtárba",
     "menus.moveToTrash": "Áthelyezés a Kukába",
     "menus.moveToRecycleBinConfirmation": "Áthelyezed a(z) „{title}” elemet a Lomtárba?",
@@ -1218,6 +1223,7 @@
     },
     "menus.deletePermanentlyQuestion": "Végleg törlöd? Ez nem vonható vissza.",
     "menus.deletePermanently": "Végleges törlés",
+    "menus.searchFailed": "A keresés sikertelen: {error}",
     "menus.trashReasonNetwork": "Hálózati helyen található.",
     "menus.trashReasonUnsupportedDrive": "Ezen a meghajtón nincs Lomtár.",
     "menus.trashReasonBinDisabled": "A Lomtár ki van kapcsolva.",
@@ -3367,6 +3373,7 @@
     "links.discoveredImages": "b1e21fc3",
     "links.edit": "c2c76cb1",
     "links.editLink": "a8d99ba7",
+    "links.foldersNotImported": "73d29633",
     "links.footerFilteredLinkCount": "e54ff6b6",
     "links.footerLinkCount": "a1c57c90",
     "links.imageNumber": "71082369",
@@ -3480,6 +3487,7 @@
     "menus.deleteConfirmation": "931a87ff",
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
+    "menus.itemsAlreadyInFolder": "0a9e86fe",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",
     "menus.moveToRecycleBinConfirmation": "8dd14b7b",
@@ -3493,6 +3501,7 @@
     "menus.andMoreItems": "bde1f76f",
     "menus.deletePermanentlyQuestion": "ebf28a43",
     "menus.deletePermanently": "d8100383",
+    "menus.searchFailed": "c6955c64",
     "menus.trashReasonNetwork": "3d95a91b",
     "menus.trashReasonUnsupportedDrive": "83e46386",
     "menus.trashReasonBinDisabled": "ba8f2fb3",

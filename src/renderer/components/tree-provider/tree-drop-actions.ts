@@ -9,11 +9,11 @@
 
 import type { IFileLink, ILink, ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
 import { ui } from "../../api/ui";
-import { copyPathsInto } from "../../api/copy-files";
-import { fpDirname, fpIsInside } from "../../core/utils/file-path";
+import { copyPathsInto, isAlreadyInFolder } from "../../api/copy-files";
+import { fpBasename, fpDirname, fpIsInside } from "../../core/utils/file-path";
 import { hrefCompareKey } from "../../../shared/path-containment";
 import { pruneNestedItems } from "./plural-actions";
-import { treeActionPolicy, treePathSemantics, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { isLinkCategory, treeActionPolicy, treeLinkCapability, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
@@ -101,12 +101,27 @@ export async function moveTreeItemsWithResults(
     return outcomes;
 }
 
-export async function copyLocalItemsInto(provider: ITreeProvider, items: ILink[], target: DropTarget): Promise<boolean> {
-    if (!treeActionPolicy(provider).localFilesystem || !items.length) return false;
+/** Leaves out the items that already sit in `targetDir`; says so when that leaves nothing to bring. */
+export function itemsToBring<T>(items: T[], pathOf: (item: T) => string | undefined, targetDir: string): T[] {
+    const rest = items.filter((item) => {
+        const path = pathOf(item);
+        return !path || !isAlreadyInFolder(path, targetDir);
+    });
+    if (items.length && !rest.length) {
+        ui.notify(t("menus.itemsAlreadyInFolder", { count: items.length }), "info");
+    }
+    return rest;
+}
+
+export async function copyLocalItemsInto(provider: ITreeProvider, sourceItems: ILink[], target: DropTarget): Promise<boolean> {
+    if (!treeActionPolicy(provider).localFilesystem) return false;
+    const items = itemsToBring(sourceItems, (item) => item.href, target.path);
+    if (!items.length) return false;
     const button = await ui.confirm(t("dialogs.treeTransferLocalCopyConfirm", {
         countLabel: t("dialogs.treeTransferItemCount", { count: items.length }), target: target.title,
     }), { title: t("dialogs.treeTransferTitle"), buttons: [DialogButton.copy, DialogButton.cancel] });
     if (button !== DialogButton.copy) return true;
+    if (!await confirmOverwriteClashes(provider, target.path, items.map((item) => fpBasename(item.href)), "items")) return true;
     const progress = await ui.createProgress(t("menus.copyingProgressTitle"));
     try {
         const result = await progress.show(copyPathsInto(items.map((item) => item.href), target.path, {
@@ -315,7 +330,7 @@ async function showTransferSummary(items: TreeTransferResult["items"]): Promise<
 
 /**
  * Move `sourceItems` into `target`. Branch order is load-bearing:
- *   1. `moveToCategory` — link/catalog providers, batch, no confirm.
+ *   1. The link capability (by item), then `moveToCategory` — link/catalog providers, batch, no confirm.
  *   2. `treeActionPolicy(provider).localFilesystem` — the file provider (hrefs are absolute paths): batch move via
  *      `copyPathsInto`, i.e. the same machinery the clipboard paste and the OS-file drop use,
  *      so N items move with one confirm, one progress overlay and collected per-item failures.
@@ -336,8 +351,10 @@ export async function moveItemsInto(
     const targetPath = target.path;
 
     // Separate directory (category) items from regular link items
-    const dirItems = sourceItems.filter((i) => i.isDirectory);
-    const linkItems = sourceItems.filter((i) => !i.isDirectory);
+    const links = treeLinkCapability(provider);
+    const isCategory = (item: ILink) => links ? isLinkCategory(provider, item) : item.isDirectory;
+    const dirItems = sourceItems.filter(isCategory);
+    const linkItems = sourceItems.filter((i) => !isCategory(i));
     const dirsHandled = !!(provider.renameCategoryPath && dirItems.length);
 
     // Move category sub-trees via renameCategoryPath (link providers)
@@ -350,7 +367,9 @@ export async function moveItemsInto(
     // Items still needing handling: links always, dirs only if not handled above
     const remaining = dirsHandled ? linkItems : sourceItems;
 
-    if (provider.moveToCategory && remaining.length) {
+    if (links && remaining.length) {
+        await links.moveLinks(remaining, targetPath);
+    } else if (provider.moveToCategory && remaining.length) {
         await provider.moveToCategory(remaining.map((i) => i.href), targetPath);
     } else if (treeActionPolicy(provider).localFilesystem && remaining.length) {
         if (!(await moveFilesInto(provider, remaining, target))) return false;
@@ -378,15 +397,23 @@ export async function moveItemsInto(
 
 /** Batch "overwrite N existing items?" prompt. Lists `targetPath`, compares names with `hrefCompareKey`
  *  (case-insensitive on Windows), and asks once. `wording` picks the text pair: "items" = menus.overwriteItems /
- *  menus.overwrite, "files" = menus.overwriteFiles / menus.overwriteFilesTitle. Returns false only when the user
- *  cancels. Per-item conflict handling (overwrite / keep both / skip) stays in TreeTransfer. */
+ *  menus.overwrite, "files" = menus.overwriteFiles / menus.overwriteFilesTitle. Returns false when the user
+ *  cancels or the folder cannot be listed. Per-item conflict handling (overwrite / keep both / skip) stays in TreeTransfer. */
 export async function confirmOverwriteClashes(
     provider: ITreeProvider,
     targetPath: string,
     names: string[],
     wording: "items" | "files",
 ): Promise<boolean> {
-    const existing = new Set((await provider.list(targetPath)).map((l) => hrefCompareKey(l.title)));
+    let listed: ILink[];
+    try {
+        listed = await provider.list(targetPath);
+    } catch (error: unknown) {
+        // A folder that cannot be listed never means "no clash".
+        ui.notify(errMessage(error, t("menus.failedToLoadItems")), "warning");
+        return false;
+    }
+    const existing = new Set(listed.map((l) => hrefCompareKey(l.title)));
     const clashing = names.filter((name) => existing.has(hrefCompareKey(name)));
     if (!clashing.length) return true;
     const values = { count: clashing.length, names: clashing.join(", ") } as never;
@@ -415,11 +442,9 @@ async function moveFilesInto(
     // Prune again rather than trusting the sender: a drag from a tree arrives pruned
     // (dragItemsFor), but a cross-window drop is a raw payload.
     const targets = pruneNestedItems(items);
-    const sem = treePathSemantics(provider);
-
     // Sources already sitting in the target folder are pure no-ops — skip them silently
     // (copyPathsInto does the same, but filtering here keeps them out of the confirm count).
-    const moving = targets.filter((i) => !sem.same(sem.parent(i.href), targetPath));
+    const moving = targets.filter((i) => !isAlreadyInFolder(i.href, targetPath));
     if (!moving.length) return false;
 
     // A folder can't move into itself or one of its own descendants — copyPathsInto throws
@@ -492,13 +517,14 @@ export async function importFilesInto(
  *  straight to `importFilesInto`. Returns true when the caller should re-list. */
 export async function dropOsFilesInto(
     provider: ITreeProvider,
-    items: IFileLink[],
+    droppedItems: IFileLink[],
     target: DropTarget,
 ): Promise<boolean> {
     if (!provider.writable || !treeActionPolicy(provider).localFilesystem) return false;
-    if (!items.length) return false;
 
     const targetDir = target.path;
+    const items = itemsToBring(droppedItems, (item) => item.filePath, targetDir);
+    if (!items.length) return false;
     const paths = items.map((i) => i.filePath).filter((p): p is string => !!p);
     const allRealFiles = paths.length > 0 && paths.length === items.length;
 

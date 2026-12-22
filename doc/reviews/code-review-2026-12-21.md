@@ -218,7 +218,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
   CORE-B14, B15, B19.
 - **1.3 Grid write-back and editor switch: done** in [EPIC-256](../epics/EPIC-256.md): EDC-2 and EDC-3, with EDC-B2, B4, B5,
   B11 and B12. (EDC-1: done in EPIC-253.)
-- **1.4 Tree and link operations:** EDT-2, EDT-3, EDT-6. (EDT-1: done in EPIC-253.)
+- **1.4 Tree and link operations: done** in [EPIC-258](../epics/EPIC-258.md): EDT-2, EDT-3 and EDT-6, with EDT-B4 to B10, B13,
+  B14, B15, B17, B18, B19 and B22. (EDT-1: done in EPIC-253.)
 
 ### 5.3 Phase 2: owners for the remaining causes
 
@@ -433,18 +434,18 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [EDC-B14](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-255) | One failed autosave turns autosave off for that page |
 | [EDC-B15](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Headings in Cyrillic and other non-Latin scripts have no anchors |
 | [EDC-B16](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Ctrl+F in Markdown and Ctrl+Z in image drawing do not work with a non-Latin keyboard layout |
-| [EDT-B4](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Removing a link's image never saves |
-| [EDT-B5](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Selecting a category also shows links of categories that only start with the same letters |
-| [EDT-B6](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Deleting one link without an id deletes all links without an id |
-| [EDT-B7](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | The Collections tree offers file actions that do nothing or create broken links |
-| [EDT-B8](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Links dropped on "All" land in the selected category, and imports lose data |
-| [EDT-B9](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Moving a category by drag skips the confirmation and leaves the old category selected |
-| [EDT-B10](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | In Git Diff, a late revision can overwrite the "Unstaged" side, and typing then saves the old text |
+| [EDT-B4](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Removing a link's image never saves |
+| [EDT-B5](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Selecting a category also shows links of categories that only start with the same letters |
+| [EDT-B6](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Deleting one link without an id deletes all links without an id |
+| [EDT-B7](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | The Collections tree offers file actions that do nothing or create broken links |
+| [EDT-B8](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Links dropped on "All" land in the selected category, and imports lose data |
+| [EDT-B9](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Moving a category by drag skips the confirmation and leaves the old category selected |
+| [EDT-B10](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | In Git Diff, a late revision can overwrite the "Unstaged" side, and typing then saves the old text |
 | [EDT-B11](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Any file change in the repository throws away loaded Git history |
 | [EDT-B12](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | After a failed commit on a new branch, the dialog cannot commit any more |
-| [EDT-B13](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | "Retry" on a folder that failed to refresh does nothing, and one local case never recovers |
-| [EDT-B14](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | A slow folder listing can replace the folder you moved to |
-| [EDT-B15](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | A failed file search says "No results" |
+| [EDT-B13](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | "Retry" on a folder that failed to refresh does nothing, and one local case never recovers |
+| [EDT-B14](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | A slow folder listing can replace the folder you moved to |
+| [EDT-B15](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | A failed file search says "No results" |
 | [EDT-B16](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Typing fast in a board's text setting can lose characters |
 | [UI-B2](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Global shortcuts work behind an open modal dialog |
 | [UI-B3](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Enter on Cancel submits the dialog |
@@ -497,12 +498,12 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [SCR-B12](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Confirmed | Two first requests start two private MCP servers; the first one then refuses everything |
 | [SCR-B13](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Confirmed | Smaller confirmed bugs |
 | [EDC-B17](code-review-2026-12-21/08-editors-content.md) | Low | Confirmed | Drawing on an image that appeared later lands in the wrong place |
-| [EDT-B17](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | A tree rebuilt while you type in its search box shows the previous filter |
-| [EDT-B18](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | A folder that cannot be read looks empty |
-| [EDT-B19](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | Pasting into the same folder asks to overwrite, then does nothing |
+| [EDT-B17](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | A tree rebuilt while you type in its search box shows the previous filter |
+| [EDT-B18](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | A folder that cannot be read looks empty |
+| [EDT-B19](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | Pasting into the same folder asks to overwrite, then does nothing |
 | [EDT-B20](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | `persephone.var.show()` fails when the variables file is open in another editor |
 | [EDT-B21](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | Failures in Browser Profiles settings are silent |
-| [EDT-B22](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | Folder View `refresh()` does not refresh the page |
+| [EDT-B22](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | Folder View `refresh()` does not refresh the page |
 | [UI-B9](code-review-2026-12-21/10-uikit-shell.md) | Low | Confirmed | After a context-menu dialog closes, keyboard focus is lost |
 | [UI-B10](code-review-2026-12-21/10-uikit-shell.md) | Low | Confirmed | Closing one of two dialogs takes focus from the other |
 | [UI-B12](code-review-2026-12-21/10-uikit-shell.md) | Low | Confirmed | File icons can go blank in virtual lists |

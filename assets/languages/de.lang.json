@@ -1054,6 +1054,7 @@
     "links.discoveredImages": "Gefundene Bilder",
     "links.edit": "Bearbeiten",
     "links.editLink": "Link bearbeiten",
+    "links.foldersNotImported": "Diese Ordner konnten nicht gelesen werden, daher wurde aus ihnen nichts importiert: {names}",
     "links.footerFilteredLinkCount": {
       "one": "{shown} von {count} Link",
       "other": "{shown} von {count} Links"
@@ -1172,6 +1173,10 @@
     "menus.deleteConfirmation": "Löschen bestätigen",
     "menus.deleteCount": "Löschen ({count})",
     "menus.deleteItemConfirmation": "Möchten Sie „{title}“ wirklich löschen?",
+    "menus.itemsAlreadyInFolder": {
+      "one": "Das Element befindet sich bereits in diesem Ordner.",
+      "other": "Die Elemente befinden sich bereits in diesem Ordner."
+    },
     "menus.moveToRecycleBin": "In den Papierkorb verschieben",
     "menus.moveToTrash": "In den Papierkorb verschieben",
     "menus.moveToRecycleBinConfirmation": "„{title}“ in den Papierkorb verschieben?",
@@ -1200,6 +1205,7 @@
     },
     "menus.deletePermanentlyQuestion": "Endgültig löschen? Dies kann nicht rückgängig gemacht werden.",
     "menus.deletePermanently": "Endgültig löschen",
+    "menus.searchFailed": "Suche fehlgeschlagen: {error}",
     "menus.trashReasonNetwork": "Das Element befindet sich an einem Netzwerkspeicherort.",
     "menus.trashReasonUnsupportedDrive": "Dieses Laufwerk hat keinen Papierkorb.",
     "menus.trashReasonBinDisabled": "Der Papierkorb ist deaktiviert.",
@@ -3359,6 +3365,7 @@
     "links.discoveredImages": "b1e21fc3",
     "links.edit": "c2c76cb1",
     "links.editLink": "a8d99ba7",
+    "links.foldersNotImported": "73d29633",
     "links.footerFilteredLinkCount": "e54ff6b6",
     "links.footerLinkCount": "a1c57c90",
     "links.imageNumber": "71082369",
@@ -3462,6 +3469,7 @@
     "menus.deleteConfirmation": "931a87ff",
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
+    "menus.itemsAlreadyInFolder": "0a9e86fe",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",
     "menus.moveToRecycleBinConfirmation": "8dd14b7b",
@@ -3475,6 +3483,7 @@
     "menus.andMoreItems": "bde1f76f",
     "menus.deletePermanentlyQuestion": "ebf28a43",
     "menus.deletePermanently": "d8100383",
+    "menus.searchFailed": "c6955c64",
     "menus.trashReasonNetwork": "3d95a91b",
     "menus.trashReasonUnsupportedDrive": "83e46386",
     "menus.trashReasonBinDisabled": "ba8f2fb3",

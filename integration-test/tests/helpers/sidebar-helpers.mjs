@@ -1,3 +1,6 @@
+import { execFile } from "node:child_process";
+import { promises as nodeFs } from "node:fs";
+import { promisify } from "node:util";
 import { isWindows } from "../../../src/shared/platform.ts";
 import { closeOwnedPages } from "./shell-helpers.mjs";
 
@@ -11,6 +14,41 @@ export const dialogText = (ctx) => ctx.call("window.screen.evaluate",
 /** The text of the focused button, or "" when the focus is elsewhere. */
 export const focusedButton = (ctx) => ctx.call("window.screen.evaluate",
     ["() => document.activeElement?.closest('[data-type=dialog]') && document.activeElement.tagName === 'BUTTON' ? document.activeElement.textContent.trim() : ''"], { dialog: true });
+
+/** The error code a denied read gives. */
+export const deniedReadCode = isWindows ? "EPERM" : "EACCES";
+
+/** Take away the right to read a file, or to list a folder. Returns the function that gives it back. */
+export async function denyRead(target) {
+    if (isWindows) {
+        const icacls = (...args) => promisify(execFile)("icacls", [target, ...args]);
+        await icacls("/deny", "*S-1-1-0:(RD)");
+        return async () => { await icacls("/remove:d", "*S-1-1-0"); };
+    }
+    const { mode } = await nodeFs.stat(target);
+    await nodeFs.chmod(target, 0);
+    return async () => { await nodeFs.chmod(target, mode); };
+}
+
+/** The rows of the Explorer tree as shown. */
+export const explorerTreeRows = (ctx) => ctx.call("window.screen.evaluate",
+    [`() => Array.from(document.querySelectorAll('[data-type="tree-provider-view"] [role="treeitem"]'))
+        .filter((row) => row.getClientRects().length && row.checkVisibility({ visibilityProperty: true }))
+        .map((row) => row.innerText.trim())`], { dialog: true });
+
+/** Whether an element matching `selector` is in the window. */
+export const elementShown = (ctx, selector) => ctx.call("window.screen.evaluate",
+    [`() => Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
+        .some((element) => element.getClientRects().length && element.checkVisibility({ visibilityProperty: true }))`], { dialog: true });
+
+/** The text of the first element matching `selector`, or "". */
+export const elementText = (ctx, selector) => ctx.call("window.screen.evaluate",
+    [`() => document.querySelector(${JSON.stringify(selector)})?.textContent ?? ""`], { dialog: true });
+
+/** Close every alert left on screen. */
+export async function dismissAlerts(ctx) {
+    for (const alert of await ctx.app.ui.alerts.list()) await ctx.app.ui.alerts.close(alert.key).catch(() => undefined);
+}
 
 export async function clickSidebarText(ctx, label) {
     await ctx.app.window.screen.click(`text=${JSON.stringify(label)}`);

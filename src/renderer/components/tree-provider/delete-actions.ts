@@ -5,7 +5,7 @@ import type { ILink, ITreeProvider, ITreeProviderItem } from "../../api/types/io
 import type { TrashRefusal } from "../../../ipc/contracts/files";
 import { ui } from "../../api/ui";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
-import { treeActionPolicy, treeTrashCapability, type TreeTrashCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treeLinkCapability, treeTrashCapability, type TreeTrashCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { selectPlatformBackend } from "../../../shared/platform-backend";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
@@ -93,7 +93,7 @@ export async function deleteItemAction(
     item: ITreeProviderItem,
 ): Promise<void> {
     const { provider } = context;
-    if (!provider.writable || !provider.deleteItem) return;
+    if (!treeActionPolicy(provider).canDeleteItem(item)) return;
 
     const trash = treeActionPolicy(provider).deleteMode === "trash" ? treeTrashCapability(provider) : undefined;
     try {
@@ -114,8 +114,15 @@ async function deleteOneDirectly(provider: ITreeProvider, item: ITreeProviderIte
         { title: t("menus.deleteConfirmation"), buttons: [DialogButton.delete, DialogButton.cancel] },
     );
     if (button !== DialogButton.delete) return false;
-    await provider.deleteItem?.(item.href);
+    await removeItem(provider, item);
     return true;
+}
+
+/** Permanent removal: by item for a link tree, by href for every other tree. */
+async function removeItem(provider: ITreeProvider, item: ILink): Promise<void> {
+    const links = treeLinkCapability(provider);
+    if (links) await links.deleteLink(item);
+    else await provider.deleteItem?.(item.href);
 }
 
 /** True when the view must refresh. */
@@ -223,9 +230,7 @@ async function deleteManyDirectly(provider: ITreeProvider, targets: ILink[]): Pr
     if (button !== DialogButton.delete) return false;
 
     const errors: string[] = [];
-    await forEachWithProgress(targets, errors, async item => {
-        await provider.deleteItem?.(item.href);
-    });
+    await forEachWithProgress(targets, errors, item => removeItem(provider, item));
     reportDeleteErrors(errors);
     return true;
 }
@@ -245,6 +250,7 @@ export async function deleteItemsBatch(
 ): Promise<BatchDeleteOutcome> {
     const policy = treeActionPolicy(provider);
     if (!policy.canDelete || !items.length) return "none";
+    if (!items.every((item) => policy.canDeleteItem(item))) return "none";
 
     const targets = pruneNestedItems(items);
     if (!targets.length) return "none";

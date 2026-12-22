@@ -1,3 +1,17 @@
+## EPIC-258 — Tree and link operations act on the right item
+
+Completed 2026-12-23. Roadmap item 1.4 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (EDT-2, EDT-3, EDT-6).
+`provider.list()` returns real items only and throws when it cannot read; the folder page owns its `..` row (`parentRowFor`).
+Link collections have their own operations by item (`TreeLinkCapability`, `policy.canDeleteItem`), with the data rules in
+`LinkCollection` and the questions in `LinkEditor`. `LatestRequest` is the one "latest request wins" helper. Failed listings and
+searches say so and can be retried. No bridge change; 3 new messages in all 17 packs. Planned and implemented by Sonnet 5.6; plans
+and the whole diff reviewed by Opus 5.6. Only the 25 new and rewritten UI tests were run (user's rule): all passed; the full suite
+has not run on this code. [Epic doc](EPIC-258.md).
+
+- [x] US-2469: folder pages own their parent row; a late listing or Git revision never replaces a newer one.
+- [x] US-2470: link actions change the chosen link; categories offer only what works; imports lose nothing.
+- [x] US-2471: trees, folder pages and file search say when they failed; pasting in place says the items are there.
+
 ## EPIC-257 — Durable files
 
 Completed 2026-12-22. Roadmap item 1.2 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md).

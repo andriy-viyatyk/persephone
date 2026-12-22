@@ -17,7 +17,9 @@ import type { GridModelCapability } from "../../uikit/DataGrid";
 import { t } from "../../../shared/i18n/t";
 import { matchesSearchWords } from "./tree-search-filter";
 import { joinTreeChild } from "./tree-path";
-import { isParentRow } from "../../content/tree-providers/parent-row";
+import { parentRowFor } from "../../content/tree-providers/parent-row";
+import { LatestRequest } from "../../core/utils/latest-request";
+import { errMessage } from "../../../shared/utils";
 
 // =============================================================================
 // Types
@@ -34,6 +36,8 @@ export type CategoryViewMode =
 /** Typed projection and callbacks consumed by a Category item-view handle. */
 export interface CategoryItemsViewProps {
     items: ITreeProviderItem[];
+    /** The ".." row among `items`; it takes no actions. */
+    parentRow?: ITreeProviderItem;
     viewMode: CategoryViewMode;
     selectedId?: string;
     selectedIds?: ReadonlySet<string>;
@@ -90,8 +94,14 @@ export interface CategoryViewProps {
 }
 
 export interface CategoryViewState {
+    /** Real children of the folder; the parent row is never among them. */
     items: ITreeProviderItem[];
     filteredItems: ITreeProviderItem[];
+    /** The ".." row below the provider root, else null. */
+    parentRow: ITreeProviderItem | null;
+    /** What is drawn: the parent row (when it matches the search) and `filteredItems`. Kept in state:
+     *  a new array per render would reset the tile scroll position. */
+    rows: ITreeProviderItem[];
     searchText: string;
     loading: boolean;
     error: string | null;
@@ -112,6 +122,8 @@ export interface CategoryViewState {
 export const defaultCategoryViewState: CategoryViewState = {
     items: [],
     filteredItems: [],
+    parentRow: null,
+    rows: [],
     searchText: "",
     loading: false,
     error: null,
@@ -128,6 +140,7 @@ export class CategoryViewModel extends TComponentModel<
     CategoryViewState,
     CategoryViewProps
 > {
+    private readonly listing = new LatestRequest();
     private previousProvider: ITreeProvider | undefined;
     private previousCategory: string | undefined;
     private previousSelectedHref: string | undefined;
@@ -239,39 +252,51 @@ export class CategoryViewModel extends TComponentModel<
         });
     };
 
+    /** Retry after a failed listing. The watch of a folder that was missing is dead, so subscribe again. */
+    retry = () => { this.subscribeWatch(); void this.loadItems(); };
+
     dispose = () => {
+        this.listing.cancel();
         this.watchSubscription?.();
         this.watchSubscription = undefined;
     };
 
-    loadItems = async () => {
+    /** The latest request wins: an overtaken listing is never applied. */
+    loadItems = (): Promise<void> => {
+        if (!this.isLive) return Promise.resolve();
+        const { provider, category } = this.props;
         this.state.update((s) => { s.loading = true; s.error = null; });
+        return this.listing.run(
+            () => provider.list(category),
+            (items) => {
+                const parentRow = parentRowFor(provider, category) ?? null;
+                const { searchText, selectedHrefs } = this.state.get();
+                const filteredItems = filterItems(items, searchText);
+                // Drop anything that no longer exists — a file deleted here or removed
+                // externally must not stay selected and be acted on by the next batch action.
+                const kept = selectedHrefs.filter(
+                    (href) => items.some((i) => sameHref(i.href, href)),
+                );
 
-        try {
-            const items = await this.props.provider.list(this.props.category);
-            const { searchText, selectedHrefs } = this.state.get();
-            const filteredItems = filterItems(items, searchText);
-            // Drop anything that no longer exists — a file deleted here or removed
-            // externally must not stay selected and be acted on by the next batch action.
-            const kept = selectedHrefs.filter(
-                (href) => selectableItems(items).some((i) => sameHref(i.href, href)),
-            );
-
-            this.state.update((s) => {
-                s.items = items;
-                s.filteredItems = filteredItems;
-                s.loading = false;
-                s.error = null;
-                if (kept.length !== selectedHrefs.length) s.selectedHrefs = kept;
-            });
-        } catch (err: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
-            this.state.update((s) => {
+                this.state.update((s) => {
+                    s.items = items;
+                    s.filteredItems = filteredItems;
+                    s.parentRow = parentRow;
+                    s.rows = visibleRows(parentRow, filteredItems, searchText);
+                    s.loading = false;
+                    s.error = null;
+                    if (kept.length !== selectedHrefs.length) s.selectedHrefs = kept;
+                });
+            },
+            (error) => this.state.update((s) => {
                 s.items = [];
                 s.filteredItems = [];
+                s.parentRow = null;
+                s.rows = [];
                 s.loading = false;
-                s.error = err.message || t("menus.failedToLoadItems");
-            });
-        }
+                s.error = errMessage(error, t("menus.failedToLoadItems"));
+            }),
+        );
     };
 
     // ── Selection ────────────────────────────────────────────────────────
@@ -284,12 +309,8 @@ export class CategoryViewModel extends TComponentModel<
     };
 
     setSelection = (hrefs: string[]) => {
-        // `category` check: during a navigation `items` still holds the previous folder's listing.
-        const parents = this.state.get().items
-            .filter((i) => isParentRow(i) && i.category === this.props.category);
-        const next = hrefs.filter((href) => !parents.some((i) => sameHref(i.href, href)));
-        if (sameHrefs(this.state.get().selectedHrefs, next)) return;
-        this.state.update((s) => { s.selectedHrefs = next; });
+        if (sameHrefs(this.state.get().selectedHrefs, hrefs)) return;
+        this.state.update((s) => { s.selectedHrefs = hrefs; });
     };
 
     /**
@@ -300,7 +321,7 @@ export class CategoryViewModel extends TComponentModel<
      */
     selectionItems = (): ITreeProviderItem[] => {
         const { filteredItems, selectedHrefs } = this.state.get();
-        return selectableItems(filteredItems).filter(
+        return filteredItems.filter(
             (i) => selectedHrefs.some((href) => sameHref(href, i.href)),
         );
     };
@@ -320,11 +341,12 @@ export class CategoryViewModel extends TComponentModel<
     // ── Search ───────────────────────────────────────────────────────────
 
     setSearchText = (text: string) => {
-        const { items } = this.state.get();
+        const { items, parentRow } = this.state.get();
         const filteredItems = filterItems(items, text);
         this.state.update((s) => {
             s.searchText = text;
             s.filteredItems = filteredItems;
+            s.rows = visibleRows(parentRow, filteredItems, text);
         });
     };
 
@@ -344,7 +366,7 @@ export class CategoryViewModel extends TComponentModel<
      */
     onItemClick = (item: ITreeProviderItem, e?: MouseEvent) => {
         // Not passed to the parent: that would move the shared Explorer selection onto "..".
-        if (isParentRow(item)) {
+        if (item === this.state.get().parentRow) {
             if (!e?.ctrlKey && !e?.shiftKey) this.resetSelection();
             return;
         }
@@ -360,7 +382,7 @@ export class CategoryViewModel extends TComponentModel<
         if (e?.shiftKey) {
             const from = this.anchorIndex() ?? index;
             const [lo, hi] = from <= index ? [from, index] : [index, from];
-            this.setSelection(selectableItems(filteredItems.slice(lo, hi + 1)).map((i) => i.href));
+            this.setSelection(filteredItems.slice(lo, hi + 1).map((i) => i.href));
             return; // anchor unchanged — successive Shift+clicks pivot on the same row
         }
         if (e?.ctrlKey) {
@@ -402,7 +424,7 @@ export class CategoryViewModel extends TComponentModel<
         if (!this.props.multiSelect) return;
         if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a") {
             e.preventDefault();
-            this.setSelection(selectableItems(this.state.get().filteredItems).map((i) => i.href));
+            this.setSelection(this.state.get().filteredItems.map((i) => i.href));
             return;
         }
         if (e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -458,11 +480,6 @@ export class CategoryViewModel extends TComponentModel<
      * in-process trait drag.
      */
     handleOsDragStart = (item: ITreeProviderItem, e: DragEvent): boolean => {
-        // The views call this before starting any drag, so cancelling here stops both kinds.
-        if (isParentRow(item)) {
-            e.preventDefault();
-            return true;
-        }
         return this.itemController.handleOsDragStart(item, e);
     };
 
@@ -586,19 +603,19 @@ export class CategoryViewModel extends TComponentModel<
     /** Where a drop on `item` lands. A folder targets itself; everything else (a file row,
      *  whitespace, the empty-folder placeholder) targets the open folder. */
     private dropTargetFor = (item: ITreeProviderItem | null): DropTarget => {
-        // Resolve provider list paths for folders; item hrefs can be opaque on board trees.
-        if (item?.isDirectory) {
-            return { path: treeItemListPath(this.props.provider, item), title: item.title };
-        }
         const { category, provider } = this.props;
-        return { path: category, title: treePathBasename(provider, category) || provider.displayName };
+        const folder = (path: string): DropTarget =>
+            ({ path, title: treePathBasename(provider, path) || provider.displayName });
+        // The parent row's href is already the parent's list path.
+        if (item && item === this.state.get().parentRow) return folder(item.href);
+        // Resolve provider list paths for folders; item hrefs can be opaque on board trees.
+        if (item?.isDirectory) return { path: treeItemListPath(provider, item), title: item.title };
+        return folder(category);
     };
 
     // ── Context menus ────────────────────────────────────────────────────
 
     onItemContextMenu = (item: ITreeProviderItem, event: MouseEvent) => {
-        // Unhandled, the event reaches the background menu of the open folder.
-        if (isParentRow(item)) return;
         this.itemController.onItemContextMenu(item, event);
     };
 
@@ -618,8 +635,9 @@ export class CategoryViewModel extends TComponentModel<
 // Pure utility functions
 // =============================================================================
 
-/** The items a selection may name: all but the ".." row. */
-const selectableItems = (items: ITreeProviderItem[]) => items.filter((i) => !isParentRow(i));
+/** The parent row follows the search filter like any title (so a search usually hides it). */
+const visibleRows = (parentRow: ITreeProviderItem | null, filtered: ITreeProviderItem[], searchText: string) =>
+    parentRow && filterItems([parentRow], searchText).length ? [parentRow, ...filtered] : filtered;
 
 function filterItems(items: ITreeProviderItem[], searchText: string): ITreeProviderItem[] {
     if (!searchText) return items;

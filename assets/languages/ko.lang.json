@@ -1034,6 +1034,7 @@
     "links.discoveredImages": "검색된 이미지",
     "links.edit": "편집",
     "links.editLink": "링크 편집",
+    "links.foldersNotImported": "다음 폴더를 읽을 수 없어 해당 폴더에서는 아무것도 가져오지 않았습니다: {names}",
     "links.footerFilteredLinkCount": {
       "other": "{count}개 중 {shown}개 링크"
     },
@@ -1147,6 +1148,9 @@
     "menus.deleteConfirmation": "삭제 확인",
     "menus.deleteCount": "삭제 ({count})",
     "menus.deleteItemConfirmation": "“{title}”을(를) 삭제하시겠습니까?",
+    "menus.itemsAlreadyInFolder": {
+      "other": "항목이 이미 이 폴더에 있습니다."
+    },
     "menus.moveToRecycleBin": "휴지통으로 이동",
     "menus.moveToTrash": "휴지통으로 이동",
     "menus.moveToRecycleBinConfirmation": "“{title}”을(를) 휴지통으로 이동하시겠습니까?",
@@ -1170,6 +1174,7 @@
     },
     "menus.deletePermanentlyQuestion": "영구적으로 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
     "menus.deletePermanently": "영구 삭제",
+    "menus.searchFailed": "검색하지 못했습니다: {error}",
     "menus.trashReasonNetwork": "네트워크 위치에 있습니다.",
     "menus.trashReasonUnsupportedDrive": "이 드라이브에는 휴지통이 없습니다.",
     "menus.trashReasonBinDisabled": "휴지통이 꺼져 있습니다.",
@@ -3299,6 +3304,7 @@
     "links.discoveredImages": "b1e21fc3",
     "links.edit": "c2c76cb1",
     "links.editLink": "a8d99ba7",
+    "links.foldersNotImported": "73d29633",
     "links.footerFilteredLinkCount": "e54ff6b6",
     "links.footerLinkCount": "a1c57c90",
     "links.imageNumber": "71082369",
@@ -3402,6 +3408,7 @@
     "menus.deleteConfirmation": "931a87ff",
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
+    "menus.itemsAlreadyInFolder": "0a9e86fe",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",
     "menus.moveToRecycleBinConfirmation": "8dd14b7b",
@@ -3415,6 +3422,7 @@
     "menus.andMoreItems": "bde1f76f",
     "menus.deletePermanentlyQuestion": "ebf28a43",
     "menus.deletePermanently": "d8100383",
+    "menus.searchFailed": "c6955c64",
     "menus.trashReasonNetwork": "3d95a91b",
     "menus.trashReasonUnsupportedDrive": "83e46386",
     "menus.trashReasonBinDisabled": "ba8f2fb3",

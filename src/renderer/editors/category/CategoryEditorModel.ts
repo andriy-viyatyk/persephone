@@ -22,6 +22,9 @@ import {
     encodeCategoryLink,
     type ITreeProviderLink,
 } from "../../content/tree-providers/tree-provider-link";
+import { isParentRowOf, parentRowFor } from "../../content/tree-providers/parent-row";
+import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
+import type { ComponentQueueEvent } from "../../core/state/ComponentQueue";
 
 export interface CategoryEditorModelState extends EditorStateBase {
 }
@@ -113,7 +116,10 @@ function copyItem(item: ILink): ILink {
     };
 }
 
-export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelState> {
+/** Request to the mounted view: list the shown folder again. */
+export type CategoryViewRequest = { type: "reload" };
+
+export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelState, ComponentQueueEvent, CategoryViewRequest> {
     /** Editor identity. Matches `EditorDescriptor.editorId`. */
     readonly editorId = EditorId.categoryView;
 
@@ -203,7 +209,8 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
         const categoryPath = this.categoryPath;
         if (!provider || categoryPath === undefined) return undefined;
         const items = await provider.list(categoryPath);
-        return items.slice(0, 200).map(copyItem);
+        const parent = parentRowFor(provider, categoryPath);
+        return (parent ? [parent, ...items] : items).slice(0, 200).map(copyItem);
     }
 
     selectItem(item: ITreeProviderItem): void {
@@ -216,8 +223,14 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
         const page = this.page;
         const provider = host?.host.provider;
         if (!page || !host || !provider) throw new Error("Folder View action unavailable: no provider host is attached.");
-        host.host.selectionState.update((state) => { state.selectedHref = item.href; });
-        const url = provider.getNavigationUrl(item) ?? item.href;
+        const up = isParentRowOf(provider, this.categoryPath ?? provider.rootPath, item);
+        // A board/archive parent path is not an item href, so only the local tree selects it.
+        if (!up || treeActionPolicy(provider).localFilesystem) {
+            host.host.selectionState.update((state) => { state.selectedHref = item.href; });
+        }
+        const url = up
+            ? encodeCategoryLink({ type: provider.type, url: provider.sourceUrl, category: item.href })
+            : provider.getNavigationUrl(item) ?? item.href;
         await app.events.openRawLink.sendAsync(createLinkData(url, {
             pageId: this.id,
             sourceId: host.editor.id,
@@ -245,7 +258,8 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
         if (!this.page || !this.providerHost?.host.provider) {
             throw new Error("Folder View action unavailable: no provider host is attached.");
         }
-        await this.listItems();
+        // No mounted view: nothing is stale, a view loads when it mounts.
+        if (this.queue.hasRequestHandler) await this.queue.execute({ type: "reload" });
     }
 
     /** Decoded link metadata. Null if filePath is not a valid tree-category:// link. */

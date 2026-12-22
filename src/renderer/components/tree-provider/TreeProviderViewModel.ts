@@ -9,9 +9,9 @@ import type { TreeDropTarget } from "./drop-dispatch";
 import { ProviderItemController } from "./provider-item-controller";
 import { hrefKey, sameHref, sameHrefs, treeItemKey } from "./href-utils";
 import type { SlotText } from "../../uikit/shared/slots";
-import { findNode, updateNodeChildren, type TreeProviderNode } from "./tree-provider-node";
+import { findNode, findNodes, updateNodeChildren, type TreeProviderNode } from "./tree-provider-node";
 import { computeDisplayTree, getExpandedPaths } from "./tree-search-filter";
-import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treeLinkCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { ProviderTreeExpansion } from "./provider-tree-expansion";
 import { ProviderTreeStore } from "./provider-tree-store";
 import { ProviderTreeWatchController } from "./provider-tree-watch-controller";
@@ -142,6 +142,8 @@ export class TreeProviderViewModel extends TComponentModel<
     private previousProvider: ITreeProvider | undefined;
     private previousShowLinks: boolean | undefined;
     private previousSelectedHref: string | undefined;
+    /** The row the user last clicked or right-clicked. Only a link tree can have two rows with one href. */
+    private picked: Pick<ITreeProviderItem, "id" | "isDirectory"> | undefined;
     private readonly itemController = new ProviderItemController({
         provider: () => this.props.provider,
         getItemPath: (item) => treeItemListPath(this.props.provider, item),
@@ -166,6 +168,9 @@ export class TreeProviderViewModel extends TComponentModel<
         resolveDropTarget: (item) => this.resolveDropTarget(item),
         onContextMenu: (event, selection) => this.props.onContextMenu?.(event, selection),
     });
+
+    /** The last good tree of a failed build, kept so selection and expansion survive until it recovers. */
+    private failedBuild: { lastTree: TreeProviderNode | null } | undefined;
 
     setProps = () => {
         const props = this.props;
@@ -204,6 +209,7 @@ export class TreeProviderViewModel extends TComponentModel<
             this.reconcileFolderWatches(null);
         } else if (providerChanged) {
             this.invalidateFolderLoads();
+            this.failedBuild = undefined;
             this.store.adoptProvider(props.provider);
             this.treeWatch.subscribe(props.provider);
             this.reconcileFolderWatches(null);
@@ -237,7 +243,7 @@ export class TreeProviderViewModel extends TComponentModel<
         const { tree, selectedValues } = this.state.get();
         if (!tree) return [];
         return selectedValues
-            .map((href) => findNode(tree, href))
+            .map((href) => this.selectedNode(tree, href))
             .filter((n): n is TreeProviderNode => !!n);
     }
 
@@ -248,8 +254,17 @@ export class TreeProviderViewModel extends TComponentModel<
     private primaryNode = (): TreeProviderNode | null => {
         const { tree, selectedValues } = this.state.get();
         if (!tree || !selectedValues.length) return null;
-        return findNode(tree, selectedValues[selectedValues.length - 1]);
+        return this.selectedNode(tree, selectedValues[selectedValues.length - 1]);
     };
+
+    /** The node a selected href stands for. A repeated href resolves only to the picked row, never to a guess. */
+    private selectedNode(tree: TreeProviderNode, href: string): TreeProviderNode | null {
+        if (!treeLinkCapability(this.props.provider)) return findNode(tree, href);
+        const matches = findNodes(tree, href);
+        if (matches.length < 2) return matches[0] ?? null;
+        const { picked } = this;
+        return matches.find((n) => !!picked && n.data.id === picked.id && n.data.isDirectory === picked.isDirectory) ?? null;
+    }
 
     /** Nested-selection pruning — see `pruneNestedItems`, which both views share. */
     private operationItems = <T extends Pick<ILink, "href" | "isDirectory">>(items: T[]): T[] =>
@@ -344,21 +359,22 @@ export class TreeProviderViewModel extends TComponentModel<
         const { provider } = operation;
         this.state.update(state => { state.loading = true; state.error = null; });
 
-        // Read the canonical map, including restored paths whose nodes are not loaded yet. The
-        // loaded Tree projection cannot represent those entries, but refresh must still reload
-        // their descendants before publishing the rebuilt tree.
-        const { displayTree, searchText } = this.state.get();
-        const expandedPaths = this.expansion.expandedPaths(displayTree, searchText);
-        const previousTree = this.state.get().tree;
+        const previousTree = this.state.get().tree ?? this.failedBuild?.lastTree ?? null;
 
         try {
-            const listedTree = await this.store.buildTree(expandedPaths, this.props.rootLabel, operation);
+            const listedTree = await this.store.buildTree(this.props.rootLabel, operation);
             if (!listedTree) return;
+            // Read after the await: the user may have typed in the search box meanwhile.
+            const { displayTree: shownTree, searchText } = this.state.get();
+            // The canonical map, including restored paths whose nodes are not loaded yet. The
+            // loaded Tree projection cannot represent those entries, but refresh must still reload
+            // their descendants before publishing the rebuilt tree.
+            const expandedPaths = this.expansion.expandedPaths(shownTree, searchText);
             let workingTree = listedTree;
             if (previousTree) {
                 for (const path of [...expandedPaths].sort((left, right) => left.length - right.length)) {
                     const previousNode = findNode(previousTree, path);
-                    if (previousNode?.items !== undefined && findNode(workingTree, path)) {
+                    if (previousNode?.items !== undefined && findNode(workingTree, path)?.data.isDirectory) {
                         workingTree = updateNodeChildren(workingTree, path, previousNode.items);
                     }
                 }
@@ -383,10 +399,16 @@ export class TreeProviderViewModel extends TComponentModel<
                 s.error = null;
                 s.loading = false;
             });
+            if (this.failedBuild) {
+                this.failedBuild = undefined;
+                // A watch of a folder that was missing when it subscribed is dead.
+                this.treeWatch.subscribe(provider);
+            }
             this.reconcileFolderWatches(workingTree);
             void this.loading.loadMany(this.expansion.expandedPaths(displayTree, searchText), !!previousTree);
         } catch (err) {
             if (!operation.isCurrent()) return;
+            this.failedBuild = { lastTree: previousTree };
             this.store.setSnapshot(null);
             const expandedValues = this.expansion.getDisplayExpansion(null, this.state.get().searchText);
             this.state.update((s) => {
@@ -400,11 +422,11 @@ export class TreeProviderViewModel extends TComponentModel<
         }
     };
 
-    private loadChildrenIfNeeded = async (href: string) => {
+    private loadChildrenIfNeeded = async (href: string, force = false) => {
         if (this.state.get().loading) return;
         const key = hrefKey(href);
         if (this.state.get().loadingHrefs.some(value => hrefKey(value) === key)) return;
-        await this.loading.load(href);
+        await this.loading.load(href, force);
     };
 
     private publishLoadedChildren(tree: TreeProviderNode): void {
@@ -426,7 +448,7 @@ export class TreeProviderViewModel extends TComponentModel<
     }
 
     retryLoad = (href: string): void => {
-        void this.loadChildrenIfNeeded(href);
+        void this.loadChildrenIfNeeded(href, true);
     };
 
     private invalidateFolderLoad(href: string): void {
@@ -602,6 +624,7 @@ export class TreeProviderViewModel extends TComponentModel<
     // ── Click handlers ───────────────────────────────────────────────────
 
     onItemClick = (node: TreeProviderNode) => {
+        this.picked = node.data;
         // In multiSelect mode the Tree's gesture path already published the new selection
         // through `setSelection` — writing it again here would fight the plural emit.
         if (!this.props.multiSelect) {
@@ -649,7 +672,7 @@ export class TreeProviderViewModel extends TComponentModel<
         // stays singular. Same gating as the context-menu items: writable provider capability,
         // never on the root.
         if (!e.ctrlKey && !e.altKey && !e.shiftKey && nodes.length && !hasRoot) {
-            if (e.key === "Delete" && policy.canDelete) {
+            if (e.key === "Delete" && nodes.every((n) => policy.canDeleteItem(n.data))) {
                 void this.itemController.deleteItems(nodes.map((selectedNode) => selectedNode.data));
                 return consume();
             }
@@ -676,8 +699,10 @@ export class TreeProviderViewModel extends TComponentModel<
 
     // ── Context menus ────────────────────────────────────────────────────
 
-    onItemContextMenu = (node: TreeProviderNode, e: MouseEvent) =>
+    onItemContextMenu = (node: TreeProviderNode, e: MouseEvent) => {
+        this.picked = node.data;
         this.itemController.onItemContextMenu(node.data, e);
+    };
 
     onBackgroundContextMenu = (e: MouseEvent) =>
         this.itemController.onBackgroundContextMenu(e);

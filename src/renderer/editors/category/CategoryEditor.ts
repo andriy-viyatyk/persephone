@@ -68,6 +68,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
             this.hostSelectionUnsub = undefined;
         });
 
+        this.own(this.model.queue.register(() => this.categoryView?.model.loadItems()));
         this.rebindPageState();
         this.bind(
             this.model.state,
@@ -295,6 +296,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
     private categoryItemsViewProps(itemProps: CategoryItemsViewProps) {
         return {
             links: itemProps.items,
+            parentRow: itemProps.parentRow,
             selectedId: itemProps.selectedId,
             selectedIds: itemProps.selectedIds,
             getId: this.getItemId,

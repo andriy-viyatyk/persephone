@@ -30,6 +30,11 @@ interface SourceEntry {
     fileCount: number;
 }
 
+/** True when `sourcePath` already sits directly in `folder`: there is nothing to copy or move. */
+export function isAlreadyInFolder(sourcePath: string, folder: string): boolean {
+    return fpNormalizeForCompare(fpJoin(folder, fpBasename(sourcePath))) === fpNormalizeForCompare(sourcePath);
+}
+
 /**
  * Copy (or move) each of `sourcePaths` into `targetDir`, recursively for
  * directories. Existing same-named files are overwritten — collision
@@ -55,10 +60,8 @@ export async function copyPathsInto(
             result.errors.push(`"${src}" no longer exists.`);
             continue;
         }
+        if (isAlreadyInFolder(src, targetDir)) continue;
         const srcCmp = fpNormalizeForCompare(src);
-        if (fpNormalizeForCompare(fpJoin(targetDir, fpBasename(src))) === srcCmp) {
-            continue; // already in the target folder — nothing to do
-        }
         if (stat.isDirectory && isKeyInside(srcCmp, targetCmp)) {
             throw new Error(`Cannot paste folder "${fpBasename(src)}" into itself.`);
         }

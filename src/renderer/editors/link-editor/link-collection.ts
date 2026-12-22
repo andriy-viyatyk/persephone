@@ -1,4 +1,5 @@
 import { produce } from "immer";
+import { fnv1aHash } from "../../../shared/i18n/hash";
 import { getHostname } from "../../components/icons/favicon-cache";
 import { splitWithSeparators } from "../../core/utils/utils";
 import type { LinkEditorData, LinkItem, LinkViewMode } from "./linkTypes";
@@ -21,6 +22,43 @@ export interface LinkFilterCriteria {
     tag: string;
     hostname: string;
     search: string;
+}
+
+/** `category` is `parent` or inside it. An empty parent holds everything. */
+export function isInCategory(category: string | undefined, parent: string): boolean {
+    if (!parent) return true;
+    return category === parent || !!category?.startsWith(parent + CATEGORY_SEPARATOR);
+}
+
+/** The path `from` gets when it is moved into `to`; undefined when the move changes nothing or goes into itself. */
+export function movedCategoryPath(from: string, to: string): string | undefined {
+    if (!from || (to && isInCategory(to, from))) return undefined;
+    const leaf = from.slice(from.lastIndexOf(CATEGORY_SEPARATOR) + 1);
+    const next = to ? to + CATEGORY_SEPARATOR + leaf : leaf;
+    return next === from ? undefined : next;
+}
+
+/** An id made from the link's content, so a second parse of the same file gives the same id. */
+function derivedId(link: LinkItem, taken: Set<unknown>): string {
+    const base = "auto-" + fnv1aHash(JSON.stringify([link.href, link.title, link.category]));
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+    taken.add(id);
+    return id;
+}
+
+/** Gives every link a unique id and the fields the editor relies on. Loading alone writes nothing. */
+function normalizeLinks(links: LinkItem[]): void {
+    const isMissing = (id: unknown) => id === undefined || id === null || id === ""; // 0 is an id
+    const taken = new Set<unknown>(links.map((link) => link?.id).filter((id) => !isMissing(id)));
+    const seen = new Set<unknown>();
+    for (const link of links) {
+        if (typeof link !== "object" || link === null) continue;
+        link.category = link.category ? link.category.replace(/^[/\\]+|[/\\]+$/g, "") : "";
+        link.tags = link.tags ?? [];
+        if (isMissing(link.id) || seen.has(link.id)) link.id = derivedId(link, taken);
+        seen.add(link.id);
+    }
 }
 
 export class LinkCollection {
@@ -57,11 +95,7 @@ export class LinkCollection {
     static parse(content: string): LinkCollection {
         const parsed = content.trim() ? JSON.parse(content) : {};
         const links: LinkItem[] = Array.isArray(parsed.links) ? parsed.links : [];
-        for (const link of links) {
-            if (link.category) {
-                link.category = link.category.replace(/^[/\\]+|[/\\]+$/g, "");
-            }
-        }
+        normalizeLinks(links);
         return new LinkCollection({ links, state: parsed.state || {} });
     }
 
@@ -86,9 +120,7 @@ export class LinkCollection {
         } else {
             filtered = this.data.links;
             if (criteria.panel === "categories" && criteria.category) {
-                filtered = filtered.filter((link) =>
-                    link.category?.startsWith(criteria.category),
-                );
+                filtered = filtered.filter((link) => isInCategory(link.category, criteria.category));
             }
             if (criteria.panel === "tags" && criteria.tag) {
                 filtered = filtered.filter((link) => this.linkHasTag(link, criteria.tag));
@@ -150,7 +182,7 @@ export class LinkCollection {
             if (patch.href !== undefined) link.href = patch.href;
             if (patch.category !== undefined) link.category = patch.category;
             if (patch.tags !== undefined) link.tags = patch.tags;
-            if (patch.imgSrc !== undefined) link.imgSrc = patch.imgSrc;
+            if ("imgSrc" in patch) link.imgSrc = patch.imgSrc;
             if ("target" in patch) link.target = patch.target;
         });
     }
@@ -182,24 +214,24 @@ export class LinkCollection {
         return true;
     }
 
-    moveCategory(from: string, to: string): number {
-        const nameStart = from.lastIndexOf(CATEGORY_SEPARATOR) + 1;
-        const prefix = from + CATEGORY_SEPARATOR;
-        let changed = 0;
+    /** Moves a category with its subcategories and view modes. Returns its new path, or undefined. */
+    moveCategory(from: string, to: string): string | undefined {
+        const next = movedCategoryPath(from, to);
+        if (next === undefined) return undefined;
         this.mutate((draft) => {
             for (const link of draft.links) {
-                const category = link.category;
-                if (category === from || category?.startsWith(prefix)) {
-                    const suffix = category.slice(nameStart);
-                    const newCategory = to ? to + CATEGORY_SEPARATOR + suffix : suffix;
-                    if (newCategory !== category) {
-                        link.category = newCategory;
-                        changed++;
-                    }
-                }
+                if (isInCategory(link.category, from)) link.category = next + link.category.slice(from.length);
+            }
+            const modes = draft.state.categoryViewMode;
+            if (!modes) return;
+            for (const key of Object.keys(modes)) {
+                if (!isInCategory(key, from)) continue;
+                const moved = next + key.slice(from.length);
+                modes[moved] = modes[moved] ?? modes[key]; // a mode the target already has wins
+                delete modes[key];
             }
         });
-        return changed;
+        return next;
     }
 
     pin(id: string): void {
@@ -276,7 +308,7 @@ export class LinkCollection {
         for (const link of links) {
             if (link.category) {
                 categoriesSet.add(link.category);
-                const categoryPath = splitWithSeparators(link.category, "/\\");
+                const categoryPath = splitWithSeparators(link.category, CATEGORY_SEPARATOR);
                 while (categoryPath.length) {
                     const subCategory = categoryPath.join(CATEGORY_SEPARATOR);
                     categoriesSize[subCategory] = (categoriesSize[subCategory] || 0) + 1;

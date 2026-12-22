@@ -30,6 +30,10 @@ export interface IFolderViewEditor {
     readonly rootPath: string | undefined;
     readonly categoryPath: string | undefined;
     readonly selectedHref: string | undefined;
+    /**
+     * Below the provider root the list starts with a ".." row (href = the parent folder; openItem on it
+     * goes up), in every provider. An empty folder is [] at the root and only that row below it.
+     */
     readonly items: Promise<readonly IFolderItem[] | undefined>;
     readonly itemCount: Promise<number | undefined>;
     readonly viewMode: IFolderViewMode | undefined;

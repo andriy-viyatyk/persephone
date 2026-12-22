@@ -1062,6 +1062,7 @@
     "links.discoveredImages": "Leitud pildid",
     "links.edit": "Redigeeri",
     "links.editLink": "Redigeeri linki",
+    "links.foldersNotImported": "Neid kaustu ei saanud lugeda, seega neist midagi ei imporditud: {names}",
     "links.footerFilteredLinkCount": {
       "one": "{shown} / {count} link",
       "other": "{shown} / {count} linki"
@@ -1190,6 +1191,10 @@
     "menus.deleteConfirmation": "Kustutamise kinnitus",
     "menus.deleteCount": "Kustuta ({count})",
     "menus.deleteItemConfirmation": "Kas soovite kindlasti kustutada üksuse „{title}”?",
+    "menus.itemsAlreadyInFolder": {
+      "one": "Üksus on juba selles kaustas.",
+      "other": "Üksused on juba selles kaustas."
+    },
     "menus.moveToRecycleBin": "Teisalda prügikasti",
     "menus.moveToTrash": "Teisalda prügisse",
     "menus.moveToRecycleBinConfirmation": "Kas teisaldada „{title}” prügikasti?",
@@ -1218,6 +1223,7 @@
     },
     "menus.deletePermanentlyQuestion": "Kas kustutada jäädavalt? Seda ei saa tagasi võtta.",
     "menus.deletePermanently": "Kustuta jäädavalt",
+    "menus.searchFailed": "Otsing nurjus: {error}",
     "menus.trashReasonNetwork": "See asub võrgukohas.",
     "menus.trashReasonUnsupportedDrive": "Sellel kettal pole prügikasti.",
     "menus.trashReasonBinDisabled": "Prügikast on välja lülitatud.",
@@ -3367,6 +3373,7 @@
     "links.discoveredImages": "b1e21fc3",
     "links.edit": "c2c76cb1",
     "links.editLink": "a8d99ba7",
+    "links.foldersNotImported": "73d29633",
     "links.footerFilteredLinkCount": "e54ff6b6",
     "links.footerLinkCount": "a1c57c90",
     "links.imageNumber": "71082369",
@@ -3480,6 +3487,7 @@
     "menus.deleteConfirmation": "931a87ff",
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
+    "menus.itemsAlreadyInFolder": "0a9e86fe",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",
     "menus.moveToRecycleBinConfirmation": "8dd14b7b",
@@ -3493,6 +3501,7 @@
     "menus.andMoreItems": "bde1f76f",
     "menus.deletePermanentlyQuestion": "ebf28a43",
     "menus.deletePermanently": "d8100383",
+    "menus.searchFailed": "c6955c64",
     "menus.trashReasonNetwork": "3d95a91b",
     "menus.trashReasonUnsupportedDrive": "83e46386",
     "menus.trashReasonBinDisabled": "ba8f2fb3",

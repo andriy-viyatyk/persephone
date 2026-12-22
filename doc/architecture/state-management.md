@@ -301,6 +301,18 @@ The queue may receive commands before its view mounts, so registration drains th
 Keep command payloads typed at the editor boundary and use model methods/state for durable values;
 the queue is for transient DOM or view operations, not a second state store.
 
+`execute` waits until a view registers a handler. A model that only needs a mounted view to redo
+something (a reload) checks `hasRequestHandler` first and returns when there is none.
+
+### LatestRequest
+
+`core/utils/latest-request.ts` is the helper for "the latest request wins": use it when an async load
+can be started again before the previous one answers (a folder listing, a chosen revision).
+`run(load, apply, onError?)` calls `apply` or `onError` only if no newer `run` and no `cancel()`
+happened; without `onError`, a current failure rejects the returned promise. Call `cancel()` on
+dispose, and use one instance per independent target. It does not cache or queue; use it instead of
+a new hand-written counter.
+
 ## EditorModel Pattern
 
 Located in `/src/renderer/editors/base/`. Every editor (Monaco, Grid, Markdown, Link, Log View, SVG, HTML, Mermaid, Draw, Browser, PDF, Image, Video, Board, etc.) subclasses `EditorModel<TState>`.

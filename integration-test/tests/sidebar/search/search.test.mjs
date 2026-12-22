@@ -1,7 +1,11 @@
+import { rmSync } from "node:fs";
 import { test } from "../../../lib/context.mjs";
 import {
     chooseTreeMenuItem,
     closeExplorerFixture,
+    deniedReadCode,
+    denyRead,
+    elementText,
     openTreeContextMenu,
     openExplorerFixture,
 } from "../../helpers/sidebar-helpers.mjs";
@@ -70,6 +74,46 @@ export default [
             ctx.expect(files.includes(ctx.fixture("us-2040/search-folder-scope/outside.txt"))).toBe(false);
         } finally {
             await closeExplorerFixture(ctx, fixture);
+        }
+    }),
+
+    test("a failed search says it failed", async (ctx) => {
+        const folder = "us-2471/search-failed";
+        const lockedPath = ctx.fixture(`${folder}/z-locked.txt`);
+        const query = '[data-type="file-search"] .fs-query-row input';
+        let fixture;
+        let restore;
+        try {
+            fixture = await openExplorerFixture(ctx, folder, {
+                "other.txt": "No matching phrase is in this file.\n",
+                "z-locked.txt": "A needle-token in a file that cannot be read.\n",
+            });
+            const searchPath = ctx.app.pages[fixture.pageId].panels.search;
+            restore = await denyRead(lockedPath);
+            await fixture.pageRoot.panels.explorer.openSearch();
+            await ctx.waitFor((activeContext) => activeContext.app.pages[fixture.pageId].panels.search, Boolean);
+            await ctx.app.window.screen.type(query, "needle-token");
+
+            const status = () => elementText(ctx, '[data-type="file-search"] .fs-status');
+            await ctx.waitFor(status, (text) => text.startsWith("Search failed:"),
+                { timeout: 15000, message: "the status line says the search failed" });
+            ctx.expect(await status()).toContain(deniedReadCode);
+            ctx.expect(await ctx.app.window.screen.evaluate(
+                "() => Boolean(document.querySelector('[data-type=file-search] .fs-empty')?.offsetParent)",
+            )).toBe(false);
+
+            await restore();
+            restore = undefined;
+            await ctx.app.window.screen.pressKey("Enter", { target: query });
+            await ctx.waitFor(
+                () => searchPath.results,
+                (rows) => rows?.some((row) => row.type === "file" && row.filePath === lockedPath),
+            );
+            await ctx.waitFor(status, (text) => !text.includes("failed"));
+        } finally {
+            if (restore) await restore();
+            await closeExplorerFixture(ctx, fixture);
+            rmSync(ctx.fixture(folder), { recursive: true, force: true });
         }
     }),
 

@@ -7,7 +7,6 @@ import type {
 import type { IFileLink } from "../../core/traits/fileLinkTraits";
 import { mnemeConnection } from "../../api/mneme-connection";
 import { mnemeClient } from "../../api/mneme-client";
-import type { MnemeTreeEntry } from "../../api/mneme-types";
 import { toMnemeAddress, toMnemeHref } from "../mneme-link";
 import { fpExtname, fpNormalizeForCompare } from "../../core/utils/file-path";
 import { assertLocalEntryName } from "./local-entry-name";
@@ -59,15 +58,10 @@ export class MnemeTreeProvider implements ITreeProvider {
     }
 
     async list(path: string): Promise<ILink[]> {
-        const client = mnemeConnection.getClient();
-        if (!client) return [];
-
-        let entries: MnemeTreeEntry[];
-        try {
-            entries = (await mnemeClient.tree(client, path))?.entries ?? [];
-        } catch {
-            return [];
-        }
+        const tree = await mnemeClient.tree(this.requireClient(), path);
+        // A tool error comes back as text, which parses to null.
+        if (!tree) throw new Error(`Mneme could not list "${path}".`);
+        const entries = tree.entries;
 
         // Immediate children of `path` have absolute depth === the parent's
         // segment count (a child adds exactly one segment / one slash).

@@ -109,7 +109,7 @@ export function buildMultiItemMenuItems(
         });
     }
 
-    if (policy.canDelete && !hasRoot) {
+    if (!hasRoot && items.every((item) => policy.canDeleteItem(item))) {
         menuItems.push({
             startGroup: true,
             id: "delete",

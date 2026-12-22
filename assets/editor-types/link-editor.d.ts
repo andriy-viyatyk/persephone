@@ -22,7 +22,7 @@ export interface ILinkEditor {
     /** Total number of links. */
     readonly linksCount: number;
 
-    /** Add a new link. */
+    /** Add a link. An omitted title or category takes the current filter; pass "" for none. */
     addLink(url: string, title?: string, category?: string): void;
 
     /** Delete a link by ID. */

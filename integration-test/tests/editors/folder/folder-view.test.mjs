@@ -5,7 +5,19 @@ import { promisify } from "node:util";
 import JSZip from "jszip";
 import { isLinux, isWindows } from "../../../../src/shared/platform.ts";
 import { test } from "../../../lib/context.mjs";
-import { answerInputDialog, dialogText, focusedButton, moveToTrashLabel } from "../../helpers/sidebar-helpers.mjs";
+import {
+    answerInputDialog,
+    deniedReadCode,
+    denyRead,
+    dialogText,
+    elementShown,
+    elementText,
+    explorerRowRef,
+    explorerTreeRows,
+    focusedButton,
+    moveToTrashLabel,
+    openExplorerFixture,
+} from "../../helpers/sidebar-helpers.mjs";
 import { closePage } from "../helpers.mjs";
 
 async function removeFixtureDirectory(ctx, folder) {
@@ -453,7 +465,8 @@ export default [
             const editor = ctx.app.pages[pageId].editor;
             ctx.expect(await editor.providerType).toBe("archive");
             ctx.expect(await editor.categoryPath).toContain("nested");
-            ctx.expect((await editor.items).map((item) => [item.title, item.isDirectory])).toEqual([["inside.txt", false]]);
+            const items = await editor.items;
+            ctx.expect(items.map((item) => [item.title, item.isDirectory])).toEqual([["..", true], ["inside.txt", false]]);
 
             await openContextMenu(ctx, '[data-type="category-view"]', "inside.txt");
             // ctx.call remains because the popup menu requires call options such as { dialog: true }.
@@ -462,10 +475,61 @@ export default [
             ctx.expect(menuItems.some((item) => mutatingActions.includes(item.id))).toBe(false);
             // ctx.call remains because the popup menu requires call options such as { dialog: true }.
             await ctx.call("menus[0].close", [], { dialog: true });
+
+            await editor.openItem(items[0]);
+            await ctx.waitFor((activeContext) => activeContext.app.pages[pageId].editor.categoryPath, (current) => current === "");
+            const rootItems = await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[pageId].editor.items,
+                (current) => current.some((item) => item.title === "nested"),
+            );
+            ctx.expect(rootItems.some((item) => item.title === "..")).toBe(false);
         } finally {
             await closeOpenMenu(ctx);
             await closePage(ctx, pageId);
             await removeFixtureDirectory(ctx, folder);
+        }
+    }),
+
+    test("a folder that cannot be read says so in the tree and on its page", async (ctx) => {
+        const folder = "us-2471/denied-folder";
+        const lockedPath = ctx.fixture(`${folder}/locked`);
+        let fixture;
+        let restore;
+        try {
+            fixture = await openExplorerFixture(ctx, folder, {
+                "locked/secret.txt": "Secret.\n",
+                "open.txt": "Open.\n",
+            });
+            const pageId = fixture.pageId;
+            restore = await denyRead(lockedPath);
+
+            await fixture.pageRoot.panels.explorer.expand(lockedPath);
+            await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-folder-retry"]'), Boolean,
+                { timeout: 10000, message: "the tree row of the denied folder offers Retry" });
+
+            await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "locked") });
+            await ctx.waitFor((activeContext) => activeContext.app.pages[pageId].editor.id, (id) => id === "category-view");
+            const message = await ctx.waitFor(() => elementText(ctx, '[data-type="category-view"] .cv-error'), Boolean,
+                { message: "the folder page shows the error" });
+            ctx.expect(message).toContain(deniedReadCode);
+            ctx.expect(await elementShown(ctx, '[data-name="folder-view-retry"]')).toBe(true);
+
+            await restore();
+            restore = undefined;
+            await ctx.app.window.screen.click('[data-name="folder-view-retry"]');
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[pageId].editor.items,
+                (items) => items.some((item) => item.title === "secret.txt"),
+            );
+            if (await elementShown(ctx, '[data-name="tree-provider-folder-retry"]')) {
+                await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]');
+            }
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("secret.txt"));
+            await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-folder-retry"]'), (shown) => !shown);
+        } finally {
+            if (restore) await restore();
+            await closePage(ctx, fixture?.pageId);
+            await removeFixtureDirectory(ctx, ctx.fixture(folder));
         }
     }),
 

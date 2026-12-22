@@ -37,7 +37,7 @@ page.content = JSON.stringify(linksData);
 
 ## LinkItem Structure
 
-Every field is **required** unless marked optional:
+Fields marked recommended or optional can be left out:
 
 ```json
 {
@@ -51,14 +51,15 @@ Every field is **required** unless marked optional:
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `id` | string | **yes** | Unique identifier (use UUID or any unique string) |
+| `id` | string | recommended | Unique identifier (use UUID or any unique string) |
 | `title` | string | **yes** | Display title for the link |
 | `href` | string | **yes** | URL (must include protocol, e.g., `https://`) |
-| `category` | string | **yes** | Category name (use `""` for uncategorized) |
-| `tags` | string[] | **yes** | Array of tag strings (use `[]` for no tags) |
+| `category` | string | recommended | Category name (use `""` for uncategorized) |
+| `tags` | string[] | recommended | Array of tag strings (use `[]` for no tags) |
 | `imgSrc` | string | optional | Preview image URL for tile view |
+| `target` | string | optional | Editor that opens the link, such as `"monaco"` |
 
-**Common mistake:** Omitting `tags` or `category` will break the editor. Always include them, even as empty (`[]` and `""`).
+A link with a missing or repeated `id` gets one from Persephone, and a missing `category` or `tags` means `""` or `[]`. Loading does not modify the file; these values are written with the next change.
 
 ## Full Example
 
@@ -104,8 +105,7 @@ A links collection with 3 bookmarks in 2 categories:
 
 - **`pages.addEditorPage` / content assignment accept broken content silently** — the call returns
   success; unparseable JSON shows a parse error in the editor, and valid JSON missing required
-  LinkItem fields renders a broken/empty editor or crashes it (`Editor crashed` + exception).
-- **Verify**: `JSON.parse` your content before sending; include `tags: []` and `category: ""`
-  even when empty; to confirm the render, activate the page and
+  `title` or `href` fields renders links with empty text or no address.
+- **Verify**: `JSON.parse` your content before sending; to confirm the render, activate the page and
   `window.screen.snapshot()`.
 - **Fixing a broken page**: content survives — read `pages[i].content`, repair, and assign it again.

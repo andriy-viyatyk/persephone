@@ -1034,6 +1034,7 @@
     "links.discoveredImages": "検出された画像",
     "links.edit": "編集",
     "links.editLink": "リンクの編集",
+    "links.foldersNotImported": "次のフォルダーを読み取れなかったため、そこからは何もインポートされませんでした: {names}",
     "links.footerFilteredLinkCount": {
       "other": "{count} 件中 {shown} 件のリンク"
     },
@@ -1147,6 +1148,9 @@
     "menus.deleteConfirmation": "削除の確認",
     "menus.deleteCount": "削除（{count}）",
     "menus.deleteItemConfirmation": "「{title}」を削除しますか？",
+    "menus.itemsAlreadyInFolder": {
+      "other": "項目は既にこのフォルダーにあります。"
+    },
     "menus.moveToRecycleBin": "ごみ箱に移動",
     "menus.moveToTrash": "ゴミ箱に移動",
     "menus.moveToRecycleBinConfirmation": "「{title}」をごみ箱に移動しますか？",
@@ -1170,6 +1174,7 @@
     },
     "menus.deletePermanentlyQuestion": "完全に削除しますか？この操作は元に戻せません。",
     "menus.deletePermanently": "完全に削除",
+    "menus.searchFailed": "検索に失敗しました: {error}",
     "menus.trashReasonNetwork": "ネットワーク上の場所にあります。",
     "menus.trashReasonUnsupportedDrive": "このドライブにはごみ箱がありません。",
     "menus.trashReasonBinDisabled": "ごみ箱が無効になっています。",
@@ -3299,6 +3304,7 @@
     "links.discoveredImages": "b1e21fc3",
     "links.edit": "c2c76cb1",
     "links.editLink": "a8d99ba7",
+    "links.foldersNotImported": "73d29633",
     "links.footerFilteredLinkCount": "e54ff6b6",
     "links.footerLinkCount": "a1c57c90",
     "links.imageNumber": "71082369",
@@ -3402,6 +3408,7 @@
     "menus.deleteConfirmation": "931a87ff",
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
+    "menus.itemsAlreadyInFolder": "0a9e86fe",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",
     "menus.moveToRecycleBinConfirmation": "8dd14b7b",
@@ -3415,6 +3422,7 @@
     "menus.andMoreItems": "bde1f76f",
     "menus.deletePermanentlyQuestion": "ebf28a43",
     "menus.deletePermanently": "d8100383",
+    "menus.searchFailed": "c6955c64",
     "menus.trashReasonNetwork": "3d95a91b",
     "menus.trashReasonUnsupportedDrive": "83e46386",
     "menus.trashReasonBinDisabled": "ba8f2fb3",

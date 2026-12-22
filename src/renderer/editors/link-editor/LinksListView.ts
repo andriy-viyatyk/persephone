@@ -17,7 +17,6 @@ import type { LinksListProps } from "./LinksList";
 import type { ImageRoute } from "./routed-src";
 import { FaviconRowTracker } from "./FaviconRowTracker";
 import { t } from "../../../shared/i18n/t";
-import { isParentRow } from "../../content/tree-providers/parent-row";
 import "../../uikit/IconButton/IconButton.css";
 import "../../uikit/ListBox/ListItem.css";
 import "../../uikit/Panel/Panel.css";
@@ -227,9 +226,10 @@ export class LinksListView extends VanillaView<LinksListProps> {
     private admitCell(record: CellParts, row: number, link: ILink): void {
         const props = this.props;
         const getId = props.getId ?? defaultGetId;
-        const selected = props.selectedIds
+        const isParent = link === props.parentRow;
+        const selected = !isParent && (props.selectedIds
             ? props.selectedIds.has(getId(link))
-            : getId(link) === props.selectedId;
+            : getId(link) === props.selectedId);
         const dropTarget = !!props.dropTargetId && getId(link) === props.dropTargetId;
 
         // This is intentionally a total write. `previous` identifies a coordinate, not an item;
@@ -240,7 +240,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
         record.dropTarget = dropTarget;
         record.isDragging = false;
         record.searchText = props.searchText ?? "";
-        record.dragSourceId = props.dragSourceId;
+        record.dragSourceId = isParent ? undefined : props.dragSourceId;
         record.onDragStartOverride = props.onDragStartOverride;
         record.allTags = props.allTags;
         record.imageProxy = props.imageProxy;
@@ -248,7 +248,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
         record.onEdit = props.onEdit;
         record.onDelete = props.onDelete;
         record.onDoubleClick = props.onDoubleClick;
-        record.onContextMenu = props.onContextMenu;
+        record.onContextMenu = isParent ? undefined : props.onContextMenu;
         record.onToggleTag = props.onToggleTag;
         record.onDragEnter = props.onItemDragEnter;
         record.onDragOver = props.onItemDragOver;
@@ -279,8 +279,8 @@ export class LinksListView extends VanillaView<LinksListProps> {
                 createIconElement(record.additionalIcon, { width: 16, height: 16 }),
             );
         }
-        this.syncActionButton(record, "edit", !!record.onEdit && !isParentRow(link));
-        this.syncActionButton(record, "delete", !!record.onDelete && !isParentRow(link));
+        this.syncActionButton(record, "edit", !!record.onEdit && !isParent);
+        this.syncActionButton(record, "delete", !!record.onDelete && !isParent);
         record.tooltip.update({
             content: this.tooltipContent(link, record),
             delayShow: 1200,
