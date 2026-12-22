@@ -6,6 +6,7 @@ import { McpClient, type Timeouts } from "./client.js";
 import { buildTestInstanceOptions, isTestInstanceOption, TEST_APP_LOG_FILE, type HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
 import { isLinux, isWindows } from "../shared/platform.js";
+import { windowsSystemExecutable } from "../shared/windows-executable-lookup.js";
 import { normalizeTestFile } from "./test-identity.js";
 
 const MAX_MAIN_OUTPUT_LINE_CHARS = 8_192;
@@ -35,7 +36,7 @@ async function settlesWithin(promise: Promise<unknown> | undefined, ms: number):
 function killProcessTree(child: ChildProcess): void {
     if (!child.pid) return;
     if (isWindows) {
-        spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).once("error", () => { /* best effort */ });
+        spawn(windowsSystemExecutable("taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).once("error", () => { /* best effort */ });
     } else {
         child.kill("SIGKILL");
     }

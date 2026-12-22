@@ -26,7 +26,10 @@ export function createLinkData(
  * await app.events.openRawLink.sendAsync(data);
  */
 export function linkToLinkData(link: ILink): ILinkData {
-    return { handled: false, ...link };
+    const data: ILinkData = { handled: false, ...link };
+    // A link file or a site-extension link list cannot say how the page it opens is kept.
+    delete data.sessionOnly;
+    return data;
 }
 
 /**
@@ -74,6 +77,7 @@ export function cleanForStorage(data: ILinkData): StoredLinkData {
         fallbackTarget,
         folderPath,
         sessionHandle,
+        sessionOnly,
         waitForPageReady,
         ...stored
     } = data;

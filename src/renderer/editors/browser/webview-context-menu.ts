@@ -1,5 +1,4 @@
 import type { BrowserEventData } from "../../../ipc/browser-ipc";
-import { app } from "../../api/app";
 import { showAppPopupMenu } from "../../api/dialogs/showPopupMenu";
 import type { MenuItem } from "../../uikit/Menu";
 import { toClipboard } from "../../api/clipboard";
@@ -232,10 +231,11 @@ export async function showBrowserContextMenu({
                 const resp = await webview.executeJavaScript(
                     `fetch(location.href).then(r => r.text())`,
                 );
-                await app.capabilities.invoke("text.open", {
+                await model.pageLinks.openText({
                     content: resp,
                     language: "html",
                     title: "Source: " + (tab?.pageTitle || pageUrl),
+                    privateTitle: "Source",
                 });
             },
         });
@@ -246,10 +246,11 @@ export async function showBrowserContextMenu({
             label: t("browser.toolbarViewActualDom"),
             onClick: async () => {
                 const html = await model.guest.collectDom(internalTabId);
-                await app.capabilities.invoke("text.open", {
+                await model.pageLinks.openText({
                     content: html,
                     language: "html",
                     title: "DOM: " + (tab?.pageTitle || pageUrl),
+                    privateTitle: "DOM",
                 });
             },
         });
@@ -267,10 +268,11 @@ export async function showBrowserContextMenu({
                 id: "open-svg-in-editor",
                 label: t("browser.toolbarOpenSvgEditor"),
                 onClick: () => {
-                    void guard("Failed to open SVG source", () => app.capabilities.invoke("text.open", {
+                    void guard("Failed to open SVG source", () => model.pageLinks.openText({
                         content: svgSource,
                         language: "xml",
                         title: untranslated("untitled.svg"),
+                        privateTitle: untranslated("untitled.svg"),
                     }));
                 },
             });

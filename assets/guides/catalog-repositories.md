@@ -85,8 +85,10 @@ contain both stable and pre-release tags. Search installs the latest stable rele
 
 Publishing adds a local item to a selected enabled repository and creates its catalog entry. The
 publish dialog lets you choose the repository, review the files, and set the version. Files such as
-`.env` secrets, `node_modules`, logs, and local data are excluded by default. Review the selected
-files before publishing; do not add secrets.
+`node_modules`, logs, and local data are excluded by default. Files and folders whose name starts with
+`.env`, in any letter case, are never published, also when you tick them. If the catalog folder
+already contains one, Push and Release are refused until you delete or rename the local file. Review
+the selected files before publishing; do not add secrets.
 
 - **Board:** Open the board's **Board Info** page and choose **Publish**. After it is linked to a
   Git source, Board Info also offers **Push** for changes and **Release** for a new version. See

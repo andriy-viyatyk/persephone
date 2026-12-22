@@ -13,6 +13,7 @@ import { UNBOUNDED_CALL_MAX_LENGTH } from "../../../shared/ai-vision-call-limits
 import { AiRoot } from "../ai-vision/root";
 import { isPositiveIntegerTimeout } from "../../../shared/ai-vision-timeout";
 import { codedError } from "../../../shared/coded-error";
+import type { SessionPrivacyRequest } from "../../api/pages/page-session-privacy";
 
 /**
  * Wrap an EventChannel to auto-track subscriptions in the releaseList.
@@ -22,6 +23,7 @@ function wrapEventChannel<TEvent extends { handled?: boolean }>(
     channel: EventChannel<TEvent>,
     releaseList: Array<() => void>,
     waitForPageReady = false,
+    sessionRequest?: () => SessionPrivacyRequest,
 ) {
     return {
         subscribe(handler: EventHandler<TEvent>) {
@@ -36,6 +38,11 @@ function wrapEventChannel<TEvent extends { handled?: boolean }>(
             if (waitForPageReady && event && typeof event === "object") {
                 (event as TEvent & { waitForPageReady?: boolean }).waitForPageReady = true;
             }
+            const sessionOnly = sessionRequest?.();
+            if (sessionOnly !== undefined && event && typeof event === "object") {
+                const linkData = event as TEvent & { sessionOnly?: SessionPrivacyRequest };
+                if (linkData.sessionOnly === undefined) linkData.sessionOnly = sessionOnly;
+            }
             return channel.sendAsync(event);
         },
     };
@@ -46,7 +53,12 @@ function wrapEventChannel<TEvent extends { handled?: boolean }>(
  * EventChannel leaves, passes through namespace objects. The proxy returns
  * a structurally-identical shape to the input, so we type the return as T.
  */
-function createEventsProxy<T extends object>(target: T, releaseList: Array<() => void>): T {
+function createEventsProxy<T extends object>(
+    target: T,
+    releaseList: Array<() => void>,
+    /** Given for the two link pipeline channels, so an agent's opens carry its request. */
+    sessionRequest: () => SessionPrivacyRequest,
+): T {
     return new Proxy(target, {
         get(obj, prop) {
             const value = (obj as Record<PropertyKey, unknown>)[prop];
@@ -57,12 +69,31 @@ function createEventsProxy<T extends object>(target: T, releaseList: Array<() =>
                         value as EventChannel<{ handled?: boolean }>,
                         releaseList,
                         prop === "openRawLink",
+                        prop === "openRawLink" || prop === "openLink" ? sessionRequest : undefined,
                     );
                 }
                 // Namespace object — recurse
-                return createEventsProxy(value as object, releaseList);
+                return createEventsProxy(value as object, releaseList, sessionRequest);
             }
             return value;
+        },
+    });
+}
+
+/** `app.capabilities` for an agent: every `invoke` carries the caller's "session only" request. */
+function agentCapabilitiesView(
+    capabilities: typeof app.capabilities,
+    sessionRequest: () => SessionPrivacyRequest,
+): typeof app.capabilities {
+    return new Proxy({} as typeof app.capabilities, {
+        get: (_target, property) => {
+            // The descriptor is registered on the real instance, as for `fs`.
+            if (property === "aiVision") return getAiVision(capabilities);
+            const value = Reflect.get(capabilities, property);
+            if (typeof value !== "function") return value;
+            if (property !== "invoke") return value.bind(capabilities);
+            return (id: string, payload: unknown, opts?: object) =>
+                value.call(capabilities, id, payload, { ...opts, sessionOnly: sessionRequest() });
         },
     });
 }
@@ -89,15 +120,21 @@ class AppWrapperImplementation {
         callContext: IScriptCallContext,
     ) {
         this.releaseList = releaseList;
-        this._pages = new PageCollectionWrapper(app.pages, releaseList, callContext);
+        this._pages = new PageCollectionWrapper(app.pages, releaseList, callContext, contextPage?.id);
         const agentCaller = isAgentCaller(callContext.origin);
         for (const { key } of appServiceDescriptors) {
-            if (key === "fs" || key === "window") continue;
+            if (key === "fs" || key === "window" || key === "capabilities") continue;
             Object.defineProperty(this, key, {
                 get: () => app[key],
             });
         }
         Object.defineProperty(this, "fs", { get: () => this.getFsFacade() });
+        let agentCapabilities: typeof app.capabilities | undefined;
+        Object.defineProperty(this, "capabilities", {
+            get: () => agentCaller
+                ? agentCapabilities ??= agentCapabilitiesView(app.capabilities, () => this._pages.sessionRequest)
+                : app.capabilities,
+        });
         // An agent caller gets the window view whose `screen` refuses while a visible page is private.
         Object.defineProperty(this, "window", { get: () => agentCaller ? agentWindowView(app.window) : app.window });
     }
@@ -133,7 +170,7 @@ class AppWrapperImplementation {
 
     get events() {
         if (!this._events) {
-            this._events = createEventsProxy(app.events, this.releaseList);
+            this._events = createEventsProxy(app.events, this.releaseList, () => this._pages.sessionRequest);
         }
         return this._events;
     }
@@ -171,7 +208,8 @@ class AppWrapperImplementation {
 
     fetch = app.fetch;
 
-    openRawLink = app.openRawLink;
+    openRawLink = (href: string, options?: { editor?: string }): Promise<void> =>
+        app.openRawLink(href, { editor: options?.editor, sessionOnly: this._pages.sessionRequest });
 
     runAsync = async <TData, TProxy, TResult>(
         fn: (data: TData, proxy: TProxy) => Promise<TResult>,

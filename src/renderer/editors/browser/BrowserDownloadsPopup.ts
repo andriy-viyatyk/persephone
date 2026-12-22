@@ -262,7 +262,7 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
                     icon: createOpenIconPair(createIconElement("persephone")),
                     onClick: () => {
                         closeDownloadsPopup();
-                        void openInPersephone(savePath);
+                        void openInPersephone(savePath, this.privateOwnerId ? "user" : undefined);
                     },
                 }));
             }

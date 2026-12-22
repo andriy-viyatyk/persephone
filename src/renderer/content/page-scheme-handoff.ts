@@ -1,5 +1,6 @@
 import { app } from "../api/app";
 import { createLinkData } from "../../shared/link-data";
+import type { SessionPrivacyRequest } from "../api/pages/page-session-privacy";
 import { guard } from "../core/utils/guard";
 import { fpBasename } from "../core/utils/file-path";
 import { t } from "../../shared/i18n/t";
@@ -38,8 +39,8 @@ export function rememberPageSchemeDecision(partition: string, origin: string, sc
 }
 
 /** Open a board-claimed URL the user allowed. Returns whether the URL was handed to the open pipeline. */
-export async function openPageSchemeCandidate(url: string): Promise<boolean> {
+export async function openPageSchemeCandidate(url: string, sessionOnly?: SessionPrivacyRequest): Promise<boolean> {
     if (!pageSchemeClaim(url)) return false;
-    await guard(t("api.failedToOpenUrl"), () => app.events.openRawLink.sendAsync(createLinkData(url)));
+    await guard(t("api.failedToOpenUrl"), () => app.events.openRawLink.sendAsync(createLinkData(url, { sessionOnly })));
     return true;
 }

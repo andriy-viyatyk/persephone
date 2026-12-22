@@ -18,6 +18,7 @@ import { settings } from "./settings";
 import { agentFor, parseProxy, type ProxyRoute } from "./proxy-tunnel";
 import { assertBoardNetworkAllowed, pinnedLookup } from "../../shared/board-network-guard";
 import type { BoardNetworkPolicy } from "../../shared/board/board-grant";
+import { isRedirectStatus, redirectHop, type RedirectHop } from "../../shared/http-redirect";
 
 const https = require("https") as typeof import("https");
 const http = require("http") as typeof import("http");
@@ -194,10 +195,7 @@ function doFetch(
         const lib = isHttps ? https : http;
         const req = lib.request(reqOptions, (res) => {
             // Handle redirects (301, 302, 303, 307, 308)
-            if (
-                res.statusCode &&
-                [301, 302, 303, 307, 308].includes(res.statusCode)
-            ) {
+            if (res.statusCode && isRedirectStatus(res.statusCode)) {
                 const location = res.headers.location;
 
                 if (!location) {
@@ -218,48 +216,25 @@ function doFetch(
                 res.resume();
                 res.on("end", () => {});
 
-                const redirectUrl = location.startsWith("http")
-                    ? location
-                    : new URL(location, url).toString();
-
-                // 303 always switches to GET; 301/302 switch POST to GET
-                const newMethod =
-                    res.statusCode === 303 ||
-                    (method === "POST" && [301, 302].includes(res.statusCode))
-                        ? "GET"
-                        : method;
-
-                const redirectHeaders = { ...headers };
-                const redirectUrlObj = new URL(redirectUrl);
-
-                // Update Host header for the new target
-                redirectHeaders["Host"] = redirectUrlObj.host;
-
-                // Update Sec-Fetch-Site if present
-                const isCrossOrigin = urlObj.origin !== redirectUrlObj.origin;
-                if (redirectHeaders["Sec-Fetch-Site"]) {
-                    redirectHeaders["Sec-Fetch-Site"] = isCrossOrigin
-                        ? "cross-site"
-                        : "same-origin";
-                }
-
-                // Strip body-related headers on method change to GET
-                if (newMethod === "GET") {
-                    delete redirectHeaders["Content-Length"];
-                    delete redirectHeaders["Content-Type"];
-                    delete redirectHeaders["Origin"];
+                let hop: RedirectHop;
+                try {
+                    hop = redirectHop({ url, method, headers }, res.statusCode, location);
+                } catch (error: unknown) {
+                    res.destroy();
+                    reject(error);
+                    return;
                 }
 
                 // Cancel the original body stream if switching to GET
-                if (body && typeof body !== "string" && newMethod === "GET") {
+                if (hop.dropBody && body && typeof body !== "string") {
                     body.cancel().catch(() => {});
                 }
 
                 doFetch(
-                    redirectUrl,
-                    newMethod,
-                    redirectHeaders,
-                    newMethod === "GET" ? null : body,
+                    hop.url,
+                    hop.method,
+                    hop.headers,
+                    hop.dropBody ? null : body,
                     timeout,
                     maxRedirects - 1,
                     rejectUnauthorized,

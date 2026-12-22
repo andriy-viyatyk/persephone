@@ -28,7 +28,11 @@ function centerTabElement(selector: string): void {
 }
 
 export class PageTabNode implements IAiVisible {
-    constructor(private readonly hostProvider: () => IPageHost | null) {}
+    constructor(
+        private readonly hostProvider: () => IPageHost | null,
+        /** True when the caller may not read this page's title (see PageWrapper). */
+        private readonly titleHidden: () => boolean = () => false,
+    ) {}
 
     private get page() {
         const host = this.hostProvider();
@@ -36,6 +40,7 @@ export class PageTabNode implements IAiVisible {
     }
 
     get title(): string {
+        if (this.titleHidden()) return "Private page";
         return this.page?.title ?? "";
     }
 

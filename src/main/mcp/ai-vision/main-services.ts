@@ -3,7 +3,7 @@ import { getMcpClientCount, getMcpSessionSnapshots, getMcpUrl, isMcpHttpServerRu
 import { getBoardDownloadSnapshot, cancelBoardDownload } from "../../board-download-service";
 import { getBoardRegistrationSnapshot } from "../../board-protocol-service";
 import { downloadService } from "../../download-service";
-import { getNetworkLogMetadata, getNetworkLogSnapshot, clearNetworkLog } from "../../network-logger";
+import { getAgentNetworkLogMetadata, getAgentNetworkLogSnapshot, clearAgentNetworkLog } from "../../network-logger";
 import { getRuntimeVersions, getAppVersion } from "../../version-service";
 import { torService } from "../../tor-service";
 import { getAppRootPath, getAssetPath } from "../../utils";
@@ -28,7 +28,7 @@ const MAIN_MEMBERS: readonly IAiMember[] = [
     { name: "tor", kind: "property", node: true, summary: "Tor daemon status and restart." },
     { name: "boards", kind: "property", node: true, summary: "Board protocol registrations and archive downloads." },
     { name: "downloads", kind: "property", node: true, summary: "Download snapshots (read-only)." },
-    { name: "networkLog", kind: "property", node: true, summary: "Browser network metadata by key." },
+    { name: "networkLog", kind: "property", node: true, summary: "Browser network metadata by key; no Incognito or Tor pages." },
     { name: "runtime", kind: "property", node: true, summary: "Versions, paths, uptime, per-process memory." },
     { name: "script", kind: "property", node: true, summary: "Settings-gated main-process script execution." },
     { name: "watchers", kind: "property", node: true, summary: "Path-watch diagnostics." },
@@ -73,9 +73,9 @@ const DOWNLOAD_MEMBERS: readonly IAiMember[] = [
 ];
 
 const NETWORK_MEMBERS: readonly IAiMember[] = [
-    { name: "keys", kind: "property", summary: "Registered browser log keys with aggregate entry counts." },
-    { name: "get", kind: "method", signature: "get(key, limit = 20)", summary: "Recent request metadata (no headers or bodies); URLs may carry the site's query data." },
-    { name: "clear", kind: "method", signature: "clear(key)", summary: "Clear one page's network log.", caution: CAUTION_NETWORK_CLEAR },
+    { name: "keys", kind: "property", summary: "Log keys with entry counts; Incognito and Tor pages are not listed." },
+    { name: "get", kind: "method", signature: "get(key, limit = 20)", summary: "Recent request metadata, no headers or bodies; URLs may carry query data. Private key: [], like unknown." },
+    { name: "clear", kind: "method", signature: "clear(key)", summary: "Clear one page's log; does nothing for a private or unknown key.", caution: CAUTION_NETWORK_CLEAR },
 ];
 
 const RUNTIME_MEMBERS: readonly IAiMember[] = [
@@ -97,7 +97,7 @@ const SCRIPT_MEMBERS: readonly IAiMember[] = [
     { name: "execute", kind: "method", signature: "execute(code)", summary: "Evaluate code in the main process; returns the shaped result, isError and consoleLogs.", caution: CAUTION_SCRIPT },
 ];
 
-const SCRIPT_HELP = `Scope: electron, openWindows, torService, downloadService, boardDownloadService, publishedBoardsService, boardCatalogService, boardCheckoutService, boardPublishService, boardReleaseService, boardProtocol, networkLogger; boardReleaseService.listBoardPushFiles({ sourceKey, root, boardId, commit, treeHash }), push({ sourceKey, root, boardId, commit, treeHash, branch?, include, pullRequest?, message? }), and release({ sourceKey, root, boardId, commit, treeHash, branch?, include, pullRequest?, version, notes? }). Expressions and await work. The ${MAIN_SCRIPT_TIMEOUT_MS / 1000} s timeout cannot cancel a promise (async work keeps running, side effects stay) or interrupt a synchronous loop, which freezes every window until it returns. For versions and memory read main.runtime instead.`;
+const SCRIPT_HELP = `Scope: electron, openWindows, torService, downloadService, boardDownloadService, publishedBoardsService, boardCatalogService, boardCheckoutService, boardPublishService, boardReleaseService, boardProtocol, networkLogger; networkLogger never lists, reads or clears Incognito or Tor pages. boardReleaseService.listBoardPushFiles({ sourceKey, root, boardId, commit, treeHash }), push({ sourceKey, root, boardId, commit, treeHash, branch?, include, pullRequest?, message? }), and release({ sourceKey, root, boardId, commit, treeHash, branch?, include, pullRequest?, version, notes? }). Expressions and await work. The ${MAIN_SCRIPT_TIMEOUT_MS / 1000} s timeout cannot cancel a promise (async work keeps running, side effects stay) or interrupt a synchronous loop, which freezes every window until it returns. For versions and memory read main.runtime instead.`;
 
 export class MainMcpNode implements IAiVisible {
     get running() { return isMcpHttpServerRunning(); }
@@ -183,14 +183,14 @@ export class MainDownloadsNode implements IAiVisible {
 }
 
 export class MainNetworkLogNode implements IAiVisible {
-    get keys() { return getNetworkLogSnapshot().keys; }
-    get(key: string, limit = 20) { return getNetworkLogMetadata(key, limit); }
-    clear(key: string) { clearNetworkLog(key); return { ok: true }; }
+    get keys() { return getAgentNetworkLogSnapshot().keys; }
+    get(key: string, limit = 20) { return getAgentNetworkLogMetadata(key, limit); }
+    clear(key: string) { clearAgentNetworkLog(key); return { ok: true }; }
 
     get aiVision(): IAiVisionDescriptor {
         return {
             kind: "MainNetworkLog",
-            summary: "Browser network metadata by registration key.",
+            summary: "Browser network metadata by registration key; Incognito and Tor pages are not listed.",
             members: NETWORK_MEMBERS,
             summarize: () => ({ kind: "MainNetworkLog", keys: this.keys }),
         };

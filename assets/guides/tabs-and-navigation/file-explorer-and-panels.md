@@ -71,5 +71,5 @@ Right-click any folder and choose **Open Terminal here** to start a terminal wit
 - The sidebar's flat Custom Folder list
 - The App bar left panel's pinned **Custom Folders** shortcuts
 
-**Choosing the target:** Go to **Settings > General > Terminal**. **Open Terminal here target** defaults to **Persephone Terminal**; choose **External terminal** to use the configured system terminal. The **Terminal command** setting applies only to external mode. Leave it empty to let Persephone detect an available terminal, or set an executable name or path; use a wrapper script when you need extra arguments. External launching is available on Windows and Linux. See the [Terminal guide](../editors/terminal.md) for fallback behavior and local-shell details.
+**Choosing the target:** Go to **Settings > General > Terminal**. **Open Terminal here target** defaults to **Persephone Terminal**; choose **External terminal** to use the configured system terminal. The **Terminal command** setting applies only to external mode. Leave it empty to let Persephone detect an available terminal, or set a name found on `PATH` or a full path (a relative path is refused); use a wrapper script when you need extra arguments. External launching is available on Windows and Linux. See the [Terminal guide](../editors/terminal.md) for fallback behavior and local-shell details.
 

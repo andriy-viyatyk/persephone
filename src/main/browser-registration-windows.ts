@@ -1,6 +1,9 @@
 import { execFileSync, execSync } from "node:child_process";
 import { getLauncherPath } from "./launcher-path";
+import { windowsPowerShellExecutable, windowsSystemExecutable } from "../shared/windows-executable-lookup";
 import type { BrowserRegistrationBackend } from "./browser-registration";
+
+const REG = windowsSystemExecutable("reg.exe");
 
 /**
  * Manages Windows browser registration in HKCU (no admin required).
@@ -17,13 +20,13 @@ function regAdd(keyPath: string, valueName: string | null, data: string, type = 
         args.push("/v", valueName);
     }
     args.push("/t", type, "/d", data);
-    execFileSync("reg", args, { windowsHide: true, stdio: "ignore" });
+    execFileSync(REG, args, { windowsHide: true, stdio: "ignore" });
 }
 
 function regDelete(keyPath: string, tree = true): void {
     try {
         if (tree) {
-            execFileSync("reg", ["delete", `HKCU\\${keyPath}`, "/f"], { windowsHide: true, stdio: "ignore" });
+            execFileSync(REG, ["delete", `HKCU\\${keyPath}`, "/f"], { windowsHide: true, stdio: "ignore" });
         }
     } catch {
         // Key doesn't exist — fine
@@ -32,7 +35,7 @@ function regDelete(keyPath: string, tree = true): void {
 
 function regDeleteValue(keyPath: string, valueName: string): void {
     try {
-        execFileSync("reg", ["delete", `HKCU\\${keyPath}`, "/v", valueName, "/f"], { windowsHide: true, stdio: "ignore" });
+        execFileSync(REG, ["delete", `HKCU\\${keyPath}`, "/v", valueName, "/f"], { windowsHide: true, stdio: "ignore" });
     } catch {
         // Value doesn't exist — fine
     }
@@ -46,7 +49,7 @@ function regQuery(keyPath: string, valueName?: string): string | null {
         } else {
             args.push("/v", valueName);
         }
-        const output = execFileSync("reg", args, { windowsHide: true, encoding: "utf-8" });
+        const output = execFileSync(REG, args, { windowsHide: true, encoding: "utf-8" });
         return output;
     } catch {
         return null;
@@ -58,7 +61,7 @@ function shellNotify(): void {
     // Use PowerShell to call the Shell32 API
     try {
         execSync(
-            `powershell -NoProfile -Command "[System.Runtime.InteropServices.Marshal]::ReleaseComObject([System.Runtime.InteropServices.Marshal]::GetObjectForIUnknown([System.IntPtr]::Zero)) | Out-Null" 2>$null; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class SHChange { [DllImport(\"shell32.dll\")] public static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2); }'; [SHChange]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)`,
+            `"${windowsPowerShellExecutable()}" -NoProfile -Command "[System.Runtime.InteropServices.Marshal]::ReleaseComObject([System.Runtime.InteropServices.Marshal]::GetObjectForIUnknown([System.IntPtr]::Zero)) | Out-Null" 2>$null; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class SHChange { [DllImport(\"shell32.dll\")] public static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2); }'; [SHChange]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)`,
             { windowsHide: true, stdio: "ignore" },
         );
     } catch {

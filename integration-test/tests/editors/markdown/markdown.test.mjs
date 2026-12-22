@@ -53,6 +53,69 @@ export default [
         }
     }),
 
+    test("a Markdown document from the web loads only web resources", async (ctx) => {
+        const previousIds = new Set((await ctx.app.pages.all).map((entry) => entry.id));
+        let id;
+        try {
+            await ctx.app.pages.openUrl(ctx.httpUrl("/markdown-origin/web.md"), { editor: "md-view" });
+            id = (await ctx.waitFor(
+                (activeContext) => activeContext.app.pages.all,
+                (entries) => entries.some((entry) => !previousIds.has(entry.id) && entry.editor === "md-view"),
+            )).find((entry) => !previousIds.has(entry.id)).id;
+            const html = await ctx.waitFor(
+                (activeContext) => activeContext.callText(`pages[${JSON.stringify(id)}].editor.html`),
+                (rendered) => rendered.includes("code-block-wrapper") || rendered.includes("mermaid-diagram"),
+            );
+
+            ctx.expect(html.includes("file:")).toBe(false);
+            ctx.expect(html.includes("mermaid-diagram")).toBe(false);
+            ctx.expect(html).toContain('style="color: red"');
+            ctx.expect(html).toContain(`srcset="${ctx.httpUrl("/image.png")} 1x"`);
+            ctx.expect(html).toContain(`src="${ctx.httpUrl("/image.png?sig=a%2Bb%2F")}"`);
+            ctx.expect(html).toContain('href="https://example.invalid/find?q=C%23%2Fa%2Bb"');
+            ctx.expect(html).toContain(`href="${ctx.httpUrl("/markdown-origin/other.md")}"`);
+        } finally {
+            if (id) await close(ctx, id);
+        }
+    }),
+
+    test("a local Markdown document keeps local images and literal percent names", async (ctx) => {
+        let page;
+        let draftId;
+        try {
+            page = await openMarkdown(ctx, "us-2441/local", "local.md", [
+                '<img src="file:///persephone-missing/b.png" alt="local">',
+                "",
+                '<div style="background-image:url(file:///persephone-missing/d.png)">background</div>',
+                "",
+                "[p](a%2520b.md)",
+                "",
+                "[h](c%23d.md)",
+                "",
+            ].join("\n"));
+            const html = await ctx.waitFor(
+                (activeContext) => activeContext.callText(`pages[${JSON.stringify(page.id)}].editor.html`),
+                (rendered) => rendered.includes("background</div>"),
+            );
+            ctx.expect(html).toContain('src="file:///persephone-missing/b.png"');
+            ctx.expect(html).toContain("url(file:///persephone-missing/d.png)");
+            ctx.expect(html).toContain('a%2520b.md"');
+            ctx.expect(html).toContain('c%23d.md"');
+
+            const draft = await ctx.app.pages.addEditorPage("md-view", "markdown", "us-2441-draft",
+                "```mermaid\nflowchart LR\n    Start --> Finish\n```\n");
+            draftId = draft.id;
+            const draftHtml = await ctx.waitFor(
+                (activeContext) => activeContext.callText(`pages[${JSON.stringify(draftId)}].editor.html`),
+                (rendered) => rendered.includes("data:image/svg+xml"),
+            );
+            ctx.expect(draftHtml).toContain("mermaid-diagram");
+        } finally {
+            if (draftId) await close(ctx, draftId);
+            await closePage(ctx, page);
+        }
+    }),
+
     test("a Mermaid fence in Markdown renders a diagram image", async (ctx) => {
         let page;
         try {

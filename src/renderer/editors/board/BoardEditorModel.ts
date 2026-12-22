@@ -608,6 +608,9 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             return local;
         }
 
+        if (appFs.isCacheInMemory(this.id)) {
+            throw new Error("This page is session only, so its content is not copied to disk. Read it with a content resource.");
+        }
         const buffer = await this.pipe.readBinary();
         // Cache as `<cache>/<editorId>/<sourceBaseName>` — the per-editor subfolder keeps the file
         // collision-free across tabs while PRESERVING THE SOURCE'S BASE NAME, which boards show as

@@ -1,4 +1,5 @@
 import { pages } from "../../api/pages";
+import { resolveSessionPrivacy } from "../../api/pages/page-session-privacy";
 import { settings } from "../../api/settings";
 import { shell } from "../../api/shell";
 import { boardRegistry } from "../../api/boards/board-registry";
@@ -29,6 +30,13 @@ export async function openBrowserAction(
                 else editor.addTab(data.url);
             }
         }
+        return;
+    }
+
+    // A link opened out of a session-only page stays inside the app unless the user named another destination.
+    const sessionOnly = resolveSessionPrivacy(data.sessionOnly, false, pages.query.focusedPage);
+    if (sessionOnly && (browserMode === undefined || browserMode === "internal")) {
+        await pages.openUrlInBrowserTab(data.url!, { external: true, sessionOnly });
         return;
     }
 

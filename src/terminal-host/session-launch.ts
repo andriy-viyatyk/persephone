@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import { errMessage } from "../shared/utils";
 import { isWindows } from "../shared/platform";
+import { isAppExecutionAlias } from "../shared/windows-executable-lookup";
 import { isTerminalSize, type TerminalErrorCode, type TerminalOpenOptions } from "./terminal-messages";
 import { detectShells, homeDirectory } from "./shells";
 import type { IPty } from "./session-types";
@@ -70,7 +71,9 @@ export async function resolveLaunch(options: TerminalOpenOptions, integrationDir
         const executableStat = await fs.stat(entry.executable);
         if (!executableStat.isFile()) return failure("no-shell", "The selected shell executable is unavailable.");
         if (!isWindows && !(executableStat.mode & 0o111)) return failure("no-shell", "The selected shell is not executable.");
-    } catch (error) { return failure("no-shell", errMessage(error, "The selected shell executable is unavailable.")); }
+    } catch (error) {
+        if (!isAppExecutionAlias(entry.executable)) return failure("no-shell", errMessage(error, "The selected shell executable is unavailable."));
+    }
     if (options.cwd) {
         let cwdStat: Awaited<ReturnType<typeof fs.stat>>;
         try { cwdStat = await fs.stat(options.cwd); }

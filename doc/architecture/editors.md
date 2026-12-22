@@ -420,6 +420,12 @@ creating DOM nodes. Script, frame, form, style, and other active-content element
 URL-bearing properties are checked against the Markdown link and image scheme allowlists. The
 sanitizer preserves the boolean `open` attribute on `<details>`; a later HAST pass wraps the
 non-`<summary>` children in `.md-details-body` for the scoped Markdown preview styling.
+`markdown-sanitize.ts` also owns the content-origin policy. Only a local document (a local path or
+`file:`, `mneme:`, `persephone-guide:`) may load `file:` or network-share resources and render Mermaid. In
+untrusted Markdown, resource attributes (including `srcset`) keep only web image URLs, a `style` with a
+function that is not known to load nothing is removed, and Mermaid blocks show as code.
+`MarkdownBlockView` derives the origin from `filePath` (no path is untrusted); a caller whose text does
+not come from that file passes `origin`.
 Mermaid diagrams render with `securityLevel: "strict"`; error rendering is suppressed and the
 temporary body container is removed after each render, including when parsing fails.
 

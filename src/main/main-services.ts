@@ -18,7 +18,7 @@ import {
     createBrowserPermissionPromptHandler,
     sendBrowserAiVisionSignal,
 } from "./browser-service-composition";
-import { logAttributionOf, pageOwnerOfId, webContentsForRegistrationKey } from "./browser/page-owner";
+import { isPrivateRegistrationKey, logAttributionOf, pageOwnerOfId, webContentsForRegistrationKey } from "./browser/page-owner";
 import { initializeBrowserNetworkService, registerProfileSrcProtocol } from "./browser-network-service";
 import { BoardServiceBackend } from "./board-service-backend";
 import { capabilityRouter } from "./capability-router";
@@ -103,6 +103,7 @@ const browserCompositionDependencies = {
         resolveWebContentsId: (id: number) => pageOwnerOfId(id)?.registrationKey,
         resolveAttribution: (id: number) => logAttributionOf(pageOwnerOfId(id)),
         resolveResponseBodies: resolveNetworkResponseBodies,
+        isPrivateKey: isPrivateRegistrationKey,
     },
 };
 

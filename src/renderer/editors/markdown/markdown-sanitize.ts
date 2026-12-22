@@ -1,5 +1,7 @@
 import rehypeSanitize, { defaultSchema, type Options } from "rehype-sanitize";
+import type { Properties } from "hast";
 import { schemeOf } from "../../content/scheme-registry";
+import { isWebImageUrl } from "../../../shared/browser-navigation-policy";
 
 const allowedHrefSchemes = new Set([
     "http",
@@ -38,6 +40,118 @@ export function isSafeMarkdownUrl(value: string, kind: "href" | "src"): boolean 
     if (kind === "href") return allowedHrefSchemes.has(scheme);
     if (allowedSrcSchemes.has(scheme)) return true;
     return scheme === "data" && normalized.toLowerCase().startsWith("data:image/");
+}
+
+// Content-origin policy: rendered Markdown that did not come from a local file must not make the
+// app window load a `file:` or network-share resource, through any attribute or generated content.
+
+export type MarkdownOrigin = "local" | "untrusted";
+
+/** Document addresses that name local content. A plain path (no scheme, or a drive letter) is local too. */
+const LOCAL_DOCUMENT_SCHEMES = new Set(["file", "mneme", "persephone-guide"]);
+
+/** Origin of a document from its path. An allow list: no path or any other scheme is untrusted. */
+export function markdownOriginForPath(filePath: string | undefined): MarkdownOrigin {
+    if (!filePath) return "untrusted";
+    const scheme = schemeOf(filePath);
+    return !scheme || scheme.length === 1 || LOCAL_DOCUMENT_SCHEMES.has(scheme) ? "local" : "untrusted";
+}
+
+export function isAllowedResourceUrl(value: string, origin: MarkdownOrigin): boolean {
+    return origin === "local" ? isSafeMarkdownUrl(value, "src") : isWebImageUrl(value);
+}
+
+/** Diagram source can load resources in the app window, so only local documents render diagrams. */
+export function canRenderDiagrams(origin: MarkdownOrigin): boolean {
+    return origin === "local";
+}
+
+/** The absolute web URL an untrusted value may load, or undefined to remove it. */
+function resolveUntrustedResource(value: string, documentUrl: string | undefined): string | undefined {
+    try {
+        const resolved = new URL(value, documentUrl).href;
+        return isAllowedResourceUrl(resolved, "untrusted") ? resolved : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+const SRCSET_SEPARATORS = /[\t\n\f\r ,]/;
+const SRCSET_WHITESPACE = /[\t\n\f\r ]/;
+
+/**
+ * Keep the allowed candidates of a `srcset`. Split by the HTML rule, not on commas: a `data:` URL
+ * contains commas.
+ */
+export function filterSrcset(value: string, documentUrl: string | undefined): string | undefined {
+    const kept: string[] = [];
+    let index = 0;
+    while (index < value.length) {
+        while (index < value.length && SRCSET_SEPARATORS.test(value[index])) index += 1;
+        if (index >= value.length) break;
+
+        const urlStart = index;
+        while (index < value.length && !SRCSET_WHITESPACE.test(value[index])) index += 1;
+        let candidate = value.slice(urlStart, index);
+        let descriptor = "";
+        if (candidate.endsWith(",")) {
+            candidate = candidate.replace(/,+$/, "");
+        } else {
+            const descriptorStart = index;
+            let depth = 0;
+            while (index < value.length && (depth > 0 || value[index] !== ",")) {
+                if (value[index] === "(") depth += 1;
+                else if (value[index] === ")" && depth > 0) depth -= 1;
+                index += 1;
+            }
+            descriptor = value.slice(descriptorStart, index).trim();
+        }
+
+        const resolved = resolveUntrustedResource(candidate, documentUrl);
+        if (!resolved || resolved.startsWith(",") || resolved.endsWith(",")) continue;
+        kept.push(descriptor ? `${resolved} ${descriptor}` : resolved);
+    }
+    return kept.length > 0 ? kept.join(", ") : undefined;
+}
+
+const NON_LOADING_CSS_FUNCTIONS = new Set([
+    "rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "calc", "min", "max", "clamp",
+    "translate", "translatex", "translatey", "scale", "rotate", "cubic-bezier", "steps",
+    "linear-gradient", "radial-gradient", "conic-gradient",
+    "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
+]);
+
+/**
+ * Whether a style attribute can load nothing. Every loading form is a CSS function, a function has a
+ * literal `(` after its name, and an escape can spell name characters but never that `(`. So the
+ * name before every `(` must be a known non-loading one; no CSS parsing or URL inspection is needed.
+ */
+export function isSafeUntrustedStyle(style: string): boolean {
+    for (let index = style.indexOf("("); index >= 0; index = style.indexOf("(", index + 1)) {
+        const name = /[a-z-]*$/i.exec(style.slice(0, index))?.[0].toLowerCase() ?? "";
+        if (!NON_LOADING_CSS_FUNCTIONS.has(name)) return false;
+    }
+    return true;
+}
+
+/** Apply to every element of an untrusted document's tree, after sanitizing. `href` is not touched. */
+export function applyUntrustedResourcePolicy(properties: Properties, documentUrl: string | undefined): void {
+    const style = properties.style;
+    if (style !== undefined && !(typeof style === "string" && isSafeUntrustedStyle(style))) {
+        delete properties.style;
+    }
+    // `poster` and `background` are stripped by the schema; listed so a schema change cannot open them.
+    for (const name of ["src", "poster", "background", "srcSet"]) {
+        const value = properties[name];
+        if (value === undefined) continue;
+        const allowed = typeof value !== "string"
+            ? undefined
+            : name === "srcSet"
+                ? filterSrcset(value, documentUrl)
+                : resolveUntrustedResource(value, documentUrl);
+        if (allowed === undefined) delete properties[name];
+        else properties[name] = allowed;
+    }
 }
 
 export const BLOCKED_MARKDOWN_TAGS: ReadonlySet<string> = new Set([

@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isGitObjectId } from "../../shared/git-object-id";
-import type { CatalogPublishFile } from "../../shared/catalog/catalog-publish";
+import { assertNotSecretPath, isGitMetadataPath, type CatalogPublishFile } from "../../shared/catalog/catalog-publish";
 import { isPathInside } from "../utils";
 import { parseNulList, parseTreeEntry } from "../git/git-output";
 import { runGit } from "../git/git-runner";
@@ -29,7 +29,6 @@ export interface CatalogTreeBuilderPolicy {
         expandSelection(location: CatalogReviewLocation, review: CatalogPublishFile[], requested: string[]): Promise<string[]>;
     };
     readonly fetchObjectBlobs: (sourceKey: string, objects: string[]) => Promise<void>;
-    readonly validateSelectedPath?: (relativePath: string) => void;
 }
 
 /** Builds catalog folder trees and replacement commits using one temporary-index implementation. */
@@ -43,8 +42,8 @@ export class CatalogTreeBuilder {
             await this.run(temporary, ["read-tree", "--empty"]);
             const checked: { relative: string; fullPath: string; mode: string }[] = [];
             for (const relative of files) {
-                this.policy.validateSelectedPath?.(relative);
-                if (relative.split(/[\\/]/).includes(".git")) throw new TypeError("The .git directory cannot be published.");
+                assertNotSecretPath(relative);
+                if (isGitMetadataPath(relative)) throw new TypeError("The .git directory cannot be published.");
                 const fullPath = path.resolve(location.root.path, relative);
                 if (!isPathInside(location.root.path, fullPath, { allowSame: false })) throw new TypeError(`Unsafe publish path "${relative}".`);
                 let parent = location.root.path;
@@ -122,8 +121,7 @@ export class CatalogTreeBuilder {
         const preserved = new Map<string, { mode: string; object: string }>();
         for (const entry of trackedEntries) {
             const relative = entry.name;
-            this.policy.validateSelectedPath?.(relative);
-            if (relative.split(/[\\/]/).includes(".git")) continue;
+            if (isGitMetadataPath(relative)) continue;
             try {
                 const stat = await fs.lstat(path.resolve(location.root.path, relative));
                 if (!stat.isFile() || stat.isSymbolicLink()) throw new TypeError(`Tracked path "${relative}" is not a regular file.`);

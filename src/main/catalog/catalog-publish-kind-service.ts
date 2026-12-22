@@ -14,7 +14,7 @@ import { boardCatalogService } from "../board-catalog/catalog-service";
 import { catalogOperationQueue } from "../board-catalog/catalog-operation-queue";
 import { catalogRepository } from "../board-catalog/catalog-repository";
 import type { RegisteredCatalogSource } from "../board-catalog/source-registry";
-import { validateCatalogPublishManifest, validateCatalogPublishPath, isToolsetPublishSecretPath, toolsetPublishSelectionPolicy, siteExtensionPublishSelectionPolicy, setCatalogPublishManifestVersion } from "./catalog-publish-kinds";
+import { validateCatalogPublishManifest, validateCatalogPublishPath, setCatalogPublishManifestVersion } from "./catalog-publish-kinds";
 import { CatalogPublishFileReview } from "./catalog-publish-review";
 import { CatalogTreeBuilder, type CatalogTreeLocation } from "./catalog-tree-builder";
 import { catalogIndexLocation, installCatalogIndex, catalogGitTarget, refreshCatalogIndex, resolveCatalogIndexPin } from "./catalog-index-store";
@@ -36,7 +36,7 @@ function descriptor(kind: CatalogKindPublishRequest["kind"]): CatalogKindDescrip
 }
 
 function reviewFor(kind: CatalogKindPublishRequest["kind"]): CatalogPublishFileReview {
-    return new CatalogPublishFileReview(kind === "toolset" ? toolsetPublishSelectionPolicy() : siteExtensionPublishSelectionPolicy());
+    return new CatalogPublishFileReview(kind === "toolset" ? "toolset" : "site extension");
 }
 
 function treeBuilder(kind: CatalogKindPublishRequest["kind"], review: CatalogPublishFileReview): CatalogTreeBuilder {
@@ -58,22 +58,9 @@ function treeBuilder(kind: CatalogKindPublishRequest["kind"], review: CatalogPub
         identityMissing: () => codedError(CATALOG_GIT_IDENTITY_MISSING),
         review,
         fetchObjectBlobs: (sourceKey, objects) => catalogRepository.fetchObjectBlobs(sourceKey, objects),
-        validateSelectedPath: kind === "toolset" ? (relativePath) => {
-            if (isToolsetPublishSecretPath(relativePath)) throw new TypeError(".env files are never published.");
-        } : undefined,
     });
 }
 
-
-/**
- * A toolset never publishes a `.env*` file: naming one is refused, and one inside a selected folder is left out.
- * Site extensions keep the reviewed selection as it is.
- */
-async function selectToolsetSafeFiles(request: CatalogKindPublishRequest, location: KindLocation, review: Parameters<typeof selectCatalogPublishFiles>[3]): Promise<string[]> {
-    if (request.kind === "toolset" && request.include.some(isToolsetPublishSecretPath)) throw new TypeError(".env files are never published.");
-    const include = await selectCatalogPublishFiles(location, request.include, descriptor(request.kind).manifestFile, review);
-    return request.kind === "toolset" ? include.filter((file) => !isToolsetPublishSecretPath(file)) : include;
-}
 function makeLocation(request: CatalogKindPublishRequest, requireDefaultPath = true): KindLocation {
     if (!request || (request.kind !== "toolset" && request.kind !== "siteExtension") || !isCatalogSourceKey(request.sourceKey)
         || !descriptor(request.kind).isValidId(request.id) || typeof request.root !== "string" || !path.isAbsolute(request.root)
@@ -148,7 +135,7 @@ export class CatalogPublishKindService {
             if (manifest.version && manifest.version !== request.version) throw new TypeError("The manifest version changed. Review and confirm again.");
             const updatedManifest = setCatalogPublishManifestVersion(request.kind, request.id, manifestText, request.version);
             await catalogRepository.preparePublishTip(request.sourceKey, source);
-            const include = await selectToolsetSafeFiles(request, location, review);
+            const include = await selectCatalogPublishFiles(location, request.include, kind.manifestFile, review);
             const publishInput: CatalogPublishInput = { sourceKey: request.sourceKey, id: request.id, path: location.entryPath, include, pullRequest: request.pullRequest };
             const policy: CatalogPublishPolicy<KindLocation, RegisteredCatalogSource, CatalogKindPublishResult> = {
                 prepareTip: (key, registered) => catalogRepository.preparePublishTip(key, registered),
@@ -241,7 +228,7 @@ export class CatalogPublishKindService {
             const updatedManifest = setCatalogPublishManifestVersion(request.kind, request.id, originalManifest, request.version);
             const versionOrder = validation.version ? compareCatalogReleaseVersion(validation.version, request.version) : "invalid";
             if (versionOrder === "invalid" || versionOrder === "lower") throw new TypeError("Release version must be strict SemVer and cannot be lower than the current version.");
-            const include = await selectToolsetSafeFiles(request, location, review);
+            const include = await selectCatalogPublishFiles(location, request.include, kind.manifestFile, review);
             const pin = await resolveCatalogIndexPin({ repo: location.repo, root: location.root.path, index: location.index, pin: location.pin },
                 location.entryPath, { commit: request.commit, treeHash: request.treeHash });
             const state = { base: pin.commit, rebases: 0 };

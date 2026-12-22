@@ -47,13 +47,12 @@ export function resolveRelatedLink(currentFilePath?: string, link?: string, wiki
     }
 
     try {
-        // Decode URL-encoded characters (e.g. %5C for backslashes from markdown parsers)
-        const decoded = decodeURIComponent(link);
-
-        // Strip fragment (#section) before resolving — otherwise it becomes part of the filename
-        const hashIndex = decoded.indexOf("#");
-        const pathPart = hashIndex >= 0 ? decoded.slice(0, hashIndex) : decoded;
-        const fragment = hashIndex >= 0 ? decoded.slice(hashIndex) : "";
+        // Strip fragment (#section) before resolving — otherwise it becomes part of the filename.
+        // Split before decoding, so an encoded `%23` stays part of the file name. Decoding handles
+        // URL-encoded characters (e.g. %5C for backslashes from markdown parsers).
+        const hashIndex = link.indexOf("#");
+        const pathPart = decodeURIComponent(hashIndex >= 0 ? link.slice(0, hashIndex) : link);
+        const fragment = hashIndex >= 0 ? decodeURIComponent(link.slice(hashIndex)) : "";
 
         const currentDir = fpDirname(currentFilePath);
         const absolutePath = fpResolve(currentDir, pathPart);

@@ -62,12 +62,12 @@ fixing**.
 
 | Bug | What happens | Checked |
 |---|---|---|
-| [BRW-B1](code-review-2026-12-21/05-browser.md) | **`main.networkLog` gives any agent the full URLs of your Incognito and Tor pages.** Same kind of leak as BUG-3 of the last round, one node further. | Traced |
-| [CORE-B11](code-review-2026-12-21/04-renderer-core.md) | `Authorization` and `Cookie` headers follow a redirect to another site: `app.fetch`, board `fetch`, cURL links. HTTP video does the same (MAIN-B13). | Traced |
-| [CAT-B7](code-review-2026-12-21/03-catalogs-tools.md) | A secrets file named `.ENV` is preselected for publishing; the check is case-sensitive. **I rate this High**, the report says Medium: the result is a secret in a public repository. | Traced |
-| [BRW-B2](code-review-2026-12-21/05-browser.md) | View Source, DOM and similar pages opened from a private page are saved to disk. | Confirmed |
-| [EDC-B8](code-review-2026-12-21/08-editors-content.md) | Markdown from the web or an MCP server can load `file:` and network-share resources through `style` or `srcset`. | Confirmed |
-| [MAIN-B20](code-review-2026-12-21/01-main-services.md) | The terminal lookup prefers a program in the current folder. | Confirmed in part |
+| [BRW-B1](code-review-2026-12-21/05-browser.md) | **`main.networkLog` gives any agent the full URLs of your Incognito and Tor pages.** Same kind of leak as BUG-3 of the last round, one node further. | Fixed (EPIC-252) |
+| [CORE-B11](code-review-2026-12-21/04-renderer-core.md) | `Authorization` and `Cookie` headers follow a redirect to another site: `app.fetch`, board `fetch`, cURL links. HTTP video does the same (MAIN-B13). | Fixed (EPIC-252) |
+| [CAT-B7](code-review-2026-12-21/03-catalogs-tools.md) | A secrets file named `.ENV` is preselected for publishing; the check is case-sensitive. **I rate this High**, the report says Medium: the result is a secret in a public repository. | Fixed (EPIC-252) |
+| [BRW-B2](code-review-2026-12-21/05-browser.md) | View Source, DOM and similar pages opened from a private page are saved to disk. | Fixed (EPIC-252) |
+| [EDC-B8](code-review-2026-12-21/08-editors-content.md) | Markdown from the web or an MCP server can load `file:` and network-share resources through `style` or `srcset`. | Fixed (EPIC-252) |
+| [MAIN-B20](code-review-2026-12-21/01-main-services.md) | The terminal lookup prefers a program in the current folder. | Fixed (EPIC-252) |
 
 ### 2.3 Main features that do not work
 
@@ -200,8 +200,9 @@ unless it says otherwise.
 
 Small direct fixes. They do not wait for the refactoring that later removes the cause.
 
-- **0.1 Files:** EDT-B1 (guard only), EDT-B2, EDT-B3, EDC-B1, EDC-B3, BRW-B12, CAT-B7.
-- **0.2 Privacy and security:** BRW-B1, CORE-B11 with MAIN-B13, EDC-B8 (through EDC-7), MAIN-B20.
+- **0.1 Files:** EDT-B1 (guard only), EDT-B2, EDT-B3, EDC-B1, EDC-B3, BRW-B12. (CAT-B7: done in EPIC-252.)
+- **0.2 Privacy and security: done** in [EPIC-252](../epics/EPIC-252.md), with CAT-B7 (through CAT-6), EDC-B9 and BRW-B2
+  (D5) added. BRW-B1, CORE-B11 with MAIN-B13, EDC-B8 (through EDC-7), MAIN-B20.
 - **0.3 Dialogs:** UI-B1, UI-B3 (Enter on Cancel submits), UI-B4 (empty titles).
 - **0.4 Test runner:** AUT-B2, AUT-B3, AUT-B4. Early on purpose: everything later relies on these tests.
 - **0.5 US-2437:** PLAT-B4, B12 and B13 through PLAT-4 and PLAT-7, before the task closes.
@@ -217,7 +218,7 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
 
 ### 5.3 Phase 2: owners for the remaining causes
 
-- **2.1 Catalog items:** CAT-1, CAT-2 and CAT-6, with CAT-7 (NAV-4) folded in.
+- **2.1 Catalog items:** CAT-1, CAT-2, with CAT-7 (NAV-4) folded in. (CAT-6: done in EPIC-252.)
 - **2.2 Private browsing and guests:** BRW-1, BRW-2, BRW-3, BRW-5, BRW-7.
 - **2.3 Script runs:** SCR-1, SCR-2, SCR-3.
 - **2.4 Dialogs and focus:** UI-1, UI-2, UI-4.
@@ -326,8 +327,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CORE-B4](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | "Change Password" encrypts the file twice; the new password then does not open it |
 | [CORE-B5](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | Save and reload write their result over text typed in the meantime |
 | [CORE-B6](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | Saving silently overwrites changes another program made to the same file |
-| [CORE-B11](code-review-2026-12-21/04-renderer-core.md) | High | Confirmed | HTTP redirects send `Authorization` and `Cookie` to other sites |
-| [BRW-B1](code-review-2026-12-21/05-browser.md) | High | Confirmed | `main.networkLog` shows agents the URLs of the user's Incognito and Tor pages |
+| [CORE-B11](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-252) | HTTP redirects send `Authorization` and `Cookie` to other sites |
+| [BRW-B1](code-review-2026-12-21/05-browser.md) | High | Fixed (EPIC-252) | `main.networkLog` shows agents the URLs of the user's Incognito and Tor pages |
 | [AUT-B1](code-review-2026-12-21/06-automation-testing.md) | High | Confirmed | A dialog the user answered blocks all later automation on that tab |
 | [AUT-B2](code-review-2026-12-21/06-automation-testing.md) | High | Confirmed | Wrong assertions pass: un-awaited promises and negated matchers on the wrong type |
 | [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | A script that outlives its `call` loses the `ui` global; overlapping runs mix their logs |
@@ -353,10 +354,10 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [MAIN-B8](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | The file that lists a window's tabs is written in place |
 | [MAIN-B9](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | `JsonFileStore` treats an unreadable file as empty, then the next save replaces it |
 | [MAIN-B12](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Seeking in an HTTP video leaves upstream connections open |
-| [MAIN-B13](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Video headers are sent to another site after a redirect |
+| [MAIN-B13](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-252) | Video headers are sent to another site after a redirect |
 | [MAIN-B16](code-review-2026-12-21/01-main-services.md) | Medium | Plausible | Clipboard history can store content marked "do not store" |
 | [MAIN-B19](code-review-2026-12-21/01-main-services.md) | Medium | Plausible | A failed page move loses the page |
-| [MAIN-B20](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Terminal lookup prefers a program in the current folder |
+| [MAIN-B20](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-252) | Terminal lookup prefers a program in the current folder |
 | [PLAT-B3](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | Reloading a window leaves its old board frames alive in main |
 | [PLAT-B4](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | A capture source can be stopped under a consumer that just joined it |
 | [PLAT-B5](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | Translation errors lose their code, so the "download the missing model" retry never runs |
@@ -369,7 +370,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CAT-B4](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | A Git board whose entry left the catalog cannot be uninstalled, deleted or renamed |
 | [CAT-B5](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | One unreadable `refresh.json` disables every repository and makes the hub retry without end |
 | [CAT-B6](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | Changing the site extensions folder leaves catalog extensions stuck |
-| [CAT-B7](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | A secrets file named `.ENV` is published by default on Windows |
+| [CAT-B7](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-252) | A secrets file named `.ENV` is published by default on Windows |
 | [CAT-B8](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | Installing or updating one item fetches every enabled repository again and waits for the slowest |
 | [CAT-B9](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Confirmed | A failed update cannot be rolled back when offline or after a publish |
 | [CAT-B10](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Plausible | Install records can be lost when two writes overlap |
@@ -384,7 +385,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CORE-B16](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Closing to the tray while tabs are still restoring leaves them loading forever |
 | [CORE-B17](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | After a tab moves to another window, its old model stays alive and can overwrite the draft |
 | [CORE-B18](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Cut and paste of an item onto itself through two trees deletes it |
-| [BRW-B2](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | Content opened out of a private page becomes an ordinary page that is saved to disk |
+| [BRW-B2](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-252) | Content opened out of a private page becomes an ordinary page that is saved to disk |
 | [BRW-B3](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | An Incognito or Tor session outlives its page when the page moves to another window or its window closes |
 | [BRW-B4](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A permission request made while a page is loading is denied, and its bar stays on screen but does nothing |
 | [BRW-B5](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | Saved site permissions of a profile with a capital letter or a space cannot be listed, revoked or deleted |
@@ -419,8 +420,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [SCR-B11](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | A transport warning kills a working MCP client connection and leaks it |
 | [EDC-B6](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | `persephone.pageState` of a content-host board is lost on restart, and its files stay in the cache |
 | [EDC-B7](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | One image that cannot be decoded blocks the final session save, and such pages no longer open |
-| [EDC-B8](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Web Markdown can still make the app window load `file:` / UNC resources |
-| [EDC-B9](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Markdown breaks links and images that contain percent-escapes |
+| [EDC-B8](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-252) | Web Markdown can still make the app window load `file:` / UNC resources |
+| [EDC-B9](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-252) | Markdown breaks links and images that contain percent-escapes |
 | [EDC-B10](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Compare mode marks a file as modified when it only changed on disk |
 | [EDC-B11](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Script and agent calls can overwrite a file the Grid could not read |
 | [EDC-B12](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Editing one cell can change the rest of a JSON file |

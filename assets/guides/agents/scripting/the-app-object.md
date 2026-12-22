@@ -111,7 +111,8 @@ await app.pages.navigatePageTo(pageId, filePath, { revealLine, highlightText })
 standard `Response`; it is not an AiVision call-tree method. Options include `method`, `headers`,
 `body`, `timeout`, `maxRedirects`, `signal`, `rejectUnauthorized` (TLS validation), `proxy`, and
 `tor`. It adds no automatic Chromium headers. Proxy and Tor routing do not fall back to a direct
-connection.
+connection. Redirects go to `http`/`https` targets only; one to another origin drops
+`Authorization`, `Cookie` and `Proxy-Authorization`, and `Host` is never carried over.
 
 ### app.fs
 

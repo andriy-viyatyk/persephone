@@ -55,7 +55,8 @@ supported.
 Local and archive-hosted media use the streaming server where needed, so seeking does not require
 loading the entire source first. If Chromium cannot play a source, **Open in VLC** appears below the
 player. It uses the VLC path from Settings, or a standard VLC install when the path is empty; if
-neither exists, it says where to set the path.
+neither exists, it says where to set the path. The path must be a name found on `PATH`
+or a full path; a relative path is refused.
 
 Recordings opened in Video Player are temporary until saved. Use **Save as...** to choose a permanent
 location, or **Discard** to delete the recording and close its page. Closing an unsaved recording's

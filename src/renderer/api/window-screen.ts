@@ -18,6 +18,10 @@ import { pages } from "./pages";
 export function windowScreenRefusal(): string | undefined {
     const visiblePages = pages.state.get().pages.filter((page) => pages.query.isPageVisible(page.id));
     for (const page of visiblePages) {
+        if (page.sessionPrivacy === "user") {
+            return "Persephone's own window cannot be automated while a visible page was opened out of a private page. "
+                + "Whole-window snapshots and actions would expose it. Hide that page, then retry.";
+        }
         const editor = page.mainEditor;
         if (!editor || editor.editorId !== EditorId.browserView) continue;
         const state = editor.state.get() as IBrowserAccessFlags & { isTor?: boolean; isIncognito?: boolean };

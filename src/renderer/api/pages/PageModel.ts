@@ -7,6 +7,7 @@ import {
     toggleNavigator as togglePageNavigator,
 } from "../../editors/explorer/page-explorer";
 import type { PageDescriptor } from "../../../shared/persistence";
+import type { SessionPrivacy } from "../../../shared/browser-agent-access";
 import {
     DEFAULT_WIDTH,
     MAX_WIDTH,
@@ -170,6 +171,27 @@ export class PageModel implements IPageHost {
     readonly mainEditorChanged = new Subscription<void>();
     private readonly pendingCleanupPromises = new Set<Promise<void>>();
 
+    // ── Session only ─────────────────────────────────────────────────
+    // Rules live in page-session-privacy.ts; the page only carries the fact.
+
+    private _sessionPrivacy?: SessionPrivacy;
+
+    get sessionPrivacy(): SessionPrivacy | undefined { return this._sessionPrivacy; }
+
+    /** Only ever tightens ("user" wins over "agent"); there is no way back. */
+    markSessionOnly(privacy: SessionPrivacy): void {
+        if (this._sessionPrivacy !== "user") this._sessionPrivacy = privacy;
+        for (const editor of this.editors) this.keepEditorOffDisk(editor);
+        this.state.update((s) => { s.version++; });
+    }
+
+    private keepEditorOffDisk(editor: EditorModel): void {
+        for (const id of new Set([editor.id, editor.contentHost?.state.get().id ?? editor.id])) {
+            fs.keepCacheInMemory(id);
+            void fs.deleteDiskCacheFiles(id);
+        }
+    }
+
     // ?? Board layout state ???????????????????????????????????????????????????
 
     /** Board layout ownership, kept in memory with the page. */
@@ -309,6 +331,8 @@ export class PageModel implements IPageHost {
     attach(editor: EditorModel): void {
         if (this.editors.includes(editor)) return;
         this.editors.push(editor);
+        // Second layer: creating functions keep the id in memory before the editor's first write.
+        if (this._sessionPrivacy) this.keepEditorOffDisk(editor);
         editor.setPage(this);
         const prior = this._editorSubs.get(editor.id);
         prior?.();
@@ -776,6 +800,7 @@ export class PageModel implements IPageHost {
             pinSide: this.pinSide,
             popoverSize: this.popoverSize,
             modified: this.modified,
+            ...(this._sessionPrivacy ? { sessionOnly: this._sessionPrivacy } : {}),
             mainEditorId: this._mainEditorId,
             editors: this.editors.map((e) => e.getRestoreData()),
             sidebar: this.secondaryViewsModel

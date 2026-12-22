@@ -225,11 +225,11 @@ class RootResultView extends VanillaView<RootResultProps> {
                     name: "mneme-search-results", direction: "column", paddingX: "md", paddingY: "sm", shrink: false,
                 }));
                 this.markdownView = this.child(new MarkdownBlockView({
-                    content: props.markdown, compact: true, highlightText: props.highlightText,
+                    content: props.markdown, compact: true, highlightText: props.highlightText, origin: "local",
                 }));
                 this.root.append(this.markdownView.root); this.markdownView.mount();
             } else {
-                this.markdownView.update({ content: props.markdown, compact: true, highlightText: props.highlightText });
+                this.markdownView.update({ content: props.markdown, compact: true, highlightText: props.highlightText, origin: "local" });
             }
             this.messageElement?.remove(); this.messageElement = undefined; return;
         }

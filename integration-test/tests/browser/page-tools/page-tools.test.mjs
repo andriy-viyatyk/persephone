@@ -1,4 +1,7 @@
+import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
+import { close, open } from "../../helpers/pilot-helpers.mjs";
+import { expectNoMarkersOnDisk, profileFolder, scanProfile } from "../../helpers/profile-scan.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
 const permissionsButton = '[data-name="url-site-permissions"]';
@@ -13,6 +16,63 @@ async function openSitePermissions(ctx, page) {
 async function closeFullscreen(ctx, page) {
     if (!page) return;
     try { await ctx.app.pages[page.id].editor.exitFullscreen(); } catch { /* Preserve the test result. */ }
+}
+
+// US-2443: pages opened out of a private page are "session only".
+const SESSION_ICON = '[data-name="tab-session-only"]';
+
+function tabHasSessionIcon(ctx, pageId) {
+    return ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector(
+        '[data-name="page-tab"][data-page-id="${pageId}"] ${SESSION_ICON}'))`);
+}
+
+/** `ctx.script` returns text, so a waited-for `false` arrives as "false". */
+const isTrue = (text) => text === "true";
+
+/** DOM clicks through a script: `window.screen` is refused while a private browser page is visible. */
+async function domClick(ctx, selector) {
+    await ctx.waitFor((active) => active.script(
+        `const element = document.querySelector(${JSON.stringify(selector)}); element?.click(); return Boolean(element);`), isTrue);
+}
+
+async function choosePageMenu(ctx, pageId, row) {
+    // Not activatePage: `pages.activePage` is refused while a user's private page is the active one.
+    await ctx.app.pages.showPage(pageId);
+    // The rows are disabled until the browser tab knows its address, and an open menu keeps that state: reopen it.
+    await ctx.waitFor((active) => active.script(`
+        const row = document.querySelector('[data-name="page-menu"] [data-name="${row}"]');
+        const enabled = Boolean(row) && !row.hasAttribute("data-disabled");
+        (enabled ? row : document.querySelector('[data-name="page-slot"][data-page-id="${pageId}"] [data-name="toolbar-more"]'))?.click();
+        return enabled;`), isTrue);
+}
+
+/** The first page that was not there before and matches. */
+async function newPage(ctx, known, matches = () => true) {
+    const pages = await ctx.waitFor((active) => active.app.pages.all,
+        (items) => items.some((item) => !known.has(item.id) && matches(item)));
+    const page = pages.find((item) => !known.has(item.id) && matches(item));
+    known.add(page.id);
+    return page;
+}
+
+/** A loopback site whose address and content markers exist in no file until the app writes them. */
+async function startPrivateSite(contentMarker, urlMarker) {
+    const server = createServer((request, response) => {
+        response.setHeader("Cache-Control", "no-store");
+        if (request.url.startsWith("/image.svg")) {
+            response.setHeader("Content-Type", "image/svg+xml");
+            response.end(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><!-- ${contentMarker} --></svg>`);
+            return;
+        }
+        response.setHeader("Content-Type", "text/html; charset=utf-8");
+        response.end(`<!doctype html><html><head><title>${contentMarker} title</title></head><body>`
+            + `<p id="ready">${contentMarker}</p><a href="/image.svg?m=${urlMarker}"><img src="/image.svg?m=${urlMarker}" alt="image"></a></body></html>`);
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return {
+        url: `http://127.0.0.1:${server.address().port}/private-source.html?m=${urlMarker}`,
+        close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }),
+    };
 }
 
 export default [
@@ -209,4 +269,151 @@ export default [
             await closeBrowserPage(ctx, page);
         }
     }),
+
+    test("script output of a session-only page never goes into the user's own grouped document", async (ctx) => {
+        const site = await startPrivateSite("us2443-grouped", "us2443-grouped-url");
+        const known = new Set((await ctx.app.pages.all).map((page) => page.id));
+        const owned = [];
+        let document;
+        try {
+            const browser = await openBrowserPage(ctx, site.url, { incognito: true });
+            known.add(browser.id);
+            owned.push(browser.id);
+            await browser.editor.waitFor({ selector: "#ready" });
+            await choosePageMenu(ctx, browser.id, "view-source");
+            const source = await newPage(ctx, known);
+            owned.push(source.id);
+            await ctx.set(`pages[${JSON.stringify(source.id)}].language`, "javascript");
+            await ctx.set(`pages[${JSON.stringify(source.id)}].content`, 'return "us2443-output";');
+
+            document = await open(ctx, "us-2443/grouped/own.txt", "my own text\n", "monaco");
+            known.add(document.id);
+            await ctx.app.pages.group(source.id, document.id);
+            await activatePage(ctx, source.id);
+            await ctx.app.window.screen.click(`[data-name="page-slot"][data-page-id="${source.id}"] .view-lines`);
+            await ctx.app.window.screen.pressKey("F5");
+
+            const output = await newPage(ctx, known);
+            owned.push(output.id);
+            await ctx.waitFor((active) => active.callText(`pages[${JSON.stringify(output.id)}].content`),
+                (text) => text.includes("us2443-output"));
+            ctx.expect(await tabHasSessionIcon(ctx, output.id)).toBe(true);
+            ctx.expect(await tabHasSessionIcon(ctx, document.id)).toBe(false);
+            ctx.expect(await ctx.callText(`pages[${JSON.stringify(document.id)}].content`)).toBe("my own text\n");
+        } finally {
+            if (document) await close(ctx, document.id);
+            for (const id of owned) await closeBrowserPage(ctx, { id });
+            await site.close();
+        }
+    }, { requires: ["launch"] }),
+
+    test("pages opened out of an Incognito page are session only and never written to disk", async (ctx) => {
+        const run = Date.now();
+        const contentMarker = `us2443-private-content-${run}`;
+        const urlMarker = `us2443-private-url-${run}`;
+        const site = await startPrivateSite(contentMarker, urlMarker);
+        const known = new Set((await ctx.app.pages.all).map((page) => page.id));
+        const owned = new Set();
+        const own = (page) => { owned.add(page.id); return page; };
+        try {
+            // 1. Agent-opened Incognito page: View Source and Show Resources.
+            const source = await openBrowserPage(ctx, site.url, { incognito: true });
+            known.add(source.id);
+            owned.add(source.id);
+            await source.editor.waitFor({ selector: "#ready" });
+
+            await choosePageMenu(ctx, source.id, "view-source");
+            const sourceText = own(await newPage(ctx, known));
+            ctx.expect(sourceText.title).toBe("Source");
+            ctx.expect(await ctx.app.pages[sourceText.id].content).toContain(contentMarker);
+
+            await choosePageMenu(ctx, source.id, "show-resources");
+            const resources = own(await newPage(ctx, known));
+            ctx.expect(resources.title.startsWith("Resources")).toBe(true);
+            ctx.expect(resources.title.includes(contentMarker) || resources.title.includes(urlMarker)).toBe(false);
+
+            // 2. A link clicked on the Resources page inherits (the browser page is hidden now).
+            await activatePage(ctx, resources.id);
+            ctx.expect(await tabHasSessionIcon(ctx, sourceText.id)).toBe(true);
+            ctx.expect(await tabHasSessionIcon(ctx, resources.id)).toBe(true);
+            const slot = `[data-name="page-slot"][data-page-id="${resources.id}"]`;
+            const link = `${slot} [data-test-us2443]`;
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => {
+                const leaves = [...document.querySelectorAll(${JSON.stringify(slot)} + " *")]
+                    .filter((element) => !element.children.length && element.textContent.startsWith("image.svg"));
+                leaves[0]?.setAttribute("data-test-us2443", "");
+                return leaves.length > 0;
+            }`), Boolean);
+            await ctx.app.window.screen.click(link, { clickCount: 2 });
+            const image = own(await newPage(ctx, known));
+            await activatePage(ctx, image.id);
+            ctx.expect(await tabHasSessionIcon(ctx, image.id)).toBe(true);
+
+            // 3. Control: the same command on an ordinary page.
+            const plain = await openBrowserPage(ctx, fixturePage(ctx, "page-tools", "resources.html"));
+            known.add(plain.id);
+            owned.add(plain.id);
+            await plain.editor.waitFor({ selector: "#resources-ready" });
+            await choosePageMenu(ctx, plain.id, "view-source");
+            const plainText = own(await newPage(ctx, known));
+            await activatePage(ctx, plainText.id);
+            ctx.expect(await tabHasSessionIcon(ctx, plainText.id)).toBe(false);
+
+            // 5. A page of the user's own Incognito page: agents are refused.
+            await domClick(ctx, '[data-name="page-tabs-add"] [data-name="split-caret"]');
+            await ctx.waitFor((active) => active.script(`
+                const row = [...document.querySelectorAll('[data-name="editor-category-popover-item"]')]
+                    .find((item) => item.textContent.trim() === "Browser (Incognito)");
+                row?.click();
+                return Boolean(row);`), isTrue);
+            const userBrowser = own(await newPage(ctx, known));
+            const userSlot = `[data-name="page-slot"][data-page-id="${userBrowser.id}"]`;
+            await ctx.waitFor((active) => active.script(`
+                const input = document.querySelector('${userSlot} [data-name="url-input"] input')
+                    ?? document.querySelector('${userSlot} input[data-name="url-input"]');
+                if (!input) return false;
+                input.focus();
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(site.url)});
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+                input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+                return true;`), isTrue);
+            await ctx.waitFor((active) => active.script(`
+                const view = document.querySelector('${userSlot} webview');
+                return Boolean(view) && view.getURL().includes(${JSON.stringify(urlMarker)}) && !view.isLoading();`), isTrue);
+            await choosePageMenu(ctx, userBrowser.id, "view-source");
+            const userText = own(await newPage(ctx, known));
+            const listed = (await ctx.app.pages.all).find((page) => page.id === userText.id);
+            ctx.expect(listed.title).toBe("Private page");
+            const refusal = async (read) => { try { await read(); return ""; } catch (error) { return String(error.message); } };
+            ctx.expect(await refusal(() => ctx.call(`pages["${userText.id}"].content`))).toContain("Incognito or Tor page");
+            ctx.expect(await refusal(() => ctx.script(`return app.pages.findPage("${userText.id}").content;`))).toContain("Incognito or Tor page");
+            await ctx.app.pages.showPage(userText.id);
+            ctx.expect(await refusal(() => ctx.call("window.screen.snapshot", []))).toContain("private page");
+
+            // 4. Nothing private is on disk, before and after a restart.
+            const privateIds = [sourceText.id, resources.id, image.id, userText.id];
+            await activatePage(ctx, plainText.id);
+            const sessionPath = await ctx.app.fs.resolveDataPath("openFiles0.json");
+            const savedAt = Date.now();
+            await ctx.waitFor(async (active) => {
+                const saved = await active.callText("fs.read", [sessionPath], { maxLength: 200000 });
+                // Past the draft debounce, so a late write would be seen.
+                return saved.includes(plainText.id) && !privateIds.some((id) => saved.includes(id)) && Date.now() - savedAt > 2000;
+            }, Boolean);
+            const folder = await profileFolder(ctx);
+            const markers = [contentMarker, urlMarker];
+            // The scan sees what is written: the ordinary page is in the saved window state.
+            ctx.expect((await scanProfile(folder, [plainText.id])).holding).toContain("data/openFiles0.json");
+            await expectNoMarkersOnDisk(ctx, folder, markers);
+
+            await ctx.restartApp();
+            const restored = await ctx.waitFor((active) => active.app.pages.all,
+                (items) => items.some((item) => item.id === plainText.id));
+            ctx.expect(restored.some((item) => privateIds.includes(item.id))).toBe(false);
+            await expectNoMarkersOnDisk(ctx, folder, markers);
+        } finally {
+            for (const id of owned) await closeBrowserPage(ctx, { id });
+            await site.close();
+        }
+    }, { requires: ["launch"] }),
 ];

@@ -15,6 +15,8 @@ export interface DownloadsEvents {
             url: string;
             boardRoot: string;
             sessionHandle?: string;
+            /** Set when the download came from a private page: that page's editor id. */
+            privateOwnerId?: string;
         }>;
     eDownloadStarted: EventObject<DownloadEntry>;
     eDownloadProgress: EventObject<{ id: string; receivedBytes: number; totalBytes: number }>;

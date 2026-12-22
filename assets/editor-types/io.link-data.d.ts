@@ -138,6 +138,8 @@ export interface ILinkPipeline {
     folderPath?: string;
     /** Main-issued private-session capability for one claimed download; never persisted. */
     sessionHandle?: string;
+    /** Privacy of the page this open was taken out of; `false` says it is not derived from the focused page. Never stored. */
+    sessionOnly?: "user" | "agent" | false;
 }
 
 /**

@@ -30,6 +30,7 @@ import { serviceChannelPorts } from "../service-channel-ports";
 import { CapabilityIndexMirror } from "./capability-index";
 import { boardCapabilityDispatcher } from "./BoardCapabilityDispatcher";
 import { pages } from "../pages";
+import { inheritedSessionPrivacy, type SessionPrivacyRequest } from "../pages/page-session-privacy";
 import { contentViewRepresentation } from "./platform-payload-validators";
 
 function matchesFilter(registration: CapabilityRegistration, filter?: CapabilityHandlerFilter): boolean {
@@ -87,8 +88,10 @@ function logCancelFailure(error: unknown): void {
     console.error(`Failed to cancel capability invocation: ${errMessage(error)}`);
 }
 
-interface InternalCapabilityInvokeOptions extends CapabilityInvokeOptions {
+export interface InternalCapabilityInvokeOptions extends CapabilityInvokeOptions {
     readonly linkHandler?: boolean;
+    /** Privacy of the page the payload came from; carried to the page the handler creates. */
+    readonly sessionOnly?: SessionPrivacyRequest;
 }
 
 function watchCaller(opts: CapabilityInvokeOptions | undefined, cancel: () => void): () => void {
@@ -172,6 +175,8 @@ export class CapabilitiesClient implements ICapabilities {
             throw noHandlerError(id, parsed.version);
         }
         const version = parsed.version ?? opts?.version;
+        // Before any await: the handler runs later, when the user action may no longer count as recent.
+        const sessionOnly = opts?.sessionOnly ?? inheritedSessionPrivacy(pages.query.focusedPage);
 
         const controller = new AbortController();
         const stopWatching = watchCaller(opts, () => controller.abort());
@@ -196,7 +201,8 @@ export class CapabilitiesClient implements ICapabilities {
             const outcome = unwrapClientResult(await api.capabilityInvoke(
                 { requestId, key, method: "open", args: [payload], ...(filter ? { filter } : {}) },
                 { ...(parentRequestId ? { parentRequestId } : {}), ...(opts?.deadlineMs !== undefined ? { deadlineMs: opts.deadlineMs } : {}),
-                    ...(opts?.linkHandler ? { linkHandler: true } : {}) },
+                    ...(opts?.linkHandler ? { linkHandler: true } : {}),
+                    ...(sessionOnly !== undefined ? { sessionOnly } : {}) },
             ));
             return outcomeFrom(outcome as CapabilityOutcome | null);
         } catch (error) {
@@ -208,7 +214,7 @@ export class CapabilitiesClient implements ICapabilities {
     invokeLinkHandler(
         id: string,
         payload: unknown,
-        opts: Omit<CapabilityInvokeOptions, "provider"> & { provider: string },
+        opts: Omit<InternalCapabilityInvokeOptions, "provider"> & { provider: string },
     ): Promise<CapabilityOutcome> {
         return this.invokeOutcome(id, payload, { ...opts, linkHandler: true });
     }

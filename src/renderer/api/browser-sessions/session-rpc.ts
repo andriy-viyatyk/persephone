@@ -9,7 +9,11 @@ import { sessionBrowserOptions } from "./session-browser-options";
 async function openBrowserTab(url: string, profile: BrowserSessionProfile): Promise<{ pageId?: string; sameProfile: boolean }> {
     const options = sessionBrowserOptions(profile, url);
     if (profile.kind === "profile") {
-        const pageId = await pages.openUrlInBrowserTab(url, options.profileName ? { profileName: options.profileName } : undefined);
+        // The session's own URL, not something taken out of the focused page.
+        const pageId = await pages.openUrlInBrowserTab(url, {
+            ...(options.profileName ? { profileName: options.profileName } : {}),
+            sessionOnly: false,
+        });
         return { pageId, sameProfile: true };
     }
     // Private and Tor storage is random per page, so a second page can never share the session's.

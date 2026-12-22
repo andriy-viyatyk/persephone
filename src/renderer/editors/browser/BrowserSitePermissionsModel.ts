@@ -1,6 +1,6 @@
 import type { BrowserSitePermissionKey, BrowserSitePermissions } from "../../../ipc/browser-ipc";
 import { TComponentState } from "../../core/state/state";
-import { capabilities } from "../../api/capabilities/CapabilitiesClient";
+import { capabilities, type InternalCapabilityInvokeOptions } from "../../api/capabilities/CapabilitiesClient";
 import { certificatesToPem } from "../../api/certificate-view";
 import { ui } from "../../api/ui";
 import { errMessage } from "../../../shared/utils";
@@ -130,14 +130,17 @@ export class BrowserSitePermissionsModel {
                 await ui.notify(t("browser.certificatePageChanged"), "warning");
                 return;
             }
-            const title = new URL(sourceUrl).hostname;
+            const sessionOnly = this.editor.pageLinks.privacy;
+            const title = sessionOnly ? "Certificate" : new URL(sourceUrl).hostname;
             if (certificateAvailable) {
+                const invoke: InternalCapabilityInvokeOptions = { version: 1, sessionOnly: sessionOnly ?? false };
                 await capabilities.invoke("certificate.view", {
                     title, certificates: certificate.certificates, source: { url: certificate.url },
-                }, { version: 1 });
+                }, invoke);
             } else {
-                await capabilities.invoke("text.open", {
-                    content: certificatesToPem(certificate.certificates), language: "plaintext", title,
+                await this.editor.pageLinks.openText({
+                    content: certificatesToPem(certificate.certificates), language: "plaintext",
+                    title, privateTitle: title,
                 });
             }
             this.close();

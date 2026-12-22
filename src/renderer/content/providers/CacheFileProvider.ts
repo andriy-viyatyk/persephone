@@ -34,6 +34,8 @@ export class CacheFileProvider implements IProvider {
 
     async readBinary(): Promise<Buffer> {
         const path = await this.getCachePath();
+        // A session-only page has no cache file, and an old one is never read back.
+        if (appFs.isCacheInMemory(this.pageId)) return Buffer.alloc(0);
         try {
             return await nodefs.promises.readFile(path);
         } catch {
@@ -43,11 +45,13 @@ export class CacheFileProvider implements IProvider {
 
     async writeBinary(data: Buffer): Promise<void> {
         const path = await this.getCachePath();
+        if (appFs.isCacheInMemory(this.pageId)) return;
         await nodefs.promises.writeFile(path, data);
     }
 
     async stat(): Promise<IProviderStat> {
         const path = await this.getCachePath();
+        if (appFs.isCacheInMemory(this.pageId)) return { exists: false };
         try {
             const stats = await nodefs.promises.stat(path);
             return {

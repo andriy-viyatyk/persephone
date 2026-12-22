@@ -95,3 +95,8 @@ should use relative `.md` paths so they work in both GitHub and the guide browse
 Preview is read-only for the rendered surface; edit source through Text Editor. A missing local
 image or link remains a document/resource problem rather than a Markdown parse failure. Mermaid
 blocks use the Mermaid viewer's rendering rules.
+
+A document from the web, and text from an MCP server in the MCP Inspector, is restricted: it loads only
+web and inline images (no local or network-share files), drops inline styles that use URL functions
+such as background images, and shows Mermaid blocks as code. Save a web document as a file to render
+all of it.

@@ -250,6 +250,8 @@ class DownloadService {
                 url,
                 boardRoot: claim.boardRoot,
                 ...(sessionHandle ? { sessionHandle } : {}),
+                // A routed profile session has a handle and is not private, so the handle does not say it.
+                ...(owner.isPrivate ? { privateOwnerId: owner.editorId ?? "" } : {}),
             });
             sendToRenderer(owner.host, "eBoardNotify", {
                 message: `${claim.boardName} claimed this download and opened its source URL.`,

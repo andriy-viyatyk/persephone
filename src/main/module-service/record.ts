@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import type { MessagePortMain, UtilityProcess, WebContents } from "electron";
 import { errMessage } from "../../shared/utils";
+import { windowsSystemExecutable } from "../../shared/windows-executable-lookup";
 import type { BoardServiceState } from "../../ipc/module-service-channels";
 import type { ModuleServiceStorageAdapter } from "./storage";
 import type { RestartBudget } from "./restart-budget";
@@ -70,7 +71,7 @@ export function killUtilityProcessSync(child: UtilityProcess | undefined): void 
     }
     if (globalThis.process.platform !== "win32" || !pid) return;
     try {
-        spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+        spawnSync(windowsSystemExecutable("taskkill.exe"), ["/PID", String(pid), "/T", "/F"], {
             stdio: "ignore",
             windowsHide: true,
         });

@@ -20,7 +20,7 @@ async function pushRelease(remote, id, version, tools, trackedEnv = false) {
     await mkdir(folder, { recursive: true });
     await writeFile(path.join(folder, "tools-manifest.json"), manifest(id, version, tools), "utf8");
     await writeFile(path.join(folder, "echo.js"), echo, "utf8");
-    if (trackedEnv) await writeFile(path.join(folder, ".env"), "TOKEN=published-secret\n", "utf8");
+    if (trackedEnv) await writeFile(path.join(folder, ".ENV"), "TOKEN=published-secret\n", "utf8");
     git(["-C", remote.work, "add", "--all"]); git(["-C", remote.work, "commit", "-m", "toolset " + version]);
     const tag = "tools/" + id + "/v" + version; const commit = git(["-C", remote.work, "rev-parse", "HEAD"]);
     git(["-C", remote.work, "tag", tag]); git(["-C", remote.work, "push", "origin", "main"]); git(["-C", remote.work, "push", "origin", tag]);

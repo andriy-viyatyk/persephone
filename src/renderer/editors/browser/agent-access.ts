@@ -23,6 +23,8 @@ export function agentMayUseBrowserTestPower(state: IBrowserAccessFlags | undefin
     return agentMayAccessBrowserPage(state) && (!!state?.openedByAgent || !!state?.testPowerAdopted);
 }
 
+export const SESSION_ONLY_REFUSAL = "This page was opened out of an Incognito or Tor page by the user. Agent access is disabled for privacy protection; open your own private page and open content from it, pages that come from your pages are yours to read.";
+
 export function privateBrowserRefusal(state: IBrowserAccessFlags): string {
     const mode = state.isTor ? "Tor" : "incognito";
     const remedy = "open a normal browser page instead (pages.showBrowserPage), or open your own private page — pages you open are yours to read";

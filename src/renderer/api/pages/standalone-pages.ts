@@ -83,7 +83,7 @@ export class StandalonePages {
                     await clipboard.restore();
                     page.ensureSecondaryViewsModel();
                     page.expandPanel("clipboard");
-                    return model.lifecycle.addPage(null, page);
+                    return model.lifecycle.addPage(null, page, undefined, { sessionOnly: false });
                 },
             },
             afterShow: (page) => {
@@ -133,7 +133,9 @@ export class StandalonePages {
             ) as EditorView;
         });
         editorModel.restore();
-        return this.model.lifecycle.addPage(createEditorFromContentHost(editorModel), this.createPage(id));
+        return this.model.lifecycle.addPage(
+            createEditorFromContentHost(editorModel), this.createPage(id), undefined, { sessionOnly: false },
+        );
     }
 
     async show(
@@ -155,7 +157,9 @@ export class StandalonePages {
                 async () => {
                     if (entry.build.kind === "custom") return entry.build.build(this.model);
                     const editor = await editorRegistry.createEditor(entry.build.editorId);
-                    return this.model.lifecycle.addPage(editor, this.createPage(isVideoPlayer ? undefined : entry.id));
+                    return this.model.lifecycle.addPage(
+                        editor, this.createPage(isVideoPlayer ? undefined : entry.id), undefined, { sessionOnly: false },
+                    );
                 },
             );
         }

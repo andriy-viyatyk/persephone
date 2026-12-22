@@ -79,8 +79,8 @@ Open the board's **Board Info** page to publish or update your own board. For a 
 source in Settings order is preselected), and review the
 files. The catalog path is fixed to `boards/<id>`, where `<id>` is the board ID; it cannot be
 changed in the dialog. Publish requires a `version` in the board's `board-manifest.json`. If the
-manifest has no version, add one before publishing. The review starts with common generated,
-private and data files excluded; you can choose which eligible files to include.
+manifest has no version, add one before publishing. Common generated, private and data files start
+unticked. `.env*` files are never published.
 
 Publish sends the board and its catalog entry to the source branch. To propose the change for
 review, select **Open a pull request instead**. Persephone pushes a review branch and, when the

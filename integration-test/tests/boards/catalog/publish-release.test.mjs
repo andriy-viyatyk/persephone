@@ -3,9 +3,10 @@ import { cp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
-import { addSourceThroughSettings, createRemote, git, removeFixture, removeSourceThroughSettings, sourceKeyFor, sourceUrl } from "../../helpers/git-catalog.mjs";
+import { addSourceThroughSettings, createRemote, git, readPublishReview, removeFixture, removeSourceThroughSettings, sourceKeyFor, sourceUrl, togglePublishFile } from "../../helpers/git-catalog.mjs";
 
 const MANIFEST_PATH = "board-manifest.json";
+const ROWS = '[data-name="board-publish-file-row"]';
 
 async function openBoardInfo(ctx, root) {
     const page = await openBoardPage(ctx, root);
@@ -60,7 +61,11 @@ async function makeBoardReady(ctx, root) {
     manifest.version = "1.0.0";
     await resetBoardFile(ctx, root, MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
     await resetBoardFile(ctx, root, "publish.txt", "publish fixture\n");
-    await resetBoardFile(ctx, root, ".env", "secret=must-not-publish\n");
+    await resetBoardFile(ctx, root, ".ENV", "secret=must-not-publish\n");
+    // The only file of its folder: the folder row is selected, the secret inside is not published.
+    await resetBoardFile(ctx, root, "config/.Env.local", "secret=must-not-publish\n");
+    await resetBoardFile(ctx, root, "notes.LOG", "local log\n");
+    await resetBoardFile(ctx, root, "Data/private.txt", "local data\n");
 }
 
 async function createOwnedBoard(ctx, slug) {
@@ -130,9 +135,15 @@ export default [
             page = await openBoardInfo(ctx, root);
 
             await openPublish(ctx, slug);
-            const review = await ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll('[data-name="board-publish-file-row"]')).map((row) => ({ path: row.textContent.trim(), checked: row.querySelector('[data-name="board-publish-file"]')?.getAttribute('data-checked') === 'true' }))`], { dialog: true });
-            ctx.expect(review.some((file) => file.path.includes("board-manifest.json") && file.checked)).toBe(true);
-            ctx.expect(review.some((file) => file.path.includes(".env") && !file.checked)).toBe(true);
+            const review = await readPublishReview(ctx, ROWS);
+            ctx.expect(review.some((file) => file.path === "board-manifest.json" && file.checked)).toBe(true);
+            ctx.expect(review.some((file) => file.path === ".ENV" && !file.checked)).toBe(true);
+            const untouched = git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]);
+            await togglePublishFile(ctx, ROWS, ".ENV");
+            ctx.expect(await submitPublish(ctx)).toContain("never published");
+            ctx.expect(git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"])).toBe(untouched);
+            await closePublishDialog(ctx);
+            await openPublish(ctx, slug);
             const published = await submitPublish(ctx);
             ctx.expect(published).toContain("Completed successfully.");
             const refsAfterPublish = git(["--git-dir", remote.bare, "for-each-ref", "--format=%(refname)"]).split(/\r?\n/).filter(Boolean);
@@ -141,11 +152,13 @@ export default [
             const publishedTree = git(["--git-dir", remote.bare, "ls-tree", "-r", "--name-only", "refs/heads/main"]);
             ctx.expect(publishedTree).toContain(`${boardPath}/board-manifest.json`);
             ctx.expect(publishedTree).toContain(`${boardPath}/publish.txt`);
-            ctx.expect(publishedTree).not.toContain(`${boardPath}/.env`);
+            ctx.expect(publishedTree).not.toMatch(/\/\.env/i);
+            ctx.expect(publishedTree).not.toContain("notes.LOG");
+            ctx.expect(publishedTree).not.toContain("Data/private.txt");
             // The board is now catalog-installed: Board Info offers Push and Release, no second Publish.
             await closePublishDialog(ctx);
             ctx.expect(await ctx.app.fs.exists(path.join(root, "publish.txt"))).toBe(true);
-            ctx.expect(await ctx.app.fs.exists(path.join(root, ".env"))).toBe(true);
+            ctx.expect(await ctx.app.fs.exists(path.join(root, ".ENV"))).toBe(true);
             const afterPublish = git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]);
             ctx.expect(git(["--git-dir", remote.bare, "rev-list", "--count", "refs/heads/main"])).toBe("2");
 
@@ -155,6 +168,12 @@ export default [
             git(["-C", remote.work, "commit", "-m", "disjoint remote edit"]);
             git(["-C", remote.work, "push", "origin", "main"]);
 
+            await openRelease(ctx);
+            await togglePublishFile(ctx, ROWS, ".ENV");
+            await typeReleaseVersion(ctx, "1.0.0");
+            ctx.expect(await releaseAndWait(ctx)).toContain("never published");
+            ctx.expect(git(["--git-dir", remote.bare, "for-each-ref", "--format=%(refname)", "refs/tags"])).toBe("");
+            await closePublishDialog(ctx);
             await openRelease(ctx);
             await typeReleaseVersion(ctx, "1.0.0");
             const released = await releaseAndWait(ctx);
@@ -167,6 +186,7 @@ export default [
             ctx.expect(git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"])).toBe(releaseCommit);
             ctx.expect(git(["--git-dir", remote.bare, "show", `refs/tags/${releaseTag}:${boardPath}/board-manifest.json`])).toContain('"version": "1.0.0"');
             ctx.expect(git(["--git-dir", remote.bare, "show", `refs/tags/${releaseTag}:README.md`])).toContain("disjoint remote edit");
+            ctx.expect(git(["--git-dir", remote.bare, "ls-tree", "-r", "--name-only", `refs/tags/${releaseTag}`])).not.toMatch(/\/\.env/i);
             await closePublishDialog(ctx);
             ctx.expect(await ctx.app.fs.exists(path.join(root, "publish.txt"))).toBe(true);
 

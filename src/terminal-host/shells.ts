@@ -1,29 +1,12 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
-import fsSync from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { TerminalShells } from "./terminal-messages";
 import { isWindows } from "../shared/platform";
+import { findWindowsExecutable, windowsPowerShellExecutable, windowsSystemExecutable } from "../shared/windows-executable-lookup";
 
 interface ShellEntry { id: string; label: string; executable: string; args: string[] }
-
-function executableOnPath(name: string): string | undefined {
-    const extensions = isWindows ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";") : [""];
-    for (const directory of (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
-        for (const extension of extensions) {
-            const candidate = path.join(directory, name.includes(".") ? name : `${name}${extension}`);
-            try { if (fsSync.statSync(candidate).isFile()) return candidate; } catch { /* Not present. */ }
-        }
-    }
-    return undefined;
-}
-
-function resolveExecutable(candidate: string): string | undefined {
-    if (!path.isAbsolute(candidate)) return executableOnPath(candidate);
-    try { return fsSync.statSync(candidate).isFile() ? candidate : undefined; }
-    catch { return undefined; }
-}
 
 function run(executable: string, args: string[], timeout: number, encoding?: BufferEncoding): Promise<string> {
     return new Promise((resolve, reject) => execFile(executable, args, { timeout, encoding: encoding ?? "utf8", windowsHide: true }, (error, stdout) => {
@@ -36,16 +19,15 @@ export async function detectShells(signal?: AbortSignal): Promise<{ result: Term
     if (signal?.aborted) throw signal.reason;
     const entries: ShellEntry[] = [];
     if (isWindows) {
-        const systemRoot = process.env.SystemRoot ?? "C:\\Windows";
         for (const [id, candidates, label, args] of [
-            ["pwsh", ["pwsh.exe", "pwsh"], "PowerShell 7", ["-NoLogo"]],
-            ["powershell", ["powershell.exe", path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")], "Windows PowerShell", ["-NoLogo"]],
-            ["cmd", ["cmd.exe", path.join(systemRoot, "System32", "cmd.exe")], "Command Prompt", []],
+            ["pwsh", ["pwsh.exe"], "PowerShell 7", ["-NoLogo"]],
+            ["powershell", ["powershell.exe", windowsPowerShellExecutable()], "Windows PowerShell", ["-NoLogo"]],
+            ["cmd", ["cmd.exe", windowsSystemExecutable("cmd.exe")], "Command Prompt", []],
         ] as const) {
-            const executable = candidates.map(resolveExecutable).find(Boolean);
+            const executable = candidates.map((candidate) => findWindowsExecutable(candidate)).find(Boolean);
             if (executable) entries.push({ id, label, executable, args: [...args] });
         }
-        const wsl = executableOnPath("wsl.exe");
+        const wsl = findWindowsExecutable("wsl.exe");
         if (wsl) {
             try {
                 const output = await run(wsl, ["--list", "--quiet"], 3000, "utf16le");

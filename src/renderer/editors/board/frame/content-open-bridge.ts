@@ -91,7 +91,7 @@ export class ContentOpenBridge {
         if (route?.kind === "pipe-resource") this.model.contentResources.release(route.resourceId);
     };
     readonly openContent = ({ request }: RequestParams<BoardToHostRequests, "openContent">) => {
-        const reply = resolveBoardOpenContent(request);
+        const reply = resolveBoardOpenContent(request, this.model.page);
         if (reply.error) throw new Error(reply.error);
         if (!reply.pageId) throw new Error("Board content could not be opened.");
         return reply.pageId;

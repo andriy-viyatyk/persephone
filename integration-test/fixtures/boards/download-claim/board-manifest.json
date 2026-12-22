@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "US-2443 Download Claim",
+  "description": "Plain board that claims the browser download of one fixture file.",
+  "author": "Persephone test fixture",
+  "minBridgeVersion": "1.70.0",
+  "permissions": {
+    "execute": false, "service": false, "fileSystem": false, "openExternal": false,
+    "appScripting": false, "network": false, "clipboardRead": false, "camera": false,
+    "microphone": false, "computerAudio": false, "geolocation": false, "notifications": false,
+    "themes": false
+  },
+  "browserUrlMasks": ["*://*/download?name=us2443-claim.txt*"]
+}

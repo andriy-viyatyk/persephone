@@ -1,3 +1,23 @@
+## EPIC-252 — Privacy and security fixes from the 2026-12-21 review
+
+Completed 2026-12-22. Roadmap item 0.2 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md), with CAT-B7
+and BRW-B2 added. Each fix gives a rule one named owner: agent readers of the network log, `redirectHop`, the publish
+exclusion and secret-path rules, the Markdown content origin, the Windows PATH-only program search, and the session-only
+page flag (decision D5). The plans also found and fixed a third redirect follower with the same leak (`session-src`), a
+folder holding only `.env` that was published by default, and Mermaid blocks as a second way to load local addresses.
+`BOARD_BRIDGE_VERSION` 1.79.0; one new message, translated into all 17 packs. Planned and implemented by Sonnet 5.6,
+plans and code diffs reviewed by Opus 5.6. Final gate, 15 areas with `--with git`: 552 passed, 2 failed, 7 skipped; one
+failure was an outdated Settings test (fixed), the other depends on a visible desktop. After the review changes: 302
+passed, 1 failed (a race in a new test, fixed and green four times), 2 skipped. Follow-ups are in the backlog.
+[Epic doc](EPIC-252.md).
+
+- [x] US-2438: private pages kept out of the agent-readable network log.
+- [x] US-2439: `Authorization`, `Cookie` and `Proxy-Authorization` dropped on a redirect to another origin.
+- [x] US-2440: one publish exclusion rule that ignores case; `.env*` is never published, for all three kinds.
+- [x] US-2441: one content-origin policy for rendered Markdown; percent-escapes in URLs kept.
+- [x] US-2442: executable lookup searches PATH only; every program Persephone chooses starts by absolute path.
+- [x] US-2443: "session only" pages for content opened out of an Incognito or Tor page.
+
 ## EPIC-251 — Tools and site extensions from git catalogs
 
 Completed 2026-12-13. Toolsets (Agent Tools) and site extensions now install, update, publish and release through the

@@ -232,6 +232,22 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-252 (privacy and security fixes)
+
+- [ ] **Redirects fail in `session.fetch(…, { redirect: "manual" })` (functional bug).** In Electron 44 the call rejects
+  with "Redirect was cancelled" on any redirect. So `src/main/session-src-protocol.ts` (except its pinned board path)
+  answers 502, and `src/main/site-extension-fetch-service.ts` cannot follow the redirects its guide promises. Use
+  `net.request` with a `redirect` listener, with `redirectHop` from `src/shared/http-redirect.ts` where caller headers
+  are carried. (US-2439)
+- [ ] **HLS video sends cURL headers to every host a playlist names.** `NodeFetchHlsLoader` adds the caller's headers,
+  `Cookie` and `Authorization` included, to each segment URL. Not a redirect, so `redirectHop` does not see it. (US-2439)
+- [ ] **A 307/308 redirect of a stream body fails:** the body was already read by the first request. (US-2439)
+- [ ] **Web text that becomes an untitled page counts as local Markdown:** Translate of a web document, a site
+  extension's text result, and a board's `openContent`. Give the page a content origin. A `.mmd` file opened from a URL
+  has the same gap: Mermaid's image shape loads any address in the app window. (US-2441)
+- [ ] **`shellNotify` writes a file named `$null` into the current folder:** `cmd` reads its `2>$null` as a redirect
+  (`src/main/browser-registration-windows.ts`). (US-2442)
+
 ### Test runner follow-ups from US-2327
 
 - ai-vision resolver: give `No item ... in ...` a `no-item` code so the test runner can drop `isNoItemError`'s text

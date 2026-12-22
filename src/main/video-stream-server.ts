@@ -1,5 +1,6 @@
 import { applicationProfileName } from "./application-profile";
 import { profileDefaultPort } from "../shared/application-profile";
+import { isRedirectStatus, redirectHop, type RedirectHop } from "../shared/http-redirect";
 import http from "node:http";
 import https from "node:https";
 import fs from "node:fs";
@@ -611,7 +612,7 @@ function makeHttpRequest(
 
         const req = lib.request(options, (res) => {
             const status = res.statusCode ?? 0;
-            if ([301, 302, 303, 307, 308].includes(status)) {
+            if (isRedirectStatus(status)) {
                 const location = res.headers.location;
                 if (!location || redirectsLeft <= 0) {
                     res.destroy();
@@ -619,11 +620,15 @@ function makeHttpRequest(
                     return;
                 }
                 res.resume(); // drain redirect body
-                const redirectUrl = location.startsWith("http")
-                    ? location
-                    : new URL(location, url).toString();
-                const redirectMethod = status === 303 ? "GET" : method;
-                makeHttpRequest(redirectUrl, redirectMethod, headers, redirectsLeft - 1)
+                let hop: RedirectHop;
+                try {
+                    hop = redirectHop({ url, method, headers }, status, location);
+                } catch (error: unknown) {
+                    res.destroy();
+                    reject(error);
+                    return;
+                }
+                makeHttpRequest(hop.url, hop.method, hop.headers, redirectsLeft - 1)
                     .then(resolve, reject);
                 return;
             }

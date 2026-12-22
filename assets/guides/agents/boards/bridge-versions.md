@@ -6,6 +6,8 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.79.0` makes pages opened out of an Incognito or Tor page session only: nothing about them is saved to disk. `persephone.call()` refuses the ones that come from a page the user opened, with the `private-page` error. `window.persephone` itself is unchanged, so no `minBridgeVersion` is needed.
+
 Bridge `1.77.0` adds the `csvHeaderRow` option to `persephone.openContent()`: with `editor: "grid-csv"`, `csvHeaderRow: true` makes the new grid page take its column names from the first CSV row. Older versions ignore the option and show that row as data, so a board can pass it without declaring `minBridgeVersion`.
 
 Bridge `1.76.0` makes scripts that a board runs through `window.persephone.call()` (`script.execute`, and `pages[i].runScript()`) agent-origin everywhere: they can no longer read or drive a browser page the user opened in Incognito or Tor mode (the call fails with the `private-page` error), and `app.window.screen` refuses while such a page is visible, as the `call` tree already did. Pages the board's own script opens in Incognito or Tor mode stay readable. `window.persephone` itself is unchanged, so no `minBridgeVersion` is needed.

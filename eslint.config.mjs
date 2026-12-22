@@ -323,7 +323,7 @@ const platformChecks = {
     // Separate processes (cannot load main-process backends).
     "src/terminal-host/session-kill.ts": { max: 2, reason: "Windows pty.kill() vs Linux process-group signals." },
     "src/terminal-host/session-launch.ts": { max: 2, reason: "Absolute-path test (path.win32 vs path) and the POSIX executable-bit check for the selected shell." },
-    "src/terminal-host/shells.ts": { max: 2, reason: "PATHEXT executable extensions and the Windows shell list." },
+    "src/terminal-host/shells.ts": { max: 1, reason: "The Windows shell list." },
     "src/test-host/launcher.ts": { max: 2, reason: "taskkill tree kill on Windows; Linux removes CHROME_DESKTOP from the app environment (US-2203)." },
     "src/test-host/file-hooks.ts": { max: 1, reason: "Windows-only test requirements are skipped off Windows (automaticRequirementReason)." },
 };

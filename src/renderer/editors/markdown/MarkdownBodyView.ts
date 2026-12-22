@@ -17,7 +17,10 @@ import type {
     MarkdownBodyState,
     MarkdownQueueEvent,
 } from "./MarkdownBodyModel";
+import type { SessionPrivacy } from "../../../shared/browser-agent-access";
+import { pageSessionPrivacy } from "../../api/pages/page-session-privacy";
 import { isGuideHref, isLocalMarkdownHref } from "./markdown-nav";
+import { markdownOriginForPath, type MarkdownOrigin } from "./markdown-sanitize";
 
 export interface MarkdownBodyViewProps {
     model: MarkdownBodyModel;
@@ -89,6 +92,13 @@ function scrollPanelProps(
     };
 }
 
+/** A page without a path holds text the user, a script or an agent put there, so it is local. */
+function bodyOrigin(filePath: string | undefined, sessionPrivacy: SessionPrivacy | undefined): MarkdownOrigin {
+    // Content of a session-only page came out of a private page.
+    if (sessionPrivacy) return "untrusted";
+    return filePath ? markdownOriginForPath(filePath) : "local";
+}
+
 function sameBlockProps(a: MarkdownBlockProps | undefined, b: MarkdownBlockProps): boolean {
     return !!a
         && a.commandQueue === b.commandQueue
@@ -96,6 +106,7 @@ function sameBlockProps(a: MarkdownBlockProps | undefined, b: MarkdownBlockProps
         && a.highlightText === b.highlightText
         && a.compact === b.compact
         && a.filePath === b.filePath
+        && a.origin === b.origin
         && a.onMatchCountChange === b.onMatchCountChange
         && a.onDetailsCountChange === b.onDetailsCountChange;
 }
@@ -230,6 +241,7 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
             highlightText: this.getHighlightText(),
             compact,
             filePath: this.hostProjection.filePath,
+            origin: bodyOrigin(this.hostProjection.filePath, pageSessionPrivacy(this.model.page)),
             onMatchCountChange: this.onMatchCountChange,
             onDetailsCountChange: this.onDetailsCountChange,
         }));
@@ -456,6 +468,7 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
             highlightText: this.getHighlightText(),
             compact: state.compactMode,
             filePath: this.hostProjection.filePath,
+            origin: bodyOrigin(this.hostProjection.filePath, pageSessionPrivacy(this.model.page)),
             onMatchCountChange: this.onMatchCountChange,
             onDetailsCountChange: this.onDetailsCountChange,
         };

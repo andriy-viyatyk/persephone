@@ -3,6 +3,7 @@ import { TComponentState, TOneState } from "../../core/state/state";
 import { app } from "../../api/app";
 import type { ITreeProvider, ITreeProviderItem, ILink } from "../../api/types/io.tree";
 import { folderViewModeService } from "./FolderViewModeService";
+import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
 import {
     EditorModel as EditorModelClass,
     type EditorModelInstance,
@@ -177,7 +178,8 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
     setViewMode(mode: CategoryViewMode): void {
         const categoryPath = this.categoryPath ?? "";
         this.viewModeState.set(mode);
-        void folderViewModeService.setViewMode(categoryPath, mode);
+        // A category name of a session-only page comes from private content; it is not saved.
+        if (!isSessionOnlyPage(this.page)) void folderViewModeService.setViewMode(categoryPath, mode);
     }
 
     private syncViewModeLoad(): void {

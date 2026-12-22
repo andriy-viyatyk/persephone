@@ -144,6 +144,12 @@ export function webContentsForRegistrationKey(key: string): WebContents | undefi
     return guest && !guest.webContents.isDestroyed() ? guest.webContents : browserPopups.getWebContents(key);
 }
 
+/** Privacy of the page registered under `key`. A key no registry can answer for counts as private (fail closed). */
+export function isPrivateRegistrationKey(key: string): boolean {
+    const contents = webContentsForRegistrationKey(key);
+    return (contents ? registeredPageOwnerOf(contents)?.isPrivate : undefined) ?? true;
+}
+
 export function logAttributionOf(owner: PageOwner | undefined): { pageId?: string; editorId: string; popupId?: string } | undefined {
     if (owner?.kind === "tab") return { pageId: owner.pageId, editorId: owner.editorId };
     if (owner?.kind === "popup") return { pageId: owner.pageId, editorId: owner.editorId, popupId: owner.popupId };

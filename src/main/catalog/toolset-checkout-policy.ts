@@ -1,5 +1,4 @@
-import path from "node:path";
-import { resolvedPathCompareKey } from "../../shared/path-containment";
+import { isDotEnvFileName } from "../../shared/catalog/catalog-publish";
 import { runGit } from "../git/git-runner";
 import type { MappedCatalogCheckout } from "./catalog-checkout";
 
@@ -9,9 +8,7 @@ export async function treeTracksRootDotEnv(target: MappedCatalogCheckout, treeHa
     const entries = await runGit({ repo: target.repo }, ["ls-tree", "-z", treeHash], { noLazyFetch: true });
     return entries.split("\0").filter(Boolean).some((entry) => {
         const separator = entry.indexOf("\t");
-        if (separator < 0) return false;
-        const entryPath = path.resolve(target.root, entry.slice(separator + 1));
-        return resolvedPathCompareKey(entryPath) === resolvedPathCompareKey(path.join(target.root, ".env"));
+        return separator >= 0 && isDotEnvFileName(entry.slice(separator + 1));
     });
 }
 

@@ -1,4 +1,5 @@
 import { test } from "../../../lib/context.mjs";
+import { startRedirectOrigins } from "../../helpers/redirect-origins.mjs";
 
 const closePages = async (ctx, pageIds) => {
     for (const pageId of new Set(pageIds.filter(Boolean))) {
@@ -72,6 +73,54 @@ export default [
             await ctx.app.fs.delete(filePath).catch(() => {});
             await ctx.app.fs.removeDir(folderPath, true).catch(() => {});
             await closePages(ctx, openedPageIds);
+        }
+    }),
+
+    test("app.fetch drops credentials on a redirect to another origin", async (ctx) => {
+        const origins = await startRedirectOrigins();
+        const { a, b } = origins;
+        const redirect = (from, to) => `${from}?to=${encodeURIComponent(to)}`;
+        const fetchEcho = async (url) => {
+            const options = {
+                timeout: 5000,
+                headers: {
+                    authorization: "Bearer test", Cookie: "c=1", "PROXY-Authorization": "Basic x",
+                    "X-Api-Key": "k", host: "old.invalid",
+                },
+            };
+            return JSON.parse(await ctx.script([
+                "try {",
+                `    const response = await app.fetch(${JSON.stringify(url)}, ${JSON.stringify(options)});`,
+                "    return JSON.stringify(await response.json());",
+                "} catch (error) {",
+                "    return JSON.stringify({ error: error.message });",
+                "}",
+            ].join("\n")));
+        };
+        const expectNoCredentials = (headers) => {
+            ctx.expect(headers.authorization).toBe(undefined);
+            ctx.expect(headers.cookie).toBe(undefined);
+            ctx.expect(headers["proxy-authorization"]).toBe(undefined);
+        };
+        try {
+            const cross = await fetchEcho(redirect(`${a.origin}/redirect`, `${b.origin}/echo`));
+            expectNoCredentials(cross.headers);
+            ctx.expect(cross.headers["x-api-key"]).toBe("k");
+            ctx.expect(cross.headers.host).toBe(new URL(b.origin).host);
+
+            const relative = await fetchEcho(redirect(`${a.origin}/dir/redirect`, "httpdocs/echo"));
+            ctx.expect(relative.url).toBe("/dir/httpdocs/echo");
+            ctx.expect(relative.headers.authorization).toBe("Bearer test");
+            ctx.expect(relative.headers.cookie).toBe("c=1");
+
+            const back = await fetchEcho(redirect(`${a.origin}/redirect`, redirect(`${b.origin}/redirect`, `${a.origin}/echo`)));
+            ctx.expect(back.url).toBe("/echo");
+            expectNoCredentials(back.headers);
+
+            const refused = await fetchEcho(redirect(`${a.origin}/redirect`, "ftp://127.0.0.1/x"));
+            ctx.expect(/unsupported protocol/.test(refused.error)).toBe(true);
+        } finally {
+            await origins.close();
         }
     }),
 

@@ -16,6 +16,7 @@ import { session } from "electron";
 import type { Session } from "electron";
 import { torService } from "./tor-service";
 import { errMessage } from "../shared/utils";
+import { isRedirectStatus, redirectHop } from "../shared/http-redirect";
 import { BoardGrant } from "../shared/board/board-grant";
 import { assertBoardNetworkAllowed, pinnedLookup, type BoardNetworkAddress } from "../shared/board-network-guard";
 import { isHttpUrl, parseRoutedUrl } from "./routed-fetch-protocol";
@@ -172,7 +173,7 @@ async function serveSessionSrc(request: Request): Promise<Response> {
     try {
         let currentUrl = target;
         let method = request.method;
-        const headers = filteredRequestHeaders(request.headers);
+        let headers = filteredRequestHeaders(request.headers);
         let body: ArrayBuffer | undefined;
         if (method !== "GET" && method !== "HEAD") body = await request.arrayBuffer();
         for (let redirects = 0; ; redirects++) {
@@ -194,17 +195,15 @@ async function serveSessionSrc(request: Request): Promise<Response> {
                     ...(body ? { body } : {}),
                     redirect: "manual",
                 });
-            if (![301, 302, 303, 307, 308].includes(upstream.status)) break;
+            if (!isRedirectStatus(upstream.status)) break;
             const location = upstream.headers.get("location");
             if (!location || redirects >= 10) return new Response("Invalid or excessive redirect", { status: 502 });
             await upstream.body?.cancel();
-            currentUrl = new URL(location, currentUrl).href;
-            if (upstream.status === 303 || ((upstream.status === 301 || upstream.status === 302) && method === "POST")) {
-                method = "GET";
-                body = undefined;
-                headers.delete("content-type");
-                headers.delete("content-length");
-            }
+            const hop = redirectHop({ url: currentUrl, method, headers: Object.fromEntries(headers) }, upstream.status, location);
+            currentUrl = hop.url;
+            method = hop.method;
+            headers = new Headers(hop.headers);
+            if (hop.dropBody) body = undefined;
         }
     } catch (error: unknown) {
         return new Response(`Session fetch failed: ${errMessage(error)}`, { status: 502 });
@@ -232,8 +231,8 @@ interface PinnedSessionFetchOptions {
 
 async function pinnedSessionFetch(url: string, options: PinnedSessionFetchOptions): Promise<Response> {
     const { method, body, addresses, session } = options;
-    // A per-hop copy: the redirect loop reuses its headers, and a cookie added for this host
-    // must not follow a redirect to another one.
+    // A per-hop copy: the redirect loop carries its headers into the next hop, and a cookie added
+    // for this host must not follow a redirect to another one.
     const headers = new Headers(options.headers);
     const target = new URL(url);
     const isHttps = target.protocol === "https:";

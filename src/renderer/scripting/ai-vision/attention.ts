@@ -152,7 +152,7 @@ function collectLogViewAttention(): IAttentionSection[] {
     const unresolvedKeys = new Set<string>();
     for (const page of pages.query.pages) {
         const editor = page.mainEditor;
-        if (!(editor instanceof LogViewEditor)) continue;
+        if (page.sessionPrivacy === "user" || !(editor instanceof LogViewEditor)) continue;
         for (const entry of editor.getEntriesSnapshot()) {
             if (!isDialogEntry(entry) || isDialogResolved(entry)) continue;
             const key = `${page.id}:${entry.id}`;

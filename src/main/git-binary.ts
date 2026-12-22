@@ -7,6 +7,7 @@ import { app } from "electron";
 import type { GitBinaryPreference, GitProbeReason, GitProbeResult } from "../ipc/git-ipc";
 import { isLinux, isWindows } from "../shared/platform";
 import { compareVersions } from "../shared/version-utils";
+import { findWindowsExecutable } from "../shared/windows-executable-lookup";
 import { getAppRootPath } from "./utils";
 import { findLinuxExecutable } from "./linux-executable-lookup";
 import { getTestGitConfigGlobal } from "./test-mode/git-config";
@@ -48,25 +49,6 @@ function bundledExecutable(): string | undefined {
     const root = bundledRoot();
     if (!root) return undefined;
     return path.join(root, isWindows ? "cmd" : "bin", isWindows ? "git.exe" : "git");
-}
-
-function windowsPathValue(): string {
-    const key = Object.keys(process.env).find((name) => name.toLowerCase() === "path");
-    return key ? process.env[key] ?? "" : "";
-}
-
-function findWindowsExecutable(): string | undefined {
-    for (const entry of windowsPathValue().split(path.delimiter)) {
-        const directory = entry.trim().replace(/^"|"$/g, "");
-        if (!directory) continue;
-        const candidate = path.join(directory, "git.exe");
-        try {
-            if (fs.statSync(candidate).isFile()) return candidate;
-        } catch {
-            // Continue through PATH; a missing entry is an ordinary lookup miss.
-        }
-    }
-    return undefined;
 }
 
 function parseVersion(output: string): GitVersion | undefined {
@@ -130,7 +112,7 @@ async function probeExecutable(executable: string, environment: NodeJS.ProcessEn
 }
 
 async function detectSystemGit(): Promise<BinaryDetection> {
-    const executable = isWindows ? findWindowsExecutable() : isLinux ? findLinuxExecutable("git") : undefined;
+    const executable = isWindows ? findWindowsExecutable("git.exe") : isLinux ? findLinuxExecutable("git") : undefined;
     if (!executable) return { reason: "system-not-found" };
     return probeExecutable(executable, childEnvironment(process.env));
 }

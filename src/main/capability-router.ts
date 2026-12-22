@@ -34,6 +34,8 @@ export interface CapabilityCallContext {
     originatingWindowId?: number;
     /** Window-selection request from an app window link pipeline; the capability client sets it only for platform callers. */
     linkHandler?: boolean;
+    /** How the page an open creates is kept; set by the capability client for platform callers only. */
+    sessionOnly?: "user" | "agent" | false;
     caller?: CapabilityCallerIdentity;
     /** Page owner for a resume-aware capability; the router only carries it to the backend. */
     resume?: ResumeOwner;
@@ -342,6 +344,7 @@ class CapabilityRouter {
                 ...(registration.alwaysOpensNewPage !== undefined ? { alwaysOpensNewPage: registration.alwaysOpensNewPage } : {}) },
             request: { requestId, id: registration.id, version: registration.version, payload, chain: [...chain], depth: invocation.depth, deadlineAt },
             ...(lease?.pageId ? { pageId: lease.pageId } : {}),
+            ...(context.sessionOnly !== undefined ? { sessionOnly: context.sessionOnly } : {}),
         };
         this.handlerCounts.set(registration.handlerKey, count + 1);
         const openAbort = new AbortController();

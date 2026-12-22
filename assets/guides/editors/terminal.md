@@ -18,7 +18,8 @@ target:
 - **Persephone Terminal** (default) opens the bundled board and starts a local session in that
   folder.
 - **External terminal** starts the configured system terminal. The **Terminal command** setting
-  applies only to this choice; leave it empty to let Persephone detect an available terminal.
+  applies only to this choice; leave it empty to let Persephone detect an available terminal. Set a name
+  found on `PATH` or a full path; a relative path is refused.
 
 If the bundled board is disabled or unavailable, Persephone notifies you and tries the external
 terminal. That fallback works only when external terminal launching is supported and an executable

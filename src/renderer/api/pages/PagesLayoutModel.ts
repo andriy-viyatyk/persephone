@@ -2,6 +2,7 @@ import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import { canDrag, canGroupLocked, canPinTo, canUngroup } from "./page-tab-state";
+import { pageSessionPrivacy } from "./page-session-privacy";
 
 export class PagesLayoutModel {
     constructor(private model: PagesModel) {}
@@ -24,18 +25,23 @@ export class PagesLayoutModel {
         if (this.model.query.isRightPinned(pageId)) {
             throw new Error("Right-pinned pages cannot be grouped with text pages.");
         }
+        // Output of a session-only page is session only too, decided before anything is written.
+        const sessionOnly = pageSessionPrivacy(this.model.query.findPage(pageId));
         let groupedPage = this.model.query.getGroupedPage(pageId);
-        if (groupedPage && !this.model.query.getTextFileHost(groupedPage.id)) {
+        if (groupedPage && (!this.model.query.getTextFileHost(groupedPage.id)
+            || (sessionOnly && !this.canTakePrivateOutput(groupedPage)))) {
             this.ungroup(pageId);
             groupedPage = undefined;
         }
 
         if (!groupedPage) {
-            groupedPage = this.model.lifecycle.addEmptyPage();
+            groupedPage = this.model.lifecycle.addEmptyPage({ sessionOnly });
             this.groupTabs(pageId, groupedPage.id, false);
             const host = this.model.query.getTextFileHost(groupedPage.id);
             host?.changeLanguage(suggestedLanguage);
         }
+
+        this.inheritGroupedPrivacy(pageId);
 
         const host = this.model.query.getTextFileHost(groupedPage.id);
         const editor = groupedPage.mainEditor;
@@ -44,6 +50,22 @@ export class PagesLayoutModel {
         }
         return editor;
     };
+
+    /**
+     * An empty page grouped beside a session-only page becomes session only before output is written into it. A page
+     * that holds the user's own document is never marked: it would lose its draft and not come back after a restart.
+     */
+    inheritGroupedPrivacy = (pageId: string): void => {
+        const privacy = pageSessionPrivacy(this.model.query.findPage(pageId));
+        const groupedPage = this.model.query.getGroupedPage(pageId);
+        if (privacy && groupedPage && this.canTakePrivateOutput(groupedPage)) groupedPage.markSessionOnly(privacy);
+    };
+
+    private canTakePrivateOutput(page: PageModel): boolean {
+        if (page.sessionPrivacy) return true;
+        const host = this.model.query.getTextFileHost(page.id);
+        return host !== null && !host.filePath && !host.state.get().content;
+    }
 
     markLockedBoardPage = (page: PageModel, boardRoot: string): void => {
         page.setLockedBoardRoot(boardRoot);

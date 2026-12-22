@@ -23,12 +23,14 @@ type PageRestoreOptions = { seedSecondaryViewsWidth?: boolean; purpose?: EditorR
 
 type RestoreAttempt = { kind: "restored"; page: PageModel } | { kind: "invalid" } | { kind: "failed"; error: unknown };
 
-/** A page holding a session-only editor (an incognito or Tor browser) never reaches the window-state file and
- *  is dropped from one written by an older build, so private pages do not survive a restart. Drag to another
- *  window and Duplicate keep using the full in-memory descriptor. */
+/** A page opened out of a private page (`sessionOnly`), or one holding a session-only editor (an incognito or Tor
+ *  browser), never reaches the window-state file and is dropped from one written by an older build, so private
+ *  pages do not survive a restart. Private browser pages can still be dragged to another window or duplicated
+ *  through the in-memory descriptor; a page with the flag cannot. */
 const isPersistedPage = (descriptor: PageDescriptor): boolean =>
     // Tolerant of a malformed file entry: the per-page restore reports those.
-    !(Array.isArray(descriptor?.editors) && descriptor.editors.some((editor) => !!editor && editorRegistry.isSessionOnly(editor)));
+    !descriptor?.sessionOnly
+    && !(Array.isArray(descriptor?.editors) && descriptor.editors.some((editor) => !!editor && editorRegistry.isSessionOnly(editor)));
 
 export class PagesPersistenceModel {
     constructor(private model: PagesModel) {}
@@ -148,6 +150,7 @@ export class PagesPersistenceModel {
             seedSecondaryViewsWidth: options.seedSecondaryViewsWidth ?? false,
         });
         page.pinSide = normalizePinSide(desc);
+        if (desc.sessionOnly) page.markSessionOnly(desc.sessionOnly);
         // Pixel sizes only; a value of 1 or less is a fraction saved by an earlier build and is dropped.
         const popoverSize = desc.popoverSize;
         page.popoverSize = popoverSize

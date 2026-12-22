@@ -43,7 +43,7 @@ export interface RendererRpcMethods {
     boardCall: { params: { ownerId: BoardOwnerId; frameSessionId: BoardFrameSessionId; request: BoardCallRequest }; result: unknown };
     boardThemes: { params: { ownerId: BoardOwnerId; frameSessionId: BoardFrameSessionId; method: string; args: unknown[]; value?: unknown }; result: unknown };
     openRawLink: { params: { target: string; boardRoot: string; editor?: string; revealLine?: number; highlightText?: string; reuseKey?: string; inPlace?: boolean; ownerId?: string }; result: null };
-    openTree: { params: BoardOpenTreeRequest & { boardRoot: string }; result: null };
+    openTree: { params: BoardOpenTreeRequest & { boardRoot: string; ownerId?: string }; result: null };
     refreshTree: { params: BoardRefreshTreeRequest & { boardRoot: string }; result: number };
     openBoard: { params: { folder: string }; result: null };
     registerTsProject: { params: { root: string; owner: string }; result: null };

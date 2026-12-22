@@ -125,6 +125,7 @@ export class SiteActionDocument {
             const outcome = await openSiteActionResult(validateSiteActionResult(result), {
                 isCurrent: () => this.runVersion === runVersion && this.isCurrent(true),
                 offerChoice: (items) => this.offerChoice(items, runVersion),
+                sessionOnly: this.deps.model.pageLinks.privacy,
             });
             // An opened result already happened, and opening a URL as a new inner tab of this page is
             // itself what makes the document stop being current; report what was done.
@@ -146,7 +147,8 @@ export class SiteActionDocument {
         if (!choice || choice.runVersion !== this.runVersion || choice.expires < Date.now()
             || !Number.isInteger(index) || !choice.items[index] || !this.isCurrent(true)) return { status: "not-current" };
         try {
-            const outcome = await openSiteActionVideo(choice.items[index], () => this.runVersion === choice.runVersion && this.isCurrent(true));
+            const outcome = await openSiteActionVideo(choice.items[index],
+                () => this.runVersion === choice.runVersion && this.isCurrent(true), this.deps.model.pageLinks.privacy);
             return choice.runVersion === this.runVersion && this.isCurrent(true) ? outcome : { status: "not-current" };
         } catch (error) {
             if (!this.isCurrent(true) || choice.runVersion !== this.runVersion) return { status: "not-current" };

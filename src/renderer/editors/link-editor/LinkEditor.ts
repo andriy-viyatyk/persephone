@@ -23,6 +23,7 @@ import { DialogButton } from "../../api/dialogs/dialog-buttons";
 const IMPORT_ALL = englishMessage("links.importAll");
 import type { ImageRoute } from "./routed-src";
 import { isBoardContextSourceId } from "../base/editor-ids";
+import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
 
 export type ExpandedPanel = "tags" | "categories" | "hostnames";
 
@@ -144,11 +145,11 @@ export class LinkEditor
     }
 
     /**
-     * True when this editor is embedded in a Tor browser page. Gates anything
+     * True when this editor is embedded in a Tor browser page or its page is session only. Gates anything
      * that would leave a trace on disk — e.g. arming a favicon download.
      */
     get isPrivatePage(): boolean {
-        return !!this.imageProxy?.private;
+        return !!this.imageProxy?.private || isSessionOnlyPage(this.page);
     }
 
     // Save debounce — today's pattern:

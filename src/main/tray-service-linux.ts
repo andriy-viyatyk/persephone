@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import type { TrayBackend } from "./tray-service";
+import { findLinuxExecutable } from "./linux-executable-lookup";
 
 export class LinuxTrayBackend implements TrayBackend {
     private trayCreated = false;
@@ -38,9 +39,15 @@ export class LinuxTrayBackend implements TrayBackend {
             return;
         }
 
+        const gdbus = findLinuxExecutable("gdbus");
+        if (!gdbus) {
+            this.hostRegistered = false;
+            return;
+        }
+
         try {
             this.hostRegistered = await new Promise<boolean>((resolve) => {
-                execFile("gdbus", [
+                execFile(gdbus, [
                     "call", "--session",
                     "--dest", "org.kde.StatusNotifierWatcher",
                     "--object-path", "/StatusNotifierWatcher",

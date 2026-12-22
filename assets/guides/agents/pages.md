@@ -189,6 +189,10 @@ That refusal happens before Persephone probes a page for a page-authored `.app` 
 [Browser guide](./browser.md) for the optional model and its `page:` origin label.
 Scripts run through `script.execute`, `runScript()` or a board's `persephone.call` are bound by the same refusal; the user's own F5 scripts are not.
 
+Pages opened out of a private page (source, DOM, resources, images, links, claimed downloads) are
+**session only** and never saved to disk. You are refused the ones that come from the user's private
+pages (listed as `Private page`); you can read the ones that come from your own.
+
 ## The `page` Object
 
 The active work page (tab). Available as a global in scripts. A right-pinned page can appear in a

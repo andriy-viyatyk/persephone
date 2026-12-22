@@ -472,6 +472,24 @@ class FileSystem implements IFileSystem {
                 || lowerId[protectedId.length] === "."));
     }
 
+    /** Ids whose cache files live in memory only ("session only" pages). An id stays listed for the life of the
+     *  window, so a write that arrives after its page closed still cannot reach the disk. */
+    private readonly memoryCacheIds = new Set<string>();
+    /** Contents of the listed ids, keyed by cache file name. */
+    private readonly memoryCache = new Map<string, string>();
+
+    keepCacheInMemory(id: string): void {
+        this.memoryCacheIds.add(id.toLowerCase());
+    }
+
+    isCacheInMemory(id: string): boolean {
+        return this.memoryCacheIds.has(id.toLowerCase());
+    }
+
+    private _memoryCacheKey(id: string, name?: string): string {
+        return (id + (name ? "_" + name : "")).toLowerCase();
+    }
+
     private async _cacheFileName(id: string, name?: string): Promise<string> {
         await this.wait();
         return path.join(
@@ -480,13 +498,24 @@ class FileSystem implements IFileSystem {
         );
     }
 
-    getCacheFile = async (id: string, name?: string): Promise<string | undefined> =>
-        (await this._getFile(await this._cacheFileName(id, name)))?.content;
+    getCacheFile = async (id: string, name?: string): Promise<string | undefined> => {
+        // No fallback to the disk for a kept-in-memory id.
+        if (this.isCacheInMemory(id)) return this.memoryCache.get(this._memoryCacheKey(id, name));
+        return (await this._getFile(await this._cacheFileName(id, name)))?.content;
+    };
 
-    saveCacheFile = async (id: string, content: string, name?: string): Promise<void> =>
-        await this._writeFile(await this._cacheFileName(id, name), content);
+    saveCacheFile = async (id: string, content: string, name?: string): Promise<void> => {
+        const filePath = await this._cacheFileName(id, name);
+        // Asked after the wait: the page may have been marked while the path was resolved.
+        if (this.isCacheInMemory(id)) this.memoryCache.set(this._memoryCacheKey(id, name), content);
+        else await this._writeFile(filePath, content);
+    };
 
     deleteCacheFile = async (id: string, name?: string): Promise<void> => {
+        if (this.isCacheInMemory(id)) {
+            this.memoryCache.delete(this._memoryCacheKey(id, name));
+            return;
+        }
         const filePath = await this._cacheFileName(id, name);
         await this.wait();
         if (this.isCacheIdProtected(id + (name ? "_" + name : ""))) {
@@ -519,7 +548,19 @@ class FileSystem implements IFileSystem {
         }
     };
 
+    /** Drop everything cached for `id`, in memory and on disk. */
     deleteCacheFiles = async (id: string): Promise<void> => {
+        if (this.isCacheInMemory(id)) {
+            const lowerId = id.toLowerCase();
+            for (const key of this.memoryCache.keys()) {
+                if (key === lowerId || key.startsWith(lowerId + "_")) this.memoryCache.delete(key);
+            }
+        }
+        await this.deleteDiskCacheFiles(id);
+    };
+
+    /** Delete only the files on disk; what a kept-in-memory id holds stays. */
+    deleteDiskCacheFiles = async (id: string): Promise<void> => {
         await this.wait();
         if (this.isCacheIdProtected(id)) {
             console.debug(`[cache] Skipping protected cache deletion for ${id}`);

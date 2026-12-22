@@ -54,10 +54,34 @@ export interface CatalogManifestVersionMessages {
     invalidVersion(): Error;
 }
 
+/** Path segments as Windows compares them: either separator, any case, no trailing dots or spaces. */
+function publishPathSegments(relativePath: string): string[] {
+    return relativePath.split(/[\\/]/).map((segment) => segment.toLowerCase().replace(/[. ]+$/, ""));
+}
+
+/** A secrets file or folder. It is never published, for any catalog kind. */
+export function isSecretPath(relativePath: string): boolean {
+    return publishPathSegments(relativePath).some((segment) => segment.startsWith(".env"));
+}
+
+/** The one file Persephone loads secrets from (`loadDotEnv`); a release must not own it. */
+export function isDotEnvFileName(name: string): boolean {
+    return publishPathSegments(name).join("/") === ".env";
+}
+
+export function isGitMetadataPath(relativePath: string): boolean {
+    return publishPathSegments(relativePath).includes(".git");
+}
+
+export function assertNotSecretPath(relativePath: string): void {
+    if (isSecretPath(relativePath)) throw new TypeError(`.env files are never published: ${relativePath}`);
+}
+
 /** Match the default exclusions at every path depth. */
 export function isDefaultCatalogPublishExcluded(relativePath: string): boolean {
-    return relativePath.split("/").some((segment) => segment === ".git" || segment === "node_modules" || segment === "data"
-        || segment.startsWith(".env") || /\.(?:log|db|sqlite|sqlite3|db-journal|db-wal|db-shm)$/.test(segment));
+    return isSecretPath(relativePath) || isGitMetadataPath(relativePath)
+        || publishPathSegments(relativePath).some((segment) => segment === "node_modules" || segment === "data"
+            || /\.(?:log|db|sqlite|sqlite3|db-journal|db-wal|db-shm)$/.test(segment));
 }
 
 export function assertCatalogPushRequestFields(

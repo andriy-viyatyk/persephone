@@ -17,6 +17,7 @@ import { registerDialogView } from "../../../../api/dialogs/dialog-view-registry
 import { showDialog } from "../../../../api/dialogs/dialogs-state";
 import { TranslateTextDialogView, type TranslateTextDialogModel, type TranslateTextDialogState, type TranslationChoice } from "./TranslateTextDialogView";
 import type { MonacoEditor } from "../../MonacoEditor";
+import { pageSessionPrivacy } from "../../../../api/pages/page-session-privacy";
 
 const translateDialogId = Symbol("translateTextDialog");
 const TARGET_PREFERENCE = "translation.text.lastTarget.v1";
@@ -125,6 +126,8 @@ export class TranslateTextPageController {
         }
         if (!this.selectedProvider) { void ui.notify(t("translation.noProvider"), "warning"); return; }
         const provider = this.selectedProvider;
+        // Read now: the source page may be closed by the time the translation finishes.
+        const sessionOnly = pageSessionPrivacy(app.pages.query.findPage(snapshot.pageId)) ?? false;
         const scope = `translate-text:${snapshot.pageId}`;
         try {
             const description = await this.provider.describe(provider, scope).promise;
@@ -243,7 +246,7 @@ export class TranslateTextPageController {
                 : spans;
             const content = reconstructTranslation(selectedSource, relativeSpans, translated);
             const languageName = languageDisplayName(chosen.value.target);
-            app.pages.lifecycle.addEditorPage(EditorId.monaco, snapshot.language, `${snapshot.title} (${languageName})`, content);
+            app.pages.lifecycle.addEditorPage(EditorId.monaco, snapshot.language, `${snapshot.title} (${languageName})`, content, undefined, { sessionOnly });
             if (failed) void ui.notify(t("translation.partialFailure", { count: failed }), "warning");
             model.close("done");
             this.activeDialog = undefined;

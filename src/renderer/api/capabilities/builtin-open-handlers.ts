@@ -4,10 +4,11 @@ import type { CapabilityId, CapabilityPageResult, ContentRepresentation } from "
 import type { CapabilityRegistration } from "../../../ipc/capability-bus-channels";
 import { editorRegistry, type EditorCapabilityDeclaration } from "../../editors/base/editorRegistry";
 import { pages } from "../pages";
+import type { SessionPrivacyRequest } from "../pages/page-session-privacy";
 import { ui } from "../ui";
 import { payloadRecord, payloadString } from "./platform-payload-validators";
 
-export type CapabilityHandler = (payload: unknown) => Promise<CapabilityPageResult>;
+export type CapabilityHandler = (payload: unknown, sessionOnly?: SessionPrivacyRequest) => Promise<CapabilityPageResult>;
 
 function capabilityKey(id: CapabilityId, representation?: string): string {
     return `${id}:${representation ?? ""}`;
@@ -23,7 +24,7 @@ function createPageHandler(
     capability: CapabilityId,
     representation?: ContentRepresentation,
 ): CapabilityHandler {
-    return async (payload: unknown): Promise<CapabilityPageResult> => {
+    return async (payload: unknown, sessionOnly?: SessionPrivacyRequest): Promise<CapabilityPageResult> => {
         const values = payloadRecord(payload, capability);
         const content = payloadString(values, "content", capability);
         const language = payloadString(values, "language", capability);
@@ -34,7 +35,9 @@ function createPageHandler(
             );
         }
 
-        const page = pages.lifecycle.addEditorPage(editorId as EditorView, language, title, content);
+        const page = pages.lifecycle.addEditorPage(
+            editorId as EditorView, language, title, content, undefined, { sessionOnly },
+        );
         return { pageId: page.id };
     };
 }

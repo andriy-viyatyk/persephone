@@ -3,6 +3,7 @@ import { fs as appFs } from "../../api/fs";
 import { ui } from "../../api/ui";
 import { openImageForEdit, getMissingEditCapabilityMessage } from "../../api/capability-feedback";
 import { pages } from "../../api/pages";
+import { pageSessionPrivacy, type SessionPrivacyRequest } from "../../api/pages/page-session-privacy";
 import type { IImageEditSource } from "../base/IImageEditSource";
 import type { IImageExport } from "../base/IImageExport";
 import { blobToBuffer, blobToDataUrl } from "../../core/utils/image-raster";
@@ -18,7 +19,8 @@ export interface ImageActionsOptions {
     onDrawingEditorFailure?: (error: unknown) => boolean;
 }
 
-export type ImageActionSource = IImageExport & IImageEditSource;
+/** `id` is the editor id: an opened image is kept the way the page of its editor is. */
+export type ImageActionSource = IImageExport & IImageEditSource & { readonly id: string };
 
 export async function copyPngBlobToClipboard(blob: Blob): Promise<void> {
     await api.clipboardWritePng(new Uint8Array(await blob.arrayBuffer()));
@@ -54,6 +56,12 @@ export class ImageActions {
         private readonly options: ImageActionsOptions = {},
     ) {}
 
+    /** Named, not left to the focused page: an export can outlast the user's click, and an agent makes none. */
+    private get sessionOnly(): SessionPrivacyRequest {
+        const page = pages.query.findPage(this.source.id);
+        return page ? pageSessionPrivacy(page) ?? false : undefined;
+    }
+
     async copy(blob?: Blob): Promise<void> {
         const run = async (image: Blob): Promise<void> => {
             await copyPngBlobToClipboard(image);
@@ -73,10 +81,11 @@ export class ImageActions {
     }
 
     async openInDrawingEditor(): Promise<void> {
+        const sessionOnly = this.sessionOnly;
         const payload = await this.source.imageEditPayload();
         if (!payload) return;
         try {
-            await openImageForEdit(payload);
+            await openImageForEdit(payload, { sessionOnly });
         } catch (error) {
             if (getMissingEditCapabilityMessage(error, "image.edit")) throw error;
             if (this.options.onDrawingEditorFailure?.(error)) return;
@@ -87,15 +96,20 @@ export class ImageActions {
 
     openInImageView(): Promise<void> {
         if (!this.options.runExportAction) return Promise.reject(new Error("Image view action is not available"));
+        const sessionOnly = this.sessionOnly;
         return this.options.runExportAction("open-in-image-view", async (blob) => {
-            pages.openImageInNewTab(URL.createObjectURL(blob));
+            pages.openImageInNewTab(URL.createObjectURL(blob), undefined, undefined, { sessionOnly });
         });
     }
 
     editImage(): Promise<void> {
         if (!this.options.runExportAction) return Promise.reject(new Error("Image edit action is not available"));
+        const sessionOnly = this.sessionOnly;
         return this.options.runExportAction("edit-image", async (blob) => {
-            await openImageForEdit({ dataUrl: await blobToDataUrl(blob), mimeType: "image/png", title: this.source.suggestedImageName() });
+            await openImageForEdit(
+                { dataUrl: await blobToDataUrl(blob), mimeType: "image/png", title: this.source.suggestedImageName() },
+                { sessionOnly },
+            );
         });
     }
 }

@@ -19,6 +19,7 @@ import { invalidatePagePipe } from "../../content/pipe-resource-server";
 import { FRESH_EMPTY_TRAIT } from "../../editors/base/editor-traits";
 import { PageRecovery } from "./PageRecovery";
 import { StartupPageRestore } from "./StartupPageRestore";
+import type { SessionPrivacyRequest } from "./page-session-privacy";
 
 // ── State ────────────────────────────────────────────────────────────
 
@@ -278,11 +279,11 @@ export class PagesModel extends TModel<OpenFilesState> {
 
     // ── Lazy-loading entrypoints ─────────────────────────────────────
 
-    openPath = async (filePath?: string) => {
+    openPath = async (filePath?: string, options?: { sessionOnly?: SessionPrivacyRequest }) => {
         if (!filePath) return undefined;
         const { app } = await import("../app");
         const normalizedPath = isPlainLocalPath(filePath) && fpIsAbsolute(filePath) ? fpResolve(filePath) : filePath;
-        const data = createLinkData(normalizedPath);
+        const data = createLinkData(normalizedPath, { sessionOnly: options?.sessionOnly });
         await app.events.openRawLink.sendAsync(data);
         // A folder opens an empty page carrying an Explorer panel rooted at it, which is not
         // bound to the folder as a file path — so the lookup below misses and this returned
@@ -305,8 +306,8 @@ export class PagesModel extends TModel<OpenFilesState> {
         openedByAgent?: boolean;
     }) => import("../../editors/browser/browser-pages").then(({ showBrowserPage }) => showBrowserPage(this, options));
     showMcpInspectorPage = (options?: { url?: string; name?: string; autoConnect?: boolean }) => import("../../editors/mcp-inspector/mcp-inspector-pages").then(({ showMcpInspectorPage }): Promise<void> => showMcpInspectorPage(this, options));
-    openSiteActionVideo = (request: import("../../core/utils/curl-parser").ParsedHttpRequest, isCurrent: () => boolean) => import("../../editors/video/video-pages").then(({ openSiteActionVideo }): Promise<boolean> => openSiteActionVideo(this, request, isCurrent));
-    openImageInNewTab = (imageUrl: string, title?: string, sessionHandle?: string) => import("../../editors/image/image-pages").then(({ openImageInNewTab }): Promise<void> => openImageInNewTab(this, imageUrl, title, sessionHandle));
+    openSiteActionVideo = (request: import("../../core/utils/curl-parser").ParsedHttpRequest, isCurrent: () => boolean, options?: { sessionOnly?: SessionPrivacyRequest }) => import("../../editors/video/video-pages").then(({ openSiteActionVideo }): Promise<boolean> => openSiteActionVideo(this, request, isCurrent, options));
+    openImageInNewTab = (imageUrl: string, title?: string, sessionHandle?: string, options?: { sessionOnly?: SessionPrivacyRequest }) => import("../../editors/image/image-pages").then(({ openImageInNewTab }): Promise<void> => openImageInNewTab(this, imageUrl, title, sessionHandle, options));
     openUrlInBrowserTab = (
         url: string,
         options?: {
@@ -314,6 +315,7 @@ export class PagesModel extends TModel<OpenFilesState> {
             profileName?: string;
             external?: boolean;
             openedByAgent?: boolean;
+            sessionOnly?: SessionPrivacyRequest;
         }
     ) => import("../../editors/browser/browser-pages").then(({ openUrlInBrowserTab }) => openUrlInBrowserTab(this, url, options));
 

@@ -3,7 +3,7 @@ import { shapeResult } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
 import { boardDownloadService } from "../../board-download-service";
 import { getBoardRegistrationSnapshot } from "../../board-protocol-service";
-import { getNetworkLogMetadata, getNetworkLogSnapshot, clearNetworkLog } from "../../network-logger";
+import { getAgentNetworkLogMetadata, getAgentNetworkLogSnapshot, clearAgentNetworkLog } from "../../network-logger";
 import { downloadService } from "../../download-service";
 import { openWindows } from "../../open-windows";
 import { publishedBoardsService } from "../../published-boards-service";
@@ -121,9 +121,9 @@ function createScope(consoleLogs: MainConsoleLogEntry[]): Record<string, unknown
         getRegistrations: getBoardRegistrationSnapshot,
     };
     const networkLogger = {
-        getSnapshot: getNetworkLogSnapshot,
-        get: getNetworkLogMetadata,
-        clear: clearNetworkLog,
+        getSnapshot: getAgentNetworkLogSnapshot,
+        get: getAgentNetworkLogMetadata,
+        clear: clearAgentNetworkLog,
     };
     return {
         electron,

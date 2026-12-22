@@ -150,7 +150,8 @@ board-pipe IPC chunk and fallback-buffer limits. `/src/shared/board-network-guar
 shared private-address check and DNS-pinned lookup used for board network requests. `/src/shared/origin-label.ts`
 builds the origin label shown on host-drawn browser surfaces and `/src/shared/safe-download-filename.ts`
 sanitizes the file names of downloads captured for automation. `/src/shared/mime-types.ts` maps filename
-extensions to MIME types for main and renderer consumers. `/src/shared/site-extension-request-rules.ts`
+extensions to MIME types for main and renderer consumers. `/src/shared/windows-executable-lookup.ts` (Node only; main,
+terminal host and test host) owns the Windows PATH-only program search and the System32 program paths. `/src/shared/site-extension-request-rules.ts`
 owns the process-neutral manifest/trust rule validation, ordered equality, and bounded matcher compiler.
 The main-process
 `/src/main/board-pipe-range-reader.ts` owns board-pipe range resolution, reply validation, and

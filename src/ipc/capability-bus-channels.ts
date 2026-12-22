@@ -47,6 +47,8 @@ export interface BoundOpenDispatch {
     request: IntentRequest;
     /** Link-handler routing only: the board page main selected in the target window. The renderer revalidates it. */
     pageId?: string;
+    /** Carried to the page this open creates; see `CapabilityInvokeContext.sessionOnly`. */
+    sessionOnly?: "user" | "agent" | false;
 }
 
 export interface CapabilityKey { id: string; version: number; provider: string; handlerKey: string }
@@ -59,7 +61,13 @@ export interface CapabilityClientOptions {
     forOpen?: boolean;
 }
 /** `linkHandler` is a window-selection request from the renderer link pipeline only; main honors it for app-window platform callers and it grants nothing. */
-export interface CapabilityInvokeContext { parentRequestId?: string; deadlineMs?: number; linkHandler?: boolean }
+export interface CapabilityInvokeContext {
+    parentRequestId?: string;
+    deadlineMs?: number;
+    linkHandler?: boolean;
+    /** "Session only" request of the renderer (see page-session-privacy.ts); main honors it for platform callers. */
+    sessionOnly?: "user" | "agent" | false;
+}
 export type CapabilityProvider = CapabilityKey & { name: string; origin: "board" | "platform"; title?: string; priority: number; accepts?: readonly string[]; representation?: string; methods: Readonly<Record<string, CapabilityMethod>> };
 export interface CapabilityClientInvoke { requestId: string; key: CapabilityKey; method: string; args: unknown[]; filter?: CapabilityClientOptions["filter"]; asAgent?: boolean }
 export type CapabilityClientResult<T> = { ok: true; value: T } | { ok: false; error: { code: ClientErrorCode; message: string } };

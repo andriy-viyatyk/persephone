@@ -526,7 +526,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/cdp/cdp-storage-state.ts` | Main | Cookie storage-state capture and application through CDP |
 | `src/main/cdp/cdp-request-routes.ts` | Main | Page-scoped Fetch interception for declarative route actions and routed request metadata |
 | `src/main/download-capture.ts` | Main | Captures armed test-page downloads outside the normal Save dialog flow |
-| `src/main/network-logger.ts` | Main | Per-page HTTP request/response logging via `session.webRequest`, circular buffer, IPC access |
+| `src/main/network-logger.ts` | Main | Per-page HTTP request/response logging via `session.webRequest`, circular buffer, IPC access; each log records whether its page is private, and the agent readers skip those logs |
 | `src/main/network-logger.ts` `recordRoutedRequest()` | Main | Records metadata for requests fulfilled or aborted before `session.webRequest` sees them |
 | `src/renderer/editors/browser/BrowserTestPowerAdoption.ts`, `agent-access.ts` | Renderer | Ephemeral `ctx.usePage()` adoption (with `BrowserTestAdoptionConsent.ts`, the once-per-run user consent) and shared test-power access predicate |
 | `src/renderer/editors/browser/BrowserStorageState.ts` | Renderer | Storage-state capture/apply workflow (records its seeding script in the test run) |
@@ -717,7 +717,7 @@ and the challenge passes without it.
 
 Navigation history (`navHistory` on each `BrowserTabData`) is persisted as part of the tab state via `getRestoreData()`. Search history is stored separately per profile in the app data folder using `SearchHistoryStorage` (file-based, max 2000 entries).
 
-### Private sessions stay off disk (US-2141)
+### Private sessions stay off disk
 
 Incognito and Tor pages (`isPrivateBrowserSession()` in `agent-access.ts` is the one rule) leave
 nothing in the app data folder, matching Chrome:
@@ -748,6 +748,16 @@ nothing in the app data folder, matching Chrome:
   download omits the source URLs for a private or routed (Tor/proxy) session, so the stream does not
   record where the file came from. Downloads captured for automation (`download-capture.ts`, and the
   test host's copy) name their files with `safeDownloadFilename` (`src/shared/safe-download-filename.ts`).
+
+Content taken out of a private page (a link, image, text, download or board action) opens as a
+session-only page; `BrowserPageLinkOpener.privacy` supplies the value, and such text bypasses the
+`text.open` capability. A link from a session-only page opens in Incognito unless a profile is named. See
+[Session-only pages](pages-architecture.md#session-only-pages).
+
+The main network log records, when a page's log is created, whether the page is private
+(`isPrivateRegistrationKey`; an unresolvable key counts as private). The agent readers (`main.networkLog`,
+`main.script`) treat a private log as an unknown key, including pages the agent opened; the app window
+reads every log, and an agent reads its own private page through `page.editor.networkRequests()`.
 
 ### Page owner
 

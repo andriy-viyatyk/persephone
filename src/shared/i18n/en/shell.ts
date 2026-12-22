@@ -115,6 +115,7 @@ export const shellCatalog = {
     sessionVisible: { message: "Visible", note: "State of a board browser session whose window is shown." },
     sessionHidden: { message: "Hidden", note: "State of a board browser session whose window is hidden." },
     sessionShow: { message: "Show", note: "Button showing a board browser session window." },
+    sessionOnlyPage: { message: "Session only: this page was opened from an Incognito or Tor page. It is not saved and will be gone when Persephone closes.", note: "Tooltip of the icon on the tab of such a page." },
     sessionHide: { message: "Hide", note: "Button hiding a board browser session window." },
     sessionClose: { message: "Close", note: "Button ending a board browser session and closing its window." },
     sessionHideBlocked: { message: "Cannot hide while the page is outside the declared sites", note: "Tooltip of the disabled Hide button of a browser session whose page left the sites the board declared." },

@@ -192,6 +192,9 @@ CORS, limits, cleanup, and target coverage.
 `window.screen` covers the complete visible app window, including the active page. It refuses to
 automate while that page is a user-owned incognito or Tor page, also from `script.execute`. Use `pages` to switch pages.
 
+A page opened out of a private page is session only (see [Pages](./pages.md#privacy)): refused when it
+comes from the user's private page, readable when it comes from yours.
+
 ## Page models and WebMCP tools
 
 A regular browser page may expose its own model at `pages[id].editor.app`. WebMCP tools registered

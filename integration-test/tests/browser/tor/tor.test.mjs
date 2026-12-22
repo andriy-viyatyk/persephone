@@ -69,6 +69,25 @@ export default [
         }
     }),
 
+    test("a relative Tor path is not resolved against the current folder", async (ctx) => {
+        const setting = "tor.exe-path";
+        // A harmless file in the test app's current folder, the repository root.
+        const relativePath = "./package.json";
+        const previousPath = await ctx.app.settings.get(setting);
+        let page;
+        try {
+            await ctx.app.settings.set(setting, relativePath);
+            page = await ctx.app.pages.addEmptyPage();
+            const url = JSON.stringify(ctx.httpUrl("/browser/page-tools/certificate.html"));
+            const run = await ctx.app.script.execute(`await app.fetch(${url}, { tor: true })`);
+            ctx.expect(run.isError).toBe(true);
+            ctx.expect(run.text).toContain(`Tor executable not found or not executable: ${relativePath}`);
+        } finally {
+            if (page) await ctx.app.pages.closePage(page.id);
+            try { await ctx.app.settings.set(setting, previousPath); } catch { /* Preserve the test result. */ }
+        }
+    }),
+
     test("Tor check page reports a Tor exit", async (ctx) => {
         const torPath = process.env.PERSEPHONE_TEST_TOR_EXE;
         if (!torPath) throw new Error("PERSEPHONE_TEST_TOR_EXE must name a usable Tor executable for this requires: [network, tor] test.");

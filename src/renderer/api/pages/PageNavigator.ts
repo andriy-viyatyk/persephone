@@ -16,7 +16,7 @@ import { applyOpenHints, prepareOpenedEditor, registerOpenSession } from "./open
 import type { PageOpenRequest } from "./open-request";
 import {
     createEditorFromContentHost,
-    createEditorFromFile,
+    constructEditorFromFile,
     createEditorFromFolder,
 } from "../../editors/editor-factory";
 
@@ -137,8 +137,11 @@ async function reuseEditorForFile(
  *  file or a build failure (with a toast either way). */
 async function buildEditor(
     newFilePath: string,
-    options?: NavigatePageToOptions,
+    options: NavigatePageToOptions | undefined,
+    sessionOnly: boolean,
 ): Promise<EditorModel> {
+    /** Before the first write of a restore. */
+    const keep = (editor: { readonly id: string }): void => { if (sessionOnly) appFs.keepCacheInMemory(editor.id); };
     if (!isVirtualPath(newFilePath) && !(await appFs.exists(newFilePath))) {
         if (options?.historyMove) throw new Error("History source no longer exists.");
         ui.notify(t("api.fileNotFound", { name: fpBasename(newFilePath) }), "error");
@@ -147,23 +150,26 @@ async function buildEditor(
             s.title = fpBasename(newFilePath);
         });
         const editor = createEditorFromContentHost(host);
+        keep(editor);
         await host.restore();
         return editor;
     }
     if (options?.folderPath !== undefined) {
         if (!options.target) throw new Error("Folder editor link has no target editor.");
         try {
-            return await createEditorFromFolder(
+            const editor = await createEditorFromFolder(
                 options.target,
                 options.folderPath,
             );
+            keep(editor);
+            return editor;
         } catch (err) {
             if (!options.historyMove) ui.notify(t("api.failedToOpenFolder", { error: errMessage(err) }), "error");
             throw err;
         }
     }
     try {
-        return await createEditorFromFile(
+        const editor = await constructEditorFromFile(
             newFilePath,
             options?.pipe,
             options?.target,
@@ -173,6 +179,9 @@ async function buildEditor(
                 selectPreview: true,
             },
         );
+        keep(editor);
+        await editor.restore();
+        return editor;
     } catch (err) {
         if (options?.historyMove) throw err;
         ui.notify(
@@ -181,6 +190,7 @@ async function buildEditor(
         );
         const host = newTextFileModel("");
         const editor = createEditorFromContentHost(host);
+        keep(editor);
         await host.restore();
         return editor;
     }
@@ -220,6 +230,7 @@ export async function navigatePageTo(
     }
 
     if (!(await confirmLeaveCurrentEditor(page, options))) return false;
+    if (options?.sessionOnly) page.markSessionOnly(options.sessionOnly);
 
     if (await reuseNavigationTarget(model, page, newFilePath, options)) {
         const editor = page.mainEditor;
@@ -236,7 +247,7 @@ export async function navigatePageTo(
         return true;
     }
 
-    const editor = await buildEditor(newFilePath, options);
+    const editor = await buildEditor(newFilePath, options, !!page.sessionPrivacy);
     try {
         prepareOpenedEditor(editor, request);
         await page.setMainEditor(editor);

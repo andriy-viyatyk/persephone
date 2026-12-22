@@ -104,6 +104,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
     }
 
     private async cacheImageBuffer(buffer: Buffer): Promise<void> {
+        if (appFs.isCacheInMemory(this.id)) return;
         try {
             const cachePath = appFs.resolveCachePath(this.id + ".img");
             await appFs.writeBinary(cachePath, buffer);
@@ -112,6 +113,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
     }
 
     private async tryRestoreFromCache(): Promise<void> {
+        if (appFs.isCacheInMemory(this.id)) return;
         const cachePath = appFs.resolveCachePath(this.id + ".img");
         if (await appFs.exists(cachePath)) {
             try {

@@ -7,6 +7,7 @@ import {
 import { CapabilityError, toCapabilityError } from "../capability-error";
 import { pages } from "../pages";
 import type { PageModel } from "../pages/PageModel";
+import type { SessionPrivacyRequest } from "../pages/page-session-privacy";
 
 export interface BoardCapabilityFrame {
     readonly boardRoot: string;
@@ -22,6 +23,8 @@ export interface BoardCapabilityFrame {
 type DispatchRoute = {
     readonly registration: CapabilityRegistration;
     readonly request: IntentRequest;
+    /** Marks the page when this route opens a new one; an already open page is never marked. */
+    readonly sessionOnly?: SessionPrivacyRequest;
     readonly resolve: (value: unknown) => void;
     readonly reject: (error: CapabilityError) => void;
     reservation?: PageReservation;
@@ -81,7 +84,12 @@ class BoardCapabilityDispatcher {
     }
 
     /** `selectedPageId` is main's link-handler page choice; it is used only while it is still a page of this board here. */
-    dispatch(registration: CapabilityRegistration, request: IntentRequest, selectedPageId?: string): Promise<unknown> {
+    dispatch(
+        registration: CapabilityRegistration,
+        request: IntentRequest,
+        selectedPageId?: string,
+        sessionOnly?: SessionPrivacyRequest,
+    ): Promise<unknown> {
         const root = boardRootOf(registration);
         if (!root) {
             return Promise.reject(new CapabilityError(
@@ -103,6 +111,7 @@ class BoardCapabilityDispatcher {
         const route: DispatchRoute = {
             registration,
             request,
+            sessionOnly,
             resolve: (value) => settlers.resolve(value),
             reject: (error) => settlers.reject(error),
             active: false,
@@ -168,6 +177,7 @@ class BoardCapabilityDispatcher {
                 reservation.createdPage = true;
                 this.bindPage(reservation, page);
             },
+            opener.sessionOnly,
         ).then((page) => {
             reservation.opening = false;
             if (!page) throw new CapabilityError("handler-closed", "The capability handler page did not open.");

@@ -36,7 +36,7 @@ Choose **Browser** from the arrow beside **+** in its category or under **Other*
 or open a URL from a script with `pages.openUrlInBrowserTab(url, options)`. Browser, Browser Incognito,
 Browser (Tor), and browser profiles are separate choices in the hub.
 Incognito and Tor pages save nothing to disk (pages, searches, downloads) and do not reopen after a
-restart.
+restart. See [session-only pages](layout.md#session-only-pages).
 
 
 ## URL Bar

@@ -16,6 +16,7 @@ import { PipePair } from "../../content/PipePair";
 import { DisposableStore } from "../../../shared/disposable-store";
 import { reportProviderError } from "../../content/source-recovery";
 import { movedSource, watchPipeSource } from "../../content/source-watch";
+import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
 
 export class TextFileIOModel {
     /** Cache pipe — same transformers as primary pipe, CacheFileProvider as source. */
@@ -151,7 +152,7 @@ export class TextFileIOModel {
 
             this.setPrimary(newPipe);
 
-            if (savePath !== filePath) {
+            if (savePath !== filePath && !isSessionOnlyPage(this.model.page)) {
                 recent.add(savePath);
             }
         }
@@ -237,7 +238,7 @@ export class TextFileIOModel {
         });
         if (oldPath && newFilePath !== oldPath) {
             await recent.remove(oldPath);
-            recent.add(newFilePath);
+            if (!isSessionOnlyPage(this.model.page)) recent.add(newFilePath);
         }
 
         // Rename can move a file across repo boundaries — re-detect.

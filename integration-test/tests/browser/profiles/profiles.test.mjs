@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
@@ -95,7 +96,100 @@ async function openBookmarksDrawer(ctx, page, expectedTitle) {
     );
 }
 
+const PRIVATE_MARKER = "us2438-private";
+
+async function startNetworkLogServer() {
+    const server = createServer((request, response) => {
+        const url = new URL(request.url, "http://127.0.0.1");
+        const marker = url.searchParams.get("m") ?? "";
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        if (url.pathname === "/page") {
+            response.end(`<!doctype html><title>US-2438 Page</title><body><button id="open" onclick="window.open('/popup?m=us2438-private-popup','_blank','width=400,height=300')">Open popup</button><output id="ready">${marker}</output></body>`);
+        } else if (url.pathname === "/popup") {
+            response.end("<!doctype html><title>US-2438 Popup</title><body><script>fetch('/echo?m=us2438-private-popup').then((r) => r.text()).then(() => { document.title = 'US-2438 Popup done'; });</script></body>");
+        } else {
+            response.end("echo");
+        }
+    });
+    await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+    });
+    return {
+        url: `http://127.0.0.1:${server.address().port}`,
+        close: () => new Promise((resolve) => {
+            server.close(() => resolve());
+            server.closeAllConnections?.();
+        }),
+    };
+}
+
+async function mainScript(ctx, code) {
+    const result = await ctx.app.main.script.execute(code);
+    ctx.expect(result.isError).toBe(false);
+    return result.result;
+}
+
 export default [
+    test("main.networkLog never shows an Incognito page or its popup", async (ctx) => {
+        const server = await startNetworkLogServer();
+        const scriptsEnabled = await ctx.app.settings.get("main.scripting.enabled");
+        let privatePage;
+        let ordinaryPage;
+        try {
+            if (!scriptsEnabled) await ctx.app.settings.set("main.scripting.enabled", true);
+            // Registration keys of private pages are not visible to agents, so capture them in main.
+            await mainScript(ctx, `const keys = [];
+                const listener = (_event, request) => keys.push(request.tabId + "/" + request.internalTabId);
+                electron.ipcMain.on("browser:register", listener);
+                globalThis.__us2438 = { keys, listener };
+                return true;`);
+            privatePage = await openBrowserPage(ctx, `${server.url}/page?m=${PRIVATE_MARKER}`, { incognito: true });
+            await privatePage.editor.waitFor({ selector: "#open" });
+            const captured = await mainScript(ctx, "[...new Set(globalThis.__us2438.keys)]");
+            ctx.expect(captured.length).toBe(1);
+            const privateKey = captured[0];
+            await privatePage.editor.click("#open");
+            // The popup's title changes only after its fetch finished, so its requests are logged.
+            await ctx.waitFor(
+                () => mainScript(ctx, "electron.BrowserWindow.getAllWindows().map((window) => window.getTitle())"),
+                (titles) => titles.some((title) => title.includes("US-2438 Popup done")),
+                { timeout: 10000 },
+            );
+
+            ordinaryPage = await openBrowserPage(ctx, `${server.url}/page?m=us2438-ordinary`);
+            await ordinaryPage.editor.waitFor({ selector: "#open" });
+
+            const readLogs = async () => {
+                const logs = [];
+                for (const { key } of await ctx.app.main.networkLog.keys) {
+                    logs.push({ key, urls: JSON.stringify(await ctx.app.main.networkLog.get(key, 200)) });
+                }
+                return logs;
+            };
+            const logs = await ctx.waitFor(readLogs, (items) => items.some((item) => item.urls.includes("us2438-ordinary")));
+            ctx.expect(logs.some((item) => item.key === privateKey)).toBe(false);
+            ctx.expect(logs.some((item) => item.urls.includes(PRIVATE_MARKER))).toBe(false);
+            ctx.expect(await ctx.app.main.networkLog.get(privateKey)).toEqual(await ctx.app.main.networkLog.get("no-such/key"));
+            ctx.expect(await ctx.app.main.networkLog.clear(privateKey)).toEqual(await ctx.app.main.networkLog.clear("no-such/key"));
+            // The private page's own reader is unaffected, and its log was not cleared.
+            const own = await privatePage.editor.networkRequests();
+            ctx.expect(JSON.stringify(own)).toContain(PRIVATE_MARKER);
+        } finally {
+            try {
+                await ctx.app.main.script.execute(`if (globalThis.__us2438) {
+                    electron.ipcMain.removeListener("browser:register", globalThis.__us2438.listener);
+                    delete globalThis.__us2438;
+                }`);
+            } finally {
+                if (!scriptsEnabled) await restoreSetting(ctx, "main.scripting.enabled", scriptsEnabled);
+                await closeBrowserPage(ctx, privatePage);
+                await closeBrowserPage(ctx, ordinaryPage);
+                await server.close();
+            }
+        }
+    }),
+
     test("browser profiles and Incognito isolate localStorage", async (ctx) => {
         const originalProfiles = await ctx.app.settings.get("browser-profiles");
         const originalDefaultProfile = await ctx.app.settings.get("browser-default-profile");

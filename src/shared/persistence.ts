@@ -65,6 +65,8 @@ export interface PageDescriptor {
     /** Popover width and height the user chose, in CSS pixels (earlier builds stored fractions of 1 or less, which restore drops). */
     popoverSize?: { width: number; height: number; fullHeight?: boolean };
     modified: boolean;
+    /** Set on a page opened out of a private page. Such a descriptor is never written to the window-state file. */
+    sessionOnly?: "user" | "agent";
     mainEditorId: string | null;
     editors: EditorDescriptor[];
     sidebar?: {

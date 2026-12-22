@@ -6,36 +6,8 @@ import { validateSiteExtensionHosts } from "../../shared/site-extension-validati
 import { validateSiteExtensionRequestRules } from "../../shared/site-extension-request-rules";
 import { validateToolsManifest } from "../../shared/tools/tools-manifest";
 import { replaceCatalogManifestVersion } from "../../shared/catalog/catalog-publish";
-import type { CatalogPublishSelectionPolicy } from "./catalog-publish-review";
 
 export type CatalogPublishableKind = "toolset" | "siteExtension";
-
-/** Toolset secrets are forbidden even when tracked or reached through a selected parent directory. */
-export function isToolsetPublishSecretPath(relativePath: string): boolean {
-    return relativePath.split(/[\\/]/).some((segment) => segment.startsWith(".env"));
-}
-
-export function toolsetPublishSelectionPolicy(): CatalogPublishSelectionPolicy {
-    return {
-        exclusions: ["node_modules/", ".env*", "*.log", "data/", "*.db", "*.sqlite", "*.sqlite3", "*.db-journal", "*.db-wal", "*.db-shm", ".git"],
-        isExcluded: (relativePath) => isToolsetPublishSecretPath(relativePath)
-            || relativePath.split(/[\\/]/).some((segment) => segment === "node_modules" || segment === "data")
-            || /\.(?:log|db|sqlite|sqlite3|db-journal|db-wal|db-shm)$/.test(relativePath),
-        rejectPath: (relativePath) => isToolsetPublishSecretPath(relativePath)
-            ? new TypeError(".env files are never published.") : undefined,
-        folderLabel: "toolset",
-    };
-}
-
-export function siteExtensionPublishSelectionPolicy(): CatalogPublishSelectionPolicy {
-    return {
-        exclusions: ["node_modules/", ".env*", "*.log", "data/", "*.db", "*.sqlite", "*.sqlite3", "*.db-journal", "*.db-wal", "*.db-shm", ".git"],
-        isExcluded: (relativePath) => relativePath.split(/[\\/]/).some((segment) => segment === ".git" || segment === "node_modules"
-            || segment === "data" || segment.startsWith(".env"))
-            || /\.(?:log|db|sqlite|sqlite3|db-journal|db-wal|db-shm)$/.test(relativePath),
-        folderLabel: "site extension",
-    };
-}
 
 /** Validate a local publish manifest before showing it in review or accepting a main-process request. */
 export function validateCatalogPublishManifest(kind: CatalogPublishableKind, id: string, text: string): { version?: string } {

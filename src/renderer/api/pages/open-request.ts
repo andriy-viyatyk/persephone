@@ -3,6 +3,7 @@ import { cleanForStorage } from "../../../shared/link-data";
 import type { ILinkData, StoredLinkData } from "../../../shared/link-data";
 import type { ILinkDiffRevision } from "../types/io.link-data";
 import type { PageModel } from "./PageModel";
+import type { SessionPrivacyRequest } from "./page-session-privacy";
 import { FRAGMENT_NAV_TRAIT, TEXT_NAVIGATION_TRAIT } from "../../editors/base/editor-traits";
 import { OPEN_CONTEXT_TRAIT } from "../boards/board-open-context";
 
@@ -15,6 +16,7 @@ export interface PageOpenRequest {
     title?: string;
     forceTextEditor?: boolean;
     sessionHandle?: string;
+    sessionOnly?: SessionPrivacyRequest;
     fragment?: string;
     revealLine?: number;
     highlightText?: string;
@@ -42,6 +44,7 @@ export function createPageOpenRequest(data: ILinkData, logicalPath: string): Pag
         title: data.title ?? sourceLink.title,
         forceTextEditor: !!(data.revealLine || data.highlightText),
         sessionHandle: data.sessionHandle,
+        sessionOnly: data.sessionOnly,
         fragment: data.fragment,
         revealLine: data.revealLine,
         highlightText: data.highlightText,

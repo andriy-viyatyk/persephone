@@ -413,7 +413,8 @@ Cache pipe:    CacheFileProvider(pageId) → [ArchiveTransformer, DecryptTransfo
                ↕ auto-save unsaved changes
 ```
 
-The `PipePair` owner creates the cache via `primaryPipe.cloneWithProvider(new CacheFileProvider(id))`. This ensures the cache pipe shares the same transformer chain -- encrypted files stay encrypted in cache, archive entries stay in ZIP format. It replaces the primary and cache atomically and owns disposal of both.
+The `PipePair` owner creates the cache via `primaryPipe.cloneWithProvider(new CacheFileProvider(id))`. This ensures the cache pipe shares the same transformer chain -- encrypted files stay encrypted in cache, archive entries stay in ZIP format. It replaces the primary and cache atomically and owns disposal of both. For a session-only page
+the id is kept in memory (`fs.keepCacheInMemory`), and `CacheFileProvider` reads and writes no file.
 
 When the primary pipe changes (e.g., after decryption adds a `DecryptTransformer`), `PipePair.setPrimary()` rebuilds the cache pipe before releasing the old pair. `TextFileIOModel` owns watcher setup around that operation.
 

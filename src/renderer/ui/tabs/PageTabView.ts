@@ -27,6 +27,7 @@ import type { MenuItem } from "../../uikit/Menu/types";
 import { PageTabSessionsButton } from "./PageTabSessionsButton";
 import type { PageTabProps } from "./PageTab";
 import "./PageTab.css";
+import { IncognitoIcon } from "../../theme/language-icons";
 
 interface EditorTabState {
     editor?: string;
@@ -112,6 +113,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
     private readonly titleLabel = document.createElement("span");
     private readonly titleText = document.createTextNode("");
     private readonly encryptionIcon = document.createElement("span");
+    private sessionOnlyIcon: HTMLSpanElement | undefined;
     private readonly pinnedTooltipTrigger = document.createElement("span");
     private readonly languageButton: IconButtonView;
     private readonly closeButton: IconButtonView;
@@ -358,6 +360,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.encryptionIcon.textContent = encrypted ? "🔒" : "🔓";
         this.encryptionIcon.title = encrypted ? t("shell.decryptFile") : t("shell.encryptFile");
         this.encryptionIcon.hidden = !hasEncryption;
+        this.syncSessionOnlyIcon(Boolean(page.sessionPrivacy));
         this.titleTooltip?.update({
             content: this.props.mode === "right"
                 ? this.projection.filePath || title
@@ -379,6 +382,22 @@ export class PageTabView extends VanillaView<PageTabProps> {
         this.closeButton.root.hidden = !canDrag(page);
         this.updateIcons();
         this.updateCloseIcon();
+    }
+
+    private syncSessionOnlyIcon(sessionOnly: boolean): void {
+        if (!sessionOnly) {
+            this.sessionOnlyIcon?.remove();
+            this.sessionOnlyIcon = undefined;
+            return;
+        }
+        if (!this.sessionOnlyIcon) {
+            this.sessionOnlyIcon = document.createElement("span");
+            this.sessionOnlyIcon.dataset.part = "session-only-icon";
+            this.sessionOnlyIcon.dataset.name = "tab-session-only";
+            this.sessionOnlyIcon.append(IncognitoIcon.createElement({ width: 13, height: 13 }));
+            this.titleLabel.insertBefore(this.sessionOnlyIcon, this.titleText);
+        }
+        this.sessionOnlyIcon.title = t("shell.sessionOnlyPage");
     }
 
     private syncEditorKind(editor: EditorModel | null): void {
@@ -679,11 +698,12 @@ export class PageTabView extends VanillaView<PageTabProps> {
             return;
         }
         setTraitDragData(event.dataTransfer!, TraitTypeId.PageTab, { key: page.id });
-        if (page.pinSide !== "right" && !page.isInert) event.dataTransfer!.setData("application/persephone-tab", JSON.stringify(this.getDragData()));
+        // A session-only page reorders in this window (trait data above) but cannot go to another one.
+        if (page.pinSide !== "right" && !page.isInert && !page.sessionPrivacy) event.dataTransfer!.setData("application/persephone-tab", JSON.stringify(this.getDragData()));
     }
 
     private handleDragEnd(event: DragEvent): void {
-        if (this.props.model.isLockedBoardPage || this.props.model.isInert || this.props.model.pinSide === "right" || this.props.model.pinned) return;
+        if (this.props.model.isLockedBoardPage || this.props.model.isInert || this.props.model.pinSide === "right" || this.props.model.pinned || this.props.model.sessionPrivacy) return;
         const droppedOutside = event.clientX < 0
             || event.clientX > window.innerWidth
             || event.clientY < 0

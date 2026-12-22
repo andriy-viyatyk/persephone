@@ -36,6 +36,7 @@ import { getNodeHostEntryPath } from "./utils";
 import { onWebContentsGone } from "./webcontents-lifetime";
 import { boardProcessEnvironment } from "./board-process-environment";
 import { isLinux } from "../shared/platform";
+import { windowsSystemExecutable } from "../shared/windows-executable-lookup";
 import { parseLinuxDirectCommand } from "./command-line-linux";
 
 /** Coalesce stdout/stderr bursts into one message per ~tick to cut message count. */
@@ -118,7 +119,7 @@ function treeKill(proc: JobProcess, signal?: string): void {
     if (process.platform === "win32") {
         try {
             // Fire-and-forget; taskkill is short-lived and self-cleaning.
-            spawn("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
+            spawn(windowsSystemExecutable("taskkill.exe"), ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
         } catch {
             try { proc.kill(); } catch { /* already dead */ }
         }

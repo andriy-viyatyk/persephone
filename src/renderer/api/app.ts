@@ -68,9 +68,13 @@ class App {
         return nodeFetch(url, options);
     };
 
-    openRawLink = async (href: string, options?: { editor?: string }): Promise<void> => {
+    /** `sessionOnly` is internal (the script wrappers set it); it is not part of `IApp`. */
+    openRawLink = async (
+        href: string,
+        options?: { editor?: string; sessionOnly?: "user" | "agent" | false },
+    ): Promise<void> => {
         await this._events.openRawLink.sendAsync(
-            createLinkData(href, { sourceId: "app-api", target: options?.editor }),
+            createLinkData(href, { sourceId: "app-api", target: options?.editor, sessionOnly: options?.sessionOnly }),
         );
     };
 

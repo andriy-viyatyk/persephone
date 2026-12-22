@@ -6,7 +6,8 @@ export function findLinuxExecutable(value: string): string | undefined {
     if (!value) return undefined;
     const candidates = path.isAbsolute(value)
         ? [value]
-        : (process.env.PATH ?? "").split(path.delimiter).filter(Boolean).map((entry) => path.join(entry, value));
+        // A relative PATH entry means the current folder.
+        : (process.env.PATH ?? "").split(path.delimiter).filter((entry) => path.isAbsolute(entry)).map((entry) => path.join(entry, value));
 
     for (const candidate of candidates) {
         try {

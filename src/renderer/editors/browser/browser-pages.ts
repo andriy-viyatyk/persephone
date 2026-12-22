@@ -3,6 +3,7 @@ import type { PagesModel } from "../../api/pages/PagesModel";
 import type { PageModel } from "../../api/pages/PageModel";
 import { settings } from "../../api/settings";
 import { ui } from "../../api/ui";
+import { resolveSessionPrivacy, type SessionPrivacyRequest } from "../../api/pages/page-session-privacy";
 
 // ============================================================================
 // Browser page opening — the browser-specific halves of the pages lifecycle.
@@ -44,8 +45,15 @@ export async function openUrlInBrowserTab(
         profileName?: string;
         external?: boolean;
         openedByAgent?: boolean;
+        sessionOnly?: SessionPrivacyRequest;
     },
 ): Promise<string | undefined> {
+    // Content of a session-only page goes to an Incognito page unless the caller named a profile.
+    const inherited = options?.openedByAgent ? undefined
+        : resolveSessionPrivacy(options?.sessionOnly, false, model.query.focusedPage);
+    if (inherited && !options?.incognito && options?.profileName === undefined) {
+        options = { ...options, incognito: true, ...(inherited === "agent" ? { openedByAgent: true } : {}) };
+    }
     const pages = model.state.get().pages;
     const activePage = model.query.activePage;
     const activeIndex = activePage ? pages.indexOf(activePage) : -1;

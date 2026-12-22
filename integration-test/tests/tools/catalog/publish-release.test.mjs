@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
-import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor, sourceUrl } from "../../helpers/git-catalog.mjs";
+import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor, sourceUrl, togglePublishFile } from "../../helpers/git-catalog.mjs";
 
 const HUB = "tools-hub-page";
 
@@ -58,11 +58,11 @@ export default [
             await ctx.app.fs.mkdir(root);
             await ctx.app.fs.write(path.join(root, "tools-manifest.json"), JSON.stringify({ schemaVersion: 1, name: id, tools: [{ name: "fixture", description: "Synthetic publish fixture", command: "node fixture.js" }] }, null, 2));
             await ctx.app.fs.write(path.join(root, "fixture.js"), "process.stdout.write('fixture');\n");
-            await ctx.app.fs.write(path.join(root, ".env"), "TOKEN=synthetic-secret\n");
+            await ctx.app.fs.write(path.join(root, ".ENV"), "TOKEN=synthetic-secret\n");
             await ctx.app.fs.mkdir(path.join(root, "assets"));
             await ctx.app.fs.write(path.join(root, "assets", "fixture.txt"), "Synthetic selected directory.\n");
             await ctx.app.fs.mkdir(path.join(root, "nested"));
-            await ctx.app.fs.write(path.join(root, "nested", ".env.local"), "TOKEN=synthetic-nested-secret\n");
+            await ctx.app.fs.write(path.join(root, "nested", ".Env.local"), "TOKEN=synthetic-nested-secret\n");
             const registration = await ctx.call("tools.createToolset", [id, parent], { dialog: true });
             ctx.expect(registration.pending).toBe(true);
             await ctx.waitFor((active) => active.call("dialogs[0].title", [], { dialog: true }), (title) => title === "Register this toolset?");
@@ -92,7 +92,16 @@ export default [
             await explicitlySelectSource(ctx, "toolset", slug);
             const review = await ctx.call("window.screen.evaluate", [`() => Array.from(document.querySelectorAll('[data-type="catalog-publish-file-row"]')).map((row) => ({ text: row.textContent, checked: row.querySelector('input')?.checked ?? row.querySelector('[data-checked="true"]') !== null }))`], { dialog: true });
             ctx.expect(review.some((row) => row.text.includes("assets") && row.checked)).toBe(true);
-            ctx.expect(review.some((row) => row.text.includes(".env") && !row.checked)).toBe(true);
+            ctx.expect(review.some((row) => row.text.includes(".ENV") && !row.checked)).toBe(true);
+            await togglePublishFile(ctx, '[data-type="catalog-publish-file-row"]', ".ENV");
+            await ctx.call("window.screen.type", ['[data-name="catalog-publish-toolset-version"] input', "1.0.0"], { dialog: true });
+            const refused = await submit(ctx, "publish");
+            ctx.expect(refused.error).toContain("never published");
+            ctx.expect(git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]).trim()).toBe(unchanged);
+            await closeDialog(ctx);
+            await ctx.call("window.screen.click", [`[data-name="catalog-publish-toolset-${id}"]`], { dialog: true });
+            await waitPublish(ctx);
+            await explicitlySelectSource(ctx, "toolset", slug);
             await ctx.call("window.screen.type", ['[data-name="catalog-publish-toolset-version"] input', "1.0.0"], { dialog: true });
             const published = await submit(ctx, "publish");
             ctx.expect(published.error).toBe(""); ctx.expect(published.outcome).toContain("Completed successfully.");
@@ -100,11 +109,10 @@ export default [
             const branch = git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]).trim();
             ctx.expect(git(["--git-dir", remote.bare, "ls-tree", "-r", "--name-only", branch])).toContain(`tools/${id}/tools-manifest.json`);
             ctx.expect(git(["--git-dir", remote.bare, "ls-tree", "-r", "--name-only", branch])).toContain(`tools/${id}/assets/fixture.txt`);
-            ctx.expect(git(["--git-dir", remote.bare, "ls-tree", "-r", "--name-only", branch])).not.toContain(`tools/${id}/.env`);
-            ctx.expect(git(["--git-dir", remote.bare, "ls-tree", "-r", "--name-only", branch])).not.toContain(`tools/${id}/nested/.env.local`);
+            ctx.expect(git(["--git-dir", remote.bare, "ls-tree", "-r", "--name-only", branch])).not.toMatch(/\/\.env/i);
             ctx.expect(git(["--git-dir", remote.bare, "show", `${branch}:tools/${id}/tools-manifest.json`])).toContain('"version": "1.0.0"');
-            ctx.expect(await ctx.app.fs.exists(path.join(root, ".env"))).toBe(true);
-            ctx.expect(await ctx.app.fs.exists(path.join(root, "nested", ".env.local"))).toBe(true);
+            ctx.expect(await ctx.app.fs.exists(path.join(root, ".ENV"))).toBe(true);
+            ctx.expect(await ctx.app.fs.exists(path.join(root, "nested", ".Env.local"))).toBe(true);
             const data = dataPath(ctx, source.key);
             const publishedRecord = JSON.parse(await readFile(path.join(data, "installedToolsets.json"), "utf8")).find((record) => record.id === id);
             ctx.expect(publishedRecord).toMatchObject({ kind: "toolset", sourceKey: source.key, root, path: `tools/${id}`, version: "1.0.0", ref: { kind: "branch", branch: "main" } });

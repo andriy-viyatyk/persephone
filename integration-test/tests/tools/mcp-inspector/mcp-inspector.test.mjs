@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
 import { closePage } from "../../editors/helpers.mjs";
 
@@ -26,6 +27,67 @@ async function openInspector(ctx, url) {
 
 async function closeInspector(ctx, pageId) {
     if (pageId) await closePage(ctx, pageId);
+}
+
+const UNTRUSTED_MARKDOWN = [
+    '<img src="file:///persephone-missing/e.png" alt="local file">',
+    "",
+    '<div style="background-image:url(file:///persephone-missing/f.png)">background</div>',
+    "",
+    "![p](//persephone.invalid/share/x.png)",
+    "",
+    "![web](http://127.0.0.1:17867/image.png)",
+    "",
+].join("\n");
+
+/** A minimal Streamable HTTP MCP server that serves one Markdown resource. */
+async function startMarkdownServer() {
+    const results = {
+        initialize: (params) => ({
+            protocolVersion: params.protocolVersion,
+            capabilities: { resources: {} },
+            serverInfo: { name: "markdown-origin", version: "1.0.0" },
+        }),
+        "resources/list": () => ({
+            resources: [{ uri: "test://doc.md", name: "doc", mimeType: "text/markdown" }],
+        }),
+        "resources/templates/list": () => ({ resourceTemplates: [] }),
+        "resources/read": () => ({
+            contents: [{ uri: "test://doc.md", mimeType: "text/markdown", text: UNTRUSTED_MARKDOWN }],
+        }),
+        ping: () => ({}),
+    };
+    const server = createServer((request, response) => {
+        if (request.method !== "POST") {
+            response.writeHead(405).end();
+            return;
+        }
+        let body = "";
+        request.on("data", (chunk) => { body += chunk; });
+        request.on("end", () => {
+            const message = JSON.parse(body);
+            if (message.id === undefined) {
+                response.writeHead(202).end();
+                return;
+            }
+            const result = results[message.method];
+            response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
+                jsonrpc: "2.0",
+                id: message.id,
+                ...(result
+                    ? { result: result(message.params) }
+                    : { error: { code: -32601, message: "Method not found" } }),
+            }));
+        });
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return {
+        url: `http://127.0.0.1:${server.address().port}/mcp`,
+        close: () => new Promise((resolve) => {
+            server.closeAllConnections();
+            server.close(resolve);
+        }),
+    };
 }
 
 async function disconnectIfNeeded(ctx, pageId) {
@@ -122,6 +184,35 @@ export default [
         } finally {
             await disconnectIfNeeded(ctx, pageId);
             await closeInspector(ctx, pageId);
+        }
+    }),
+
+    test("a Markdown resource from an MCP server loads no local files", async (ctx) => {
+        const server = await startMarkdownServer();
+        let pageId;
+        try {
+            pageId = await openInspector(ctx, server.url);
+            await ctx.app.pages[pageId].editor.connect();
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[pageId].editor.connectionStatus,
+                (status) => status === "connected",
+                { timeout: 20000 },
+            );
+            await ctx.app.window.screen.click('text="Resources"');
+            await ctx.app.window.screen.click('[data-name="mcp-read-resource"]');
+            const html = await ctx.waitFor(
+                (activeContext) => activeContext.app.window.screen.evaluate(
+                    "() => document.querySelector('[data-type=\"mcp-resource-content\"]')?.innerHTML ?? ''",
+                ),
+                (rendered) => rendered.includes("background</div>"),
+            );
+            ctx.expect(html.includes("file:")).toBe(false);
+            ctx.expect(html.includes("persephone.invalid/share")).toBe(false);
+            ctx.expect(html).toContain('src="http://127.0.0.1:17867/image.png"');
+        } finally {
+            await disconnectIfNeeded(ctx, pageId);
+            await closeInspector(ctx, pageId);
+            await server.close();
         }
     }),
 

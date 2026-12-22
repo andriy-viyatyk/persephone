@@ -94,6 +94,8 @@ complete result types and cautions.
   `publish({ sourceKey, include, pullRequest? })`. The source key must identify a catalog already
   registered in Persephone. Review the returned file rows and pass selected paths; Publish always
   uses `boards/<id>` and requires `board-manifest.json` with a `version`.
+- Any path segment starting with `.env` (any letter case) is refused; a tracked one blocks `push` and
+  `release` until the local file is deleted or renamed.
 - For a Git board, call `listPushFiles()` before `push({ include, message?, pullRequest? })` or
   `release({ include, version, notes?, pullRequest? })`. Tracked edits are included automatically;
   `include` selects untracked candidates. Release requires a new strict SemVer version.

@@ -5,6 +5,7 @@
  * HTTP/HTTPS request and response metadata. Logs are stored per page
  * (registration key: tabId/internalTabId) and exposed to the renderer
  * via IPC. Cleared automatically when the webview is unregistered.
+ * Agents (`main.networkLog`, `main.script`) use only the `Agent` readers, which skip private pages.
  *
  * Its onBeforeSendHeaders listener is the only one a session can have, so it also adds the
  * Windows single sign-on proof to Microsoft sign-in navigations (see windows-sso.ts).
@@ -17,11 +18,17 @@ import { addWindowsSsoHeaders, redactWindowsSsoHeaders, wantsWindowsSso } from "
 const MAX_LOG_ENTRIES = 200;
 const MAX_BODY_SIZE = 100 * 1024; // 100 KB — skip larger bodies
 
-/** Per-page (registration key) circular buffer of network log entries. */
-const pageLogs = new Map<string, NetworkLogEntry[]>();
+interface PageLog {
+    /** Circular buffer of network log entries. */
+    entries: NetworkLogEntry[];
+    /** Pending request map (request id → entry reference). */
+    pending: Map<number, NetworkLogEntry>;
+    /** Decided when the log is created; a private log is never shown to agents. */
+    readonly isPrivate: boolean;
+}
 
-/** Per-page pending request map (request id → entry reference). */
-const pagePending = new Map<string, Map<number, NetworkLogEntry>>();
+/** One log per page (registration key). */
+const pageLogs = new Map<string, PageLog>();
 
 /** Sessions already hooked — prevent double-hooking. */
 const hookedSessions = new WeakSet<Session>();
@@ -46,11 +53,22 @@ const networkLogListeners = new Set<(outcome: NetworkOutcome) => void>();
 let resolveAttribution: (webContentsId: number) => NetworkLogAttribution | undefined = () => undefined;
 type ResponseBodyFields = { responseBody: string; responseBodyBase64Encoded: boolean; responseBodyTruncated: boolean };
 let resolveResponseBodies: (key: string, entries: NetworkLogEntry[], maxBodyBytes: number) => Promise<Map<number, ResponseBodyFields>> = async () => new Map();
+let isPrivateKey: (registrationKey: string) => boolean = () => true;
+
+function pageLogFor(key: string): PageLog {
+    let log = pageLogs.get(key);
+    if (!log) {
+        log = { entries: [], pending: new Map(), isPrivate: isPrivateKey(key) };
+        pageLogs.set(key, log);
+    }
+    return log;
+}
 
 export interface NetworkLoggerStartDependencies {
     resolveWebContentsId: (webContentsId: number) => string | undefined;
     resolveAttribution: (webContentsId: number) => NetworkLogAttribution | undefined;
     resolveResponseBodies: (key: string, entries: NetworkLogEntry[], maxBodyBytes: number) => Promise<Map<number, ResponseBodyFields>>;
+    isPrivateKey: (registrationKey: string) => boolean;
 }
 
 /** Decode request body from uploadData. Returns undefined if empty or too large. */
@@ -74,13 +92,7 @@ function logRequest(details: Electron.OnBeforeSendHeadersListenerDetails, reques
         : undefined;
     if (!key) return;
 
-    if (!pageLogs.has(key)) {
-        pageLogs.set(key, []);
-        pagePending.set(key, new Map());
-    }
-
-    const log = pageLogs.get(key);
-    const pending = pagePending.get(key);
+    const { entries: log, pending } = pageLogFor(key);
 
     const entry: NetworkLogEntry = {
         id: details.id,
@@ -135,6 +147,7 @@ function publishNetworkOutcome(details: Electron.OnCompletedListenerDetails | El
     for (const listener of networkLogListeners) listener(record);
 }
 
+/** Every request, private pages included: for the test-instance log only. */
 export function subscribeNetworkLog(listener: (outcome: NetworkOutcome) => void): () => void {
     networkLogListeners.add(listener);
     return () => networkLogListeners.delete(listener);
@@ -178,7 +191,7 @@ function hookSession(ses: Session): void {
             : undefined;
         if (!key) return;
 
-        const pending = pagePending.get(key);
+        const pending = pageLogs.get(key)?.pending;
         const entry = pending?.get(details.id);
         if (entry) {
             entry.statusCode = details.statusCode;
@@ -196,7 +209,7 @@ function hookSession(ses: Session): void {
             : undefined;
         if (!key) return;
 
-        const pending = pagePending.get(key);
+        const pending = pageLogs.get(key)?.pending;
         const entry = pending?.get(details.id);
         if (entry) {
             entry.error = details.error;
@@ -214,14 +227,10 @@ let nextRoutedRequestId = -1;
  * cannot collide with webRequest ids (and never match a CDP response body).
  */
 export function recordRoutedRequest(key: string, request: { url: string; method: string; resourceType: string; statusCode?: number; error?: string }): void {
-    if (!pageLogs.has(key)) {
-        pageLogs.set(key, []);
-        pagePending.set(key, new Map());
-    }
-    const log = pageLogs.get(key);
+    const { entries: log, pending } = pageLogFor(key);
     if (log.length >= MAX_LOG_ENTRIES) {
         const removed = log.shift();
-        pagePending.get(key)?.delete(removed.id);
+        pending.delete(removed.id);
     }
     log.push({
         id: nextRoutedRequestId--,
@@ -240,7 +249,6 @@ export function recordRoutedRequest(key: string, request: { url: string; method:
 /** Clear the network log for a page. Called when webview is unregistered. */
 export function clearNetworkLog(key: string): void {
     pageLogs.delete(key);
-    pagePending.delete(key);
     for (const [requestKey, request] of pendingNetworkOutcomes) {
         if (request.registrationKey === key) pendingNetworkOutcomes.delete(requestKey);
     }
@@ -259,13 +267,20 @@ export interface NetworkLogMetadata {
     error?: string;
 }
 
-export function getNetworkLogSnapshot(): { keys: Array<{ key: string; count: number }> } {
-    return { keys: [...pageLogs.entries()].map(([key, entries]) => ({ key, count: entries.length })) };
+// Agent readers (`main.networkLog`, `main.script`). A private log behaves exactly like an unknown key.
+
+function agentVisibleLog(key: string): PageLog | undefined {
+    const log = pageLogs.get(key);
+    return log && !log.isPrivate ? log : undefined;
 }
 
-/** Return only bounded request metadata; headers and bodies never leave this module. */
-export function getNetworkLogMetadata(key: string, limit = 20): NetworkLogMetadata[] {
-    const entries = pageLogs.get(key) ?? [];
+export function getAgentNetworkLogSnapshot(): { keys: Array<{ key: string; count: number }> } {
+    return { keys: [...pageLogs].filter(([, log]) => !log.isPrivate).map(([key, log]) => ({ key, count: log.entries.length })) };
+}
+
+/** Bounded request metadata only; no headers or bodies. */
+export function getAgentNetworkLogMetadata(key: string, limit = 20): NetworkLogMetadata[] {
+    const entries = agentVisibleLog(key)?.entries ?? [];
     const boundedLimit = Math.max(0, Math.min(200, Math.floor(limit)));
     return entries.slice(-boundedLimit).map(({ id, url, method, resourceType, referrer, timestamp, statusCode, statusLine, fromCache, error }) => ({
         id,
@@ -281,19 +296,25 @@ export function getNetworkLogMetadata(key: string, limit = 20): NetworkLogMetada
     }));
 }
 
+export function clearAgentNetworkLog(key: string): void {
+    if (agentVisibleLog(key)) clearNetworkLog(key);
+}
+
 /** Initialize network logging. Call once during app startup. */
 export function initNetworkLogger(dependencies: NetworkLoggerStartDependencies): void {
     resolveWebContentsId = dependencies.resolveWebContentsId;
     resolveAttribution = dependencies.resolveAttribution;
     resolveResponseBodies = dependencies.resolveResponseBodies;
+    isPrivateKey = dependencies.isPrivateKey;
     app.on("session-created", (ses: Session) => {
         hookSession(ses);
     });
 
 }
 
-export async function getNetworkLog(key: string, options: NetworkLogOptions = {}) {
-    const entries = pageLogs.get(key) ?? [];
+/** The app window's reader: every log, with headers and (on request) bodies. */
+export async function getAppWindowNetworkLog(key: string, options: NetworkLogOptions = {}) {
+    const entries = pageLogs.get(key)?.entries ?? [];
     if (!options.includeBodies) return entries.map(entry => ({ ...entry }));
     const requestedLimit = options.maxBodyBytes ?? 64 * 1024;
     const maxBodyBytes = Number.isFinite(requestedLimit) ? Math.max(0, Math.min(1024 * 1024, Math.floor(requestedLimit))) : 64 * 1024;

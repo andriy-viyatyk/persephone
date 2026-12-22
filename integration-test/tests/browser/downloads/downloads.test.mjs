@@ -1,6 +1,8 @@
 // Open in Windows Default App and Show in Folder launch external programs and stay uncovered.
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { expectNoMarkersOnDisk, profileFolder } from "../../helpers/profile-scan.mjs";
 import { activatePage, closeBrowserPage, closePage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
 const DOWNLOAD_LINE = "Persephone download fixture.\n";
@@ -226,4 +228,43 @@ export default [
             await closeBrowserPage(ctx, page);
         }
     }),
+
+    test("a download claimed from an Incognito page opens a session-only board page", async (ctx) => {
+        const marker = `us2443-claim-url-${Date.now()}`;
+        const root = fixtureBoard(ctx, "download-claim");
+        const known = new Set();
+        let page;
+        let boardPageId;
+        try {
+            await trustFixtureBoard(ctx, root);
+            page = await openBrowserPage(ctx, fixturePage(ctx, "downloads", "index.html"), { incognito: true });
+            await page.editor.waitFor({ selector: "#download-open" });
+            for (const item of await ctx.app.pages.all) known.add(item.id);
+            await page.editor.evaluate(`() => {
+                document.querySelector("#download-open").href = "/download?name=us2443-claim.txt&m=${marker}";
+            }`);
+            await page.editor.click("#download-open");
+
+            const pages = await ctx.waitFor((active) => active.app.pages.all,
+                (items) => items.some((item) => !known.has(item.id)), { timeout: 15000 });
+            boardPageId = pages.find((item) => !known.has(item.id)).id;
+            await activatePage(ctx, boardPageId);
+            ctx.expect((await ctx.app.pages[boardPageId].editor.boardRoot).endsWith("download-claim")).toBe(true);
+            ctx.expect(await ctx.app.window.screen.evaluate(`() => Boolean(document.querySelector(
+                '[data-name="page-tab"][data-page-id="${boardPageId}"] [data-name="tab-session-only"]'))`)).toBe(true);
+
+            const folder = await profileFolder(ctx);
+            const openedAt = Date.now();
+            await ctx.waitFor(() => Date.now() - openedAt > 2000, Boolean);
+            await expectNoMarkersOnDisk(ctx, folder, [marker]);
+            await ctx.restartApp();
+            await ctx.waitFor((active) => active.app.pages.all, (items) => items.length > 0);
+            ctx.expect((await ctx.app.pages.all).some((item) => item.id === boardPageId)).toBe(false);
+            await expectNoMarkersOnDisk(ctx, folder, [marker]);
+        } finally {
+            if (boardPageId) { try { await closePage(ctx, boardPageId); } catch { /* already gone after the restart */ } }
+            await closeBrowserPage(ctx, page);
+            await untrustBoard(ctx, root);
+        }
+    }, { requires: ["launch"] }),
 ];

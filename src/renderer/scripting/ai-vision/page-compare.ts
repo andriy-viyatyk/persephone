@@ -33,13 +33,16 @@ export class CompareModeNode implements IAiVisible {
             const leftPage = this.pages.query.findPage(leftPageId);
             const rightPage = rightPageId ? this.pages.query.findPage(rightPageId) : undefined;
             if (!leftPage || !rightPage || !rightPageId) continue;
-            const leftFilePath = leftPage.mainEditor?.filePath;
-            const rightFilePath = rightPage.mainEditor?.filePath;
+            // A user's session-only page gives no title or address here, whoever asks.
+            const leftHidden = leftPage.sessionPrivacy === "user";
+            const rightHidden = rightPage.sessionPrivacy === "user";
+            const leftFilePath = leftHidden ? undefined : leftPage.mainEditor?.filePath;
+            const rightFilePath = rightHidden ? undefined : rightPage.mainEditor?.filePath;
             pairs.push({
                 leftPageId,
                 rightPageId,
-                leftTitle: leftPage.title,
-                rightTitle: rightPage.title,
+                leftTitle: leftHidden ? "Private page" : leftPage.title,
+                rightTitle: rightHidden ? "Private page" : rightPage.title,
                 ...(leftFilePath ? { leftFilePath } : {}),
                 ...(rightFilePath ? { rightFilePath } : {}),
             });

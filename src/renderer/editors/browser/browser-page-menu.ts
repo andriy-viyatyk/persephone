@@ -1,5 +1,4 @@
 import type { MenuItem } from "../../uikit/Menu";
-import { app } from "../../api/app";
 import { pages } from "../../api/pages";
 import { ui } from "../../api/ui";
 import { t } from "../../../shared/i18n/t";
@@ -24,10 +23,11 @@ export function getPageMenuItems(model: BrowserEditor): MenuItem[] {
                 const response = await webview.executeJavaScript(
                     `fetch(location.href).then(r => r.text())`,
                 );
-                await app.capabilities.invoke("text.open", {
+                await model.pageLinks.openText({
                     content: response,
                     language: "html",
                     title: "Source: " + (tab?.pageTitle || pageUrl),
+                    privateTitle: "Source",
                 });
             },
         },
@@ -37,10 +37,11 @@ export function getPageMenuItems(model: BrowserEditor): MenuItem[] {
             disabled: !hasPage,
             onClick: async () => {
                 const html = await model.guest.collectDom(activeTabId);
-                await app.capabilities.invoke("text.open", {
+                await model.pageLinks.openText({
                     content: html,
                     language: "html",
                     title: "DOM: " + (tab?.pageTitle || pageUrl),
+                    privateTitle: "DOM",
                 });
             },
         },
@@ -85,5 +86,8 @@ export async function showResources(
         return;
     }
 
-    pages.lifecycle.openLinks(links, title + " \u2014 Resources");
+    const sessionOnly = model.pageLinks.privacy;
+    pages.lifecycle.openLinks(links, sessionOnly ? "Resources" : title + " \u2014 Resources", {
+        sessionOnly: sessionOnly ?? false,
+    });
 }

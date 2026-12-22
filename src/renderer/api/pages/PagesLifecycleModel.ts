@@ -19,6 +19,8 @@ import { REOPEN_TRAIT } from "../../editors/base/editor-traits";
 import { fpBasename } from "../../core/utils/file-path";
 import { applyOpenHints, prepareOpenedEditor, registerOpenSession } from "./open-request";
 import type { PageOpenRequest } from "./open-request";
+import { isOwnContent, isSessionOnlyPage, resolveSessionPrivacy } from "./page-session-privacy";
+import type { SessionPrivacy, SessionPrivacyRequest } from "./page-session-privacy";
 import { canBeginDetach, canBulkClose, canDuplicateModel } from "./page-tab-state";
 
 import type { ILink } from "../../api/types/io.tree";
@@ -29,7 +31,6 @@ import { openImageForEdit } from "../capability-feedback";
 import {
     createEditorFromContentHost,
     constructEditorFromFile,
-    createEditorFromFile,
     createEditorFromFolder,
 } from "../../editors/editor-factory";
 
@@ -53,6 +54,11 @@ export interface PageOpenInterceptor {
         newFilePath: string;
         options?: NavigatePageToOptions;
     }): Promise<OpenInterceptorOutcome<NavigatePageToOptions>>;
+}
+
+/** The one option the page-creating functions share; see page-session-privacy.ts. */
+export interface PageSessionOptions {
+    sessionOnly?: SessionPrivacyRequest;
 }
 
 export class PagesLifecycleModel {
@@ -102,6 +108,10 @@ export class PagesLifecycleModel {
 
     // Core page operations
 
+    private sessionPrivacy(requested: SessionPrivacyRequest, ownContent: boolean): SessionPrivacy | undefined {
+        return resolveSessionPrivacy(requested, ownContent, this.model.query.focusedPage);
+    }
+
     /**
      * Add an editor to the page collection.
      *
@@ -112,8 +122,12 @@ export class PagesLifecycleModel {
         editor: EditorModel | null,
         existingPage?: PageModel,
         onPageCreated?: (page: PageModel) => void,
+        options?: PageSessionOptions,
     ): PageModel => {
+        const privacy = this.sessionPrivacy(options?.sessionOnly, isOwnContent(editor));
         const page = existingPage ?? new PageModel();
+        // Before attach and before the first save of the window state.
+        if (privacy) page.markSessionOnly(privacy);
         if (editor && !page.mainEditor) {
             page.attach(editor);
             page.assignMain(editor.id);
@@ -182,6 +196,7 @@ export class PagesLifecycleModel {
             const editor = await constructEditorFromFile(filePath ?? "", pipe, target, title, {
                 forceText: options?.forceTextEditor,
             });
+            if (page.sessionPrivacy) appFs.keepCacheInMemory(editor.id);
             if (sourceLink) {
                 (editor.contentHost ?? editor).state.update((state) => { state.sourceLink = sourceLink; });
             }
@@ -192,10 +207,14 @@ export class PagesLifecycleModel {
         }
     };
 
-    addEmptyPage = (): PageModel => {
+    addEmptyPage = (options?: PageSessionOptions): PageModel => {
+        const privacy = this.sessionPrivacy(options?.sessionOnly, true);
         const emptyFile = newTextFileModel("");
+        if (privacy) appFs.keepCacheInMemory(emptyFile.id);
         emptyFile.restore();
-        return this.addPage(createEditorFromContentHost(emptyFile));
+        return this.addPage(createEditorFromContentHost(emptyFile), undefined, undefined, {
+            sessionOnly: privacy ?? false,
+        });
     };
 
     addEmptyPageWithNavPanel = async (folderPath: string): Promise<PageModel> => {
@@ -216,6 +235,7 @@ export class PagesLifecycleModel {
         title: string,
         content?: string,
         editorSettings?: Record<string, unknown>,
+        options?: PageSessionOptions,
     ): PageModel => {
         if (typeof editor !== "string") {
             throw new Error(
@@ -234,7 +254,9 @@ export class PagesLifecycleModel {
                 `Cannot create '${editor}' with addEditorPage() — it is a standalone editor that requires a specialized model. Use the dedicated method instead (e.g., showBrowserPage(), showAboutPage(), openFile()).`,
             );
         }
+        const privacy = this.sessionPrivacy(options?.sessionOnly, !content);
         const editorModel = newTextFileModel("");
+        if (privacy) appFs.keepCacheInMemory(editorModel.id);
         editorModel.state.update((s) => {
             s.title = title;
             s.language = language;
@@ -247,11 +269,17 @@ export class PagesLifecycleModel {
             editorModel.setEditorState(editorModel.state.get().editor ?? editor, editorSettings);
         }
         editorModel.restore();
-        return this.addPage(createEditorFromContentHost(editorModel));
+        return this.addPage(createEditorFromContentHost(editorModel), undefined, undefined, {
+            sessionOnly: privacy ?? false,
+        });
     };
 
-    addDrawPage = async (dataUrl: string, title?: string): Promise<PageModel> => {
-        const { pageId } = await openImageForEdit({ dataUrl, title: title ?? "untitled" });
+    addDrawPage = async (dataUrl: string, title?: string, options?: PageSessionOptions): Promise<PageModel> => {
+        const privacy = this.sessionPrivacy(options?.sessionOnly, false);
+        const { pageId } = await openImageForEdit(
+            { dataUrl, title: title ?? "untitled" },
+            { sessionOnly: privacy ?? false },
+        );
         const page = this.model.query.findPage(pageId);
         if (!page) throw new Error(`Drawing page was not found after opening: ${pageId}`);
         return page;
@@ -260,10 +288,13 @@ export class PagesLifecycleModel {
     openLinks = (
         links: (ILink | string)[],
         title?: string,
+        options?: PageSessionOptions,
     ): PageModel => {
+        const privacy = this.sessionPrivacy(options?.sessionOnly, false);
         const { title: normalizedTitle, content } = buildLinkEditorContent(links, title);
 
         const editorModel = newTextFileModel("");
+        if (privacy) appFs.keepCacheInMemory(editorModel.id);
         editorModel.state.update((s) => {
             s.title = normalizedTitle;
             s.language = "json";
@@ -280,7 +311,7 @@ export class PagesLifecycleModel {
         page.ensureSecondaryViewsModel();
         page.expandPanel("link-category");
 
-        this.addPage(null, page);
+        this.addPage(null, page, undefined, { sessionOnly: privacy ?? false });
         this.model.closeFirstPageIfEmpty();
         return page;
     };
@@ -293,6 +324,10 @@ export class PagesLifecycleModel {
         options?: OpenFileOptions,
     ): Promise<PageModel | undefined> => {
         if (!filePath && options?.folderPath === undefined) return undefined;
+        const privacy = this.sessionPrivacy(
+            options?.sessionOnly,
+            options?.folderPath !== undefined || isOwnContent(filePath),
+        );
         const intercepted = await this.interceptOpenFile({ filePath, pipe, options });
         if (intercepted.kind === "take") return intercepted.page;
         options = intercepted.options ?? options;
@@ -319,7 +354,9 @@ export class PagesLifecycleModel {
             if (existingPage.restore.state.get().status !== "ready") {
                 pipe?.dispose();
             } else {
-                const adopted = existingPage.mainEditor?.traits.get(REOPEN_TRAIT)?.onReopen(pipe) === true;
+                // An existing page is saved; it does not take over the pipe of a session-only open.
+                const adopted = !privacy
+                    && existingPage.mainEditor?.traits.get(REOPEN_TRAIT)?.onReopen(pipe) === true;
                 if (!adopted) pipe?.dispose();
             }
             // The document is already open — an anchor link into it is still a jump
@@ -351,7 +388,9 @@ export class PagesLifecycleModel {
             t("api.failedToOpenNamedFile", { name: fpBasename(filePath ?? request.folderPath ?? "folder") }),
             async () => {
                 if (request.folderPath !== undefined) {
-                    return createEditorFromFolder(request.target ?? "", request.folderPath);
+                    const folderEditor = await createEditorFromFolder(request.target ?? "", request.folderPath);
+                    if (privacy) appFs.keepCacheInMemory(folderEditor.id);
+                    return folderEditor;
                 }
                 const constructed = await constructEditorFromFile(
                     filePath as string,
@@ -363,6 +402,7 @@ export class PagesLifecycleModel {
                         selectPreview: false,
                     },
                 );
+                if (privacy) appFs.keepCacheInMemory(constructed.id);
                 const defersRestore = constructed.deferRestoreOnOpen;
                 if (!defersRestore) await constructed.restore();
                 return constructed;
@@ -392,7 +432,9 @@ export class PagesLifecycleModel {
             page.restore.start((signal) => editor.restore({ signal }));
             page.restore.retry = () => this.retryOpen(page, retryOptions);
         }
-        const addedPage = this.addPage(editor, page, options?.onPageCreated);
+        const addedPage = this.addPage(editor, page, options?.onPageCreated, {
+            sessionOnly: privacy ?? false,
+        });
         const applyCurrentPageHints = (): void => {
             if (this.model.query.findPage(addedPage.id) !== addedPage) return;
             const currentEditor = addedPage.mainEditor;
@@ -403,7 +445,7 @@ export class PagesLifecycleModel {
             addedPage.restore.afterReady(applyCurrentPageHints);
         }
         else applyCurrentPageHints();
-        if (filePath) recent.add(filePath);
+        if (filePath && !isSessionOnlyPage(addedPage)) recent.add(filePath);
 
         this.model.closeFirstPageIfEmpty();
         return addedPage;
@@ -421,28 +463,38 @@ export class PagesLifecycleModel {
      */
     openDiff = async (
         params: { firstPath: string; secondPath: string } | undefined,
+        options?: PageSessionOptions,
     ) => {
         if (!params) return;
         const { firstPath, secondPath } = params;
         if (!firstPath || !secondPath) return;
+        const privacy = this.sessionPrivacy(
+            options?.sessionOnly,
+            isOwnContent(firstPath) && isOwnContent(secondPath),
+        );
+        const addFile = async (path: string): Promise<PageModel | undefined> => {
+            const pipe = await pipeFromSourcePath(path);
+            const editor = await guard(t("api.failedToOpenNamedFile", { name: fpBasename(path) }), async () => {
+                const constructed = await constructEditorFromFile(path, pipe);
+                if (privacy) appFs.keepCacheInMemory(constructed.id);
+                await constructed.restore();
+                return constructed;
+            });
+            if (!editor) { pipe?.dispose(); return undefined; }
+            return this.addPage(editor, undefined, undefined, { sessionOnly: privacy ?? false });
+        };
         let existingFirst = this.model.query.findPageByFilePath(firstPath);
         let existingSecond = this.model.query.findPageByFilePath(secondPath);
 
         // Either side can fail to build; report and abort rather than grouping a
         // half-built comparison state.
         if (!existingFirst) {
-            const pipe = await pipeFromSourcePath(firstPath);
-            const editor = await guard(t("api.failedToOpenNamedFile", { name: fpBasename(firstPath) }), () =>
-                createEditorFromFile(firstPath, pipe));
-            if (!editor) { pipe?.dispose(); return; }
-            existingFirst = this.addPage(editor);
+            existingFirst = await addFile(firstPath);
+            if (!existingFirst) return;
         }
         if (!existingSecond) {
-            const pipe = await pipeFromSourcePath(secondPath);
-            const editor = await guard(t("api.failedToOpenNamedFile", { name: fpBasename(secondPath) }), () =>
-                createEditorFromFile(secondPath, pipe));
-            if (!editor) { pipe?.dispose(); return; }
-            existingSecond = this.addPage(editor);
+            existingSecond = await addFile(secondPath);
+            if (!existingSecond) return;
         }
 
         this.model.layout.groupTabs(existingFirst.id, existingSecond.id, true);
@@ -509,7 +561,7 @@ export class PagesLifecycleModel {
         if (targetIndex >= 0 && this.model.state.get().pages[targetIndex]?.isLockedBoardPage) targetIndex++;
 
         if (targetIndex === -1) {
-            this.addPage(page.mainEditor, page);
+            this.addPage(page.mainEditor, page, undefined, { sessionOnly: false });
             this.model.closeFirstPageIfEmpty();
         } else {
             this.model.attachPage(page);

@@ -1,6 +1,19 @@
 import { test } from "../../../lib/context.mjs";
 import { closeLinksPage, collectionContent, openLinksPage, reopenLinksPage, screenSnapshot } from "./helpers.mjs";
 
+/** The toolbar moves while a new category filter is applied, and a click that lands meanwhile hits its neighbor. */
+async function openViewModeMenu(ctx) {
+    const button = '[data-name="link-editor-view-mode"]';
+    let previous;
+    await ctx.waitFor(async (active) => {
+        const left = await active.app.window.screen.evaluate(`() => document.querySelector('${button}')?.getBoundingClientRect().left`);
+        const settled = left !== undefined && left === previous;
+        previous = left;
+        return settled;
+    }, Boolean);
+    await ctx.app.window.screen.click(button);
+}
+
 export default [
     test("Link editor opens a collection and exposes link, category, and tag snapshots", async (ctx) => {
         let page;
@@ -125,13 +138,13 @@ export default [
         try {
             page = await openLinksPage(ctx, "us-2051/views");
             await ctx.app.window.screen.click('text="Reference"');
-            await ctx.app.window.screen.click('[data-name="link-editor-view-mode"]');
+            await openViewModeMenu(ctx);
             await ctx.app.window.screen.click('text="Landscape"');
             let snapshot = await ctx.waitFor(screenSnapshot, (value) => value.includes('button "Landscape"'));
             ctx.expect(snapshot).toContain('button "Landscape"');
 
             await ctx.app.window.screen.click("text=Reading");
-            await ctx.app.window.screen.click('[data-name="link-editor-view-mode"]');
+            await openViewModeMenu(ctx);
             await ctx.app.window.screen.click('text="List"', { nth: 1 });
             snapshot = await ctx.waitFor(screenSnapshot, (value) => value.includes('button "List"'));
             ctx.expect(snapshot).toContain('button "List"');

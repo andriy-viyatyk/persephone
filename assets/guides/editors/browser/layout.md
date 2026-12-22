@@ -221,3 +221,11 @@ it for each tab or window it opens, and just gaining focus does not count.
 - URL suggestion, search-engine, page, page-zoom, downloads-popup, bookmarks-drawer, and Tor popup contents — no entry: transient surfaces. The browser facade separately lists `site-certificate-view`, which is available in the HTTPS site-info popover.
 - Webview page controls — no entry: third-party browser content.
 
+## Session-only pages
+
+View Source, View Actual DOM, Show Resources, an image, a link from such a page, or a download a board
+claimed opens a **session-only** page, marked with the Incognito icon on its tab. It is not saved or
+listed in recent files, is gone when Persephone closes, and cannot be moved to another window or
+duplicated. **Save As** writes a file that stays, but the page remains session only. A link followed
+from it opens in Incognito unless you choose a profile. **Add to bookmarks** on a private page still
+saves the bookmark.

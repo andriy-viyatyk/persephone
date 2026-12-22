@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { getLauncherPath } from "./launcher-path";
 import { BoardRoot } from "../shared/board/board-root";
 import { boardWindowKey } from "./board-root-hashes";
+import { windowsSystemExecutable } from "../shared/windows-executable-lookup";
 
 /** electron-builder's uninstall key for appId `com.viyatyk.persephone` (a UUID v5 of the appId). */
 const INSTALLED_UNINSTALL_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\de6947fe-4b42-50ca-ab55-d20f314ae2b2";
@@ -19,7 +20,7 @@ function findInstalledLauncher(): string | null {
     installedLauncher = null;
     for (const hive of ["HKCU", "HKLM"]) {
         try {
-            const output = execFileSync("reg", ["query", `${hive}\\${INSTALLED_UNINSTALL_KEY}`, "/v", "UninstallString"], {
+            const output = execFileSync(windowsSystemExecutable("reg.exe"), ["query", `${hive}\\${INSTALLED_UNINSTALL_KEY}`, "/v", "UninstallString"], {
                 encoding: "utf-8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"],
             });
             const uninstaller = /UninstallString\s+REG_SZ\s+"([^"]+)"/.exec(output)?.[1];

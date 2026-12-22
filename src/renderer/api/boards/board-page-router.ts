@@ -27,6 +27,8 @@ import type {
     PageOpenInterceptor,
 } from "../pages/PagesLifecycleModel";
 import type { PagesModel } from "../pages/PagesModel";
+import { resolveSessionPrivacy, type SessionPrivacyRequest } from "../pages/page-session-privacy";
+import { fs as appFs } from "../fs";
 
 interface BoardOpenOptions extends OpenFileOptions {
     normalizedManifest?: NormalizedBoardManifest | null;
@@ -156,7 +158,7 @@ export class BoardPageRouter implements PageOpenInterceptor {
 
     addBundledBoardPage = async (
         boardRoot: string,
-        options?: { title?: string; onPageCreated?: (page: PageModel) => void },
+        options?: { title?: string; onPageCreated?: (page: PageModel) => void; sessionOnly?: SessionPrivacyRequest },
     ): Promise<PageModel> => {
         const editorId = boardEditorId(boardRoot);
         const normalizedManifest = await readBoardManifest(boardRoot);
@@ -170,6 +172,7 @@ export class BoardPageRouter implements PageOpenInterceptor {
         });
         if (existingPage) return existingPage;
 
+        const privacy = resolveSessionPrivacy(options?.sessionOnly, false, this.model.query.focusedPage);
         const fileName = untitledFileNameForMasks(normalizedManifest?.fileMasks);
         const language = getLanguageByExtension(fpExtname(fileName))?.id ?? "plaintext";
         const title = options?.title ?? fileName;
@@ -183,8 +186,14 @@ export class BoardPageRouter implements PageOpenInterceptor {
         (editor as EditorModel).state.update((state) => {
             state.title = title;
         });
+        if (privacy) {
+            appFs.keepCacheInMemory((editor as EditorModel).id);
+            appFs.keepCacheInMemory(host.id);
+        }
         await editor.restore();
-        return this.model.lifecycle.addPage(editor as EditorModel, undefined, options?.onPageCreated);
+        return this.model.lifecycle.addPage(editor as EditorModel, undefined, options?.onPageCreated, {
+            sessionOnly: privacy ?? false,
+        });
     };
 
     /** Open the trusted capability handler board in this renderer and return its page. */
@@ -192,11 +201,12 @@ export class BoardPageRouter implements PageOpenInterceptor {
         boardRoot: string,
         title: string,
         onPageCreated: (page: PageModel) => void,
+        sessionOnly?: SessionPrivacyRequest,
     ): Promise<PageModel> => {
         const entry = customEditorRegistry.findByRoot(boardRoot);
         const bundledContentHost = entry?.origin === "bundled" && entry.editorKind === "content-host";
         if (bundledContentHost) {
-            return this.addBundledBoardPage(boardRoot, { title, onPageCreated });
+            return this.addBundledBoardPage(boardRoot, { title, onPageCreated, sessionOnly });
         }
 
         const url = encodePersephoneBoardLink(boardRoot);
@@ -213,6 +223,7 @@ export class BoardPageRouter implements PageOpenInterceptor {
             target: EditorId.boardView,
             title,
             onPageCreated,
+            sessionOnly,
         });
         if (!page) {
             throw new Error(`The capability handler board did not open: ${boardRoot}`);

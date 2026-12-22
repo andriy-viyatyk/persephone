@@ -25,6 +25,13 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Moving a tab to another window keeps its latest changes.** Unsaved text or image annotations made just before the move could be missing in the new window.
 - **Boards can capture computer audio on Linux under Wayland.** The capture used to fail to start. It still needs at least one Persephone window that is shown, not minimized or hidden in the tray.
 - **Boards record again after a quick cancel.** Starting a capture right after cancelling one that was still opening could leave it silent, with no error.
+- **Pages opened from Incognito or Tor pages are not saved.** Source, images, links and other pages taken out of a private page now last only until Persephone closes.
+- **Agents can't see private pages in the network log.** Incognito and Tor requests are no longer listed there.
+- **Sign-in data stays with its site on redirects.** `Authorization` and cookies are no longer sent when a request is redirected to another site.
+- **`.env` files are never published.** Boards, toolsets and site extensions leave them out in any letter case; one already tracked blocks Push and Release until deleted or renamed.
+- **Markdown from the web can't load local files.** Mermaid diagrams in it show as code.
+- **Links with percent codes work in Markdown.** Links and images containing codes like `%20` now open and load correctly.
+- **Programs are no longer picked up from the current folder.** Terminal, Tor and VLC paths in Settings must be a name on `PATH` or a full path.
 
 ---
 

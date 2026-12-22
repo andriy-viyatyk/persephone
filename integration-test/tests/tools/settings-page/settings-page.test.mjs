@@ -102,7 +102,6 @@ export default [
     }),
 
     test("Settings Content tree navigation and panel scroll-spy stay in sync", async (ctx) => {
-        const sections = await ctx.app.settings.sections;
         const beforeIds = await openSettingsFromMenu(ctx);
         try {
             await ctx.app.window.screen.click('[data-name="settings-content-section-theme"]');
@@ -116,14 +115,16 @@ export default [
             ctx.expect(themeSelectedAndVisible.visible).toBe(true);
             ctx.expect(themeSelectedAndVisible.selected).toBe(true);
 
-            const lastSection = sections.at(-1);
-            ctx.expect(lastSection).toBeTruthy();
+            // Boards with settings (the bundled Terminal board) add sections after the built-in ones.
+            const lastSectionId = await ctx.app.window.screen.evaluate(`() => Array.from(document.querySelectorAll(
+                '[data-name="settings-panels"] [data-part="section-panel"]')).at(-1).dataset.name.replace(/^settings-panel-/, "")`);
+            ctx.expect(lastSectionId).toBeTruthy();
             await ctx.app.window.screen.evaluate("() => { const panels = document.querySelector('[data-name=\"settings-panels\"]'); panels.scrollTop = panels.scrollHeight; }");
             // The Content tree does not scroll with the panels (EPIC-111), and it draws only the rows
             // in view, so in a short window the last row exists only after the tree is scrolled to it.
             await ctx.app.window.screen.evaluate("() => { const tree = document.querySelector('[data-name=\"settings-content-tree\"] [data-type=\"render-grid-scroll\"]'); tree.scrollTop = tree.scrollHeight; }");
             const lastSelected = await ctx.waitFor(
-                (active) => selectedTreeSection(active, lastSection.id),
+                (active) => selectedTreeSection(active, lastSectionId),
                 Boolean,
             );
             ctx.expect(lastSelected).toBe(true);

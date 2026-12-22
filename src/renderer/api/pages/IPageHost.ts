@@ -4,6 +4,7 @@ import type { IContentPipe } from "../types/io.pipe";
 import type { ISecondaryViewsState, SecondaryViewsModel } from "./SecondaryViewsModel";
 import type { IPageState } from "./PageModel";
 import type { PageHistorySnapshot } from "../../../shared/persistence";
+import type { SessionPrivacy } from "../../../shared/browser-agent-access";
 
 /**
  * The editor↔owner contract that `EditorModel.page` is typed as. `PageModel`
@@ -55,6 +56,8 @@ export interface IPageHost {
     pinned?: boolean;
     /** The board a board-mode window was launched for; its tab is locked first. */
     readonly isLockedBoardPage?: boolean;
+    /** Set when the page was opened out of a private page: nothing about it is written to disk. */
+    readonly sessionPrivacy?: SessionPrivacy;
 
     // ── OPTIONAL — main-editor navigation (a Browser host omits these).
     //    Membership is final after Link exercised the full surface: every

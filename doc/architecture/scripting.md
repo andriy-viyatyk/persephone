@@ -262,7 +262,9 @@ also be routed with either `tor: true` or `proxy` (not both): `tor` uses the app
 `socks5://` / `socks5h://` and `host:port` select SOCKS5, and `http://` selects an HTTP CONNECT
 proxy. SOCKS5 target names resolve at the proxy, and all routing fails closed without a direct
 fallback. See `/src/renderer/api/types/app.d.ts` for the option contract and
-`/src/renderer/api/node-fetch.ts` for request and Tor-lease handling.
+`/src/renderer/api/node-fetch.ts` for request and Tor-lease handling. Each followed redirect is
+built by `/src/shared/http-redirect.ts`: only `http`/`https` targets, a change of origin drops
+`Authorization`, `Cookie` and `Proxy-Authorization`, and `Host` is never carried over.
 
 ### `app.ui` — Renderer UI service
 

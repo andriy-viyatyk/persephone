@@ -239,7 +239,7 @@ export class AiRoot implements IAiVisible {
         const active = this.page;
         if (active) {
             const restricted = active.aiVision.restricted?.();
-            children.push({ segment: ".page", kind: "Page", summary: `active work page: "${active.title}" (${active.editor.id})`, ...(restricted ? { restricted } : {}) });
+            children.push({ segment: ".page", kind: "Page", summary: active.sessionRefused ? "active work page: \"Private page\"" : `active work page: "${active.title}" (${active.editor.id})`, ...(restricted ? { restricted } : {}) });
         }
         if (this.clipboardEnabled()) {
             children.push({ segment: ".clipboard", kind: "ClipboardHistory", summary: "stored clipboard history" });

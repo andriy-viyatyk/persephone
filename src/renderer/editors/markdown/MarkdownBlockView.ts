@@ -6,7 +6,13 @@ import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import rehypeRaw from "rehype-raw";
 import type { Properties, Root, RootContent } from "hast";
-import { BLOCKED_MARKDOWN_TAGS, markdownSanitizeSchema, rehypeSanitize } from "./markdown-sanitize";
+import {
+    BLOCKED_MARKDOWN_TAGS,
+    markdownOriginForPath,
+    markdownSanitizeSchema,
+    rehypeSanitize,
+    type MarkdownOrigin,
+} from "./markdown-sanitize";
 import { ContextMenuEvent } from "../../api/events/events";
 import { themeState } from "../../theme/theme-state";
 import { CopyIcon, OpenFileIcon } from "../../theme/icons";
@@ -40,6 +46,8 @@ export interface MarkdownBlockProps {
     compact?: boolean;
     /** File path for resolving relative links. */
     filePath?: string;
+    /** Content origin. Absent: derived from `filePath`; no path is untrusted. */
+    origin?: MarkdownOrigin;
     /** Additional CSS class on the root element. */
     className?: string;
     /** Inline style on the root element. */
@@ -52,6 +60,7 @@ export interface MarkdownBlockProps {
 }
 
 export interface MarkdownRenderContext {
+    readonly origin: MarkdownOrigin;
     renderNode(node: RootContent, namespace?: HastNamespace): Node;
     renderElement(
         tagName: string,
@@ -180,6 +189,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
     private renderedContent = "";
     private renderedHighlightText: string | undefined;
     private renderedFilePath: string | undefined;
+    private renderedOrigin: MarkdownOrigin | undefined;
     private renderedWikiRoot: string | undefined;
     private renderedMermaidLightMode = false;
     private renderedHasMermaid = false;
@@ -335,11 +345,13 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
         const processedContent = preprocessFencedContainers(preprocessFrontmatter(this.props.content));
         const hasMermaid = processedContent.includes("```mermaid");
         const mermaidLightMode = !themeState.get().isDark;
+        const origin = this.props.origin ?? markdownOriginForPath(this.props.filePath);
         const needsRender = force
             || !this.hasRendered
             || processedContent !== this.renderedContent
             || this.props.highlightText !== this.renderedHighlightText
             || this.props.filePath !== this.renderedFilePath
+            || origin !== this.renderedOrigin
             || this.wikiRoot !== this.renderedWikiRoot
             || (hasMermaid && mermaidLightMode !== this.renderedMermaidLightMode);
         if (!needsRender) return;
@@ -347,14 +359,15 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
         this.renderedContent = processedContent;
         this.renderedHighlightText = this.props.highlightText;
         this.renderedFilePath = this.props.filePath;
+        this.renderedOrigin = origin;
         this.renderedWikiRoot = this.wikiRoot;
         this.renderedMermaidLightMode = mermaidLightMode;
         this.renderedHasMermaid = hasMermaid;
         this.hasRendered = true;
-        this.renderTree(processedContent, mermaidLightMode);
+        this.renderTree(processedContent, mermaidLightMode, origin);
     }
 
-    private renderTree(content: string, mermaidLightMode: boolean): void {
+    private renderTree(content: string, mermaidLightMode: boolean, origin: MarkdownOrigin): void {
         this.renderGeneration += 1;
         this.disposeTransientViews();
         this.root.replaceChildren();
@@ -368,6 +381,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
             .use(rehypeMarkdownOverrides, {
                 filePath: this.props.filePath,
                 wikiRoot: this.wikiRoot,
+                origin,
             })
             .use(rehypeHeadingIds)
             .use(rehypeDetailsBody);
@@ -376,7 +390,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
         }
 
         const tree = processor.runSync(processor.parse(content)) as Root;
-        const context = this.createRenderContext(mermaidLightMode);
+        const context = this.createRenderContext(mermaidLightMode, origin);
         try {
             renderHast(this.root, tree, context, mermaidLightMode);
             for (const view of this.transientViews) view.mount();
@@ -390,8 +404,9 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
         this.updateDetailsCount();
     }
 
-    private createRenderContext(mermaidLightMode: boolean): MarkdownRenderContext {
+    private createRenderContext(mermaidLightMode: boolean, origin: MarkdownOrigin): MarkdownRenderContext {
         const context: MarkdownRenderContext = {
+            origin,
             renderNode: (node, namespace = "html") =>
                 renderNode(context, node, namespace, mermaidLightMode),
             renderElement: (tagName, properties, children, namespace) => {

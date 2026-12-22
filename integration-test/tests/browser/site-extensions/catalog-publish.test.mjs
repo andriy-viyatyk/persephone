@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
-import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor, sourceUrl } from "../../helpers/git-catalog.mjs";
+import { addSourceThroughSettings, createRemote, git, readRefs, removeFixture, removeSourceThroughSettings, repoPathFor, sourceUrl, togglePublishFile } from "../../helpers/git-catalog.mjs";
 
 const HUB = "tools-hub-page";
 
@@ -58,6 +58,10 @@ export default [
             await ctx.app.fs.mkdir(root);
             await ctx.app.fs.write(path.join(root, "manifest.json"), JSON.stringify({ name: `Synthetic ${id}`, version: "1.0.0", description: "Publish fixture", hosts: ["catalog.test"], script: "extension.js" }, null, 2));
             await ctx.app.fs.write(path.join(root, "extension.js"), "// Synthetic catalog fixture.\n");
+            await ctx.app.fs.write(path.join(root, ".ENV"), "TOKEN=synthetic-secret\n");
+            await ctx.app.fs.mkdir(path.join(root, "config"));
+            await ctx.app.fs.write(path.join(root, "config", ".env"), "TOKEN=synthetic-nested-secret\n");
+            await ctx.app.fs.write(path.join(root, "Debug.LOG"), "local log\n");
             await ctx.app.settings.set("site-extensions.path", extensionParent);
             const beforeAdoption = (await ctx.app.siteExtensions.list()).find((entry) => entry.id === id);
             ctx.expect(beforeAdoption?.hosts).toEqual(["catalog.test"]);
@@ -84,12 +88,21 @@ export default [
             await ctx.call("window.screen.click", [`[data-name="catalog-publish-site-extension-${id}"]`], { dialog: true });
             await waitDialog(ctx);
             await explicitlySelectSource(ctx, slug);
+            await togglePublishFile(ctx, '[data-type="catalog-publish-file-row"]', ".ENV");
+            const refused = await submit(ctx, "publish");
+            ctx.expect(refused.error).toContain("never published");
+            ctx.expect(git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]).trim()).toBe(unchanged);
+            await closeDialog(ctx);
+            await ctx.call("window.screen.click", [`[data-name="catalog-publish-site-extension-${id}"]`], { dialog: true });
+            await waitDialog(ctx);
+            await explicitlySelectSource(ctx, slug);
             const result = await submit(ctx, "publish");
             ctx.expect(result.error).toBe(""); ctx.expect(result.outcome).toContain("Completed successfully.");
             await closeDialog(ctx);
             const publishedCommit = git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]).trim();
             ctx.expect(git(["--git-dir", remote.bare, "show", `${publishedCommit}:extensions-catalog.json`])).toContain(`site-extensions/${id}`);
             ctx.expect(git(["--git-dir", remote.bare, "show", `${publishedCommit}:site-extensions/${id}/manifest.json`])).toContain('"version": "1.0.0"');
+            ctx.expect(git(["--git-dir", remote.bare, "ls-tree", "-r", "--name-only", publishedCommit])).not.toMatch(/\/\.env|Debug\.LOG/i);
             ctx.expect(await ctx.app.fs.exists(path.join(root, "extension.js"))).toBe(true);
             const data = dataPath(ctx, source.key);
             const publishedRecord = JSON.parse(await readFile(path.join(data, "installedSiteExtensions.json"), "utf8")).find((record) => record.id === id);
@@ -122,6 +135,7 @@ export default [
             const search = await ctx.call("siteExtensions.catalog.refresh", []);
             ctx.expect(search.find((item) => item.sourceKey === source.key).entries.find((entry) => entry.id === id).stable).toMatchObject({ tag, version: "1.0.1" });
             const releasedCommit = git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]).trim();
+            ctx.expect(git(["--git-dir", remote.bare, "ls-tree", "-r", "--name-only", releasedCommit])).not.toMatch(/\/\.env|Debug\.LOG/i);
             ctx.expect(git(["--git-dir", remote.bare, "show", `${releasedCommit}:catalog-note.txt`])).toContain("disjoint remote edit");
 
             await ctx.app.fs.write(path.join(root, "extension.js"), "// Synthetic changed local extension content.\n");

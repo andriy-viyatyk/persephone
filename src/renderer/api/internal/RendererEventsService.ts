@@ -136,11 +136,19 @@ export class RendererEventsService {
     };
 
     private handleClaimedBrowserDownload = async (data: EventPayload<"eOpenClaimedBrowserDownload">) => {
+        // A download claimed out of a private page opens a session-only page. It is the agent's only when the
+        // browser page it came from is one the agent opened.
+        const ownerEditor = data.privateOwnerId
+            ? pages.query.findPage(data.privateOwnerId)?.editors.find((editor) => editor.id === data.privateOwnerId)
+            : undefined;
+        const sessionOnly = data.privateOwnerId === undefined ? false
+            : (ownerEditor?.state.get() as { openedByAgent?: boolean } | undefined)?.openedByAgent ? "agent" : "user";
         await guard(t("api.failedToOpenUrl"), () =>
             app.events.openRawLink.sendAsync(
                 createLinkData(data.url, {
                     target: boardEditorId(data.boardRoot),
                     sessionHandle: data.sessionHandle,
+                    sessionOnly,
                 }),
             ),
         );

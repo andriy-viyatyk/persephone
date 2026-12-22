@@ -133,7 +133,8 @@ openRawLink: { handle: async (entry, href, rawOptions) => {
         ownerWindow(entry.hostWebContents)?.focus();
         await dependencies.hostRequest(entry, "openRawLink", {
             target, editor, revealLine, highlightText, reuseKey, inPlace, boardRoot: entry.root,
-            ...(inPlace ? { ownerId: entry.ownerId } : {}),
+            // Also names the calling page, whose "session only" flag the open inherits.
+            ownerId: entry.ownerId,
         });
         return undefined;
     } },
@@ -142,7 +143,9 @@ openTree: { handle: async (entry, rawRequest) => {
             throw new BoardRpcError("invalid-argument", "Invalid openTree request.");
         }
         ownerWindow(entry.hostWebContents)?.focus();
-        await dependencies.hostRequest(entry, "openTree", { ...rawRequest, boardRoot: entry.root });
+        await dependencies.hostRequest(entry, "openTree", {
+            ...rawRequest, boardRoot: entry.root, ownerId: entry.ownerId,
+        });
         return undefined;
     } },
 refreshTree: { handle: async (entry, rawRequest) => {

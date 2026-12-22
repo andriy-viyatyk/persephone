@@ -10,7 +10,7 @@ export interface ExternalExecutableSpec {
     linuxNames?: readonly string[];
     /** Windows: fixed install locations probed when nothing is configured. */
     windowsPaths?: readonly string[];
-    /** Windows: command names probed with `where` when nothing is configured, in priority order. */
+    /** Windows: command names searched on PATH when nothing is configured, in priority order. */
     windowsNames?: readonly string[];
     /** The feature that says this tool can be auto-detected here; default lookup is skipped when it is unavailable. */
     autoDetectFeature?: PlatformFeatureId;

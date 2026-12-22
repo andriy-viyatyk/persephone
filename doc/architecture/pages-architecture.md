@@ -308,6 +308,35 @@ that survives navigation.
 
 ---
 
+### Session-only pages
+
+A page opened out of an Incognito or Tor page carries `PageModel.sessionPrivacy` (`"user"`, or `"agent"`
+when the source page was opened by an agent). `api/pages/page-session-privacy.ts` owns the rules. The flag
+only tightens (`"user"` wins), is never cleared, and is shown by an icon on the tab.
+
+Opens take a `sessionOnly` request (on `ILinkData` and the page-creating functions):
+
+| Value | Meaning |
+|---|---|
+| `"user"` / `"agent"` | Mark the new page |
+| `false` | Not derived from the focused page |
+| `undefined` | Inherit a session-only focused page's flag while a user action is recent (not for plain local paths or empty documents) |
+
+A function that creates a page out of another page passes
+`sessionOnly: pageSessionPrivacy(sourcePage) ?? false`; a creating function resolves the request before its
+first `await` and first write. `linkToLinkData` removes the field, so a stored link cannot set it.
+
+What the flag changes:
+
+- **Disk.** The page is left out of the window state file and recent files. `fs.keepCacheInMemory(id)` keeps
+  its editor and content-host cache files in memory, and is called before the editor's first write;
+  `CacheFileProvider` neither reads nor writes a file for such an id.
+- **Tab actions.** No move to another window and no duplicate (`page-tab-state.ts`); there is no quit prompt.
+- **Grouped output.** It goes only into an empty or already session-only page, which is marked first.
+- **Agents.** A `"user"` page is listed as "Private page" and its members refuse with `private-page`; the app
+  window cannot be automated while one is visible. An agent's opens never inherit from the focused page; a
+  board's carry the privacy of the board's own page.
+
 ## 3. Page Actions Taxonomy
 
 All page operations are categorized into 5 groups, each handled by a dedicated submodel.
@@ -510,7 +539,7 @@ When a tab is dragged to another window:
 2. **Main process** — `DragModel` collects drag events (debounced 100ms) from source and target windows, then calls `movePageToWindow()` in [`open-windows.ts`](../../src/main/open-windows.ts).
 3. **Source window** — main sends the `movePageOut` renderer request and waits for its reply:
    - `movePageOut(pageId, signal)` calls `page.saveState()` to flush every editor's cache (unsaved text, image annotations, sidebar) to disk
-   - Returns null and keeps the page when it cannot move (`canBeginDetach` false) or main's move deadline passed during the save; main then fails the move
+   - Returns null and keeps the page when it cannot move (`canBeginDetach` false, which includes session-only pages) or main's move deadline passed during the save; main then fails the move
    - Calls `detachPage()` — unsubscribes but does NOT dispose. **Cache files survive.**
    - Calls `removePage()` — removes from arrays (or closes the window when it was the last page; the close round-trip lets the reply reach main first)
    - Replies with the page's descriptor as saved

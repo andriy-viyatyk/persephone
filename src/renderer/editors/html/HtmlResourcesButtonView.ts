@@ -1,4 +1,5 @@
 import { pages } from "../../api/pages";
+import { pageSessionPrivacy } from "../../api/pages/page-session-privacy";
 import { ui } from "../../api/ui";
 import { toFileUrl } from "../../content/link-utils";
 import { fpDirname } from "../../core/utils/file-path";
@@ -48,6 +49,8 @@ export class HtmlResourcesButtonView extends VanillaView<{ host: TextFileModel }
             ui.notify(t("editors.noResourcesFoundInHtml"), "info");
             return;
         }
-        pages.lifecycle.openLinks(links, (title || "HTML") + " — Resources");
+        // The links come from this document, so they are kept the way its page is.
+        const sessionOnly = pageSessionPrivacy(pages.query.findPage(this.host.id)) ?? false;
+        pages.lifecycle.openLinks(links, (title || "HTML") + " — Resources", { sessionOnly });
     }
 }

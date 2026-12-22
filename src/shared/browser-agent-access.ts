@@ -14,6 +14,15 @@ export function isPrivateBrowserSession(state: IBrowserAccessFlags | undefined):
     return !!state && !!(state.isIncognito || state.isTor);
 }
 
+/** "user": from a private page the user opened (agents are refused). "agent": from a private page the agent opened. */
+export type SessionPrivacy = "user" | "agent";
+
+/** The privacy content taken out of a browser page with these flags carries; undefined for an ordinary page. */
+export function privateSessionPrivacy(state: IBrowserAccessFlags | undefined): SessionPrivacy | undefined {
+    if (!isPrivateBrowserSession(state)) return undefined;
+    return state?.openedByAgent ? "agent" : "user";
+}
+
 export function agentMayAccessBrowserPage(state: IBrowserAccessFlags | undefined): boolean {
     return !isPrivateBrowserSession(state) || !!state?.openedByAgent;
 }
