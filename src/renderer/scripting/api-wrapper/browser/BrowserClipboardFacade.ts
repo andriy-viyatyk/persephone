@@ -1,5 +1,5 @@
 import type { BrowserEditor } from "../../../editors/browser/BrowserEditor";
-import type { BrowserClipboardRecorder } from "../../../editors/browser/BrowserClipboardRecorder";
+import type { BrowserClipboardRecorder } from "../../../editors/browser/test-run/BrowserClipboardRecorder";
 import type { IAiVisionDescriptor, IAiVisible } from "ai-vision";
 import type { AccessRecheck } from "../../../editors/browser/BrowserAgentGate";
 import { callSensitivePolicy } from "../../../../shared/ai-vision-call-policy";

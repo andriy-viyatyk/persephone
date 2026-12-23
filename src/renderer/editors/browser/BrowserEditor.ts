@@ -17,8 +17,8 @@ import { GlobeIcon } from "../../theme/icons";
 import { settings } from "../../api/settings";
 import { errMessage } from "../../../shared/utils";
 import { BrowserWebviewModel } from "./BrowserWebviewModel";
-import { BrowserTranslationController } from "./BrowserTranslationController";
-import { BrowserSiteExtensionController } from "./BrowserSiteExtensionController";
+import { BrowserTranslationController } from "./translation/BrowserTranslationController";
+import { BrowserSiteExtensionController } from "./site-extensions/BrowserSiteExtensionController";
 import { BrowserUrlBarModel } from "./BrowserUrlBarModel";
 import { BrowserBookmarksModel } from "./BrowserBookmarksModel";
 import { resolveBrowserProfile } from "./browser-profile";
@@ -39,13 +39,13 @@ import {
 } from "./browser-state";
 import { BrowserNavigationModel } from "./BrowserNavigationModel";
 import { isPrivateBrowserSession } from "./agent-access";
-import { BrowserPageRemote } from "./BrowserPageRemote";
+import { BrowserPageRemote } from "./page-model/BrowserPageRemote";
 import { BrowserFindModel } from "./BrowserFindModel";
 import { BrowserPromptsModel } from "./BrowserPromptsModel";
 import { BrowserShortcutTable } from "./BrowserShortcutTable";
-import { BrowserClipboardRecorder } from "./BrowserClipboardRecorder";
-import { BrowserPageClock } from "./BrowserPageClock";
-import { BrowserTestRun } from "./BrowserTestRun";
+import { BrowserClipboardRecorder } from "./test-run/BrowserClipboardRecorder";
+import { BrowserPageClock } from "./test-run/BrowserPageClock";
+import { BrowserTestRun } from "./test-run/BrowserTestRun";
 import { BrowserGuestChannel } from "./BrowserGuestChannel";
 import { BrowserAgentGate } from "./BrowserAgentGate";
 import { BrowserPopupModel } from "./BrowserPopupModel";
@@ -53,7 +53,7 @@ import { BrowserSitePermissionsModel } from "./BrowserSitePermissionsModel";
 import { BrowserPageLinkOpener } from "./BrowserPageLinkOpener";
 import { fs as appFs } from "../../api/fs";
 import type { IAudibleEditor } from "../base/audible-editor";
-import { BrowserTestPowerAdoption } from "./BrowserTestPowerAdoption";
+import { BrowserTestPowerAdoption } from "./test-run/BrowserTestPowerAdoption";
 import { isWindows } from "../../../shared/platform";
 
 export interface BrowserNewOptions { profileName?: string; incognito?: boolean; tor?: boolean; url?: string; openedByAgent?: boolean; }

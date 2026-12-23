@@ -1,6 +1,6 @@
 import { codedError } from "../../../../shared/coded-error";
 import { api } from "../../../../ipc/renderer/api";
-import { callSiteModelMethod } from "../site-model-call";
+import { callSiteModelMethod } from "../site-extensions/site-model-call";
 import { sessionEditor } from "./open-session-page";
 
 /** Attaches the board's site script (read from main on every injection) on each declared host. */

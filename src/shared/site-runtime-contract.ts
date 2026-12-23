@@ -1,6 +1,6 @@
 /**
  * The private protocol between the injected site-extension runtime (`src/site-extension-runtime.ts`, a page-side IIFE
- * bundle) and its host callers (`src/renderer/editors/browser/site-runtime-calls.ts`). The single spelling of every
+ * bundle) and its host callers (`src/renderer/editors/browser/site-extensions/site-runtime-calls.ts`). The single spelling of every
  * name. No imports: both the bundle and the renderer use it.
  */
 

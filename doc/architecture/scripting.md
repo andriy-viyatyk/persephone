@@ -1623,7 +1623,7 @@ These files serve dual purpose: TypeScript type checking **and** IDE IntelliSens
 ├── synthetic.ts                 # Explicit synthetic-input compatibility path
 └── ref.ts                       # Host-scoped refs and iframe session stores
 
-`/src/renderer/editors/browser/page-model-refs.ts` converts page-model ref markers to ordinary
+`/src/renderer/editors/browser/page-model/page-model-refs.ts` converts page-model ref markers to ordinary
 CDP-backed automation refs. `/src/site-extension-helpers.ts` owns the page-model runtime helpers and
 marker registry; `/src/shared/automation-page-primitives.ts` shares page-side visibility and native
 input-value behavior with automation.

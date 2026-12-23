@@ -481,32 +481,32 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/BrowserAutomationMenuGuard.ts` | Renderer | Per-tab consume-once suppression entries for trusted automation right-click menus |
 | `src/renderer/editors/browser/BrowserNavigationModel.ts` | Renderer | `editor.navigation`: address resolution, search engines, navigate, Home, and per-tab navigation history |
 | `src/renderer/editors/browser/BrowserGuestMessageRouter.ts` | Renderer | Single exhaustive dispatch of guest messages, owned by the webview model |
-| `src/renderer/editors/browser/BrowserSiteExtensionController.ts` | Renderer | Site-extension selection, trust, one injection path, actions, fetch routing, and reload lifecycle |
-| `src/renderer/editors/browser/site-extension-source.ts` | Renderer | `SiteExtensionSource` with saved and temporary implementations (host match, script load, attach and teardown expressions) |
-| `src/renderer/editors/browser/site-extension-result.ts`, `SiteActionResults.ts` | Renderer | Injection result types and error normalisation; site-action result handling |
-| `src/renderer/editors/browser/site-extension-trust-prompt.ts` | Renderer | Document-scoped trust prompt state |
-| `src/renderer/editors/browser/TemporarySiteExtensionAttacher.ts` | Renderer | Attach, detach and live re-injection of temporary test extensions |
-| `src/shared/site-runtime-contract.ts`, `src/renderer/editors/browser/site-runtime-calls.ts` | Shared / Renderer | Page-visible runtime names and the ref marker (spelled once); every host-to-runtime call expression |
-| `src/renderer/editors/browser/temporary-extension-sources.ts` | Renderer | Temporary extension path validation, ordered file loading, combined-source construction, and error-location mapping |
-| `src/renderer/editors/browser/BrowserPageRemote.ts`, `BrowserPageRemoteTabState.ts` | Renderer | Page/WebMCP model registration, probing, privacy checks, revalidation, and remote requests; one state record per tab |
-| `src/renderer/editors/browser/page-model-reply.ts` | Renderer | Page-model reply length normalization, truncation errors, and navigation-loss detection |
+| `src/renderer/editors/browser/site-extensions/BrowserSiteExtensionController.ts` | Renderer | Site-extension selection, trust, one injection path, actions, fetch routing, and reload lifecycle |
+| `src/renderer/editors/browser/site-extensions/site-extension-source.ts` | Renderer | `SiteExtensionSource` with saved and temporary implementations (host match, script load, attach and teardown expressions) |
+| `src/renderer/editors/browser/site-extensions/site-extension-result.ts`, `SiteActionResults.ts` | Renderer | Injection result types and error normalisation; site-action result handling |
+| `src/renderer/editors/browser/site-extensions/site-extension-trust-prompt.ts` | Renderer | Document-scoped trust prompt state |
+| `src/renderer/editors/browser/site-extensions/TemporarySiteExtensionAttacher.ts` | Renderer | Attach, detach and live re-injection of temporary test extensions |
+| `src/shared/site-runtime-contract.ts`, `src/renderer/editors/browser/site-extensions/site-runtime-calls.ts` | Shared / Renderer | Page-visible runtime names and the ref marker (spelled once); every host-to-runtime call expression |
+| `src/renderer/editors/browser/site-extensions/temporary-extension-sources.ts` | Renderer | Temporary extension path validation, ordered file loading, combined-source construction, and error-location mapping |
+| `src/renderer/editors/browser/page-model/BrowserPageRemote.ts`, `BrowserPageRemoteTabState.ts` | Renderer | Page/WebMCP model registration, probing, privacy checks, revalidation, and remote requests; one state record per tab |
+| `src/renderer/editors/browser/page-model/page-model-reply.ts` | Renderer | Page-model reply length normalization, truncation errors, and navigation-loss detection |
 | `src/renderer/editors/browser/BrowserFindModel.ts` | Renderer | Find-in-page state and commands |
 | `src/renderer/editors/browser/BrowserPromptsModel.ts` | Renderer | Transient blocked-popup and permission-prompt state and actions |
-| `src/renderer/editors/browser/BrowserTranslationController.ts` | Renderer | Translation toolbar workflow and per-tab page translation lifecycle |
+| `src/renderer/editors/browser/translation/BrowserTranslationController.ts` | Renderer | Translation toolbar workflow and per-tab page translation lifecycle |
 | `src/renderer/editors/browser/webview-context-menu.ts` | Renderer | Browser webview context-menu construction and bounded DOM/SVG/resource probes |
 | `src/renderer/editors/browser/BrowserPageLinkOpener.ts` | Renderer | Opens page-supplied URLs (context-menu link/image, `"new-window"`) under the page-open policy |
 | `src/shared/browser-navigation-policy.ts` | Shared | Navigation scheme classification and the page-open rule, used by main and renderer |
 | `src/main/browser/navigation-scheme-guards.ts` | Main | Scheme guards attached to every webview guest at creation and to popups |
 | `src/renderer/content/page-scheme-handoff.ts` | Renderer | Board-claimed scheme check for page-requested URLs, the per-origin Allow/Block answers for the session, and the hand-off to the open pipeline |
 | `src/renderer/editors/browser/BrowserTargetModel.ts` | Renderer | Browser host adapter for the narrow automation target interfaces |
-| `src/renderer/editors/browser/BrowserTabsPanel.ts` | Renderer | Native left-side internal tabs panel with compact floating preview and drag-to-reorder |
+| `src/renderer/editors/browser/views/BrowserTabsPanel.ts` | Renderer | Native left-side internal tabs panel with compact floating preview and drag-to-reorder |
 | `src/renderer/editors/browser/BrowserBookmarks.ts` | Renderer | Wraps TextFileModel + LinkEditor for bookmark file I/O |
-| `src/renderer/editors/browser/BookmarksDrawer.ts` | Renderer | Native sliding overlay drawer rendering the Link Editor for bookmarks |
+| `src/renderer/editors/browser/views/BookmarksDrawer.ts` | Renderer | Native sliding overlay drawer rendering the Link Editor for bookmarks |
 | `src/renderer/editors/browser/BrowserPanelHost.ts` | Renderer | `IPageHost` implementation for the browser's bookmarks sidebar (non-page host) |
-| `src/renderer/editors/browser/BrowserSecondaryViews.ts` | Renderer | Native `SecondaryViewsView` wiring for blank page and BookmarksDrawer |
-| `src/renderer/editors/browser/UrlSuggestionsDropdown.ts` | Renderer | Native URL bar dropdown with search history and navigation history |
+| `src/renderer/editors/browser/views/BrowserSecondaryViews.ts` | Renderer | Native `SecondaryViewsView` wiring for blank page and BookmarksDrawer |
+| `src/renderer/editors/browser/views/UrlSuggestionsDropdown.ts` | Renderer | Native URL bar dropdown with search history and navigation history |
 | `src/renderer/editors/browser/browser-search-history.ts` | Renderer | Per-profile persistent search history storage (file-based) |
-| `src/renderer/editors/browser/TorStatusOverlay.ts` | Renderer | Native Tor connection overlay with spinner, log, reconnect button |
+| `src/renderer/editors/browser/views/TorStatusOverlay.ts` | Renderer | Native Tor connection overlay with spinner, log, reconnect button |
 | `src/renderer/editors/browser/network-log-links.ts` | Renderer | Network log → ILink[] conversion for Show Resources; builds shell-safe cURL commands (every word single-quoted, entries with control characters dropped) |
 | `src/renderer/editors/browser/url-display.ts`, `BrowserUrlDisplayView.ts` | Renderer | URL-bar presentation rules (userinfo stripped, security marker, host/scheme/path parts) and the unfocused URL rendering plus "Not secure" chip |
 | `src/renderer/editors/browser/BrowserExclusiveAccessModel.ts`, `BrowserExclusiveAccessNotice.ts` | Renderer | Notice state and timer; host notice naming the origin and Esc when a page goes full screen or locks the pointer |
@@ -519,7 +519,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/automation/input.ts`, `input-route-state.ts` | Renderer | Trusted key dispatch; held input and its release |
 | `src/renderer/automation/selector-execution.ts`, `page-scripts.ts` | Renderer | Single host entry for candidate execution; page-side `resolveCandidates` owns selector grammar and matching |
 | `src/renderer/automation/locator-reads.ts`, `wait-for-function.ts`, `json-value.ts`, `context-loss.ts` | Renderer | Strict locator reads and bulk capture, predicate waits, JSON-safe values, and classification of errors caused by a changing page |
-| `src/renderer/editors/browser/page-model-refs.ts`, `src/site-extension-helpers.ts` | Renderer / injected page bundle | Convert page-model markers to ordinary refs; own runtime helpers and weak element registry |
+| `src/renderer/editors/browser/page-model/page-model-refs.ts`, `src/site-extension-helpers.ts` | Renderer / injected page bundle | Convert page-model markers to ordinary refs; own runtime helpers and weak element registry |
 | `src/shared/automation-page-primitives.ts` | Shared | Visibility and native value updates reused by automation and site-extension models |
 | `src/renderer/automation/ref.ts` | Renderer | Host-scoped accessibility refs and iframe CDP-session maps |
 | `src/renderer/automation/snapshot.ts` | Renderer | Accessibility tree → YAML formatter for automation snapshots |
@@ -552,17 +552,17 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/PageNetworkLog.ts` | Main | One page's log: circular buffer, pending requests, key and privacy (fixed when the log is created) |
 | `src/main/session-request-hooks.ts` | Main | The one `webRequest` listener set of a session: calls the Windows sign-in step and the network log |
 | `src/main/network-logger.ts` `recordRoutedRequest()` | Main | Records metadata for requests fulfilled or aborted before `session.webRequest` sees them |
-| `src/renderer/editors/browser/BrowserTestPowerAdoption.ts`, `agent-access.ts` | Renderer | Ephemeral `ctx.usePage()` adoption (with `BrowserTestAdoptionConsent.ts`, the once-per-run user consent) and shared test-power access predicate |
-| `src/renderer/editors/browser/BrowserStorageState.ts` | Renderer | Storage-state capture/apply workflow (records its seeding script in the test run) |
+| `src/renderer/editors/browser/test-run/BrowserTestPowerAdoption.ts`, `agent-access.ts` | Renderer | Ephemeral `ctx.usePage()` adoption (with `BrowserTestAdoptionConsent.ts`, the once-per-run user consent) and shared test-power access predicate |
+| `src/renderer/editors/browser/test-run/BrowserStorageState.ts` | Renderer | Storage-state capture/apply workflow (records its seeding script in the test run) |
 | `src/renderer/editors/browser/BrowserAgentGate.ts` | Renderer | `model.agentGate`: the only browser-editor caller of the access predicates and refusal texts (`requireAccess`, `requireAgentCallerAccess`, `requireTestPower`, `require(tier, agentCaller)`) |
-| `src/renderer/editors/browser/BrowserTestRun.ts`, `PageInitFeature.ts` | Renderer | `model.testRun`: records what a test run added and undoes exactly that in one `release()`; shared install/register/remove helper for the clock and clipboard recorder |
-| `src/renderer/editors/browser/BrowserInitScripts.ts`, `BrowserPageClock.ts`, `BrowserClipboardRecorder.ts` | Renderer | Model halves of init scripts, the fake clock and the clipboard recorder (CDP calls, per-tab state; no descriptors, no gate) |
+| `src/renderer/editors/browser/test-run/BrowserTestRun.ts`, `PageInitFeature.ts` | Renderer | `model.testRun`: records what a test run added and undoes exactly that in one `release()`; shared install/register/remove helper for the clock and clipboard recorder |
+| `src/renderer/editors/browser/test-run/BrowserInitScripts.ts`, `BrowserPageClock.ts`, `BrowserClipboardRecorder.ts` | Renderer | Model halves of init scripts, the fake clock and the clipboard recorder (CDP calls, per-tab state; no descriptors, no gate) |
 | `src/renderer/scripting/api-wrapper/browser/` | Renderer | Script-facing halves: `browser-editor-facade-definitions.ts` (member, element and help tables, one tier per row), `browser-member-tier.ts` (tier table and gate call), `BrowserStorageFacade.ts`, `BrowserClipboardFacade.ts`, `BrowserClockFacade.ts`, `BrowserDownloadCapture.ts` |
 | `src/shared/browser-test-run-release.ts` | Shared | Structured `releaseFromTestRun()` result and hidden `testRunStatus` shape, with the validator the runner uses |
-| `src/renderer/editors/browser/BrowserRequestRoutes.ts` | Renderer | Browser facade adapter for page-scoped declarative routes |
+| `src/renderer/editors/browser/test-run/BrowserRequestRoutes.ts` | Renderer | Browser facade adapter for page-scoped declarative routes |
 | `src/renderer/scripting/api-wrapper/browser/BrowserDownloadCapture.ts` | Renderer | Browser facade adapter for armed test-page download capture |
-| `src/renderer/editors/browser/page-clipboard-recorder.ts` | Page | Page-produced copy recording and scoped synthetic next-paste input; never reads the OS clipboard |
-| `src/renderer/editors/browser/browser-clock-script.ts` | Page | Per-page fake-time state and document-start timer patching |
+| `src/renderer/editors/browser/test-run/page-clipboard-recorder.ts` | Page | Page-produced copy recording and scoped synthetic next-paste input; never reads the OS clipboard |
+| `src/renderer/editors/browser/test-run/browser-clock-script.ts` | Page | Per-page fake-time state and document-start timer patching |
 | `src/test-host/storage-state-redaction.ts` | Test host | Secret scrubbing for logs and reports (`StorageStateRedactor`); sensitive-member classification lives in `src/shared/ai-vision-call-policy.ts` |
 | `src/test-host/captured-downloads.ts` | Test host | Copies captured files into run output and attaches report metadata |
 | `src/main/tor-service.ts` | Main | Tor process lifecycle: spawn/kill tor.exe, restart, per-partition SOCKS5 proxy (armed before the daemon starts so the partition fails closed), torrc generation, exit-IP lookup |
@@ -980,7 +980,7 @@ Tor mode routes all webview traffic through the Tor network via a SOCKS5 proxy. 
 **Architecture:**
 - `src/main/tor-service.ts` — manages `tor.exe` child process lifecycle, generates minimal torrc, sets the `socks5://` proxy per partition through the shared `session-proxy.ts` helper, and tracks page and fetch leases
 - `src/ipc/tor-ipc.ts` — IPC channels for partition lifecycle and status, plus fetch lease acquire/release
-- `src/renderer/editors/browser/TorStatusOverlay.ts` — native overlay shown during connection with live log, spinner, and reconnect button
+- `src/renderer/editors/browser/views/TorStatusOverlay.ts` — native overlay shown during connection with live log, spinner, and reconnect button
 - `src/renderer/api/dialogs/TorInfoDialog.ts` — connection info dialog (exit IP, location, Reconnect)
 - `activePartitions: Set<string>` and renderer fetch-lease counts act as consumer counters — Tor stops only when all consumers are released and the fetch idle grace period expires
 

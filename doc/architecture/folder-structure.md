@@ -122,6 +122,8 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 `mermaid`, `mneme-config`, `mneme-root`, `monaco`, `restore-failed`, `settings`, `storybook`, `svg`, `tools`, `tools-hub`,
 `toolset`, `video`.
 
+`browser/` holds the editor, its state and models at the top, and these folders: `site-extensions/`, `page-model/` (page remote and WebMCP),
+`test-run/` (test powers: clock, routes, storage state, clipboard), `translation/`, `views/`, `session/` (board-owned browser sessions).
 ## When to Create New Folders
 
 | Scenario | Location |
