@@ -1,3 +1,20 @@
+## EPIC-261 — Script runs
+
+Completed 2026-12-23. Roadmap item 2.3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (SCR-1, SCR-2, SCR-3 and every open
+SCR-B bug). `ui` is a property of the script's own context (`script-ui.ts`), so scripts can overlap and outlive their call. One compiler
+(`src/shared/script-compiler.ts`, parser `acorn`, now a declared dependency) decides what a script returns in the renderer and in main; 189 script
+runs were compared before and after. `PendingCallRegistry` keeps the result of every forwarded call that was slow or stopped at a dialog;
+`script.result(runId)` reads it, more than once, for five minutes. Expired MCP sessions get 404, the MCP Inspector keeps a connection through a
+warning, and workers end with their window. No bridge change, no new messages. Planned and implemented by Sonnet 5.6; plans and the code diff
+reviewed by Opus 5.6. Only the 21 new UI tests were run (user's rule): all passed; the full suite has not run on this code.
+[Epic doc](EPIC-261.md).
+
+- [x] US-2483: `ui` belongs to the script's context.
+- [x] US-2484: one script compiler.
+- [x] US-2485: one registry for calls that outlive their request.
+- [x] US-2486: MCP server and MCP Inspector bugs.
+- [x] US-2487: small script-run bugs.
+
 ## EPIC-260 — Private browsing and guests
 
 Completed 2026-12-23. Roadmap item 2.2 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (BRW-1, BRW-2, BRW-3, BRW-5, BRW-7,

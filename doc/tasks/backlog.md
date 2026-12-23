@@ -52,9 +52,6 @@ guides). Three things were deliberately left out.
   `setMcpEnabled` / `setMnemeEnabled`. Removes the startup double-call and the fragile reliance
   on idempotency. Per-window settings (script library path, theme, board vars, connection models)
   stay in the renderer — the split is global-vs-per-window, not main-vs-renderer.
-- [ ] **Stop-during-start.** An MCP stop can still be lost during the `loadSdk()` await before
-  `startPromise` is assigned in `src/main/mcp-http-server.ts` (rest done: US-1448 fixed the later
-  MCP startup window; Mneme handles its pending start).
 - [ ] **Configure the agent for the user.** The real cold-start blocker is not documentation but
   the client config. Settings already offers *Copy Config*; going from "copy this" to "write it
   for me" (the MCP entry in the user's agent config, optionally a short block appended to
@@ -287,6 +284,15 @@ written; the doc carries the research notes.
   only from app windows. Harmless; the caller was not traced. (EPIC-260)
 - [ ] **The Linux runner cannot run `boards/sessions`:** a session host cannot declare a port, so the test server needs port 80. (EPIC-260)
 
+### Follow-ups from EPIC-261 (script runs)
+
+- [ ] **Console output of a top-level script is not forwarded to the Log View after `ui`:** `console` is bound before `ui` is first read, though docs say it is forwarded. (US-2483)
+- [ ] **A `call` that blocks the window's event loop for more than 30 s still loses its result** ("Request timeout"): main could make the run id and
+  send it with the request, so the renderer can keep a result whose request has ended. (EPIC-261)
+- [ ] **The production bundle depends on an import order:** `api/window` and `api/window-screen` import each other, and `window` creates a
+  `WindowScreen` while it loads. When `ScriptContext` loaded `AppWrapper` before `api/pages`, dev worked and the packaged app did not start.
+  The order is back, with a comment; break the cycle, and start the built app once at the end of each epic. (EPIC-261)
+
 ### Test runner follow-ups from US-2327
 
 - ai-vision resolver: give `No item ... in ...` a `no-item` code so the test runner can drop `isNoItemError`'s text
@@ -337,14 +343,6 @@ another "first live window" in registry order. EPIC-245 gave `openWindows` named
 changing their order would change which window services and agents talk to. A small task could add one
 `openWindows.defaultNormalWindow()` used by the first two and decide whether the third should follow focus order.
 Size S.
-
-### Script expression/statement detection uses line regexes
-
-`ScriptEngine` (`src/renderer/scripting/script-engine.ts`) decides whether a script is an expression, and which line to
-`return`, with regexes over the first and last lines (`hasStatements`, `wrapScriptWithImplicitReturn`,
-`hasTopLevelReturn`). US-2370 (2026-12-11) fixed the worst consequence: a runtime error in the expression attempt
-re-ran the script through the statement path. The detection itself is still heuristic; parse with the transpiler's
-AST instead when it misfires again.
 
 ### Memory growth left open by US-2264
 

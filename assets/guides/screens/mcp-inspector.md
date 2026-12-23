@@ -92,6 +92,11 @@ Choose **HTTP** and enter the server URL, commonly a loopback endpoint such as
 be selected to fill the connection bar. While connecting, the transport and inputs are disabled.
 Once connected, the button becomes **Disconnect**.
 
+**Args** is split at spaces. To keep spaces inside one argument, put it in double quotes, either whole
+(`"C:\My Files\server.js"`) or after the first `=` (`--dir="C:\My Files"`). Other quotes, such as
+those in JSON or an apostrophe, are passed as typed, and backslashes are always literal. Saved stdio
+connections with the same command but different arguments are kept as separate entries.
+
 For Persephone's own server, first enable MCP in Settings or the settings file, then connect to
 the configured loopback URL. The [Settings guide](./settings.md) explains the chicken-and-egg
 case; [MCP Server Setup](../mcp-setup/available-tools.md) covers client configuration and server setup.
@@ -103,6 +108,10 @@ connected, or failed. A failed connection leaves an error message and asks the u
 URL or command. A connected server reports its name, optional title, version, description, website,
 and instructions in the **Info** panel. Markdown instructions and website links are rendered in
 the inspector.
+
+A connected server can also show a warning line, for example when a stdio server prints a line that is
+not an MCP message or an HTTP event stream drops and is being retried. The connection, lists and history
+stay as they are; the line remains until you connect or disconnect again.
 
 The connected server's capabilities determine which panels appear. **Info** is always available;
 **Tools**, **Resources**, and **Prompts** appear when the server advertises the corresponding

@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import { loadSdk, requireSdk } from "./sdk";
-import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody, respondParseError } from "./mcp-session-host";
+import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody, respondParseError, respondSessionError } from "./mcp-session-host";
 import { createMcpServer } from "./server-factory";
 import { codedError } from "../../shared/coded-error";
 import { BoardRoot } from "../../shared/board/board-root";
@@ -67,7 +67,9 @@ async function startTransport(token: string, req: http.IncomingMessage, res: htt
             res.end(JSON.stringify({ error: "MCP endpoint busy" }));
             return;
         }
-        const oldest = host.oldest(record => record.owner === token, "less-or-equal");
+        // Prefer one with no open stream. The per-grant limit still holds, so with none the oldest goes.
+        const oldest = host.oldest(record => record.owner === token && record.openStreams === 0, "less-or-equal")
+            ?? host.oldest(record => record.owner === token, "less-or-equal");
         await host.closeSession(oldest?.[1].transport.sessionId, "awaited");
     }
     const pendingTotal = [...pendingTransports.values()].reduce((sum, count) => sum + count, 0);
@@ -113,14 +115,12 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
             } else if (!sessionId && requireSdk().isInitializeRequest(body)) {
                 await startTransport(token, req, res, body);
             } else {
-                res.writeHead(400, { "Content-Type": "application/json" });
-                res.end(JSON.stringify({ error: "Invalid session" }));
+                respondSessionError(res, sessionId);
             }
         } else if (req.method === "GET" || req.method === "DELETE") {
             const session = sessionId ? host.get(sessionId) : undefined;
             if (!sessionId || !session || session.owner !== token) {
-                res.writeHead(400, { "Content-Type": "text/plain" });
-                res.end("Invalid or missing session ID");
+                respondSessionError(res, sessionId);
                 return;
             }
             host.touch(sessionId);
@@ -138,9 +138,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
 
 async function ensureServer(): Promise<string> {
     if (endpointUrl && server) return endpointUrl;
-    if (startPromise) return startPromise;
+    startPromise ??= listen().finally(() => { startPromise = undefined; });
+    return startPromise;
+}
+
+async function listen(): Promise<string> {
     await loadSdk();
-    startPromise = new Promise<string>((resolve, reject) => {
+    return new Promise<string>((resolve, reject) => {
         const nextServer = http.createServer((req, res) => { void handleRequest(req, res); });
         const onStartupError = (error: Error): void => reject(error);
         nextServer.once("error", onStartupError);
@@ -154,8 +158,7 @@ async function ensureServer(): Promise<string> {
             broadcast();
             resolve(endpointUrl);
         });
-    }).finally(() => { startPromise = undefined; });
-    return startPromise;
+    });
 }
 
 export function initializePrivateMcpEndpoints(dependencies: PrivateMcpEndpointStartDependencies): void {

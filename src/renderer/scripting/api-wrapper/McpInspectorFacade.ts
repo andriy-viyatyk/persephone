@@ -56,7 +56,7 @@ const MCP_INSPECTOR_MEMBERS: readonly IAiMember[] = [
     { name: "serverDescription", kind: "property", summary: "Server description, or empty." },
     { name: "serverWebsiteUrl", kind: "property", summary: "Server website URL, or empty." },
     { name: "instructions", kind: "property", summary: "Server instructions from initialization." },
-    { name: "errorMessage", kind: "property", summary: "Last error, or empty." },
+    { name: "errorMessage", kind: "property", summary: "Connection error, or a transport warning while connected; else empty." },
     { name: "transportType", kind: "property", writable: true, summary: "\"http\" or \"stdio\"." },
     {
         name: "url", kind: "property", writable: true, summary: "HTTP server URL, without credentials.",

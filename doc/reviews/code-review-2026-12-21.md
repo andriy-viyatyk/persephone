@@ -76,8 +76,8 @@ fixing**.
 | [UI-B1](code-review-2026-12-21/10-uikit-shell.md) | Confirmation dialogs get no keyboard focus, and Escape does not close them. The report adds that typing can reach the document behind. Regression from August. | Fixed (EPIC-253) |
 | [CAT-B1](code-review-2026-12-21/03-catalogs-tools.md) | Removing a toolset that was published in place breaks all toolset catalog functions, and nothing in the app repairs it. | Fixed (EPIC-259) |
 | [CAT-B2](code-review-2026-12-21/03-catalogs-tools.md) | Release is always refused for toolsets and site extensions installed from a catalog. | Fixed (EPIC-259) |
-| [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | A script that runs longer than its `call`, or overlaps another run, loses `ui`. | Traced |
-| [SCR-B2](code-review-2026-12-21/07-scripting-agent-surface.md) | Scripts that end in `});` or a multi-line call fail with `SyntaxError`. | Traced |
+| [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | A script that runs longer than its `call`, or overlaps another run, loses `ui`. | Fixed (EPIC-261) |
+| [SCR-B2](code-review-2026-12-21/07-scripting-agent-surface.md) | Scripts that end in `});` or a multi-line call fail with `SyntaxError`. | Fixed (EPIC-261) |
 | [SCR-B3](code-review-2026-12-21/07-scripting-agent-surface.md) | Non-ASCII text in a large MCP request is corrupted without an error. | Fixed (EPIC-254) |
 | [AUT-B1](code-review-2026-12-21/06-automation-testing.md) | If you answer a page's dialog yourself, all later automation on that tab fails. | Fixed (EPIC-254) |
 | [AUT-B2](code-review-2026-12-21/06-automation-testing.md) | The test runner's `expect()` passes on a promise that was not awaited, and `.not` matchers pass on `undefined`. | Fixed (EPIC-254) |
@@ -227,7 +227,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
   CAT-B bugs (B1 to B6, B8 to B17) and CORE-B18. (CAT-6 and CAT-B7: done in EPIC-252.)
 - **2.2 Private browsing and guests: done** in [EPIC-260](../epics/EPIC-260.md): BRW-1, BRW-2, BRW-3, BRW-5 and BRW-7, with BRW-B3 to B7, B9, B10 and
   B13 to B18. BRW-B8 does not exist on the pinned Electron.
-- **2.3 Script runs:** SCR-1, SCR-2, SCR-3.
+- **2.3 Script runs: done** in [EPIC-261](../epics/EPIC-261.md): SCR-1, SCR-2 and SCR-3, with all open SCR-B bugs (B1, B2, B4 to B6, B8 to
+  B13). SCR-4 and SCR-5 were not needed for them.
 - **2.4 Dialogs and focus:** UI-1, UI-2, UI-4.
 - **2.5 App and service lifecycle:** MAIN-1, PLAT-1, PLAT-2, CORE-8.
 - **2.6 Working-copy Git:** MAIN-2, EDT-4. Fixes silent failures and non-ASCII names.
@@ -338,8 +339,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [BRW-B1](code-review-2026-12-21/05-browser.md) | High | Fixed (EPIC-252) | `main.networkLog` shows agents the URLs of the user's Incognito and Tor pages |
 | [AUT-B1](code-review-2026-12-21/06-automation-testing.md) | High | Fixed (EPIC-254) | A dialog the user answered blocks all later automation on that tab |
 | [AUT-B2](code-review-2026-12-21/06-automation-testing.md) | High | Fixed (EPIC-254) | Wrong assertions pass: un-awaited promises and negated matchers on the wrong type |
-| [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | A script that outlives its `call` loses the `ui` global; overlapping runs mix their logs |
-| [SCR-B2](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Confirmed | Ordinary scripts fail with `SyntaxError` or return `undefined` |
+| [SCR-B1](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Fixed (EPIC-261) | A script that outlives its `call` loses the `ui` global; overlapping runs mix their logs |
+| [SCR-B2](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Fixed (EPIC-261) | Ordinary scripts fail with `SyntaxError` or return `undefined` |
 | [SCR-B3](code-review-2026-12-21/07-scripting-agent-surface.md) | High | Fixed (EPIC-254) | Non-ASCII text in a large MCP request is corrupted |
 | [EDC-B1](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-253) | Grid hides columns that are not in the remembered column settings; the next CSV edit deletes them |
 | [EDC-B2](code-review-2026-12-21/08-editors-content.md) | High | Fixed (EPIC-256) | A failed editor switch leaves the page without its document |
@@ -417,14 +418,14 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [AUT-B15](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | The snapshot help says field values are never shown, but they are |
 | [AUT-B16](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A short clipboard text corrupts the run reports |
 | [AUT-B17](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A second `npm start`, or `build-prod`, destroys the running dev build |
-| [SCR-B4](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | A `script.execute` result over 20,000 characters comes back as an empty object |
-| [SCR-B5](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | `script.result` can lose a finished run |
-| [SCR-B6](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | `tools.execute` and other slow members are cut at 30 s and their result is lost |
+| [SCR-B4](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | A `script.execute` result over 20,000 characters comes back as an empty object |
+| [SCR-B5](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | `script.result` can lose a finished run |
+| [SCR-B6](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | `tools.execute` and other slow members are cut at 30 s and their result is lost |
 | [SCR-B7](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-254) | Script errors no longer show where the script failed |
-| [SCR-B8](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | `main.script.execute` runs the last statement twice |
-| [SCR-B9](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | An expired MCP session is answered with 400, so clients do not reconnect |
-| [SCR-B10](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | The MCP Inspector mixes up saved stdio servers that share a command |
-| [SCR-B11](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Confirmed | A transport warning kills a working MCP client connection and leaks it |
+| [SCR-B8](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | `main.script.execute` runs the last statement twice |
+| [SCR-B9](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | An expired MCP session is answered with 400, so clients do not reconnect |
+| [SCR-B10](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | The MCP Inspector mixes up saved stdio servers that share a command |
+| [SCR-B11](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | A transport warning kills a working MCP client connection and leaks it |
 | [EDC-B6](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | `persephone.pageState` of a content-host board is lost on restart, and its files stay in the cache |
 | [EDC-B7](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | One image that cannot be decoded blocks the final session save, and such pages no longer open |
 | [EDC-B8](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-252) | Web Markdown can still make the app window load `file:` / UNC resources |
@@ -497,8 +498,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [AUT-B13](code-review-2026-12-21/06-automation-testing.md) | Low | Confirmed | Response bodies of cross-site iframes are never returned |
 | [AUT-B18](code-review-2026-12-21/06-automation-testing.md) | Low | Confirmed | Hook and file-cleanup failures are missing from the suite report |
 | [AUT-B19](code-review-2026-12-21/06-automation-testing.md) | Low | Plausible | Two quick main-process rebuilds can start two dev apps |
-| [SCR-B12](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Confirmed | Two first requests start two private MCP servers; the first one then refuses everything |
-| [SCR-B13](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Confirmed | Smaller confirmed bugs |
+| [SCR-B12](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Fixed (EPIC-261) | Two first requests start two private MCP servers; the first one then refuses everything |
+| [SCR-B13](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Fixed (EPIC-261) | Smaller confirmed bugs |
 | [EDC-B17](code-review-2026-12-21/08-editors-content.md) | Low | Confirmed | Drawing on an image that appeared later lands in the wrong place |
 | [EDT-B17](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | A tree rebuilt while you type in its search box shows the previous filter |
 | [EDT-B18](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | A folder that cannot be read looks empty |

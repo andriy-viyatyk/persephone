@@ -1,6 +1,7 @@
 import * as electron from "electron";
 import { shapeResult } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
+import { compileScriptBody } from "../../../shared/script-compiler";
 import { boardDownloadService } from "../../board-download-service";
 import { getBoardRegistrationSnapshot } from "../../board-protocol-service";
 import { networkLogs } from "../../network-logger";
@@ -59,66 +60,17 @@ function createConsole(consoleLogs: MainConsoleLogEntry[]): Console {
     } as Console;
 }
 
-function findLastTopLevelSemicolon(script: string): number {
-    let quote: "'" | '"' | "`" | undefined;
-    let escaped = false;
-    let depth = 0;
-    let last = -1;
-    for (let index = 0; index < script.length; index++) {
-        const character = script[index];
-        if (quote) {
-            if (escaped) escaped = false;
-            else if (character === "\\") escaped = true;
-            else if (character === quote) quote = undefined;
-            continue;
-        }
-        if (character === "'" || character === '"' || character === "`") {
-            quote = character;
-        } else if ("([{".includes(character)) {
-            depth++;
-        } else if (")]}".includes(character)) {
-            depth = Math.max(0, depth - 1);
-        } else if (character === ";" && depth === 0) {
-            last = index;
-        }
-    }
-    return last;
-}
-
-function hasTopLevelReturn(script: string): boolean {
-    return script.split("\n").some(line => /^\s*return\b/.test(line));
-}
-
-function isExpression(text: string): boolean {
-    return !!text && !/^(const|let|var|if|for|while|do|switch|function|class|try|throw|return)\b/.test(text) && !/[}\]]\s*$/.test(text);
-}
-
-function statementBody(script: string): string {
-    const trimmed = script.trim();
-    if (hasTopLevelReturn(trimmed)) return trimmed;
-
-    let end = trimmed.length;
-    while (end > 0 && /\s/.test(trimmed[end - 1])) end--;
-    if (trimmed[end - 1] === ";") end--;
-    const withoutTrailingSemicolon = trimmed.slice(0, end).trimEnd();
-    const semicolon = findLastTopLevelSemicolon(withoutTrailingSemicolon);
-    const lastExpression = withoutTrailingSemicolon.slice(semicolon + 1).trim();
-    if (!isExpression(lastExpression)) return trimmed;
-    return `${trimmed}\nreturn (${lastExpression});`;
-}
-
-function evaluateMainScript(code: string, scope: Record<string, unknown>): Promise<unknown> {
-    const names = Object.keys(scope);
-    const values = Object.values(scope);
-    const expressionSource = `return (async function () { return (${code}); }).call(this);`;
+async function evaluateMainScript(code: string, scope: Record<string, unknown>): Promise<unknown> {
+    const { body, errorPosition } = await compileScriptBody(code);
     let evaluator: (...args: unknown[]) => Promise<unknown>;
     try {
-        evaluator = new Function(...names, expressionSource) as (...args: unknown[]) => Promise<unknown>;
-    } catch {
-        const statementSource = `return (async function () { ${statementBody(code)} }).call(this);`;
-        evaluator = new Function(...names, statementSource) as (...args: unknown[]) => Promise<unknown>;
+        evaluator = new Function(...Object.keys(scope), `return (async function () { ${body}\n}).call(this);`) as
+            (...args: unknown[]) => Promise<unknown>;
+    } catch (error) {
+        if (error instanceof SyntaxError && errorPosition) error.message += ` ${errorPosition}`;
+        throw error;
     }
-    return evaluator(...values);
+    return evaluator(...Object.values(scope));
 }
 
 function createScope(consoleLogs: MainConsoleLogEntry[]): Record<string, unknown> {

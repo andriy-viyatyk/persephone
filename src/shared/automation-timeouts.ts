@@ -9,6 +9,17 @@ export const DEFAULT_BRIDGE_TIMEOUT_MS = 30_000;
 export const AUTOMATION_BRIDGE_ALLOWANCE_MS = 5_000;
 /** Longest bridge deadline the call transport grants a forwarded wait (classifyCall caps at it). */
 export const MAX_CALL_BRIDGE_MS = 600_000;
+/** How long the renderer works before a forwarded call with the default bridge window answers "pending". */
+export const DEFAULT_PENDING_AFTER_MS = 25_000;
+/** A call with a declared (longer or shorter) bridge window answers "pending" this long before the window ends. */
+const PENDING_BEFORE_BRIDGE_END_MS = 2_000;
+
+/** `bridgeTimeoutMs` is the declared limit of the call, or undefined when it uses the default bridge window. */
+export function pendingAfterFor(bridgeTimeoutMs: number | undefined): number {
+    return bridgeTimeoutMs === undefined
+        ? DEFAULT_PENDING_AFTER_MS
+        : Math.max(0, bridgeTimeoutMs - PENDING_BEFORE_BRIDGE_END_MS);
+}
 /** Margin kept under the default bridge window by members the call policy does not list, for the same reason as the allowance. */
 const SHORT_WAIT_MARGIN_MS = 2_000;
 

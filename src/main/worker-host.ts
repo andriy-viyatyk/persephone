@@ -12,10 +12,14 @@
  *   Main → Renderer:  WorkerChannel.error    { id, message, stack? }
  *   Main → Renderer:  WorkerChannel.proxyCall { id, callId, path, args }
  *   Main → Renderer:  WorkerChannel.proxySet  { id, path, value }
+ *
+ * A worker that exits without a result is an error. A worker is terminated when the window that
+ * started it is closed or reloaded.
  */
 import { IpcMainEvent } from "electron";
 import { Worker } from "worker_threads";
 import { WorkerChannel } from "../ipc/worker-channels";
+import { onWebContentsGone } from "./webcontents-lifetime";
 
 // Worker → Host message discriminator (see protocol comment above).
 type WorkerHostMessage =
@@ -143,12 +147,27 @@ export function start(event: IpcMainEvent, msg: {
         const worker = new Worker(WORKER_CODE, { eval: true });
         activeWorkers.set(msg.id, worker);
 
+        let settled = false;
+        let stopWatching = (): void => {};
         const cleanup = () => {
+            settled = true;
+            stopWatching();
             activeWorkers.delete(msg.id);
-            worker.terminate();
+            void worker.terminate();
+        };
+        // The window that asked is gone or reloaded: nobody can receive a result.
+        stopWatching = onWebContentsGone(event.sender, cleanup);
+        const fail = (message: string, stack?: string) => {
+            cleanup();
+            try {
+                event.sender.send(WorkerChannel.error, { id: msg.id, message, stack });
+            } catch {
+                // Sender may have been destroyed
+            }
         };
 
         worker.on("message", (workerMsg: WorkerHostMessage) => {
+            if (settled) return;
             try {
                 if (workerMsg.type === "result") {
                     cleanup();
@@ -186,16 +205,13 @@ export function start(event: IpcMainEvent, msg: {
         });
 
         worker.on("error", (err: Error) => {
-            cleanup();
-            try {
-                event.sender.send(WorkerChannel.error, {
-                    id: msg.id,
-                    message: err.message,
-                    stack: err.stack,
-                });
-            } catch {
-                // Sender may have been destroyed
-            }
+            if (!settled) fail(err.message, err.stack);
+        });
+
+        // process.exit() in the worker sends neither a result nor an error. Node delivers the messages
+        // posted before the exit first, so a normal result has settled by now.
+        worker.on("exit", (code: number) => {
+            if (!settled) fail(`The worker exited (code ${code}) before it returned a result.`);
         });
 
         // Start execution

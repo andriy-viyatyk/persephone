@@ -14,7 +14,8 @@ import { getNativeDialogAttention } from "../../native-dialog-tracker";
 import { capabilityRouter } from "../../capability-router";
 import { CAPABILITY_AGENT_BRIDGE_ALLOWANCE_MS } from "../../../shared/capability-limits";
 import { classifyCall } from "../../../shared/ai-vision-call-policy";
-import { isPendingScriptResult, pendingScriptMarker } from "../../../shared/ai-vision-script-result";
+import { cutScriptRunId, isPendingScriptResult, pendingScriptMarker } from "../../../shared/ai-vision-script-result";
+import { pendingAfterFor } from "../../../shared/automation-timeouts";
 import type { CallBlockRole, ICallAttention } from "../../../shared/mcp-result-type";
 import { buildCallMeta, fillWindowIndex, mergeAttention } from "./call-result-meta";
 
@@ -110,24 +111,6 @@ function prefixAttentionPaths(text: string, prefix: string): string {
 }
 
 /**
- * Renderer calls that deliberately block until the user acts. They need a bridge timeout longer
- * than the renderer's own wait bound, so `{ pending: true }` is always the host's decision and
- * never the RPC's 30 s default firing first. The invariant the whole long-poll rests on
- * is: renderer bound for script.execute/script.result (25 s) < default bridge timeout (30 s).
- * The 125-second bridge timeout remains only for the blocking paths declared below.
- *
- * Matched on the leading segments, because the same call arrives spelled either as
- * `events.wait` with `args: []` or as `events.wait()` written into the path itself.
- */
-const BLOCKING_RENDERER_PATHS = ["events.wait", "ui.guide.step", "ui.guide.end"] as const;
-
-export function isBlockingRendererCall(path: string): boolean {
-    const normalized = path.trim();
-    return BLOCKING_RENDERER_PATHS.some(blocking =>
-        normalized === blocking || normalized.startsWith(`${blocking}(`));
-}
-
-/**
  * A remote `.app` call (a board's or a web page's own AiVision model) is timed by the renderer's
  * four-level policy: per-call `timeoutMs`, the member's declared `timeoutMs`, `boards.callTimeoutMs`,
  * then 30 s. The bridge must outlast that policy or its own 30 s default cuts a slower call short
@@ -203,6 +186,7 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                 "",
                 "Paths use the scripting API's names. Method arguments go in `args`, assignments in `value`; the path holds only short literals like pages[2] or pages[\"id\"].",
                 "To CALL a method pass `args`, even `args: []`. A method path without `args` only describes the method (parentheses in the path, e.g. \"boards.list()\", also call it).",
+                "A slow or dialog-blocked call answers pending with a runId: read it with script.result(runId), do not repeat the call.",
                 "An unknown member returns the valid member list. `main` is process-wide: use root path \"main\", never windows[i].main.",
                 "Each result carries a hint listing what is under the node. A kind's member list is sent once per session; a call with NO path resets that memory, so do one after losing earlier hints (e.g. a context compaction).",
                 "Tips may appear as separate, non-blocking suggestions; they are not commands.",
@@ -228,6 +212,8 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                 const route = routeCallPath(path, targetWindow);
 
                 let response: McpResponse;
+                let resultPrefix = "";
+                let ownsPendingState = false;
                 if (route.error) {
                     const result: ICallResult = { path, error: route.error };
                     response = { result };
@@ -249,13 +235,14 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                     const eventCursor = targetWindowIndex === undefined
                         ? 0
                         : eventCursors.get(targetWindowIndex) ?? 0;
-                    const bridgeTimeoutMs = isBlockingRendererCall(forward.path)
-                        ? 125_000
-                        : capabilityAgentBridgeTimeout(forward.path, Array.isArray(params.args))
-                            ?? remoteAppBridgeTimeout(forward.path, params.timeoutMs)
-                            ?? classifyCall(forward.path, Array.isArray(params.args) ? params.args : undefined).bridgeTimeoutMs;
+                    const classified = classifyCall(forward.path, Array.isArray(params.args) ? params.args : undefined);
+                    ownsPendingState = classified.ownsPendingState === true;
+                    const bridgeTimeoutMs = capabilityAgentBridgeTimeout(forward.path, Array.isArray(params.args))
+                        ?? remoteAppBridgeTimeout(forward.path, params.timeoutMs)
+                        ?? classified.bridgeTimeoutMs;
                     response = await callRendererForMcp(
-                        { ...params, path: forward.path, seenKinds: [...seenKinds], eventCursor, collectAgentTips: true } as McpCallParams,
+                        { ...params, path: forward.path, seenKinds: [...seenKinds], eventCursor, collectAgentTips: true,
+                            pendingAfterMs: pendingAfterFor(bridgeTimeoutMs) } as McpCallParams,
                         forward.windowIndex,
                         bridgeTimeoutMs,
                     );
@@ -278,11 +265,29 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                             && returnedCursor >= 0) {
                             eventCursors.set(targetWindowIndex, returnedCursor);
                         }
-                        if (result && nativeAttention) result.attention = mergeAttention(result.attention, nativeAttention);
+                        if (result && nativeAttention) {
+                            const attention = mergeAttention(result.attention, nativeAttention);
+                            const marker = result.result;
+                            if (isPendingScriptResult(marker) && marker.subject === "call") {
+                                // Blocked by a native dialog: the same answer form as a renderer dialog.
+                                response.result = { path: result.path, pending: true, runId: marker.runId, attention,
+                                    ...(result.events ? { events: result.events } : {}) };
+                            } else result.attention = attention;
+                        }
                     }
                     fillWindowIndex(response.result as ICallEnvelope | undefined, targetWindowIndex);
                     // Report paths in the agent's own terms — with the windows[i]. prefix it typed.
                     const envelope = response.result as ICallResult | undefined;
+                    // Follows the routed window, so the printed script.result path also works for a `windowIndex` caller.
+                    if (forward.windowIndex !== undefined) {
+                        resultPrefix = `windows[${forward.windowIndex}].`;
+                        const marker = envelope?.result;
+                        if (envelope && isPendingScriptResult(marker) && marker.message) {
+                            envelope.result = {
+                                ...marker, message: marker.message.replace("script.result(", `${resultPrefix}script.result(`),
+                            };
+                        }
+                    }
                     if (envelope && forward.path !== path) {
                         const prefix = path.slice(0, path.length - forward.path.length);
                         const relativeRoot = envelope.resolvedUpTo ?? forward.path;
@@ -290,6 +295,11 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                         if (envelope.resolvedUpTo !== undefined) envelope.resolvedUpTo = prefix + envelope.resolvedUpTo;
                         if (envelope.hint) envelope.hint.text = prefixHintPaths(envelope.hint.text, relativeRoot, prefix);
                         if (envelope.attention) envelope.attention.text = prefixAttentionPaths(envelope.attention.text, prefix);
+                        // The marker's attention gets the same rewrite, so `toCallResult` still sees one block.
+                        const marker = envelope.result;
+                        if (isPendingScriptResult(marker) && typeof marker.attention?.text === "string") {
+                            envelope.result = { ...marker, attention: { ...marker.attention, text: prefixAttentionPaths(marker.attention.text, prefix) } };
+                        }
                         if (envelope.events) envelope.events = {
                             ...envelope.events,
                             text: prefixEventPaths(envelope.events.text, prefix),
@@ -300,6 +310,7 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                 if (envelope) {
                     const observations = envelope._tipObservations;
                     delete envelope._tipObservations;
+                    delete envelope._sourcePath;
                     const script = envelope.result as { isError?: boolean } | undefined;
                     if (!response.error && !envelope.error && !envelope.pending && !isPendingScriptResult(envelope.result) && !script?.isError && observations) {
                         envelope.tip = tips.observe(observations);
@@ -309,7 +320,7 @@ export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolD
                 // it is sent once per session even when the renderer answered.
                 const hint = (response.result as { hint?: { seen?: readonly string[] } } | undefined)?.hint;
                 for (const key of hint?.seen ?? []) seenKinds.add(key);
-                return toCallResult(response);
+                return toCallResult(response, resultPrefix, ownsPendingState);
             },
         },
     ];
@@ -333,6 +344,8 @@ interface ICallEnvelope {
     hint?: { kind: string; text: string };
     tip?: { id: string; text: string };
     _tipObservations?: AgentTipObservation[];
+    runId?: string;
+    _sourcePath?: string;
 }
 
 interface ICallImage {
@@ -377,7 +390,7 @@ function truncationDetail({ result, shown, total, totalLength }: ICallEnvelope):
  * text — a hint is prose for the agent to read, and escaping its newlines inside JSON makes it
  * markedly harder for small models to follow.
  */
-function toCallResult(response: McpResponse): IMcpToolResult {
+function toCallResult(response: McpResponse, resultPrefix: string, ownsPendingState: boolean): IMcpToolResult {
     if (response.error) {
         if (response.error.message?.trim()) return toToolResult(response);
         return { content: [{ type: "text", text: "Error: MCP call failed without an error message." }], isError: true };
@@ -391,11 +404,14 @@ function toCallResult(response: McpResponse): IMcpToolResult {
     // Only script.execute's own marker ({ pending: true, runId, pendingReason }, root.ts) means "still running";
     // any other value may carry a `pending` field of its own (e.g. a board model's previewStatus); see isPendingScriptResult.
     const scriptResult = isPendingScriptResult(rest.result) ? rest.result : undefined;
+    const readPath = (runId: string): string => `${resultPrefix}script.result(${JSON.stringify(runId)})`;
     if (rest.pending) {
-        add("pending", "Pending: the action is waiting on a dialog. Answer it, then re-read state.");
+        const read = rest.runId ? ` Its result: ${readPath(rest.runId)}.` : "";
+        add("pending", `Pending: the action is waiting on a dialog. Answer it, then re-read state.${read}`);
     }
     if (scriptResult) {
-        const reason = scriptResult.pendingReason === "dialog" ? "a dialog" : "script execution";
+        const reason = scriptResult.pendingReason === "dialog" ? "a dialog"
+            : scriptResult.subject === "call" ? "the call" : "script execution";
         add("pending", `Pending: ${reason} is still in progress. ${typeof scriptResult.message === "string" ? scriptResult.message : ""}`.trim());
         if (scriptResult.pendingReason === "dialog" && scriptResult.attention && typeof scriptResult.attention.text === "string") {
             add("attention", scriptResult.attention.text);
@@ -423,7 +439,11 @@ function toCallResult(response: McpResponse): IMcpToolResult {
             add("body", body);
         }
         if (rest.truncated) {
-            add("truncated", `[truncated: ${truncationDetail(rest)} — raise maxLength or read a narrower path]`);
+            // Another call's value may hold runId and isError of its own: script advice only for script.execute / result.
+            const runId = ownsPendingState ? cutScriptRunId(rest.result) : undefined;
+            add("truncated", runId
+                ? `[truncated: ${truncationDetail(rest)} — read the rest with ${readPath(runId)} and a larger maxLength; do not run the script again]`
+                : `[truncated: ${truncationDetail(rest)} — raise maxLength or read a narrower path]`);
         }
     }
     if (tip) add("tip", `--- tip (${tip.id}) ---\n${tip.text}`);

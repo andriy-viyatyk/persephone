@@ -37,7 +37,7 @@ export interface IMcpInspectorEditor {
     /** Server instructions received during initialization (empty when disconnected). */
     readonly instructions: string;
 
-    /** Last error message (empty when no error). */
+    /** Connection error, or a transport warning while still connected (empty when neither). */
     readonly errorMessage: string;
 
     // -- Connection parameters (read/write) --

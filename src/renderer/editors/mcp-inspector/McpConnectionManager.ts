@@ -63,6 +63,14 @@ function loadSdk(): void {
     /* eslint-enable @typescript-eslint/no-require-imports */
 }
 
+/** The HTTP transport never closes itself; these two errors are how it says the connection is over:
+ *  the server forgot the session (404), or the event stream's retries ran out. A connection with
+ *  `autoReconnect` does not wait for them: see onerror. */
+function isHttpConnectionLost(error: Error): boolean {
+    return (error as { code?: unknown }).code === 404
+        || error.message.startsWith("Maximum reconnection attempts");
+}
+
 export class McpConnectionManager {
     private client: Client | null = null;
     private transport: Transport | null = null;
@@ -85,6 +93,10 @@ export class McpConnectionManager {
 
     /** Callback fired whenever connection status changes. */
     onStatusChange: (status: McpConnectionStatus, error?: string) => void = () => {};
+    private _warning = "";
+    /** Fired when the live transport reports a problem that did not end the connection. */
+    onWarning: () => void = () => {};
+    get warning(): string { return this._warning; }
     /** Fired when the server emits notifications/resources/updated for a subscribed URI. */
     onResourceUpdated: (uri: string) => void = () => {};
     /** Fired when the server emits notifications/resources/list_changed. */
@@ -137,6 +149,9 @@ export class McpConnectionManager {
         this._autoReconnect = !!config.autoReconnect;
         this.cancelReconnect();
         const generation = ++this._transportGeneration;
+        // Whatever state the last client is in, it is closed before a new one exists.
+        this.dropClient();
+        this._warning = "";
 
         this.setStatus("connecting");
 
@@ -177,30 +192,43 @@ export class McpConnectionManager {
             // Resource-subscription notifications — register before connect so a
             // notification arriving immediately after the stream opens isn't missed.
             this.client.setNotificationHandler(ResourceUpdatedNotificationSchemaRef, (n) => {
-                this.onResourceUpdated(n.params.uri);
+                if (generation === this._transportGeneration) this.onResourceUpdated(n.params.uri);
             });
             this.client.setNotificationHandler(ResourceListChangedNotificationSchemaRef, () => {
-                this.onResourceListChanged();
+                if (generation === this._transportGeneration) this.onResourceListChanged();
             });
 
             // Wire transport close/error events
+            const lost = (status: "disconnected" | "error", reason?: string): void => {
+                if (generation !== this._transportGeneration || this._status !== "connected") return;
+                this._transportGeneration += 1; // every later callback of this pair is inert
+                // With a reconnect to follow, the client stays (getClient() is already null) so requests in
+                // flight can finish; the scheduled connect() closes it, as disconnect() would.
+                if (!this._autoReconnect) this.dropClient();
+                this._serverInfo = null;
+                this.setStatus(status, reason);
+                this.scheduleReconnect();
+            };
             const origOnClose = this.transport.onclose;
             this.transport.onclose = () => {
                 origOnClose?.();
-                if (generation === this._transportGeneration && this._status === "connected") {
-                    this._serverInfo = null;
-                    this.setStatus("disconnected");
-                    this.scheduleReconnect();
-                }
+                lost("disconnected");
             };
             const origOnError = this.transport.onerror;
             this.transport.onerror = (err: Error) => {
                 origOnError?.(err);
-                // Suppress errors after intentional disconnect or during disconnecting
-                if (generation !== this._transportGeneration || this._disconnecting || this._status === "disconnected") return;
-                this._error = errMessage(err);
-                this.setStatus("error", this._error);
-                this.scheduleReconnect();
+                if (generation !== this._transportGeneration || this._disconnecting) return;
+                const text = errMessage(err).slice(0, 300);
+                // With autoReconnect any HTTP error means a new connection, which re-reads every watched
+                // document. Without it the SDK's own retries serve, until they are over.
+                if (config.transport === "http" && this._status === "connected"
+                    && (config.autoReconnect || isHttpConnectionLost(err))) {
+                    lost("error", text);
+                    return;
+                }
+                // The connection still works (or connect() is about to fail and will say why).
+                this._warning = text;
+                this.onWarning();
             };
 
             await this.client.connect(this.transport);
@@ -242,8 +270,7 @@ export class McpConnectionManager {
             if (generation !== this._transportGeneration) return;
             this._error = errMessage(err);
             this._serverInfo = null;
-            this.client = null;
-            this.transport = null;
+            this.dropClient();
             this.setStatus("error", this._error);
             // A failed (re)connect surfaces here, not via transport.onerror — keep retrying.
             this.scheduleReconnect();
@@ -269,13 +296,23 @@ export class McpConnectionManager {
         this.transport = null;
         this._serverInfo = null;
         this._error = "";
+        this._warning = "";
         this.setStatus("disconnected");
+    }
+
+    /** Detach the current client, then close it in the background (a stdio server can take seconds to exit). */
+    private dropClient(): void {
+        const client = this.client;
+        this.client = null;
+        this.transport = null;
+        void client?.close().catch((): void => undefined);
     }
 
     async dispose(): Promise<void> {
         await this.disconnect();
         this.subscriptions.clear();
         this.onStatusChange = () => {};
+        this.onWarning = () => {};
         this.onResourceUpdated = () => {};
         this.onResourceListChanged = () => {};
     }

@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
+import http from "node:http";
 import { test } from "../../../lib/context.mjs";
+import { MCP_URL } from "../../../lib/config.mjs";
 import { closeBrowserPage, fixturePage, openBrowserPage } from "../../browser/helpers.mjs";
 import { untrustBoard } from "../../helpers/boards.mjs";
 import { postRaw, rawMcp } from "../../helpers/split-write.mjs";
@@ -26,6 +28,29 @@ const expectSameText = (ctx, actual) => {
     ctx.expect(actual.split("\uFFFD").length - 1).toBe(0);
     ctx.expect(actual === SPLIT_TEXT).toBe(true);
 };
+
+/** One raw request; no event stream is ever opened by these, so the reply ends. */
+function rawRequest(method, sessionId, message) {
+    const body = message ? JSON.stringify(message) : "";
+    return new Promise((resolve, reject) => {
+        const request = http.request(MCP_URL, {
+            method,
+            headers: {
+                Accept: "application/json, text/event-stream",
+                "Content-Type": "application/json",
+                "Content-Length": Buffer.byteLength(body),
+                ...(sessionId ? { "mcp-session-id": sessionId } : {}),
+            },
+        }, (response) => {
+            let text = "";
+            response.setEncoding("utf8");
+            response.on("data", (chunk) => { text += chunk; });
+            response.on("end", () => resolve({ status: response.statusCode, text }));
+        });
+        request.on("error", reject);
+        request.end(body);
+    });
+}
 
 export default [
     test("a large fs.write split inside characters keeps the text", async (ctx) => {
@@ -291,5 +316,16 @@ export default [
             ctx.expect(redactedTimeout.message).not.toContain(secret);
             ctx.expect(redactedTimeout.message).toContain("[redacted]");
         } finally { await closeBrowserPage(ctx, page); }
+    }),
+
+    test("an unknown MCP session is answered with 404, a missing one with 400", async (ctx) => {
+        const list = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+        const stale = "00000000-0000-4000-8000-000000000000";
+        for (const [method, message] of [["POST", list], ["GET"], ["DELETE"]]) {
+            const unknown = await rawRequest(method, stale, message);
+            ctx.expect(unknown.status).toBe(404); // unfixed: 400
+            ctx.expect(JSON.parse(unknown.text).error.code).toBe(-32001);
+        }
+        ctx.expect((await rawRequest("POST", undefined, list)).status).toBe(400);
     }),
 ];

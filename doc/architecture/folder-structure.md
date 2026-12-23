@@ -12,6 +12,7 @@ persephone/
 │   ├── ipc/                # IPC communication layer
 │   ├── shared/             # Shared types, constants, cross-process helpers (including `disposable-store.ts`, the cleanup store used by renderer and main), board manifest/value objects and service-channel protocol, plus i18n runtime/catalogs and `automation-timeouts.ts`, the automation wait limits tied to the `call` bridge ceiling
 │   │   ├── node/durable-file.ts # Atomic writer and data-file read rule (main and renderer)
+│   │   ├── script-compiler.ts # What a script returns (renderer and main script engines)
 │   ├── module-service-host/ # Typed utility-process host, split into lifecycle, request, provider, capability, and service-API modules
 │   ├── node-script-host/    # Typed entry point for Node-style scripts executed in an Electron utility process
 │   ├── terminal-host/       # Utility-process PTY host for local terminal sessions
@@ -941,12 +942,13 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   └── types.ts            # View-module prop types (required native EditorModule.View)
 │
 ├── scripting/              # Script Execution
-│   ├── script-engine.ts    # Stateless top-level compile/execute heuristics
+│   ├── script-engine.ts    # Stateless top-level script execution and line offset
 │   ├── ScriptLibrary.ts    # Lazy transpilation, library registration and cache preparation
 │   ├── ScriptRunner.ts     # Orchestrator (context lifecycle, result handling, rejection window)
 │   ├── script-origin.ts    # Origin predicates: isAgentCaller, originOpensAgentPages, scriptRunOrigin
 │   ├── ScriptContext.ts    # Execution scope class (context proxy, cleanup)
 │   ├── script-globals.ts   # Ordered script globals and generated execution prefixes
+│   ├── script-ui.ts        # A context's `ui`: lazy facade, Log View page, console forwarding
 │   ├── AutoloadRunner.ts   # Autoload registration scripts from library/autoload/
 │   ├── script-utils.ts     # Utilities (convertToText)
 │   ├── transpile.ts        # TypeScript transpilation via sucrase (lazy-loaded)

@@ -2,6 +2,7 @@ import { codedError } from "../../../shared/coded-error";
 import type { McpCallParams } from "../../../ipc/renderer-rpc";
 import { isPositiveIntegerTimeout } from "../../../shared/ai-vision-timeout";
 import { classifyCall } from "../../../shared/ai-vision-call-policy";
+import { DEFAULT_PENDING_AFTER_MS } from "../../../shared/automation-timeouts";
 import { pages } from "../pages";
 import type { HintMode } from "ai-vision";
 
@@ -11,6 +12,7 @@ import type { HintMode } from "ai-vision";
  * member lists this session has already seen, so hint dedupe survives the process boundary.
  */
 export async function handleCall(params: McpCallParams, signal?: AbortSignal): Promise<unknown> {
+    const startedAt = Date.now();
     const path = typeof params?.path === "string" ? params.path : "";
     const args = Array.isArray(params?.args) ? (params.args as unknown[]) : undefined;
     const hints = params?.hints as HintMode | undefined;
@@ -35,7 +37,11 @@ export async function handleCall(params: McpCallParams, signal?: AbortSignal): P
     }
 
     const { aiCall } = await import("../../scripting/ai-vision/call");
-    const result = await aiCall(request, seenKinds, eventCursor, params?.collectAgentTips === true);
-    return result;
+    const limit = typeof params?.pendingAfterMs === "number" && Number.isFinite(params.pendingAfterMs)
+        ? params.pendingAfterMs
+        : DEFAULT_PENDING_AFTER_MS;
+    // Startup restore and the import used part of the time main gave.
+    const pendingAfterMs = Math.max(0, limit - (Date.now() - startedAt));
+    return aiCall(request, seenKinds, eventCursor, params?.collectAgentTips === true, pendingAfterMs);
 }
 

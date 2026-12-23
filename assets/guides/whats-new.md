@@ -70,6 +70,14 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Permission bars keep working.** A bar stays while the page changes its address without loading a new page, and one from a page that is still loading works. Saved site permissions of a profile with capitals, spaces or non-English letters in its name can be listed and revoked again.
 - **Pop-up windows with unsaved changes can be closed.** Closing one asks once, and **Allow** in the blocked-popup bar now also covers blocked pop-up windows.
 - **A page can't get extra automatic downloads by reloading itself,** and the **×** on a failed or cancelled download removes only that row.
+- **Agents no longer lose the result of a slow call.** A tool, script or command that takes longer than
+  about 25 seconds, or stops at a dialog, returns an id to read the result with, and a long script result
+  can be read in full without running the script again.
+- **Scripts return their last expression in any layout,** syntax errors give a line and column, and
+  scripts that overlap each keep their own `ui`.
+- **MCP Inspector keeps servers apart and stays connected.** Saved servers with the same command and
+  other arguments are separate, arguments can be quoted, a warning no longer ends the connection, and long
+  lists are complete. An agent whose MCP session expired now starts a new one.
 
 ---
 

@@ -23,7 +23,7 @@ function decodePrimary(result, callPath, maxLengthSupplied, textOnly, allowDialo
     if (pendingIndex !== -1) {
         const dialogPending = allowDialog
             && pendingIndex === 0
-            && asText(blocks[0]) === "Pending: the action is waiting on a dialog. Answer it, then re-read state.";
+            && asText(blocks[0]).startsWith("Pending: the action is waiting on a dialog. Answer it, then re-read state.");
         if (!dialogPending) throw failure(callPath, "is still pending", raw);
 
         let index = 1;

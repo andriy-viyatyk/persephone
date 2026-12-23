@@ -38,6 +38,7 @@ export function fillWindowIndex(
 export interface ICallMetaSource {
     result?: unknown;
     pending?: boolean;
+    runId?: string;
     error?: string;
     code?: string;
     truncated?: boolean;
@@ -53,7 +54,7 @@ export function buildCallMeta(
     scriptResult: IPendingScriptResult | undefined,
 ): IMcpToolResultMeta {
     const meta: IMcpToolResultMeta = { [PERSEPHONE_CALL_BLOCKS_META_KEY]: [...roles] };
-    if (source.pending) meta[PERSEPHONE_CALL_PENDING_META_KEY] = { kind: "dialog" };
+    if (source.pending) meta[PERSEPHONE_CALL_PENDING_META_KEY] = { kind: "dialog", ...(source.runId ? { runId: source.runId } : {}) };
     else if (scriptResult) {
         meta[PERSEPHONE_CALL_PENDING_META_KEY] = { kind: "script", reason: scriptResult.pendingReason, runId: scriptResult.runId };
     }

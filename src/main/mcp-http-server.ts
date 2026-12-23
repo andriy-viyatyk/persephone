@@ -1,7 +1,7 @@
 import http from "node:http";
 import { cancelRendererRequests } from "./renderer-rpc";
 import { loadSdk, requireSdk } from "./mcp/sdk";
-import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody, respondParseError } from "./mcp/mcp-session-host";
+import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody, respondParseError, respondSessionError } from "./mcp/mcp-session-host";
 import { createMcpServer } from "./mcp/server-factory";
 import { initializePrivateMcpEndpoints, type PrivateMcpEndpointStartDependencies } from "./mcp/private-session-endpoints";
 import { getSessionSnapshots, type McpSessionSnapshot } from "./mcp/session-snapshots";
@@ -91,19 +91,13 @@ async function handleHttpRequest(req: http.IncomingMessage, res: http.ServerResp
             } else if (!sessionId && requireSdk().isInitializeRequest(body)) {
                 await startSession(req, res, body);
             } else {
-                res.writeHead(400, { "Content-Type": "application/json" });
-                res.end(JSON.stringify({
-                    jsonrpc: "2.0",
-                    error: { code: -32000, message: "Bad request: no valid session ID" },
-                    id: null,
-                }));
+                respondSessionError(res, sessionId);
             }
         } else if (req.method === "GET" || req.method === "DELETE") {
             // GET opens the SSE stream, DELETE ends the session; the transport handles
             // both, and both require an established session.
             if (!sessionId || !host.has(sessionId)) {
-                res.writeHead(400, { "Content-Type": "text/plain" });
-                res.end("Invalid or missing session ID");
+                respondSessionError(res, sessionId);
                 return;
             }
             host.touch(sessionId);
@@ -132,7 +126,8 @@ async function startSession(req: http.IncomingMessage, res: http.ServerResponse,
     // Backstop against a burst of leaked sessions: if we're at the cap,
     // evict the least-recently-active one before admitting a new client.
     if (host.size >= MAX_SESSIONS) {
-        const oldest = host.oldest(() => true, "strict-less");
+        // A session with an open stream is a live client, not a leak; with none to evict, the cap gives way.
+        const oldest = host.oldest(record => record.openStreams === 0, "strict-less");
         host.closeSession(oldest?.[0], "fire-and-forget");
     }
     await host.startSession(undefined, req, res, body);
@@ -154,26 +149,25 @@ let startPromise: Promise<void> | null = null;
 
 export async function startMcpHttpServer(port?: number): Promise<void> {
     if (httpServer) return;
-    if (startPromise) return startPromise;
+    // Assigned before the first await, so a second start or a stop during the SDK load sees this one.
+    startPromise ??= listen(port).finally(() => { startPromise = null; });
+    return startPromise;
+}
 
+async function listen(port: number | undefined): Promise<void> {
     await loadSdk();
     currentPort = port ?? DEFAULT_PORT;
 
-    startPromise = new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
         const server = http.createServer(handleHttpRequest);
 
         server.on("error", (err: NodeJS.ErrnoException) => {
-            if (!httpServer) {
-                // Startup error
-                startPromise = null;
-                reject(err);
-            }
+            if (!httpServer) reject(err); // startup error
             console.error(`MCP HTTP server error on port ${currentPort}:`, err.message);
         });
 
         server.listen(currentPort, "127.0.0.1", () => {
             httpServer = server;
-            startPromise = null;
             // Reap idle sessions abandoned by clients that never sent DELETE. unref()
             // so this timer never keeps the process alive on its own.
             host.startIdleSweep();
@@ -182,8 +176,6 @@ export async function startMcpHttpServer(port?: number): Promise<void> {
             resolve();
         });
     });
-
-    return startPromise;
 }
 
 async function stopMcpHttpServerInternal(): Promise<void> {

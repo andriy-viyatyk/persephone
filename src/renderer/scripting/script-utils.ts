@@ -1,5 +1,6 @@
 import { errMessage } from "../../shared/utils";
 import { SCRIPT_LINE_OFFSET, SCRIPT_SOURCE_NAME } from "./script-engine";
+import { MODULE_WRAPPER_NAME } from "./script-globals";
 
 const STACK_FRAME = /^\s*at /;
 /** A frame from the submitted script, e.g. `at failHere (persephone-script:7:11)`. */
@@ -8,12 +9,26 @@ const SCRIPT_FRAME = new RegExp(`^(\\s*)at (?:(.+?) \\()?${SCRIPT_SOURCE_NAME}:(
 const HOST_FRAME = /https?:\/\/|file:|node:|app\.asar|^\s*at new Function\b/;
 /** Names V8 gives the compiled wrapper; the receiver is the context class, which minification renames. */
 const WRAPPER_NAME = /^(async )?([\w$]+\.)?eval$/;
+/** A library module's body, e.g. `at Object.__persephoneModule (C:\lib\a.js:3:6)`. */
+const MODULE_FRAME = new RegExp(`^(\\s*at )(?:[\\w$]+\\.)?${MODULE_WRAPPER_NAME} \\((.+):(\\d+:\\d+)\\)$`);
 
 /** The frames of a stack that belong to the script and what it loaded, with script line numbers. */
 function userStackFrames(stack: string | undefined): string {
     const frames: string[] = [];
+    let moduleFile: string | undefined;
     for (const line of (stack ?? "").split(/\r?\n/)) {
         if (!STACK_FRAME.test(line)) continue;
+        // The frames directly under a module frame, in the same file, are the calls of the wrappers: ours and
+        // the one Electron puts around every module in a renderer.
+        if (moduleFile && line.includes(`${moduleFile}:`)) continue;
+        moduleFile = undefined;
+        const moduleFrame = MODULE_FRAME.exec(line);
+        if (moduleFrame) {
+            const [, at, file, position] = moduleFrame;
+            frames.push(`${at}Object.<anonymous> (${file}:${position})`);
+            moduleFile = file;
+            continue;
+        }
         const scriptFrame = SCRIPT_FRAME.exec(line);
         if (scriptFrame) {
             const [, indent, name, lineNumber, column] = scriptFrame;

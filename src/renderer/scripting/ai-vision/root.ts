@@ -9,6 +9,10 @@ import { toolsNode } from "./namespaces/tools";
 import { ClipboardHistoryNode } from "./namespaces/clipboard";
 import { getPlatformFeature } from "../../../shared/platform-features";
 import { pendingScriptResult } from "../../../shared/ai-vision-script-result";
+import { codedError } from "../../../shared/coded-error";
+import { DEFAULT_PENDING_AFTER_MS } from "../../../shared/automation-timeouts";
+import { payloadOf, pendingCalls, settleCall } from "./pending-calls";
+import type { PendingPayload } from "./pending-calls";
 import { pages } from "../../api/pages";
 
 import type { AppWrapper } from "../api-wrapper/AppWrapper";
@@ -16,9 +20,8 @@ import type { PageCollectionWrapper } from "../api-wrapper/PageCollectionWrapper
 import type { PageWrapper } from "../api-wrapper/PageWrapper";
 import { scriptRunner } from "../ScriptRunner";
 import { rendererRootMembers } from "../../../shared/ai-vision-main-roots";
-import { watchForPendingDialog } from "./attention";
 import { resolveRendererScriptEditor } from "../renderer-script-target";
-import { helpSearch as searchHelp, IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor, IHelpSearchHit, numberRule, stringRule, validateCallArguments } from "ai-vision";
+import { helpSearch as searchHelp, shapeResult, ICallResult, IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor, IHelpSearchHit, numberRule, stringRule, validateCallArguments } from "ai-vision";
 
 interface IHelpSearchEmptyResult {
     kind: "HelpSearch";
@@ -47,7 +50,13 @@ export interface IAiCallContext {
     readonly allowNavigation?: boolean;
     readonly eventCursor?: number;
     readonly tipCollector?: AgentTipCollector;
+    /** When a call of this request answers "pending"; absent (app.call, boards) means the default. */
+    readonly pendingAfterMs?: number;
+    /** Filled by script.result with another call's stored answer; only `aiCall` provides it. */
+    readonly delivery?: ICallDelivery;
 }
+
+export interface ICallDelivery { envelope?: ICallResult; sourcePath?: string }
 
 /** The context a script context mints: the origin is required (a compile error to forget it). */
 export type IScriptCallContext = IAiCallContext & { readonly origin: ScriptOrigin };
@@ -108,7 +117,7 @@ const HELP_SEARCH_ARGUMENTS = [
 
 const SCRIPT_MEMBERS: readonly IAiMember[] = [
     { name: "execute", kind: "method", signature: "execute(code, pageId?, language?)", summary: "Run JavaScript or TypeScript; a long run or a dialog returns a runId for script.result().", caution: SCRIPT_EXECUTION_CAUTION },
-    { name: "result", kind: "method", signature: "result(runId, options?: { timeoutMs })", summary: "Wait for a pending run's result; a timeout returns the same pending runId." },
+    { name: "result", kind: "method", signature: "result(runId, options?: { timeoutMs })", summary: "Read a pending call's result, or a cut script result, by runId; while it still runs, returns the same runId." },
 ];
 
 const SCRIPT_HELP = `
@@ -122,7 +131,11 @@ Browser pages the user opened in Incognito or Tor mode refuse the script API (pr
 the call tree; pages the script opens itself stay readable.
 execute waits at most 25 s. A long run, or one blocked on a dialog, returns
 { pending: true, runId, pendingReason } (a dialog adds attention); answer the dialog, then call
-script.result(runId), which also waits at most 25 s. Long text is cut at call's maxLength (20,000).
+script.result(runId), which also waits at most 25 s. Any other call that runs too long or is blocked by a
+dialog answers pending with a runId too: read it with script.result(runId), never repeat the call. Results are
+kept five minutes after the call ends (at most 32), only in the window that ran it. Long text is cut at call's
+maxLength (20,000); a cut script result carries runId, so read the rest with script.result(runId) and a larger
+maxLength instead of running the script again.
 io.registerProvider(type, factory) and io.registerScheme(scheme, hooks) last until the renderer
 reloads; reusing a script-owned type or scheme replaces it, a platform-owned one cannot be replaced.
 Inside a script, app.call(path, options?) resolves this renderer's tree only (no main.* or
@@ -160,7 +173,7 @@ export class AiRoot implements IAiVisible {
         private readonly options: AiRootOptions = {},
     ) {
         this.clipboardNode = new ClipboardHistoryNode(this.app);
-        this.scriptNode = new ScriptNode(this.options.callContext?.tipCollector);
+        this.scriptNode = new ScriptNode(this.options.callContext);
     }
 
     private readonly dialogsNode = new DialogsNode();
@@ -252,19 +265,12 @@ export class AiRoot implements IAiVisible {
     }
 }
 
-interface PendingScriptRun {
-    createdAt: number;
-    promise: ReturnType<typeof scriptRunner.runWithCapture>;
-    result?: Awaited<ReturnType<typeof scriptRunner.runWithCapture>>;
-}
-
-const pendingScriptRuns = new Map<string, PendingScriptRun>();
-const MAX_PENDING_SCRIPT_RUNS = 32;
-const PENDING_SCRIPT_RUN_TTL_MS = 5 * 60_000;
-const SCRIPT_RUN_WAIT_MS = 25_000;
-
 class ScriptNode implements IAiVisible {
-    constructor(private readonly tipCollector?: AgentTipCollector) {}
+    constructor(private readonly callContext?: IAiCallContext) {}
+
+    private get waitMs(): number {
+        return this.callContext?.pendingAfterMs ?? DEFAULT_PENDING_AFTER_MS;
+    }
 
     async execute(code: string, pageId?: string, language?: string) {
         if (typeof code !== "string" || !code) {
@@ -272,55 +278,52 @@ class ScriptNode implements IAiVisible {
         }
         await pages.startupRestore.waitForSettled();
         const editor = resolveRendererScriptEditor(pageId);
-        this.pruneRuns();
-        const runId = globalThis.crypto.randomUUID();
-        const watcher = watchForPendingDialog();
-        const promise = scriptRunner.runWithCapture(code, editor, language, this.tipCollector);
-        const entry: PendingScriptRun = { createdAt: Date.now(), promise };
-        pendingScriptRuns.set(runId, entry);
-        void promise.then(result => { entry.result = result; }, (): undefined => undefined);
-        while (pendingScriptRuns.size > MAX_PENDING_SCRIPT_RUNS) {
-            const oldestRunId = pendingScriptRuns.keys().next().value;
-            if (!oldestRunId) break;
-            pendingScriptRuns.delete(oldestRunId);
-        }
-        let timeout: ReturnType<typeof setTimeout> | undefined;
-        try {
-            const raced = await Promise.race([
-                promise.then(result => ({ kind: "result" as const, result })),
-                watcher.pending.then(signal => ({ kind: "dialog" as const, attention: signal.attention })),
-                new Promise<{ kind: "running" }>(resolve => { timeout = setTimeout(() => resolve({ kind: "running" }), SCRIPT_RUN_WAIT_MS); }),
-            ]);
-            if (raced.kind === "result") { pendingScriptRuns.delete(runId); return raced.result; }
-            this.tipCollector?.discard();
-            if (raced.kind === "dialog") return pendingScriptResult(runId, "dialog", raced.attention);
-            return pendingScriptResult(runId, "running");
-        } finally {
-            watcher.dispose();
-            if (timeout) clearTimeout(timeout);
-        }
+        const tipCollector = this.callContext?.tipCollector;
+        // A board's script stays a board's: its pages are not marked "opened by agent" (script-origin.ts).
+        const origin = this.callContext?.origin === "board" ? "board" : "agent";
+        const { raced, work } = await pendingCalls.race(() => settleCall(async () => ({
+            kind: "script",
+            result: await scriptRunner.runWithCapture(code, editor, language, { tipCollector, origin, pageId: editor ? undefined : pageId }),
+        })), this.waitMs);
+        if (raced.kind === "settled") return this.deliver(payloadOf(raced.outcome));
+        tipCollector?.discard();
+        const runId = pendingCalls.keep("script", work);
+        return raced.kind === "dialog"
+            ? pendingScriptResult(runId, "dialog", raced.attention)
+            : pendingScriptResult(runId, "running");
     }
 
     async result(runId: string, options?: { timeoutMs?: number }) {
-        this.pruneRuns();
-        const entry = pendingScriptRuns.get(runId);
-        if (!entry) throw new Error(`No pending script run exists for ${JSON.stringify(runId)}.`);
-        const timeoutMs = Math.min(SCRIPT_RUN_WAIT_MS, Math.max(0, options?.timeoutMs ?? SCRIPT_RUN_WAIT_MS));
-        if (entry.result) { pendingScriptRuns.delete(runId); return entry.result; }
-        let timeout: ReturnType<typeof setTimeout> | undefined;
-        try {
-            const result = await Promise.race([
-                entry.promise,
-                new Promise<undefined>(resolve => { timeout = setTimeout(() => resolve(undefined), timeoutMs); }),
-            ]);
-            if (result) { pendingScriptRuns.delete(runId); return result; }
-            return pendingScriptResult(runId, "running");
-        } finally { if (timeout) clearTimeout(timeout); }
+        const entry = pendingCalls.get(runId);
+        if (!entry) {
+            throw new Error(`No pending result exists for ${JSON.stringify(runId)}. Results are kept for five minutes after the call ends, only in the window that ran it.`);
+        }
+        const waitMs = Math.min(this.waitMs, Math.max(0, options?.timeoutMs ?? this.waitMs));
+        const { raced } = await pendingCalls.race(() => entry.outcome, waitMs);
+        if (raced.kind === "settled") return this.deliver(payloadOf(raced.outcome), runId);
+        return raced.kind === "dialog"
+            ? pendingScriptResult(runId, "dialog", raced.attention)
+            : pendingScriptResult(runId, "running", entry.subject);
     }
 
-    private pruneRuns(): void {
-        const cutoff = Date.now() - PENDING_SCRIPT_RUN_TTL_MS;
-        for (const [runId, entry] of pendingScriptRuns) if (entry.createdAt < cutoff) pendingScriptRuns.delete(runId);
+    private deliver(payload: PendingPayload, runId?: string): unknown {
+        if (payload.kind === "script") {
+            const maxLength = this.callContext?.maxLength;
+            if (maxLength === undefined || !shapeResult(payload.result, maxLength).truncated) return payload.result;
+            // Keep the raw result so the rest can be read without running the script again.
+            const keptId = runId ?? pendingCalls.keep("script", Promise.resolve({ ok: true, value: payload }));
+            return { ...payload.result, runId: keptId };
+        }
+        const slot = this.callContext?.delivery;
+        if (slot) {
+            slot.envelope = payload.envelope;
+            slot.sourcePath = payload.path;
+            return null;
+        }
+        // app.call() and persephone.call() are plain-value APIs.
+        const { error, code, result } = payload.envelope;
+        if (error !== undefined) throw code ? codedError(code, error) : new Error(error);
+        return result;
     }
 
     get aiVision(): IAiVisionDescriptor {

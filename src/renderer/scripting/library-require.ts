@@ -1,5 +1,5 @@
 import { settings } from "../api/settings";
-import { MODULE_CONTEXT_PREFIX } from "./script-globals";
+import { wrapModuleCode } from "./script-globals";
 
 const fs = require("fs") as typeof import("fs");
 import { fpJoin, fpResolve } from "../core/utils/file-path";
@@ -51,7 +51,7 @@ export function registerLibraryExtensions(
             transforms: ["typescript", "imports"],
             filePath: filename,
         });
-        (module as NodeModule & { _compile(code: string, filename: string): void })._compile(MODULE_CONTEXT_PREFIX + compiled, filename);
+        (module as NodeModule & { _compile(code: string, filename: string): void })._compile(wrapModuleCode(compiled), filename);
     };
 
     require.extensions[".js"] = (module: NodeModule, filename: string) => {
@@ -64,7 +64,7 @@ export function registerLibraryExtensions(
                 transforms: ["imports"],
                 filePath: filename,
             });
-            (module as NodeModule & { _compile(code: string, filename: string): void })._compile(MODULE_CONTEXT_PREFIX + compiled, filename);
+            (module as NodeModule & { _compile(code: string, filename: string): void })._compile(wrapModuleCode(compiled), filename);
             return;
         }
 

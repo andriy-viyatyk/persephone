@@ -120,9 +120,9 @@ the pair is missing, not comparable, or not currently in compare mode.
 
 When a script runs, the result is displayed in a grouped (side-by-side) output page:
 
-- **On success:** The return value is written to the output page
-- **On error:** `Name: message` and the script's stack frames as `at script:line:column` are displayed; renderer-internal frames are filtered. Lines count from the start of the script, or of the selection when you run a selection. Some JavaScript syntax errors give a position `(line:col)`, others (a duplicate declaration) give none
-- **No return value:** Shows "undefined"
+- **On success:** The return value is written to the output page: what `return` gives, or else the value of the last expression (also in an `if` branch without braces)
+- **On error:** `Name: message` and the script's stack frames as `at script:line:column` are displayed; renderer-internal frames are filtered. Lines count from the start of the script, or of the selection when you run a selection. A syntax error ends with `(line:column)`, both counted from 1; errors only the engine can know (`const page = …`) have none
+- **No return value:** Shows "undefined", for example when the script ends in a loop or a declaration
 
 ```javascript
 // Return value is written to grouped page

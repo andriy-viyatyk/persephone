@@ -31,6 +31,8 @@ export interface McpCallParams {
     seenKinds?: string[];
     eventCursor?: number;
     collectAgentTips?: boolean;
+    /** Milliseconds the renderer has before it answers "pending" (`pendingAfterFor`). */
+    pendingAfterMs?: number;
 }
 
 /** Renderer-only codes are method-not-found and invalid-params; main may also send timeout,

@@ -9,6 +9,8 @@ export interface McpSessionRecord<Owner> {
     server: McpServerInstance;
     transport: McpTransportInstance;
     lastActivity: number;
+    /** GET event streams open now. A session with one is in use, however long it sends nothing. */
+    openStreams: number;
 }
 
 export interface McpSessionHostOptions {
@@ -53,9 +55,19 @@ export class McpSessionHost<Owner> {
 
     async handleExisting(sessionId: string, req: http.IncomingMessage,
         res: http.ServerResponse, body?: unknown): Promise<void> {
-        const transport = this.sessions.get(sessionId)?.transport;
+        const record = this.sessions.get(sessionId);
+        if (record && req.method === "GET") this.holdWhileOpen(record, res);
+        const transport = record?.transport;
         if (arguments.length >= 4) await transport?.handleRequest(req, res, body);
         else await transport?.handleRequest(req, res);
+    }
+
+    private holdWhileOpen(record: McpSessionRecord<Owner>, res: http.ServerResponse): void {
+        record.openStreams += 1;
+        res.once("close", () => {
+            record.openStreams -= 1;
+            record.lastActivity = Date.now(); // the idle time counts from here
+        });
     }
 
     async startSession(owner: Owner, req: http.IncomingMessage,
@@ -68,7 +80,7 @@ export class McpSessionHost<Owner> {
             enableDnsRebindingProtection: true,
             allowedHosts: this.options.allowedSdkHosts(),
             onsessioninitialized: (sessionId: string) => {
-                this.sessions.set(sessionId, { owner, tips, server, transport, lastActivity: Date.now() });
+                this.sessions.set(sessionId, { owner, tips, server, transport, lastActivity: Date.now(), openStreams: 0 });
                 this.options.onChange();
             },
         });
@@ -129,7 +141,7 @@ export class McpSessionHost<Owner> {
         this.idleSweepTimer = setInterval(() => {
             const now = Date.now();
             for (const [sessionId, record] of this.sessions) {
-                if (now - record.lastActivity > idle.maxIdleMs) {
+                if (record.openStreams === 0 && now - record.lastActivity > idle.maxIdleMs) {
                     // close() is async and rejects pending streams; if it throws, drop the
                     // entry directly so a wedged transport can't pin the session forever.
                     this.closeSession(sessionId, "fire-and-forget");
@@ -145,6 +157,19 @@ export class McpSessionHost<Owner> {
             this.idleSweepTimer = undefined;
         }
     }
+}
+
+/** A session id the server does not know (or that another owner holds) is 404, so the client starts a new
+ *  session; a request that needs an id and has none is 400. */
+export function respondSessionError(res: http.ServerResponse, sessionId: string | undefined): void {
+    res.writeHead(sessionId ? 404 : 400, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({
+        jsonrpc: "2.0",
+        error: sessionId
+            ? { code: -32001, message: "Session not found" }
+            : { code: -32000, message: "Bad request: no valid session ID" },
+        id: null,
+    }));
 }
 
 /** Loopback authorities a legitimate client addresses its server by. A DNS-rebinding page

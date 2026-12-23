@@ -21,10 +21,12 @@ export function logIncomingRequest(
     outcome: McpCallOutcome,
     durationMs: number,
 ): void {
-    const kind = sensitiveKindOfPath(pathOf(params));
     const responseResult = "result" in outcome ? outcome.result : undefined;
+    // A result delivered by script.result is still sensitive when the member it came from is.
+    const sourcePath = (responseResult as { _sourcePath?: string } | undefined)?._sourcePath;
+    const kind = sensitiveKindOfPath(pathOf(params)) ?? sensitiveKindOfPath(sourcePath);
     const projectedResult = responseResult && typeof responseResult === "object"
-        ? Object.fromEntries(Object.entries(responseResult).filter(([key]) => key !== "_tipObservations"))
+        ? Object.fromEntries(Object.entries(responseResult).filter(([key]) => key !== "_tipObservations" && key !== "_sourcePath"))
         : responseResult;
     const result = kind && !SENSITIVE_KIND_RULES[kind].resultIsPublic
         ? summarizeSensitive(kind, "result", projectedResult)
@@ -38,7 +40,7 @@ export function logIncomingRequest(
         direction: "incoming",
         method,
         params: safeParams,
-        result: result ?? null,
+        result: withoutImageData(result) ?? null,
         error: safeError,
         durationMs,
     });
@@ -56,6 +58,19 @@ export function logIncomingRequest(
 function pathOf(params: unknown): string | undefined {
     if (!params || typeof params !== "object" || !("path" in params)) return undefined;
     return typeof params.path === "string" ? params.path : undefined;
+}
+
+/** A copy of `value` in which the data of every image block is its size. The input is not changed. */
+function withoutImageData(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(withoutImageData);
+    if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return value;
+    const { mimeType } = value as { mimeType?: unknown };
+    const isImage = typeof mimeType === "string" && mimeType.startsWith("image/");
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
+        isImage && key === "data" && typeof item === "string"
+            ? `[image data: ${Math.round(item.length * 3 / 4 / 1024)} KB]`
+            : withoutImageData(item),
+    ]));
 }
 
 /** A public result of a sensitive call still echoes the request path; drop any inline call arguments from it. */

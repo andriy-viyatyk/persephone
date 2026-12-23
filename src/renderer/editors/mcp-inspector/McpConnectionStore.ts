@@ -4,6 +4,7 @@ import { registerDataFlusher } from "../../api/data-files";
 import { fs as appFs } from "../../api/fs";
 import { TOneState } from "../../core/state/state";
 import { McpTransportType } from "./McpConnectionManager";
+import { splitArguments } from "./stdio-args";
 
 // ============================================================================
 // Types
@@ -94,7 +95,7 @@ class McpConnectionStore {
         }
 
         // Check for duplicate by config
-        const existing = this.findByConfig(conn.transport, conn.url, conn.command);
+        const existing = this.findByConfig(conn.transport, conn.url, conn.command, conn.args);
         if (existing) {
             const idx = connections.findIndex((c) => c.id === existing.id);
             if (idx >= 0) {
@@ -130,12 +131,13 @@ class McpConnectionStore {
         this.scheduleWrite();
     }
 
-    /** Find an existing connection matching transport + URL or command. */
-    findByConfig(transport: McpTransportType, url: string, command: string): SavedMcpConnection | undefined {
+    /** Find an existing connection: the same URL, or the same command with the same arguments. */
+    findByConfig(transport: McpTransportType, url: string, command: string, args: string): SavedMcpConnection | undefined {
+        const wanted = JSON.stringify(splitArguments(args));
         return this.state.get().connections.find((c) => {
             if (c.transport !== transport) return false;
             if (transport === "http") return c.url === url;
-            return c.command === command;
+            return c.command === command && JSON.stringify(splitArguments(c.args ?? "")) === wanted;
         });
     }
 

@@ -1,6 +1,7 @@
 import { TOneState } from "../../core/state/state";
 import { errMessage } from "../../../shared/utils";
 import { McpSession } from "./McpSession";
+import { readAllPages } from "./mcp-list-pages";
 
 export interface McpResourceInfo { uri: string; name: string; description: string; mimeType: string; }
 export interface McpResourceTemplateInfo { uriTemplate: string; name: string; description: string; mimeType: string; }
@@ -39,8 +40,10 @@ export class McpResourcesModel {
         await this.session.request(ctx, "resources/list", null, async (client) => {
             // `never[]` fallbacks are assignable to the SDK's typed Resource arrays without `any`.
             const [resResult, tmplResult] = await Promise.all([
-                client.listResources().catch(() => ({ resources: [] as never[] })),
-                client.listResourceTemplates().catch(() => ({ resourceTemplates: [] as never[] })),
+                readAllPages("resources", (params) => client.listResources(params))
+                    .catch(() => ({ resources: [] as never[] })),
+                readAllPages("resourceTemplates", (params) => client.listResourceTemplates(params))
+                    .catch(() => ({ resourceTemplates: [] as never[] })),
             ]);
             return { resources: resResult, templates: tmplResult };
         }, {

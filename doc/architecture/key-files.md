@@ -262,8 +262,10 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Script `io` namespace    | `/src/renderer/scripting/api-wrapper/IoNamespace.ts` |
 | Script library service and folder selection/unlink actions | `/src/renderer/api/library-service.ts` |
 | Script autoloading       | `/src/renderer/scripting/AutoloadRunner.ts`       |
-| Script compilation and execution heuristics | `/src/renderer/scripting/script-engine.ts` |
+| Script execution and line offset | `/src/renderer/scripting/script-engine.ts` |
+| What a script returns, renderer and main | `/src/shared/script-compiler.ts` |
 | Script globals and generated execution prefixes | `/src/renderer/scripting/script-globals.ts` |
+| A script's `ui`: lazy facade, Log View page, console forwarding | `/src/renderer/scripting/script-ui.ts` |
 | Script library preparation and cache invalidation (re-required modules are removed from both `require.cache` and their parent's `children`) | `/src/renderer/scripting/ScriptLibrary.ts`, `/src/renderer/scripting/library-require.ts`, `/src/renderer/scripting/ScriptContext.ts` |
 | Script origin predicates (`isAgentCaller`, `originOpensAgentPages`, `scriptRunOrigin`) | `/src/renderer/scripting/script-origin.ts` |
 | Agent `app.window` view (guarded `screen` for agent callers) | `/src/renderer/scripting/api-wrapper/AgentWindowView.ts` |
@@ -562,6 +564,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Native Git tree view used by revision selection | `/src/renderer/components/git-tree/GitTreeView.ts` |
 | MCP Inspector editor coordinator and request session (connection lifecycle, request timing, and generation-based stale-response guards) | `/src/renderer/editors/mcp-inspector/McpInspectorEditorModel.ts`, `/src/renderer/editors/mcp-inspector/McpSession.ts` |
 | MCP Inspector tool, resource, and prompt state models | `/src/renderer/editors/mcp-inspector/McpToolsModel.ts`, `/src/renderer/editors/mcp-inspector/McpResourcesModel.ts`, `/src/renderer/editors/mcp-inspector/McpPromptsModel.ts` |
+| MCP Inspector stdio argument splitting (double-quoted arguments) | `/src/renderer/editors/mcp-inspector/stdio-args.ts` |
+| MCP Inspector list pagination (reads every page, stops on a repeated cursor) | `/src/renderer/editors/mcp-inspector/mcp-list-pages.ts` |
 | Native MCP Inspector page and panels (connection, capability panels, result branches, and teardown) | `/src/renderer/editors/mcp-inspector/McpInspectorView.ts`, `/src/renderer/editors/mcp-inspector/*.ts` |
 | Native Mneme editor views (root search and configuration/progress branches) | `/src/renderer/editors/mneme-root/MnemeRootEditorView.ts`, `/src/renderer/editors/mneme-config/` |
 | About editor and guide browser (fixed page, split version card/contents layout, in-pane guide rendering, navigation, and update-status branches) | `/src/renderer/editors/about/AboutEditor.ts`, `/src/renderer/editors/about/AboutView.ts`, `/src/renderer/editors/about/AboutGuideBrowserView.ts`, `/src/renderer/editors/about/AboutGuidePageView.ts` |
@@ -713,6 +717,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Renderer AiVision `events` namespace (`recent`, `since`, `count`, and bounded cursor-based `wait`) | `/src/renderer/scripting/ai-vision/namespaces/events.ts` |
 | Renderer AiVision page-attention state (agent-addressed page tracking, closed-page pruning, and synchronous activation suppression) | `/src/renderer/scripting/ai-vision/page-attention.ts` |
 | Renderer MCP call attention (blocking surfaces and inline Log View dialog notices) | `/src/renderer/scripting/ai-vision/attention.ts` |
+| Pending `call` results (run ids, result/dialog/time race, expiry, `script.result`) | `/src/renderer/scripting/ai-vision/pending-calls.ts` |
 | Renderer AiVision page-activation observer (mount-scoped page-model subscription and `page-activated` producer) | `/src/renderer/scripting/ai-vision/page-activation.ts` |
 | Renderer AiVision UI walkthrough (`ui.guide.step` / `end`) and its curated-control provider | `/src/renderer/scripting/ai-vision/namespaces/ui-guide.ts`, `/src/renderer/scripting/ai-vision/namespaces/ui.ts` |
 | Agent highlight overlay (the package's dependency-free ring and explanation card; `window.__aiVisionHighlight`; fixed accent palette; visibility-based removal keeps rings from surviving hidden controls; the source remains ASCII-only for injection into contexts without a module graph) | `ai-vision/dom` |

@@ -251,6 +251,8 @@ const result = await progress.show(app.runAsync(
 
 **Returns:** `Promise<TResult>` — the value returned by `fn`, cloned back to the renderer.
 
+The promise rejects if `fn` throws, or if the worker exits without a result (for example through `process.exit()`). Closing or reloading the window stops its workers.
+
 See [Scripting — Background Workers](../script-library-and-workers.md#background-workers-apprunasync) for usage guide and examples.
 
 ---

@@ -1,4 +1,6 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closePage } from "../../editors/helpers.mjs";
 
@@ -98,6 +100,101 @@ async function disconnectIfNeeded(ctx, pageId) {
     } catch {
         // Preserve the test failure if the inspector is already closing or disconnected.
     }
+}
+
+/** A stdio MCP server: `node server.mjs <name> [noise|paged]`. */
+const STDIO_SERVER = `
+const [, , name, mode] = process.argv;
+const write = (text) => process.stdout.write(text + "\\n");
+const tool = (toolName) => ({ name: toolName, inputSchema: { type: "object" } });
+let buffer = "";
+process.stdin.on("data", (chunk) => {
+    buffer += chunk;
+    for (let end = buffer.indexOf("\\n"); end >= 0; end = buffer.indexOf("\\n")) {
+        const message = JSON.parse(buffer.slice(0, end));
+        buffer = buffer.slice(end + 1);
+        if (message.id === undefined) continue;
+        const reply = (result) => write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
+        if (message.method === "initialize") {
+            reply({ protocolVersion: message.params.protocolVersion, capabilities: { tools: {} },
+                serverInfo: { name, version: "1.0.0" } });
+        } else if (message.method === "tools/list") {
+            if (mode === "noise") write("warning: this line is not JSON");
+            if (mode !== "paged") reply({ tools: [tool("one")] });
+            // The second page repeats its cursor: the inspector must stop there.
+            else reply({ tools: [tool(message.params?.cursor ? "second" : "first")], nextCursor: "2" });
+        } else reply({});
+    }
+});
+process.stdin.on("end", () => process.exit(0));
+`;
+
+const quoted = (value) => value.includes(" ") ? `"${value}"` : value;
+
+async function writeStdioServer(ctx, folder) {
+    const directory = ctx.fixture(folder);
+    await mkdir(directory, { recursive: true });
+    const file = path.join(directory, "server.mjs");
+    await writeFile(file, STDIO_SERVER, "utf8");
+    return file;
+}
+
+/** Fills the stdio inputs as the user does (an agent cannot assign them) and connects. */
+async function connectStdio(ctx, pageId, args) {
+    await ctx.set(`pages[${JSON.stringify(pageId)}].editor.transportType`, "stdio");
+    await ctx.app.window.screen.type('[data-name="mcp-command"] input', "node"); // the test host's execPath is Electron
+    await ctx.app.window.screen.type('[data-name="mcp-args"] input', args);
+    await ctx.app.pages[pageId].editor.connect();
+}
+
+const waitConnected = (ctx, pageId) => ctx.waitFor(
+    (active) => active.app.pages[pageId].editor.connectionStatus,
+    (status) => status === "connected",
+    { timeout: 20000 },
+);
+
+async function withInspector(ctx, url, run) {
+    let pageId;
+    try {
+        pageId = await openInspector(ctx, url);
+        await run(pageId, ctx.app.pages[pageId].editor);
+    } finally {
+        await disconnectIfNeeded(ctx, pageId);
+        await closeInspector(ctx, pageId);
+    }
+}
+
+/** A Streamable HTTP server that drops its first event stream once. */
+async function startDroppingServer() {
+    const seen = { initialize: 0, streams: 0 };
+    const server = createServer((request, response) => {
+        if (request.method === "GET") {
+            seen.streams += 1;
+            response.writeHead(200, { "content-type": "text/event-stream" });
+            response.flushHeaders();
+            if (seen.streams === 1) setTimeout(() => response.destroy(), 1000);
+            return;
+        }
+        let body = "";
+        request.on("data", (chunk) => { body += chunk; });
+        request.on("end", () => {
+            const message = JSON.parse(body);
+            if (message.id === undefined) return void response.writeHead(202).end();
+            if (message.method === "initialize") seen.initialize += 1;
+            const result = message.method === "initialize"
+                ? { protocolVersion: message.params.protocolVersion, capabilities: {},
+                    serverInfo: { name: "dropping", version: "1.0.0" } }
+                : {};
+            response.writeHead(200, { "content-type": "application/json", "mcp-session-id": "one" })
+                .end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
+        });
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return {
+        seen,
+        url: `http://127.0.0.1:${server.address().port}/mcp`,
+        close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }),
+    };
 }
 
 export default [
@@ -232,6 +329,77 @@ export default [
         } finally {
             await disconnectIfNeeded(ctx, pageId);
             await closeInspector(ctx, pageId);
+        }
+    }),
+
+    test("two stdio servers with one command and different arguments are saved apart", async (ctx) => {
+        const server = await writeStdioServer(ctx, "us-2486/identity");
+        await withInspector(ctx, SELF_ENDPOINT, async (pageId, editor) => {
+            for (const name of ["us2486-alpha", "us2486-beta"]) {
+                await connectStdio(ctx, pageId, `${quoted(server)} ${name}`);
+                await waitConnected(ctx, pageId);
+                await editor.disconnect();
+            }
+            await ctx.waitFor(
+                (active) => active.app.window.screen.evaluate(
+                    "() => document.querySelector('[data-name=\"mcp-body\"]')?.textContent ?? ''"),
+                // unfixed: the second save only renames the first entry, so "beta" is never listed
+                (text) => text.includes("us2486-alpha") && text.includes("us2486-beta"),
+            );
+        });
+    }),
+
+    test("a stdio line that is not JSON is a warning, not a lost connection", async (ctx) => {
+        const server = await writeStdioServer(ctx, "us-2486/noise");
+        await withInspector(ctx, SELF_ENDPOINT, async (pageId, editor) => {
+            await connectStdio(ctx, pageId, `${quoted(server)} noisy noise`);
+            await ctx.waitFor(
+                (active) => active.app.pages[pageId].editor.errorMessage,
+                (message) => message.length > 0,
+            );
+            ctx.expect(await editor.connectionStatus).toBe("connected"); // unfixed: "error"
+            await ctx.waitFor(
+                (active) => active.app.pages[pageId].editor.tools,
+                (tools) => tools?.some((tool) => tool.name === "one"),
+            );
+        });
+    }),
+
+    test("a paged tool list is read to its end", async (ctx) => {
+        const server = await writeStdioServer(ctx, "us-2486/paged");
+        await withInspector(ctx, SELF_ENDPOINT, async (pageId) => {
+            await connectStdio(ctx, pageId, `${quoted(server)} pages paged`);
+            await waitConnected(ctx, pageId);
+            await ctx.waitFor(
+                (active) => active.app.pages[pageId].editor.tools,
+                // unfixed: only "first"
+                (tools) => tools?.map((tool) => tool.name).join() === "first,second",
+            );
+        });
+    }),
+
+    test("quoted stdio arguments keep their spaces", async (ctx) => {
+        const server = await writeStdioServer(ctx, "us-2486/with space");
+        await withInspector(ctx, SELF_ENDPOINT, async (pageId, editor) => {
+            // unfixed: the path is cut at the space, node exits, and the status is "error"
+            await connectStdio(ctx, pageId, `"${server}" "two words"`);
+            await waitConnected(ctx, pageId);
+            ctx.expect(await editor.serverName).toBe("two words");
+        });
+    }),
+
+    test("a dropped HTTP event stream is retried on the same connection", async (ctx) => {
+        const server = await startDroppingServer();
+        try {
+            await withInspector(ctx, server.url, async (pageId, editor) => {
+                await editor.connect();
+                await ctx.waitFor(async () => server.seen.streams, (streams) => streams === 2, { timeout: 20000 });
+                ctx.expect(await editor.connectionStatus).toBe("connected"); // unfixed: "error"
+                ctx.expect(server.seen.initialize).toBe(1);
+                ctx.expect(await editor.errorMessage).toContain("SSE stream");
+            });
+        } finally {
+            await server.close();
         }
     }),
 ];

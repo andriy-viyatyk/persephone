@@ -223,12 +223,14 @@ export class McpInspectorEditorView extends VanillaView<{ model: McpInspectorEdi
     }
 
     private syncError(state: McpInspectorEditorState): void {
-        const key = state.connectionStatus === "error" && state.errorMessage ? "error" : "empty";
-        if (key === "error" && this.errorBar) { this.errorBar.update({ message: state.errorMessage }); return; }
+        const tone = state.connectionStatus === "connected" ? "warning" : "error";
+        const shown = state.connectionStatus === "error" || state.connectionStatus === "connected";
+        const key = shown && state.errorMessage ? tone : "empty";
+        if (key !== "empty" && this.errorBar?.tone === key) { this.errorBar.update({ message: state.errorMessage, tone }); return; }
         let created: { mount: () => HTMLElement } | undefined;
         this.errorSwap?.set(key, () => {
             if (key === "empty") { this.errorBar = undefined; const view = new EmptyErrorView(); created = view; return view; }
-            const view = new ErrorBarView({ message: state.errorMessage });
+            const view = new ErrorBarView({ message: state.errorMessage, tone });
             this.errorBar = view;
             created = view;
             return view;
@@ -385,19 +387,21 @@ class EmptyErrorView extends VanillaView<Record<string, never>> {
     }
 }
 
-class ErrorBarView extends VanillaView<{ message: string }> {
+class ErrorBarView extends VanillaView<{ message: string; tone: "error" | "warning" }> {
     private text: HTMLSpanElement | undefined;
 
-    constructor(props: { message: string }) {
+    constructor(props: { message: string; tone: "error" | "warning" }) {
         super(props, createPanelElement({ paddingX: "lg", paddingY: "xs", background: "light", borderBottom: true }));
     }
 
     protected onMount(): void {
-        this.text = createTextElement(this.props.message, { size: "sm", color: "error" });
+        this.text = createTextElement(this.props.message, { size: "sm", color: this.props.tone });
         this.root.append(this.text);
     }
 
-    protected onUpdate(props: { message: string }): void {
+    get tone(): "error" | "warning" { return this.props.tone; }
+
+    protected onUpdate(props: { message: string; tone: "error" | "warning" }): void {
         if (this.text) this.text.textContent = props.message;
     }
 }

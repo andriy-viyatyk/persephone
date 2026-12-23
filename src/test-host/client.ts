@@ -8,7 +8,7 @@ import type { CallOptions } from "./app-proxy.js";
 import { classifyAttention, classifyAttentionItems, EnvironmentStopError, UnexpectedAttentionError } from "./attention-policy.js";
 import { sensitiveKindOfPath, summarizeSensitive } from "../shared/ai-vision-call-policy.js";
 import { StorageStateRedactor } from "./storage-state-redaction.js";
-import { CONNECT_RETRY_MAX_MS } from "./timeouts.js";
+import { CONNECT_RETRY_MAX_MS, PENDING_FOLLOW_MARGIN_MS } from "./timeouts.js";
 
 export interface Timeouts { startup: number; request: number; wait: number; poll: number; shutdown: number; scale: number; cleanup: number; screenshot: number; secondInstance: number; }
 export interface McpImage { mimeType: string; data: string; }
@@ -59,16 +59,16 @@ export class McpClient {
         throw new Error(`MCP did not become ready: ${errMessage(lastError)}`);
     }
     async call(path?: string, args?: unknown, options: ClientCallOptions = {}): Promise<unknown> {
-        const result = await this.rawCall(path, args, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(options.maxLength), allowNavigation: options.allowNavigation ?? false, hints: "never" });
+        const result = await this.finalCall(path, args, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(options.maxLength), allowNavigation: options.allowNavigation ?? false, hints: "never" });
         return this.decode(result, { path, args, maxLength: options.maxLength, allowDialog: options.dialog ?? false, textOnly: false, testWindowIndex: options.testWindowIndex });
     }
     async callText(path?: string, args?: unknown, options: ClientCallOptions = {}): Promise<string> {
-        const result = await this.rawCall(path, args, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(options.maxLength), allowNavigation: options.allowNavigation ?? false, hints: "never" });
+        const result = await this.finalCall(path, args, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(options.maxLength), allowNavigation: options.allowNavigation ?? false, hints: "never" });
         return this.decode(result, { path, args, maxLength: options.maxLength, allowDialog: options.dialog ?? false, textOnly: true, testWindowIndex: options.testWindowIndex }) as string;
     }
     /** Assigns `value` to the writable property named by `path` (the `call` tool's `value` field). */
     async set(path: string, value: unknown, options: { timeout?: number; testWindowIndex?: number } = {}): Promise<unknown> {
-        const result = await this.rawCall(path, undefined, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(undefined), hints: "never", value });
+        const result = await this.finalCall(path, undefined, { timeout: options.timeout ?? this.timeouts.request, maxLength: runnerCallMaxLength(undefined), hints: "never", value });
         return this.decode(result, { path, args: { value }, allowDialog: false, textOnly: false, testWindowIndex: options.testWindowIndex });
     }
     async rawCall(path?: string, args?: unknown, options: { timeout?: number; maxLength?: number; allowNavigation?: boolean; hints?: "always" | "never"; value?: unknown } = {}): Promise<{ isError?: boolean; content?: ContentBlock[]; _meta?: Record<string, unknown> }> {
@@ -81,15 +81,26 @@ export class McpClient {
         if (options.allowNavigation !== undefined) request.allowNavigation = options.allowNavigation;
         return await this.client.callTool({ name: "call", arguments: request }, undefined, { timeout: options.timeout ?? this.timeouts.request }) as { isError?: boolean; content?: ContentBlock[]; _meta?: Record<string, unknown> };
     }
+    /** `rawCall`, then `script.result` while the app answers "still running" without attention and the call's timeout lasts. Never repeats the call. */
+    private async finalCall(path: string | undefined, args: unknown, options: NonNullable<Parameters<McpClient["rawCall"]>[2]>): Promise<RawCallResult> {
+        const deadline = Date.now() + (options.timeout ?? this.timeouts.request);
+        const prefix = /^windows\[\d+\]\./.exec(path ?? "")?.[0] ?? "";
+        let reply = await this.rawCall(path, args, options);
+        for (;;) {
+            const { pending, attention } = readCallMeta(reply._meta);
+            const remaining = deadline - Date.now();
+            if (pending?.reason !== "running" || !pending.runId || attention.length || remaining <= PENDING_FOLLOW_MARGIN_MS) return reply;
+            reply = await this.rawCall(`${prefix}script.result`,
+                [pending.runId, { timeoutMs: remaining - PENDING_FOLLOW_MARGIN_MS }],
+                { timeout: remaining, maxLength: options.maxLength, hints: "never" });
+        }
+    }
     async listTools(): Promise<unknown> {
         if (!this.client) throw new Error("MCP connection is not healthy.");
         return this.client.listTools(undefined, { timeout: this.timeouts.request });
     }
     async image(path: string, args?: unknown, timeout = this.timeouts.request): Promise<McpImage | undefined> {
-        if (!this.client) throw new Error("MCP connection is not healthy.");
-        const request: Record<string, unknown> = { hints: "never", path };
-        if (args !== undefined) request.args = args;
-        const result = await this.client.callTool({ name: "call", arguments: request }, undefined, { timeout }) as { isError?: boolean; content?: ContentBlock[] };
+        const result = await this.finalCall(path, args, { timeout }) as { isError?: boolean; content?: ContentBlock[] };
         if (result.isError) throw this.serverError(path, args, result.content ?? []);
         const image = result.content?.find((block): block is ContentBlock & { type: "image"; mimeType: string; data: string } =>
             block.type === "image" && typeof block.mimeType === "string" && typeof block.data === "string");
@@ -115,7 +126,8 @@ export class McpClient {
             return { origin: classification.origin, cause: classification.cause };
         };
         if (meta.pending) {
-            if (allowDialog && meta.pending.kind === "dialog" && roles.every((role) => PENDING_DIALOG_ROLES.has(role))) {
+            const dialog = meta.pending.kind === "dialog" || meta.pending.reason === "dialog";
+            if (allowDialog && dialog && roles.every((role) => PENDING_DIALOG_ROLES.has(role) || role === "marker")) {
                 if (meta.attention.length) classifyAttentionMeta();
                 return { pending: true };
             }

@@ -27,8 +27,7 @@ ScriptRunner.runWithResult(script, page, language?)
        -> create ScriptContext
        -> scriptLibrary.transpileIfNeeded(script, language)
        -> scriptLibrary.prepare()
-       -> scriptEngine.compile(prepared)
-       -> scriptEngine.execute(compiled, context)
+       -> scriptEngine.execute(prepared, context)
        -> dispose ScriptContext in finally
     -> capture result or write result to grouped page
 ```
@@ -108,7 +107,7 @@ await processFiles();
 app.ui.notify("Done!", "success");
 ```
 
-Output is also automatically suppressed when a script writes to `page.grouped.content` directly (tracked via `GroupedPageWrapper`), or when the script accesses the `ui` global (see below).
+Output is also automatically suppressed when a script writes to `page.grouped.content` directly (tracked via `GroupedPageWrapper`), or when the script accesses a member of `ui` (see below).
 
 ### `ui` — Log View UI Facade
 
@@ -187,7 +186,7 @@ await ui.dialog.confirm(label);
 - For MCP scripts, console output is captured in both `consoleLogs` (returned to agent) and Log View (visible to user)
 - Suppress forwarding per-level with `ui.preventConsoleLog()`, `ui.preventConsoleWarn()`, `ui.preventConsoleError()`
 
-**Callable `ui()` yield:** The `ui` global is also callable — `await ui()` yields to the event loop (via `setTimeout(0)`), preventing long-running scripts from freezing the UI. This is implemented via a `Proxy` that delegates property access to `UiFacade` but treats function calls as event-loop yields.
+**Callable `ui()` yield:** `ui` is also callable — `await ui()` yields to the event loop (via `setTimeout(0)`), preventing long-running scripts from freezing the UI. This is implemented via a `Proxy` that delegates property access to `UiFacade` but treats function calls as event-loop yields.
 
 ```javascript
 for (const item of largeArray) {
@@ -618,7 +617,9 @@ const config = require("library/config");
 - **Context-bound require chain:** Each `ScriptContext` creates a `customRequire` function bound to itself. It's injected as the `require` local var in every script and module. When a module calls `require("library/X")`, it calls the context's `customRequire`, which sets `__activeScriptContext__`, calls native require, and the extension handler injects the same context's properties. Sub-modules get the same `customRequire` injected, so the chain propagates through the entire dependency tree.
 - **Entry-module cache:** `customRequire()` deletes the specific module from `require.cache` before loading, so that module is compiled with the current context's bindings. Transitive dependencies can remain cached until dirty preparation clears the full library root. This lets autoload reloads pick up changed dependencies before the next user run.
 - **Cache clearing on file changes:** `ScriptLibrary` owns a dirty flag, initially true. `prepare()` clears the full library cache and resets the flag when a library path exists and the flag is dirty. The file watcher marks it dirty after a library scan. With no library path, the flag stays dirty.
-- `ui` is excluded from both prefixes — it's a lazy getter on `globalThis` (stack-based per context) to avoid eagerly creating the Log View.
+- `ui` is in neither prefix list. It is a property of the context (`ScriptContext.ui`, a prototype getter over `ScriptUi` in `script-ui.ts`) and is never written to `globalThis`. The wrappers bind it one function further out than the script or module body, so either may declare its own `ui`:
+  - top-level script: `var ui=this.ui;return (async function() { <SCRIPT_PREFIX>` + body;
+  - library module (`wrapModuleCode`): `var ui=globalThis.__activeScriptContext__?.ui;return Reflect.apply(function __persephoneModule(exports,require,module,__filename,__dirname){<MODULE_CONTEXT_PREFIX>` + code + `},this,arguments);`. `userStackFrames` shows a `__persephoneModule` frame as `Object.<anonymous>` and drops the two frames under it: the inner call and Electron's own module wrapper.
 - When the library is not linked, `customRequire("library/...")` throws a descriptive error.
 
 Implementation: `ScriptLibrary.ts` owns lazy sucrase loading, TypeScript transpilation, library extension preparation, and cache invalidation. It supplies the synchronous transform getter to `library-require.ts`, which provides `registerLibraryExtensions()` (`.ts` and `.js` handlers via `require.extensions`), `resolveLibraryModule()` (path resolution), and `clearLibraryRequireCache()`. The existing path watcher remains in `library-require.ts` and clears old and new library roots. The `customRequire` function is created per-context in `ScriptContext.createCustomRequire()`.
@@ -822,11 +823,16 @@ The app-window host also exposes `clickAt({ x, y })` and
 `dragTo({ from, to })` in renderer viewport CSS pixels from the top-left; coordinate clicks bypass
 locator actionability, while coordinate drags use the shared trusted drag dispatch.
 
-`script.execute` and `script.result(runId, { timeoutMs? })` keep renderer script execution inside
-the default bridge timeout: each waits at most 25 seconds, below the 30-second bridge timeout.
-Execution that is still running or paused on a renderer dialog returns a pending handle; dialog
-pending results include attention, and repeated `script.result` polls keep the same `runId` until a
-completed result is consumed. The renderer retains a bounded set of handles with a five-minute TTL.
+`PendingCallRegistry` (`ai-vision/pending-calls.ts`) owns the run ids, the race between result, dialog and
+time, expiry and reading for every forwarded call. `script.execute` and `script.result(runId, { timeoutMs? })`
+answer "pending" themselves; every other call is raced in `aiCall` and answers
+`pending` with a `runId` when it opens a dialog or runs past its limit. That limit is `pendingAfterFor`
+(`shared/automation-timeouts.ts`): 25 seconds under the default 30-second bridge window, or two seconds before a
+declared window ends; main sends it as `pendingAfterMs`. A running entry is never removed. A finished one is
+freed five minutes after completion, at most 32 finished entries are kept, reading does not remove it, and a
+stored error is thrown again. A call's `ScriptContext` is disposed when the call ends, not when the answer
+leaves. A script result cut at `maxLength` is kept too and returns its `runId`, so `script.result` with a larger
+`maxLength` reads the rest without running the script again. Results exist only in the window that ran the call.
 
 `window.screen.recording` is a separate app-window capability alongside those automation
 operations. Script `start({ region, openPlayer?, hideStatusChrome? })` begins capture immediately for the full window,
@@ -1224,6 +1230,10 @@ the call arguments for every page spelling (`page`, `pages[i]`, `pages.activePag
 600 seconds. The same classifier decides whether the renderer waits for startup restore before resolving a path
 (`call-command.ts`). `toAgentMember` strips the policy fields so `$describe` output is unchanged.
 
+`CALL_PATH_POLICY` in the same file holds facts about full paths from the renderer root: `ownsPendingState`
+(`script.execute`, `script.result` answer "pending" themselves and skip the generic race) and fixed bridge windows
+for members that block until the user or an event answers (`events.wait`, `ui.guide.step`, `ui.guide.end`).
+
 Every `call` result also carries a structured `_meta` next to its text blocks, so a client never has to parse the
 prose. `buildCallMeta` (`src/main/mcp/tools/call-result-meta.ts`) writes `persephone/blocks` (the role of each content
 block), `persephone/resultType`, and, when they apply, `persephone/pending`, `persephone/attention` (text plus items
@@ -1274,7 +1284,7 @@ view entries by `viewId`, exposing safe fields plus `click(button)` and `cancel(
 `menus[0]` adapts the currently open application popup and its nested items with `click(label)`
 and `close()`. The password dialog adapter deliberately exposes no value. The renderer `call`
 entry collects these surfaces before returning and races a newly opened blocking dialog, returning
-an `ICallResult` with `pending: true` and `attention` while the underlying action remains in
+an `ICallResult` with `pending: true`, `attention` and `runId` (read with `script.result`) while the underlying action remains in
 progress; a subsequent call answers the live `dialogs[i]` node. Main merges tracked native-dialog
 attention into forwarded renderer results and turns only the typed renderer-RPC timeout error
 into a pending result while a native dialog is still active. Native dialogs are never driven by
@@ -1343,13 +1353,13 @@ canonical separators; URL schemes and archive inner paths keep their own spellin
 
 Located in `/src/renderer/scripting/script-engine.ts`.
 
-The stateless `scriptEngine` takes a `ScriptContext` parameter and does not create or own context. `compile(script)` classifies statement-leading input while retaining the original script. `execute(compiled, context)` tries expressions first and falls through to implicit-return statement handling only when the expression wrapper does not compile. A runtime error or rejection of the expression reaches the caller: falling through then would run the script a second time. The leaf `script-globals.ts` owns the ordered `SCRIPT_GLOBALS` list and generates `SCRIPT_PREFIX` and `MODULE_CONTEXT_PREFIX`; the engine owns the expression and implicit-return heuristics. The `execute(compiled, context)` signature remains unchanged.
+The stateless `scriptEngine` takes a `ScriptContext` parameter and does not create or own context. `execute(script, context)` runs an already transpiled script. What the script returns is decided by `compileScriptBody()` (`/src/shared/script-compiler.ts`), which the main-process engine (`main-script.ts`) uses too. It parses the code with acorn as the body of an async function and puts `return (` and `)` around exactly the returned value, so no line moves and nothing runs twice. The rules, in order: code that is one expression as a whole (tried when it does not parse as a body or starts with a block) is returned; code with its own `return` is unchanged; the last statement's expression is returned, including the unbraced branches of an `if`; a `{ … }` object that ends the code is returned; anything else (declarations, loops) is unchanged and gives `undefined`. The leaf `script-globals.ts` owns the ordered `SCRIPT_GLOBALS` list and generates `SCRIPT_PREFIX` and `MODULE_CONTEXT_PREFIX`.
 
-The engine also owns script line numbers. Every form is built by one wrapper, which names the source `persephone-script` (`SCRIPT_SOURCE_NAME`) and keeps the script's own lines in place; `SCRIPT_LINE_OFFSET` is the number of lines in front of them in a stack frame, so a change to the wrapper must change the constant. `toScriptError()` in `script-utils.ts` keeps the name and stack of a thrown `Error`, and `convertToText` subtracts the offset. V8 gives a `new Function` syntax error no position, so the engine takes one from `scriptLibrary.findSyntaxErrorPosition()`.
+The engine also owns script line numbers. Every form is built by one wrapper, which names the source `persephone-script` (`SCRIPT_SOURCE_NAME`) and keeps the script's own lines in place; `SCRIPT_LINE_OFFSET` is the number of lines in front of them in a stack frame, so a change to the wrapper must change the constant. `toScriptError()` in `script-utils.ts` keeps the name and stack of a thrown `Error`, and `convertToText` subtracts the offset. V8 gives a `new Function` syntax error no position, so both engines append the `(line:column)` that the compiler reports, both 1-based.
 
 ### Script library
 
-Located in `/src/renderer/scripting/ScriptLibrary.ts`. The `scriptLibrary` singleton owns lazy sucrase loading, `transpileIfNeeded()`, the initially dirty library cache flag, `invalidateLibraryCache()`, and `prepare()`. Top-level runs transpile TypeScript before preparation, then compile and execute through `scriptEngine`. Preparation loads sucrase, registers library extensions when a path exists, and clears the full cache only when dirty and a path exists.
+Located in `/src/renderer/scripting/ScriptLibrary.ts`. The `scriptLibrary` singleton owns lazy sucrase loading, `transpileIfNeeded()`, the initially dirty library cache flag, `invalidateLibraryCache()`, and `prepare()`. Top-level runs transpile TypeScript before preparation, then execute through `scriptEngine`. Preparation loads sucrase, registers library extensions when a path exists, and clears the full cache only when dirty and a path exists.
 
 ### ScriptRunner (orchestrator)
 
@@ -1390,14 +1400,14 @@ Located in `/src/renderer/scripting/ScriptContext.ts`.
 ```typescript
 const ctx = new ScriptContext({ page, origin: "user", libraryPath });
 // ... execute script via fn.call(ctx) ...
-ctx.dispose();  // restores previous ui getter, releases ViewModels, unsubscribes events
+ctx.dispose();  // releases ViewModels, unsubscribes events
 ```
 
 The constructor:
 
 1. Creates `releaseList` (shared cleanup array)
 2. Creates `AppWrapper` (always), `PageWrapper` (if page provided), and `io` namespace (`createIoNamespace()`) — stored as instance properties
-3. `origin` is one of `"user"`, `"agent"`, `"autoload"` or `"board"`; only `"agent"` sets `isMcp` (Log View start message, ui facade). The origin is also carried in `IAiCallContext` (`IScriptCallContext` requires it); `isAgentCaller` (`scripting/script-origin.ts`) is true for `"agent"` and `"board"`, and `AppWrapper`/`PageCollectionWrapper` derive `openedByAgent` from `"agent"` only. If `consoleLogs` array is provided, sets `this.console` to a capturing console that records `log`, `error`, `warn`, `info` calls. Otherwise uses native `console`. Capture is replaced with full forwarding when `ui` is accessed (see step 6).
+3. `origin` is one of `"user"`, `"agent"`, `"autoload"` or `"board"`; only `"agent"` sets `isMcp` (Log View start message, ui facade). The origin is also carried in `IAiCallContext` (`IScriptCallContext` requires it); `isAgentCaller` (`scripting/script-origin.ts`) is true for `"agent"` and `"board"`, and `AppWrapper`/`PageCollectionWrapper` derive `openedByAgent` from `"agent"` only. If `consoleLogs` array is provided, sets `this.console` to a capturing console that records `log`, `error`, `warn`, `info` calls. Otherwise uses native `console`. Capture is replaced with full forwarding when a member of `ui` is first accessed (see step 6).
    ```typescript
    interface ConsoleLogEntry {
        level: "log" | "error" | "warn" | "info";
@@ -1408,10 +1418,10 @@ The constructor:
    `ScriptRunner` passes `{ tipCollector }` as the call context even when the collector is undefined; callers that omit the option retain an undefined call context.
 4. Creates `customRequire` — a context-bound require function. Resolves `library/` paths to the library folder. Sets `globalThis.__activeScriptContext__` before calling native `require()` so extension handlers inject the correct context prefix. Always clears the specific module from `require.cache` before loading (always-fresh). If library not linked, throws a descriptive error.
 5. Adds `styledText` as an instance property
-6. **Stack-based `ui` getter** on `globalThis` — saves the previous `ui` property descriptor (if any, e.g., autoload's getter), then defines a new lazy getter via `Object.defineProperty`. Creates `UiFacade` on first access, then installs console forwarding. Must be on `globalThis` (not in prefix) to preserve laziness — `var ui=this.ui` would eagerly trigger the getter.
-7. `dispose()` restores the previous `ui` getter (or deletes if none), then releases all ViewModels and unsubscribes all event subscriptions made through `app.events`
+6. Creates a `ScriptUi` (`script-ui.ts`), whose callable proxy the `ui` getter returns. The first member read or write creates the `UiFacade` (and the Log View page), then installs console forwarding. It is a prototype getter, not an instance field, so enumerating or serializing the context does not open the Log View.
+7. `dispose()` releases all ViewModels and unsubscribes all event subscriptions made through `app.events`. `ui` keeps working in callbacks that run afterwards.
 
-**Context coexistence:** The stack-based `ui` getter ensures autoload's getter survives F5 script runs: F5 saves autoload's getter → defines its own → on dispose restores autoload's getter. Context properties (`app`, `page`, `customRequire`) are per-instance and don't use global state — no conflicts between contexts.
+**Context coexistence:** contexts may end in any order. `app`, `page`, `customRequire` and `ui` are all per-instance, so disposing one context changes nothing in another. A module uses the `ui` of the context that compiled it; an autoload module therefore logs through the autoload context's `ui`.
 
 ## Grouped Pages & Output Suppression
 
@@ -1486,12 +1496,14 @@ AutoloadRunner (scripting/)
     ├── markNeedsReload()  ← called by LibraryService on file changes
     │     └── Sets state.needsReload = true (reactive via TOneState)
     │
-    └── dispose()  ← ScriptContext.dispose() restores ui getter, unsubscribes all
+    └── dispose()  ← ScriptContext.dispose(), unsubscribes all; supersedes a load in progress
 ```
 
 **Bootstrap:** Deferred in `app.initEvents()` via `setTimeout(1500)` to not block window rendering.
 
 **Reload:** When `LibraryService` detects file changes, it calls `markNeedsReload()`. A yellow refresh button appears in the header (next to zoom indicator). User clicks to reload all scripts (disposes old context, loads fresh).
+
+**Latest load wins:** `dispose()` raises a generation number. A load that started before it (a second reload, or the library being unlinked) stops at its next check, disposes its own context, and changes no state and shows no notification.
 
 **Error handling:** All-or-nothing. If any `register()` throws, all subscriptions from all scripts are unsubscribed, error notification shown.
 
@@ -1545,10 +1557,11 @@ These files serve dual purpose: TypeScript type checking **and** IDE IntelliSens
 
 ```
 /src/renderer/scripting/
-├── script-engine.ts             # Top-level script compilation and execution heuristics
+├── script-engine.ts             # Top-level script execution and line offset
 ├── ScriptLibrary.ts             # Sucrase, transpilation, library registration and cache preparation
 ├── ScriptRunner.ts              # Orchestrator (context lifecycle, result handling)
 ├── ScriptContext.ts             # Execution scope (context proxy, cleanup)
+├── script-ui.ts                 # A context's `ui`: lazy facade, Log View page, console forwarding
 ├── AutoloadRunner.ts            # Autoload registration scripts from library/autoload/
 ├── script-utils.ts              # Utilities (convertToText)
 ├── transpile.ts                 # Script language predicate
@@ -1658,11 +1671,11 @@ Two injection mechanisms exist:
 - **Top-level scripts:** `SCRIPT_PREFIX` reads from `this` — `var app=this.app,page=this.page,io=this.io,styledText=this.styledText,preventOutput=this.preventOutput,require=this.customRequire,console=this.console;`
 - **Library modules (require'd):** `MODULE_CONTEXT_PREFIX` reads from `globalThis.__activeScriptContext__` — set by `customRequire()` during the synchronous `require()` call; only `require` and `console` have native-global fallbacks
 
-Both produce the same result: `app`, `page`, `io`, `styledText`, `preventOutput`, `require`, and `console` are available as local variables in scripts and modules. The `ui` global remains a separate lazy getter.
+Both produce the same result: `app`, `page`, `io`, `styledText`, `preventOutput`, `require`, and `console` are available as local variables in scripts and modules, as is `ui`, which each wrapper binds one function further out.
 
 - **`require()`** — context-bound `customRequire` on `ScriptContext`. Supports `library/` path resolution. Always clears specific module from cache before loading (always-fresh). Falls back to Node.js native `require` for non-library paths.
-- **`ui`** — lazy getter on `globalThis` (not a local variable, not in prefix). Stack-based: each `ScriptContext` saves the previous getter and restores it on dispose. Eagerly accessing `ui` creates a Log View page.
-- **Context coexistence** — multiple `ScriptContext` instances can coexist. Long-lived autoload context persists while short-lived F5 contexts come and go. Per-instance properties prevent interference. Stack-based `ui` getter ensures autoload's `ui` survives F5 dispose.
+- **`ui`** — a local variable bound to the context's `ui` proxy (not on `globalThis`, so a `.js` file outside the script library does not see it). Reading it opens nothing; reading or writing a member creates the Log View page.
+- **Context coexistence** — multiple `ScriptContext` instances can coexist. Long-lived autoload context persists while short-lived F5 contexts come and go, ending in any order. Per-instance properties prevent interference.
 - **Always-fresh modules** — library modules are reloaded on every `require()` call (cache cleared per-module). Modules cannot share state across script executions. Use `page.data` or `app.settings` for persistent state.
 - **Global pollution** — scripts run in sloppy mode. Unqualified assignments (`x = 5` without `var`/`let`/`const`) leak to `globalThis`. Use `let`/`const` to avoid this.
 
@@ -1718,6 +1731,8 @@ On the renderer side, `WorkerRunner` resolves the path on the real `proxyObj`, e
 ### Lifecycle
 
 - Each `runAsync` call spawns a fresh worker thread and terminates it after completion
+- A worker that exits without a result (for example `process.exit()`) rejects the call with an error
+- Closing or reloading the window that started a worker terminates it
 - The proxy object is wrapped in `Proxy.revocable()` — after completion, any access throws `TypeError`
 - Worker errors propagate to the renderer as rejected promises
 

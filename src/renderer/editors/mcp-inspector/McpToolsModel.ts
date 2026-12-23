@@ -2,6 +2,7 @@ import { TOneState } from "../../core/state/state";
 import { tryParseJson } from "../../core/utils/parse-utils";
 import { errMessage } from "../../../shared/utils";
 import { McpSession } from "./McpSession";
+import { readAllPages } from "./mcp-list-pages";
 
 export interface McpToolInfo {
     name: string;
@@ -43,7 +44,7 @@ export class McpToolsModel {
     loadTools = async (): Promise<void> => {
         const ctx = this.session.begin();
         if (!ctx) return;
-        await this.session.request(ctx, "tools/list", null, (client) => client.listTools(), {
+        await this.session.request(ctx, "tools/list", null, (client) => readAllPages("tools", (params) => client.listTools(params)), {
             onSuccess: (result) => {
                 const tools: McpToolInfo[] = (result.tools || []).map((t) => ({
                     name: t.name,

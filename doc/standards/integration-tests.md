@@ -6,6 +6,8 @@ The product runner in `src/main/test-mode/` and `src/test-host/` owns generic te
 context APIs, exact selection manifests, requirements, timeout scaling, page cleanup, screenshots,
 and per-invocation reports. The runner reads the `call` result's `_meta` (`persephone/blocks`, pending, attention,
 truncated, error code) and falls back to the agent-facing prose parse only for apps that do not send it.
+When a call answers "still running" with a `runId` and no attention, the runner follows it with
+`script.result` until the call's own timeout ends; it never repeats the call.
 `integration-test/run.mjs` is the suite wrapper: it owns test discovery,
 area and name filters, suite requirement tags, seed/profile lifecycle, HTTP fixtures, target choice,
 the optional `--baseline` comparison, and the aggregate suite report.

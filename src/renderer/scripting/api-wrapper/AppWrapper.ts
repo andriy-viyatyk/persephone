@@ -1,6 +1,7 @@
 import { mainOwnedRootOfPath } from "../../../shared/ai-vision-main-roots";
 import type { IScriptCallContext } from "../ai-vision/root";
 import { isAgentCaller } from "../script-origin";
+import type { ScriptOrigin } from "../script-origin";
 import { agentWindowView } from "./AgentWindowView";
 import { app } from "../../api/app";
 import { appServiceDescriptors, type AppServiceKey, type AppServiceSurface } from "../../api/app-service-registry";
@@ -113,6 +114,8 @@ class AppWrapperImplementation {
     private _events: unknown;
     private _fs?: typeof app.fs;
     private readonly releaseList: Array<() => void>;
+    /** `call()` keeps the caller's origin, so a board's script stays a board's. */
+    private readonly callerOrigin: ScriptOrigin;
 
     constructor(
         releaseList: Array<() => void>,
@@ -120,6 +123,7 @@ class AppWrapperImplementation {
         callContext: IScriptCallContext,
     ) {
         this.releaseList = releaseList;
+        this.callerOrigin = callContext.origin;
         this._pages = new PageCollectionWrapper(app.pages, releaseList, callContext, contextPage?.id);
         const agentCaller = isAgentCaller(callContext.origin);
         for (const { key } of appServiceDescriptors) {
@@ -197,7 +201,7 @@ class AppWrapperImplementation {
             // so it does not get the agent-facing default. See UNBOUNDED_CALL_MAX_LENGTH.
             maxLength: options?.maxLength ?? UNBOUNDED_CALL_MAX_LENGTH,
         };
-        const callContext = { timeoutMs: options?.timeoutMs, maxLength: request.maxLength };
+        const callContext = { origin: this.callerOrigin, timeoutMs: options?.timeoutMs, maxLength: request.maxLength };
         const result = await resolveCall(new AiRoot(this as unknown as AppWrapper, {
             page: this.contextPage,
             callContext,

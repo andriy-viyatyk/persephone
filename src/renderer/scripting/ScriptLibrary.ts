@@ -1,4 +1,3 @@
-import { errMessage } from "../../shared/utils";
 import { settings } from "../api/settings";
 import { clearLibraryRequireCache, registerLibraryExtensions } from "./library-require";
 
@@ -31,16 +30,6 @@ class ScriptLibrary {
         if (language !== "typescript") return script;
         const transform = await this.loadSucrase();
         return transform(script, { transforms: ["typescript"] }).code;
-    }
-
-    /** `(line:column)` of a syntax error in an already transpiled script; needs `prepare()` first. */
-    findSyntaxErrorPosition(script: string): string | undefined {
-        try {
-            this.sucraseTransform?.(script, { transforms: [] });
-        } catch (error) {
-            return /\(\d+:\d+\)/.exec(errMessage(error))?.[0];
-        }
-        return undefined;
     }
 
     async prepare(): Promise<void> {

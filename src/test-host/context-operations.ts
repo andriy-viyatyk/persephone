@@ -249,7 +249,8 @@ export function createContext(session: RunSession, lifetime: TestLifetime, ident
                 lifetime.assertActive();
                 if (!result || typeof result !== "object") throw new Error("Script did not return completed text.");
                 if ("isError" in result && result.isError) throw new Error(`Script failed: ${"text" in result ? String(result.text) : "unknown script error"}`);
-                if (("runId" in result && result.runId) || ("pending" in result && result.pending)) throw new Error(`Script is still pending (run ${"runId" in result ? result.runId : "unknown"}).`);
+                // A completed but cut result carries runId and is not pending.
+                if ("pending" in result && result.pending) throw new Error(`Script is still pending (run ${"runId" in result ? result.runId : "unknown"}).`);
                 if (!("text" in result) || typeof result.text !== "string") throw new Error("Script did not return completed text.");
                 return result.text;
             });

@@ -27,7 +27,7 @@ sequenceDiagram
         PW->>PW: Wrap EditorModel → IPage
 
         SC->>SC: Build context properties
-        Note right of SC: app, page, io, ai,<br/>customRequire, console,<br/>lazy ui getter
+        Note right of SC: app, page, io, ai,<br/>customRequire, console,<br/>lazy ui proxy
     end
 
     SC-->>SR: ScriptContext
@@ -35,7 +35,7 @@ sequenceDiagram
     rect rgb(240, 248, 255)
         Note over SR,GP: Script Execution
         SR->>SR: Wrap script in async function
-        Note right of SR: fn.call(context)<br/>SCRIPT_PREFIX reads from `this`<br/>+ implicit return
+        Note right of SR: fn.call(context)<br/>SCRIPT_PREFIX reads from `this`<br/>+ return inserted by<br/>compileScriptBody()
 
         SR->>SR: Execute script
 
@@ -69,7 +69,6 @@ sequenceDiagram
         SR->>SC: context.dispose()
         SC->>SC: Iterate releaseList
         Note right of SC: Unsubscribe event handlers<br/>from app.events.* subscriptions
-        SC->>SC: Restore previous ui getter
     end
 
     SR->>GP: Write result to grouped page

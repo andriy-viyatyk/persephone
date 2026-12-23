@@ -1,6 +1,6 @@
 import { errMessage } from "../../../shared/utils";
 import type { IAttentionItem, ICallAttention } from "../../../shared/mcp-result-type";
-import type { ICallRequest, ICallResult } from "ai-vision";
+import type { ICallResult } from "ai-vision";
 import { pages } from "../../api/pages";
 import { LogViewEditor } from "../../editors/log-view";
 import { isDialogEntry, isDialogResolved } from "../../editors/log-view/log-entry-types";
@@ -84,41 +84,12 @@ export function watchForPendingDialog(): DialogWatcher {
     };
 }
 
-/** Resolve an MCP call while observing renderer UI that may block the action. */
-export async function resolveWithAttention(
-    request: ICallRequest,
-    resolve: () => Promise<ICallResult>,
-    eventCursor = 0,
-): Promise<ICallResult> {
-    if (request.path === "script.execute" || request.path.startsWith("script.execute(")) {
-        return withAttentionAndEvents(await resolve(), eventCursor);
-    }
-    const watcher = watchForPendingDialog();
-    try {
-        const original = resolve();
-        // A pending response returns before the action's promise settles; prevent a later rejection
-        // from becoming unhandled while the original action remains alive in the renderer.
-        void original.catch((): undefined => undefined);
-        const raced = await Promise.race([original, watcher.pending]);
-        if ("pending" in raced && raced.pending === true) {
-            return withEvents({
-                path: request.path,
-                pending: true,
-                attention: collectAttention() ?? DIALOG_FALLBACK_ATTENTION,
-            }, eventCursor);
-        }
-        return withAttentionAndEvents(raced, eventCursor);
-    } finally {
-        watcher.dispose();
-    }
-}
-
-function withAttentionAndEvents(result: ICallResult, cursor: number): ICallResult {
+export function withAttentionAndEvents(result: ICallResult, cursor: number): ICallResult {
     const attention = collectAttention();
     return withEvents(attention ? { ...result, attention } : result, cursor);
 }
 
-function withEvents(result: ICallResult, cursor: number): ICallResult {
+export function withEvents(result: ICallResult, cursor: number): ICallResult {
     // A renderer restart creates a fresh EventLog whose sequence starts at 1; an old main-side
     // cursor ahead of this log can otherwise suppress every new event forever.
     const effectiveCursor = cursor > eventLog.lastSeq ? 0 : cursor;
