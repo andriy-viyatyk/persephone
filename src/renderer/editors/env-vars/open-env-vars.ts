@@ -15,7 +15,7 @@ import type { EnvVarsEditor } from "./EnvVarsEditor";
 // module dependency: the barrel re-exports board-vars-bridge.ts, which imports this file.
 // =============================================================================
 
-export async function openEnvVarsPage(namespace: string): Promise<void> {
+export async function openEnvVarsPage(namespace?: string): Promise<void> {
     const path = boardVars.filePath;
     if (!path) throw new Error("Board environment variables file is not configured.");
 
@@ -24,12 +24,21 @@ export async function openEnvVarsPage(namespace: string): Promise<void> {
     await app.events.openRawLink.sendAsync(
         createLinkData(path, {
             target: EditorId.envVarsView,
-            envNamespace: namespace,
+            ...(namespace ? { envNamespace: namespace } : {}),
             sourceId: "board-vars-show",
         }),
     );
 
     const { pages } = await import("../../api/pages");
     const page = pages.query.findPageByFilePath(path);
-    (page?.mainEditor as unknown as EnvVarsEditor | undefined)?.focusNamespace(namespace);
+    if (!page) throw new Error(`The environment variables file could not be opened: ${path}`);
+    // An existing page can still be restoring; a failed restore rejects here.
+    await page.restore.ready;
+    // An existing page keeps its editor when the file is opened again.
+    if (page.mainEditor?.editorId !== EditorId.envVarsView) await page.switchMainEditor(EditorId.envVarsView);
+    const editor = page.mainEditor;
+    if (editor?.editorId !== EditorId.envVarsView) {
+        throw new Error(`The environment variables file is open in an editor that was not switched: ${path}`);
+    }
+    if (namespace) (editor as unknown as EnvVarsEditor).focusNamespace(namespace);
 }

@@ -1,7 +1,7 @@
 # Persephone code review, 2026-12-21
 
-> **Status:** the roadmap ([§5](#5-proposed-roadmap)) is done, in EPIC-252 to EPIC-268 (2026-12-22 and 2026-12-23). Nine bugs of Appendix A were
-> never on the roadmap (EDC-B6, B7, B10, B15 to B17, EDT-B16, B20, B21) and follow in EPIC-269. The full UI suite has not run on this code yet.
+> **Status:** the roadmap ([§5](#5-proposed-roadmap)) is done, in EPIC-252 to EPIC-268 (2026-12-22 and 2026-12-23). Nine bugs of Appendix A that were
+> never on the roadmap (EDC-B6, B7, B10, B15 to B17, EDT-B16, B20, B21) are fixed in EPIC-269. The full UI suite has not run on this code yet.
 > Reviewed at commit `0bdca988` plus the uncommitted US-2437 audio work. Line numbers in the area reports drift; search
 > by symbol when they no longer match.
 
@@ -434,17 +434,17 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [SCR-B9](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | An expired MCP session is answered with 400, so clients do not reconnect |
 | [SCR-B10](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | The MCP Inspector mixes up saved stdio servers that share a command |
 | [SCR-B11](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | A transport warning kills a working MCP client connection and leaks it |
-| [EDC-B6](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | `persephone.pageState` of a content-host board is lost on restart, and its files stay in the cache |
-| [EDC-B7](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | One image that cannot be decoded blocks the final session save, and such pages no longer open |
+| [EDC-B6](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-269) | `persephone.pageState` of a content-host board is lost on restart, and its files stay in the cache |
+| [EDC-B7](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-269) | One image that cannot be decoded blocks the final session save, and such pages no longer open |
 | [EDC-B8](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-252) | Web Markdown can still make the app window load `file:` / UNC resources |
 | [EDC-B9](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-252) | Markdown breaks links and images that contain percent-escapes |
-| [EDC-B10](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Compare mode marks a file as modified when it only changed on disk |
+| [EDC-B10](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-269) | Compare mode marks a file as modified when it only changed on disk |
 | [EDC-B11](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-256) | Script and agent calls can overwrite a file the Grid could not read |
 | [EDC-B12](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-256) | Editing one cell can change the rest of a JSON file |
 | [EDC-B13](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-255) | Text typed while a changed file is being re-read is lost |
 | [EDC-B14](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-255) | One failed autosave turns autosave off for that page |
-| [EDC-B15](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Headings in Cyrillic and other non-Latin scripts have no anchors |
-| [EDC-B16](code-review-2026-12-21/08-editors-content.md) | Medium | Confirmed | Ctrl+F in Markdown and Ctrl+Z in image drawing do not work with a non-Latin keyboard layout |
+| [EDC-B15](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-269) | Headings in Cyrillic and other non-Latin scripts have no anchors |
+| [EDC-B16](code-review-2026-12-21/08-editors-content.md) | Medium | Fixed (EPIC-269) | Ctrl+F in Markdown and Ctrl+Z in image drawing do not work with a non-Latin keyboard layout |
 | [EDT-B4](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Removing a link's image never saves |
 | [EDT-B5](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Selecting a category also shows links of categories that only start with the same letters |
 | [EDT-B6](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Deleting one link without an id deletes all links without an id |
@@ -457,7 +457,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [EDT-B13](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | "Retry" on a folder that failed to refresh does nothing, and one local case never recovers |
 | [EDT-B14](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | A slow folder listing can replace the folder you moved to |
 | [EDT-B15](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | A failed file search says "No results" |
-| [EDT-B16](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Typing fast in a board's text setting can lose characters |
+| [EDT-B16](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-269) | Typing fast in a board's text setting can lose characters |
 | [UI-B2](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Global shortcuts work behind an open modal dialog |
 | [UI-B3](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Enter on Cancel submits the dialog |
 | [UI-B4](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Four dialogs show an empty title |
@@ -508,12 +508,12 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [AUT-B19](code-review-2026-12-21/06-automation-testing.md) | Low | Fixed (EPIC-266) | Two quick main-process rebuilds can start two dev apps |
 | [SCR-B12](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Fixed (EPIC-261) | Two first requests start two private MCP servers; the first one then refuses everything |
 | [SCR-B13](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Fixed (EPIC-261) | Smaller confirmed bugs |
-| [EDC-B17](code-review-2026-12-21/08-editors-content.md) | Low | Confirmed | Drawing on an image that appeared later lands in the wrong place |
+| [EDC-B17](code-review-2026-12-21/08-editors-content.md) | Low | Fixed (EPIC-269) | Drawing on an image that appeared later lands in the wrong place |
 | [EDT-B17](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | A tree rebuilt while you type in its search box shows the previous filter |
 | [EDT-B18](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | A folder that cannot be read looks empty |
 | [EDT-B19](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | Pasting into the same folder asks to overwrite, then does nothing |
-| [EDT-B20](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | `persephone.var.show()` fails when the variables file is open in another editor |
-| [EDT-B21](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | Failures in Browser Profiles settings are silent |
+| [EDT-B20](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-269) | `persephone.var.show()` fails when the variables file is open in another editor |
+| [EDT-B21](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-269) | Failures in Browser Profiles settings are silent |
 | [EDT-B22](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | Folder View `refresh()` does not refresh the page |
 | [UI-B9](code-review-2026-12-21/10-uikit-shell.md) | Low | Fixed (EPIC-262) | After a context-menu dialog closes, keyboard focus is lost |
 | [UI-B10](code-review-2026-12-21/10-uikit-shell.md) | Low | Fixed (EPIC-262) | Closing one of two dialogs takes focus from the other |

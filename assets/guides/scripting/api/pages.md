@@ -53,7 +53,7 @@ const folderPage = await app.pages.openFolder("C:/projects/my-app/src");
 console.log(folderPage?.editor?.id); // e.g. "git-tree" or a claimed board editor; a plain folder opens as an Explorer page
 ```
 
-### openFolder(folderPath) â†’ `Promise<IPage | undefined>`
+### openFolder(folderPath) → `Promise<IPage | undefined>`
 
 Open a directory. A plain folder opens as an Explorer page rooted at that folder. If Git Tree,
 Mneme, or a trusted board claims the folder, it opens in that editor instead. The returned page is

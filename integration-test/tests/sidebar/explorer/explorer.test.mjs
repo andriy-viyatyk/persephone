@@ -24,6 +24,7 @@ import {
 } from "../../helpers/sidebar-helpers.mjs";
 import { closePendingDialog, shellPagePath } from "../../helpers/shell-helpers.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
+import { pressLayoutKey, UKRAINIAN } from "../../helpers/layout-keys.mjs";
 
 // US-2447. Items named `persephone-ui-test-bin-*` skip the test trash folder and meet the real Recycle Bin.
 const BIN_PREFIX = "persephone-ui-test-bin-";
@@ -696,4 +697,15 @@ export default [
             await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
         }
     }, { requires: ["desktop", "windows"] }),
+
+    test("Keyboard layout: Ctrl+F searches the Explorer tree on a Ukrainian layout", async (ctx) => {
+        const fixture = await openExplorerFixture(ctx, "us-2533/explorer-find", { "top.txt": "Top level.\n" });
+        try {
+            await pressLayoutKey(ctx, '[data-type="tree-provider-view"]', "KeyF", UKRAINIAN.KeyF);
+            await ctx.waitFor((activeContext) => activeContext.app.window.screen.count('[data-name="tree-provider-search-input"]'),
+                (count) => count > 0, { timeout: 3000, message: "Ctrl+F on a Ukrainian layout opens the tree search" });
+        } finally {
+            await closeExplorerFixture(ctx, fixture);
+        }
+    }),
 ];

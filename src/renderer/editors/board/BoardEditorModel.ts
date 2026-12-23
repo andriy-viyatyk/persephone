@@ -225,7 +225,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             blockRestore: () => this.state.update((state) => { state.sourceRestoreBlocked = true; }),
         });
         this.pageStateStore = new BoardPageStateStore({
-            editorId: this.id,
+            editorId: () => this.id,
             boardRoot: () => this.state.get().boardRoot,
         });
         this.pageTitle = new BoardPageTitle({

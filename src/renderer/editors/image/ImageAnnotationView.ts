@@ -7,8 +7,6 @@ import "./ImageAnnotation.css";
 
 export interface ImageAnnotationViewProps {
     model: ImageAnnotationModel;
-    width: number;
-    height: number;
     /** The viewer element that receives pointer input, so a mark can start or run outside the image.
      *  Read once when the overlay mounts. */
     surface: () => HTMLElement;
@@ -44,7 +42,7 @@ export class ImageAnnotationView extends VanillaView<ImageAnnotationViewProps> {
         this.listen(surface, "pointercancel", this.onPointerCancel);
         this.listen(surface, "lostpointercapture", this.onLostCapture);
         this.render();
-        this.bind(this.props.model.state, (state) => ({ state, width: this.props.width, height: this.props.height }), () => this.render());
+        this.bind(this.props.model.state, (state) => ({ state }), () => this.render());
     }
 
     protected onUpdate(): void { this.render(); }
@@ -79,20 +77,24 @@ export class ImageAnnotationView extends VanillaView<ImageAnnotationViewProps> {
     }
 
     private cancel(): void { this.pointerId = undefined; this.props.model.cancelDraft(); this.render(); }
+    private get imageSize(): { width: number; height: number } {
+        return this.props.model.size ?? { width: 1, height: 1 };
+    }
     private toImagePoint(event: PointerEvent): { x: number; y: number } {
         const bounds = this.root.getBoundingClientRect();
-        const width = Math.max(1, this.props.width); const height = Math.max(1, this.props.height);
+        const { width, height } = this.imageSize;
         return clampToReach({
             x: (event.clientX - bounds.left) * width / Math.max(1, bounds.width),
             y: (event.clientY - bounds.top) * height / Math.max(1, bounds.height),
         }, width, height);
     }
     private render(): void {
-        const { width, height, model } = this.props;
+        const { model } = this.props;
+        const { width, height } = this.imageSize;
         // Crosshair only while drawing; otherwise the viewer's grab/grabbing cursor shows through.
         this.root.toggleAttribute("data-drawing", model.drawingMode);
         if (!this.svg) return;
-        this.svg.setAttribute("viewBox", `0 0 ${Math.max(1, width)} ${Math.max(1, height)}`);
+        this.svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
         const state = model.state.get();
         const marks = state.draft ? [...state.marks, state.draft] : state.marks;
         renderAnnotationSvg(this.svg, marks);
@@ -101,7 +103,7 @@ export class ImageAnnotationView extends VanillaView<ImageAnnotationViewProps> {
 
     private renderPaper(marks: readonly ImageAnnotationMark[]): void {
         if (!this.paper) return;
-        const width = Math.max(1, this.props.width); const height = Math.max(1, this.props.height);
+        const { width, height } = this.imageSize;
         const bounds = annotationCanvasBounds(marks, width, height);
         const extended = isCanvasExtended(bounds, width, height);
         this.paper.hidden = !extended;

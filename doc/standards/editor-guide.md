@@ -231,7 +231,8 @@ directly and keep the host view from `onMount` when imperative access is needed.
 
 These widgets are intentionally uncontrolled. `initialValue` or `initialOriginal` /
 `initialModified` is consumed once at mount; later prop changes do not reconcile content. When model
-state changes outside Monaco, call `host.setValue(next)` or `host.setDiffValues(original, modified)`.
+state changes outside Monaco, call `host.setValue(next)` or `host.setDiffValues(original, modified)`
+(`host.resetDiffValues` when the diff now shows another document and undo must not return).
 Do not compare or write through `host.getEditor()` yourself: the host compares with the current
 model, returns when the value is already equal, suppresses its own change callback during the write,
 uses Monaco `setValue` for read-only editors, and uses `executeEdits` plus `pushUndoStop` for editable
@@ -243,11 +244,10 @@ operations that the host does not expose. There is no `theme` prop because Monac
 host root is sized by CSS, and the single and diff hosts deliberately use separate root classes
 with their own flex-child width rules.
 
-Model ownership is explicit. `createModel` creates a model owned by the host. `setModel(model,
-"owned" | "borrowed")` releases an owned model it displaces; borrowed models remain the caller's
-responsibility and are never disposed by the host. The host detaches the widget before disposing
-owned models and defers disposal to a macrotask. For a diff editor, apply the same rule to the
-original and modified model pair.
+Model ownership is explicit. In the single-editor host, `createModel` creates a model owned by the
+host; `setModel(model, "owned" | "borrowed")` releases an owned model it displaces, and borrowed models
+remain the caller's responsibility. The diff host owns the pair it creates at mount and offers no model
+swapping. Both detach the widget before disposing owned models and defer disposal to a macrotask.
 
 The single-editor host also accepts an optional `modelUri` at mount and exposes
 `replaceModelUri(uri)` for an owner-controlled transition between an in-memory model and a

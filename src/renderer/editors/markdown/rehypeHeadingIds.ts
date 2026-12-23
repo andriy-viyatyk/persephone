@@ -11,8 +11,9 @@ import type { Root, Element, ElementContent } from "hast";
 const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 
 /**
- * GitHub-style heading slug: lowercase, drop everything except word characters,
- * spaces and hyphens, then turn whitespace into hyphens.
+ * GitHub-style heading slug: lowercase, drop everything except letters, marks,
+ * numbers and connector punctuation of any script, spaces and hyphens, then turn
+ * whitespace into hyphens. The character set is GitHub's and `scripts/docs-check.mjs`'s.
  *
  * Deliberately collapses hyphen runs where github-slugger would keep them
  * (`A — B` → `a-b`, not `a--b`): this function is applied to BOTH sides of the
@@ -28,9 +29,14 @@ export function slugifyHeading(text: string): string {
     return text
         .trim()
         .toLowerCase()
-        .replace(/[^\w\s-]/g, "")
+        .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\s-]/gu, "")
         .replace(/[\s-]+/g, "-")
         .replace(/^-+|-+$/g, "");
+}
+
+/** The rule before US-2533 (ASCII only). Kept so that links written against it still resolve. */
+function legacySlug(text: string): string {
+    return text.trim().toLowerCase().replace(/[^\w\s-]/g, "").replace(/[\s-]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
 /** Concatenated text content of a HAST element, skipping nothing. */
@@ -50,28 +56,35 @@ function textContent(node: Element | ElementContent): string {
 export function rehypeHeadingIds() {
     return (tree: Root) => {
         const used = new Map<string, number>();
-        walk(tree, used);
+        const usedLegacy = new Map<string, number>();
+        walk(tree, used, usedLegacy);
     };
 }
 
-function walk(node: Root | Element, used: Map<string, number>): void {
+function walk(node: Root | Element, used: Map<string, number>, usedLegacy: Map<string, number>): void {
     for (const child of node.children) {
         if (child.type !== "element") continue;
         if (HEADING_TAGS.has(child.tagName)) {
-            assignId(child, used);
+            assignId(child, used, usedLegacy);
         }
-        walk(child, used);
+        walk(child, used, usedLegacy);
     }
 }
 
-function assignId(heading: Element, used: Map<string, number>): void {
+function nextId(base: string, used: Map<string, number>): string | undefined {
+    if (!base) return undefined; // nothing to slug (e.g. an image-only heading)
+    const seen = used.get(base) ?? 0;
+    used.set(base, seen + 1);
+    return seen === 0 ? base : `${base}-${seen}`;
+}
+
+function assignId(heading: Element, used: Map<string, number>, usedLegacy: Map<string, number>): void {
     heading.properties ??= {};
     if (heading.properties.id) return; // author-supplied — leave alone
 
-    const base = slugifyHeading(textContent(heading));
-    if (!base) return; // nothing to slug (e.g. an image-only heading)
-
-    const seen = used.get(base) ?? 0;
-    used.set(base, seen + 1);
-    heading.properties.id = seen === 0 ? base : `${base}-${seen}`;
+    const text = textContent(heading);
+    const id = nextId(slugifyHeading(text), used);
+    const legacyId = nextId(legacySlug(text), usedLegacy);
+    if (id) heading.properties.id = id;
+    if (legacyId && legacyId !== id) heading.properties.dataLegacyAnchor = legacyId;
 }

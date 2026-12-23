@@ -1,12 +1,5 @@
 import { isMac, supportedPlatform } from "./platform";
-
-export type ShortcutModifier = "Alt" | "Shift";
-
-export interface ShortcutDescriptor {
-    readonly code: string;
-    readonly key: string;
-    readonly modifiers: readonly ShortcutModifier[];
-}
+import { isShortcutKey, letterShortcuts, shortcut, type ShortcutDescriptor } from "./shortcut-keys";
 
 export interface PrimaryModifierEvent {
     readonly ctrlKey: boolean;
@@ -15,19 +8,12 @@ export interface PrimaryModifierEvent {
 
 export interface ShortcutEvent extends PrimaryModifierEvent {
     readonly code: string;
+    readonly key: string;
     readonly altKey: boolean;
     readonly shiftKey: boolean;
 }
 
 export const primaryModifier = supportedPlatform === "darwin" && isMac ? "Cmd" : "Ctrl";
-
-function shortcut(
-    code: string,
-    key: string,
-    ...modifiers: ShortcutModifier[]
-): ShortcutDescriptor {
-    return { code, key, modifiers };
-}
 
 /** Shared identities for application shortcuts whose key handling is centrally owned. */
 export const keymap = {
@@ -40,7 +26,7 @@ export const keymap = {
     openFile: shortcut("KeyO", "O"),
     nextTheme: shortcut("BracketRight", "]", "Alt"),
     previousTheme: shortcut("BracketLeft", "[", "Alt"),
-    copyImage: shortcut("KeyC", "C"),
+    copyImage: letterShortcuts.copy,
 } as const;
 
 /** Selects only the platform's primary modifier flag; callers retain all other checks. */
@@ -50,7 +36,7 @@ export function isPrimaryModifier(event: PrimaryModifierEvent): boolean {
 
 /** Matches the descriptor's key and required modifiers without rejecting additional modifiers. */
 export function matchesShortcut(event: ShortcutEvent, descriptor: ShortcutDescriptor): boolean {
-    if (event.code !== descriptor.code || !isPrimaryModifier(event)) return false;
+    if (!isShortcutKey(event, descriptor) || !isPrimaryModifier(event)) return false;
     return descriptor.modifiers.every((modifier) => modifier === "Alt" ? event.altKey : event.shiftKey);
 }
 

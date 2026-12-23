@@ -2,14 +2,13 @@ import { api } from "../../../../ipc/renderer/api";
 import { t } from "../../../../shared/i18n/t";
 import { externalExecutableSetting } from "../../../api/settings/external-executable-settings";
 import { settings } from "../../../api/settings/settings";
-import { PathField, type PathFieldProps } from "./PathField";
+import { PathField } from "./PathField";
 import { appSettingsStore, type SettingsStore } from "./settings-store";
 
 /** Browse + clear path field for a user-configurable external executable; the text comes from the descriptor. */
 export function createExecutablePathField(config: {
     id: "tor.exe-path" | "vlc-path";
     host?: HTMLDivElement;
-    onError?: PathFieldProps["onError"];
 }): PathField {
     const text = externalExecutableSetting(config.id);
     return new PathField({
@@ -33,6 +32,6 @@ export function createExecutablePathField(config: {
         showPathTitle: true,
         host: config.host,
         fallback: "",
-        onError: config.onError,
+        reportErrors: true,
     });
 }

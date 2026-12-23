@@ -39,6 +39,11 @@ For centrally owned application shortcuts, define the shared descriptor in
 `src/shared/keymap.ts`. Match events and render shortcut labels from that descriptor so the key,
 required modifiers, and displayed primary modifier stay aligned across platforms.
 
+A letter shortcut is a descriptor in `letterShortcuts` (`src/shared/shortcut-keys.ts`), matched with
+`isShortcutKey`, `isCtrlShortcut` / `isPlainCtrlShortcut` or `matchesShortcut`, never by comparing `event.key`:
+a non-Latin layout types another letter. In the helpers the typed Latin letter decides, and the physical key counts only when the layout types no Latin letter. Refuse Alt
+(AltGr types letters and can arrive as Ctrl+Alt); `isShortcutKey` checks no modifiers, so the call site does.
+
 ### Use TypeScript for All New Code
 
 ```typescript
@@ -426,6 +431,9 @@ err instanceof Error ? err.message : String(err)   // verbose
 (err as Error).message                             // unsafe: `undefined` for a thrown string
 (err as Error)?.message || String(err)             // defensive but repetitive
 ```
+
+For a rejected `ipcRenderer.invoke` shown to the user, use `ipcErrorMessage(e)` from the same file: it also removes
+Electron's `Error invoking remote method` framing.
 
 `errMessage` lives in `shared/` because main, the renderer, and the board shim all need it.
 It deliberately checks for a string `.message` property **before** falling back to `String(e)`,

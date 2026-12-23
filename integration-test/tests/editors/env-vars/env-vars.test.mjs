@@ -1,5 +1,47 @@
 import { test } from "../../../lib/context.mjs";
 import { createStore, openEnvVarsFromSettings, restoreStore, screenSnapshot } from "./helpers.mjs";
+import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+
+/**
+ * The variables file open as text in one page and the fixture board in another, then
+ * \`persephone.var.show()\` from the board.
+ */
+async function showFromBoardOverTextPage(ctx, folder, edit, verify) {
+    const root = fixtureBoard(ctx, "bridge/bridge-board");
+    const namespace = await ctx.app.boardVars.namespaceFor(root);
+    // "aaa" sorts first, so it is selected unless show() selects the board's namespace.
+    const content = `${JSON.stringify({
+        "aaa-other": { default: { OTHER: "1" } },
+        [namespace]: { default: { TOKEN: "made-up" } },
+    }, null, 4)}\n`;
+    let store;
+    let textPage;
+    let board;
+    try {
+        store = await createStore(ctx, folder, "vars.env.json", content);
+        await ctx.app.pages.openFile(store.filePath);
+        const id = await ctx.waitFor("pages.activePage.id", Boolean);
+        textPage = { id };
+        await ctx.app.pages[id].editorSwitches.switchTo("monaco");
+        await ctx.waitFor(`pages[${JSON.stringify(id)}].editor.id`, (value) => value === "monaco");
+        await edit?.(id, namespace);
+        await trustFixtureBoard(ctx, root);
+        board = await openBoardPage(ctx, root);
+        const shown = await board.editor.evaluate(
+            "async () => { try { await window.persephone.var.show(); return 'shown'; } catch (error) { return String(error); } }",
+        );
+        ctx.expect(shown).toBe("shown");
+        await ctx.waitFor(`pages[${JSON.stringify(id)}].editor.id`, (value) => value === "env-vars-view");
+        ctx.expect(await ctx.app.pages.activePage.id).toBe(id);
+        await ctx.waitFor(`pages[${JSON.stringify(id)}].editor.selectedNamespace`, (value) => value === namespace);
+        await verify?.(id, store, content);
+    } finally {
+        await closeBoardPage(ctx, board?.id);
+        await untrustBoard(ctx, root);
+        if (textPage) await ctx.set(`pages[${JSON.stringify(textPage.id)}].content`, "{}\n").catch(() => {});
+        await restoreStore(ctx, store, textPage);
+    }
+}
 
 export default [
     test("Settings opens the Environment Variables editor and namespace/profile values persist", async (ctx) => {
@@ -103,5 +145,28 @@ export default [
         } finally {
             await restoreStore(ctx, store, page);
         }
+    }),
+
+    test("Variables page: show() switches a page that has the file open as text", async (ctx) => {
+        await showFromBoardOverTextPage(ctx, "us-2052/show-text");
+    }),
+
+    test("Variables page: show() keeps unsaved text edits of the variables file", async (ctx) => {
+        await showFromBoardOverTextPage(
+            ctx,
+            "us-2052/show-unsaved",
+            async (id, namespace) => {
+                await ctx.set(`pages[${JSON.stringify(id)}].content`, `${JSON.stringify({
+                    "aaa-other": { default: { OTHER: "1" } },
+                    [namespace]: { default: { TOKEN: "edited-not-saved" } },
+                }, null, 4)}\n`);
+                await ctx.waitFor(`pages[${JSON.stringify(id)}].modified`, (value) => value === true);
+            },
+            async (id, store, saved) => {
+                ctx.expect(await ctx.app.pages[id].editor.variables).toEqual([{ name: "TOKEN", value: "edited-not-saved" }]);
+                ctx.expect(await ctx.app.pages[id].modified).toBe(true);
+                ctx.expect(await ctx.app.fs.read(store.filePath)).toBe(saved);
+            },
+        );
     }),
 ];

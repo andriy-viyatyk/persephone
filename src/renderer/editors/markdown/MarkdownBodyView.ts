@@ -9,6 +9,7 @@ import { MinimapView } from "../../uikit/Minimap/MinimapView";
 import type { MinimapProps } from "../../uikit/Minimap/MinimapView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { Cleanup } from "../../../shared/disposable-store";
+import { isShortcutKey, letterShortcuts } from "../../../shared/shortcut-keys";
 import { FindBarView, type FindBarProps } from "../shared/FindBarView";
 import { MarkdownBlockView, type MarkdownBlockProps } from "./MarkdownBlockView";
 import type {
@@ -155,7 +156,8 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
     };
 
     private readonly onKeyDown = (event: KeyboardEvent): void => {
-        if (event.key === "f" && (event.ctrlKey || event.metaKey)) {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
+            && isShortcutKey(event, letterShortcuts.find)) {
             event.preventDefault();
             this.model.openSearch();
         } else if (event.key === "Escape" && this.model.state.get().searchVisible) {

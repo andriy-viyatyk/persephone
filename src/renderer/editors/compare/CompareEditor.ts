@@ -1,4 +1,3 @@
-import * as monaco from "monaco-editor";
 import type { TextFileEditorModelState, TextFileModel } from "../content-host/TextFileModel";
 import { pages } from "../../api/pages";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
@@ -8,6 +7,7 @@ import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { MonacoDiffEditorHostView } from "../shared/MonacoDiffEditorHostView";
 import { t } from "../../../shared/i18n/t";
+import { documentKind, type DocumentKind } from "../content-host/document-state";
 
 export interface CompareEditorProps {
     model: TextFileModel;
@@ -16,35 +16,20 @@ export interface CompareEditorProps {
     leftPageId: string;
 }
 
-interface CompareProjection {
-    content: string;
-    language?: string;
-    filePath?: string;
-    title: string;
-}
+const selectLabel = (s: TextFileEditorModelState) => s.filePath || s.title;
+const selectLanguage = (s: TextFileEditorModelState) => s.language;
+const selectDocument = (s: TextFileEditorModelState) => ({ content: s.content, password: s.password });
 
-function selectCompareProjection(state: TextFileEditorModelState): CompareProjection {
-    return {
-        content: state.content,
-        language: state.language,
-        filePath: state.filePath,
-        title: state.title,
-    };
-}
-
-function compareLabel(projection: CompareProjection): string {
-    return projection.filePath || projection.title;
+function hostProps(locked: boolean) {
+    return { options: { readOnly: locked, renderSideBySide: true, automaticLayout: true } };
 }
 
 export class CompareEditor extends VanillaView<CompareEditorProps> {
     private model: TextFileModel;
     private groupedModel: TextFileModel;
     private leftPageId: string;
-    private modelSubscription: (() => void) | undefined;
-    private groupedModelSubscription: (() => void) | undefined;
-    private originalModel: monaco.editor.ITextModel | undefined;
-    private modifiedModel: monaco.editor.ITextModel | undefined;
-    private currentLanguage: string | undefined;
+    private unbind: Array<() => void> = [];
+    private rightKind: DocumentKind = "plain";
 
     private readonly leftLabel: HTMLSpanElement;
     private readonly rightLabel: HTMLSpanElement;
@@ -65,8 +50,8 @@ export class CompareEditor extends VanillaView<CompareEditorProps> {
         this.groupedModel = props.groupedModel;
         this.leftPageId = props.leftPageId;
 
-        const initialLeftLabel = compareLabel(selectCompareProjection(props.model.state.get()));
-        const initialRightLabel = compareLabel(selectCompareProjection(props.groupedModel.state.get()));
+        const initialLeftLabel = selectLabel(props.model.state.get());
+        const initialRightLabel = selectLabel(props.groupedModel.state.get());
         this.leftLabel = createTextElement(initialLeftLabel, { truncate: true, color: "light" });
         this.leftLabel.dir = "rtl";
         this.leftLabel.title = initialLeftLabel;
@@ -82,11 +67,10 @@ export class CompareEditor extends VanillaView<CompareEditorProps> {
             onClick: () => pages.layout.exitCompareMode(this.leftPageId),
         }));
         this.diffHost = this.child(new MonacoDiffEditorHostView({
-            options: {
-                readOnly: false,
-                renderSideBySide: true,
-                automaticLayout: true,
-            },
+            ...hostProps(false),
+            initialOriginal: props.model.state.get().content,
+            initialModified: props.groupedModel.state.get().content,
+            language: props.model.state.get().language,
         }));
 
         const leftPanel = createPanelElement(
@@ -109,17 +93,10 @@ export class CompareEditor extends VanillaView<CompareEditorProps> {
         this.diffHost.mount();
         this.bindModels(this.model, this.groupedModel);
         this.diffHost.listenToModifiedContent(() => {
-            const modifiedEditor = this.diffHost.editor?.getModifiedEditor();
-            if (!modifiedEditor) return;
-            const newValue = modifiedEditor.getValue();
+            const newValue = this.diffHost.getEditor().getModifiedEditor().getValue();
             this.groupedModel.changeContent(newValue, true);
         });
-        this.own(() => {
-            this.modelSubscription?.();
-            this.groupedModelSubscription?.();
-            this.modelSubscription = undefined;
-            this.groupedModelSubscription = undefined;
-        });
+        this.own(() => this.unbindModels());
     }
 
     protected onUpdate(props: CompareEditorProps): void {
@@ -130,62 +107,54 @@ export class CompareEditor extends VanillaView<CompareEditorProps> {
     }
 
     private bindModels(model: TextFileModel, groupedModel: TextFileModel): void {
-        this.modelSubscription?.();
-        this.groupedModelSubscription?.();
+        this.unbindModels();
         this.model = model;
         this.groupedModel = groupedModel;
 
-        const leftProjection = selectCompareProjection(model.state.get());
-        const rightProjection = selectCompareProjection(groupedModel.state.get());
-        const language = leftProjection.language;
+        this.syncTexts(true);
+        this.applyLeftLabel(selectLabel(model.state.get()));
+        this.applyRightLabel(selectLabel(groupedModel.state.get()));
+        this.applyLanguage(selectLanguage(model.state.get()));
 
-        const previousModels = [this.originalModel, this.modifiedModel].filter(
-            (model): model is monaco.editor.ITextModel => model !== undefined,
-        );
-        if (previousModels.length > 0) {
-            // The widget defers disposal of its previous model references. Keep
-            // the host-owned models alive until that macrotask has run.
-            this.diffHost.setModel(null);
-            this.diffHost.releaseOwnedModels(previousModels);
-        }
-
-        this.originalModel = this.diffHost.createModel(leftProjection.content, language);
-        this.modifiedModel = this.diffHost.createModel(rightProjection.content, language);
-        this.currentLanguage = undefined;
-        this.diffHost.setModel({
-            original: this.originalModel,
-            modified: this.modifiedModel,
-        }, "owned");
-        this.applyLeftProjection(leftProjection);
-        this.applyRightProjection(rightProjection);
-
-        this.modelSubscription = this.ownSubscription(model.state.subscribe(
-            (projection) => this.applyLeftProjection(projection),
-            selectCompareProjection,
-        ));
-        this.groupedModelSubscription = this.ownSubscription(groupedModel.state.subscribe(
-            (projection) => this.applyRightProjection(projection),
-            selectCompareProjection,
-        ));
+        this.unbind = [
+            this.ownSubscription(model.state.subscribe(() => this.syncTexts(false), selectDocument)),
+            this.ownSubscription(groupedModel.state.subscribe(() => this.syncTexts(false), selectDocument)),
+            this.ownSubscription(model.state.subscribe((label) => this.applyLeftLabel(label), selectLabel)),
+            this.ownSubscription(groupedModel.state.subscribe((label) => this.applyRightLabel(label), selectLabel)),
+            this.ownSubscription(model.state.subscribe((language) => this.applyLanguage(language), selectLanguage)),
+        ];
     }
 
-    private applyLeftProjection(projection: CompareProjection): void {
-        this.updateLabel(this.leftLabel, compareLabel(projection));
-        if (this.originalModel && this.originalModel.getValue() !== projection.content) {
-            this.originalModel.setValue(projection.content);
-        }
-        if (!this.originalModel || !this.modifiedModel || !projection.language) return;
-        if (this.currentLanguage === projection.language) return;
-        monaco.editor.setModelLanguage(this.originalModel, projection.language);
-        monaco.editor.setModelLanguage(this.modifiedModel, projection.language);
-        this.currentLanguage = projection.language;
+    private unbindModels(): void {
+        this.unbind.forEach((unsubscribe) => unsubscribe());
+        this.unbind = [];
     }
 
-    private applyRightProjection(projection: CompareProjection): void {
-        this.updateLabel(this.rightLabel, compareLabel(projection));
-        if (this.modifiedModel && this.modifiedModel.getValue() !== projection.content) {
-            this.modifiedModel.setValue(projection.content);
+    /** A locked right side is read-only. A change of kind (locked, unlocked, plain) replaces the text: undo must
+     *  not bring plain text back into a locked document. */
+    private syncTexts(replace: boolean): void {
+        const left = this.model.state.get();
+        const right = this.groupedModel.state.get();
+        const kind = documentKind(right.content, right.password);
+        if (replace || kind !== this.rightKind) {
+            this.rightKind = kind;
+            this.diffHost.update(hostProps(kind === "locked"));
+            this.diffHost.resetDiffValues(left.content, right.content);
+        } else {
+            this.diffHost.setDiffValues(left.content, right.content);
         }
+    }
+
+    private applyLeftLabel(label: string): void {
+        this.updateLabel(this.leftLabel, label);
+    }
+
+    private applyRightLabel(label: string): void {
+        this.updateLabel(this.rightLabel, label);
+    }
+
+    private applyLanguage(language: string | undefined): void {
+        if (language) this.diffHost.setLanguage(language);
     }
 
     private updateLabel(element: HTMLSpanElement, label: string): void {

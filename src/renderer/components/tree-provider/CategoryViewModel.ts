@@ -20,6 +20,7 @@ import { joinTreeChild } from "./tree-path";
 import { parentRowFor } from "../../content/tree-providers/parent-row";
 import { LatestRequest } from "../../core/utils/latest-request";
 import { errMessage } from "../../../shared/utils";
+import { isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
 
 // =============================================================================
 // Types
@@ -422,7 +423,7 @@ export class CategoryViewModel extends TComponentModel<
         })) return;
 
         if (!this.props.multiSelect) return;
-        if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a") {
+        if (isPlainCtrlShortcut(e, letterShortcuts.selectAll)) {
             e.preventDefault();
             this.setSelection(this.state.get().filteredItems.map((i) => i.href));
             return;

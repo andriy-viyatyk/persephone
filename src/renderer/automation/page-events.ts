@@ -9,7 +9,7 @@ import {
     type PageEventsSnapshot,
 } from "../../ipc/browser-ipc";
 import { buildSnapshot, detectOverlay, type SnapshotOptions as SnapshotBuildOptions } from "./snapshot";
-import { errMessage } from "../../shared/utils";
+import { ipcErrorMessage } from "../../shared/utils";
 import type { IAutomationTarget } from "./types";
 
 
@@ -57,7 +57,7 @@ export async function withAutomationActivity<T>(
     } catch (error: unknown) {
         // The pending-dialog preflight rejects here; hand the agent its message without
         // Electron's "Error invoking remote method '…': Error: " framing.
-        throw new Error(errMessage(error).replace(/^Error invoking remote method '[^']*': (?:Error: )?/, ""), { cause: error });
+        throw new Error(ipcErrorMessage(error), { cause: error });
     }
     try {
         return await operation();

@@ -3,6 +3,7 @@ import { treeActionPolicy } from "../../content/tree-providers/tree-provider-cap
 import { ProviderItemController } from "./provider-item-controller";
 import { resolveDropTarget } from "./tree-drop-actions";
 import { sameHref } from "./href-utils";
+import { isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
 
 export interface TreeClipboardKeyDownOptions {
     event: KeyboardEvent;
@@ -19,10 +20,10 @@ export interface TreeClipboardKeyDownOptions {
 
 export function handleTreeClipboardKeyDown(options: TreeClipboardKeyDownOptions): boolean {
     const { event, provider, selected, primary, copyItems, paste, pasteDirectory, stopPropagation = true } = options;
-    if (ProviderItemController.isEditableTarget(event)
-        || !event.ctrlKey || event.altKey || event.shiftKey) return false;
-    const key = event.key.toLowerCase();
-    if (key !== "c" && key !== "x" && key !== "v") return false;
+    if (ProviderItemController.isEditableTarget(event)) return false;
+    const action = (["copy", "cut", "paste"] as const)
+        .find((name) => isPlainCtrlShortcut(event, letterShortcuts[name]));
+    if (!action) return false;
     const policy = treeActionPolicy(provider);
     if (!policy.canCopy) return false;
     const consume = () => {
@@ -31,16 +32,16 @@ export function handleTreeClipboardKeyDown(options: TreeClipboardKeyDownOptions)
         return true;
     };
 
-    if (key === "v") {
+    if (action === "paste") {
         if (!policy.canPaste) return false;
         void paste(pasteDirectory ?? (primary ? resolveDropTarget(provider, primary).path : provider.rootPath));
         return consume();
     }
     if (!selected.length) return false;
     const hasRoot = selected.some((item) => sameHref(item.href, provider.rootPath));
-    if (hasRoot && key === "c" && !policy.canCopyRoot) return false;
-    if (hasRoot && key === "x") return false;
-    if (key === "x" && !policy.canCut) return false;
-    void copyItems(selected, key === "x");
+    if (hasRoot && action === "copy" && !policy.canCopyRoot) return false;
+    if (hasRoot && action === "cut") return false;
+    if (action === "cut" && !policy.canCut) return false;
+    void copyItems(selected, action === "cut");
     return consume();
 }

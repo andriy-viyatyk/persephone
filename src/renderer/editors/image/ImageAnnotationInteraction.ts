@@ -1,5 +1,6 @@
 import { pages } from "../../api/pages";
 import { isPrimaryModifier, primaryModifier } from "../../../shared/keymap";
+import { isShortcutKey, letterShortcuts } from "../../../shared/shortcut-keys";
 import type { ImageAnnotationModel } from "./ImageAnnotationModel";
 
 export class ImageAnnotationInteraction {
@@ -11,8 +12,9 @@ export class ImageAnnotationInteraction {
             const primary = isPrimaryModifier(event);
             if (primary) model.setHeld(true);
             else model.setHeld(event.ctrlKey || event.metaKey);
-            if (primary && event.key.toLowerCase() === "z" && model.drawingMode) {
+            if (primary && !event.altKey && isShortcutKey(event, letterShortcuts.undo) && model.drawingMode) {
                 event.preventDefault();
+                event.stopPropagation();
                 model.undo();
             }
         };

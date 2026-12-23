@@ -36,7 +36,8 @@ conversion.
 Renderer paths go through `src/renderer/core/utils/file-path.ts`, which uses the current platform's native path
 semantics. Backslashes are separators on Windows and ordinary filename characters on POSIX; path comparisons
 preserve case on POSIX. Application shortcuts whose identities are centrally owned use `src/shared/keymap.ts` for
-their key, modifiers, and display label, with `Ctrl` as the primary modifier except on macOS (`Cmd`).
+their key, modifiers, and display label, with `Ctrl` as the primary modifier except on macOS (`Cmd`). Letter shortcuts
+match on any keyboard layout through `src/shared/shortcut-keys.ts`.
 
 Coding rules for platform code are in [coding-style.md](../standards/coding-style.md#platform-specific-behavior).
 

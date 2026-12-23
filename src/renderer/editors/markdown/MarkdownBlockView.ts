@@ -118,12 +118,18 @@ function findAnchorTarget(root: HTMLElement, fragment: string): HTMLElement | nu
     const caseInsensitive = withId.find((el) => el.id.toLowerCase() === lower);
     if (caseInsensitive) return caseInsensitive;
 
-    const slug = slugifyHeading(fragment);
-    if (!slug) return null;
-    const headings = Array.from(
-        root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"),
-    );
-    return headings.find((heading) => slugifyHeading(heading.textContent || "") === slug) ?? null;
+    const comparable = (text: string) => slugifyHeading(text).normalize("NFC");
+    const slug = comparable(fragment);
+    if (slug) {
+        const headings = Array.from(
+            root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"),
+        );
+        const match = headings.find((heading) => comparable(heading.textContent || "") === slug);
+        if (match) return match;
+    }
+    // A link written for the ASCII-only slugs (`#rsum` for "Résumé", `#2` for "Крок 2").
+    return Array.from(root.querySelectorAll<HTMLElement>("[data-legacy-anchor]"))
+        .find((element) => element.dataset.legacyAnchor === lower) ?? null;
 }
 
 function childNamespace(namespace: HastNamespace, tagName: string): HastNamespace {

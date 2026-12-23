@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 
@@ -17,6 +17,38 @@ async function closePage(ctx, page) {
         if (editorId === "monaco") await ctx.app.pages[page.id].editor.saveFile();
     }
     await ctx.app.pages.closePage(page.id);
+}
+
+const MODIFIED_SIDE = '[data-name="compare-root"] .monaco-diff-editor .editor.modified';
+
+const waitForModifiedSide = (ctx, text) => ctx.waitFor(
+    (active) => active.app.window.screen.evaluate(`() => Array.from(document.querySelectorAll('${MODIFIED_SIDE} .view-line')).map((line) => line.textContent).join('\\n').replaceAll(String.fromCharCode(160), ' ')`),
+    (rendered) => rendered.includes(text),
+    { message: `the right side shows ${JSON.stringify(text)}` },
+);
+
+/** Two unmodified files in compare mode. The files are written with node's fs, as another program would. */
+async function withComparedFiles(ctx, folder, rightContent, body) {
+    let left;
+    let right;
+    try {
+        const directory = ctx.fixture(folder);
+        mkdirSync(directory, { recursive: true });
+        const leftPath = path.join(directory, "left.txt");
+        const rightPath = path.join(directory, "right.txt");
+        writeFileSync(leftPath, "left first\nshared\n");
+        writeFileSync(rightPath, rightContent);
+        left = await ctx.app.pages.openFile(leftPath);
+        right = await ctx.app.pages.openFile(rightPath);
+        await ctx.app.pages.group(left.id, right.id);
+        await ctx.app.pages.compare.enter(left.id);
+        await ctx.waitFor((active) => active.app.pages.compare.pairs, (pairs) => pairs.length === 1);
+        await waitForModifiedSide(ctx, "shared");
+        await body({ rightPath, rightId: right.id, node: ctx.handle(ctx.app.pages[right.id]) });
+    } finally {
+        await closePage(ctx, right);
+        await closePage(ctx, left);
+    }
 }
 
 export default [
@@ -55,6 +87,70 @@ export default [
             await closePage(ctx, right);
             await closePage(ctx, left);
         }
+    }),
+
+    test("Compare sync: a change by another program is shown and does not mark the page modified", async (ctx) => {
+        await withComparedFiles(ctx, "us-2532/external", "right original\nshared\n", async ({ rightPath, node }) => {
+            writeFileSync(rightPath, "disk first\nshared\n");
+            await waitForModifiedSide(ctx, "disk first");
+            ctx.expect(await node.modified).toBe(false);
+
+            writeFileSync(rightPath, "disk second, longer\nshared\n");
+            await waitForModifiedSide(ctx, "disk second");
+            ctx.expect(await node.modified).toBe(false);
+            ctx.expect(await node.content).toBe("disk second, longer\nshared\n");
+        });
+    }),
+
+    test("Compare sync: typing after a disk change keeps the new line endings of the file", async (ctx) => {
+        await withComparedFiles(ctx, "us-2532/typing", "right original\nshared\n", async ({ rightPath, node }) => {
+            writeFileSync(rightPath, "disk text\r\nshared\r\n");
+            await waitForModifiedSide(ctx, "disk text");
+            ctx.expect(await node.modified).toBe(false);
+
+            const screen = ctx.app.window.screen;
+            await screen.click(`${MODIFIED_SIDE} .view-lines`);
+            await screen.pressKey("Control+Home");
+            await screen.pressKey("x");
+            await ctx.waitFor(() => node.modified, (modified) => modified === true);
+            await node.editor.saveFile();
+            await ctx.waitFor(
+                () => readFileSync(rightPath, "utf8"),
+                (saved) => saved === "xdisk text\r\nshared\r\n",
+                { timeout: 5000, message: "the file holds the typed text with CRLF line endings" },
+            );
+            ctx.expect(await node.modified).toBe(false);
+        });
+    }),
+
+    test("Compare sync: a file that becomes locked cannot be typed into, and undo does not bring its plain text back", async (ctx) => {
+        await withComparedFiles(ctx, "us-2532/locked", "right original\nshared\n", async ({ rightPath, node }) => {
+            const locked = await ctx.callText("shell.encryption.encrypt", ["right original\nshared\n", "US-2532 made-up password"]);
+            writeFileSync(rightPath, locked);
+            await waitForModifiedSide(ctx, locked.slice(0, 20));
+
+            const screen = ctx.app.window.screen;
+            await screen.click(`${MODIFIED_SIDE} .view-lines`);
+            await screen.pressKey("Control+Home");
+            await screen.pressKey("x");
+            await screen.pressKey("Control+z");
+            ctx.expect(await node.content).toBe(locked);
+            ctx.expect(await node.modified).toBe(false);
+        });
+    }),
+
+    test("Compare sync: a rename does not mark a file with mixed line endings modified", async (ctx) => {
+        const mixed = "first\r\nshared\nlast\r\n";
+        await withComparedFiles(ctx, "us-2532/mixed", mixed, async ({ rightPath, rightId, node }) => {
+            ctx.expect(await node.modified).toBe(false);
+            await node.editor.renameFile("renamed.txt");
+            await ctx.waitFor(
+                (active) => active.app.window.screen.evaluate(`() => document.querySelector('[data-name="compare-root"]').textContent`),
+                (text) => text.includes("renamed.txt"),
+            );
+            ctx.expect(await ctx.app.pages[rightId].modified).toBe(false);
+            ctx.expect(readFileSync(path.join(path.dirname(rightPath), "renamed.txt"), "utf8")).toBe(mixed);
+        });
     }),
 
     test("Git Diff shows committed and working revisions and saves edits from the working side", async (ctx) => {

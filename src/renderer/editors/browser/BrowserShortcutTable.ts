@@ -1,3 +1,5 @@
+import { isCtrlShortcut, isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
+
 type BrowserShortcutScope = "root" | "global" | "both";
 
 interface BrowserShortcut {
@@ -29,12 +31,12 @@ export class BrowserShortcutTable {
         this.shortcuts = [
             {
                 scope: "root",
-                matches: (event) => event.ctrlKey && event.key === "l",
+                matches: (event) => isPlainCtrlShortcut(event, letterShortcuts.focusAddress),
                 run: actions.focusUrlInput,
             },
             {
                 scope: "both",
-                matches: (event) => event.ctrlKey && event.key.toLowerCase() === "f",
+                matches: (event) => isCtrlShortcut(event, letterShortcuts.find),
                 run: actions.openFind,
             },
             {
@@ -49,12 +51,12 @@ export class BrowserShortcutTable {
             },
             {
                 scope: "global",
-                matches: (event) => event.key.toLowerCase() === "r" && event.ctrlKey && !event.shiftKey,
+                matches: (event) => isCtrlShortcut(event, letterShortcuts.reload) && !event.shiftKey,
                 run: actions.reloadOrStop,
             },
             {
                 scope: "global",
-                matches: (event) => event.key.toLowerCase() === "r" && event.ctrlKey && event.shiftKey,
+                matches: (event) => isCtrlShortcut(event, letterShortcuts.reload) && event.shiftKey,
                 run: actions.hardReload,
             },
             {

@@ -55,13 +55,8 @@ class BoardVarsAdmin {
      *  (a board always knows its own namespace). */
     show = async (namespace?: string): Promise<void> => {
         await this.ensureReady();
-        if (namespace) {
-            const { openEnvVarsPage } = await import("../../editors/env-vars/open-env-vars");
-            await openEnvVarsPage(namespace);
-        } else {
-            const { app } = await import("../app");
-            await app.openRawLink(boardVars.filePath, { editor: "env-vars-view" });
-        }
+        const { openEnvVarsPage } = await import("../../editors/env-vars/open-env-vars");
+        await openEnvVarsPage(namespace);
     };
 }
 

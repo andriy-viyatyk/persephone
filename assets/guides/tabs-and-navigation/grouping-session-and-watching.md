@@ -27,6 +27,8 @@ When two text files are grouped, a **Compare** button appears in the toolbar. Cl
 - Side-by-side comparison using Monaco's diff editor
 - Additions, deletions, and modifications are highlighted
 - Navigate between changes
+- A change on disk is shown without marking the file as modified, and line endings are kept
+- The right side is read-only while its file is locked (encrypted)
 
 
 ## Session Restore

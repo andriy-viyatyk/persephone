@@ -29,6 +29,7 @@ Shared code with no other area, preload, scripts, configuration, sidecar crates 
 | Shared cleanup store (function/object disposables, child stores, early release, ordered error-isolated drain) | `/src/shared/disposable-store.ts` |
 | `execute()` handle state machine (`createExecuteHandle`, `RunnerError`) shared by the renderer IPC and board port clients | `/src/shared/execute-handle.ts` |
 | Shared application shortcut identities, matching and labels | `/src/shared/keymap.ts` |
+| Letter shortcuts and layout-independent key matching (`letterShortcuts`, `isShortcutKey`, `isCtrlShortcut`); no imports | `/src/shared/shortcut-keys.ts` |
 | Cross-process file, URL, and diff launch-input contract | `/src/shared/launch-input.ts` |
 | Shared microphone-cleaning types, tuning defaults, range, and settings normalization | `/src/shared/microphone-cleaning-types.ts` |
 | Shared notification-click observation and browser/board focus restoration | `/src/shared/notification-click-observer.ts`, `/src/preload-webview/notification-click.ts`, `/src/renderer/editors/browser/browser-notification-focus.ts`, `/src/renderer/editors/board/frame/board-notification-focus.ts` |
@@ -45,7 +46,7 @@ Shared code with no other area, preload, scripts, configuration, sidecar crates 
 | Automatic integration-test platform requirements | `/src/shared/test-requirements.ts` |
 | Tool definition of local toolsets and catalog summaries | `/src/shared/tools/tools-manifest.ts` |
 | Shared types (IEditorState) | `/src/shared/types.ts` |
-| Cross-process helpers: `debounce`, `concatChunks`, and `errMessage`, the one way to turn a caught value into a message | `/src/shared/utils.ts` |
+| Cross-process helpers: `debounce`, `concatChunks`, `errMessage` (caught value to message) and `ipcErrorMessage` (rejected IPC invoke) | `/src/shared/utils.ts` |
 | SemVer parsing and comparison (`parseVersion`, `compareVersions` returns 1 when the second argument is newer) | `/src/shared/version-utils.ts` |
 | Voice Typing shortcut normalization shared by settings and main-process key routing, including right Ctrl and Shift+right Ctrl tap bindings | `/src/shared/voice-typing-shortcut.ts` |
 | Departed-page rule for reading window-state files (`movingTo`) | `/src/shared/window-state.ts` |

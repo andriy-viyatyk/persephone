@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { close, open } from "../../helpers/pilot-helpers.mjs";
+import { pressLayoutKey, UKRAINIAN } from "../../helpers/layout-keys.mjs";
 
 async function openMarkdown(ctx, folder, filename, content) {
     return open(ctx, `${folder}/${filename}`, content, "md-view");
@@ -13,6 +14,26 @@ async function closePage(ctx, page) {
         await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].modified, (modified) => modified === false);
     }
     if (page) await close(ctx, page.id);
+}
+
+/** Click an in-page link and wait until the heading (the `index`-th with this text) is at the top of the preview. */
+async function followAnchor(ctx, pageId, href, heading, index) {
+    const scope = `[data-page-id="${pageId}"]`;
+    await ctx.waitFor((activeContext) => activeContext.app.window.screen.evaluate(`() => {
+        const scroll = document.querySelector('${scope} [data-name="markdown-scroll"]');
+        const link = Array.from(scroll?.querySelectorAll("a[href]") ?? [])
+            .find((anchor) => decodeURIComponent(anchor.getAttribute("href")) === ${JSON.stringify(href)});
+        if (!link) return false;
+        scroll.scrollTop = 0;
+        link.click();
+        return true;
+    }`), Boolean, { message: `the link ${href} is rendered` });
+    await ctx.waitFor((activeContext) => activeContext.app.window.screen.evaluate(`() => {
+        const scroll = document.querySelector('${scope} [data-name="markdown-scroll"]');
+        const target = Array.from(scroll.querySelectorAll("h2"))
+            .filter((element) => element.textContent.trim() === ${JSON.stringify(heading)})[${index}];
+        return Math.abs(target.getBoundingClientRect().top - scroll.getBoundingClientRect().top);
+    }`), (distance) => distance < 40, { timeout: 3000, message: `${href} scrolls to "${heading}" number ${index + 1}` });
 }
 
 export default [
@@ -259,6 +280,92 @@ export default [
             );
             ctx.expect(html).toContain("<h1");
             ctx.expect(await ctx.app.pages[page.id].modified).toBe(true);
+        } finally {
+            await closePage(ctx, page);
+        }
+    }),
+
+    test("Heading anchors: table-of-contents links scroll to Cyrillic headings, also a repeated one", async (ctx) => {
+        const filler = (part) => Array.from({ length: 30 }, (_, index) => `Filler ${part} ${index + 1}.\n`);
+        let page;
+        try {
+            page = await openMarkdown(ctx, "us-2533/cyrillic", "toc.md", [
+                "# Зміст",
+                "",
+                "- [Встановлення](#встановлення)",
+                "- [Налаштування, друге](#налаштування-1)",
+                "",
+                ...filler("a"),
+                "## Встановлення",
+                "",
+                ...filler("b"),
+                "## Налаштування",
+                "",
+                ...filler("c"),
+                "## Налаштування",
+                "",
+                ...filler("d"),
+            ].join("\n"));
+
+            await followAnchor(ctx, page.id, "#встановлення", "Встановлення", 0);
+            await followAnchor(ctx, page.id, "#налаштування-1", "Налаштування", 1);
+        } finally {
+            await closePage(ctx, page);
+        }
+    }),
+
+    test("Heading anchors: old ASCII links to accented and mixed-script headings still work", async (ctx) => {
+        const filler = (part) => Array.from({ length: 30 }, (_, index) => `Filler ${part} ${index + 1}.\n`);
+        let page;
+        try {
+            page = await openMarkdown(ctx, "us-2533/legacy", "old-links.md", [
+                "# Old links",
+                "",
+                "[first](#rsum)",
+                "[second](#rsum-1)",
+                "[step](#2)",
+                "",
+                ...filler("a"),
+                "## Résumé",
+                "",
+                ...filler("b"),
+                "## Résumé",
+                "",
+                ...filler("c"),
+                "## Крок 2",
+                "",
+                ...filler("d"),
+            ].join("\n"));
+
+            await followAnchor(ctx, page.id, "#rsum", "Résumé", 0);
+            await followAnchor(ctx, page.id, "#rsum-1", "Résumé", 1);
+            await followAnchor(ctx, page.id, "#2", "Крок 2", 0);
+        } finally {
+            await closePage(ctx, page);
+        }
+    }),
+
+    test("Keyboard layout: Ctrl+F opens the Markdown find bar on a Ukrainian layout", async (ctx) => {
+        let page;
+        try {
+            page = await openMarkdown(ctx, "us-2533/find", "find.md", "# Find\n\nA needle.\n");
+            await pressLayoutKey(ctx, `[data-page-id="${page.id}"] [data-name="markdown-scroll"]`, "KeyF", UKRAINIAN.KeyF);
+            await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.searchVisible, Boolean,
+                { timeout: 3000, message: "Ctrl+F on a Ukrainian layout opens the find bar" });
+        } finally {
+            if (page) await ctx.app.pages[page.id].editor.closeSearch();
+            await closePage(ctx, page);
+        }
+    }),
+
+    test("Keyboard layout: Ctrl+Shift+F in a Markdown page does not open the find bar", async (ctx) => {
+        let page;
+        try {
+            page = await openMarkdown(ctx, "us-2533/shift-find", "shift.md", "# Find\n\nA needle.\n");
+            const scroll = `[data-page-id="${page.id}"] [data-name="markdown-scroll"]`;
+            await pressLayoutKey(ctx, scroll, "KeyF", "F", { shiftKey: true });
+            await pressLayoutKey(ctx, scroll, "KeyF", "А", { shiftKey: true });
+            ctx.expect(await ctx.app.pages[page.id].editor.searchVisible).toBe(false);
         } finally {
             await closePage(ctx, page);
         }

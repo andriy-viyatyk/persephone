@@ -4,7 +4,8 @@ import { KeyedSerialQueue } from "../../../../shared/serial-queue";
 import { editorCache } from "../../../api/editor-cache";
 
 export interface BoardPageStateStoreOptions {
-    readonly editorId: string;
+    /** Read on each use: a content-host board takes its host's id after construction. */
+    readonly editorId: () => string;
     readonly boardRoot: () => string | undefined;
 }
 
@@ -39,15 +40,15 @@ export class BoardPageStateStore {
     }
 
     get(key: string): Promise<string | undefined> {
-        return this.enqueue(key, (cacheName) => editorCache.getFile(this.options.editorId, cacheName));
+        return this.enqueue(key, (cacheName) => editorCache.getFile(this.options.editorId(), cacheName));
     }
 
     set(key: string, value: string): Promise<void> {
         validateBoardPageStateValue(value);
-        return this.enqueue(key, (cacheName) => editorCache.saveFile(this.options.editorId, value, cacheName));
+        return this.enqueue(key, (cacheName) => editorCache.saveFile(this.options.editorId(), value, cacheName));
     }
 
     remove(key: string): Promise<void> {
-        return this.enqueue(key, (cacheName) => editorCache.deleteFile(this.options.editorId, cacheName));
+        return this.enqueue(key, (cacheName) => editorCache.deleteFile(this.options.editorId(), cacheName));
     }
 }

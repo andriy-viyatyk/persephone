@@ -213,8 +213,14 @@ The hosts are uncontrolled. `initialValue`, or `initialOriginal` and `initialMod
 when the widget mounts. Later content changes go through `setValue(next)` or
 `setDiffValues(original, modified)`. Those methods compare against the current model, no-op when
 equal, suppress the host's own change callback while writing, use `setValue` for read-only widgets,
-and otherwise use `executeEdits` followed by `pushUndoStop` so external updates preserve undo
-history. Consumers must not duplicate that policy against the raw Monaco editor.
+and otherwise replace the changed span with `executeEdits` so external updates preserve undo
+history. `setDiffValues` also gives an editable right side the text's line ending, and
+`resetDiffValues` replaces both sides with no undo back (another document, or a lock or unlock).
+Consumers must not duplicate that policy against the raw Monaco editor.
+
+Compare mode (`editors/compare/CompareEditor.ts`) writes text only through these two methods, so a
+synced disk change never marks the right page as modified, while a user edit (undo of a synced change
+included) does. A title or path change updates only the labels.
 
 `onMount` receives the host view, not the Monaco widget. Consumers needing widget-specific APIs use
 `host.getEditor()`. The hosts have no `theme` or `height` prop: Monaco's theme is global and is
@@ -229,10 +235,11 @@ slot is absent, `editor.word-wrap` is read once to seed the newly shown page, an
 changes do not affect an existing page. The Text Editor also registers a focused-instance Monaco
 Command Palette action (`text.toggleWordWrap`) alongside its toolbar toggle.
 
-Models created through a host are owned by it. `setModel(model, "owned" | "borrowed")` releases an
-owned model it displaces; borrowed models are never disposed. The host detaches the widget before
-disposing owned models, and defers that disposal to a macrotask so Monaco has finished releasing its
-model references. This applies to single-editor models and diff original / modified pairs.
+Models created through a host are owned by it. In the single-editor host, `setModel(model,
+"owned" | "borrowed")` releases an owned model it displaces; borrowed models are never disposed. The
+diff host owns the one original / modified pair it creates at mount and has no model swapping. Both
+detach the widget before disposing owned models, and defer that disposal to a macrotask so Monaco has
+finished releasing its model references.
 
 ## EditorModel Base Class
 
@@ -488,7 +495,7 @@ an inactive image page without using viewport geometry.
 
 Each model builds its own source before delegating: Mermaid uses its rendered SVG data URL (rendering on demand via `renderMermaid` when the preview has not been generated), SVG builds the `image/svg+xml` data URL from host content, and the Image viewer rasterises the displayed image URL. The shared `ImageViewport` UIKit component's clipboard copy shares the same canvas path (`imageElementToPngBlob`). Its zoom/pan model is view-local; the editor models remain responsible for source data and export capabilities.
 
-The Image viewer's annotation state is owned by `ImageAnnotationModel`, while `ImageAnnotationView` and `ImageAnnotationPanelView` render and edit that state. Committed marks use natural-image pixel coordinates and are stored separately from the page descriptor in a versioned `<editor-id>_annotations.txt` cache file, managed by `ImageAnnotationStore`. Restore validates the shape and image dimensions before adopting marks; invalid or size-mismatched data is discarded. The store serializes debounced writes, clears an empty cache, and flushes before editor state is saved. Image editors declare their duplicate-cache ownership through `EditorModel.ownsDuplicateCache()`, so duplication copies both cached image bytes and annotation data under the new editor id.
+The Image viewer's annotation state is owned by `ImageAnnotationModel`, while `ImageAnnotationView` and `ImageAnnotationPanelView` render and edit that state. `ImageAnnotationModel` also owns the natural image size, which `ImageEditor.loadAnnotationDimensions()` alone measures. While the size is unknown (the image does not load, or has no raster size) there is no drawing, nothing is written, and stored marks stay on disk. Committed marks use natural-image pixel coordinates and are stored separately from the page descriptor in a versioned `<editor-id>_annotations.txt` cache file, managed by `ImageAnnotationStore`. Restore validates the shape and image dimensions before adopting marks; invalid or size-mismatched data is discarded. The store serializes debounced writes, clears an empty cache, and flushes before editor state is saved. Image editors declare their duplicate-cache ownership through `EditorModel.ownsDuplicateCache()`, so duplication copies both cached image bytes and annotation data under the new editor id.
 
 `ImageEditor.exportPng()` composites the original image and committed marks at native resolution, including white paper where a mark extends beyond an image edge. Copy, Save as PNG, `savePngToFile()`, and `read()` use this composition; `read()` then applies its bounded-size conversion. Save original continues to write source bytes unchanged. Opening a marked image in Drawing hands off a flattened PNG, leaving the original image and its annotations intact. Committed marks set the editor's modified state and prompt on ordinary release; undoing or clearing the last mark removes that state and cache. A release reason lets board-window shutdown preserve annotations without a discard prompt.
 

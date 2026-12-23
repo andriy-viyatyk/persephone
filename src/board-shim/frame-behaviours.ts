@@ -5,6 +5,7 @@ import type { HostFrameChannel } from "./board-host-frame-channel";
 import type { MainPortChannel } from "./main-port-channel";
 import type { HostText } from "./i18n-api";
 import { installNotificationClickObserver } from "../shared/notification-click-observer";
+import { isShortcutKey, letterShortcuts } from "../shared/shortcut-keys";
 
 export function installFrameBehaviours(deps: {
     hostFrame: HostFrameChannel;
@@ -17,7 +18,7 @@ export function installFrameBehaviours(deps: {
         try { hostFrame.emit("notification.click", {}); } catch { /* parent gone */ }
     });
     window.addEventListener("keydown", (event: KeyboardEvent) => {
-        if ((event.ctrlKey || event.metaKey) && (event.key === "s" || event.key === "S")) {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && isShortcutKey(event, letterShortcuts.save)) {
             if (event.defaultPrevented) return;
             event.preventDefault();
             try { hostFrame.emit("content.save", {}); } catch { /* parent gone */ }

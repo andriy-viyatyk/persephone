@@ -1,3 +1,18 @@
+## EPIC-269 — Editor bugs the roadmap missed
+
+Completed 2026-12-23. Nine bugs of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) that no epic had picked up (EDC-B6, B7, B10,
+B15 to B17, EDT-B16, B20, B21). An image that cannot be read opens and never stops a session save; Compare mode writes disk changes through the
+diff host, so only an edit of the user marks a file as modified; a board's page state follows the live editor id. Letter shortcuts and heading
+anchors work for non-Latin scripts through `src/shared/shortcut-keys.ts` and a Unicode slug with a fallback to the old ones. Board text settings
+keep what is typed, and failed profile actions and path fields show a message. No bridge change, no new translated text.
+Epic, plan review and checks by Opus 5.6; plans, code, review and documents by Sonnet 5.6. 29 new UI tests, run one by one, all passed; the full
+suite has not run on this code. [Epic doc](EPIC-269.md).
+
+- [x] US-2531: images that cannot be read, or appear later.
+- [x] US-2532: Compare mode sync and board page state.
+- [x] US-2533: shortcuts and heading anchors for non-Latin scripts.
+- [x] US-2534: settings fields, silent failures and the variables page.
+
 ## EPIC-268 — Folder moves
 
 Completed 2026-12-23. Phase 4 and the last epic of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (BRW-8, CORE-10, MAIN-3, CAT-5).

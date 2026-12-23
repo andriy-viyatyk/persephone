@@ -5,6 +5,7 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { createStore, restoreStore } from "../../editors/env-vars/helpers.mjs";
 import { denyAccess, restoreAccess } from "../../helpers/deny-access.mjs";
+import { keyDownExpression, UKRAINIAN } from "../../helpers/layout-keys.mjs";
 
 const POSITIVE_BOARD = "bridge/bridge-board";
 const DENIAL_BOARD = "bridge/no-app-board";
@@ -376,6 +377,20 @@ export default [
             await closeBoardPage(ctx, page?.id);
             await untrustBoard(ctx, root);
             await rm(marker, { force: true });
+        }
+    }),
+
+    test("Keyboard layout: Ctrl+S saves from a board on a Ukrainian layout", async (ctx) => {
+        const root = fixtureBoard(ctx, POSITIVE_BOARD);
+        let page;
+        try {
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            // The bridge takes the key (and asks the host to save) exactly when it cancels the browser's own action.
+            ctx.expect(await page.editor.evaluate(keyDownExpression("body", "KeyS", UKRAINIAN.KeyS))).toBe(true);
+        } finally {
+            await closeBoardPage(ctx, page?.id);
+            await untrustBoard(ctx, root);
         }
     }),
 ];

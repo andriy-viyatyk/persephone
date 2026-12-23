@@ -117,6 +117,15 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **`waitForURL` honors `waitUntil` when the URL already matches,** also with a `#hash`.
 - **Snapshots say what they do with field values.** `snapshot()` shows them, with password fields masked; `values: false` leaves all of them out.
 - **Short clipboard text no longer garbles test reports.** A web-app test run could change test names and statuses when the copied text was very short.
+- **Damaged images open in the Image Viewer** and no longer disturb saving the session when you close the app. Drawing is off while an image can't be read, and its saved marks are kept.
+- **Marks on an image that appears after the page opened land where you draw them.**
+- **Compare mode no longer marks a file as modified when it changes on disk,** keeps the file's line endings, and a locked right side is read-only.
+- **A board on a file keeps its page state after a restart** (`persephone.pageState`).
+- **Letter shortcuts work with non-Latin keyboard layouts,** such as Ukrainian or Greek, in Markdown, image drawing, the browser, file trees and boards.
+- **Links to headings in Cyrillic and other scripts work** in Markdown; older links still work.
+- **Board text settings no longer lose characters** while you type, and a failed save keeps your text and shows a message.
+- **Failed Browser Profiles actions and path fields in Settings show a message.**
+- **`persephone.var.show()` shows the variables editor** also when the file is already open as text.
 
 ---
 

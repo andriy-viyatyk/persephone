@@ -4,7 +4,7 @@
  * which forwards them through Electron's webContents.debugger API.
  */
 import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId, type CdpOwnedFrames } from "../../ipc/browser-ipc";
-import { errMessage } from "../../shared/utils";
+import { ipcErrorMessage } from "../../shared/utils";
 
 const { ipcRenderer } = require("electron");
 
@@ -128,7 +128,7 @@ async function invokeUnwrapped<T>(channel: string, ...args: unknown[]): Promise<
     try {
         return await ipcRenderer.invoke(channel, ...args);
     } catch (error: unknown) {
-        throw new Error(errMessage(error).replace(/^Error invoking remote method '[^']*': (?:Error: )?/, ""), { cause: error });
+        throw new Error(ipcErrorMessage(error), { cause: error });
     }
 }
 

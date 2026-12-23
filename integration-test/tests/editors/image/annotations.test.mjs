@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { closePage, makePng, openImagePage } from "../helpers.mjs";
+import { pressLayoutKey, UKRAINIAN } from "../../helpers/layout-keys.mjs";
 
 const IMAGE = '[data-type="image-view"]';
 // Focus the image without clicking it: a click while Ctrl is held would draw a dot.
@@ -302,5 +303,34 @@ export default [
             await closeAnnotatedPage(ctx, page?.id);
             await closeAnnotatedPage(ctx, anchor?.id);
         }
+    }),
+
+    test("Keyboard layout: Ctrl+Z undoes an image mark on a Ukrainian layout", async (ctx) => {
+        let page;
+        try {
+            page = await openImagePage(ctx, "us-2533/undo-uk", "undo.png", makePng(64, 48));
+            await ctx.app.pages[page.id].editor.setAnnotationPinned(true);
+            await drawAtCenter(ctx, page.id);
+            ctx.expect((await annotationState(ctx, page.id)).markCount).toBe(1);
+            await pressLayoutKey(ctx, `[data-page-id="${page.id}"] [data-type="image-view"]`, "KeyZ", UKRAINIAN.KeyZ);
+            await ctx.waitFor((activeContext) => annotationState(activeContext, page.id), (state) => state.markCount === 0,
+                { timeout: 3000, message: "Ctrl+Z removes the mark" });
+        } finally { await closeAnnotatedPage(ctx, page?.id); }
+    }),
+
+    test("Keyboard layout: Ctrl+Z, not Ctrl+Y, undoes an image mark on a German layout", async (ctx) => {
+        let page;
+        try {
+            page = await openImagePage(ctx, "us-2533/undo-de", "undo.png", makePng(64, 48));
+            await ctx.app.pages[page.id].editor.setAnnotationPinned(true);
+            await drawAtCenter(ctx, page.id);
+            ctx.expect((await annotationState(ctx, page.id)).markCount).toBe(1);
+            // The first mark goes away only with the key labelled Z: Ctrl+Y sits where the US layout has Z.
+            await pressLayoutKey(ctx, `[data-page-id="${page.id}"] [data-type="image-view"]`, "KeyZ", "y");
+            ctx.expect((await annotationState(ctx, page.id)).markCount).toBe(1);
+            await pressLayoutKey(ctx, `[data-page-id="${page.id}"] [data-type="image-view"]`, "KeyY", "z");
+            await ctx.waitFor((activeContext) => annotationState(activeContext, page.id), (state) => state.markCount === 0,
+                { timeout: 3000, message: "Ctrl+Z removes the mark" });
+        } finally { await closeAnnotatedPage(ctx, page?.id); }
     }),
 ];

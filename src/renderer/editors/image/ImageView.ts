@@ -68,11 +68,13 @@ export class ImageEditorView extends VanillaView<{ model: ImageEditor }> {
         statusBar.mount();
         this.toolbar.mount();
         this.viewport.mount();
-        this.bind(this.model.annotations.state, () => this.model.annotations.drawingMode, (drawing) => {
-            hint.textContent = drawing
-                ? t("editors.annotationHintDraw", { key: primaryModifier })
-                : t("editors.annotationHintView", { key: primaryModifier });
-        });
+        this.bind(this.model.annotations.state,
+            (state) => state.size ? this.model.annotations.drawingMode : undefined,
+            (drawing) => {
+                hint.textContent = drawing === undefined ? ""
+                    : drawing ? t("editors.annotationHintDraw", { key: primaryModifier })
+                        : t("editors.annotationHintView", { key: primaryModifier });
+            });
         this.annotationInteraction = new ImageAnnotationInteraction(this.root, this.viewport.root, this.model.annotations, () => this.model.page?.id);
         this.own(() => this.annotationInteraction?.dispose());
         this.bind(
@@ -80,7 +82,6 @@ export class ImageEditorView extends VanillaView<{ model: ImageEditor }> {
             (state) => ({ filePath: state.filePath, url: state.url }),
             ({ filePath, url }) => {
                 this.viewport.update(this.viewportProps(filePath, url));
-                this.annotationView?.update(this.annotationProps());
             },
         );
     }
@@ -104,7 +105,7 @@ export class ImageEditorView extends VanillaView<{ model: ImageEditor }> {
     }
 
     private annotationProps(): ImageAnnotationViewProps {
-        return { model: this.model.annotations, ...this.model.annotationDimensions, surface: () => this.viewport.root, onCommit: () => undefined };
+        return { model: this.model.annotations, surface: () => this.viewport.root, onCommit: () => undefined };
     }
 
     private viewportProps(

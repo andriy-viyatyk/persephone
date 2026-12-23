@@ -4,7 +4,7 @@ import type { AppSettingsKey, BrowserProfile } from "../../api/settings/settings
 import { ui } from "../../api/ui";
 import { BrowserNetworkChannel, proxyLabel } from "../../../ipc/browser-network-ipc";
 import type { BrowserNetwork, BrowserNetworkApplyResult } from "../../../ipc/browser-network-ipc";
-import { errMessage } from "../../../shared/utils";
+import { ipcErrorMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import { isWebImageUrl } from "../../../shared/browser-navigation-policy";
 import { closedImageRoute, profileImageRoute, resolveRoutedSrc, torImageRoute } from "../link-editor/routed-src";
@@ -29,11 +29,6 @@ export function resolveProfileNetwork(profileName: string, isIncognito = false):
             : settings.get("browser-default-network");
     if (network?.kind !== "proxy") return { kind: "direct" };
     return { kind: "proxy", protocol: network.protocol, host: network.host, port: network.port };
-}
-
-/** An IPC rejection's message without Electron's "Error invoking remote method …" wrapper. */
-function invokeErrorMessage(err: unknown): string {
-    return errMessage(err).replace(/^Error invoking remote method '[^']*': (?:Error: )?/, "");
 }
 
 /**
@@ -63,7 +58,7 @@ export class BrowserProfileNetworkModel {
                 // with the current value anyway.
                 if (!this.armed) return;
                 void this.armProxy().catch((err: unknown) => {
-                    ui.notify(t("browser.profileNetworkApplyFailed", { error: invokeErrorMessage(err) }), "error");
+                    ui.notify(t("browser.profileNetworkApplyFailed", { error: ipcErrorMessage(err) }), "error");
                 });
             }));
         }
@@ -106,7 +101,7 @@ export class BrowserProfileNetworkModel {
             (err) => {
                 // Forget the attempt so a retry (or the next settings edit) tries again.
                 this.appliedKey = undefined;
-                this.model.state.update((s) => { s.route = { status: "failed", error: invokeErrorMessage(err) }; });
+                this.model.state.update((s) => { s.route = { status: "failed", error: ipcErrorMessage(err) }; });
                 throw err;
             },
         );

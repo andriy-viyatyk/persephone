@@ -10,7 +10,11 @@ export interface ImageAnnotationMark {
     width: number;
     points: ImagePoint[];
 }
+export interface ImageSize { width: number; height: number }
+
 export interface ImageAnnotationState {
+    /** Natural size of the image in pixels; `undefined` until known, and then there is no drawing. */
+    size: ImageSize | undefined;
     marks: ImageAnnotationMark[];
     draft: ImageAnnotationMark | undefined;
     tool: AnnotationTool;
@@ -32,7 +36,7 @@ const COLORS: readonly string[] = Object.values(ANNOTATION_COLORS);
 
 export class ImageAnnotationModel {
     readonly state = new TOneState<ImageAnnotationState>({
-        marks: [], draft: undefined,
+        size: undefined, marks: [], draft: undefined,
         // A new image starts with the tool, ink and width last picked in any image.
         ...readAnnotationPreferences(),
         held: false, pinned: false, active: false,
@@ -40,8 +44,11 @@ export class ImageAnnotationModel {
 
     get drawingMode(): boolean {
         const state = this.state.get();
-        return state.active && (state.pinned || state.held);
+        return !!state.size && state.active && (state.pinned || state.held);
     }
+
+    get size(): ImageSize | undefined { return this.state.get().size; }
+    setSize(size: ImageSize): void { this.state.update((state) => { state.size = size; }); }
 
     get markCount(): number { return this.state.get().marks.length; }
     /** Stroke width in image pixels for a new mark with the current tool and width. */

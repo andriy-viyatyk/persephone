@@ -79,7 +79,7 @@ When the document has `<details>` sections, **Expand All Sections** and **Collap
 appear in the toolbar and open or close every section, nested ones included. Links to local Markdown files navigate in the same tab and use
 the page Back and Forward buttons on the toolbar; see
 [Tabs & Navigation](../tabs-and-navigation/index.md#page-history). Stable anchor links work within
-and across documents. Azure DevOps wiki links and
+and across documents, also for headings in Cyrillic and other scripts. Azure DevOps wiki links and
 `/.attachments/` images resolve against a repository root.
 
 ## Agent API

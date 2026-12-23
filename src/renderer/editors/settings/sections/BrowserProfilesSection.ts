@@ -102,7 +102,7 @@ function createBookmarksField(config: {
             settingsLabel("📁"),
         ],
         fallback: "",
-        onError: (_operation, error) => { throw error; },
+        reportErrors: true,
     });
 }
 
@@ -228,7 +228,7 @@ class ProfileHeaderView extends VanillaView<ProfileHeaderProps> {
 
     private async openPermissionsMenu(anchor: Element): Promise<void> {
         const decisions = await this.props.model.getPermissionDecisions(this.props.name);
-        if (this.isDisposed) return;
+        if (this.isDisposed || !decisions) return;
         const items: MenuItem[] = decisions.length
             ? [
                 { label: t("settings.revokeSitePermissions"), startGroup: true, onClick: () => void this.props.model.clearPermissionDecisions(this.props.name) },
@@ -338,7 +338,6 @@ class TorProfileRowView extends VanillaView<TorProfileRowProps> {
         const exePath = this.child(createExecutablePathField({
             id: "tor.exe-path",
             host: exeTarget,
-            onError: (_operation, error) => { throw error; },
         }));
         this.exePath = exePath;
         const portField = this.child(new PortField({

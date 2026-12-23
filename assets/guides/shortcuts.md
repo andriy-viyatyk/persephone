@@ -14,6 +14,9 @@ handle their own navigation when the page receives the input; see [Browser](shor
 While a dialog is open, these shortcuts do nothing (zoom still works); see
 [Keyboard in dialogs](screens/dialogs.md#keyboard-in-dialogs).
 
+Letter shortcuts such as `Ctrl+F`, `Ctrl+Z` or `Ctrl+C` also work with a layout that types no Latin
+letters (Ukrainian, Greek, …): press the key that carries that letter on the US layout.
+
 | Shortcut | Action |
 |----------|--------|
 | `Ctrl+N` | New tab (ignored in a board's own window) |

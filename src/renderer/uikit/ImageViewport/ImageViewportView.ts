@@ -2,6 +2,7 @@ import { createComponentModelDriver } from "../../core/state/model";
 import { VanillaView } from "../shared/vanilla-view";
 import { imageElementToPngBlob } from "../../core/utils/image-raster";
 import { uikitText } from "../shared/uikit-text";
+import { isShortcutKey, letterShortcuts } from "../../../shared/shortcut-keys";
 import {
     defaultImageViewportState,
     type ImageViewportContainerBounds,
@@ -203,8 +204,9 @@ export class ImageViewportView extends VanillaView<ImageViewportProps> {
                 event.preventDefault();
                 this.resetView();
                 break;
-            case "c":
-                if (this.props.matchesPrimaryModifier?.(event) ?? event.ctrlKey) {
+            default:
+                if (!event.altKey && !event.shiftKey && isShortcutKey(event, letterShortcuts.copy)
+                    && (this.props.matchesPrimaryModifier?.(event) ?? event.ctrlKey)) {
                     event.preventDefault();
                     void this.copyToClipboard();
                 }

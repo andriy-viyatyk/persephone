@@ -7,7 +7,7 @@ All other editors: text, grid, Markdown, image, video, log view and more. Design
 | Clipboard row time formatter (local-calendar badge and tooltip text for today and older captures) | `/src/renderer/editors/clipboard/clipboard-date.ts` |
 | Clipboard panel editor and view | `/src/renderer/editors/clipboard/ClipboardPanelEditorModel.ts` |
 | Clipboard secondary view (renders model state; flavour-resolved icons, time/Copy controls, selection/open navigation, disabled state, and listener health) | `/src/renderer/editors/clipboard/ClipboardSecondaryView.ts` |
-| Converted compare editor (native diff host and compare model orchestration) | `/src/renderer/editors/compare/CompareEditor.ts` |
+| Compare mode view (syncs two text documents into the native diff host; a locked right side is read-only) | `/src/renderer/editors/compare/CompareEditor.ts` |
 | Environment variables editor and native grid body | `/src/renderer/editors/env-vars/EnvVarsBodyView.ts` |
 | `*.env.json` built-in editor (namespace list + profile tabs + a DataGrid name/value editor per profile; target of `persephone.var.show()` / `app.boardVars.show(namespace)`) | `/src/renderer/editors/env-vars/EnvVarsEditor.ts` |
 | Environment-variables editor page composition | `/src/renderer/editors/env-vars/EnvVarsEditorView.ts` |
@@ -18,7 +18,7 @@ All other editors: text, grid, Markdown, image, video, log view and more. Design
 | Native HTML preview body (sandboxed iframe loaded from the isolated `html-preview://` origin, host-content and pipe-state binding) | `/src/renderer/editors/html/HtmlBodyView.ts` |
 | HTML editor model (live-pipe-derived local resource root and browser source URL; iframe capture/export) | `/src/renderer/editors/html/HtmlEditor.ts` |
 | HTML editor page view and resource button (sandboxed preview, toolbar, and source-resource action) | `/src/renderer/editors/html/HtmlEditorView.ts`, `/src/renderer/editors/html/HtmlResourcesButtonView.ts` |
-| Image annotation state and persistence (mark geometry, validated versioned cache, remembered tool preferences, and native-size composition) | `/src/renderer/editors/image/ImageAnnotationModel.ts`, `/src/renderer/editors/image/ImageAnnotationStore.ts`, `/src/renderer/editors/image/ImageAnnotationExport.ts` |
+| Image annotation state and persistence (image size, mark geometry, validated versioned cache, remembered tool preferences, and native-size composition) | `/src/renderer/editors/image/ImageAnnotationModel.ts`, `/src/renderer/editors/image/ImageAnnotationStore.ts`, `/src/renderer/editors/image/ImageAnnotationExport.ts` |
 | Image editor view and toolbar (native page surface and toolbar actions) | `/src/renderer/editors/image/ImageView.ts`, `/src/renderer/editors/image/ImageToolbarView.ts` |
 | Log View entry type catalog (DOM-free type metadata, push validation rules, and derived entry predicates) | `/src/renderer/editors/log-view/log-entry-types.ts` |
 | Log View editor and JSONL document (entry collection, rendering invalidation, tolerant parse, line count, and stable entry ID bookkeeping) | `/src/renderer/editors/log-view/LogViewEditor.ts`, `/src/renderer/editors/log-view/JsonlLogDocument.ts` |
@@ -31,7 +31,7 @@ All other editors: text, grid, Markdown, image, video, log view and more. Design
 | Native Markdown page view and body (text page shell, find bar, minimap, scroll projection, and MarkdownBlock lifecycle) | `/src/renderer/editors/markdown/MarkdownEditorView.ts`, `/src/renderer/editors/markdown/MarkdownBodyView.ts` |
 | Shared Markdown find-bar state transitions (open/close, text, match count, next/previous wrap-around) | `/src/renderer/editors/markdown/MarkdownSearchState.ts` |
 | Markdown `<details>` body wrapper for expanded-block styling | `/src/renderer/editors/markdown/rehypeDetailsBody.ts` |
-| Markdown heading anchors: GitHub-style slug ids with `-1`, `-2` for repeats (`slugifyHeading`) | `/src/renderer/editors/markdown/rehypeHeadingIds.ts` |
+| Markdown heading anchors: GitHub-style slug ids for any script, `-1`, `-2` for repeats, old ASCII anchors kept (`slugifyHeading`) | `/src/renderer/editors/markdown/rehypeHeadingIds.ts` |
 | Markdown table block (Copy as HTML + tab-separated text; Open as a CSV grid with the header row as column names) | `/src/renderer/editors/markdown/TableBlock.ts` |
 | MCP Inspector list pagination (reads every page, stops on a repeated cursor) | `/src/renderer/editors/mcp-inspector/mcp-list-pages.ts` |
 | MCP Inspector editor coordinator and request session (connection lifecycle, request timing, and generation-based stale-response guards) | `/src/renderer/editors/mcp-inspector/McpInspectorEditorModel.ts`, `/src/renderer/editors/mcp-inspector/McpSession.ts` |

@@ -24,7 +24,7 @@ import { guard } from "../../core/utils/guard";
 import { mimeTypeForPath } from "../../../shared/mime-types";
 import { reportProviderError } from "../../content/source-recovery";
 import { movedSource, watchPipeSource } from "../../content/source-watch";
-import { ImageAnnotationModel } from "./ImageAnnotationModel";
+import { ImageAnnotationModel, type ImageSize } from "./ImageAnnotationModel";
 import { ImageAnnotationStore } from "./ImageAnnotationStore";
 import { ImageAnnotationExport } from "./ImageAnnotationExport";
 import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
@@ -68,14 +68,8 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
     readonly annotations = new ImageAnnotationModel();
     private readonly annotationStore: ImageAnnotationStore;
     private readonly annotationExport: ImageAnnotationExport;
-    private annotationWidth = 0;
-    private annotationHeight = 0;
     private restoringAnnotations = false;
     private pendingBlobCache: Promise<void> | undefined;
-
-    get annotationDimensions(): { width: number; height: number } {
-        return { width: this.annotationWidth, height: this.annotationHeight };
-    }
 
     /** Tracks whether `restore()` or `cacheBlobUrl()` wrote a temp cache
      *  file for the image (true for non-local sources AND blob-URL
@@ -89,10 +83,10 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
         this.annotationExport = new ImageAnnotationExport(this.annotations, () => this.state.get().url);
         this.own(this.annotations.state.subscribe(() => {
             if (this.restoringAnnotations) return;
+            const size = this.annotations.size;
+            if (!size) return;
             this.state.update((current) => { current.modified = this.annotations.markCount > 0; });
-            if (this.annotationWidth > 0 && this.annotationHeight > 0) {
-                this.annotationStore.schedule(this.annotationWidth, this.annotationHeight);
-            }
+            this.annotationStore.schedule(size.width, size.height);
         }, (annotationState) => annotationState.marks));
     }
 
@@ -235,16 +229,33 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
         await this.restoreAnnotations();
     }
 
-    private async restoreAnnotations(): Promise<void> {
+    /** The one place that measures the image. `undefined`: it does not load, or has no raster size. */
+    private async loadAnnotationDimensions(): Promise<ImageSize | undefined> {
         const url = this.state.get().url;
-        if (!url) return;
-        const dimensions = await getImageDimensions(url);
-        this.annotationWidth = dimensions.width;
-        this.annotationHeight = dimensions.height;
+        if (!url) return undefined;
+        try {
+            const { width, height } = await getImageDimensions(url);
+            return width > 0 && height > 0 ? { width, height } : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    private async restoreAnnotations(): Promise<void> {
+        // A known size means the marks in the model are the truth; a later restore() must not replace them.
+        if (this.annotations.size) return;
+        const size = await this.loadAnnotationDimensions();
         const stored = await this.annotationStore.read();
+        if (this.annotations.size) return; // a second restore() finished while this one waited
+        if (!size) {
+            // Stored marks stay on disk, and closing the page must still ask before they go.
+            this.state.update((state) => { state.modified = stored !== undefined; });
+            return;
+        }
         this.restoringAnnotations = true;
         try {
-            const valid = stored ? this.annotations.restore(stored, dimensions.width, dimensions.height) : false;
+            const valid = stored ? this.annotations.restore(stored, size.width, size.height) : false;
+            this.annotations.setSize(size);
             this.state.update((state) => { state.modified = valid && this.annotations.markCount > 0; });
             if (stored && !valid) void this.deleteInvalidAnnotationsAfterRestore();
         } finally {
@@ -264,17 +275,8 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
 
     async saveState(): Promise<void> {
         await this.pendingBlobCache;
-        if (this.annotationWidth <= 0 || this.annotationHeight <= 0) {
-            const url = this.state.get().url;
-            if (url) {
-                const dimensions = await getImageDimensions(url);
-                this.annotationWidth = dimensions.width;
-                this.annotationHeight = dimensions.height;
-            }
-        }
-        if (this.annotationWidth > 0 && this.annotationHeight > 0) {
-            await this.annotationStore.flush(this.annotationWidth, this.annotationHeight);
-        }
+        const size = this.annotations.size;
+        if (size) await this.annotationStore.flush(size.width, size.height);
     }
 
     ownsDuplicateCache(): boolean { return true; }

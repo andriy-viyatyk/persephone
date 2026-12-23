@@ -30,6 +30,7 @@ import "../../uikit/Text/Text.css";
 import "./TreeProviderView.css";
 import { isProviderResolutionError, ProviderUnavailableError } from "../../content/registry";
 import { errMessage } from "../../../shared/utils";
+import { isPlainCtrlShortcut, letterShortcuts } from "../../../shared/shortcut-keys";
 import { clearTreeDragSource, registerTreeDragSource } from "./tree-drag-source";
 
 type ViewProps = TreeProviderViewProps;
@@ -555,7 +556,7 @@ export class TreeProviderView extends VanillaView<ViewProps> {
 
     private readonly onRootKeyDown = (event: KeyboardEvent): void => {
         if (this.model.onTreeKeyDown(event)) return;
-        if (event.ctrlKey && event.key === "f") {
+        if (isPlainCtrlShortcut(event, letterShortcuts.find)) {
             event.preventDefault();
             event.stopPropagation();
             this.model.showSearch();

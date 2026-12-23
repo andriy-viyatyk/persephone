@@ -782,9 +782,11 @@ const componentsScriptingZone = { target: "./src/renderer/components", from: "./
     message: "components/ must not import scripting/." };
 const uikitZone = { target: "./src/renderer/uikit", from: "./src",
     // shared/disposable-store.ts: the one dependency-free cleanup primitive that VanillaView and three models own (moved from
-    // core/utils so main can use it, US-2372). Copying the file is all a standalone uikit package needs.
-    except: ["renderer/uikit", "renderer/core", "renderer/theme", "shared/disposable-store.ts"],
-    message: "Rule 6: uikit/ imports only core/, theme/, itself and shared/disposable-store.ts." };
+    // core/utils so main can use it, US-2372). shared/shortcut-keys.ts: the shortcut letter rule, no imports (US-2533).
+    // Copying the two files is all a standalone uikit package needs.
+    except: ["renderer/uikit", "renderer/core", "renderer/theme", "shared/disposable-store.ts",
+        "shared/shortcut-keys.ts"],
+    message: "Rule 6: uikit/ imports only core/, theme/, itself, shared/disposable-store.ts and shared/shortcut-keys.ts." };
 const themeZones = [
     { target: "./src/renderer/theme", from: ["./src/renderer/api", "./src/renderer/audio",
         "./src/renderer/automation", "./src/renderer/components", "./src/renderer/content",

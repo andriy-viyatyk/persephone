@@ -108,6 +108,9 @@ guide](../../assets/guides/agents/boards/bridge.md).
   save/discard/cancel release prompt for tab close, page navigation, editor switch, and board reload; a rejected,
   failed, or cancelled save keeps the page open. The board owns persistence of its draft.
 
+`persephone.pageState` values are cached under the board editor's id, read on each use (`BoardPageStateStore`): a
+content-host board takes its host's id after construction, and that id is the one that survives a restart.
+
 Boards can also declare transient footer text and buttons with `persephone.statusBar.set()`/`update()`; they use the
 shared editor status bar and stable `board-status-bar-item-<id>` selectors.
 

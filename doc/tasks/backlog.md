@@ -936,9 +936,11 @@ programme closed.
 | A nested capability call can outlive the time of its parent | `deadlineAt` sent to the provider is not cut to the parent's remaining time; more than ten `open` calls at once also stack `before-quit` listeners. Seen in EPIC-264 (US-2502). | Low |
 | Plural forms of `menus.truncatedResultSummary` in the Slovak and Lithuanian packs | `many` and `other` look swapped (`many` is the form for fractions there). Seen in EPIC-264. | Low |
 | Rest of EDT-5: one projection function in `TreeProviderViewModel` | EPIC-258 fixed the bug it explains (EDT-B17) with one line. See [09-editors-tools.md](../reviews/code-review-2026-12-21/09-editors-tools.md). | Low |
+| Normal editor keeps the old line ending after a disk change | A disk change that only switches LF/CRLF leaves the model of `MonacoEditorHostView.setValue` on the old ending, and the next edit writes the whole file with it (seen live in EPIC-269 / US-2532). `asModelText` + `pushEOL` of `MonacoDiffEditorHostView.setDiffValues` would fix it; extract the shared rule. | Low |
 | Push goes to `origin` when the branch follows another remote | `push()` takes `origin` whenever it exists, while ahead/behind counts against the upstream. Some users want exactly that (pull from one remote, push to a fork), so it needs a decision. Seen in EPIC-265. | Low |
 | Stage, unstage or reset of very many files fails on Windows | The paths are command-line arguments, so about 1,500 files end with `ENAMETOOLONG`. The failure is shown and nothing is changed. Send them in groups or through `--pathspec-from-file`. Seen in EPIC-265. | Medium |
 | Reset of a submodule or nested repository does nothing | `git checkout` and `git clean` leave both alone and end without an error, so the row stays and nothing says why. Seen in EPIC-265. | Low |
+| "Open Environment Variables" does not switch a text page | The Settings button calls `app.openRawLink`, which only activates the page when the file is already open as text; `openEnvVarsPage()` would switch it. Seen in EPIC-269 (US-2534). | Low |
 
 ---
 

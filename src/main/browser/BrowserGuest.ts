@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BrowserWindow, WebContents, WebFrameMain } from "electron";
 import { BrowserChannel, BrowserEvent } from "../../ipc/browser-ipc";
 import { errMessage } from "../../shared/utils";
+import { isShortcutKey, letterShortcuts } from "../../shared/shortcut-keys";
 import { getNavigationScheme, getPageOpenAction } from "../../shared/browser-navigation-policy";
 import { destroyPopupWithNodeIntegration, guardPopupWindow, popupWindowOptions } from "./popup-policy";
 import { desktopPlacement } from "../test-mode/desktop-placement";
@@ -230,13 +231,12 @@ export class BrowserGuest {
             void this.exitFullscreen().catch((): void => undefined);
             return;
         }
-        const keyLower = input.key.toLowerCase();
         if (input.control && !input.alt && !input.meta && ["=", "+", "-", "0"].includes(input.key)) {
             event.preventDefault();
             this.sendEvent("zoom-intent", { zoomIntent: input.key === "0" ? "reset" : input.key === "-" ? "out" : "in" });
             return;
         }
-        if (input.key === "F5" || (keyLower === "r" && input.control)) {
+        if (input.key === "F5" || (input.control && !input.alt && isShortcutKey(input, letterShortcuts.reload))) {
             event.preventDefault();
             if (input.key === "F5" ? input.control : input.shift) {
                 this.unload.armBypass();

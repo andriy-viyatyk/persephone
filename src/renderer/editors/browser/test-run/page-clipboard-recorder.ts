@@ -88,7 +88,8 @@ function pageClipboardRecorderOperation(operation: ClipboardOperation, value?: s
     // where Chromium may fire no native paste event; cancelling the keydown also cancels that paste.
     const interceptPasteShortcut = (event: KeyboardEvent) => {
         if (!alive || !event.isTrusted) return;
-        const pasteShortcut = (event.ctrlKey && event.key.toLowerCase() === "v")
+        // The letter rule of shared/shortcut-keys.ts, spelled out: this function is serialized and cannot import it.
+        const pasteShortcut = (event.ctrlKey && !event.altKey && (/^[a-z]$/i.test(event.key) ? event.key.toLowerCase() === "v" : event.code === "KeyV"))
             || (event.shiftKey && event.key === "Insert");
         if (!pasteShortcut) return;
         event.preventDefault();

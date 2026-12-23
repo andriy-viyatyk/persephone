@@ -23,7 +23,7 @@ export interface MonacoEditorHostProps {
  * `current[start, currentEnd)` is replaced by `next[start, nextEnd)`. The boundaries never split
  * a CRLF pair or a surrogate pair, so they are valid model offsets.
  */
-function findChangedSpan(current: string, next: string): { start: number; currentEnd: number; nextEnd: number } {
+export function findChangedSpan(current: string, next: string): { start: number; currentEnd: number; nextEnd: number } {
     const shortest = Math.min(current.length, next.length);
     let start = 0;
     while (start < shortest && current.charCodeAt(start) === next.charCodeAt(start)) start++;

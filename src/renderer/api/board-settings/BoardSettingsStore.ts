@@ -5,7 +5,8 @@ import {
 } from "../../editors/content-host/TextFileModel";
 import { errMessage } from "../../../shared/utils";
 import { fs } from "../fs";
-import { writeDataPath } from "../data-files";
+import { readDataPath, writeDataPath } from "../data-files";
+import { decodeBuffer } from "../../core/utils/text-encoding";
 import { isBoardSettingValue } from "../../../shared/board/board-settings-declarations";
 import type { BoardSettingValue } from "../../../shared/board/board-settings-declarations";
 import type { BoardSettingsChange, BoardSettingsFile } from "./types";
@@ -143,11 +144,25 @@ class BoardSettingsStore {
         return this.enqueue(async () => { await this.ensureLoaded(); });
     }
 
+    /** The watcher read the file some time ago; a later write may have replaced it since. */
+    private async isStillOnDisk(content: string): Promise<boolean> {
+        try {
+            const bytes = await readDataPath(fs.resolveDataPath("board-settings.json"));
+            return bytes !== undefined && decodeBuffer(bytes).content === content;
+        } catch (error: unknown) {
+            // A file locked for a moment proves nothing: take what the watcher read.
+            console.warn("Failed to check the board settings file:", errMessage(error));
+            return true;
+        }
+    }
+
     private async reloadFromModel(): Promise<void> {
         const model = this.model;
         if (!model) return;
         try {
-            const next = parseSettingsFile(model.state.get().content || "");
+            const content = model.state.get().content || "";
+            if (!(await this.isStillOnDisk(content))) return;
+            const next = parseSettingsFile(content);
             const changes = changedSettings(this.parsed, next);
             this.parsed = next;
             this.loadError = undefined;
