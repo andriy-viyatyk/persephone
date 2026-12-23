@@ -18,6 +18,7 @@ import "./check-capability-contract.mjs";
 
 import { build } from "vite";
 import { builtinModules } from "node:module";
+import { exitIfDevServerRuns } from "./lib/dev-build-guard.mjs";
 
 const nodeExternals = [
     "electron",
@@ -50,6 +51,8 @@ function nodeEsmEntryConfig(name, input, outDir, { bundleDependencies = false } 
         },
     };
 }
+
+await exitIfDevServerRuns("the build");
 
 // ── 1. Main process ──────────────────────────────────────────────────
 

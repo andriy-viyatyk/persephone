@@ -1,16 +1,14 @@
 /**
- * Keyboard key layout and trusted key dispatch for browser automation, plus the single release entry point for
- * held input (`releaseAutomationInputs`). Held keys, pointer buttons and forced :hover live in
+ * Trusted key dispatch for browser automation, plus the single release entry point for held input
+ * (`releaseAutomationInputs`). Key names live in `key-chord.ts`; held keys, pointer buttons and forced :hover in
  * `input-route-state.ts`.
- *
- * Key layout derived from Playwright's USKeyboardLayout
- * (Apache 2.0, originally from Puppeteer/Google).
  */
 import { CdpSession } from "./CdpSession";
 import type { BrowserKeyboardInputEvent } from "../../ipc/browser-ipc";
 import { isAutomationContextLoss } from "./context-loss";
 import { clearForcedHover } from "./hover-pseudo-state";
-import { inputRouteState, type KeyInputRoute } from "./input-route-state";
+import { inputRouteState, type HeldKey, type KeyInputRoute } from "./input-route-state";
+import { hasKeyOfItsOwn, keyDefinition, MODIFIER_BITS, parseKeyChord } from "./key-chord";
 
 /** Release held keys, pointer buttons and forced :hover for each browser registration owned by a page. */
 export async function releaseAutomationInputs(registrationKeys: readonly string[]): Promise<void> {
@@ -26,93 +24,7 @@ export async function releaseAutomationInputs(registrationKeys: readonly string[
 }
 
 
-// ── Key Definitions ─────────────────────────────────────────────────
-
-export interface KeyDefinition {
-    key: string;
-    keyCode: number;
-    code: string;
-    text?: string;
-    location?: number;
-}
-
-export const KEY_DEFINITIONS: Record<string, KeyDefinition> = {
-    // Function keys
-    "Escape":    { key: "Escape", keyCode: 27, code: "Escape" },
-    "F1":        { key: "F1", keyCode: 112, code: "F1" },
-    "F2":        { key: "F2", keyCode: 113, code: "F2" },
-    "F3":        { key: "F3", keyCode: 114, code: "F3" },
-    "F4":        { key: "F4", keyCode: 115, code: "F4" },
-    "F5":        { key: "F5", keyCode: 116, code: "F5" },
-    "F6":        { key: "F6", keyCode: 117, code: "F6" },
-    "F7":        { key: "F7", keyCode: 118, code: "F7" },
-    "F8":        { key: "F8", keyCode: 119, code: "F8" },
-    "F9":        { key: "F9", keyCode: 120, code: "F9" },
-    "F10":       { key: "F10", keyCode: 121, code: "F10" },
-    "F11":       { key: "F11", keyCode: 122, code: "F11" },
-    "F12":       { key: "F12", keyCode: 123, code: "F12" },
-
-    // Control keys
-    "Backspace": { key: "Backspace", keyCode: 8, code: "Backspace" },
-    "Tab":       { key: "Tab", keyCode: 9, code: "Tab" },
-    "Enter":     { key: "Enter", keyCode: 13, code: "Enter", text: "\r" },
-    " ":         { key: " ", keyCode: 32, code: "Space", text: " " },
-    "Space":     { key: " ", keyCode: 32, code: "Space", text: " " },
-    "Delete":    { key: "Delete", keyCode: 46, code: "Delete" },
-    "Insert":    { key: "Insert", keyCode: 45, code: "Insert" },
-
-    // Navigation
-    "Home":      { key: "Home", keyCode: 36, code: "Home" },
-    "End":       { key: "End", keyCode: 35, code: "End" },
-    "PageUp":    { key: "PageUp", keyCode: 33, code: "PageUp" },
-    "PageDown":  { key: "PageDown", keyCode: 34, code: "PageDown" },
-    "ArrowLeft": { key: "ArrowLeft", keyCode: 37, code: "ArrowLeft" },
-    "ArrowUp":   { key: "ArrowUp", keyCode: 38, code: "ArrowUp" },
-    "ArrowRight":{ key: "ArrowRight", keyCode: 39, code: "ArrowRight" },
-    "ArrowDown": { key: "ArrowDown", keyCode: 40, code: "ArrowDown" },
-
-    // Modifiers
-    "Shift":     { key: "Shift", keyCode: 16, code: "ShiftLeft", location: 1 },
-    "Control":   { key: "Control", keyCode: 17, code: "ControlLeft", location: 1 },
-    "Alt":       { key: "Alt", keyCode: 18, code: "AltLeft", location: 1 },
-    "Meta":      { key: "Meta", keyCode: 91, code: "MetaLeft", location: 1 },
-};
-
-// Generate a-z and A-Z
-for (let i = 0; i < 26; i++) {
-    const lower = String.fromCharCode(97 + i);
-    const upper = String.fromCharCode(65 + i);
-    const code = `Key${upper}`;
-    const keyCode = 65 + i;
-    KEY_DEFINITIONS[lower] = { key: lower, keyCode, code, text: lower };
-    KEY_DEFINITIONS[upper] = { key: upper, keyCode, code, text: upper };
-}
-
-// Generate 0-9
-for (let i = 0; i < 10; i++) {
-    const d = String(i);
-    KEY_DEFINITIONS[d] = { key: d, keyCode: 48 + i, code: `Digit${d}`, text: d };
-}
-
-// Common punctuation
-const PUNCTUATION: Array<[string, number, string]> = [
-    [";", 186, "Semicolon"], ["=", 187, "Equal"], [",", 188, "Comma"],
-    ["-", 189, "Minus"], [".", 190, "Period"], ["/", 191, "Slash"],
-    ["`", 192, "Backquote"], ["[", 219, "BracketLeft"],
-    ["\\", 220, "Backslash"], ["]", 221, "BracketRight"],
-    ["'", 222, "Quote"],
-];
-for (const [key, keyCode, code] of PUNCTUATION) {
-    KEY_DEFINITIONS[key] = { key, keyCode, code, text: key };
-}
-
-// ── Helpers ─────────────────────────────────────────────────────────
-
-const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
-
-export function resolveKeyDefinition(key: string): KeyDefinition {
-    return KEY_DEFINITIONS[key] || { key, keyCode: 0, code: "", text: undefined };
-}
+// ── Dispatch ────────────────────────────────────────────────────────
 
 type KeyEventType = "keyDown" | "rawKeyDown" | "keyUp" | "char";
 interface CdpKeyEvent {
@@ -126,30 +38,18 @@ interface CdpKeyEvent {
     unmodifiedText?: string;
 }
 
-export const MODIFIER_BITS: Record<string, number> = { Alt: 1, Control: 2, Meta: 4, Shift: 8 };
-
-function modifierMask(keys: ReadonlyMap<string, KeyInputRoute>): number {
+function modifierMask(keys: ReadonlyMap<string, HeldKey>): number {
     return [...keys.keys()].reduce((mask, key) => mask | (MODIFIER_BITS[key] ?? 0), 0);
 }
 
 function keyInputRoute(key: string, modifiers: number): KeyInputRoute {
-    return Boolean(modifiers & (MODIFIER_BITS.Control | MODIFIER_BITS.Alt | MODIFIER_BITS.Meta))
-        || key === "Control" || key === "Alt" || key === "Meta" || key === "F5" || key === "F12"
-        ? "electron"
-        : "cdp";
+    const needsElectron = Boolean(modifiers & (MODIFIER_BITS.Control | MODIFIER_BITS.Alt | MODIFIER_BITS.Meta))
+        || key === "Control" || key === "Alt" || key === "Meta" || key === "F5" || key === "F12";
+    return needsElectron && keyDefinition(key, false).accelerator !== null ? "electron" : "cdp";
 }
 
 function electronKeyboardInputEvent(key: string, type: "keyDown" | "keyUp", modifiers: number): BrowserKeyboardInputEvent {
-    const acceleratorKeys: Record<string, string> = {
-        " ": "Space",
-        Space: "Space",
-        "+": "Plus",
-        ArrowLeft: "Left",
-        ArrowRight: "Right",
-        ArrowUp: "Up",
-        ArrowDown: "Down",
-    };
-    const keyCode = acceleratorKeys[key] ?? (/^[a-z]$/i.test(key) ? key.toUpperCase() : key);
+    const keyCode = keyDefinition(key, false).accelerator ?? key;
     const modifierNames = ([
         [MODIFIER_BITS.Control, "control"],
         [MODIFIER_BITS.Alt, "alt"],
@@ -175,38 +75,38 @@ async function dispatchKeyEvent(
     await cdp.send("Input.dispatchKeyEvent", eventParams(key, type, modifiers), sessionId);
     return "cdp";
 }
-function eventParams(key: string, type: KeyEventType, modifiers: number, shifted = false): CdpKeyEvent {
-    const definition = resolveKeyDefinition(key);
-    const letter = /^[a-z]$/i.test(key);
-    const printable = definition.text !== undefined;
-    const isShifted = shifted || Boolean(modifiers & MODIFIER_BITS.Shift);
-    const keyValue = isShifted && letter ? key.toUpperCase() : definition.key;
-    const text = isShifted && letter ? key.toUpperCase() : definition.text;
+function eventParams(
+    key: string, type: KeyEventType, modifiers: number, shift = Boolean(modifiers & MODIFIER_BITS.Shift),
+): CdpKeyEvent {
+    const definition = keyDefinition(key, shift);
     const params: CdpKeyEvent = {
         type,
-        key: keyValue,
+        key: definition.key,
         code: definition.code,
         windowsVirtualKeyCode: definition.keyCode,
         modifiers,
     };
     if (definition.location !== undefined) params.location = definition.location;
-    if (type === "keyDown" && printable && !(modifiers & (1 | 2 | 4))) {
-        params.text = text;
-        params.unmodifiedText = letter ? key.toLowerCase() : definition.text;
+    if (type === "keyDown" && definition.text !== undefined
+        && !(modifiers & (MODIFIER_BITS.Alt | MODIFIER_BITS.Control | MODIFIER_BITS.Meta))) {
+        params.text = definition.text;
+        params.unmodifiedText = definition.unmodifiedText;
     }
     return params;
 }
 
+function keyDownType(key: string): "keyDown" | "rawKeyDown" {
+    return keyDefinition(key, false).text !== undefined ? "keyDown" : "rawKeyDown";
+}
+
 export async function dispatchKeyDown(cdp: CdpSession, key: string, sessionId?: string): Promise<void> {
-    const keys = inputRouteState.heldKeys(cdp, sessionId);
+    const keys = inputRouteState.heldKeys(cdp);
     const wasHeld = keys.has(key);
     const route = keyInputRoute(key, modifierMask(keys) | (MODIFIER_BITS[key] ?? 0));
-    keys.set(key, route);
+    keys.set(key, { route, sessionId });
     try {
-        const modifiers = modifierMask(keys);
-        const type = resolveKeyDefinition(key).text !== undefined ? "keyDown" : "rawKeyDown";
-        const actualRoute = await dispatchKeyEvent(cdp, key, type, modifiers, sessionId, route);
-        keys.set(key, actualRoute);
+        const actualRoute = await dispatchKeyEvent(cdp, key, keyDownType(key), modifierMask(keys), sessionId, route);
+        keys.set(key, { route: actualRoute, sessionId });
     } catch (error: unknown) {
         if (!wasHeld) keys.delete(key);
         if (isAutomationContextLoss(error)) inputRouteState.clearTarget(cdp, sessionId);
@@ -215,26 +115,23 @@ export async function dispatchKeyDown(cdp: CdpSession, key: string, sessionId?: 
 }
 
 export async function dispatchKeyUp(cdp: CdpSession, key: string, sessionId?: string): Promise<void> {
-    const keys = inputRouteState.heldKeys(cdp, sessionId);
+    const keys = inputRouteState.heldKeys(cdp);
     const modifiers = modifierMask(keys);
-    const route = keys.get(key) ?? keyInputRoute(key, modifiers);
+    const route = keys.get(key)?.route ?? keyInputRoute(key, modifiers);
     try {
         await dispatchKeyEvent(cdp, key, "keyUp", modifiers, sessionId, route);
     } catch (error: unknown) {
         if (isAutomationContextLoss(error)) inputRouteState.clearTarget(cdp, sessionId);
         throw error;
     } finally {
-        inputRouteState.releaseHeldKey(cdp, key, sessionId);
+        inputRouteState.releaseHeldKey(cdp, key);
     }
 }
 
 async function pressMappedKey(cdp: CdpSession, key: string, sessionId?: string): Promise<void> {
-    const keys = inputRouteState.heldKeys(cdp, sessionId);
-    const definition = resolveKeyDefinition(key);
-    const type = definition.text !== undefined ? "keyDown" : "rawKeyDown";
-    const modifiers = modifierMask(keys);
+    const modifiers = modifierMask(inputRouteState.heldKeys(cdp));
     const route = keyInputRoute(key, modifiers);
-    const actualRoute = await dispatchKeyEvent(cdp, key, type, modifiers, sessionId, route);
+    const actualRoute = await dispatchKeyEvent(cdp, key, keyDownType(key), modifiers, sessionId, route);
     await dispatchKeyEvent(cdp, key, "keyUp", modifiers, sessionId, actualRoute);
 }
 
@@ -248,16 +145,12 @@ export async function pressKey(
         await dispatchSyntheticKey(cdp, key);
         return;
     }
-    const parts = key.split("+");
-    const mainKey = parts.pop();
-    if (!mainKey) throw new Error("A key is required.");
-    const aliases: Record<string, string> = { Ctrl: "Control", Cmd: "Meta", Command: "Meta" };
-    const modifiers = [...new Set(parts.map(part => aliases[part] ?? part).filter(part => MODIFIER_KEYS.has(part)))];
+    const { modifiers, key: mainKey } = parseKeyChord(key);
     const pressed: string[] = [];
     let dispatchFailure: unknown;
     try {
         for (const modifier of modifiers) {
-            const wasHeld = inputRouteState.heldKeys(cdp, options.sessionId).has(modifier);
+            const wasHeld = inputRouteState.heldKeys(cdp).has(modifier);
             await dispatchKeyDown(cdp, modifier, options.sessionId);
             if (!wasHeld) pressed.push(modifier);
         }
@@ -276,36 +169,29 @@ export async function pressKey(
 }
 
 /**
- * Send a mapped character as trusted keyDown (carrying its text) + keyUp; return false if
- * unmapped. No separate `char` event: a `keyDown` with `text` already inserts the character
- * (it is rawKeyDown + char in one), so adding `char` typed every character twice.
+ * Send a letter, digit or unshifted punctuation as trusted keyDown (carrying its text) + keyUp; return false for any
+ * other character. No separate `char` event: a `keyDown` with `text` already inserts the character (it is
+ * rawKeyDown + char in one), so adding `char` typed every character twice.
  */
 export async function typeMappedCharacter(cdp: CdpSession, character: string, sessionId?: string): Promise<boolean> {
     const shifted = /^[A-Z]$/.test(character);
     const key = shifted ? character.toLowerCase() : character;
-    const definition = KEY_DEFINITIONS[key];
-    if (!definition?.code || definition.text === undefined) return false;
-    const keys = inputRouteState.heldKeys(cdp, sessionId);
-    const addedShift = shifted && !keys.has("Shift");
-    if (addedShift) keys.set("Shift", "cdp");
-    const modifiers = modifierMask(keys);
-    try {
-        const downParams = eventParams(key, "keyDown", modifiers, shifted);
-        downParams.text = character;
-        downParams.unmodifiedText = key;
-        await cdp.send("Input.dispatchKeyEvent", downParams, sessionId);
-        await cdp.send("Input.dispatchKeyEvent", eventParams(key, "keyUp", modifiers, shifted), sessionId);
-        return true;
-    } finally {
-        if (addedShift) keys.delete("Shift");
-    }
+    if (!hasKeyOfItsOwn(key)) return false;
+    const modifiers = modifierMask(inputRouteState.heldKeys(cdp)) | (shifted ? MODIFIER_BITS.Shift : 0);
+    // Only a letter changes with Shift here: the character to insert is given.
+    const shift = /^[a-z]$/.test(key) && Boolean(modifiers & MODIFIER_BITS.Shift);
+    const downParams = eventParams(key, "keyDown", modifiers, shift);
+    downParams.text = character;
+    downParams.unmodifiedText = key;
+    await cdp.send("Input.dispatchKeyEvent", downParams, sessionId);
+    await cdp.send("Input.dispatchKeyEvent", eventParams(key, "keyUp", modifiers, shift), sessionId);
+    return true;
 }
 
 async function dispatchSyntheticKey(cdp: CdpSession, key: string): Promise<void> {
-    const parts = key.split("+");
-    const mainKey = parts.pop() ?? "";
-    const modifiers = new Set(parts.map(part => ({ Ctrl: "Control", Cmd: "Meta", Command: "Meta" }[part] ?? part)).filter(part => MODIFIER_KEYS.has(part)));
-    const definition = resolveKeyDefinition(mainKey);
+    const chord = parseKeyChord(key);
+    const modifiers = new Set<string>(chord.modifiers);
+    const definition = keyDefinition(chord.key, modifiers.has("Shift"));
     await cdp.evaluate(`(() => {
         const el = document.activeElement || document.body;
         const opts = { key: ${JSON.stringify(definition.key)}, code: ${JSON.stringify(definition.code)}, keyCode: ${definition.keyCode}, which: ${definition.keyCode},

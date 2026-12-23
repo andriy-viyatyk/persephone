@@ -1,6 +1,6 @@
 import { getRefSessionId } from "./ref";
 import { resolveActionablePoint, resolveElementLocator } from "./locator";
-import { MODIFIER_BITS } from "./input";
+import { MODIFIER_BITS } from "./key-chord";
 import { buttonFlag, inputRouteState } from "./input-route-state";
 import type { PointerButton } from "./input-route-state";
 import { isAutomationContextLoss } from "./context-loss";
@@ -208,7 +208,9 @@ export function getModifierFlags(modifiers: MouseModifier[] = []): number {
 
 export async function dispatchMouseEvent(cdp: ActionablePoint["cdp"], sessionId: string | undefined, params: Record<string, unknown>): Promise<void> {
     try {
-        await cdp.send("Input.dispatchMouseEvent", params, sessionId);
+        const held = inputRouteState.heldModifierMask(cdp);
+        const modifiers = (typeof params.modifiers === "number" ? params.modifiers : 0) | held;
+        await cdp.send("Input.dispatchMouseEvent", held ? { ...params, modifiers } : params, sessionId);
         // The emulated pointer now rests in the page; the release moves it out. The app window route is marked
         // too: its registration is never released, so the mark is inert there (harmless, no app-key compare).
         inputRouteState.markPointerInPage(cdp, sessionId);

@@ -145,13 +145,18 @@ async function activateTarget(key: string, wc: WebContents, cdp: CdpTarget): Pro
     return state;
 }
 
+// Fetch.disable can leave a request that is being intercepted unanswered for ever; matching nothing does not.
+async function stopIntercepting(wc: WebContents): Promise<void> {
+    await wc.debugger.sendCommand("Fetch.enable", { handleAuthRequests: false, patterns: [] }).catch((): undefined => undefined);
+}
+
 async function refreshPatterns(key: string): Promise<void> {
     const state = targetsByKey.get(key);
     if (!state || !state.cdp.attached || state.wc.isDestroyed()) return;
     const generation = state.generation;
     const records = routesByKey.get(key) ?? [];
     if (!records.length) {
-        await state.wc.debugger.sendCommand("Fetch.disable").catch((): undefined => undefined);
+        await stopIntercepting(state.wc);
         return;
     }
     await state.wc.debugger.sendCommand("Fetch.enable", {
@@ -159,7 +164,7 @@ async function refreshPatterns(key: string): Promise<void> {
         patterns: [{ urlPattern: "*", requestStage: "Request" }],
     });
     if (targetsByKey.get(key) !== state || state.generation !== generation) {
-        await state.wc.debugger.sendCommand("Fetch.disable").catch((): undefined => undefined);
+        await stopIntercepting(state.wc);
     }
 }
 

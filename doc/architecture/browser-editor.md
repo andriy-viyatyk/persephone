@@ -512,8 +512,13 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/BrowserExclusiveAccessModel.ts`, `BrowserExclusiveAccessNotice.ts` | Renderer | Notice state and timer; host notice naming the origin and Esc when a page goes full screen or locks the pointer |
 | `src/preload-webview/exclusive-access-reporter.ts` | Guest | Reports pointer lock from every frame (`pointer-lock` guest message) |
 | `src/renderer/automation/locator.ts`, `mouse.ts`, `focus.ts`, `keyboard.ts`, `forms.ts`, `queries.ts`, `page-events.ts`, `navigation.ts`, `page-state.ts`, `synthetic.ts` | Renderer | Shared target-neutral automation operations grouped by job |
+| `src/renderer/automation/action-pipeline.ts` | Renderer | `actOn`: wait, move, check, act |
+| `src/renderer/automation/drag.ts` | Renderer | Locator and coordinate drag, HTML5 drag-and-drop |
+| `src/renderer/automation/pointer-actions.ts` | Renderer | Low-level trusted pointer actions and mouse dispatch |
+| `src/renderer/automation/key-chord.ts` | Renderer | Key table and the one parser of key texts |
+| `src/renderer/automation/input.ts`, `input-route-state.ts` | Renderer | Trusted key dispatch; held input and its release |
 | `src/renderer/automation/selector-execution.ts`, `page-scripts.ts` | Renderer | Single host entry for candidate execution; page-side `resolveCandidates` owns selector grammar and matching |
-| `src/renderer/automation/locator-reads.ts`, `wait-for-function.ts`, `json-value.ts`, `context-loss.ts` | Renderer | Strict locator reads and bulk capture, predicate waits, JSON-safe values, and navigation context-loss classification |
+| `src/renderer/automation/locator-reads.ts`, `wait-for-function.ts`, `json-value.ts`, `context-loss.ts` | Renderer | Strict locator reads and bulk capture, predicate waits, JSON-safe values, and classification of errors caused by a changing page |
 | `src/renderer/editors/browser/page-model-refs.ts`, `src/site-extension-helpers.ts` | Renderer / injected page bundle | Convert page-model markers to ordinary refs; own runtime helpers and weak element registry |
 | `src/shared/automation-page-primitives.ts` | Shared | Visibility and native value updates reused by automation and site-extension models |
 | `src/renderer/automation/ref.ts` | Renderer | Host-scoped accessibility refs and iframe CDP-session maps |
@@ -534,6 +539,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/browser-dom-snapshot.ts` | Main | DOM and loaded-resource collection, including iframe content |
 | `src/main/host-fullscreen-controller.ts` | Main | Per-window host fullscreen intent and registered-guest coordination |
 | `src/main/cdp-service.ts` | Main | CDP service composition and app, board, and browser target routing |
+| `src/main/cdp/cdp-child-sessions.ts` | Main | Attached frame sessions of one debugger attach |
 | `src/main/cdp/cdp-page-test-features.ts` | Main | Init scripts, routes, storage state and downloads for browser pages; once-per-attach restore |
 | `src/main/cdp/cdp-lifecycle.ts` | Main | Debugger attach/detach lifecycle: attach hooks, transient state cleanup, `cdpAttach` / `cdpDetach` |
 | `src/main/cdp/url-pattern.ts` | Main | One owner of URL-pattern rules (`compileWirePattern`): wire shape, exact-vs-glob strings, glob grammar, match |
@@ -1551,8 +1557,8 @@ upgrade.
 
 A dialog record (`cdp/cdp-page-events.ts`) leaves `pending` when automation's answer succeeds, on
 `Page.javascriptDialogClosed` (the user's answer; the newest pending record of the same frame), when
-its frame navigates or is detached, when the renderer process is gone, and when Chromium reports
-`No dialog is showing`. The first close wins. Chromium's order: one dialog is Opening, Closed; a second
+its frame navigates or is detached, when the CDP session of a board frame ends or is replaced, when the
+renderer process is gone, and when Chromium reports `No dialog is showing`. The first close wins. Chromium's order: one dialog is Opening, Closed; a second
 one from a cross-site frame while the first box is open is Opening 1, Opening 2, Closed 2, Closed 1.
 A waiting page is not cancelled by a reload (the box stays until answered); a navigation that commits
 in another process sends `Page.frameNavigated` and no Closed event.
@@ -1650,6 +1656,8 @@ Request routes use declarative actions through the existing browser IPC and CDP 
 and aborted requests bypass `session.webRequest`, so `recordRoutedRequest()` records their metadata
 for network inspection. Delay-only routes continue the request and remain logged by the session.
 Routes are removed when explicitly cleared, or at test cleanup (only the routes the run added).
+Interception ends with `Fetch.enable` and an empty pattern list, never `Fetch.disable`: disabling can
+leave a paused or parallel request without an answer for ever, and a mocked request must not reach the server.
 
 `waitForDownload()` arms capture only for a test-power page. The main process writes captured bytes
 under its temporary capture root; the test host verifies confinement before copying them into the
@@ -1876,8 +1884,10 @@ entry for page code that needs candidates. `page-scripts.ts` owns `resolveCandid
 selector grammar; every shared selector consumer routes through that entry. `locator-reads.ts` owns
 strict locator reads and bulk capture, while `wait-for-function.ts` owns page predicate waits.
 `json-value.ts` validates JSON-safe page arguments and results, and `context-loss.ts` centralizes
-navigation/context-loss classification. `mouse.ts` composes locator clicks, hover, and drag; `pointer-actions.ts` owns the low-level `mouseDown`, `mouseMove`, `mouseUp`, and `wheel`
-operations plus shared pointer state and dispatch helpers. `keyboard.ts` and `forms.ts` perform keyboard and form input;
+classification of errors caused by a changing page. `action-pipeline.ts` owns the shared action steps;
+`mouse.ts` composes locator clicks, hover, check and uncheck, and `drag.ts` composes drags; `pointer-actions.ts` owns the low-level `mouseDown`, `mouseMove`, `mouseUp`, and `wheel`
+operations plus shared pointer state and dispatch helpers. `keyboard.ts` and `forms.ts` perform keyboard and form input
+(`input.ts` dispatches the key events, `key-chord.ts` parses key texts);
 `focus.ts` focuses an actionable element in its own document without pointer input;
 `queries.ts` handles evaluation, queries, and waits; `page-events.ts` reads readiness, dialogs,
 console, and page errors; `navigation.ts` owns navigation and response waits; `page-state.ts` owns
@@ -1914,6 +1924,26 @@ turns screenshot payloads into native MCP image blocks with metadata. Browser an
 activated before actions because their content needs a visible webview. `window.screen` targets the
 calling app window.
 
+### Frame sessions
+
+One `ChildSessions` (`src/main/cdp/cdp-child-sessions.ts`) per `CdpTarget` owns the flattened frame
+sessions of a debugger attach. It is the only code that calls `Target.attachToTarget`, and nothing
+detaches a session: Chromium ends it with its frame. Snapshots, waits and board calls therefore share
+one session per frame.
+
+- `session(targetId)` attaches once; concurrent calls share the promise, and a failed attach is not remembered.
+- `Target.detachedFromTarget`, or the end of the debugger attach, ends a session once. `CdpTarget` drops
+  its enabled domains and `onEnded` listeners are told.
+- `CdpTarget.send()` rejects a pending command when its session ends. Chromium never answers such a
+  command, so child-session commands must go through it, not through `debugger.sendCommand`.
+- `ownedFrames(rootSessionId?)` is the one ownership walk. It never goes up through a webview, so the
+  app window does not own a tab's frames, private and Tor tabs included.
+
+A board call resolves which frame target a registration drives (`cdp-service.ts`, by the `?v=` nonce)
+and asks `ChildSessions` for its session. When the command finds that session gone, or the frame's
+document replaced, it waits up to 5 seconds for the current frame and runs once more; an `Input.*`
+command that may have been delivered is not repeated. Any other error goes to the caller at once.
+
 ### Target resolution and privacy
 
 `pages[pageId].editor` addresses a specific browser or board page. `pages.openUrlInBrowserTab(url,
@@ -1939,8 +1969,16 @@ indexes all of them) and `first` (the legacy first match). `runOnLocator` / `run
 `refSelectsElement`. Before trusted actions it checks attachment, visibility, stability across two
 animation-frame measurements (with a bounded timer fallback), enabled state, and hit-testing
 at the dispatch point. Transient failures retry on timers to the operation timeout (5 seconds by
-default). `{ force: true }` skips all checks. `requestAnimationFrame` is used only for this bounded
+default), and the timeout error names the last reason. A node that was removed or a document that was
+replaced under a selector query counts as "not yet" (`isTransientLocatorError`, `context-loss.ts`; the
+`waitFor` loop uses the same rule); a closed page fails at once. `{ force: true }` skips all checks. `requestAnimationFrame` is used only for this bounded
 stability check, not wait polling.
+
+Key texts have one parser (`parseKeyChord`) for the trusted and the synthetic path: modifier and key
+names in any case, with aliases; a name it does not know is an error. `keyDown()` and `keyUp()` take one
+key. `InputRouteState` keeps held keys per registration, over all its frames, and `dispatchMouseEvent`
+adds the held modifiers to every mouse event. The click that only focuses a target before `type()` or a
+key action is sent without them.
 
 Trusted CDP mouse and keyboard input is the default. `{ synthetic: true }` explicitly chooses the
 legacy DOM/value compatibility path; trusted dispatch failures do not fall back silently. Each
@@ -1950,9 +1988,21 @@ refs use the app-window or resolved frame session. Same-process ancestor frame o
 by the target. The app target's webview boundary remains separate: its snapshot includes the active
 page subtree allowed by the target but excludes browser webviews and their frames.
 
-Before a locator click presses, the resolver settles for one animation frame after moving the
-pointer, then re-hit-tests and resolves a replaced target (up to three rounds). This lets hover
-handlers finish replacing their target before press. Browser and board left clicks also check that
+`actOn` (`action-pipeline.ts`) runs click, check, uncheck, hover and element screenshots: wait until
+the target can be used, run the action's step, and never retry an error of that step, because input may
+already have reached the page. Before a click or check presses, it moves the pointer, settles for one
+animation frame, re-hit-tests and resolves a replaced target (up to three rounds). This lets hover
+handlers finish replacing their target before press. Hover has no recheck.
+
+`check()` and `uncheck()` wait with the action timeout and then confirm the checked state. A control
+that is hidden or covered but has a label is pressed through the label, avoiding links and buttons inside
+it; "disabled" is always asked of the control. An element screenshot also waits, accepts a disabled or
+covered element, and captures a box that is still moving after `SCREENSHOT_STABLE_WAIT_MS`.
+
+A drag resolves the source and the destination, then checks that the source did not move
+(scrolling to the destination can move it). When the two cannot be visible together, it presses on the
+source and resolves the destination with the button held. A started HTML5 drag that is not dropped is
+cancelled. Browser and board left clicks also check that
 the trusted release dispatched a `click`; if press and release hit different elements, or the
 expected click does not arrive, the error identifies the change. A release that closes its own popup
 counts as delivered when the guest context disappears at the release boundary. `checkClick: false`
@@ -1992,15 +2042,19 @@ helpers. These owners are also used by browser, board, and app-window facades vi
 
 ### Snapshots and refs
 
-`snapshot({ root, interactive, maxNodes, maxChars })` formats AX trees. It can scope to a CSS
+`snapshot({ root, interactive, maxNodes, maxChars, values })` formats AX trees; `values: false` leaves
+field values and editable text out. Password fields are masked: Chromium does it for `type="password"`,
+and a revealed one is recognized only by its `autocomplete`, `name` or `id`, so `values: false` is the
+sure way. It can scope to a CSS
 selector or `{ ref }`, keep actionable elements plus context with `interactive`, and cap output.
 Oversized results end in `# Shortened ... Not shown: ...` with a recovery hint; omitted dialog or
 landmark refs can be used as a new root. Clickable roleless controls carry `[cursor=pointer]`.
 
-The pipeline reads the current frame's AX tree, discovers attached iframe targets, gets their AX
-trees through flattened sessions, and merges them under iframe placeholders. Discovery filters to
-iframes descended from the current target id; it excludes other browser tabs, unrelated webviews,
-and background private pages. Main-frame refs are `e123`; iframe refs are `f1-e456`. `ref.ts`
+The pipeline reads the current frame's AX tree, asks main for the owned frames and their sessions
+(`CdpSession.ownedFrames()`), reads each frame's AX tree through its session and merges it under the
+iframe placeholder. A frame that does not answer within 1.5 seconds is left out. A board is one local
+document, so its frames are not walked. The snapshot sends no `Target.*` command of its own.
+Main-frame refs are `e123`; iframe refs are `f1-e456`. `ref.ts`
 dispatches DOM work through the session that minted each ref. A snapshot rooted in a frame retains
 the host's existing frame-session map; a snapshot that discovers frames replaces that target's map.
 Replaced documents/nodes make refs stale, and refs from another host are rejected.
@@ -2008,10 +2062,12 @@ Text-node refs are coerced to their displaying element for element operations.
 
 ### Page events, waits, and navigation
 
-`src/main/cdp-service.ts` records page events per webContents or frame session via
-`subscribeCdpEvents`: dialogs, console records, page errors, network requests, execution contexts,
-and lifecycle/navigation state. That state lasts as long as the guest: it is cleared
-when the `BrowserGuest` is disposed, not per document.
+`cdp/cdp-page-events.ts` records dialogs, console records and page errors, with the dialog policy, in
+one state per registration key (per window for the app window). The state belongs to the page or board,
+not to a session: when a frame gets a new session the state moves to it, pending dialogs of the old
+document are settled, and console messages that Chromium sends again are not stored twice. A browser
+page's state lasts as long as its guest and debugger attach; a board's lasts as long as its editor,
+through frame reloads and window moves.
 
 An automation activity begins before an operation. Dialog preflight handles a pending dialog under
 the configured policy or blocks the operation in manual mode. During automation and a two-second
@@ -2024,9 +2080,11 @@ then await the selected `load`, `domcontentloaded`, or `networkidle` condition. 
 `back`, `forward`, and `reload` return `{ url, status }`; HTTP errors resolve with status, main-frame
 network failures reject. `reload` always starts a reload, including while the page is loading, and
 waits for the selected lifecycle event. `waitForNavigation` can adopt an in-progress navigation,
-and `waitForURL` accepts an exact string or regular expression. Selector and text waits use 100 ms
+and `waitForURL` accepts an exact string or regular expression. A URL that already matches, fragment
+included, still waits for `waitUntil`, and events of child frames do not count for the page. Selector and text waits use 100 ms
 timers, not animation-frame polling. Their default is 10 seconds; explicit MCP wait deadlines add
-five seconds and cap at 600,000 ms so the wait's own error can arrive first.
+five seconds and cap at 600,000 ms so the wait's own error can arrive first. A timeout that is not a
+number becomes the default of its kind (`clampAutomationTimeout`).
 
 `window.screen` console/error reads cover Persephone's renderer. JS dialog policy is exposed on
 browser and board targets only. Browser-only viewport emulation changes page metrics inside the
@@ -2045,7 +2103,8 @@ response-body path is browser-page-only; body capture is not enabled for boards 
 response URL (exact string or regular expression) and resolves at response headers unless
 `includeBody` is requested, in which case it waits for completion and returns a bounded optional
 body. Arm the wait before the action that causes the request. These bodies may contain sensitive
-page data, so the API does not log or persist them. Unlike `networkRequests()` body enrichment,
+page data, so the API does not log or persist them. A response wait follows the page's frame sessions
+and, on a board, fails when the board frame is replaced. Unlike `networkRequests()` body enrichment,
 this wait can return a body for browser pages, boards, and `window.screen`.
 
 ## Real popup ownership and automation

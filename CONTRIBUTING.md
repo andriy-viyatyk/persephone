@@ -37,6 +37,8 @@ Thank you for your interest in contributing to Persephone! This document provide
 | `npm run dist:publish` | Build and publish to GitHub Releases (draft) |
 | `npm run lint` | Run ESLint |
 
+`npm run build-prod` and `npm run dist` replace the development build, so they refuse to run until `npm start` is stopped.
+
 ## Project Structure
 
 js-notepad is an Electron application with the following structure:

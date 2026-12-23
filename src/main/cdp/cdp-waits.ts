@@ -4,7 +4,7 @@ import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
 import { boardFrameRegistry } from "../board-host/BoardFrameRegistry";
 import { errMessage, isRecord } from "../../shared/utils";
 import { AUTOMATION_TIMEOUTS, NETWORK_IDLE_QUIET_MS, clampAutomationTimeout } from "../../shared/automation-timeouts";
-import { boundedResponseBody, ensureNetworkCollector, forgetOwnedFrameSession, getNetworkCollector, getOwnedTargetSessions } from "./cdp-network-collector";
+import { boundedResponseBody, ensureNetworkCollector, getNetworkCollector } from "./cdp-network-collector";
 import type { CdpEventHandler, CdpFeatureTarget } from "./CdpTarget";
 import { compileWirePattern } from "./url-pattern";
 import { restoreBrowserTestTargetState, type BoardSessionResolver } from "./cdp-page-test-features";
@@ -60,9 +60,12 @@ export async function armResponseWait(
     let resolve!: (result: BrowserResponseResult) => void;
     let reject!: (error: Error) => void;
     const promise = new Promise<BrowserResponseResult>((done, fail) => { resolve = done; reject = fail; });
+    // The wait can fail before the caller awaits it.
+    promise.catch((): void => undefined);
     const requests = new Map<string, { url: string; response?: BrowserResponseResult }>();
     let cleanupEvent = () => {};
     let cleanupRegistration = () => {};
+    let cleanupEnded = () => {};
     let settled = false;
     const finish = (error?: Error, result?: BrowserResponseResult) => {
         if (settled) return;
@@ -70,9 +73,11 @@ export async function armResponseWait(
         clearTimeout(timer);
         cleanupEvent();
         cleanupRegistration();
+        cleanupEnded();
         if (error) reject(error); else if (result) resolve(result);
     };
-    const timer = setTimeout(() => finish(new Error(`Timed out waiting for response after ${timeout} ms (timeout ${timeout} ms).`)), clampAutomationTimeout("response", timeout));
+    const waitMs = clampAutomationTimeout("response", timeout);
+    const timer = setTimeout(() => finish(new Error(`Timed out waiting for response after ${waitMs} ms (timeout ${waitMs} ms).`)), waitMs);
     cleanupEvent = cdp.subscribeCdpEvents((method, raw, sessionId) => {
         if (!sessions.has(sessionId) || !isRecord(raw) || typeof raw.requestId !== "string") return;
         const id = `${sessionId ?? ""}\u0000${raw.requestId}`;
@@ -100,7 +105,7 @@ export async function armResponseWait(
         } else if (method === "Network.loadingFinished" && tracked.response && matches(tracked.url)) {
             const result = tracked.response;
             if (!includeBody) { finish(undefined, result); return; }
-            void wc.debugger.sendCommand("Network.getResponseBody", { requestId: raw.requestId }, sessionId).then(bodyResult => {
+            void cdp.send("Network.getResponseBody", { requestId: raw.requestId }, sessionId).then(bodyResult => {
                 if (isRecord(bodyResult) && typeof bodyResult.body === "string") {
                     const bounded = boundedResponseBody(bodyResult.body, bodyResult.base64Encoded === true, result, maxBodyBytes);
                     if (!bounded) { finish(undefined, result); return; }
@@ -119,23 +124,34 @@ export async function armResponseWait(
             }
         });
     }
+    const onSessionEnded = (sessionId: string) => {
+        if (board && sessionId === rootSessionId) {
+            finish(new Error("Board frame was replaced while waiting for a response."));
+            return;
+        }
+        if (!sessions.delete(sessionId)) return;
+        const prefix = `${sessionId}\u0000`;
+        for (const [id, tracked] of requests) {
+            if (!id.startsWith(prefix)) continue;
+            if (tracked.response && matches(tracked.url)) { finish(undefined, tracked.response); return; }
+            requests.delete(id);
+        }
+    };
     const isBrowserTab = target.kind === "browser" && key !== APP_WINDOW_CDP_KEY;
     try {
+        cleanupEnded = cdp.children.onEnded(onSessionEnded);
         await Promise.all([
             cdp.enableDomain("Network", rootSessionId),
             isBrowserTab ? ensureNetworkCollector(key, wc, cdp) : undefined,
         ]);
-        for (const sessionId of await getOwnedTargetSessions(wc, rootSessionId)) {
-            if (sessionId !== rootSessionId) {
-                try { await cdp.enableDomain("Network", sessionId); }
-                catch { forgetOwnedFrameSession(wc, sessionId); continue; }
-            }
+        for (const { sessionId } of (await cdp.children.ownedFrames(rootSessionId)).frames) {
+            try { await cdp.enableDomain("Network", sessionId); }
+            catch { continue; }
             sessions.add(sessionId);
             if (isBrowserTab) getNetworkCollector(key)?.sessions.add(sessionId);
         }
     } catch (error: unknown) {
         finish(new Error("Response wait was cancelled."));
-        promise.catch((): void => undefined);
         throw error;
     }
     responseWaits.set(token, { key, wc, promise, cancel: () => finish(new Error("Response wait was cancelled.")) });
@@ -178,6 +194,8 @@ export async function armNavigationWait(
     let settle!: (result: { url: string; status: number | null }) => void;
     let fail!: (error: Error) => void;
     const promise = new Promise<{ url: string; status: number | null }>((resolve, reject) => { settle = resolve; fail = reject; });
+    // The wait can fail before the caller awaits it.
+    promise.catch((): void => undefined);
     let cleanupEvent = () => {};
     const timer: { id?: ReturnType<typeof setTimeout> } = {};
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -189,6 +207,12 @@ export async function armNavigationWait(
     let navigationStarted = false;
     let domContentLoaded = false;
     let loaded = false;
+    // For a URL wait on the document that was there at arm time, whose lifecycle events are replayed.
+    let documentFromBeforeArm = false;
+    let networkWasIdle = false;
+    // CDP gives a frame's fragment apart from its URL.
+    const frameUrl = (frame: Record<string, unknown>): string | undefined => typeof frame.url !== "string" ? undefined
+        : kind === "url" && typeof frame.urlFragment === "string" ? frame.url + frame.urlFragment : frame.url;
     let documentRequestId: string | undefined;
     const inFlight = new Set<string>();
     const persistentRequests = new Set<string>();
@@ -207,6 +231,7 @@ export async function armNavigationWait(
         if (waitUntil === "domcontentloaded" && (domContentLoaded || currentUrl.startsWith("about:"))) finish();
         else if (waitUntil === "load" && (loaded || currentUrl.startsWith("about:"))) finish();
         else if (waitUntil === "networkidle") {
+            if (documentFromBeforeArm && !(loaded && networkWasIdle)) return;
             if (idleTimer) clearTimeout(idleTimer);
             if (inFlight.size === 0) {
                 idleTimer = setTimeout(() => {
@@ -225,11 +250,13 @@ export async function armNavigationWait(
             const frame = raw.frame;
             if (!isRecord(frame) || typeof frame.id !== "string" || frame.parentId !== undefined) return;
             mainFrameId = frame.id;
-            currentUrl = typeof frame.url === "string" ? frame.url : currentUrl;
+            currentUrl = frameUrl(frame) ?? currentUrl;
             committed = true;
             navigationStarted = true;
             domContentLoaded = false;
             loaded = false;
+            documentFromBeforeArm = false;
+            networkWasIdle = false;
             maybeFinish();
         } else if (method === "Page.navigatedWithinDocument") {
             if (typeof raw.frameId !== "string" || (mainFrameId && raw.frameId !== mainFrameId)) return;
@@ -237,14 +264,17 @@ export async function armNavigationWait(
             committed = true;
             navigationStarted = true;
             responseStatus = null;
-            domContentLoaded = true;
-            loaded = true;
+            // A replayed document has truthful flags: it may still be loading.
+            if (!documentFromBeforeArm) {
+                domContentLoaded = true;
+                loaded = true;
+            }
             maybeFinish();
         } else if (method === "Page.lifecycleEvent") {
             if (typeof raw.frameId !== "string" || (mainFrameId && raw.frameId !== mainFrameId)) return;
             if (raw.name === "DOMContentLoaded") domContentLoaded = true;
             if (raw.name === "load") loaded = true;
-            if (raw.name === "networkIdle") maybeFinish();
+            if (raw.name === "networkIdle") networkWasIdle = true;
             maybeFinish();
         } else if (method === "Page.loadEventFired") {
             loaded = true;
@@ -282,12 +312,21 @@ export async function armNavigationWait(
     try {
         await cdp.enableDomain("Page");
         await cdp.enableDomain("Network");
+        if (kind === "url") {
+            // Knowing the main frame first keeps replayed child-frame events out.
+            const before = await wc.debugger.sendCommand("Page.getFrameTree");
+            if (!committed && isRecord(before) && isRecord(before.frameTree) && isRecord(before.frameTree.frame)
+                && typeof before.frameTree.frame.id === "string") {
+                mainFrameId = before.frameTree.frame.id;
+                documentFromBeforeArm = true;
+            }
+        }
         await wc.debugger.sendCommand("Page.setLifecycleEventsEnabled", { enabled: true });
         const tree = await wc.debugger.sendCommand("Page.getFrameTree");
         if (isRecord(tree) && isRecord(tree.frameTree) && isRecord(tree.frameTree.frame)
             && typeof tree.frameTree.frame.id === "string") {
             mainFrameId = tree.frameTree.frame.id;
-            if (typeof tree.frameTree.frame.url === "string") currentUrl = tree.frameTree.frame.url;
+            currentUrl = frameUrl(tree.frameTree.frame) ?? currentUrl;
             // Enabling lifecycle events replays the current document's events, so `loaded` is already true
             // when that document finished loading. A load in progress then belongs to a new navigation that
             // has not committed yet; adopting it would resolve with the previous document's URL.
@@ -299,13 +338,13 @@ export async function armNavigationWait(
         navigationWaits.delete(token);
         throw error;
     }
+    // Armed before maybeFinish can start the idle timer; finish clears both.
+    if (!settled) timer.id = setTimeout(() => finish(new Error(`Timed out waiting for ${kind === "url" ? "URL match" : "navigation"} after ${timeout} ms (timeout ${timeout} ms).`)), timeout);
     if (kind === "url" && urlMatches(currentUrl)) {
         committed = true;
         navigationStarted = true;
-        finish();
-        return token;
+        maybeFinish();
     }
-    timer.id = setTimeout(() => finish(new Error(`Timed out waiting for ${kind === "url" ? "URL match" : "navigation"} after ${timeout} ms (timeout ${timeout} ms).`)), timeout);
     return token;
 }
 

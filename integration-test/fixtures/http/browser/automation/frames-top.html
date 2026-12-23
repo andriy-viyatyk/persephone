@@ -1,0 +1,15 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Frames top fixture</title></head>
+<body>
+    <h1 id="top-marker">frames-top-marker</h1>
+    <iframe id="child" title="child frame" width="400" height="200"></iframe>
+    <script>
+        const childUrl = new URL("frames-child.html", location.href);
+        childUrl.hostname = "localhost";
+        const child = document.querySelector("#child");
+        child.addEventListener("load", () => { window.frameLoaded = true; });
+        child.src = childUrl.href;
+    </script>
+</body>
+</html>

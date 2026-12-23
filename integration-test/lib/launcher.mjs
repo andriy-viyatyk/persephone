@@ -6,6 +6,7 @@ import os from "node:os";
 import electronPath from "electron";
 import { isLinux, isWindows } from "../../src/shared/platform.ts";
 import { profileSocketName } from "../../src/shared/profile-socket.ts";
+import { describeDevServer, findRunningDevServer } from "../../scripts/lib/dev-build-guard.mjs";
 import {
     DEV_MAIN_PATH, DEV_MARKER_PATH, FIXTURE_ROOT, MCP_URL, PROFILE_ROOT, REPOSITORY_ROOT,
     RUNNER_ROOT, SEED_ROOT, TEST_PORTS, HTTP_FIXTURE_PORT, HTTPS_FIXTURE_PORT, PROD_BUILD_BLOCKED_MESSAGE, RESTART_DEV_NOTICE,
@@ -112,26 +113,9 @@ export async function packagedTestCommand(appPath, testFolder, productArgs) {
     throw new Error(`Packaged integration runs are not supported on ${process.platform}.`);
 }
 
-function markerHasLivePid(markerText) {
-    try {
-        const marker = JSON.parse(markerText);
-        if (!Number.isSafeInteger(marker?.pid) || marker.pid <= 0) return false;
-        try {
-            process.kill(marker.pid, 0);
-            return true;
-        } catch (error) {
-            return error.code === "EPERM";
-        }
-    } catch {
-        return false;
-    }
-}
-
 export async function assertProductionBuildAllowed() {
-    let markerText;
-    try { markerText = await readFile(DEV_MARKER_PATH, "utf8"); }
-    catch { return; }
-    if (markerHasLivePid(markerText)) throw new Error(PROD_BUILD_BLOCKED_MESSAGE);
+    const running = await findRunningDevServer(REPOSITORY_ROOT);
+    if (running) throw new Error(`${PROD_BUILD_BLOCKED_MESSAGE} (${describeDevServer(running)})`);
 }
 
 export async function buildProduction({ signal } = {}) {

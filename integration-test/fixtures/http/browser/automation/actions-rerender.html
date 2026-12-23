@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Automation actions: re-render</title>
+</head>
+<body>
+    <button id="save" type="button">Save</button>
+    <div id="churn"></div>
+    <script>
+        window.saves = 0;
+        document.getElementById("save").addEventListener("click", () => { window.saves++; });
+        let round = 0;
+        setInterval(() => {
+            round++;
+            document.getElementById("churn").replaceChildren(...Array.from({ length: 200 }, (_, index) => {
+                const button = document.createElement("button");
+                button.textContent = "Item " + round + "-" + index;
+                return button;
+            }));
+        }, 5);
+    </script>
+</body>
+</html>

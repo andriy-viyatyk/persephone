@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Automation actions: reload chain</title>
+</head>
+<body>
+    <p id="marker">reload-marker-text</p>
+    <script>
+        const left = Number(new URLSearchParams(location.search).get("n") ?? 0);
+        if (left > 0) {
+            setTimeout(() => location.replace("?n=" + (left - 1)), 20);
+        } else {
+            document.getElementById("marker").remove();
+            const done = document.createElement("button");
+            done.textContent = "Done";
+            document.body.append(done);
+        }
+    </script>
+</body>
+</html>

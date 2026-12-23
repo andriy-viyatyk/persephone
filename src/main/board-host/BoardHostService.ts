@@ -6,7 +6,7 @@ import * as boardBridge from "../board-bridge";
 import { cancelBoardDialogs } from "../board-dialog-service";
 import { registerBoard, unregisterBoard, updateAllBoardThemes } from "../board-protocol-service";
 import { boardFrameRegistry } from "./BoardFrameRegistry";
-import { clearCdpTargetState } from "../cdp-service";
+import { clearBoardFrameCdpState } from "../cdp-service";
 
 /** Coordinates main-process board host lifecycle across its owning services. */
 export class BoardHostService {
@@ -101,7 +101,7 @@ export class BoardHostService {
         const key = boardFrameRegistry.unregister(ownerId, tab, frameSessionId);
         if (key !== undefined) {
             cancelBoardDialogs(key);
-            clearCdpTargetState(key);
+            clearBoardFrameCdpState(key);
         }
     }
 }

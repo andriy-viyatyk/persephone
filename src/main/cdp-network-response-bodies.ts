@@ -1,5 +1,6 @@
 import type { WebContents } from "electron";
 import type { NetworkLogEntry } from "../ipc/browser-ipc";
+import { CdpTarget } from "./cdp/CdpTarget";
 
 interface NetworkResponseRecord {
     sessionId?: string;
@@ -48,7 +49,7 @@ export function createNetworkResponseBodyResolver(
             const record = matches[0];
             if (candidates.some((other, otherIndex) => otherIndex !== index && other.includes(record))) continue;
             try {
-                const result = await collector.wc.debugger.sendCommand(
+                const result = await CdpTarget.for(collector.wc).send(
                     "Network.getResponseBody",
                     { requestId: record.requestId },
                     record.sessionId,

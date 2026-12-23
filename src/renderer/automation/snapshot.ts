@@ -1,4 +1,5 @@
 /** Accessibility snapshots for browser automation. */
+import type { CdpOwnedFrames } from "../../ipc/browser-ipc";
 import type { CdpSession } from "./CdpSession";
 import { getRefSessionId, parseRef, setFrameSessions } from "./ref";
 import { evaluateCandidateObject } from "./selector-execution";
@@ -20,8 +21,6 @@ interface AXNode {
 interface TargetInfo {
     targetId: string;
     parentId?: string;
-    type?: string;
-    url?: string;
 }
 
 export interface SnapshotOptions {
@@ -29,6 +28,8 @@ export interface SnapshotOptions {
     interactive?: boolean;
     maxNodes?: number;
     maxChars?: number;
+    /** false leaves field values and editable text out. */
+    values?: boolean;
     host?: "browser" | "app" | "board";
     prefix?: string;
 }
@@ -58,12 +59,19 @@ const INTERACTIVE_ROLES = new Set([
 const CONTEXT_ROLES = new Set([
     "heading", ...LANDMARK_ROLES, "dialog", "alertdialog", "menu", "menubar", "tablist", "toolbar", "listbox", "Iframe",
 ]);
+const FIELD_ROLES = new Set(["textbox", "searchbox", "combobox", "spinbutton"]);
+const PASSWORD_CANDIDATE_ROLES = new Set(["textbox", "searchbox", "combobox"]);
+/** Shorter values are not scrubbed from names: they are too often part of ordinary text. */
+const MIN_SCRUBBED_CHARS = 3;
+const MASK = "•••";
 // Most often a ref from an older snapshot: apps re-render containers (Gmail swaps the compose
 // dialog node when its title changes), so say that first.
 const SNAPSHOT_ROOT_HAS_NO_AX_NODE = "snapshot root is not in the current accessibility tree — the element was probably re-rendered; take a new snapshot() and use its fresh ref (or pass a selector for a semantic element)";
 
 /** Build an accessibility snapshot and refresh the frame-ref map for this host. */
 export async function buildSnapshot(cdp: CdpSession, options: SnapshotOptions = {}): Promise<string> {
+    if (options.values !== undefined && typeof options.values !== "boolean") throw new Error("snapshot values must be true or false.");
+    const hideValues = options.values === false;
     const host = options.host ?? "browser";
     const requestedMaxChars = options.maxChars;
     const maxChars = Number.isFinite(requestedMaxChars)
@@ -95,12 +103,11 @@ export async function buildSnapshot(cdp: CdpSession, options: SnapshotOptions = 
     const targetTrees = new Map<string, { target: TargetInfo; sessionId: string; nodes: AXNode[] }>();
     let ownTargetId: string | undefined;
     if (host !== "board" && rootSessionId === undefined && mainRoot) {
-        const { ownId, targets } = await getOwnedIframeTargets(cdp, host);
-        ownTargetId = ownId;
-        for (const target of targets) {
-            const attached = await getIframeAXTree(cdp, target.targetId);
-            if (!attached) continue;
-            targetTrees.set(target.targetId, { target, ...attached });
+        const { rootTargetId, frames } = await cdp.ownedFrames().catch((): CdpOwnedFrames => ({ frames: [] }));
+        ownTargetId = rootTargetId;
+        for (const frame of frames) {
+            const nodes = await getIframeAXTree(cdp, frame.sessionId);
+            if (nodes) targetTrees.set(frame.targetId, { target: frame, sessionId: frame.sessionId, nodes });
         }
 
         const childByParentAndOwner = new Map<string, Map<number, string>>();
@@ -133,7 +140,8 @@ export async function buildSnapshot(cdp: CdpSession, options: SnapshotOptions = 
             if (!root) return [];
             const treeLines: RenderedLine[] = [];
             const pointerIds = await getPointerBackendNodeIds(cdp, nodes, sessionId);
-            collectLines(root, nodes, prefix, 0, options.interactive === true, pointerIds, treeLines);
+            await protectValues(cdp, nodes, sessionId, hideValues);
+            collectLines(root, nodes, prefix, 0, options.interactive === true, pointerIds, treeLines, hideValues);
             const owners = childByParentAndOwner.get(parentKey);
             if (!owners) return treeLines;
             for (let lineIndex = 0; lineIndex < treeLines.length; lineIndex++) {
@@ -168,7 +176,8 @@ export async function buildSnapshot(cdp: CdpSession, options: SnapshotOptions = 
     const mainPrefix = rootFramePrefix;
     const lines: RenderedLine[] = [];
     if (mainRoot) {
-        collectLines(mainRoot, mainNodes, mainPrefix, 0, options.interactive === true, pointerIds, lines);
+        await protectValues(cdp, mainNodes, rootSessionId, hideValues);
+        collectLines(mainRoot, mainNodes, mainPrefix, 0, options.interactive === true, pointerIds, lines, hideValues);
     }
 
     const prefixText = options.prefix ? `${options.prefix}\n` : "";
@@ -200,84 +209,22 @@ async function resolveSelectorRoot(cdp: CdpSession, selector: string): Promise<n
     }
 }
 
-async function getOwnedIframeTargets(
-    cdp: CdpSession,
-    host: "browser" | "app",
-): Promise<{ ownId?: string; targets: TargetInfo[] }> {
-    let ownTargetId: string | undefined;
-    let targetInfos: TargetInfo[];
-    try {
-        const current = await cdp.send("Target.getTargetInfo");
-        const info = current.targetInfo as TargetInfo | undefined;
-        const expectedType = host === "browser" ? "webview" : "page";
-        if (info?.targetId && info.type === expectedType) {
-            ownTargetId = info.targetId;
-        }
-    } catch {
-        // A host can expose target discovery without identifying its current target.
-    }
-    try {
-        const result = await cdp.send("Target.getTargets");
-        targetInfos = (result.targetInfos || []) as TargetInfo[];
-        if (!ownTargetId) {
-            // Resolve only an unambiguous page matching the URL of this attached host session.
-            // Never treat the global target list as the current host when multiple candidates exist.
-            const sessionUrl = await cdp.evaluate("document.location.href");
-            const expectedType = host === "browser" ? "webview" : "page";
-            const candidates = targetInfos.filter(target => target.type === expectedType && target.url === sessionUrl);
-            if (candidates.length === 1) ownTargetId = candidates[0].targetId;
-        }
-        if (!ownTargetId) return { targets: [] };
-        const byId = new Map<string, TargetInfo>(targetInfos.map(target => [target.targetId, target]));
-        const isOwned = (target: TargetInfo): boolean => {
-            let parentId = target.parentId;
-            const visited = new Set<string>();
-            while (parentId && !visited.has(parentId)) {
-                if (parentId === ownTargetId) return true;
-                visited.add(parentId);
-                const parent = byId.get(parentId);
-                if (!parent || (host === "app" && parent.type === "webview")) return false;
-                parentId = parent.parentId;
-            }
-            return false;
-        };
-        return { ownId: ownTargetId, targets: targetInfos.filter(target => target.type === "iframe" && isOwned(target)) };
-    } catch {
-        return { ownId: ownTargetId, targets: [] };
-    }
-}
-
 /** How long one iframe's AX tree may take before the snapshot leaves that frame out. A frame
  *  whose renderer is blocked — every board frame while a board dialog awaits its answer 
  *  — never replies, and must not hang the whole host snapshot that shows the dialog. */
 const IFRAME_AX_TREE_TIMEOUT_MS = 1500;
 
-async function getIframeAXTree(
-    cdp: CdpSession,
-    targetId: string,
-): Promise<{ nodes: AXNode[]; sessionId: string } | null> {
+async function getIframeAXTree(cdp: CdpSession, sessionId: string): Promise<AXNode[] | null> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), IFRAME_AX_TREE_TIMEOUT_MS);
     });
     try {
-        return await Promise.race([readIframeAXTree(cdp, targetId), timeout]);
+        const tree = cdp.send("Accessibility.getFullAXTree", {}, sessionId)
+            .then(result => (result.nodes || []) as AXNode[], (): null => null);
+        return await Promise.race([tree, timeout]);
     } finally {
         clearTimeout(timer);
-    }
-}
-
-async function readIframeAXTree(
-    cdp: CdpSession,
-    targetId: string,
-): Promise<{ nodes: AXNode[]; sessionId: string } | null> {
-    try {
-        try { await cdp.send("Target.detachFromTarget", { targetId }); } catch { /* no previous attachment */ }
-        const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
-        const tree = await cdp.send("Accessibility.getFullAXTree", {}, sessionId);
-        return { nodes: (tree.nodes || []) as AXNode[], sessionId };
-    } catch {
-        return null;
     }
 }
 
@@ -317,6 +264,104 @@ async function getPointerBackendNodeIds(
     return result;
 }
 
+const isEditable = (node: AXNode): boolean => node.properties?.some(property => property.name === "editable") === true;
+
+function fieldValue(node: AXNode): string {
+    const value = node.value?.value ?? node.properties?.find(property => property.name === "value")?.value?.value;
+    return value == null ? "" : String(value);
+}
+
+/** DOM hints only: nothing in the accessibility tree tells that a revealed field holds a password. */
+function isPasswordInput(nodeName: string, attributes: string[]): boolean {
+    if (nodeName !== "INPUT") return false;
+    const attribute = new Map<string, string>();
+    for (let index = 0; index + 1 < attributes.length; index += 2) attribute.set(attributes[index], attributes[index + 1].toLowerCase());
+    return attribute.get("type") === "password"
+        || /current-password|new-password/.test(attribute.get("autocomplete") ?? "")
+        || /passw|pwd/.test(`${attribute.get("name") ?? ""} ${attribute.get("id") ?? ""}`);
+}
+
+/** A field whose lookup fails counts as a password field: not knowing is no reason to show it. */
+async function isPasswordField(cdp: CdpSession, node: AXNode, sessionId?: string): Promise<boolean> {
+    try {
+        const { node: element } = await cdp.send("DOM.describeNode", { backendNodeId: node.backendDOMNodeId }, sessionId);
+        return isPasswordInput(element.nodeName, element.attributes ?? []);
+    } catch {
+        return true;
+    }
+}
+
+/** Iterative: a large contenteditable has tens of thousands of nodes. In no particular order. */
+function descendants(node: AXNode, map: Map<string, AXNode>): AXNode[] {
+    const result: AXNode[] = [];
+    const seen = new Set([node.nodeId]);
+    const stack = [node];
+    let current: AXNode | undefined;
+    while ((current = stack.pop())) {
+        for (const childId of current.childIds || []) {
+            const child = map.get(childId);
+            if (!child || seen.has(childId)) continue;
+            seen.add(childId);
+            result.push(child);
+            stack.push(child);
+        }
+    }
+    return result;
+}
+
+/**
+ * Change one tree's nodes in place so that no line prints what must not be shown: password fields
+ * are masked, and with `hideValues` no name repeats a value or the text of an editable element.
+ * Chromium builds names from embedded fields (a label, heading or table cell around one).
+ */
+async function protectValues(cdp: CdpSession, nodes: AXNode[], sessionId: string | undefined, hideValues: boolean): Promise<void> {
+    const map = new Map(nodes.map(node => [node.nodeId, node]));
+    const secrets = new Set<string>();
+    const remember = (text: string | undefined): void => {
+        const trimmed = text?.trim() ?? "";
+        if (trimmed.length >= MIN_SCRUBBED_CHARS && !/^[•*●]+$/.test(trimmed)) secrets.add(trimmed);
+    };
+
+    if (hideValues) {
+        for (const node of nodes) {
+            if (node.role?.value === "progressbar") continue;
+            remember(fieldValue(node));
+            // A contenteditable without a value holds its text in its descendants only.
+            const parent = node.parentId ? map.get(node.parentId) : undefined;
+            if (isEditable(node) && !fieldValue(node) && !(parent && isEditable(parent))) {
+                for (const child of descendants(node, map)) {
+                    if (child.role?.value === "StaticText") remember(child.name?.value);
+                }
+            }
+        }
+    } else {
+        const candidates = nodes.filter(node => PASSWORD_CANDIDATE_ROLES.has(node.role?.value || "")
+            && node.backendDOMNodeId !== undefined && isEditable(node)
+            && fieldValue(node) !== "" && !/^[•*●]+$/.test(fieldValue(node)));
+        const passwords = await Promise.all(candidates.map(node => isPasswordField(cdp, node, sessionId)));
+        candidates.forEach((node, index) => {
+            if (!passwords[index]) return;
+            remember(fieldValue(node));
+            node.value = { value: MASK };
+            node.properties = node.properties?.filter(property => property.name !== "value");
+            for (const child of descendants(node, map)) {
+                if (child.name?.value) child.name = { value: MASK };
+            }
+        });
+    }
+
+    if (!secrets.size) return;
+    // Longest first, so a value that contains another one is replaced as a whole.
+    const alternatives = [...secrets].sort((a, b) => b.length - a.length)
+        .map(secret => secret.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join("|")})(?![\\p{L}\\p{N}])`, "gu");
+    for (const node of nodes) {
+        // Options of a select are its choices, not what was typed.
+        if (node.role?.value === "option" || !node.name?.value) continue;
+        node.name = { value: node.name.value.replace(pattern, MASK) };
+    }
+}
+
 function collectLines(
     root: AXNode,
     nodes: AXNode[],
@@ -325,6 +370,7 @@ function collectLines(
     interactive: boolean,
     pointerIds: Set<number>,
     lines: RenderedLine[],
+    hideValues = false,
 ): boolean {
     const map = new Map(nodes.map(node => [node.nodeId, node]));
     const included = new Set<string>();
@@ -344,6 +390,17 @@ function collectLines(
         }
     }
 
+    const pushLine = (node: AXNode, currentDepth: number, isPointer: boolean, named: boolean): void => {
+        const role = node.role?.value || "";
+        lines.push({
+            text: formatNode(named ? node : { ...node, name: undefined }, currentDepth, framePrefix, isPointer, map, hideValues),
+            node,
+            depth: currentDepth,
+            rootable: ROOTABLE_ROLES.has(role),
+            ref: node.backendDOMNodeId ? `${framePrefix}e${node.backendDOMNodeId}` : undefined,
+        });
+    };
+
     // `underPointer`: inside a [cursor=pointer] line, whose name already carries the text.
     const visit = (node: AXNode, currentDepth: number, underPointer = false): boolean => {
         const role = node.role?.value || "";
@@ -353,6 +410,14 @@ function collectLines(
             && !hasSemanticInteractiveAncestor(node, map);
         const isPointer = pointerCandidate && role === "generic";
         const focusable = node.properties?.some(property => property.name === "focusable" && property.value.value === true);
+        // Without values an editable element is one line, before the wrapper rule below: a
+        // contenteditable is often `generic`, and its ref must stay. Its content is not visited.
+        if (hideValues && !node.ignored && isEditable(node)) {
+            if (role === "StaticText" || role === "InlineTextBox" || role === "LineBreak") return false;
+            if (interactive && !included.has(node.nodeId)) return false;
+            pushLine(node, currentDepth, false, role === "generic" || FIELD_ROLES.has(role));
+            return true;
+        }
         // Wrapper roles pass through to their children BEFORE the ignored check: Chromium marks
         // wrappers such as <html>/<body> ignored, and their subtrees hold the whole page.
         if (SKIP_ROLES.has(role) && !(role === "generic" && isPointer)) {
@@ -366,16 +431,10 @@ function collectLines(
         if (node.ignored || (interactive && !included.has(node.nodeId))) return false;
         if (interactive && (role === "gridcell" || role === "row") && !focusable && !pointerCandidate) return false;
         if (role === "StaticText" && (underPointer || hasNamedSemanticAncestor(node, map))) return false;
-        const line = formatNode(node, currentDepth, framePrefix, isPointer, map);
-        const record: RenderedLine = {
-            text: line,
-            node,
-            depth: currentDepth,
-            rootable: ROOTABLE_ROLES.has(role),
-            ref: node.backendDOMNodeId ? `${framePrefix}e${node.backendDOMNodeId}` : undefined,
-        };
         const previousLength = lines.length;
-        lines.push(record);
+        pushLine(node, currentDepth, isPointer, true);
+        // A field without values is its own line only: its children repeat what it holds.
+        if (hideValues && (role === "textbox" || role === "searchbox") && fieldValue(node)) return true;
         let childKept = false;
         for (const childId of node.childIds || []) {
             const child = map.get(childId);
@@ -431,9 +490,10 @@ function formatNode(
     framePrefix: string,
     pointer: boolean,
     map: Map<string, AXNode>,
+    hideValues: boolean,
 ): string {
     const role = node.role?.value || "generic";
-    const name = pointer ? descendantStaticText(node, map) || node.name?.value : node.name?.value;
+    const name = pointer ? descendantStaticText(node, map, hideValues) || node.name?.value : node.name?.value;
     let line = `${"  ".repeat(depth)}- ${role}`;
     if (name) line += ` ${JSON.stringify(pointer ? name.slice(0, 80) : name)}`;
     for (const property of node.properties || []) {
@@ -446,14 +506,15 @@ function formatNode(
     }
     if (pointer) line += " [cursor=pointer]";
     if (node.backendDOMNodeId) line += ` [ref=${framePrefix}e${node.backendDOMNodeId}]`;
-    const value = node.value?.value ?? node.properties?.find(property => property.name === "value")?.value?.value;
-    if (value != null && String(value)) line += `: ${JSON.stringify(String(value))}`;
+    const value = hideValues ? "" : fieldValue(node);
+    if (value) line += `: ${JSON.stringify(value)}`;
     return line;
 }
 
-function descendantStaticText(node: AXNode, nodes: Map<string, AXNode>): string {
+function descendantStaticText(node: AXNode, nodes: Map<string, AXNode>, hideValues: boolean): string {
     const texts: string[] = [];
     const walk = (current: AXNode): void => {
+        if (hideValues && current !== node && (isEditable(current) || hasValue(current))) return;
         if (current.role?.value === "StaticText" && current.name?.value) texts.push(current.name.value);
         for (const childId of current.childIds || []) {
             const child = nodes.get(childId);

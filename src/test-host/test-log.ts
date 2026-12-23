@@ -3,8 +3,22 @@ import path from "node:path";
 import { formatStep } from "./step-format.js";
 import { SENSITIVE_KIND_RULES, sensitiveKindOfPath, summarizeSensitive } from "../shared/ai-vision-call-policy.js";
 import { StorageStateRedactor } from "./storage-state-redaction.js";
+import { redactAttempts } from "./results.js";
 
 export type TestLogEvent = Record<string, unknown> & { event: string };
+
+/** Event keys that hold the run's own words; every other key is scrubbed. */
+const EVENT_OWN = [
+    "at", "event", "file", "test", "name", "status", "hook", "startedAt", "outputDirectory", "configuration",
+    "action", "phase", "pageId", "popupId", "pageIds",
+];
+/** `path` and `target` are report words in these events and call text elsewhere. */
+const EVENT_OWN_EXTRA: Record<string, string[]> = { screenshot: ["path", "target"], capture: ["target"] };
+
+export function redactEvent(event: TestLogEvent, redactor: StorageStateRedactor): TestLogEvent {
+    const redacted = redactor.redactRecord(event, new Set([...EVENT_OWN, ...(EVENT_OWN_EXTRA[event.event] ?? [])]));
+    return event.attempts === undefined ? redacted : { ...redacted, attempts: redactAttempts(event.attempts, redactor) };
+}
 
 /** Synchronous JSONL writes keep every completed event visible if the host is terminated. */
 export class TestLog {
@@ -17,7 +31,7 @@ export class TestLog {
     }
 
     write(event: TestLogEvent): void {
-        const redacted = this.redactor.redact({ at: new Date().toISOString(), ...event }) as TestLogEvent;
+        const redacted = redactEvent({ at: new Date().toISOString(), ...event }, this.redactor);
         const line = `${JSON.stringify(redacted)}\n`;
         fs.writeSync(this.descriptor, line, undefined, "utf8");
         this.onEvent?.(redacted);

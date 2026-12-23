@@ -28,6 +28,25 @@ export interface TestResult {
     location?: string;
 }
 
+/** Every result field says whose text it holds, so a new field does not compile until it is classed. */
+const RESULT_FIELDS: Record<keyof TestResult, "run" | "text" | "attempts"> = {
+    file: "run", name: "run", status: "run", durationMs: "run", location: "run", requirements: "run", screenshots: "run", failureBundle: "run",
+    step: "text", error: "text", skipReason: "text", reason: "text", cleanupErrors: "text", captureErrors: "text", attachments: "text",
+    attempts: "attempts",
+};
+const RESULT_OWN = new Set(Object.entries(RESULT_FIELDS).filter(([, kind]) => kind === "run").map(([key]) => key));
+const ATTEMPT_OWN = new Set(["attempt", "status", "location"]);
+
+export function redactAttempts(value: unknown, redactor: StorageStateRedactor): unknown {
+    return Array.isArray(value) ? value.map((attempt: object) => redactor.redactRecord(attempt, ATTEMPT_OWN)) : redactor.redact(value);
+}
+
+/** A copy for the report files; `result` is not changed. */
+export function redactResult(result: TestResult, redactor: StorageStateRedactor): TestResult {
+    const redacted = redactor.redactRecord(result, RESULT_OWN);
+    return result.attempts ? { ...redacted, attempts: redactAttempts(result.attempts, redactor) as TestResult["attempts"] } : redacted;
+}
+
 export interface FailedIdentity { file: string; name: string; }
 export interface RerunSelection { identities: FailedIdentity[]; }
 
@@ -100,7 +119,8 @@ export async function writeReports(
     await fs.mkdir(options.directory, { recursive: true });
     const summary = totals(results, Boolean(options.setupFailure));
     const failedForRerun = results.filter((result) => isFailing(result) || result.status === "not-run");
-    const sanitizedResults = options.redactor?.redact(results) as TestResult[] | undefined ?? results;
+    const { redactor } = options;
+    const sanitizedResults = redactor ? results.map((result) => redactResult(result, redactor)) : results;
     const setupFailureText = options.setupFailure ? options.redactor?.scrub(errMessage(options.setupFailure)) ?? errMessage(options.setupFailure) : undefined;
     const environmentStopText = options.environmentStop ? options.redactor?.scrub(options.environmentStop) ?? options.environmentStop : undefined;
     const payload = {

@@ -24,6 +24,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import electronPath from "electron";
 import { FuseV1Options, FuseVersion, flipFuses, getCurrentFuseWire } from "@electron/fuses";
+import { exitIfDevServerRuns } from "./lib/dev-build-guard.mjs";
 
 const nodeExternals = [
     "electron",
@@ -209,17 +210,15 @@ function startElectron() {
 }
 
 function restartElectron() {
-    if (shuttingDown) return;
-    if (electronProc) {
-        restarting = true;
-        electronProc.once("close", () => {
-            restarting = false;
-            if (!shuttingDown) startElectron();
-        });
-        electronProc.kill();
-    } else {
-        startElectron();
-    }
+    // Only a running app is restarted. Before the first launch, and while the old app is stopping, the launch that
+    // follows reads the newest files from disk.
+    if (shuttingDown || restarting || !electronProc) return;
+    restarting = true;
+    electronProc.once("close", () => {
+        restarting = false;
+        if (!shuttingDown) startElectron();
+    });
+    electronProc.kill();
 }
 
 // Multiple watchers may rebuild for a single edit — debounce the restart.
@@ -291,19 +290,22 @@ process.on("SIGTERM", () => shutdown(0));
 
 // ── Main ──────────────────────────────────────────────────────────────────
 
-// Clean stale build output once (concurrent watchers can't share emptyOutDir).
-rmSync(".vite/build", { recursive: true, force: true });
-rmSync(".vite/module-service-host", { recursive: true, force: true });
-rmSync(".vite/node-script-host", { recursive: true, force: true });
-rmSync(".vite/terminal-host", { recursive: true, force: true });
-rmSync(".vite/test-host", { recursive: true, force: true });
+await exitIfDevServerRuns("npm start");
 
 console.log("\x1b[36m[dev]\x1b[0m Starting renderer dev server...");
-server = await createServer({
-    configFile: "vite.renderer.config.ts",
-    mode: "development",
-});
-await server.listen();
+try {
+    server = await createServer({
+        configFile: "vite.renderer.config.ts",
+        mode: "development",
+    });
+    await server.listen();
+} catch (error) {
+    console.error(
+        `\x1b[31m[dev]\x1b[0m Cannot start the renderer dev server: ${error.message}\n`
+        + "The build folder was not changed. If the port is taken, stop the program that uses it, then run npm start again.",
+    );
+    process.exit(1);
+}
 server.printUrls();
 
 const devServerUrl = server.resolvedUrls?.local?.[0] ?? "http://localhost:5273/";
@@ -313,6 +315,14 @@ writeFileSync(devServerMarker, JSON.stringify({
     pid: process.pid,
     startedAt: new Date().toISOString(),
 }), "utf8");
+
+// Only the server that owns the port cleans the build. Once, because concurrent watchers can't share emptyOutDir.
+rmSync(".vite/build", { recursive: true, force: true });
+rmSync(".vite/module-service-host", { recursive: true, force: true });
+rmSync(".vite/node-script-host", { recursive: true, force: true });
+rmSync(".vite/terminal-host", { recursive: true, force: true });
+rmSync(".vite/test-host", { recursive: true, force: true });
+
 const audioWindowUrl = new URL("audio.html", devServerUrl).href;
 console.log(`\x1b[36m[dev]\x1b[0m Renderer at ${devServerUrl}`);
 

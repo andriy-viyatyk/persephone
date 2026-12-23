@@ -37,6 +37,7 @@ export async function snapshot(
         interactive: options.interactive,
         maxNodes: options.maxNodes,
         maxChars: options.maxChars,
+        values: options.values,
         host: options.host,
         prefix: prefixes.length ? prefixes.join("\n") : undefined,
     });

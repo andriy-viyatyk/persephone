@@ -26,7 +26,7 @@ export class StorageStateRedactor {
 
     registerClipboard(value: unknown): void {
         visitSensitiveValue(value, (item) => {
-            if (typeof item === "string" && item.length > 0) this.secrets.add(item);
+            if (typeof item === "string" && item.length >= TUNING_CONSTANTS.MIN_SECRET_LENGTH_FOR_REDACTION) this.secrets.add(item);
         });
     }
 
@@ -47,6 +47,11 @@ export class StorageStateRedactor {
             return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, this.redact(item)]));
         }
         return value;
+    }
+
+    /** A record the run builds: the named fields are its own words and stay; every other value is scrubbed at any depth. */
+    redactRecord<T extends object>(record: T, own: ReadonlySet<string>): T {
+        return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, own.has(key) ? value : this.redact(value)])) as T;
     }
 }
 

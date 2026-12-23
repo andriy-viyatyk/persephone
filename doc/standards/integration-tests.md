@@ -23,7 +23,7 @@ raw `call` tool response for the unchanged MCP tests.
 ## Runs and profile lifecycle
 
 Run `npm start`, then `npm run test:ui`. The default target is `dev`; optional targets are
-`--prod` and `--app <path>`. `--prod` performs one guarded production build. Windows `--app`
+`--prod` and `--app <path>`. `--prod` performs one guarded production build, refused while a dev server is running. Windows `--app`
 requires `persephone.exe` and invokes its sibling `persephone-test.exe`; Linux `--app` requires an
 executable named `persephone` and runs it directly with `--test`. Linux packaged execution is an
 invocation path only: this repository does not currently build or verify a Linux package. `--open`
@@ -264,6 +264,9 @@ their normal Save dialog behavior. `waitForDownload()` returns the suggested fil
 size, MIME type, and URL. Runner results redact URL credentials, query values, and fragments; URLs
 outside HTTP(S) are replaced with `[redacted URL]`. Direct browser facade calls return Electron's
 original URL.
+
+Logs and reports scrub the secrets a run has seen (storage state and clipboard text) of 8 characters or more. File,
+test name, status, times and the report's own paths are never changed.
 
 Before each file hook and test, the runner snapshots page ownership and browser pop-ups. In owned runs and
 runner-created attached windows, cleanup closes pages and pop-ups first opened during that test,

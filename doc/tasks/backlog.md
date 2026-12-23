@@ -321,14 +321,24 @@ written; the doc carries the research notes.
 
 Each fix changes behaviour, which the US-2400 constants refactor did not allow. Size S each.
 
-- A `NaN` timeout (reachable only from an in-app script, not from JSON `call` arguments) makes `resolveActionablePoint`
-  (`src/renderer/automation/locator.ts`) and `waitFor` loop without a deadline; `clampAutomationTimeout`
-  (`src/shared/automation-timeouts.ts`) keeps `NaN` as `NaN`. Reject it or treat it as the kind's default.
-- `waitForResponse` (`armResponseWait` in `src/main/cdp/cdp-waits.ts`) prints the requested timeout in its error, not the
-  clamped one: a 700_000 ms wait reports "after 700000 ms" though it times out at 595_000.
 - The test host's `ctx.openBrowser({ timeout })` (`src/test-host/browser-helpers.ts`) passes the caller's timeout raw,
   while `ctx.waitFor({ timeout })` and `expect.poll` scale it by `--timeout-scale`. Decide which is intended and
   document it in the test-runner guide.
+
+### Automation sessions and runs (found in EPIC-266)
+
+Size S each.
+
+- **Forced `:hover` survives a snapshot.** `hover()` forces the state with `CSS.forcePseudoState`; a later `snapshot()` calls
+  `DOM.getDocument` again, and then `CSS.disable` (`clearForcedHover` in `src/renderer/automation/hover-pseudo-state.ts`) no longer clears it.
+- **A board command can reach another tab of the same board** right after a remount: `resolveBoardSession` (`src/main/cdp-service.ts`) falls
+  back to the first frame of that board while its own frame has no `?v=` address yet.
+- **`BoardEditorModel.dispose` unregisters the main frame without its `frameSessionId`**, so it can remove the registration of a newer frame
+  with the same key.
+- **`waitForNavigation` results** leave out the `#fragment`, and the `load` of a same-process child frame that is replayed when the wait is armed
+  can count as the page's (`armNavigationWait` in `src/main/cdp/cdp-waits.ts`; `waitForURL` was fixed).
+- **A runner setup failure that comes after every test has a result** (the app does not stop, an attach teardown fails) ends with exit code 1,
+  but the suite report `latest.md` does not name the cause (`collectModuleReport` in `integration-test/lib/aggregate-report.mjs`).
 
 ### Board env vars are renderer-owned state that main depends on (BRT-7, recorded by EPIC-243)
 

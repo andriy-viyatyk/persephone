@@ -3,6 +3,7 @@ import { fpResolve, isArchivePath, isAsarPath, isPlainLocalPath } from "../core/
 import { resolveActionablePoint, resolveElementLocator, runOnLocator } from "./locator";
 import { checkElement, clickElement, uncheckElement } from "./mouse";
 import { pressKey, typeMappedCharacter } from "./input";
+import { inputRouteState } from "./input-route-state";
 import { typeText } from "./synthetic";
 import { getRefSessionId, parseRef } from "./ref";
 import { evaluateCandidateObject } from "./selector-execution";
@@ -129,7 +130,7 @@ export async function typeTextInto(
     const action = await resolveActionablePoint(target, locator, options);
     const details = await getEditableElementDetails(action, locator, options.nth);
     validateEditableElement(details);
-    await clickElement(target, locator, { ...options, checkClick: false });
+    await inputRouteState.withoutHeldModifiers(action.cdp, () => clickElement(target, locator, { ...options, checkClick: false }));
     await fillResolvedElement(action, locator, text, options, details);
 }
 

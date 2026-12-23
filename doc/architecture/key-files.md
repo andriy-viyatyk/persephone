@@ -543,7 +543,8 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Guest-frame IPC registration with an explicit sender policy (`guardedGuestIpcOn`) | `/src/main/ipc-sender-guard.ts` |
 | Safe file name for captured downloads (automation capture, test host) | `/src/shared/safe-download-filename.ts` |
 | Fullscreen / pointer-lock notice (origin + Esc; top-layer popover over a full-screen webview) and the guest pointer-lock reporter | `/src/renderer/editors/browser/BrowserExclusiveAccessModel.ts`, `/src/renderer/editors/browser/BrowserExclusiveAccessNotice.ts`, `/src/preload-webview/exclusive-access-reporter.ts` |
-| CDP service composition and target routing, including bounded retry against a replaced board frame | `/src/main/cdp-service.ts` |
+| CDP service composition and routing for browser, board-frame and app-window targets; a board command lost to a frame reload runs once more (`Input.*` that may have been delivered does not) | `/src/main/cdp-service.ts` |
+| Attached frame sessions of one debugger attach: the only `Target.attachToTarget` caller and frame-ownership walk, session end, commands that reject when their session ends | `/src/main/cdp/cdp-child-sessions.ts` |
 | CDP page test features (init scripts, routes, storage state, downloads) and once-per-attach restore | `/src/main/cdp/cdp-page-test-features.ts` |
 | CDP debugger attach/detach lifecycle (attach hooks, `cdpAttach` / `cdpDetach`) | `/src/main/cdp/cdp-lifecycle.ts` |
 | URL-pattern rules for waits and routes (`compileWirePattern`) | `/src/main/cdp/url-pattern.ts` |
@@ -741,11 +742,14 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Locator read members and capped bulk capture | `/src/renderer/automation/locator-reads.ts` |
 | In-page predicate polling and navigation/context-loss mapping | `/src/renderer/automation/wait-for-function.ts`, `/src/renderer/automation/context-loss.ts` |
 | Click event and target-change verification | `/src/renderer/automation/lost-click.ts` |
-| Held browser input state per route (keys, buttons, last point, forced `:hover`, pointer resting in the page) and its one release | `/src/renderer/automation/input-route-state.ts` |
+| The action steps shared by click, check, hover and element screenshots (`actOn`: wait, move, check, act) | `/src/renderer/automation/action-pipeline.ts` |
+| Locator and coordinate drag, HTML5 drag-and-drop, app-window native drag guard | `/src/renderer/automation/drag.ts` |
+| Key table, modifier bits and the one parser of key texts (`parseKeyChord`) | `/src/renderer/automation/key-chord.ts` |
+| Held browser input state (keys per registration; buttons, last point, forced `:hover`, pointer resting in the page per route) and its one release | `/src/renderer/automation/input-route-state.ts` |
 | Best-effort browser CSS hover pseudo-state forcing | `/src/renderer/automation/hover-pseudo-state.ts` |
 | JSON-safe automation values | `/src/renderer/automation/json-value.ts` |
 | Shared browser-like AiVision members (common automation descriptor for browser, board, and app-window hosts) | `/src/renderer/scripting/ai-vision/browser-automation-members.ts` |
-| Browser keyboard/pointer input strategies (CDP or Electron route) | `/src/renderer/automation/input.ts` |
+| Trusted key dispatch (CDP or Electron route) and the release entry point for held input | `/src/renderer/automation/input.ts` |
 | Browser ref resolution and per-host iframe-session stores (a snapshot ref is a `backendDOMNodeId`; `StaticText` refs are coerced to their nearest element, and frame maps are keyed by the host registration key) | `/src/renderer/automation/ref.ts` |
 | Page-model marker conversion to ordinary CDP refs | `/src/renderer/editors/browser/page-model-refs.ts` |
 | Site-extension page-model helpers and temporary element-ref registry | `/src/site-extension-helpers.ts` |
@@ -754,7 +758,6 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Accessibility snapshot   | `/src/renderer/automation/snapshot.ts`              |
 | App-window automation target (`IAutomationTarget` plus app-window operations; `APP_WINDOW_CDP_KEY` routes to the calling window's own webContents in `cdp-service`; snapshot includes the active page while hidden page content is excluded by the AX tree) | `/src/renderer/automation/AppTargetModel.ts` |
 | Shared virtual board editor ID construction and parsing | `/src/shared/board/board-editor-id.ts` |
-| CDP service (main; browser, board-frame, and app-window targets; page event capture, dialog policy, navigation/response waiters, bounded response-body reads, and browser-only AiVision binding events) | `/src/main/cdp-service.ts` |
 | Rust launcher            | `/launcher/src/main.rs`                           |
 | Rust screen snip, clipboard, and Windows SSO helper (Linux interactive Screenshot portal capture; Windows GDI snip and `clipboard-read`/`clipboard-write`/`clipboard-watch`/`sso-cookies` subcommands; CF_HDROP interop, JSON-lines watcher protocol, and proof-of-possession cookie retrieval) | `/snip-tool/src/main.rs`, `/snip-tool/src/screenshot_linux.rs`, `/snip-tool/src/clipboard.rs`, `/snip-tool/src/clipboard_watch.rs`, `/snip-tool/src/sso_cookies.rs` |
 | Screen snip service (main; spawns the platform-named helper, returns PNG data URL; optionally hides windows for the capture) | `/src/main/snip-service.ts`, `/src/shared/platform.ts` |
@@ -807,6 +810,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Mneme config & monitoring editor (roots, include/ignore, reindex + progress, model, log) | `/src/renderer/editors/mneme-config/MnemeConfigEditorModel.ts` |
 | Mneme root/search editor (+ Explorer-like tree sidebar; Pattern B per-folder singleton) | `/src/renderer/editors/mneme-root/MnemeRootEditorModel.ts` |
 | VMP signing (build hook) | `/scripts/vmp-sign.mjs`                           |
+| "Does a dev server use this build folder now?", asked by `dev.mjs`, `build-prod.mjs` and the UI test wrapper | `/scripts/lib/dev-build-guard.mjs` |
 | Packaged Electron fuses (disable RunAsNode, Node environment/inspector overrides; enable cookie encryption and asar integrity) | `/electron-builder.yml` |
 | Git working-copy reads (main; status, refs, ahead/behind, identity, repository detection, and history; NUL-based parsers, none throws; every command goes through `runWorkingCopy`) | `/src/main/git/working-copy-status.ts`, `/src/main/git/working-copy-log.ts` |
 | Git working-copy changes (stage, unstage, discard, commit, switch, create branch, fetch, push, pull; none throws; every command goes through `runWorkingCopy`, path lists through `withPaths`) | `/src/main/git/working-copy-mutations.ts` |
@@ -955,7 +959,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Board shim terminal API (`persephone.openTerminal` request routing) | `/src/board-shim/terminal-api.ts` |
 | Board frame behavior installers (keyboard forwarding, external-link routing, overlay dismissal, context menu, and diagnostics) | `/src/board-shim/frame-behaviours.ts`, `/src/board-shim/board-context-menu.ts`, `/src/board-shim/board-console-mirror.ts` |
 | Board host lifecycle orchestration (mount/unregister board, theme propagation, port and frame lifecycle endpoints) | `/src/main/board-host/BoardHostService.ts`, `/src/ipc/main/board-handlers.ts` |
-| Mounted board-frame identity registry (sender, board host, frame session id, tab, real page id and title; owns the frame key via `mainFrames`, `findFrame` and `findByFrameSession`, never parses it; frame lookups for dialogs, CDP and board pipes; registration changes let automation retry against a loading replacement frame) | `/src/main/board-host/BoardFrameRegistry.ts`, `/src/main/cdp-service.ts`, `/src/main/board-pipe-service.ts`, `/src/main/board-protocol-service.ts` |
+| Mounted board-frame identity registry (sender, board host, frame session id, tab, real page id and title; owns the frame key via `mainFrames`, `findFrame` and `findByFrameSession`, never parses it; frame lookups for dialogs, CDP and board pipes; registration changes cancel waits on a replaced frame) | `/src/main/board-host/BoardFrameRegistry.ts`, `/src/main/cdp-service.ts`, `/src/main/board-pipe-service.ts`, `/src/main/board-protocol-service.ts` |
 | Main-side board port connection lifecycle (one connection per transferred port; owns watches, capability client, TypeScript projects, folder cursors, watchdog, stale-connection checks, and a `BoardConnectionScope` that runs each resource's own cleanup, port closed last) | `/src/main/board-host/BoardBridgeConnection.ts`, `/src/main/board-host/BoardBridgeConnections.ts` |
 | Resource scopes in main (`ResourceScope` base; `BoardScope` extends it and holds the board scope table; `BoardConnectionScope` per frame, `BoardOwnerScope` per board editor; log-and-continue cleanup, `add`/`addOnce`) | `/src/main/resource-scope.ts`, `/src/main/board-host/BoardScope.ts`, `/src/main/board-host/BoardConnectionScope.ts`, `/src/main/board-host/BoardOwnerScope.ts` |
 | Board process-job retention (busy-owner retention, per-port sink disposal, whole-owner and host reaping) | `/src/main/board-host/BoardJobRetention.ts` |

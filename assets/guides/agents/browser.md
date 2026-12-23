@@ -67,7 +67,7 @@ All three hosts share these operations:
 
 | Member | Purpose |
 |---|---|
-| `snapshot` | Accessibility tree; accepts `root`, `interactive`, `maxNodes`, `maxChars`. |
+| `snapshot` | Accessibility tree; accepts `root`, `interactive`, `maxNodes`, `maxChars`, `values`. Field values are shown, password fields masked (a revealed one only when its autocomplete, name or id tells it); `values: false` leaves all values out. |
 | `click`, `hover` | Pointer actions; trusted CDP input by default. |
 | `type`, `select`, `check`, `uncheck`, `clear` | Edit fields and toggles. |
 | `pressKey`, `keyDown`, `keyUp` | Trusted keyboard input and held-key sequences. |

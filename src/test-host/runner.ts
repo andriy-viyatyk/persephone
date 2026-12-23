@@ -6,7 +6,7 @@ import { TestLauncher } from "./launcher.js";
 import { TEST_LOG_FILE_NAMES, type HostConfiguration } from "../ipc/test-host-protocol.js";
 import { errMessage } from "../shared/utils.js";
 import { prepareLogDirectory, readFailedSelection, resolveLogDirectory, selectForRerun, writeReports, type TestResult } from "./results.js";
-import { TestLog, type TestLogEvent } from "./test-log.js";
+import { redactEvent, TestLog, type TestLogEvent } from "./test-log.js";
 import { createHostTimeouts } from "./timeouts.js";
 import { loadContextSetup } from "./context-setup.js";
 import { assertManifestIdentitiesExist, readTestSelection } from "./test-selection.js";
@@ -146,7 +146,7 @@ export async function run(configuration: HostConfiguration, attachPort?: number)
         try { launcher.close(); } catch (error) { setupFailure ??= error; }
         if (jsonLines) {
             if (!runStartEmitted) jsonLines.runStart(started, discoveredFileCount, selectedTestCount);
-            const redact = (event: TestLogEvent) => (log ? log.redactor.redact(event) : event) as TestLogEvent;
+            const redact = (event: TestLogEvent) => (log ? redactEvent(event, log.redactor) : event);
             jsonLines.completeUnreached(plan?.identities() ?? [], results, redact);
         }
         if (outputDirectory) {

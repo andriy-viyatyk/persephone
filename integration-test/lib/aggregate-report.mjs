@@ -34,11 +34,12 @@ export async function collectModuleReport(stageDirectory, selected, target) {
                 if (owner) result = { file: owner.file, name: item.name, requires: [] };
             }
             if (!result) continue;
+            const message = [item.error, ...(item.cleanupErrors ?? []).map((text) => `Cleanup: ${text}`)].filter(Boolean).join("\n");
             const aggregate = { file: result.file, name: result.name, requires: result.requires, status: item.status, durationMs: item.durationMs ?? 0,
                 ...(item.skipReason ? { skipReason: item.skipReason } : {}),
-                ...(item.error ? { failure: { message: item.error, step: item.step ?? "", path: "", response: "" } } : {}) };
+                ...(message ? { failure: { message, step: item.step ?? "", path: "", response: "" } } : {}) };
             if (Array.isArray(item.screenshots) && item.screenshots.length) {
-                aggregate.failure ??= { message: item.error ?? "Test failed.", step: item.step ?? "", path: "", response: "" };
+                aggregate.failure ??= { message: "Test failed.", step: item.step ?? "", path: "", response: "" };
                 const names = [];
                 for (const screenshot of item.screenshots) {
                     const source = path.resolve(stageDirectory, screenshot);

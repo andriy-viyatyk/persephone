@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Keys fixture</title></head>
+<body>
+    <input id="input" aria-label="Key input">
+    <button id="button">Key button</button>
+    <div id="box" style="width: 120px; height: 60px; background: silver">box</div>
+    <script>
+        window.log = [];
+        const types = ["keydown", "keypress", "keyup", "mousedown", "mouseup", "click", "mousemove", "wheel"];
+        for (const type of types) {
+            document.addEventListener(type, (event) => {
+                const entry = {
+                    type, key: event.key, code: event.code, keyCode: event.keyCode,
+                    ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey,
+                    target: event.target.id || "",
+                };
+                window.log.push(entry);
+                if (parent !== window) parent.postMessage(entry, "*");
+            }, true);
+        }
+    </script>
+</body>
+</html>

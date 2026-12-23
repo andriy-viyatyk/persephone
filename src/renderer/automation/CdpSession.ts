@@ -3,7 +3,7 @@
  * Sends Chrome DevTools Protocol commands via IPC to the main process,
  * which forwards them through Electron's webContents.debugger API.
  */
-import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId } from "../../ipc/browser-ipc";
+import { BrowserChannel, type BrowserInitScriptId, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyboardInputEvent, type CdpAttachOptions, type NavigationWaitResult, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserResponseResult, type BrowserCookie, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitOptions, type BrowserDownloadResult, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest, type BrowserRouteId, type CdpOwnedFrames } from "../../ipc/browser-ipc";
 import { errMessage } from "../../shared/utils";
 
 const { ipcRenderer } = require("electron");
@@ -27,6 +27,11 @@ export class CdpSession {
     /** Send a raw CDP command. Auto-attaches if not yet attached. */
     async send(method: string, params?: object, sessionId?: string): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
         return invokeUnwrapped(BrowserChannel.cdpSend, this.regKey, method, params, sessionId);
+    }
+
+    /** The attached iframe sessions of this target; empty for a board. */
+    ownedFrames(): Promise<CdpOwnedFrames> {
+        return invokeUnwrapped(BrowserChannel.cdpOwnedFrames, this.regKey);
     }
 
     addInitScript(source: string): Promise<BrowserInitScriptId> {

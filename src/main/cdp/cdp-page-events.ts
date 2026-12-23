@@ -2,23 +2,34 @@ import type { WebContents } from "electron";
 import { APP_WINDOW_CDP_KEY } from "../../ipc/api-types";
 import { errMessage } from "../../shared/utils";
 import type { PageConsoleLevel, PageConsoleRecord, PageDialogPolicy, PageDialogRecord, PageErrorRecord, PageEventsSnapshot } from "../../ipc/browser-ipc";
+import { boardOwnerLifetime } from "../board-host/BoardOwnerLifetime";
+import type { BoardOwnerId } from "../../shared/board/board-ids";
+import { isDocumentReplaced, isSessionGone } from "./cdp-child-sessions";
 import { ensureNetworkCollector } from "./cdp-network-collector";
 import type { CdpFeatureTarget, CdpTarget } from "./CdpTarget";
 
 const MAX_PAGE_EVENTS = 500;
+/** The events of one page or board. It outlives the sessions it listens on and rebinds to the current one. */
 interface PageEventState {
     key: string;
+    isBoard: boolean;
     sessionId?: string;
     wc: WebContents;
+    cdp: CdpTarget;
+    /** False once the debugger detached; the next use subscribes again. */
+    bound: boolean;
+    /** Chromium is sending the current document's earlier events again. */
+    replaying: boolean;
+    /** Stored records that already absorbed one replayed event. */
+    replayed: Set<object>;
     policy: PageDialogPolicy;
     dialogs: PageDialogRecord[];
     consoleMessages: PageConsoleRecord[];
     pageErrors: PageErrorRecord[];
-    cleanup: () => void;
-    send: (method: string, params?: object) => Promise<unknown>;
+    /** Set by the first bind. */
+    cleanup?: () => void;
 }
 const pageEventStates = new Map<string, PageEventState>();
-const targetStateKeys = new Map<string, Set<string>>();
 const automationActivity = new Map<string, { count: number; graceUntil: number }>();
 const dialogCommandPromises = new WeakMap<PageDialogRecord, Promise<boolean>>();
 /** Frame that opened each dialog. Kept outside the record, so `dialogs()` output does not change. */
@@ -26,11 +37,12 @@ const dialogFrames = new WeakMap<PageDialogRecord, string>();
 const NO_DIALOG_SHOWING = /\bNo dialog is showing\b/;
 const NO_PENDING_DIALOG = "No pending JavaScript dialog is open on this page.";
 
-export interface PageEventsTarget { webContents: WebContents; cdp: CdpTarget; sessionId?: string; isBoard: boolean }
+export interface PageEventsTarget { webContents: WebContents; cdp: CdpTarget; sessionId?: string; isBoard: boolean; ownerId?: BoardOwnerId }
 type ResolveBoardSession = (registration: Extract<CdpFeatureTarget, { kind: "board" }>['registration']) => Promise<string | undefined>;
 
-function eventStateKey(key: string, sessionId?: string): string {
-    return `${key}\u0000${sessionId ?? ""}`;
+/** Every app window has the same CDP key, so its state is kept per window. */
+function stateKey(key: string, wc: WebContents): string {
+    return key === APP_WINDOW_CDP_KEY ? `${key}:${wc.id}` : key;
 }
 
 function appendBounded<T>(items: T[], value: T): void {
@@ -89,28 +101,61 @@ function inAutomationWindow(key: string, timestamp: number): boolean {
 export function automationAnswersDialog(wc: WebContents): boolean {
     const timestamp = Date.now();
     for (const state of pageEventStates.values()) {
-        if (state.wc !== wc || state.sessionId || state.key === APP_WINDOW_CDP_KEY) continue;
+        if (state.wc !== wc || state.isBoard || state.key === APP_WINDOW_CDP_KEY) continue;
         if (inAutomationWindow(state.key, timestamp)) return true;
     }
     return false;
 }
 
-function createPageEventState(
-    key: string,
-    wc: WebContents,
-    cdp: CdpTarget,
-    sessionId: string | undefined,
-    send: (method: string, params?: object) => Promise<unknown>,
-): PageEventState {
-    const stateKey = eventStateKey(key, sessionId);
-    const existing = pageEventStates.get(stateKey);
-    if (existing) return existing;
-    const state: PageEventState = {
-        key, sessionId, wc, send, policy: "dismiss", dialogs: [], consoleMessages: [], pageErrors: [], cleanup: () => {},
-    };
+function pageEventState(key: string, target: PageEventsTarget): PageEventState {
+    const mapKey = stateKey(key, target.webContents);
+    let state = pageEventStates.get(mapKey);
+    if (!state) {
+        state = {
+            key, isBoard: target.isBoard, wc: target.webContents, cdp: target.cdp, sessionId: target.sessionId,
+            bound: false, replaying: false, replayed: new Set(),
+            policy: "dismiss", dialogs: [], consoleMessages: [], pageErrors: [],
+        };
+        pageEventStates.set(mapKey, state);
+    }
+    return state;
+}
+
+/** Whether a replayed event is already stored; one stored record absorbs at most one event. */
+function isReplay<T extends { timestamp: number }>(state: PageEventState, records: T[], next: T, same: (record: T) => boolean): boolean {
+    if (!state.replaying) return false;
+    const stored = records.find(record => record.timestamp === next.timestamp && !state.replayed.has(record) && same(record));
+    if (!stored) return false;
+    state.replayed.add(stored);
+    return true;
+}
+
+/** Chromium's time of the event, in whole milliseconds: the same for a replayed event. */
+function eventTime(params: Record<string, unknown>): number {
+    return Math.floor(typeof params.timestamp === "number" ? params.timestamp : Date.now());
+}
+
+/** Listens on the state's current session; the dialogs of an earlier document are settled first. */
+function bindPageEventState(state: PageEventState, target: PageEventsTarget): void {
+    const { webContents: wc, cdp, sessionId } = target;
+    const { key } = state;
+    dismissDialogs(state);
+    state.replaying = state.cleanup !== undefined;
+    state.replayed.clear();
+    state.cleanup?.();
+    state.wc = wc;
+    state.cdp = cdp;
+    state.sessionId = sessionId;
+    state.bound = true;
     const unsubscribe = cdp.subscribeCdpEvents((method, rawParams, eventSessionId) => {
-        if ((eventSessionId || undefined) !== sessionId || !rawParams || typeof rawParams !== "object") return;
+        if (!rawParams || typeof rawParams !== "object") return;
         const params = rawParams as Record<string, unknown>;
+        // Sent on the parent session, so it comes before the session filter.
+        if (method === "Target.detachedFromTarget") {
+            if (sessionId && params.sessionId === sessionId) dismissDialogs(state);
+            return;
+        }
+        if ((eventSessionId || undefined) !== sessionId) return;
         const timestamp = Date.now();
         if (method === "Page.javascriptDialogOpening") {
             const type = typeof params.type === "string" ? params.type : "alert";
@@ -151,14 +196,17 @@ function createPageEventState(
         if (method === "Runtime.consoleAPICalled") {
             const stackTrace = params.stackTrace as { callFrames?: Array<Record<string, unknown>> } | undefined;
             const stack = stackTrace?.callFrames?.[0] ?? {};
-            appendBounded(state.consoleMessages, {
+            const message: PageConsoleRecord = {
                 type: normalizeConsoleLevel(params.type),
                 args: Array.isArray(params.args) ? params.args.map(remoteObjectDescription) : [],
                 url: typeof stack.url === "string" ? stack.url : "",
-                lineNumber: Number.isFinite(stack.lineNumber) ? stack.lineNumber : 0,
-                columnNumber: Number.isFinite(stack.columnNumber) ? stack.columnNumber : 0,
-                timestamp,
-            });
+                lineNumber: Number.isFinite(stack.lineNumber) ? stack.lineNumber as number : 0,
+                columnNumber: Number.isFinite(stack.columnNumber) ? stack.columnNumber as number : 0,
+                timestamp: eventTime(params),
+            };
+            const args = JSON.stringify(message.args);
+            if (isReplay(state, state.consoleMessages, message, record => record.type === message.type && JSON.stringify(record.args) === args)) return;
+            appendBounded(state.consoleMessages, message);
             return;
         }
         if (method === "Runtime.exceptionThrown") {
@@ -166,13 +214,15 @@ function createPageEventState(
                 ? params.exceptionDetails : {}) as Record<string, unknown>;
             const exception = details.exception;
             const exceptionText = remoteObjectDescription(exception);
-            appendBounded(state.pageErrors, {
+            const pageError: PageErrorRecord = {
                 text: exceptionText || (typeof details.text === "string" ? details.text : "Uncaught page exception"),
                 url: typeof details.url === "string" ? details.url : "",
                 lineNumber: typeof details.lineNumber === "number" && Number.isFinite(details.lineNumber) ? details.lineNumber : 0,
                 columnNumber: typeof details.columnNumber === "number" && Number.isFinite(details.columnNumber) ? details.columnNumber : 0,
-                timestamp,
-            });
+                timestamp: eventTime(params),
+            };
+            if (isReplay(state, state.pageErrors, pageError, record => record.text === pageError.text && record.lineNumber === pageError.lineNumber)) return;
+            appendBounded(state.pageErrors, pageError);
         }
     });
     const onGone = () => dismissDialogs(state);
@@ -181,11 +231,6 @@ function createPageEventState(
         if (!sessionId && !wc.isDestroyed()) wc.removeListener("render-process-gone", onGone);
         unsubscribe();
     };
-    pageEventStates.set(stateKey, state);
-    let keys = targetStateKeys.get(key);
-    if (!keys) { keys = new Set(); targetStateKeys.set(key, keys); }
-    keys.add(stateKey);
-    return state;
 }
 
 /** Resolves `false` when there was nothing to answer. */
@@ -199,10 +244,10 @@ async function sendDialogCommand(
     if (!pending || pending.disposition !== "pending") return false;
     const existing = dialogCommandPromises.get(pending);
     if (existing) return existing;
-    const command = Promise.resolve().then(() => state.send("Page.handleJavaScriptDialog", {
+    const command = Promise.resolve().then(() => state.cdp.send("Page.handleJavaScriptDialog", {
         accept,
         ...(promptText !== undefined ? { promptText } : {}),
-    })).then(
+    }, state.sessionId)).then(
         () => { settleDialog(pending, accept); return true; },
         (error: unknown) => {
             if (!NO_DIALOG_SHOWING.test(errMessage(error))) throw error;
@@ -232,7 +277,7 @@ export async function resolvePageEventsTarget(
         const sessionId = await resolveBoardSession(board);
         if (!sessionId) throw new Error("Board frame not ready for CDP (still loading?)");
         const cdp = route.attach(board.host);
-        return { webContents: board.host, cdp, sessionId, isBoard: true };
+        return { webContents: board.host, cdp, sessionId, isBoard: true, ownerId: board.ownerId };
     }
     const wc = route.webContents;
     if (!wc || wc.isDestroyed()) throw new Error("WebContents not found or destroyed");
@@ -240,12 +285,16 @@ export async function resolvePageEventsTarget(
 }
 
 async function pageEventsForTarget(key: string, target: PageEventsTarget): Promise<PageEventState> {
-    const { webContents: wc, cdp, sessionId } = target;
+    const { webContents: wc, cdp, sessionId, ownerId } = target;
     if (!target.isBoard && key !== APP_WINDOW_CDP_KEY) await ensureNetworkCollector(key, wc, cdp);
-    const state = createPageEventState(key, wc, cdp, sessionId,
-        (method, params) => wc.debugger.sendCommand(method, params, sessionId));
+    const state = pageEventState(key, target);
+    // A board's history lives as long as its editor, through frame reloads and window moves.
+    if (ownerId) boardOwnerLifetime.scopeOf(ownerId).addOnce(`page-events:${key}`, () => clearKey(key));
+    if (!state.bound || state.wc !== wc || state.sessionId !== sessionId) bindPageEventState(state, target);
     await cdp.enableDomain("Page", sessionId);
     await cdp.enableDomain("Runtime", sessionId);
+    // Replayed events all arrive before the enable answer.
+    if (state.wc === wc && state.sessionId === sessionId) state.replaying = false;
     return state;
 }
 
@@ -255,20 +304,19 @@ async function pageEventsForSender(
     resolveBoardSession: ResolveBoardSession,
 ): Promise<PageEventState> {
     const target = await resolvePageEventsTarget(key, route, resolveBoardSession);
-    if (target.isBoard) {
-        const boardRoute = route as Extract<CdpFeatureTarget, { kind: "board" }>;
-        let sessionId = target.sessionId;
-        const enableSession = async () => pageEventsForTarget(key, { ...target, sessionId });
-        try { return await enableSession(); }
-        catch (error: unknown) {
-            if (boardRoute.registration.sessionId === sessionId) boardRoute.registration.sessionId = undefined;
-            try { sessionId = await resolveBoardSession(boardRoute.registration); }
-            catch { throw error; }
-            if (!sessionId) throw error;
-            return enableSession();
-        }
+    try {
+        return await pageEventsForTarget(key, target);
+    } catch (error: unknown) {
+        // The board frame was replaced or reloaded between resolving its session and using it.
+        const gone = isSessionGone(error);
+        if (route.kind !== "board" || (!gone && !isDocumentReplaced(error))) throw error;
+        let sessionId: string | undefined;
+        try { sessionId = await resolveBoardSession(route.registration); }
+        catch { throw error; }
+        // A gone session must not be used again; a reloaded document keeps its session.
+        if (!sessionId || (gone && sessionId === target.sessionId)) throw error;
+        return pageEventsForTarget(key, { ...target, sessionId });
     }
-    return pageEventsForTarget(key, target);
 }
 
 /** Arm the existing Runtime exception collector before a registered init script can execute. */
@@ -330,20 +378,20 @@ export function automationEnd(key: string): void {
 }
 
 export function clearKey(key: string): void {
-    for (const stateKey of targetStateKeys.get(key) ?? []) {
-        const state = pageEventStates.get(stateKey);
-        state?.cleanup();
-        pageEventStates.delete(stateKey);
-    }
-    targetStateKeys.delete(key);
+    pageEventStates.get(key)?.cleanup?.();
+    pageEventStates.delete(key);
     automationActivity.delete(key);
 }
 
 export function onTargetDetached(wc: WebContents): void {
-    for (const [stateKey, state] of pageEventStates) {
+    for (const [mapKey, state] of pageEventStates) {
         if (state.wc !== wc) continue;
-        pageEventStates.delete(stateKey);
-        targetStateKeys.get(state.key)?.delete(stateKey);
-        state.cleanup();
+        state.cleanup?.();
+        if (state.isBoard) {
+            dismissDialogs(state);
+            state.bound = false;
+        } else {
+            pageEventStates.delete(mapKey);
+        }
     }
 }

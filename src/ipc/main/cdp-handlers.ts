@@ -20,6 +20,7 @@ export function initCdpHandlers(): void {
     guardedIpcHandle(BrowserChannel.cdpAttach, (event, key: string, options: Parameters<typeof cdpService.cdpAttach>[2]) => cdpService.cdpAttach(event, key, options));
     guardedIpcHandle(BrowserChannel.cdpDetach, (_event, key: string) => cdpService.cdpDetach(key));
     guardedIpcHandle(BrowserChannel.cdpSend, (event, key: string, method: string, params?: object, sessionId?: string) => cdpService.cdpSend(event, key, method, params, sessionId));
+    guardedIpcHandle(BrowserChannel.cdpOwnedFrames, (event, key: string) => cdpService.cdpOwnedFrames(event, key));
     guardedIpcHandle(BrowserChannel.addInitScript, (event, request: BrowserInitScriptRequest) => cdpService.addInitScript(event, request));
     guardedIpcHandle(BrowserChannel.removeInitScript, (event, request: BrowserInitScriptRemovalRequest) => cdpService.removeInitScript(event, request));
     guardedIpcHandle(BrowserChannel.clearInitScripts, (event, request: BrowserInitScriptTargetRequest) => cdpService.clearInitScripts(event, request));

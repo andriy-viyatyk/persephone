@@ -1,12 +1,20 @@
 /**
  * Per-route input state held by browser automation: held keys, held pointer buttons, last pointer point and
- * forced :hover and "the pointer rests in the page", keyed by registration key plus CDP session id, with one release.
+ * forced :hover and "the pointer rests in the page", with one release. Held keys belong to a registration (all its
+ * frames); the rest is keyed by registration key plus CDP session id.
  */
 import type { CdpSession } from "./CdpSession";
 import { isAutomationContextLoss } from "./context-loss";
+import { MODIFIER_BITS } from "./key-chord";
 
 export type PointerButton = "left" | "middle" | "right";
 export type KeyInputRoute = "cdp" | "electron";
+
+export interface HeldKey {
+    route: KeyInputRoute;
+    /** The CDP session the key was pressed in; release sends the keyUp there. */
+    sessionId?: string;
+}
 
 export interface PointerRouteState {
     cdp: CdpSession;
@@ -40,25 +48,45 @@ export function routeKey(cdp: CdpSession, sessionId?: string): string {
 export class InputRouteState {
     // Keys held by keyDown() until keyUp(), per CDP target. Keyed by the registration key, not the
     // CdpSession object: targets create a fresh CdpSession for every operation.
-    private readonly keysByRoute = new Map<string, Map<string, KeyInputRoute>>();
+    private readonly keysByRegistration = new Map<string, Map<string, HeldKey>>();
+    private readonly modifiersSuppressed = new Map<string, number>();
     private readonly pointerByRoute = new Map<string, PointerRouteState>();
     private readonly forcedHoverRoutes = new Set<string>();
     private readonly pointerInPageRoutes = new Set<string>();
 
     // keys
-    heldKeys(cdp: CdpSession, sessionId?: string): Map<string, KeyInputRoute> {
-        const key = routeKey(cdp, sessionId);
-        let keys = this.keysByRoute.get(key);
-        if (!keys) { keys = new Map(); this.keysByRoute.set(key, keys); }
+    heldKeys(cdp: CdpSession): Map<string, HeldKey> {
+        let keys = this.keysByRegistration.get(cdp.registrationKey);
+        if (!keys) { keys = new Map(); this.keysByRegistration.set(cdp.registrationKey, keys); }
         return keys;
     }
 
-    releaseHeldKey(cdp: CdpSession, key: string, sessionId?: string): void {
-        const mapKey = routeKey(cdp, sessionId);
-        const keys = this.keysByRoute.get(mapKey);
+    releaseHeldKey(cdp: CdpSession, key: string): void {
+        const keys = this.keysByRegistration.get(cdp.registrationKey);
         if (!keys) return;
         keys.delete(key);
-        if (keys.size === 0) this.keysByRoute.delete(mapKey);
+        if (keys.size === 0) this.keysByRegistration.delete(cdp.registrationKey);
+    }
+
+    /** CDP `modifiers` bits of the held modifier keys, for mouse events. */
+    heldModifierMask(cdp: CdpSession): number {
+        if (this.modifiersSuppressed.has(cdp.registrationKey)) return 0;
+        let mask = 0;
+        for (const key of this.keysByRegistration.get(cdp.registrationKey)?.keys() ?? []) mask |= MODIFIER_BITS[key] ?? 0;
+        return mask;
+    }
+
+    /** Run mouse input that is not the user's action, such as a focus click, without the held modifiers. */
+    async withoutHeldModifiers<T>(cdp: CdpSession, run: () => Promise<T>): Promise<T> {
+        const registrationKey = cdp.registrationKey;
+        this.modifiersSuppressed.set(registrationKey, (this.modifiersSuppressed.get(registrationKey) ?? 0) + 1);
+        try {
+            return await run();
+        } finally {
+            const depth = (this.modifiersSuppressed.get(registrationKey) ?? 1) - 1;
+            if (depth > 0) this.modifiersSuppressed.set(registrationKey, depth);
+            else this.modifiersSuppressed.delete(registrationKey);
+        }
     }
 
     // pointer
@@ -120,7 +148,9 @@ export class InputRouteState {
 
     /** Context loss: forget held keys and the pointer route of one target. */
     clearTarget(cdp: CdpSession, sessionId?: string): void {
-        this.keysByRoute.delete(routeKey(cdp, sessionId));
+        for (const [key, held] of this.keysByRegistration.get(cdp.registrationKey) ?? []) {
+            if ((held.sessionId ?? "") === (sessionId ?? "")) this.releaseHeldKey(cdp, key);
+        }
         this.clearPointerRoute(cdp, sessionId);
         this.unmarkPointerInPage(cdp, sessionId);
     }
@@ -131,14 +161,20 @@ export class InputRouteState {
         const prefix = `${registrationKey}|`;
         let failure: unknown;
         const routes = new Set<string>();
-        for (const route of this.keysByRoute.keys()) if (route.startsWith(prefix)) routes.add(route);
         for (const route of this.pointerByRoute.keys()) if (route.startsWith(prefix)) routes.add(route);
-        for (const route of routes) {  // held keys and buttons
+        // Keys first, so no modifier is held when the buttons are released.
+        for (const [key, held] of [...this.keysByRegistration.get(registrationKey) ?? []]) {
+            try {
+                await undo.keyUp(cdp, key, held.sessionId);
+            } catch (error: unknown) {
+                if (isAutomationContextLoss(error)) this.clearTarget(cdp, held.sessionId);
+                else if (failure === undefined) failure = error;
+            }
+        }
+        for (const route of routes) {  // held buttons
             const sessionId = route.slice(prefix.length) || undefined;
             const state = this.pointerByRoute.get(route);
             try {
-                const keys = this.keysByRoute.get(route);
-                if (keys) for (const key of [...keys.keys()]) await undo.keyUp(cdp, key, sessionId);
                 if (state?.point) {
                     for (const button of [...state.buttons.keys()]) {
                         const remaining = buttonsMask([...state.buttons.keys()].filter(held => held !== button));

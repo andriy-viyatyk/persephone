@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Keys frame fixture</title></head>
+<body>
+    <iframe id="child" title="child frame" width="400" height="200"></iframe>
+    <script>
+        window.log = [];
+        addEventListener("message", (event) => window.log.push(event.data));
+        const childUrl = new URL("keys.html", location.href);
+        childUrl.hostname = "localhost";
+        document.querySelector("#child").src = childUrl.href;
+    </script>
+</body>
+</html>

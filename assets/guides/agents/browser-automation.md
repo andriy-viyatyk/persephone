@@ -16,8 +16,8 @@ element and retains an unknown-element value-setter fallback. It is not strict o
 Selector actions resolve visible matches strictly: multiple visible matches fail immediately.
 Narrow the selector, use a snapshot ref, or choose a zero-based `{ nth }` index among visible
 matches. Actions retry until the default 5-second timeout (or `timeout`) while checking that the
-element is attached, visible, stable, enabled, and receives pointer events. Stability means the
-element keeps the same bounding box across two consecutive animation frames. `{ force: true }`
+element is attached, visible, stable (same box for two animation frames), enabled, and receives
+pointer events; a replaced element or a navigating page keeps it (and `waitFor`) waiting. `{ force: true }`
 skips all those checks and clicks whatever is on top at that point. `position` is relative to the
 element border-box.
 
@@ -26,8 +26,7 @@ Trusted `hover()` sends native CDP mouse movement and applies CSS `:hover` in br
 hover-revealed target or rely on its default `hoverFirst` retry after a not-visible result. That
 single retry forces `:hover` on the target and its composed ancestors. Pass `{ hoverFirst: false }`
 to disable that automatic reveal attempt. `hover(sel, { nth })` keeps `:hover`; a click reveal makes `nth` index all
-matches. `releaseFromTestRun()` leaves no `:hover`. `window.screen` does not force CSS pseudo state. Synthetic
-hover remains a separate DOM-event-only compatibility path.
+matches. `releaseFromTestRun()` leaves no `:hover`. `window.screen` does not force CSS pseudo state.
 
 Before a trusted click presses, automation moves to the target, waits one animation frame (up to
 50 ms), and checks what is under the pointer. If hover handling replaces the target, it resolves
@@ -38,8 +37,7 @@ landed on different elements, or both arrived but no click followed, the error c
 `{ checkClick: false }` for pages that intentionally act on press without dispatching a click. The
 check does not apply to `window.screen` or coordinate `clickAt()`.
 
-If a click closes its own popup while releasing, it counts as delivered; there is no remaining page
-to inspect.
+A click that closes its own popup while releasing counts as delivered.
 
 Actions scroll targets within their containers before hit testing; a still-clipped target reports its
 clipping container. `focus(locator)` focuses without clicking. Targeted keyboard calls click by
@@ -49,7 +47,7 @@ default; pass `{ target: locator, focus: "focus" }` to `pressKey`, `keyDown`, or
 `by` starts at the resolved source point. A locator drag can use an outside-box `targetPosition` once
 its destination anchor is actionable. `steps` sets movement count; `holdMs` delays after press.
 `clickAt({ x, y })` and `dragTo({ from, to })` use viewport CSS pixels in the selected browser tab or
-board frame.
+board frame. A locator drag that cannot show both ends at once presses on the source, then scrolls.
 
 Use `mouseDown`, `mouseMove`, and `mouseUp` when the page updates while a button is held and you need
 to inspect that intermediate state. Locator targets are resolved with hover's actionability checks;
@@ -96,16 +94,16 @@ board-frame refs in `window.screen`.
 `select()` sets native `<select>` values programmatically (arrays work for `multiple`) and dispatches
 untrusted `input`/`change`. It checks visible, enabled and stable, but not the pointer hit-test.
 Use trusted click plus keys for custom dropdowns.
-`check()`/`uncheck()` can click a visible associated label when the checkbox itself is hidden.
+`check()`/`uncheck()` wait for the control and click its visible label when it is hidden or covered.
 
-For keys, `pressKey("Control+C")` targets the focused element. Pass `target` to focus a locator by
-trusted click first, or use `focus: "focus"` to avoid a click. `keyDown()` holds a key across calls
-until `keyUp()` releases it. Trusted Ctrl+C writes the OS clipboard until the page clipboard is armed. The
-test-only page clipboard is described in [Browser](./browser.md#page-scoped-test-clipboard).
-On a browser page, `pressKey` reaches the focused web page and Persephone's browser shortcuts,
-including zoom, reload, and developer tools.
-`Ctrl+L` is BrowserEditor-root only, so focus Persephone chrome (for example, a toolbar control)
-before sending it. `Ctrl+F` also has a global route while this Browser page is focused.
+For keys, `pressKey("Control+C")` targets the focused element; `target` focuses a locator by trusted
+click, or without one with `focus: "focus"`. A key is one character or a name (`Enter`, `ArrowLeft`; any
+case) after optional `Control`, `Alt`, `Shift`, `Meta` joined by `+`; unknown names fail. `keyDown()`
+holds one key until `keyUp()`; held modifiers also apply to mouse actions, not to the focus click of
+`pressKey`/`type`. Trusted Ctrl+C writes the OS clipboard until the
+[page test clipboard](./browser.md#page-scoped-test-clipboard) is armed.
+On a browser page, `pressKey` also reaches browser shortcuts (zoom, reload, DevTools). `Ctrl+L` works
+only from Persephone chrome; `Ctrl+F` also from the page.
 
 ### Autocomplete fields and chips (mail recipients, tags, search suggestions)
 
@@ -133,10 +131,12 @@ await editor.snapshot({ root: { ref: "e13552" }, interactive: true }); // the fi
 | `waitFor` / `waitForSelector` | 10 seconds; selector states: attached, detached, visible, hidden. |
 | `navigateAndWait`, `reload`, `back`, `forward`, `waitForNavigation`, `waitForURL` | `load`; `waitUntil` also accepts `domcontentloaded` or `networkidle`. |
 
-Pass exactly one of `selector`, `text`, `textGone`, or `time` to `waitFor`. Waits poll on 100 ms
-timers. Explicit MCP wait deadlines add five seconds to the request deadline and cap it at 600,000 ms. Navigation results
+`waitFor` takes exactly one of `selector`, `text`, `textGone`, `time` and polls every 100 ms.
+An explicit MCP wait timeout plus 5 s is the request deadline, at most 600,000 ms. Navigation results
 are `{ url, status }`: HTTP errors resolve with their status; main-frame network failures reject.
-`waitForURL` accepts exact strings or regular expressions.
+`waitForURL` accepts exact strings or regular expressions. A URL that already
+matches waits for `waitUntil` too and gives `status: null`; if that page was idle once, `networkidle`
+answers after 500 ms without a new request.
 
 `waitForResponse(urlOrRegex, options?)` exists on browser pages, boards, and `window.screen`. Start
 the wait before the action that triggers the request:
@@ -150,14 +150,12 @@ const response = await responseWait;
 A string matches the URL exactly; use a RegExp when query parameters vary. A `call` carries only JSON,
 so there pass `{ "regex": "api/result\\?page=\\d+", "flags": "i" }` (flags optional) instead of a RegExp;
 `waitForURL` accepts the same form. Redirect hops do not
-resolve the wait: matching uses the final response URL. The promise resolves when the response
-headers arrive; with `includeBody: true` it waits for the body to finish loading, so a body the page
-never reads can time out. A response cut off after its headers (for example `net::ERR_ABORTED`)
-still resolves, without a body. HTTP error status codes resolve normally; a request that fails
-before any response, and a timeout, reject with an error. Existing same-process iframes and owned out-of-process iframes are covered
-when the wait is armed. An iframe created after arming is outside that wait. While the promise is
-pending it holds the automation activity lease, so the configured dialog auto-dismiss behavior
-applies.
+resolve the wait: matching uses the final response URL. It resolves at the response
+headers; with `includeBody: true` after the body loaded (a body the page never reads can time out). A response cut off after its headers (for example `net::ERR_ABORTED`)
+still resolves, without a body. HTTP error statuses resolve; a failure
+before any response, or a timeout, rejects. Iframes present at arming (same-process and owned
+out-of-process) are covered, later ones are not. A pending wait holds the automation activity lease,
+so dialog auto-dismiss applies.
 
 `networkRequests()` history and its `includeBodies` / `maxBodyBytes` options are browser-page-only;
 boards and `window.screen` return `[]`. Response bodies are omitted by default. Opt in with
@@ -197,12 +195,13 @@ await editor.setViewport({ width: 900, height: 700 }); // browser pages only
 `setInputFiles()` accepts existing local files on hidden or visible file inputs. `evaluate()` accepts
 JSON-safe function args; string arrow functions are invoked. Screenshots support PNG/JPEG and
 quality for JPEG. Browser pages support `fullPage`; `target` and `fullPage` cannot be combined.
+An element screenshot waits for its `target` (`timeout`) and scrolls to it; a miss is an error.
 A `target` selector with several visible matches needs `{ nth }`. Cross-origin iframe element
 screenshots are unsupported; the error says to pass the iframe element's own ref from the parent
 document. Drag source and target must be in the same frame; cross-frame drag fails with
 `drag source and target must be in the same frame`.
 
-After several pages of a site are automated, MCP may offer an optional site-extension suggestion. Finish the current task first, then ask whether the work recurs and offer an extension if appropriate. Read `guides.agents["site-extensions"]` before building one. The user can disable agent tips in Settings → MCP Server / Mneme.
+MCP may suggest a site extension after several pages of one site. Finish the current task first, then offer one if the work recurs; read `guides.agents["site-extensions"]` before building it. Turn these tips off in Settings → MCP Server / Mneme.
 
 After restore, tab metadata is available without loading background tabs. Guest operations targeting a background tab can start it without switching the active tab.
 

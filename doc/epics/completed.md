@@ -1,3 +1,21 @@
+## EPIC-266 — Automation sessions and actions
+
+Completed 2026-12-23. Roadmap item 2.7 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (AUT-1, AUT-5 and AUT-B5 to B19).
+`ChildSessions` (`src/main/cdp/cdp-child-sessions.ts`) owns every attached frame session, so a snapshot no longer silences response waits and board
+events. `actOn` (`action-pipeline.ts`) gives click, hover, check and element screenshots one wait; drags press where the source is after the page
+scrolled. One key parser refuses unknown names, and held modifiers reach the mouse. A one-time delayed route no longer reaches the real server,
+`waitForURL` applies `waitUntil`, and snapshots say that they show values (`values: false` hides them). Run reports keep their own words, and a second
+`npm start` or a production build cannot destroy the running development build. No bridge change, no new translated text.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new UI tests and three existing ones were run (user's
+rule): all passed, 48 on the production build too; the full suite has not run on this code. [Epic doc](EPIC-266.md).
+
+- [x] US-2514: one owner for attached frame sessions.
+- [x] US-2515: one action pipeline: wait, act, confirm.
+- [x] US-2516: keys: clear errors, and held keys that reach the mouse.
+- [x] US-2517: delayed routes, URL waits and field values in snapshots.
+- [x] US-2518: run reports that stay correct and complete.
+- [x] US-2519: one guard for the running development build.
+
 ## EPIC-265 — Working-copy Git
 
 Completed 2026-12-23. Roadmap item 2.6 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (MAIN-2, EDT-4, MAIN-B2 to B4, EDT-B11

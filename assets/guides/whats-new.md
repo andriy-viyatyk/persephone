@@ -108,6 +108,14 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **The Tor port setting takes effect.** It is written to the `SocksPort` line of `tor/torrc` when Tor starts.
 - **A long-paused video can be continued,** also after more than 30 minutes.
 - **Clipboard history stores only the copy it was told about.** A copy replaced before Persephone read it is skipped, so one marked as not to be stored no longer slips in.
+- **Browser automation rejects unknown keys.** `pressKey`, `keyDown` and `keyUp` fail on a wrong key or modifier name; names work in any case (also `Ctrl`, `ControlOrMeta`), `+` can be pressed, `Shift+1` types `!`, and held modifiers apply to clicks, wheel and drags.
+- **Check, drag and element screenshots are reliable.** `check()`/`uncheck()` wait for the control and use its label at once, you can drag to a target outside the view, and an element screenshot waits, scrolls to the element and shows the right area; a missing element is an error.
+- **Automation keeps waiting while a page changes.** `waitFor` and `role=` actions go on while the page re-renders or navigates.
+- **A snapshot no longer breaks other waits and history.** Response waits and a board's console history keep working after `snapshot()`, the history survives a board reload, and bodies of responses in cross-site iframes are returned.
+- **A delayed one-time route no longer reaches the real server.**
+- **`waitForURL` honors `waitUntil` when the URL already matches,** also with a `#hash`.
+- **Snapshots say what they do with field values.** `snapshot()` shows them, with password fields masked; `values: false` leaves all of them out.
+- **Short clipboard text no longer garbles test reports.** A web-app test run could change test names and statuses when the copied text was very short.
 
 ---
 

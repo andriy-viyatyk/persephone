@@ -32,6 +32,8 @@ export const AUTOMATION_WAIT_MAX_MS = MAX_CALL_BRIDGE_MS - AUTOMATION_BRIDGE_ALL
 export const AUTOMATION_POLL_INTERVAL_MS = 100;
 /** waitForFunction's rAF polling still wakes this often when the page is hidden and rAF is throttled. */
 export const AUTOMATION_RAF_FALLBACK_MS = 100;
+/** An element screenshot waits this long for a stable box, then captures a box that keeps moving as it is. */
+export const SCREENSHOT_STABLE_WAIT_MS = 1_000;
 /** `networkidle` counts as idle after this long with no request in flight (Playwright's value). */
 export const NETWORK_IDLE_QUIET_MS = 500;
 
@@ -54,8 +56,9 @@ export const AUTOMATION_TIMEOUTS: Readonly<Record<AutomationTimeoutKind, IAutoma
     download:   { defaultMs: 10_000, minMs: 1, maxMs: AUTOMATION_WAIT_MAX_MS },
 };
 
-/** `requestedMs` raised to the kind's floor and cut to its ceiling. NaN stays NaN (callers validate first, or did not before). */
+/** `requestedMs` raised to the kind's floor and cut to its ceiling; `NaN` is the kind's default. */
 export function clampAutomationTimeout(kind: AutomationTimeoutKind, requestedMs: number): number {
-    const { minMs, maxMs } = AUTOMATION_TIMEOUTS[kind];
-    return Math.min(Math.max(minMs, requestedMs), maxMs);
+    const { defaultMs, minMs, maxMs } = AUTOMATION_TIMEOUTS[kind];
+    const requested = Number.isNaN(Number(requestedMs)) ? defaultMs : requestedMs;
+    return Math.min(Math.max(minMs, requested), maxMs);
 }

@@ -12,9 +12,11 @@ import {
     type PageEventsSnapshot,
     type BrowserResponsePattern,
     type BrowserResponseWaitOptions,
+    type CdpOwnedFrames,
 } from "../ipc/browser-ipc";
 import { APP_WINDOW_CDP_KEY } from "../ipc/api-types";
 import { createNetworkResponseBodyResolver } from "./cdp-network-response-bodies";
+import { isDocumentReplaced, isSessionGone, SessionLostError } from "./cdp/cdp-child-sessions";
 import { CdpTarget, type CdpFeatureTarget } from "./cdp/CdpTarget";
 import * as cdpDragIntercept from "./cdp/cdp-drag-intercept";
 import * as cdpNetworkCollector from "./cdp/cdp-network-collector";
@@ -23,9 +25,10 @@ import * as cdpWaits from "./cdp/cdp-waits";
 import * as cdpPageTestFeatures from "./cdp/cdp-page-test-features";
 import { attachTarget, createCdpLifecycleMethods } from "./cdp/cdp-lifecycle";
 
-export { clearCdpTargetState } from "./cdp/cdp-lifecycle";
+export { clearBoardFrameCdpState, clearCdpTargetState } from "./cdp/cdp-lifecycle";
 
 const BOARD_FRAME_REPLACEMENT_TIMEOUT_MS = 5000;
+const BOARD_FRAME_REPLACEMENT_POLL_MS = 100;
 
 let getWebContents: ((key: string) => WebContents | undefined) | undefined;
 let onAiVisionSignalCallback: ((webContents: WebContents, payload: string, executionContextId: number, mainContext: boolean) => void) | undefined;
@@ -35,18 +38,19 @@ export function automationAnswersPageDialog(wc: WebContents): boolean {
     return cdpPageEvents.automationAnswersDialog(wc);
 }
 
-/**
- * Resolve (and cache) the flattened CDP session for a board's `board://<host>` frame.
- * Mirrors the iframe-attach the snapshot code does, but at the host-wc level: find the
- * board frame among the host's CDP targets, then `attachToTarget({ flatten: true })`.
- */
+/** Which frame target a registration drives. A target choice, not a session: `ChildSessions` owns the sessions. */
+const boardTargets = new WeakMap<BoardFrameRegistration, string>();
+
+/** The flattened CDP session of a board's `board://<host>` frame among the targets of its host window. */
 async function resolveBoardSession(reg: BoardFrameRegistration): Promise<string | undefined> {
     const active = boardFrameRegistry.get(reg.key) ?? reg;
     if (active.host.isDestroyed()) return undefined;
-    attachTarget(active.host);
-    if (active.sessionId) return active.sessionId;
+    const cdp = attachTarget(active.host);
+    const known = boardTargets.get(active);
+    const live = known ? cdp.children.current(known) : undefined;
+    if (live) return live;
     const origin = `board://${active.boardHost}`;
-    const { targetInfos } = await active.host.debugger.sendCommand("Target.getTargets");
+    const { targetInfos } = await cdp.send("Target.getTargets");
     const iframes = (targetInfos || []).filter(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (t: any) => t.type === "iframe" && typeof t.url === "string" && t.url.startsWith(origin),
@@ -61,71 +65,43 @@ async function resolveBoardSession(reg: BoardFrameRegistration): Promise<string 
             iframes.find((t: any) => t.url.includes(`v=${active.frameSessionId}`))) ||
         iframes[0];
     if (!target) return undefined;
-    const { sessionId } = await active.host.debugger.sendCommand("Target.attachToTarget", {
-        targetId: target.targetId,
-        flatten: true,
-    });
-    active.sessionId = sessionId;
+    const sessionId = await attachTarget(active.host).children.session(target.targetId);
+    // A fallback choice is not remembered: the frame of this nonce may still appear.
+    if (!active.frameSessionId || target.url.includes(`v=${active.frameSessionId}`)) {
+        boardTargets.set(active, target.targetId);
+    }
     return sessionId;
 }
 
-async function resolveReplacementSession(registration: BoardFrameRegistration, detachedSessionId: string): Promise<string | undefined> {
-    const key = registration.key;
-    if (registration.sessionId === detachedSessionId) registration.sessionId = undefined;
-    const target = attachTarget(registration.host);
-    return new Promise<string | undefined>((resolve) => {
-        let settled = false;
-        let resolving = false;
-        let cleanupRegistration = () => {};
-        let cleanupTarget = () => {};
-        const finish = (sessionId?: string) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            cleanupRegistration();
-            cleanupTarget();
-            resolve(sessionId);
-        };
-        const tryResolve = async () => {
-            if (settled || resolving) return;
-            resolving = true;
+/** Waits for the key's current frame; `goneSessionId` is a session that must not be answered again. */
+async function resolveAgain(key: BoardFrameRegistration["key"], goneSessionId?: string): Promise<{ host: WebContents; sessionId: string } | undefined> {
+    const deadline = Date.now() + BOARD_FRAME_REPLACEMENT_TIMEOUT_MS;
+    for (;;) {
+        const current = boardFrameRegistry.get(key);
+        if (current && !current.host.isDestroyed()) {
             try {
-                const current = boardFrameRegistry.get(key);
-                if (current && !current.host.isDestroyed()) {
-                    const sessionId = await resolveBoardSession(current);
-                    if (sessionId) { finish(sessionId); return; }
-                }
+                const sessionId = await resolveBoardSession(current);
+                if (sessionId && sessionId !== goneSessionId) return { host: current.host, sessionId };
             } catch {
                 // Chromium can expose the replacement after its renderer registration.
-            } finally {
-                resolving = false;
             }
-        };
-        const timer = setTimeout(() => finish(), BOARD_FRAME_REPLACEMENT_TIMEOUT_MS);
-        cleanupRegistration = boardFrameRegistry.onRegistrationChanged((changedKey) => {
-            if (changedKey === key) void tryResolve();
-        });
-        cleanupTarget = target.subscribeCdpEvents((method) => {
-            if (method === "Target.attachedToTarget") void tryResolve();
-        });
-        void tryResolve();
-    });
+        }
+        if (Date.now() >= deadline) return undefined;
+        await new Promise((resolve) => setTimeout(resolve, BOARD_FRAME_REPLACEMENT_POLL_MS));
+    }
 }
 
 /**
  * Send a CDP command for a board key, routed to the board frame.
  *
- * A command WITHOUT an explicit session runs in the board frame's session (resolved +
- * cached on demand). A command WITH a session (snapshot's nested-iframe attaches)
- * passes through unchanged. `Target.getTargets` short-circuits to an empty list —
- * boards are single local documents, so nested-iframe snapshots are unsupported
- *; this keeps the shared snapshot code from discovering sibling
- * frames. On a stale session (the frame reloaded) we re-resolve once.
+ * A command WITHOUT an explicit session runs in the board frame's session (resolved on
+ * demand). A command WITH a session passes through unchanged. A command lost because the
+ * frame reloaded or was replaced runs once more, except `Input.*` that may have been
+ * delivered: it is never pressed twice. Any other error goes to the caller at once.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function boardSend(reg: BoardFrameRegistration, method: string, params: object | undefined, sessionId?: string): Promise<any> {
     if (reg.host.isDestroyed()) throw new Error("Board host window is gone");
-    if (method === "Target.getTargets") return { targetInfos: [] };
 
     // `Page.captureScreenshot` can only run on a TOP-LEVEL target, not the board's
     // OOPIF session. Capture the host page on the top-level session, clipped to the
@@ -173,62 +149,23 @@ async function boardSend(reg: BoardFrameRegistration, method: string, params: ob
         });
     }
 
-    if (sessionId) {
-        return reg.host.debugger.sendCommand(method, params, sessionId);
-    }
+    const cdp = attachTarget(reg.host);
+    if (sessionId) return cdp.send(method, params, sessionId);
 
-    const key = reg.key;
-    let activeRegistration = boardFrameRegistry.get(key) ?? reg;
-    let sid = await resolveBoardSession(activeRegistration);
+    const sid = await resolveBoardSession(boardFrameRegistry.get(reg.key) ?? reg);
     if (!sid) throw new Error("Board frame not ready for CDP (still loading?)");
-    for (let attempt = 0; attempt < 2; attempt++) {
-        const target = attachTarget(activeRegistration.host);
-        let resolveGone = () => {};
-        let gone = false;
-        const goneSignal = new Promise<void>((resolve) => { resolveGone = resolve; });
-        const cleanupRegistration = boardFrameRegistry.onRegistrationChanged((changedKey, current, previous) => {
-            if (changedKey === key && previous === activeRegistration && current !== activeRegistration) {
-                gone = true;
-                resolveGone();
-            }
-        });
-        const cleanupTarget = target.subscribeCdpEvents((eventMethod, raw) => {
-            if (eventMethod !== "Target.detachedFromTarget" || !raw || typeof raw !== "object") return;
-            if ((raw as { sessionId?: unknown }).sessionId !== sid) return;
-            gone = true;
-            resolveGone();
-        });
-        if (boardFrameRegistry.get(key) !== activeRegistration) {
-            gone = true;
-            resolveGone();
-        }
-        const command = activeRegistration.host.debugger.sendCommand(method, params, sid);
-        const outcome = await Promise.race([
-            command.then(value => ({ value }), error => ({ error })),
-            goneSignal.then(() => ({ replaced: true as const })),
-        ]);
-        cleanupRegistration();
-        cleanupTarget();
-        if (!gone && "value" in outcome) return outcome.value;
-        if (!gone && "error" in outcome) {
-            // The cached session may be stale while the registration is unchanged (the frame
-            // navigated in place) — re-resolve once and retry on a different session.
-            if (attempt > 0) throw outcome.error;
-            activeRegistration.sessionId = undefined;
-            const freshSessionId = await resolveBoardSession(activeRegistration);
-            if (!freshSessionId || freshSessionId === sid) throw outcome.error;
-            sid = freshSessionId;
-            continue;
-        }
-        // The cached session may be stale (frame reloaded/navigated) — re-resolve once.
-        activeRegistration.sessionId = undefined;
-        const replacementSessionId = await resolveReplacementSession(activeRegistration, sid);
-        const replacement = boardFrameRegistry.get(key);
-        if (!replacement || !replacementSessionId) throw new Error("Board frame was replaced but the replacement did not become ready within 5000 ms.");
-        activeRegistration = replacement;
-        sid = replacementSessionId;
+    const host = (boardFrameRegistry.get(reg.key) ?? reg).host;
+    try {
+        return await attachTarget(host).send(method, params, sid);
+    } catch (error: unknown) {
+        const gone = isSessionGone(error);
+        if (!gone && !isDocumentReplaced(error)) throw error;
+        const delivered = !gone || error instanceof SessionLostError;
+        if (delivered && method.startsWith("Input.")) throw error;
+        const next = await resolveAgain(reg.key, gone ? sid : undefined);
+        if (!next) throw new Error("Board frame was replaced but the replacement did not become ready within 5000 ms.", { cause: error });
+        return attachTarget(next.host).send(method, params, next.sessionId);
     }
-    throw new Error("Board frame was replaced before the command completed.");
 }
 
 export interface CdpServiceStartDependencies {
@@ -311,7 +248,7 @@ export const cdpService = {
             if (!wc) throw new Error("App window is gone");
             if (wc.isDestroyed()) throw new Error("App window is gone");
             if (!target.cdp?.attached) { try { attachTarget(wc); } catch { throw new Error("Failed to attach CDP debugger"); } }
-            return wc.debugger.sendCommand(method, params, sessionId);
+            return attachTarget(wc).send(method, params, sessionId);
         }
         if (target.kind === "board") return boardSend(target.registration, method, params, sessionId);
         const wc = target.webContents;
@@ -320,6 +257,16 @@ export const cdpService = {
         const cdp = target.cdp ?? attachTarget(wc);
         await cdpPageTestFeatures.restoreBrowserTestTargetState(key, wc, target, resolveBoardSession);
         await cdpNetworkCollector.ensureNetworkCollector(key, wc, cdp);
-        return wc.debugger.sendCommand(method, params, sessionId);
+        return attachTarget(wc).send(method, params, sessionId);
+    },
+    async cdpOwnedFrames(event: Electron.IpcMainInvokeEvent, key: string): Promise<CdpOwnedFrames> {
+        const target = resolveTarget(key, event.sender);
+        // A board is one local document; its frames are not walked.
+        if (target.kind === "board") return { frames: [] };
+        const wc = target.webContents;
+        if (!wc || wc.isDestroyed()) throw new Error(target.kind === "app" ? "App window is gone" : "WebContents not found or destroyed");
+        let cdp: CdpTarget;
+        try { cdp = attachTarget(wc); } catch { throw new Error("Failed to attach CDP debugger"); }
+        return cdp.children.ownedFrames();
     },
 };

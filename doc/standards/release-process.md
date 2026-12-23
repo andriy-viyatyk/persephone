@@ -226,3 +226,5 @@ The GitHub Actions pipeline automatically VMP-signs the production build using C
 VMP_SIGN=true npm run dist
 ```
 Without `VMP_SIGN=true`, signing is skipped (default for developers without EVS credentials).
+
+`npm run dist` and `npm run build-prod` refuse to run while a dev server (`npm start`) uses the checkout: stop it first.

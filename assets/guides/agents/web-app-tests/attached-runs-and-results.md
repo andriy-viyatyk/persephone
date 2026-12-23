@@ -101,7 +101,7 @@ keyboard paste sends an untrusted synthetic event and uses `insertText` for an u
 into an editable field. After `arm()` copy, cut, paste (keyboard and menus) and `navigator.clipboard`
 never touch the OS clipboard; a paste with nothing staged delivers the page's own last copy.
 Adopted-page cleanup resets the clipboard recorder the run armed, then releases test access.
-The `tests.log` cleanup entry per adopted page is one `test-run-released` event with removal counts and per-item errors (older apps log five actions). Clipboard text is excluded from runner logs and reports.
+The `tests.log` cleanup entry per adopted page is one `test-run-released` event with removal counts and per-item errors (older apps log five actions). Clipboard arguments, values and errors are left out of step logs. Clipboard text and storage-state values that appear elsewhere in logs and reports are redacted when they are 8 characters or longer; shorter ones stay. Event names, statuses, files, test names, times and report paths are never redacted.
 
 The runner snapshots pages and pop-ups before each file's `beforeAll` and before each test. File
 pages remain available through every attempt and are cleaned after `afterAll`; per-test cleanup

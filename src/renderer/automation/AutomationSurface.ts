@@ -8,7 +8,9 @@ import type {
     IBrowserLocatorReadOptions, IBrowserQueryOptions, IBrowserQueryResult, IBrowserWaitForFunctionOptions, IBrowserJsonValue,
     IBrowserPointerOptions, IBrowserPointerTarget, IBrowserMouseMoveOptions, IBrowserWheelOptions, IBrowserWheelDelta,
 } from "../api/types/browser-editor";
-import { clickAtCoordinates, clickElement, checkElement, dragCoordinates, hoverElement, dragElements, uncheckElement, mouseDown as mouseDownOperation, mouseMove as mouseMoveOperation, mouseUp as mouseUpOperation, wheel as wheelOperation } from "./mouse";
+import { clickAtCoordinates, clickElement, checkElement, hoverElement, uncheckElement } from "./mouse";
+import { dragCoordinates, dragElements } from "./drag";
+import { mouseDown as mouseDownOperation, mouseMove as mouseMoveOperation, mouseUp as mouseUpOperation, wheel as wheelOperation } from "./pointer-actions";
 import { focusElement } from "./focus";
 import { keyDownOnTarget, keyUpOnTarget, pressKeyOnTarget } from "./keyboard";
 import { clearElement, typeTextInto, selectOption, fillForm, setInputFiles } from "./forms";
@@ -84,7 +86,7 @@ export class AutomationSurface {
         return this.run(operation, tabId, fn, options);
     }
 
-    snapshot(options?: ITabOption & { root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number }): Promise<string> {
+    snapshot(options?: ITabOption & { root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number; values?: boolean }): Promise<string> {
         return this.run("snapshot", options?.tabId,
             () => snapshot(this.target, options?.tabId, { ...options, overlayHint: true, host: this.options.host }),
             { passive: false, tip: true });

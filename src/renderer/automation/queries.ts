@@ -4,6 +4,7 @@ import { VISIBLE_FN } from "./page-scripts";
 import { evaluateWithCandidates } from "./selector-execution";
 import type { IAutomationTarget } from "./types";
 import { runOnLocator, type ElementLocator } from "./locator";
+import { isTransientLocatorError, transientLocatorReason } from "./context-loss";
 import { isJsonValue } from "./json-value";
 import type { JsonValue } from "./json-value";
 
@@ -149,21 +150,29 @@ export async function waitFor(target: IAutomationTarget, options: WaitForOptions
         const started = Date.now();
         const cdp = target.cdp(options.tabId);
         while (true) {
-            let satisfied: boolean;
-            if (mode.kind === "selector") {
-                const state = mode.state ?? "attached";
-                satisfied = await evaluateWithCandidates(cdp, mode.selector, `(resolve) => {
-                    const el = selectTargets(resolve, 'first').selected[0];
-                    const attached = !!el;
-                    ${VISIBLE_FN}
-                    const isVisible = !!el && visible(el);
-                    return ${JSON.stringify(state)} === 'attached' ? attached
-                        : ${JSON.stringify(state)} === 'detached' ? !attached
-                        : ${JSON.stringify(state)} === 'visible' ? isVisible : !isVisible;
-                }`);
-            } else {
-                const contains = await cdp.evaluate(`!!document.body?.innerText?.includes(${JSON.stringify(mode.text)})`);
-                satisfied = mode.kind === "text" ? contains : !contains;
+            let satisfied = false;
+            // Why the last poll could not ask the page; a failed poll never satisfies a condition.
+            let unanswered: string | undefined;
+            try {
+                if (mode.kind === "selector") {
+                    const state = mode.state ?? "attached";
+                    satisfied = await evaluateWithCandidates(cdp, mode.selector, `(resolve) => {
+                        const el = selectTargets(resolve, 'first').selected[0];
+                        const attached = !!el;
+                        ${VISIBLE_FN}
+                        const isVisible = !!el && visible(el);
+                        return ${JSON.stringify(state)} === 'attached' ? attached
+                            : ${JSON.stringify(state)} === 'detached' ? !attached
+                            : ${JSON.stringify(state)} === 'visible' ? isVisible : !isVisible;
+                    }`);
+                } else {
+                    const contains = await cdp.evaluate(`!document.body && document.readyState === "loading" ? null : !!document.body?.innerText?.includes(${JSON.stringify(mode.text)})`);
+                    if (contains === null) unanswered = "The page is navigating.";
+                    else satisfied = mode.kind === "text" ? contains : !contains;
+                }
+            } catch (error: unknown) {
+                if (!isTransientLocatorError(error)) throw error;
+                unanswered = transientLocatorReason(error);
             }
             if (satisfied) return;
             const elapsed = Date.now() - started;
@@ -171,7 +180,8 @@ export async function waitFor(target: IAutomationTarget, options: WaitForOptions
                 const condition = mode.kind === "selector"
                     ? `${mode.state ?? "attached"} selector ${JSON.stringify(mode.selector)}`
                     : `${mode.kind === "text" ? "text" : "text to disappear"} ${JSON.stringify(mode.text)}`;
-                throw new Error(`Timed out waiting for ${condition} after ${elapsed} ms (timeout ${timeout} ms).`);
+                const reason = unanswered ? ` The last check could not run: ${unanswered}` : "";
+                throw new Error(`Timed out waiting for ${condition} after ${elapsed} ms (timeout ${timeout} ms).${reason}`);
             }
             await new Promise(resolve => setTimeout(resolve, Math.min(AUTOMATION_POLL_INTERVAL_MS, timeout - elapsed)));
         }

@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Frames child fixture</title></head>
+<body>
+    <button onclick="document.querySelector('#state').textContent = 'frame-clicked'">Frame button</button>
+    <output id="state">frame-idle</output>
+    <script>
+        addEventListener("message", (event) => {
+            if (event.data === "log") console.log("frame-log");
+            if (event.data !== "fetch") return;
+            // Delayed so that a response wait armed just before the trigger has this frame enabled.
+            setTimeout(() => {
+                fetch("/echo?frame=1").then((response) => response.text())
+                    .then((text) => { document.querySelector("#state").textContent = text; });
+            }, 500);
+        });
+    </script>
+</body>
+</html>

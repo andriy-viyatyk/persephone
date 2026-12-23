@@ -68,6 +68,7 @@ export const BrowserChannel = {
     cdpDetach: "browser:cdp-detach",
     /** Renderer → Main (invoke): send CDP command. Args: (key: string, method: string, params?: object) */
     cdpSend: "browser:cdp-send",
+    cdpOwnedFrames: "browser:cdp-owned-frames",
     /** Register source for future documents in one browser tab. */
     addInitScript: "browser:add-init-script",
     /** Remove one browser-tab init script by its opaque ID. */
@@ -407,4 +408,10 @@ export interface NetworkLogEntry {
     responseBody?: string;
     responseBodyBase64Encoded?: boolean;
     responseBodyTruncated?: boolean;
+}
+
+/** The attached iframe sessions below a page's own target. */
+export interface CdpOwnedFrames {
+    rootTargetId?: string;
+    frames: Array<{ targetId: string; parentId?: string; sessionId: string }>;
 }

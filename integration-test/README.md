@@ -27,7 +27,8 @@ npm run test:ui -- --attach --area core/smoke
 ```
 
 The default target is `dev`. `--prod` performs one guarded build and replaces `.vite/build`; it
-refuses to run while a live dev marker exists. Restart `npm start` before returning to dev tests.
+refuses to run while a dev server is running. A marker file left behind by a stopped server does not block.
+Restart `npm start` before returning to dev tests.
 `--app` validates `persephone.exe` and uses its sibling `persephone-test.exe`. These target options
 are mutually exclusive. Paths are passed as separate OS arguments, including paths with spaces.
 `--open` directly launches the selected app and leaves reports unchanged. Use

@@ -210,7 +210,7 @@ Setup notes:
 - **Screen size:** 1920x1080, set in GNOME with `gdctl set --persistent ...`; the Hyper-V console window follows it.
 - **UI tests:** run the suite in the VM over SSH from a login shell (`bash -lc`, so `npm` is on PATH) with the
   session variables above. Without `npm start` in the VM, run `npm run build-prod` and then
-  `npm run test:ui -- --prod --area <area>`. The build replaces the dev bundle, so run `npm start` again afterwards.
+  `npm run test:ui -- --prod --area <area>`. The build replaces the dev bundle, so it refuses to run while `npm start` is running; run `npm start` again afterwards.
   The login keyring can stay locked: the test host starts the app with `--password-store=basic` and
   `--disable-features=DbusSecretPortal` (`src/test-host/launcher.ts`), so a test instance never asks GNOME Keyring
   for its cookie key (US-2429). An app you start yourself (`npm start`, `--open`, an installed package) still

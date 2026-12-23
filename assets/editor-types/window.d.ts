@@ -83,8 +83,11 @@ export interface IMenuBar {
 export interface IWindowScreen extends Omit<IAutomationMethods, "snapshot" | "click" | "clickAt" | "mouseDown" | "mouseMove" | "mouseUp" | "wheel" | "drag" | "dragTo" | "evaluate" | "screenshot" | "networkRequests" | "waitForResponse" | "consoleMessages" | "pageErrors"> {
     /** Shared recording controls for Persephone's visible window, active page, or editor area. */
     readonly recording: IWindowRecording;
-    /** Get the app-window snapshot; `root`, `interactive`, `maxNodes`, and `maxChars` narrow or bound the tree. */
-    snapshot(options?: { tabId?: string; root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number }): Promise<string>;
+    /**
+     * Get the app-window snapshot; `root`, `interactive`, `maxNodes`, and `maxChars` narrow or bound the tree.
+     * `values: false` leaves field values out; recognized password fields are always masked.
+     */
+    snapshot(options?: { tabId?: string; root?: string | { ref: string }; interactive?: boolean; maxNodes?: number; maxChars?: number; values?: boolean }): Promise<string>;
     /** Click an app-window element; hoverFirst defaults true, but the app window does not force CSS pseudo state. */
     click(locator: IBrowserElementLocator, options?: IWindowScreenClickOptions): Promise<void>;
     /** Trusted click at app-window renderer viewport CSS pixels from the top-left. */

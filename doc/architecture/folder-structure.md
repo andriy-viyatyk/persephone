@@ -54,6 +54,7 @@ persephone/
 ├── scripts/                # Build scripts
 │   ├── dev.mjs             # Dev orchestrator (npm start) — Vite renderer dev server + HMR, Node-targeted main build, watch-builds main/preload/preload-webview/board-shim/search-worker/utility-process hosts, launches Electron with restart-on-change
 │   ├── build-prod.mjs      # Vite production build — Node-targeted main plus preload, preload-webview, renderer, board-shim, search-worker, and ESM utility-process hosts
+│   ├── lib/dev-build-guard.mjs # Does a dev server use this build folder now? Asked by dev.mjs, build-prod.mjs and the test wrapper
 │   ├── build-board-lib.mjs # Manual Excalidraw vendor-graph snapshot generator (run only when its pinned version changes)
 │   ├── build-rest-client-lib.mjs # Build the REST Client board's committed CodeMirror browser module
 │   ├── fetch-git.mjs      # Download, checksum-verify, and extract pinned dugite-native Git to .cache/dugite-git/
@@ -1015,11 +1016,13 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── page-scripts.ts     # resolveCandidates: one selector grammar plus visibility/frame snippets
 │   ├── locator-reads.ts    # Strict locator reads and bulk field capture
 │   ├── wait-for-function.ts # Serialized page predicate polling and deadlines
-│   ├── context-loss.ts     # Navigation/context-loss classification
+│   ├── context-loss.ts     # Classification of errors caused by a changing page
 │   ├── json-value.ts       # JSON-safe automation values
 │   ├── input-session.ts    # CDP input session and shared frame-coordinate mapping
 │   ├── locator.ts          # Actionability and locator action resolution
-│   ├── mouse.ts            # Locator click, hover, and drag orchestration
+│   ├── action-pipeline.ts  # actOn: the wait, move, check, act steps of an action
+│   ├── mouse.ts            # Locator click, hover, check and uncheck
+│   ├── drag.ts             # Locator and coordinate drag
 │   ├── pointer-actions.ts  # Low-level pointer actions, state, and dispatch
 │   ├── keyboard.ts         # Key actions and modifier mapping
 │   ├── forms.ts            # Text, select, checkbox, and file input operations
@@ -1028,8 +1031,9 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── navigation.ts       # Navigation and response waits
 │   ├── page-state.ts       # Screenshots, viewport, and network state
 │   ├── synthetic.ts        # Explicit legacy synthetic input compatibility path
-│   ├── input.ts            # Keyboard/pointer input strategies (CDP or Electron route) used by synthetic.ts
-│   ├── input-route-state.ts # Held keys/buttons, last point and forced :hover per route, one release
+│   ├── key-chord.ts        # Key table and the one parser of key texts
+│   ├── input.ts            # Trusted key dispatch and the release of held input
+│   ├── input-route-state.ts # Held keys/buttons, last point and forced :hover, one release
 │   ├── ref.ts              # Per-host ref/frame-session stores and ref resolution
 │   ├── AppTargetModel.ts   # App-window automation target (pageId "app")
 │
@@ -1416,6 +1420,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── cdp-service.ts          # CDP composition and target routing for call-path automation
 ├── cdp/                    # Per-WebContents CDP target and feature owners
 │   ├── CdpTarget.ts        # Debugger lifecycle, enabled domains, and event dispatch
+│   ├── cdp-child-sessions.ts # Attached frame sessions: attach, ownership walk, session end
 │   ├── cdp-page-test-features.ts # Init scripts, routes, storage state, downloads; once-per-attach restore
 │   ├── cdp-lifecycle.ts    # Debugger attach/detach lifecycle and cdpAttach/cdpDetach
 │   ├── url-pattern.ts      # Shared URL-pattern compiler (exact, glob, regex descriptor)

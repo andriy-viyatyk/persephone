@@ -235,7 +235,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
   B25, PLAT-B2, PLAT-B14 and CORE-B9, B16, B17, B20, B21) and [EPIC-264](../epics/EPIC-264.md) (PLAT-1 and PLAT-2, with PLAT-B3, B5 to B8, B10,
   B11, B15 to B19, MAIN-B5, B6, B12, B14 to B17, B24 and CORE-B12).
 - **2.6 Working-copy Git: done** in [EPIC-265](../epics/EPIC-265.md): MAIN-2 and EDT-4, with MAIN-B2 to B4, EDT-B11 and EDT-B12.
-- **2.7 Automation sessions and actions:** AUT-1, AUT-5.
+- **2.7 Automation sessions and actions: done** in [EPIC-266](../epics/EPIC-266.md): AUT-1 and AUT-5, with AUT-B5 to B19. AUT-2 and AUT-4 were
+  not needed for them. (AUT-B1 to B4: done in EPIC-254.)
 
 ### 5.4 Phase 3: documents for agents (can run beside Phases 0 to 2)
 
@@ -409,18 +410,18 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [BRW-B12](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-253) | A failed save destroys both the old file and the new download |
 | [AUT-B3](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-254) | A test file that fails to import can disappear, and an empty selection exits 0 |
 | [AUT-B4](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-254) | An aborted run loses its unreached tests and overwrites the rerun list |
-| [AUT-B5](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A snapshot makes response waits and board events go deaf |
-| [AUT-B6](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | Any failed CDP command on a board replaces its session and resets dialog policy and page events |
-| [AUT-B7](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | `pressKey` silently does something else for an unknown modifier or key |
-| [AUT-B8](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A drag uses a source point from before the page scrolled to the target |
-| [AUT-B9](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | `check()` / `uncheck()` do not wait for the element, and take 5 s for a styled checkbox |
-| [AUT-B10](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | Keys held with `keyDown` do not apply to mouse actions |
-| [AUT-B11](code-review-2026-12-21/06-automation-testing.md) | Medium | Plausible | `waitFor` and actions with `role=` stop with an error while the page re-renders or navigates |
-| [AUT-B12](code-review-2026-12-21/06-automation-testing.md) | Medium | Plausible | A one-time delayed route reaches the real server |
-| [AUT-B14](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | `waitForURL` returns before the page has loaded |
-| [AUT-B15](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | The snapshot help says field values are never shown, but they are |
-| [AUT-B16](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A short clipboard text corrupts the run reports |
-| [AUT-B17](code-review-2026-12-21/06-automation-testing.md) | Medium | Confirmed | A second `npm start`, or `build-prod`, destroys the running dev build |
+| [AUT-B5](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | A snapshot makes response waits and board events go deaf |
+| [AUT-B6](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | Any failed CDP command on a board replaces its session and resets dialog policy and page events |
+| [AUT-B7](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | `pressKey` silently does something else for an unknown modifier or key |
+| [AUT-B8](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | A drag uses a source point from before the page scrolled to the target |
+| [AUT-B9](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | `check()` / `uncheck()` do not wait for the element, and take 5 s for a styled checkbox |
+| [AUT-B10](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | Keys held with `keyDown` do not apply to mouse actions |
+| [AUT-B11](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | `waitFor` and actions with `role=` stop with an error while the page re-renders or navigates |
+| [AUT-B12](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | A one-time delayed route reaches the real server |
+| [AUT-B14](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | `waitForURL` returns before the page has loaded |
+| [AUT-B15](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | The snapshot help says field values are never shown, but they are |
+| [AUT-B16](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | A short clipboard text corrupts the run reports |
+| [AUT-B17](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-266) | A second `npm start`, or `build-prod`, destroys the running dev build |
 | [SCR-B4](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | A `script.execute` result over 20,000 characters comes back as an empty object |
 | [SCR-B5](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | `script.result` can lose a finished run |
 | [SCR-B6](code-review-2026-12-21/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-261) | `tools.execute` and other slow members are cut at 30 s and their result is lost |
@@ -498,9 +499,9 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [BRW-B16](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | "Allow" for blocked popups does nothing when a popup window asked |
 | [BRW-B17](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | The dismiss button of one failed download clears the whole list |
 | [BRW-B18](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | Tor pages can reach services on the user's own machine directly |
-| [AUT-B13](code-review-2026-12-21/06-automation-testing.md) | Low | Confirmed | Response bodies of cross-site iframes are never returned |
-| [AUT-B18](code-review-2026-12-21/06-automation-testing.md) | Low | Confirmed | Hook and file-cleanup failures are missing from the suite report |
-| [AUT-B19](code-review-2026-12-21/06-automation-testing.md) | Low | Plausible | Two quick main-process rebuilds can start two dev apps |
+| [AUT-B13](code-review-2026-12-21/06-automation-testing.md) | Low | Fixed (EPIC-266) | Response bodies of cross-site iframes are never returned |
+| [AUT-B18](code-review-2026-12-21/06-automation-testing.md) | Low | Fixed (EPIC-266) | Hook and file-cleanup failures are missing from the suite report |
+| [AUT-B19](code-review-2026-12-21/06-automation-testing.md) | Low | Fixed (EPIC-266) | Two quick main-process rebuilds can start two dev apps |
 | [SCR-B12](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Fixed (EPIC-261) | Two first requests start two private MCP servers; the first one then refuses everything |
 | [SCR-B13](code-review-2026-12-21/07-scripting-agent-surface.md) | Low | Fixed (EPIC-261) | Smaller confirmed bugs |
 | [EDC-B17](code-review-2026-12-21/08-editors-content.md) | Low | Confirmed | Drawing on an image that appeared later lands in the wrong place |

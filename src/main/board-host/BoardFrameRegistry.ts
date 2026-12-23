@@ -18,7 +18,6 @@ export interface BoardFrameRegistration {
     frameSessionId?: BoardFrameSessionId;
     title?: string;
     pageId?: PageId;
-    sessionId?: string;
 }
 
 type RegistrationListener = (key: BoardFrameKey, registration: BoardFrameRegistration | undefined, previous: BoardFrameRegistration | undefined) => void;

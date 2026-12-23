@@ -1,4 +1,6 @@
 import { WebContents } from "electron";
+import { ResourceScope } from "../resource-scope";
+import { ChildSessions } from "./cdp-child-sessions";
 
 export type CdpEventHandler = (method: string, params: unknown, sessionId: string | undefined) => void;
 export type CdpFeatureTarget =
@@ -36,7 +38,8 @@ export class CdpTarget {
     private readonly enabledDomains = new Map<string, Set<string>>();
     private readonly enablingDomains = new Map<string, Map<string, Promise<void>>>();
     private detachHandler?: () => void;
-    private detachCallbacks = new Set<() => void>();
+    private attachScope = new ResourceScope("cdp-attach");
+    private childSessions?: ChildSessions;
 
     private constructor(private readonly webContents: WebContents) {}
 
@@ -54,23 +57,33 @@ export class CdpTarget {
         this.webContents.debugger.attach("1.3");
         this.isAttached = true;
         this.generation++;
-        this.detachCallbacks = new Set();
+        this.attachScope = new ResourceScope("cdp-attach");
         const detachHandler = () => this.handleDetach(detachHandler);
         this.detachHandler = detachHandler;
         this.webContents.debugger.on("detach", detachHandler);
+        // Created here so it subscribes before any feature: a session is forgotten before they hear of its end.
+        const children = new ChildSessions(this.webContents, (handler) => this.subscribeCdpEvents(handler));
+        children.onEnded((sessionId) => this.forgetSession(sessionId));
+        this.childSessions = children;
+        this.attachScope.add(() => children.end(), "child sessions");
         return true;
     }
 
     /** Registers feature cleanup for the current attach session. */
     public onDetached(callback: () => void): () => void {
-        const callbacks = this.detachCallbacks;
-        callbacks.add(callback);
-        let registered = true;
-        return () => {
-            if (!registered) return;
-            registered = false;
-            callbacks.delete(callback);
-        };
+        return this.attachScope.add(() => callback(), "detach");
+    }
+
+    /** The frame sessions of the current attach. */
+    public get children(): ChildSessions {
+        if (!this.childSessions) throw new Error("CDP debugger is not attached.");
+        return this.childSessions;
+    }
+
+    /** Sends a command; one on a child session rejects when that session ends first. */
+    public async send(method: string, params?: object, sessionId?: string): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+        if (sessionId && this.childSessions) return this.childSessions.send(sessionId, method, params);
+        return this.webContents.debugger.sendCommand(method, params, sessionId);
     }
 
     public async enableDomain(domain: "Page" | "Runtime" | "Network", sessionId?: string): Promise<void> {
@@ -91,7 +104,7 @@ export class CdpTarget {
         const params = domain === "Network"
             ? { maxTotalBufferSize: 20 * 1024 * 1024, maxResourceBufferSize: 1024 * 1024 }
             : {};
-        const pending = this.webContents.debugger.sendCommand(`${domain}.enable`, params, sessionId)
+        const pending = this.send(`${domain}.enable`, params, sessionId)
             .then(() => { domains.add(domain); })
             .finally(() => { pendingDomains?.delete(domain); });
         pendingDomains.set(domain, pending);
@@ -139,12 +152,17 @@ export class CdpTarget {
         if (this.detachHandler !== handler) return;
         this.isAttached = false;
         this.detachHandler = undefined;
-        const callbacks = this.detachCallbacks;
-        this.detachCallbacks = new Set();
-        for (const callback of callbacks) callback();
+        this.attachScope.dispose();
+        this.childSessions = undefined;
         this.clearCdpSubscriptions();
         this.enabledDomains.clear();
+        this.enablingDomains.clear();
         this.removeDetachListener(handler);
+    }
+
+    private forgetSession(sessionId: string): void {
+        this.enabledDomains.delete(sessionId);
+        this.enablingDomains.delete(sessionId);
     }
 
     private clearCdpSubscriptions(): void {

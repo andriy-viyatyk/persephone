@@ -763,7 +763,7 @@ Browser and board automation facades, together with `app.window.screen`, share t
 operations through `AutomationSurface` in `/src/renderer/automation/`. The shared member names live once in `AUTOMATION_METHOD_NAMES` (`automation/automation-methods.ts`); `applyAutomationMethods` adds the one-line delegation to `BrowserEditorFacade` and `BoardEditorFacade`, `WindowScreen` extends `AutomationMethods`, and the signatures are declared once in `IAutomationMethods` (`api/types/automation.d.ts`). The surface
 centralizes readiness, activity leases, and browser tip recording. The underlying work is split
 among `selector-execution.ts`, `page-scripts.ts`, `locator.ts`, `locator-reads.ts`,
-`wait-for-function.ts`, `mouse.ts`, `keyboard.ts`, `forms.ts`, `queries.ts`, `page-events.ts`,
+`wait-for-function.ts`, `action-pipeline.ts`, `mouse.ts`, `drag.ts`, `keyboard.ts`, `forms.ts`, `queries.ts`, `page-events.ts`,
 `navigation.ts`, `page-state.ts`, and `synthetic.ts`; `pointer-actions.ts` owns low-level trusted
 pointer operations and held-button state, while CDP input coordinate mapping lives in
 `input-session.ts`. Targets implement narrow
@@ -1605,13 +1605,16 @@ These files serve dual purpose: TypeScript type checking **and** IDE IntelliSens
 ├── page-scripts.ts              # resolveCandidates + selectTargets, visibility/frame, describe/identity/hit-test
 ├── locator-reads.ts              # Strict locator reads and bulk field capture
 ├── wait-for-function.ts          # Serialized page predicate polling and deadlines
-├── context-loss.ts               # Navigation/context-loss classification
+├── context-loss.ts               # Classification of errors caused by a changing page
 ├── json-value.ts                 # JSON-safe automation value validation
 ├── input-session.ts             # CDP input session and shared coordinate mapping
 ├── locator.ts                   # Actionability and locator action resolution
-├── mouse.ts                     # Locator click, hover, and drag orchestration
+├── action-pipeline.ts           # actOn: wait, move, check, act
+├── mouse.ts                     # Locator click, hover, check and uncheck
+├── drag.ts                      # Locator and coordinate drag
 ├── pointer-actions.ts           # Low-level pointer actions, state, and dispatch
-├── keyboard.ts                  # Keyboard operations and modifier mapping
+├── keyboard.ts                  # Keyboard operations
+├── key-chord.ts                 # Key table and key-text parser
 ├── forms.ts                     # Form controls and file input operations
 ├── queries.ts                   # Queries, evaluation, and waits
 ├── page-events.ts               # Readiness, dialogs, console, and page errors
