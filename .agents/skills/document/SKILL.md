@@ -22,7 +22,7 @@ Read each file and compare against the current code:
 | File | Covers |
 |------|--------|
 | `overview.md` | Application layers, process boundaries, key patterns |
-| `folder-structure.md` | Directory structure and what goes where |
+| `folder-structure.md` | What each folder holds and what goes where (no single files) |
 | `state-management.md` | State primitives, Object Model APIs |
 | `scripting.md` | Script execution, wrappers, facades |
 | `editors.md` | Editor registry, content-view pattern |
@@ -54,7 +54,9 @@ The shared project instructions live in
 shared document:
 - **Key Files** — the full purpose→path index lives in
   [`/doc/architecture/key-files.md`](../../../doc/architecture/key-files.md), **not** in
-  `doc/agents-common.md`. New, changed and deleted key files go **there**.
+  `doc/agents-common.md`. New, changed and deleted key files go to **a row on the area page** under
+  `doc/architecture/key-files/`: purpose at most 180 characters, one row per file, backticked names that
+  are in the row's files. Check with `node scripts/docs-check.mjs`.
   `doc/agents-common.md` keeps only a short starting-point list; add a row to it only when a
   file is genuinely needed on most tasks. The split exists because the shared guidelines are
   loaded into every session and the full index was ~73% of them — do not let the big table

@@ -141,7 +141,7 @@ way when it became a built-in board in 5.0.26.
 
 ## Recommended components
 
-Persephone publishes a catalog of components recommended for boards, with a pre-built **skin** (CSS or JS adapter) that restyles each component to match the app's `--p-*` theme. The catalog lives in the [`boards-assets/`](../boards-assets/) folder in the repository.
+Persephone publishes a catalog of components recommended for boards, with a pre-built **skin** (CSS or JS adapter) that restyles each component to match the app's `--p-*` theme. The catalog is in [`boards-assets/`](https://github.com/andriy-viyatyk/persephone/tree/main/boards-assets).
 
 | Component | Use | Skin type |
 |-----------|-----|-----------|

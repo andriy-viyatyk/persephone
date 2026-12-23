@@ -9,7 +9,7 @@ import { createMountedGuideSource } from "../../../shared/guides/mounted-source"
 import { GuidesNode } from "./guides";
 import { MainGuideSource } from "./guide-source";
 import { resolveMainBoardGuideMounts } from "./board-guide-mounts";
-import { MainNode } from "./main-services";
+import { MainNode, type McpServerStatus } from "./main-services";
 import { cancelNativeDialogs, getNativeDialogState } from "../../native-dialog-tracker";
 import type { NativeDialogKind } from "../../native-dialog-tracker";
 import { TestWindowOperations } from "./test-window-operations";
@@ -258,10 +258,11 @@ export function createMainGuidesNode(onGuideRead?: (path: string) => void): Guid
 /** The root the main process resolves against: only what the main process owns. */
 export class MainAiRoot implements IAiVisible {
     readonly windows = new WindowsNode();
-    readonly main = new MainNode(this.windows);
+    readonly main: MainNode;
     readonly guides: GuidesNode;
 
-    constructor(onGuideRead?: (path: string) => void) {
+    constructor(mcpStatus: McpServerStatus, onGuideRead?: (path: string) => void) {
+        this.main = new MainNode(this.windows, mcpStatus);
         this.guides = createMainGuidesNode(onGuideRead);
     }
 

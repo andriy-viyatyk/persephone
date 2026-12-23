@@ -125,14 +125,11 @@ export async function explorerRowRef(ctx, name) {
 
 export async function openTreeContextMenu(ctx, name) {
     const ref = await explorerRowRef(ctx, name);
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.click", [{ ref }, { button: "right" }], { dialog: true });
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("menus[0].items", undefined, { dialog: true });
 }
 
 export async function chooseTreeMenuItem(ctx, itemId) {
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("menus[0].click", [itemId], { dialog: true });
 }
 
@@ -145,13 +142,9 @@ export async function answerInputDialog(ctx, value, buttonLabel) {
     const input = inputs.at(-1);
     const ref = input?.match(/\bref=(e\d+)\b/)?.[1] ?? input?.match(/\b(e\d+)\s+textbox\b/)?.[1];
     if (!ref) throw new Error("Could not find the text input in the open dialog.");
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.click", [{ ref }], { dialog: true });
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.pressKey", ["Control+A"], { dialog: true });
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.type", [{ ref }, value], { dialog: true });
-    // ctx.call remains because dialog-aware calls cannot be expressed by the app stand-in.
     await ctx.call("window.screen.click", [`text=${JSON.stringify(buttonLabel)}`], { dialog: true });
 }
 

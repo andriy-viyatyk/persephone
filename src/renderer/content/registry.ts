@@ -5,8 +5,6 @@ import { BoardRoot } from "../../shared/board/board-root";
 import { isCanonicalGuidePath } from "../../shared/guides/guide-links";
 import type { IProvider, IProviderDescriptor } from "../api/types/io.provider";
 import type { ITransformer, ITransformerDescriptor } from "../api/types/io.transformer";
-import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
-import { ContentPipe } from "./ContentPipe";
 import { FileProvider } from "./providers/FileProvider";
 import { HttpProvider } from "./providers/HttpProvider";
 import { DataUrlProvider } from "./providers/DataUrlProvider";
@@ -491,12 +489,6 @@ export function createTransformerFromDescriptor(descriptor: ITransformerDescript
         throw new Error(`Unknown transformer type: "${descriptor.type}"`);
     }
     return factory(descriptor.config);
-}
-
-export function createPipeFromDescriptor(descriptor: IPipeDescriptor): IContentPipe {
-    const provider = createProviderFromDescriptor(descriptor.provider);
-    const transformers = descriptor.transformers.map(createTransformerFromDescriptor);
-    return new ContentPipe(provider, transformers, descriptor.encoding);
 }
 
 // ── Built-in provider and transformer registrations ─────────────────────────

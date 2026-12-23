@@ -1,7 +1,6 @@
 import { t } from "../../../shared/i18n/t";
 import { SerialQueue } from "../../../shared/serial-queue";
 import { errMessage } from "../../../shared/utils";
-import { pages } from "../../api/pages";
 import { shell } from "../../api/shell";
 import { ui } from "../../api/ui";
 import type { IContentPipe } from "../../api/types/io.pipe";
@@ -10,7 +9,7 @@ import { canEncode, decodeBuffer } from "../../core/utils/text-encoding";
 import type { TextFileModel } from "./TextFileModel";
 import { documentKind, isCurrent, takeSnapshot, type DocumentSnapshot } from "./document-state";
 import { saveRefused } from "./save-errors";
-import { askSaveProblem, openDiskCompare } from "./save-questions";
+import { askSaveProblem } from "./save-questions";
 
 export type SaveProblemMode = "ask" | "notify" | "throw";
 
@@ -270,7 +269,7 @@ export class SourceSync {
                 await this.reloadOnRequest();
                 return false;
             } else if (choice === "compare" && (problem.kind === "changed" || problem.kind === "unverified")) {
-                openDiskCompare(this.model, problem.disk);
+                this.model.page?.documentPages?.openDiskCompare(this.model, problem.disk);
                 return false;
             } else {
                 return false;
@@ -326,8 +325,10 @@ export class SourceSync {
     private async secureDraft(): Promise<void> {
         this.model.flushPendingEdits();
         if (!this.model.drafts.pending) return;
+        // Taken before the wait: the session is written also when the page lets the document go meanwhile.
+        const documentPages = this.model.page?.documentPages;
         await this.model.drafts.flushOnce().catch((): void => undefined); // the store reports its failure
-        await pages.persistence.writeState().catch((): void => undefined);
+        await documentPages?.writeSession().catch((): void => undefined);
     }
 
     private covers(consent: SaveConsent, conflict: SaveProblem): boolean {

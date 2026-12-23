@@ -3,7 +3,9 @@ import { cancelRendererRequests } from "./renderer-rpc";
 import { loadSdk, requireSdk } from "./mcp/sdk";
 import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody, respondParseError, respondSessionError } from "./mcp/mcp-session-host";
 import { createMcpServer } from "./mcp/server-factory";
-import { initializePrivateMcpEndpoints, type PrivateMcpEndpointStartDependencies } from "./mcp/private-session-endpoints";
+import { initializePrivateMcpEndpoints } from "./mcp/private-session-endpoints";
+import type { AgentTipsRegistry } from "./mcp/agent-tips";
+import type { McpServerStatus } from "./mcp/ai-vision/main-services";
 import { getSessionSnapshots, type McpSessionSnapshot } from "./mcp/session-snapshots";
 import { coalescePendingCall } from "./coalesce-pending-call";
 import { mcpEndpointUrl } from "../shared/mcp-endpoint";
@@ -35,8 +37,15 @@ const MAX_SESSIONS = 500;            // backstop cap against burst leaks
 let httpServer: http.Server | undefined;
 let currentPort = DEFAULT_PORT;
 let statusChanged: () => void = () => {};
+const mcpStatus: McpServerStatus = {
+    isRunning: isMcpHttpServerRunning,
+    url: getMcpUrl,
+    clientCount: getMcpClientCount,
+    sessions: getMcpSessionSnapshots,
+};
+const createServer = (tips: AgentTipsRegistry) => createMcpServer(tips, mcpStatus);
 const host = new McpSessionHost<undefined>({
-    createServer: createMcpServer,
+    createServer,
     allowedSdkHosts: () => [`127.0.0.1:${currentPort}`, `localhost:${currentPort}`],
     onChange: () => statusChanged(),
     // Close sessions with no traffic for 30 min; check for idle sessions once a minute.
@@ -45,9 +54,9 @@ const host = new McpSessionHost<undefined>({
 
 // ── Status Broadcast ────────────────────────────────────────────────
 
-export function startMcpHttpServerService(dependencies: PrivateMcpEndpointStartDependencies): void {
+export function startMcpHttpServerService(dependencies: { statusChanged: () => void }): void {
     statusChanged = dependencies.statusChanged;
-    initializePrivateMcpEndpoints(dependencies);
+    initializePrivateMcpEndpoints({ statusChanged: dependencies.statusChanged, createServer });
 }
 
 // ── HTTP Request Handler ───────────────────────────────────────────

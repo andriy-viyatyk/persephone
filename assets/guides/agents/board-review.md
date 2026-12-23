@@ -13,7 +13,8 @@ the same reasoning.
 
 Do this whenever the user asks "can I trust this board?", whenever you are about to call
 `boards.registerBoard(root)` on a board they did not author, and again **after an update**
-(see [Re-review triggers](board-review.md#re-review-triggers) — trust survives an update).
+(see [Re-review triggers](board-review.md#re-review-triggers) — trust survives an update that keeps the
+manifest `name` and `author`).
 
 ## What trust actually grants
 
@@ -38,7 +39,7 @@ the HTML.
 | `persephone.readFile` / `writeFile` | Requires `fileSystem: "board"` for the board folder and files selected in its dialogs, or `"full"` for any accessible file. `"full"` is **Full access**. With `false`, `readFile()` can read only the exact currently hosted document; writes and dialogs remain unavailable. |
 | `persephone.watch` | Folders require `list` authorization and files require `read` authorization. Events are restricted to the authorized canonical folder or exact file; `fileSystem: false` allows only the exact hosted document. Watching adds no permission. |
 | `persephone.call(path, options)` | The **renderer** Persephone object model, gated by `appScripting: true`: `fs`, `proc`, `shell`, `settings`, `tools.execute`, `boardVars` (administration of stored environment variables and secrets across namespaces), and `script.execute` — arbitrary JavaScript in the renderer with Node access. It cannot reach the process-owned `main` or `windows` roots. A board rarely needs most of this. |
-| Trust scope | Per exact board-root folder, remembered across restarts. Trusting a parent folder does not trust a board inside it; each board root needs its own approval. |
+| Trust scope | Per exact board-root folder and manifest `name` + `author`, remembered across restarts; a change of either asks again. Trusting a parent folder does not trust a board inside it; each board root needs its own approval. |
 
 So the review question is not "is the UI honest?" It is: **what can run, what grants does it need,
 what does it reach, and can it change after the user clicks Trust?**

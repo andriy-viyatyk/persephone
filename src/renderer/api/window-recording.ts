@@ -53,8 +53,7 @@ class WindowRecordingModel {
     private hideChrome = false;
     private readonly listeners = new Set<(state: WindowRecordingState) => void>();
     private timer: ReturnType<typeof setInterval> | undefined;
-    // Subscribed per page/editor session, never at module load: this module is reached from `app`
-    // (app → window → window-screen), so `pages` may not be initialized yet at that point.
+    // Subscribed per recording session of a page or editor region.
     private pageStateUnsubscribe: (() => void) | undefined;
 
     get state(): WindowRecordingState {

@@ -333,7 +333,7 @@ export default [
             page = await openBrowser(ctx, server, "popup-events-agent-close");
             const popup = await openPopup(ctx, page);
             const openedEvents = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass the maxLength call option. */ activeContext.call("events.recent", [50], { maxLength: 8000 }),
+                (activeContext) => activeContext.call("events.recent", [50], { maxLength: 8000 }),
                 (events) => events.some((event) => event.kind === "popup-opened" && event.text.includes(popup.id)),
             );
             const opened = openedEvents.find((event) => event.kind === "popup-opened" && event.text.includes(popup.id));
@@ -343,7 +343,7 @@ export default [
 
             await ctx.app.pages[page.id].editor.closePopup(popup.id);
             const closedEvents = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass the maxLength call option. */ activeContext.call("events.recent", [50], { maxLength: 8000 }),
+                (activeContext) => activeContext.call("events.recent", [50], { maxLength: 8000 }),
                 (events) => events.some((event) => event.kind === "popup-closed" && event.text.includes(popup.id)),
             );
             const closed = closedEvents.find((event) => event.kind === "popup-closed" && event.text.includes(popup.id));
@@ -362,7 +362,7 @@ export default [
             await ctx.app.pages[page.id].editor.evaluate("window.close()", { tabId: popup.id });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.popups, (items) => items.length === 0)).toEqual([]);
             const events = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass the maxLength call option. */ activeContext.call("events.recent", [50], { maxLength: 8000 }),
+                (activeContext) => activeContext.call("events.recent", [50], { maxLength: 8000 }),
                 (items) => items.some((event) => event.kind === "popup-closed" && event.text.includes(popup.id)),
             );
             const closed = events.find((event) => event.kind === "popup-closed" && event.text.includes(popup.id));

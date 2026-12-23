@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
+import { bestEffort, editRecord, editTrustFile, readFromBoard, seedRemembered, trustRecord } from "../helpers.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, resetBoardFile, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../helpers/boards.mjs";
 
 const NAME = "US-2505 Widen Board";
@@ -38,57 +39,6 @@ function manifest(permissions = ALL_FALSE, name = NAME) {
     }, null, 2)}\n`;
 }
 
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
-
-async function userData(ctx) {
-    return (await ctx.app.main.runtime.paths).userData;
-}
-
-function trustFile(data) {
-    return path.join(data, "data", "trustedBoards.json");
-}
-
-function readTrust(data) {
-    return JSON.parse(fs.readFileSync(trustFile(data), "utf8"));
-}
-
-function trustRecord(data, root) {
-    return readTrust(data).boards.find((board) => samePath(board.root, root));
-}
-
-/** Edit the trust file while the app is stopped. */
-async function editTrustFile(ctx, change) {
-    const data = await userData(ctx);
-    await ctx.restartApp(() => {
-        const file = trustFile(data);
-        const content = fs.existsSync(file) ? readTrust(data) : { version: 1, boards: [] };
-        change(content.boards);
-        fs.writeFileSync(file, JSON.stringify(content, null, 2));
-    });
-    return data;
-}
-
-function editRecord(ctx, root, change) {
-    return editTrustFile(ctx, (boards) => change(boards.find((board) => samePath(board.root, root))));
-}
-
-/** A folder and a file outside the board, stored on the record as if the user had allowed them. */
-async function seedRemembered(ctx, root) {
-    const base = ctx.fixture("us2505-data");
-    fs.mkdirSync(path.join(base, "folder"), { recursive: true });
-    fs.writeFileSync(path.join(base, "folder", "a.txt"), "made-up folder content\n");
-    fs.writeFileSync(path.join(base, "file.txt"), "made-up file content\n");
-    const folder = fs.realpathSync.native(path.join(base, "folder"));
-    const file = fs.realpathSync.native(path.join(base, "file.txt"));
-    const data = await editRecord(ctx, root, (record) => {
-        record.folderGrants = [folder];
-        record.fileGrants = [file];
-    });
-    return { data, folder, file };
-}
-
 async function setManifest(ctx, root, permissions) {
     await resetBoardFile(ctx, root, "board-manifest.json", manifest(permissions));
 }
@@ -98,7 +48,7 @@ async function trustedBoard(ctx, permissions, remember = true) {
     const root = fixtureBoard(ctx, "permissions/widen-board");
     await setManifest(ctx, root, permissions);
     await trustFixtureBoard(ctx, root);
-    return { root, seeded: remember ? await seedRemembered(ctx, root) : undefined };
+    return { root, seeded: remember ? await seedRemembered(ctx, root, "us2505-data") : undefined };
 }
 
 /** Open the board, change its manifest and reload it up to the change dialog. */
@@ -122,13 +72,6 @@ async function cleanup(ctx, root, state) {
     await bestEffort(() => closeBoardPage(ctx, state.page?.id));
     await bestEffort(() => untrustBoard(ctx, root));
     await bestEffort(() => setManifest(ctx, root, ALL_FALSE));
-}
-
-function readFromBoard(page, file) {
-    return page.editor.evaluate(
-        "(file) => (async () => { try { return await window.persephone.readFile(file); } catch (error) { return String(error); } })()",
-        { args: [file] },
-    );
 }
 
 const LAUNCH = { requires: ["launch"] };

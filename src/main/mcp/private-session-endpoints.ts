@@ -2,7 +2,8 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import { loadSdk, requireSdk } from "./sdk";
 import { McpSessionHost, isAllowedLoopbackHost, parseJsonBody, respondParseError, respondSessionError } from "./mcp-session-host";
-import { createMcpServer } from "./server-factory";
+import type { AgentTipsRegistry } from "./agent-tips";
+import type { McpServerInstance } from "./sdk";
 import { codedError } from "../../shared/coded-error";
 import { BoardRoot } from "../../shared/board/board-root";
 
@@ -22,16 +23,21 @@ let server: http.Server | undefined;
 let startPromise: Promise<string> | undefined;
 let endpointUrl: string | undefined;
 let statusChanged: (() => void) | undefined;
+let createServer: PrivateMcpEndpointStartDependencies["createServer"] | undefined;
 let shuttingDown = false;
 
 export interface PrivateMcpEndpointStartDependencies {
     statusChanged: () => void;
+    createServer: (tips: AgentTipsRegistry) => McpServerInstance;
 }
 
 function broadcast(): void { statusChanged?.(); }
 
 const host = new McpSessionHost<string>({
-    createServer: createMcpServer,
+    createServer: (tips) => {
+        if (!createServer) throw new Error("Private MCP endpoint is not initialized");
+        return createServer(tips);
+    },
     allowedSdkHosts: () => {
         const address = server?.address();
         const port = address && typeof address !== "string" ? address.port : 0;
@@ -163,6 +169,7 @@ async function listen(): Promise<string> {
 
 export function initializePrivateMcpEndpoints(dependencies: PrivateMcpEndpointStartDependencies): void {
     statusChanged = dependencies.statusChanged;
+    createServer = dependencies.createServer;
 }
 
 export async function issuePrivateMcpEndpoint(boardRoot: string): Promise<{ url: string; headers: { Authorization: string }; token: string }> {

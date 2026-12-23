@@ -14,8 +14,7 @@ export interface McpSessionRecord<Owner> {
 }
 
 export interface McpSessionHostOptions {
-    /** Injected rather than imported: `server-factory` reaches back into both MCP wrappers through the ai-vision
-     *  main services, and each wrapper constructs its host at module load. */
+    /** Injected: the public server builds it with its own status, and the private endpoints receive it at start. */
     createServer: (tips: AgentTipsRegistry) => McpServerInstance;
     allowedSdkHosts: () => string[];
     onChange: () => void;

@@ -42,9 +42,7 @@ and closes when its document or published tree changes.
 ## ContextMenuEvent on the Native Event
 
 All context menu handlers communicate through a shared `ContextMenuEvent` object attached to the native DOM event.
-Native handlers receive a `MouseEvent` directly and share the event expando through bubbling. The
-only React-owned element is the Excalidraw vendor island; it is outside the general context-menu
-surface.
+Native handlers receive a `MouseEvent` directly and share the event expando through bubbling.
 
 ```typescript
 // Type augmentation (src/renderer/types/events.d.ts)

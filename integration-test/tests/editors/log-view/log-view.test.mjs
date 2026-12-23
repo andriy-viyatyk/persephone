@@ -149,7 +149,7 @@ export default [
                 (activeContext) => activeContext.callText("dialogs[0].message", undefined, { dialog: true }),
                 (message) => message.toLowerCase().includes("clear"),
             );
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Yes"], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Yes"], { dialog: true });
             await ctx.waitFor(
                 (activeContext) => activeContext.callText("window.screen.snapshot", [{ maxChars: 12000 }]),
                 (snapshot) => !snapshot.includes("Clear all log entries?"),

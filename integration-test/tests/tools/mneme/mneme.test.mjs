@@ -176,7 +176,7 @@ export default [
             );
 
             const inspector = ctx.app.pages[inspectorPageId].editor;
-            // ctx.call remains because the app stand-in cannot pass call options such as maxLength; tool schemas are long.
+            // Tool schemas are long.
             const tools = await ctx.call(`pages[${JSON.stringify(inspectorPageId)}].editor.tools`, undefined, { maxLength: 2000000 });
             ctx.expect(tools.some((tool) => tool.name === "add_root")).toBe(true);
             await ctx.app.window.screen.click('text="Tools"');
@@ -295,7 +295,6 @@ export default [
             try {
                 const pages = await ctx.app.pages.all;
                 if (rootRegistered && pages.some((page) => page.id === CONFIG_PAGE_ID)) {
-                    // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
                     const pending = await ctx.call(`pages[${JSON.stringify(CONFIG_PAGE_ID)}].editor.removeRoot`, [ROOT_NAME], { dialog: true });
                     ctx.expect(pending.pending).toBe(true);
                     if (pending?.pending) {
@@ -303,7 +302,6 @@ export default [
                             (activeContext) => activeContext.call("dialogs[0].title", undefined, { dialog: true }),
                             (title) => title === "Remove root",
                         );
-                        // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
                         await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });
                         await ctx.waitFor(
                             (activeContext) => activeContext.app.pages[CONFIG_PAGE_ID].editor.roots,

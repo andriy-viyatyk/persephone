@@ -42,7 +42,7 @@ export async function closeEnvPage(ctx, page) {
 }
 
 export async function restoreStore(ctx, store, page) {
-    await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
+    await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
     await closeEnvPage(ctx, page);
     if (page?.settingsPageId) await closeOwnedPages(ctx, [page.settingsPageId]);
     if (store?.originalPath !== undefined) await ctx.app.settings.set("board-vars.file", store.originalPath);

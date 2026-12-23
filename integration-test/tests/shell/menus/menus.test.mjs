@@ -27,7 +27,7 @@ export default [
 
             await openTabMenu(ctx, page.id);
             const items = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ activeContext.call("menus[0].items", undefined, { dialog: true }),
+                (activeContext) => activeContext.call("menus[0].items", undefined, { dialog: true }),
                 (current) => current.length > 0,
             );
             const labels = items.map((item) => item.label);
@@ -71,13 +71,13 @@ export default [
                 ctx.expect(snapshot).toContain(label);
             }
 
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate('() => document.querySelectorAll(\'[data-type="menu"]\').length'),
                 (count) => count === 0,
             );
         } finally {
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true }).catch(() => {});
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true }).catch(() => {});
             const createdPages = (await ctx.app.pages.all)
                 .filter((page) => !initialPageIds.has(page.id))
                 .map((page) => page.id);
@@ -101,17 +101,17 @@ export default [
                 (activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelectorAll(${JSON.stringify(linkSelector)}).length`),
                 (count) => count === 1,
             );
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.click", [linkSelector, { button: "right" }], { dialog: true });
+            await ctx.call("window.screen.click", [linkSelector, { button: "right" }], { dialog: true });
 
             const items = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ activeContext.call("menus[0].items", undefined, { dialog: true }),
+                (activeContext) => activeContext.call("menus[0].items", undefined, { dialog: true }),
                 (current) => current.some((item) => item.id === "copy-link"),
             );
             const itemIds = items.map((item) => item.id);
             ctx.expect(itemIds).toContain("open-in-default-browser");
             ctx.expect(itemIds).toContain("open-in-internal-browser");
             ctx.expect(itemIds).toContain("copy-link");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("menus[0].click", ["copy-link"], { dialog: true });
+            await ctx.call("menus[0].click", ["copy-link"], { dialog: true });
 
             const copiedText = await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate("() => navigator.clipboard.readText()"),
@@ -136,7 +136,7 @@ export default [
             await ctx.app.pages.showPage(page.id);
 
             await openTabMenu(ctx, page.id);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             ctx.expect(await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate('() => document.querySelectorAll(\'[data-name="app-popup-menu"]\').length'),
                 (count) => count === 0,

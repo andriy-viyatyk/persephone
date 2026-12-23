@@ -174,6 +174,7 @@ export class BoardBrowserSessions {
     /** The injection reader: runs on every injection against the current grant, with real-path containment. */
     private async readScript(boardRoot: string, id: string): Promise<string> {
         try {
+            await boardTrustService.recheckBoardAt(boardRoot);
             const declaration = boardTrustService.getGrantFromSnapshot(boardRoot)?.browserSession(id);
             if (!declaration) throw codedError("permission-denied", "The board no longer declares this browser session.");
             let real: string;

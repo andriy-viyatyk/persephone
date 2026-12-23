@@ -264,7 +264,7 @@ export default [
             ctx.expect(resourceContent.text).toContain("Persephone");
 
             const history = await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as maxLength; the history holds full tool and resource payloads. */ activeContext.call(`pages[${JSON.stringify(pageId)}].editor.history`, undefined, { maxLength: 2000000 }),
+                (activeContext) => /* The history holds full payloads. */ activeContext.call(`pages[${JSON.stringify(pageId)}].editor.history`, undefined, { maxLength: 2000000 }),
                 (entries) => entries.some((entry) => entry.direction === "outgoing" && entry.method === "tools/call")
                     && entries.some((entry) => entry.direction === "outgoing" && entry.method === "resources/read"),
             );

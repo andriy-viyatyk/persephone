@@ -144,11 +144,11 @@ export default [
 
             const activeBeforePopover = await ctx.app.pages.activePage.id;
             const rightSelector = `[data-page-id=${JSON.stringify(right.id)}][data-name="page-tab"]`;
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.click", [rightSelector], { dialog: true });
+            await ctx.call("window.screen.click", [rightSelector], { dialog: true });
             ctx.expect(await ctx.app.pages.activePage.id).toBe(activeBeforePopover);
             const openPopover = await ctx.waitFor((activeContext) => activeContext.app.pages.popoverPage, (page) => page?.id === right.id);
             ctx.expect(openPopover.id).toBe(right.id);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.pages.popoverPage, (page) => page == null);
 
         } finally {
@@ -212,8 +212,8 @@ export default [
             await clickTabMenuItem(ctx, "rename");
             await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Rename File");
             ctx.expect(await ctx.callText("dialogs[0].value", undefined, { dialog: true })).toBe(oldName);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', newName], { dialog: true });
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Rename"], { dialog: true });
+            await ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', newName], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Rename"], { dialog: true });
 
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => pages.some((candidate) => candidate.id === page.id && candidate.title === newName));
             ctx.expect(await ctx.app.fs.exists(page.filePath)).toBe(false);
@@ -256,23 +256,23 @@ export default [
             }
 
             const [savePage, discardPage, cancelPage] = files;
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("pages.closePage", [savePage.id], { dialog: true })).toEqual({ pending: true });
+            ctx.expect(await ctx.call("pages.closePage", [savePage.id], { dialog: true })).toEqual({ pending: true });
             await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Unsaved Changes");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Save"], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Save"], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === savePage.id));
             owned.delete(savePage.id);
             ctx.expect(await ctx.callText("fs.read", [savePage.filePath])).toBe(savePage.changed);
 
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("pages.closePage", [discardPage.id], { dialog: true })).toEqual({ pending: true });
+            ctx.expect(await ctx.call("pages.closePage", [discardPage.id], { dialog: true })).toEqual({ pending: true });
             await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Unsaved Changes");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === discardPage.id));
             owned.delete(discardPage.id);
             ctx.expect(await ctx.callText("fs.read", [discardPage.filePath])).toBe(discardPage.original);
 
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("pages.closePage", [cancelPage.id], { dialog: true })).toEqual({ pending: true });
+            ctx.expect(await ctx.call("pages.closePage", [cancelPage.id], { dialog: true })).toEqual({ pending: true });
             await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Unsaved Changes");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[cancelPage.id].modified, (modified) => modified)).toBe(true);
             ctx.expect((await ctx.app.pages.all).some((page) => page.id === cancelPage.id)).toBe(true);
         } finally {
@@ -293,7 +293,7 @@ export default [
             const tab = (await ctx.app.pages.all).find((page) => page.id === right.id);
             ctx.expect(stripEntries.includes(tab.id)).toBe(true);
 
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.click", ['[data-name="page-tabs-add"] [data-name="split-caret"]'], { dialog: true });
+            await ctx.call("window.screen.click", ['[data-name="page-tabs-add"] [data-name="split-caret"]'], { dialog: true });
             await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate('() => Boolean(document.querySelector("[data-name=editor-categories-popover]"))'),
                 Boolean,
@@ -301,14 +301,14 @@ export default [
             const listing = await ctx.app.window.screen.evaluate('() => ({ columns: Array.from(document.querySelectorAll("[data-name=editor-categories-popover] [data-name=editor-category-header]")).map(item => item.textContent.trim()), rows: Array.from(document.querySelectorAll("[data-name=editor-categories-popover] [data-name=editor-category-popover-item]")).map(item => item.textContent.trim()) })');
             ctx.expect(listing.columns.length > 0).toBe(true);
             ctx.expect(listing.rows.length > 0).toBe(true);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             await ctx.waitFor(
                 (activeContext) => activeContext.app.window.screen.evaluate('() => Boolean(document.querySelector("[data-name=editor-categories-popover]"))'),
                 (open) => open === false,
             );
         } finally {
             const popoverOpen = await ctx.app.window.screen.evaluate('() => Boolean(document.querySelector("[data-name=editor-categories-popover]"))');
-            if (popoverOpen) await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
+            if (popoverOpen) await ctx.call("window.screen.pressKey", ["Escape"], { dialog: true });
             await closeOwnedPages(ctx, owned);
         }
     }),

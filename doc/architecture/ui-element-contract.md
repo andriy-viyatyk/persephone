@@ -10,14 +10,14 @@ UIKit primitives accept a `name` prop and emit it as `data-name` on their root e
 `Button`, `IconButton`, `SplitButton`, `ListBox`, `Splitter`, `Tree`, `Select`, `Tag`, `Text` and
 others. Plain DOM elements in the shell set the attribute directly.
 
-```tsx
-<IconButton name="menubar-settings" … />        →  [data-name="menubar-settings"]
-<div className="app-header" data-name="app-header">
+```ts
+new IconButtonView({ name: "menubar-settings", /* … */ });  // ui/sidebar/MenuBarView.ts → [data-name="menubar-settings"]
+this.root.dataset.name = "app-header";                      // ui/app/AppHeaderView.ts → [data-name="app-header"]
 ```
 
-`className` is not an addressing mechanism. Emotion generates class names, and the semantic
-classes that do exist (`app-header`, `mcp-indicator`) exist to drive styles from a parent's style
-object — they are free to change with the styling. `data-name` is the handle.
+`className` is not an addressing mechanism. The semantic classes that do exist (`app-header`,
+`mcp-indicator`) exist to drive styles from a stylesheet — they are free to change with the styling.
+`data-name` is the handle.
 
 ## `data-name` vs `data-type` / `data-part` / state attributes
 
@@ -26,7 +26,7 @@ Four distinct roles, and the tab strip uses all of them:
 | Attribute | Role | Example |
 |---|---|---|
 | `data-name` | What kind of element this is | `data-name="page-tab"` |
-| `data-type` | Structural marker used by component logic and Emotion selectors | `data-type="page-tab"` |
+| `data-type` | Structural marker used by component logic and CSS selectors | `data-type="page-tab"` |
 | `data-part` | A named part *inside* a component | `data-part="title-label"` |
 | `data-component` | Stable kind marker for an inspectable native component root | `data-component="panel"` |
 | `data-page-id` | Which `PageModel` owns this repeated root; identity, not element kind or state | `data-page-id="<page id>"` on `page-slot` and `page-tab` |
@@ -41,8 +41,8 @@ Four distinct roles, and the tab strip uses all of them:
 [data-name="page-tab"][data-pinned]                          pinned tabs
 ```
 
-`data-type` and `data-part` are **load-bearing** — `TabsModel.scrollToActive` queries
-`[data-type="page-tab"][data-active]`, and `PageTabRoot`'s styles select on `data-part`. Never
+`data-type` and `data-part` are **load-bearing** — `PageTabsView` and `RightPageTabsView` query
+`[data-type="page-tab"]`, and `ui/tabs/PageTab.css` selects on `data-part`. Never
 remove or rename them in the course of adding a `data-name`.
 
 `data-component` is an additive inspection marker. Native `Panel` roots emit both

@@ -7,6 +7,7 @@ import { IMcpToolDef, IMcpToolResult, McpContentBlock, McpResponse, ToolArgs } f
 import { IToolContext } from "./params";
 import { openWindows } from "../../open-windows";
 import { MainAiRoot, WINDOW_MEMBER_NAMES } from "../ai-vision/main-root";
+import type { McpServerStatus } from "../ai-vision/main-services";
 import { formatPath, HintMode, ICallResult, parsePath, PathSegment, PathSyntaxError, resolveCall } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
 import { findMainOwnedRoot } from "../../../shared/ai-vision-main-roots";
@@ -164,11 +165,11 @@ function prefixEventPaths(text: string, prefix: string): string {
     return text.replaceAll("pages[", `${prefix}pages[`);
 }
 
-export function callTools(ctx: IToolContext, tips: AgentTipsRegistry): IMcpToolDef[] {
+export function callTools(ctx: IToolContext, tips: AgentTipsRegistry, mcpStatus: McpServerStatus): IMcpToolDef[] {
     const { z, windowIndex } = ctx;
     const seenKinds = new Set<string>();
     const eventCursors = new Map<number, number>();
-    const mainRoot = new MainAiRoot(path => { if (path === "agents/site-extensions") tips.markGuideRead(); });
+    const mainRoot = new MainAiRoot(mcpStatus, path => { if (path === "agents/site-extensions") tips.markGuideRead(); });
 
     return [
         {

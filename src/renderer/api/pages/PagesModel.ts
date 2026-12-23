@@ -10,6 +10,7 @@ import type { PagePopoverSize } from "./PageModel";
 import { PagesQueryModel } from "./PagesQueryModel";
 import { PagesNavigationModel } from "./PagesNavigationModel";
 import { PagesPersistenceModel } from "./PagesPersistenceModel";
+import { DocumentPages } from "./document-pages";
 import { PagesLayoutModel } from "./PagesLayoutModel";
 import { PagesLifecycleModel } from "./PagesLifecycleModel";
 import { StandalonePages } from "./standalone-pages";
@@ -56,6 +57,7 @@ export class PagesModel extends TModel<OpenFilesState> {
     readonly lifecycle: PagesLifecycleModel;
     readonly boardPageRouter: BoardPageRouter;
     readonly standalonePages: StandalonePages;
+    private readonly documentPages = new DocumentPages(this);
 
     constructor() {
         super(new TGlobalState(defaultOpenFilesState));
@@ -83,6 +85,7 @@ export class PagesModel extends TModel<OpenFilesState> {
 
     attachPage = (page: PageModel) => {
         const pageId = page.id;
+        page.documentPages = this.documentPages;
         page.history.setNavigator((historyPageId, filePath, options) =>
             this.lifecycle.navigatePageTo(historyPageId, filePath, options),
         );

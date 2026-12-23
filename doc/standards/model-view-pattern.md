@@ -59,10 +59,10 @@ import { TComponentState } from "../../core/state/state";
 // Create state
 const state = new TComponentState(defaultState);
 
-// Read state (outside React)
+// Read state
 const value = state.get();
 
-// Update state (outside React)
+// Update state
 state.set(newValue);
 state.update((draft) => { draft.field = value; });
 
@@ -134,10 +134,8 @@ type MyViewState = typeof defaultMyViewState;
 
 Handlers that a model hands to a view as callbacks must be arrow properties, not prototype
 methods. A view commonly stores and invokes such a callback as a bare reference; a prototype
-method then loses its model receiver when it reads `this`. This is a recurring De-React conversion
-hazard: React's inline callback (`onNext={() => model.playNext()}`) preserves the receiver, while
-the equivalent native callback prop (`onNext: model.playNext`) does not. Keep value-producing
-getters as getters; this rule applies to methods used as callbacks.
+method then loses its model receiver when it reads `this` (`onNext: model.playNext` passes no
+receiver). Keep value-producing getters as getters; this rule applies to methods used as callbacks.
 
 ```typescript
 interface MyViewProps {
@@ -299,9 +297,8 @@ comparison.
 Store writes are synchronous notifications. A handler that writes to a model may cause the view
 to refresh its fields and per-row records before the handler returns. Capture values needed after
 the write before performing it, and do not read a mutable `this.*` field or row record after a
-write unless the refreshed value is explicitly what the handler wants. React closures commonly
-capture per-render constants, so a direct translation that reads a mutable view field can create a
-race that typecheck, lint, and production builds will not detect.
+write unless the refreshed value is explicitly what the handler wants. Reading a mutable view field
+after a write can create a race that typecheck, lint, and production builds will not detect.
 
 Never replace a UIKit primitive's generated `data-type` with an app-specific value. Primitive CSS
 is keyed by that attribute, so overriding it detaches every attribute-keyed rule for the primitive,
@@ -391,7 +388,7 @@ This convention does not eliminate channels for values that do not exist at cons
 DataGrid instance created during a mounted grid branch still uses its deferred `onModel` channel —
 a lifecycle notification rather than an ordinary child prop. A secondary-view header is **not** such
 a channel: `headerHost` is a plain `HTMLDivElement` the panel stack owns and hands to the panel view
-as a normal prop. The former callback-ref protocol had no supplier and is not part of the stack.
+as a normal prop.
 Likewise, editor roots that capture a stable
 model may reject an unexpected model-identity replacement at their boundary. These cases are
 separate from the `VanillaView.update()` equality decision.
@@ -456,23 +453,17 @@ values in the apply callback, as `PagesView.managerProps()` now does
 
 A whole-state selector `(state) => state` on a small model-owned state is correct when the view
 renders most of that state. Narrowing it is churn, not an improvement. The target is a whole-state
-selector on hot, global, frequently-dispatched state. In particular, the
-pilot found that the former `PagesView.ts:18` whole-state selector was already reference-gated on
-all five `OpenFilesState` fields — `pages`, `ordered`, `leftRight`, `rightLeft`, and
-`compareGroups`. The conversion made those dependencies explicit, but had no runtime selector
-effect. Do not call a wide selector a defect until these comparison semantics and the actual state
-shape have been checked.
+selector on hot, global, frequently-dispatched state. Do not call a wide selector a defect until
+these comparison semantics and the actual state shape have been checked.
 
 The overload without a selector is different: `state.subscribe(() => ...)` registers the listener
 directly and fires it on every dispatch
-([`state.ts:74-95`](../../src/renderer/core/state/state.ts#L74-L95)). That was the real defect
-found by the pilot in `PageTabsView`'s former page and editor layout subscriptions, not the wide
-selector in `PagesView`. The converted layout path now projects the page fields and effective
-editor flags it reads
+([`state.ts:74-95`](../../src/renderer/core/state/state.ts#L74-L95)). On hot state, project the fields
+you read, as `PageTabsView` does for the page fields and effective editor flags
 ([`PageTabsView.ts:156-179`](../../src/renderer/ui/tabs/PageTabsView.ts#L156-L179)).
 
 Projection is not permission to substitute a convenient stored field for a derived value without
-proof. The pilot's `PageTabsView` projection (`PageTabsView.ts:172-178`) uses the stored
+proof. The `PageTabsView` projection (`PageTabsView.ts:172-178`) uses the stored
 `state.encrypted` flag while the effective
 `TextFileEncryptionModel.encrypted` value is derived from content and password
 ([`documentKind`](../../src/renderer/editors/content-host/document-state.ts)).
@@ -495,28 +486,21 @@ detached. Both helpers own the structural operation and its lifetime.
 Full-DOM clear-and-rebuild in an update path is an anti-pattern. `replaceChildren` remains appropriate for a region the view owns outright, but not
 as a substitute for keyed collection reconciliation or conditional subtree swapping.
 
-### The `update()` contract and the rejected gate
+### The `update()` contract
 
-In prose, `update(props)` carries configuration, not live data. `VanillaView.update()` stores the
-new props and calls `onUpdate()` only after mount
+`update(props)` carries configuration, not live data. `VanillaView.update()` stores the new props and
+calls `onUpdate()` only after mount
 ([`vanilla-view.ts:84-97`](../../src/renderer/uikit/shared/vanilla-view.ts#L84-L97)); it has no
-shallow-equality gate. A child that needs live data must bind to the relevant model state or expose
-a targeted setter, while a props update should be reserved for construction-style configuration.
+shallow-equality gate. A child that needs live data must bind to the relevant model state or expose a
+targeted setter; a props update should be reserved for construction-style configuration. This is the house
+convention, not an enforced type contract: many call sites still pass data through `update()`.
 
-Narrowing this distinction in the type system is deliberately deferred. Roughly 400 call sites
-(405 `.update({ ... })` sites in the current renderer) still pass data through `update()`, so a
-type-level split cannot be made without first migrating those callers. This document is therefore
-the current house convention, not an enforced type contract.
-
-The transitional option proposed as R2 step 4 in the now-closed De-React refactoring plan is
-rejected: a shallow-equality gate inside `VanillaView.update()` would be “a crutch, not the
-fix.” It would mask exactly the call sites that need to be found and could make verification pass
-for the wrong reason. Keep the pump visible until each live-data path is
-owned by the appropriate child subscription or targeted setter.
+Do not add a shallow-equality gate inside `VanillaView.update()`: it would hide the call sites that
+should use a subscription or setter and can make verification pass for the wrong reason.
 
 ## Virtualized DOM views
 
-Large collection views use av-grid's `RenderGrid` rather than a React render loop, reached through
+Large collection views use av-grid's `RenderGrid`, reached through
 the [`uikit/DataGrid`](../../src/renderer/uikit/DataGrid/) boundary. Its `RenderGridModel` owns the
 render window, sticky-region geometry, scroll/resize handling, dirty-cell information, and pooled
 elements; `RenderGrid` owns the DOM shell and schedules paints from the model's repaint callback.
@@ -542,8 +526,7 @@ unrelated visible cells.
 
 Use a consumer-owned reuse key when different cell kinds own incompatible subtrees. Reuse is then
 restricted to compatible pooled cells; a renderer still performs a total update for both
-`previous` and `recycle()` paths. Virtualized cells must own their DOM subtrees directly: do not
-create a React root per admitted cell, and do not dispose a child view merely because its cell was
+`previous` and `recycle()` paths. Virtualized cells must own their DOM subtrees directly: do not dispose a child view merely because its cell was
 evicted. Dispose pooled child views with the owning grid view, or explicitly discard a poisoned
 record when an update throws.
 
@@ -590,18 +573,17 @@ Keep a full invalidation for changes that alter every row's projection, such as 
 option or a complete filtered projection. In development, an assertion or warning should catch a
 version change with unchanged row count and an empty invalidation scope.
 
-### Direct-DOM conversion checklist
+### Direct-DOM checklist
 
-React supplies several behaviours implicitly; direct DOM and `VanillaView` do not. Before calling a
-conversion complete, inspect the original JSX and exercise each interaction path against this list:
+`VanillaView` supplies no behaviour implicitly. Exercise each interaction path against this list:
 
 - **Own the scroller.** Pass or expose the actual scrolling element; never locate it through an
-  implementation id or a deleted component's markup.
-- **Preserve bubbling focus semantics.** Use `focusin`/`focusout` when the React code depended on
-  delegated `onFocus`/`onBlur`, and handle platform focus transitions that emit no DOM focus event
-  (for example, interaction with an embedded frame) through the existing interaction signal.
-- **Preserve layout-only components.** A component that contributes no DOM still affects layout in
-  JSX. Use root adoption or `display: contents` where a wrapper would break a flex chain, and set
+  implementation id or another component's markup.
+- **Preserve bubbling focus semantics.** Use `focusin`/`focusout` where an ancestor must see focus
+  changes, and handle platform focus transitions that emit no DOM focus event (for example,
+  interaction with an embedded frame) through the existing interaction signal.
+- **Preserve layout-only components.** A component that contributes no visible box still affects
+  layout. Use root adoption or `display: contents` where a wrapper would break a flex chain, and set
   `min-height: 0` on nested flex panels that must shrink. A view that measures its own root must
   retain a real box instead; `display: contents` has no box for `ResizeObserver` or geometry reads.
 - **Repeat fill layout on `display: contents` branches.** A `display: contents` wrapper cannot be
@@ -613,8 +595,7 @@ conversion complete, inspect the original JSX and exercise each interaction path
   may throw, and contain or report child failures so one cell cannot abort the enclosing paint.
 - **Test behaviour, not just structure.** Typechecking and geometry checks cannot prove focus,
   wheel routing, embedded-frame activation, editing round trips, drag/drop, dialog actions, or
-  state restoration. Exercise the real path after the direct-DOM conversion, including cold mount,
-  recycling, and teardown.
+  state restoration. Exercise the real path, including cold mount, recycling, and teardown.
 
 ## Explicit model lifecycle and updates
 
@@ -632,7 +613,7 @@ mount and drains model-owned resources.
 Native components compose `VanillaView` instances directly. The concrete end-to-end reference is
 [`PathInputView`](../../src/renderer/uikit/PathInput/PathInputView.ts), which combines the driver,
 `bind`, `KeyedList`, native events, and static CSS. Do not add a general-purpose renderer adapter
-for ordinary DOM nodes or converted components.
+for ordinary DOM nodes or views.
 
 ### Hosting an imperative widget
 
@@ -661,38 +642,11 @@ consumes a fragment on the first fill and leaves later refills empty. A one-shot
 when it will not be handed to `fillSlot` again; use an array, persistent element, or mounted view
 root for content that may be projected more than once.
 
-When checking a converted panel, assert visibility separately from content: `textContent`
+When checking a panel, assert visibility separately from content: `textContent`
 includes text in a `display: none` subtree. Use `offsetParent` for ordinary-flow elements; for
 fixed-position overlays such as popovers, dialogs, menus, and tooltips, use
 `getBoundingClientRect()` together with computed visibility because `offsetParent` is `null` by
 design.
-
-## Before and after: the same model, two view runtimes
-
-```typescript
-class PathInputView extends VanillaView<PathInputViewProps> {
-    public constructor(props: PathInputViewProps) {
-        super(props);
-        this.driver = createComponentModelDriver(
-            props, PathInputModel, defaultPathInputState,
-        );
-        this.own(() => this.driver.dispose());
-    }
-
-    protected onMount(): void {
-        this.driver.mount();
-        this.bind(this.driver.model.state, (state) => state.open, (open) => {
-            this.root.dataset.state = open ? "open" : "closed";
-        });
-    }
-
-    protected onUpdate(props: PathInputViewProps): void {
-        this.driver.update(props);
-    }
-}
-```
-
-The view shares the model and state contract directly; its slot and event APIs are native.
 
 ## Derived values and prop updates
 
@@ -776,105 +730,6 @@ render signal and must not be removed merely because the command's argument repe
 
 ---
 
-## Migration Guide
-
-When refactoring an existing component to model-view:
-
-### Move useState to Model State
-
-```typescript
-// Before
-const [isOpen, setIsOpen] = useState(false);
-const [count, setCount] = useState(0);
-
-// After - in defaultState
-const defaultState = {
-    isOpen: false,
-    count: 0,
-};
-```
-
-### Move useCallback to Model Methods
-
-```typescript
-// Before
-const handleClick = useCallback(() => {
-    setCount(c => c + 1);
-}, []);
-
-// After - in model class
-handleClick = () => {
-    this.state.update((s) => { s.count += 1; });
-};
-```
-
-### Keep DOM refs in the view
-
-```typescript
-// Before
-const containerRef = useRef<HTMLDivElement>(null);
-
-// After - in model class
-containerRef: HTMLDivElement | null = null;
-
-setContainerRef = (ref: HTMLDivElement | null) => {
-    this.containerRef = ref;
-};
-```
-
-### Move useEffect to explicit lifecycle
-
-```typescript
-// Before — useEffect in View
-useEffect(() => {
-    viewModel.init();
-    return () => viewModel.dispose();
-}, []);
-
-useEffect(() => {
-    viewModel.updateFitScale();
-}, [src]);
-
-// After — explicit model lifecycle and prop handling
-class MyViewModel extends TComponentModel<State, Props> {
-    private initialized = false;
-    private previousSrc: string | undefined;
-
-    init() {
-        this.previousSrc = this.props.src;
-        this.initialized = true;
-        this.updateFitScale();
-    }
-
-    setProps = (props: Props) => {
-        const previousSrc = this.previousSrc;
-        this.previousSrc = props.src;
-        if (!this.initialized || previousSrc === props.src) return;
-        this.updateFitScale();
-    }
-
-    dispose() { /* release model-owned resources */ }
-}
-// View: driver.mount(), driver.update(props), and driver.dispose()
-```
-
-### Move derived calculations to model fields
-
-```typescript
-// Before — useMemo in View
-const displaySize = useMemo(() => calcSize(zoom, src), [zoom, src]);
-
-// After — a plain field maintained when its inputs change
-class MyViewModel extends TComponentModel<State, Props> {
-    displaySize!: Size;
-
-    setProps = (props: Props): void => {
-        this.displaySize = calcSize(props.zoom, props.src);
-    };
-}
-// View: model.displaySize
-```
-
 ## Examples in Codebase
 
 | Component | Model | Description |
@@ -886,7 +741,7 @@ class MyViewModel extends TComponentModel<State, Props> {
 
 ## Benefits
 
-1. **No useCallback everywhere** - Model methods are stable (class instance doesn't change)
+1. **Stable handlers** - Model methods are stable (the class instance does not change)
 2. **No cycled dependencies** - State updates don't recreate handlers
 3. **Easy testing** - Test model class without rendering
 4. **Alternative views** - Same model, different UI (desktop/mobile)
@@ -896,9 +751,8 @@ class MyViewModel extends TComponentModel<State, Props> {
 ## Anti-patterns to Avoid
 
 1. **Don't put rendering logic in model** - Model computes values, view renders them
-2. **Don't call hooks in model** - Hooks only in component function
-3. **Don't access DOM directly in model** - Use refs and methods
-4. **Keep view lifecycle explicit** - Use `VanillaView` lifecycle methods and model methods
-5. **Don't treat `setProps()` as a pre-init hook** - The driver performs an initial prop pump before `init()`; guard post-mount work when necessary
-6. **Don't use a selector for plain model fields** - Subscribe to reactive state and use explicit prop/update handling for plain fields
-7. **Don't leave asynchronous model work uncancellable** - Release subscriptions and reject or cancel deferred work during `dispose()`
+2. **Don't access DOM directly in model** - Use refs and methods
+3. **Keep view lifecycle explicit** - Use `VanillaView` lifecycle methods and model methods
+4. **Don't treat `setProps()` as a pre-init hook** - The driver performs an initial prop pump before `init()`; guard post-mount work when necessary
+5. **Don't use a selector for plain model fields** - Subscribe to reactive state and use explicit prop/update handling for plain fields
+6. **Don't leave asynchronous model work uncancellable** - Release subscriptions and reject or cancel deferred work during `dispose()`

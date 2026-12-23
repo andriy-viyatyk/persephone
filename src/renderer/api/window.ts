@@ -6,7 +6,7 @@ import { MenuBarModel } from "./menu-bar";
 import { WindowScreen } from "./window-screen";
 import { settings } from "./settings";
 import type { IWindow } from "./types/window";
-import { readBrowserSessionId } from "../../shared/browser-session/session-window-arguments";
+import { windowIdentity } from "./window-identity";
 import { keepScreenAwakeModel } from "./keep-screen-awake";
 
 /**
@@ -41,8 +41,6 @@ export class Window implements IWindow {
     getFullScreen = api.getFullScreen;
     getGlobalMuteSnapshot = globalMuteClient.snapshot;
     releaseAllGlobalMute = globalMuteClient.releaseAll;
-    private readonly _boardRoot: string | undefined;
-    private readonly _browserSessionId: string | undefined;
     readonly menuBar = new MenuBarModel();
     readonly screen = new WindowScreen();
     private _windowIndex: number | null = null;
@@ -55,9 +53,6 @@ export class Window implements IWindow {
     });
 
     constructor() {
-        const boardArgument = process.argv.find((argument) => argument.startsWith("--persephone-board-root="));
-        this._browserSessionId = readBrowserSessionId(process.argv);
-        this._boardRoot = boardArgument ? decodeURIComponent(boardArgument.slice("--persephone-board-root=".length)) : undefined;
         this._initWindowIndex();
         this._initMcpStatus();
     }
@@ -119,13 +114,12 @@ export class Window implements IWindow {
         void api.resolveWindowClose(outcome === "close" ? { outcome, canQuit: !settings.get("window.close-to-tray") } : { outcome });
     }
 
-    get isBoardMode(): boolean { return this._boardRoot !== undefined; }
+    get isBoardMode(): boolean { return windowIdentity.isBoardMode; }
     /** A browser-session window: a stripped window hosting one browser page for a board's session. */
-    get isSessionMode(): boolean { return this._browserSessionId !== undefined; }
-    get browserSessionId(): string | undefined { return this._browserSessionId; }
-    /** Windows whose pages are not the user's persisted tab set (board and browser-session windows). */
-    get isEphemeral(): boolean { return this.isBoardMode || this.isSessionMode; }
-    get boardRoot(): string | undefined { return this._boardRoot; }
+    get isSessionMode(): boolean { return windowIdentity.isSessionMode; }
+    get browserSessionId(): string | undefined { return windowIdentity.browserSessionId; }
+    get isEphemeral(): boolean { return windowIdentity.isEphemeral; }
+    get boardRoot(): string | undefined { return windowIdentity.boardRoot; }
 
     toggleWindow(): void {
         if (this._state.get().isMaximized) {

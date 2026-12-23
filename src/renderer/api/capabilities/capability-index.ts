@@ -37,3 +37,5 @@ export class CapabilityIndexMirror extends MainSnapshotMirror<CapabilityIndex | 
         return providers.size === 1 ? [...providers][0] : undefined;
     }
 }
+
+export const capabilityIndex = new CapabilityIndexMirror();

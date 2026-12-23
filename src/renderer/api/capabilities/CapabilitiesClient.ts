@@ -27,7 +27,7 @@ import type {
 } from "../../../ipc/capability-bus-channels";
 import { CapabilityError, noHandlerError, toCapabilityError } from "../capability-error";
 import { serviceChannelPorts } from "../service-channel-ports";
-import { CapabilityIndexMirror } from "./capability-index";
+import { capabilityIndex } from "./capability-index";
 import { boardCapabilityDispatcher } from "./BoardCapabilityDispatcher";
 import { pages } from "../pages";
 import { inheritedSessionPrivacy, type SessionPrivacyRequest } from "../pages/page-session-privacy";
@@ -118,7 +118,7 @@ async function openRendererCapabilityChannel(request: CapabilityClientInvoke): P
 }
 
 export class CapabilitiesClient implements ICapabilities {
-    private readonly index = new CapabilityIndexMirror();
+    private readonly index = capabilityIndex;
 
     /** First pull of main's capability index; `list()` and `handlers()` read it synchronously afterwards. */
     loadIndex(): Promise<void> { return this.index.load(); }

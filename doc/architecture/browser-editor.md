@@ -981,7 +981,7 @@ Tor mode routes all webview traffic through the Tor network via a SOCKS5 proxy. 
 - `src/main/tor-service.ts` — manages `tor.exe` child process lifecycle, generates minimal torrc, sets the `socks5://` proxy per partition through the shared `session-proxy.ts` helper, and tracks page and fetch leases
 - `src/ipc/tor-ipc.ts` — IPC channels for partition lifecycle and status, plus fetch lease acquire/release
 - `src/renderer/editors/browser/TorStatusOverlay.ts` — native overlay shown during connection with live log, spinner, and reconnect button
-- `src/renderer/ui/dialogs/TorInfoDialog.ts` — connection info dialog (exit IP, location, Reconnect)
+- `src/renderer/api/dialogs/TorInfoDialog.ts` — connection info dialog (exit IP, location, Reconnect)
 - `activePartitions: Set<string>` and renderer fetch-lease counts act as consumer counters — Tor stops only when all consumers are released and the fetch idle grace period expires
 
 **Tor indicator in URL bar:** A clickable TorIcon with a small status dot (green=connected, red=error, yellow=disconnected). Clicking toggles the `TorStatusOverlay`.

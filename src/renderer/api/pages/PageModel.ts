@@ -18,6 +18,7 @@ import {
     ISecondaryViewsState,
 } from "./SecondaryViewsModel";
 import type { IPageHost } from "./IPageHost";
+import type { IDocumentPages } from "./document-pages";
 import type { IContentPipe } from "../types/io.pipe";
 import type { EditorReleaseReason } from "../../editors/base/EditorModel";
 import { editorCache } from "../editor-cache";
@@ -116,6 +117,8 @@ export class PageModel implements IPageHost {
 
     /** Close callback — set by PagesModel.attachPage(). */
     onClose?: () => void;
+    /** Set by PagesModel.attachPage(). */
+    documentPages?: IDocumentPages;
 
     // ── Sidebar state ─────────────────────────────────────────────────
 

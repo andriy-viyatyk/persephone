@@ -122,58 +122,39 @@ separate handwritten rest-prop blacklist. `dom-props.ts` also provides `setOrRem
 `toggleAttr`, and `cssLength` for shared DOM attribute and CSS-length operations. These helpers are
 in `uikit/shared/` and should be imported directly by path.
 
-### Hooks at Top Level
+### Callbacks on an update path
 
-```typescript
-function MyComponent() {
-  // Hooks first
-  const [value, setValue] = useState('');
-  const data = model.state.get().data;
+A callback that crosses a props or update boundary is a bound field, created once. See
+[Stable callbacks are fields](model-view-pattern.md#stable-callbacks-are-fields).
 
-  // Then derived values
-  const isValid = value.length > 0;
+## Styling with static CSS
 
-  // Then callbacks
-  const handleSubmit = () => {
-    // ...
-  };
+Renderer styling is co-located static CSS. Do not add runtime-generated styles. Application code
+outside `src/renderer/uikit/` and `src/renderer/ui/` (editors, `components/` folders, feature code)
+**must not** pass `style=` or `className=` to UIKit components: compose UIKit primitives by props.
+The full set of UIKit authoring rules (data-attribute state model, controlled-component contract,
+trait-based data binding, naming) is in [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md);
+that file is the canonical authoring reference, and this section is the project-wide rule.
 
-  // Then render
-  return <div>...</div>;
-}
-```
+When an editor owns presentation for generated content or a third-party/native host, keep that CSS in
+a stylesheet beside the editor and scope it below a semantic editor root (for example,
+`MarkdownBlock.css` or `BrowserView.css`). Such styles are an editor boundary, not a new UIKit
+primitive or a generic styling escape hatch. Prefer existing UIKit layout and control props for the
+surrounding chrome.
 
-### Avoid Inline Functions in Render (for frequently re-rendered components)
+Inline styles are appropriate for measured layout, image dimensions, and third-party or native hosts.
+Static component presentation belongs in a co-located stylesheet and must preserve selector
+specificity, `data-*` state behavior, direct-child SVG sizing, keyframes, theme-token resolution, and
+computed-style precedence. `theme/root.css` owns the static application geometry;
+`theme/global-styles.ts` owns the theme-dependent native stylesheet.
 
-```typescript
-// GOOD - callback defined outside render
-const handleClick = useCallback(() => {
-  doSomething();
-}, []);
+### Co-located CSS
 
-return <Button onClick={handleClick} />;
-
-// OK for simple cases or rarely re-rendered
-return <Button onClick={() => doSomething()} />;
-```
-
-## Styling with Emotion and co-located CSS
-
-> **Where Emotion is allowed:** Emotion is the styling tool for `src/renderer/uikit/` (the standalone component library) and for the chrome surfaces inside `src/renderer/ui/` (page tab strip, sidebar, navigation bar — one-of-a-kind app chrome). Application code outside those scopes — including `editors/`, `components/` (KEEP folders), and feature code — **must not** use `styled.*`, `import { css }`, or pass `style=` / `className=` to UIKit components. Compose UIKit primitives by props instead. For the full set of UIKit authoring rules (data-attribute state model, controlled-component contract, trait-based data binding, naming, etc.), see [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md) — that file is the canonical authoring reference; this section is the project-wide rule.
-
-When an editor owns presentation for generated content or a third-party/native host, keep that CSS in a stylesheet beside the editor and scope it below a semantic editor root (for example, `MarkdownBlock.css` or `BrowserView.css`). Such styles are an editor boundary, not a new UIKit primitive or a generic styling escape hatch. Prefer existing UIKit layout and control props for the surrounding chrome; reserve native `style` values for runtime geometry or integration details that cannot be expressed semantically.
-
-### Co-located CSS for converted components
-
-Emotion remains valid for existing UIKit and one-of-a-kind `ui/` chrome until an explicit
-conversion task migrates that surface. A converted component has one styling system for its DOM
-subtree: plain CSS, not a mixture of Emotion and static CSS. The stylesheet is co-located and
-imported by its owner (`Component/Component.tsx` imports `Component/Component.css`); it is plain
-Vite CSS, not a CSS module, runtime class-name generator, or second global style registry.
-
-The existing editor-local CSS files are the precedent for co-location and loading only. Their
-class-root selectors and pre-existing literal values are not the model for UIKit scoping or token
-usage. New component styles must begin at the required root selector:
+A component has one styling system for its DOM subtree: plain Vite CSS, not a CSS module, a runtime
+class-name generator, or a second global style registry. The stylesheet is co-located and imported by
+its owner (`uikit/Button/ButtonView.ts` imports `Button.css`). Editor-local stylesheets are a model
+for co-location and loading only: their class-root selectors and literal values are not the model for
+UIKit scoping or token usage. New component styles must begin at the required root selector:
 
 ```css
 @layer uikit {
@@ -187,14 +168,13 @@ usage. New component styles must begin at the required root selector:
 }
 ```
 
-Use the established `data-part` vocabulary for stable internal regions; do not rename existing
-part names, use generated Emotion classes, or rely on generic global selectors. Direct-child
-selectors are appropriate when the old Emotion rule depended on DOM shape. An owning parent may
-target a descendant's `[data-type]` or `[data-part]` from its own stylesheet, as existing
-`AudioPlayer`, `FileSearch`, `global-styles`, `CollapsiblePanelStack`, and DataGrid patterns do.
-That is an owner relationship, not a public styling escape hatch. Converted UIKit components still
-omit public `style` and `className` props, although their implementation may set a narrowly typed
-custom property on its own raw root element.
+Use the established `data-part` vocabulary for stable internal regions; do not rename existing part
+names or rely on generic global selectors. Direct-child selectors are appropriate when the rule
+depends on DOM shape. An owning parent may target a descendant's `[data-type]` or `[data-part]` from
+its own stylesheet, as `CollapsiblePanelStack`, `DataGrid`, and `theme/global-styles.ts` do. That is an
+owner relationship, not a public styling escape hatch. UIKit components omit public `style` and
+`className` props, although their implementation may set a narrowly typed custom property on its own
+raw root element.
 
 When an author stylesheet sets `display` on a component root, add a same-layer counter-rule using
 that root selector: `<root-selector>[hidden] { display: none; }`. The user-agent `[hidden]` rule can
@@ -229,20 +209,10 @@ remain inline when the owning task records why no static CSS consumer exists.
 ### Keyframes and cascade layers
 
 Keyframes belong in the owning component stylesheet and use the stable global form
-`persephone-<component-kebab-name>-<animation-kebab-name>`. Do not render a `<style>` element from
-a component or use generic names such as `spin`, `pulse`, or `loading`. Preserve the original
-duration, timing, iteration, fill behavior, and motion. The four current migration targets are:
-
-| Source | Stable name |
-| --- | --- |
-| Dialog `pulse` | `persephone-dialog-pulse` |
-| ProgressBar `indeterminateSlide` | `persephone-progress-bar-indeterminate-slide` |
-| Spinner `spin` | `persephone-spinner-spin` |
-| Notification `notification-slide-in` | `persephone-notification-slide-in` |
-
-`notification-slide-in` in `Notification.tsx` and `browser-loading-pulse` in
-`editors/browser/BrowserView.css` are grandfathered legacy names until their owning migrations;
-they are not names for new stylesheets.
+`persephone-<component-kebab-name>-<animation-kebab-name>`, as `persephone-spinner-spin` in
+`uikit/Spinner/Spinner.css`. Do not render a `<style>` element from a component or use generic names
+such as `spin`, `pulse`, or `loading`. `notification-slide-in`, `browser-loading-pulse`, and
+`recording-pulse` do not follow this form; do not copy them.
 
 The layer order is declared once at startup in `src/renderer/theme/style-layers.css`:
 
@@ -250,89 +220,42 @@ The layer order is declared once at startup in `src/renderer/theme/style-layers.
 @layer base, uikit, app, editor;
 ```
 
-New styles use `uikit` for UIKit, `app` for shell/coupled chrome, and `editor` for converted
-editor-local CSS; `base` is reserved for reset and token infrastructure. Layer order is stable
-even when lazy chunks load later. Existing Emotion and grandfathered styles remain unlayered
-legacy CSS until their owner migrates; related owner/descendant rules must migrate together or
-retain an explicitly reviewed specificity relationship. Within a layer preserve the old order:
-base layout/paint, variants and sizes, hover/focus, then selected/active/disabled overrides.
+New styles use `uikit` for UIKit, `app` for shell/coupled chrome, and `editor` for editor-local CSS;
+`base` is reserved for reset and token infrastructure. Layer order is stable even when lazy chunks
+load later. Unlayered CSS outranks every layer, so related owner and descendant rules must be in
+layers together or keep an explicitly reviewed specificity relationship. Within a layer keep this
+order: base layout and paint, variants and sizes, hover and focus, then selected, active, and disabled
+overrides.
 
-Before completing a conversion, compare default, hover, focus, selected, disabled, loading, and
-variant states, including direct-child SVG sizing and equal-specificity rules. Typecheck cannot
-detect a cascade or insertion-order regression.
-
-### Legacy Emotion shape for unconverted components
-
-For unconverted UIKit and one-of-a-kind app-chrome components with multiple child elements, create
-**one styled component** for the root element and style all children using nested class selectors.
-This is the legacy shape retained until that component has a conversion task. Converted components
-use the co-located CSS convention above. Editor components use their scoped stylesheet convention.
-
-```typescript
-// GOOD - single styled root with nested classes
-const MyComponentRoot = styled.div({
-  display: 'flex',
-  flexDirection: 'column',
-  padding: 16,
-
-  "& .header": {
-    fontSize: 18,
-    fontWeight: 600,
-    marginBottom: 8,
-  },
-
-  "& .content": {
-    flex: 1,
-    overflow: "auto",
-  },
-
-  "& .button": {
-    padding: "8px 16px",
-    cursor: "pointer",
-    "&:hover": {
-      opacity: 0.9,
-    },
-    "&.primary": {
-      backgroundColor: color.background.selection,
-    },
-  },
-});
-
-function MyComponent() {
-  return (
-    <MyComponentRoot>
-      <div className="header">Title</div>
-      <div className="content">...</div>
-      <button className="button primary">Click</button>
-    </MyComponentRoot>
-  );
-}
-
-// BAD - multiple styled components (harder to read)
-const Header = styled.div({ fontSize: 18, fontWeight: 600 });
-const Content = styled.div({ flex: 1, overflow: "auto" });
-const Button = styled.button({ padding: "8px 16px" });
-```
+After a stylesheet change, compare default, hover, focus, selected, disabled, loading, and variant
+states, including direct-child SVG sizing and equal-specificity rules. Typecheck cannot detect a
+cascade or insertion-order regression.
 
 ### Use Theme Colors — No Hardcoded Colors
 
-All UI colors must come from the `color` object. Never use hex codes, `rgb()`/`rgba()`, or CSS named colors in styled components or inline styles. Colors written into user content (such as annotation ink and generated diagrams) live as named constants in their renderer module; panel and chrome colors still come from `color`.
+All UI colors must come from the theme. Never use hex codes, `rgb()`/`rgba()`, or CSS named colors in
+stylesheets or inline styles. In CSS use `var(--color-...)`; in TypeScript use the `color` object.
+Colors written into user content (such as annotation ink and generated diagrams) live as named
+constants in their renderer module; panel and chrome colors still come from `color`.
+
+```css
+/* GOOD - uses theme variables */
+[data-type="button"] {
+    color: var(--color-text-default);
+    background-color: var(--color-bg-default);
+}
+
+/* BAD - hardcoded colors break theming */
+[data-type="button"] {
+    color: rgba(204, 204, 204, 1);
+    background-color: #1f1f1f;
+}
+```
 
 ```typescript
-import color from '../../theme/color';
+import color from "../../theme/color";
 
-// GOOD - uses theme tokens
-const Header = styled.div({
-  backgroundColor: color.background.default,
-  color: color.text.default,
-  borderBottom: `1px solid ${color.border.default}`,
-});
-
-// BAD - hardcoded colors break theming
-const Header = styled.div({
-  backgroundColor: '#1f1f1f',
-  color: 'rgba(204, 204, 204, 1)',
-});
+element.style.borderColor = color.border.default; // for values set from code
 ```
 
 If a needed color doesn't exist in `color`, add it to `color.ts` and all theme definitions in `src/renderer/theme/themes/`.
@@ -401,22 +324,26 @@ This pattern is used in `McpConnectionManager.ts` for the MCP SDK client modules
 
 ### One Component Per File
 
-```typescript
-// Button.tsx
-export function Button() { ... }
-export interface ButtonProps { ... }
-
-// Types can be in same file or separate types.ts
-```
-
-### Index Files for Exports
+A view and its props live in one file named for the component, such as `uikit/Divider/DividerView.ts`:
 
 ```typescript
-// index.ts
-export { Button } from './Button';
-export type { ButtonProps } from './Button';
-export { Input } from './Input';
+export interface DividerOwnProps {
+    orientation?: "horizontal" | "vertical";
+}
+
+export class DividerView extends VanillaView<DividerProps> {
+    public constructor(props: DividerProps) {
+        super(props, document.createElement("div"));
+    }
+}
+
+// Types can be in the same file or a separate types.ts
 ```
+
+### Import from the Defining File
+
+Import a component from the file that defines it (`uikit/Divider/DividerView`). Do not add barrel
+files. Only `uikit/DataGrid` and `uikit/Menu` have an `index.ts` surface.
 
 ### Import Order
 
@@ -426,7 +353,7 @@ export { Input } from './Input';
 // 2. Internal absolute imports (if configured)
 
 // 3. Relative imports - parents first
-import { Button } from '../../uikit/Button/Button';
+import { ButtonView } from '../../uikit/Button/ButtonView';
 import { pages } from '../../api/pages';
 
 // 4. Relative imports - siblings/children
@@ -441,12 +368,11 @@ import type { MyType } from './types';
 
 | Type | Convention | Example |
 |------|------------|---------|
-| Component | PascalCase | `TextEditor`, `PageTab` |
-| Hook | camelCase with `use` | `useHighlightedText` |
+| Component | PascalCase | `Spinner`, `PageTab` |
 | Function | camelCase | `formatDate`, `handleClick` |
 | Constant | UPPER_SNAKE_CASE | `MAX_TABS`, `DEFAULT_ENCODING` |
-| Interface/Type | PascalCase | `EditorModel`, `EditorProps` |
-| File (native view) | PascalCaseView.ts | `TextEditorView.ts` |
+| Interface/Type | PascalCase | `EditorModel`, `EditorDescriptor` |
+| File (native view) | PascalCaseView.ts | `SpinnerView.ts` |
 | File (utility) | kebab-case.ts | `csv-utils.ts` |
 | Folder | kebab-case | `data-grid`, `text-editor` |
 
@@ -479,7 +405,7 @@ console.error(error);
 
 **Dialogs/notifications from internal UI vs. scripts.** Internal UI code (editors, components, models)
 that needs a modal confirmation imports `showConfirmationDialog` from
-`src/renderer/api/dialogs/ConfirmationDialog` directly — that is the real modal popup (precedent:
+`src/renderer/api/dialogs/ConfirmationDialog.ts` directly — that is the real modal popup (precedent:
 `editors/base/script-panel/ScriptPanel.ts`, `editors/git-tree/GitChangesView.ts`).
 For toasts, use the `ui` singleton's `ui.notify(message, "error")` (the global alerts bar). The
 `app.ui.confirm` / `app.ui.*` surface is the **script-facing** Object Model API (it routes to the script's

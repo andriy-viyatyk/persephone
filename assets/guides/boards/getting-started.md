@@ -75,7 +75,7 @@ Settings page live; toggle trust off and on or restart Persephone to refresh it.
 | Open a board's folder as a workspace page | Right-click the board in the **Boards** Explorer panel or the sidebar's **Editors** tree → **Open board folder**, or right-click an open board page tab → **Open Board Folder**. The new page's File Explorer is rooted at the board folder. |
 | Remove / untrust a locally-created board | Right-click the board in the Tools & Editors **Editors** tree → **Remove** |
 | Delete a locally-created board | Right-click in the **Boards** Explorer panel → **Delete Board** |
-| Rename a locally-created board | Rename the board's folder in the file system (Explorer, terminal, or the File Explorer sidebar), or ask an AI agent to rename it (`app.boards.renameBoard`) |
+| Rename a locally-created board | Rename the board's folder in the file system (Explorer, terminal, or the File Explorer sidebar), which makes Persephone ask you to trust it again; or ask an AI agent to rename it (`app.boards.renameBoard`), which keeps its trust |
 | Discover & install a board published by the project | Open a matching file and click **+** in the editor switch, or open **Tools & Editors → Search → Boards** — see [Published boards catalog](published-boards.md#published-boards-catalog--discover-install-update) |
 | Update an installed catalog board | **Editors** tree → **Update** chip / context menu, or the dot on the board's **…** button |
 | Roll back an installed catalog board to an older version | Board's **Properties** screen → **Versions** list → **Install** on the older version |

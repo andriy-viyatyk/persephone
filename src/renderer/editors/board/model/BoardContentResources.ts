@@ -4,7 +4,7 @@ import type { BoardNetworkPolicy } from "../../../../shared/board/board-grant";
 import { boardRegistry } from "../../../api/boards/board-registry";
 import type { IContentPipe } from "../../../api/types/io.pipe";
 import { pipeFromLink } from "../../../content/rebuild-pipe";
-import { createPipeFromDescriptor } from "../../../content/registry";
+import { createPipeFromDescriptor } from "../../../content/ContentPipe";
 import { isBoardClaimedScheme, schemeOf } from "../../../content/scheme-registry";
 import { contentTypeForPipe } from "../../../content/board-pipe-utils";
 import { registerPipeResource, unregisterPipeResource } from "../../../content/pipe-resource-server";

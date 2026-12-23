@@ -31,18 +31,15 @@ async function readBookmarks(ctx, path, predicate = () => true) {
 }
 
 async function dialogProperty(ctx, property) {
-    // ctx.call is required because dialog reads need dialog-aware dispatch that the app stand-in cannot express.
     return await ctx.call(`dialogs[0].${property}`, [], { dialog: true });
 }
 
 async function saveBookmarkDialog(ctx) {
-    // ctx.call is required because dialog actions need dialog-aware dispatch that the app stand-in cannot express.
     await ctx.call("dialogs[0].click", ["Save"], { dialog: true });
 }
 
 async function cancelPendingDialog(ctx) {
     try {
-        // ctx.call is required because dialog cleanup needs dialog-aware dispatch that the app stand-in cannot express.
         await ctx.call("dialogs[0].cancel", [], { dialog: true });
     } catch {
         // No pending dialog is already clean.
@@ -51,7 +48,6 @@ async function cancelPendingDialog(ctx) {
 
 async function closePendingMenu(ctx) {
     try {
-        // ctx.call is required because popup-menu cleanup needs dialog-aware dispatch the app stand-in cannot express.
         await ctx.call("menus[0].close", [], { dialog: true });
     } catch {
         // No open popup menu is already clean.
@@ -68,7 +64,6 @@ async function restoreSetting(ctx, key, value) {
 
 async function openBookmark(ctx, page, title, url) {
     await activatePage(ctx, page.id);
-    // ctx.call is required because the star opens a renderer dialog and needs dialog-aware dispatch.
     await ctx.call("window.screen.click", [STAR], { dialog: true });
     const dialogTitle = await ctx.waitFor(
         (activeContext) => dialogProperty(activeContext, "title"),
@@ -264,7 +259,6 @@ export default [
             await page.editor.waitFor({ selector: "#ready" });
 
             await activatePage(ctx, page.id);
-            // ctx.call is required because the star opens a renderer dialog and needs dialog-aware dispatch.
             await ctx.call("window.screen.click", [STAR], { dialog: true });
             const addTitle = await ctx.waitFor(
                 (activeContext) => dialogProperty(activeContext, "title"),
@@ -276,7 +270,6 @@ export default [
             await saveBookmarkDialog(ctx);
 
             await activatePage(ctx, page.id);
-            // ctx.call is required because the star opens a renderer dialog and needs dialog-aware dispatch.
             await ctx.call("window.screen.click", [STAR], { dialog: true });
             const editTitle = await ctx.waitFor(
                 (activeContext) => dialogProperty(activeContext, "title"),
@@ -286,7 +279,6 @@ export default [
             ctx.expect(await dialogProperty(ctx, "linkTitle")).toBe(bookmarkTitle);
             ctx.expect(await dialogProperty(ctx, "href")).toBe(bookmarkUrl);
             // The modal dialog is open, so no page activation here (a stand-in call would meet its attention).
-            // ctx.call is required because the edit dialog is open and the app stand-in cannot pass dialog-aware options.
             await ctx.call("window.screen.type", ['[data-name="edit-link-title"]', editedTitle], { dialog: true });
             await saveBookmarkDialog(ctx);
 
@@ -316,20 +308,16 @@ export default [
             await page.editor.navigateAndWait(fixturePage(ctx, "profiles", "bookmark-default.html"));
             await openBookmarksDrawer(ctx, page, editedTitle);
             await activatePage(ctx, page.id);
-            // ctx.call is required because a right-click opens a popup menu and needs dialog-aware dispatch.
             // Right-click the link row in the list (the category panel shows the title too, with a different menu).
             await ctx.call("window.screen.click", ['[data-name="link-row-wrapper"]', { button: "right" }], { dialog: true });
-            // ctx.call is required because popup-menu reads need dialog-aware dispatch that the app stand-in cannot express.
             const menuItems = await ctx.call("menus[0].items", [], { dialog: true });
             ctx.expect(menuItems.some((item) => item.id === "link-delete" && item.enabled)).toBe(true);
-            // ctx.call is required because popup-menu actions need dialog-aware dispatch that the app stand-in cannot express.
             await ctx.call("menus[0].click", ["link-delete"], { dialog: true });
             const deleteTitle = await ctx.waitFor(
                 (activeContext) => dialogProperty(activeContext, "title"),
                 (value) => value === DELETE_LINK_TITLE,
             );
             ctx.expect(deleteTitle).toBe(DELETE_LINK_TITLE);
-            // ctx.call is required because dialog actions need dialog-aware dispatch that the app stand-in cannot express.
             await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
             const afterRemoval = await readBookmarks(ctx, bookmarkFile, (data) => data.links?.length === 0);
             ctx.expect(afterRemoval.links).toEqual([]);

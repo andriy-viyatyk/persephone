@@ -1,3 +1,23 @@
+## EPIC-267 — Documents for agents, import cycles and board trust
+
+Completed 2026-12-23. Phase 3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (NAV-1 to 3, NAV-5, NAV-6, UI-3, PLAT-11, AUT-9,
+EDC-5 guide half, CORE-4). `key-files.md` is a router over 23 area pages, `overview.md` went from 116 to 19 KB with its subsystems on their own pages,
+the standards no longer teach React, and `how-to-add.md` has a checked recipe for the common requests. `agents-common.md` holds guardrails 13-17 and
+the user's new UI test rule. The source has no runtime import cycle; lint checks that, and the documents. A board trust record belongs to the board
+(`author` and `name`) and not only to its folder: a rename grants nothing, and another board at the path is asked about. No bridge change, no new
+translated text.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new and rewritten UI tests were run (user's rule): all
+passed, on the production build; the full suite has not run on this code. [Epic doc](EPIC-267.md).
+
+- [x] US-2509: board trust follows the board.
+- [x] US-2520: no import cycles, checked in lint.
+- [x] US-2521: key files by area, with a document check in lint.
+- [x] US-2522: standards without React, and a dialog how-to.
+- [x] US-2523: "Add X" recipes and a correct editor guide.
+- [x] US-2524: a short overview, a boards page, the capability call path.
+- [x] US-2525: agents-common trimmed, guardrails 13-17.
+- [x] US-2526: one document per question about UI tests.
+
 ## EPIC-266 — Automation sessions and actions
 
 Completed 2026-12-23. Roadmap item 2.7 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (AUT-1, AUT-5 and AUT-B5 to B19).

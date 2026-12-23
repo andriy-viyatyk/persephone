@@ -1,5 +1,5 @@
 import { app } from "electron";
-import { getMcpClientCount, getMcpSessionSnapshots, getMcpUrl, isMcpHttpServerRunning } from "../../mcp-http-server";
+import type { McpSessionSnapshot } from "../session-snapshots";
 import { getBoardDownloadSnapshot, cancelBoardDownload } from "../../board-download-service";
 import { getBoardRegistrationSnapshot } from "../../board-protocol-service";
 import { downloadService } from "../../download-service";
@@ -99,11 +99,20 @@ const SCRIPT_MEMBERS: readonly IAiMember[] = [
 
 const SCRIPT_HELP = `Scope: electron, openWindows, torService, downloadService, boardDownloadService, publishedBoardsService, boardCatalogService, boardCheckoutService, boardPublishService, boardReleaseService, boardProtocol, networkLogger; networkLogger never lists, reads or clears Incognito or Tor pages. boardReleaseService.listBoardPushFiles({ sourceKey, root, boardId, commit, treeHash }), push({ sourceKey, root, boardId, commit, treeHash, branch?, include, pullRequest?, message? }), and release({ sourceKey, root, boardId, commit, treeHash, branch?, include, pullRequest?, version, notes? }). Expressions and await work. The ${MAIN_SCRIPT_TIMEOUT_MS / 1000} s timeout cannot cancel a promise (async work keeps running, side effects stay) or interrupt a synchronous loop, which freezes every window until it returns. For versions and memory read main.runtime instead.`;
 
+/** The public MCP server's state; `mcp-http-server.ts` supplies it. */
+export interface McpServerStatus {
+    isRunning(): boolean;
+    url(): string;
+    clientCount(): number;
+    sessions(): McpSessionSnapshot[];
+}
+
 export class MainMcpNode implements IAiVisible {
-    get running() { return isMcpHttpServerRunning(); }
-    get url() { return getMcpUrl(); }
-    get clientCount() { return getMcpClientCount(); }
-    get sessions() { return getMcpSessionSnapshots(); }
+    constructor(private readonly server: McpServerStatus) {}
+    get running() { return this.server.isRunning(); }
+    get url() { return this.server.url(); }
+    get clientCount() { return this.server.clientCount(); }
+    get sessions() { return this.server.sessions(); }
 
     get aiVision(): IAiVisionDescriptor {
         return {
@@ -279,7 +288,7 @@ export class MainWatchersNode implements IAiVisible {
 }
 
 export class MainNode implements IAiVisible {
-    readonly mcp = new MainMcpNode();
+    readonly mcp: MainMcpNode;
     readonly tor = new MainTorNode();
     readonly boards = new MainBoardsNode();
     readonly downloads = new MainDownloadsNode();
@@ -290,7 +299,9 @@ export class MainNode implements IAiVisible {
     readonly unseenMode = new MainUnseenModeNode();
     readonly session = new MainSessionNode(desktopAwareness);
 
-    constructor(readonly windows: WindowsNode) {}
+    constructor(readonly windows: WindowsNode, mcpStatus: McpServerStatus) {
+        this.mcp = new MainMcpNode(mcpStatus);
+    }
 
     get aiVision(): IAiVisionDescriptor {
         return {

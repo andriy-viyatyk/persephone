@@ -1,7 +1,6 @@
 import { t } from "../../../shared/i18n/t";
 import { ui } from "../../api/ui";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
-import { pages } from "../../api/pages";
 
 import type { TextFileModel } from "./TextFileModel";
 
@@ -31,7 +30,7 @@ export class TextFileActionsModel {
                 return true;
             }
 
-            pages.navigation.showPage(this.model.state.get().id);
+            this.model.page?.documentPages?.show(this.model.state.get().id);
             const confirmBt = await ui.confirm(
                 t("editors.doYouWantToSaveChanges", { title }),
                 { title: t("editors.unsavedChanges"), buttons: [DialogButton.save, DialogButton.dontSave, DialogButton.cancel], defaultButton: DialogButton.save },

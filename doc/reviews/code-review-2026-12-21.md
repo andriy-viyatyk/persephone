@@ -240,8 +240,11 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
 
 ### 5.4 Phase 3: documents for agents (can run beside Phases 0 to 2)
 
-- NAV-1, NAV-2, NAV-3, UI-3, NAV-5, NAV-6, PLAT-11, AUT-9 and the guide half of EDC-5.
-- CORE-4, with a cycle check in `npm run lint`.
+**Done** in [EPIC-267](../epics/EPIC-267.md):
+
+- NAV-1, NAV-2, NAV-3, UI-3, NAV-5, NAV-6, PLAT-11, AUT-9 and the guide half of EDC-5, with a document check in `npm run lint`. The guardrails of
+  section 7 are in `doc/agents-common.md`.
+- CORE-4 and two more cycles that the check found, with a cycle check in `npm run lint`.
 
 It touches almost no code and makes every later task cheaper.
 

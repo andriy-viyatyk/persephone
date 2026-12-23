@@ -1,6 +1,7 @@
 import { AgentTipsRegistry } from "./agent-tips";
 import { getServerInfo, readGuideFile, resourceFiles, SERVER_INSTRUCTIONS } from "./manifest";
 import { MainGuideSource } from "./ai-vision/guide-source";
+import type { McpServerStatus } from "./ai-vision/main-services";
 import { registerTools } from "./register-tools";
 import { McpServerInstance, requireSdk } from "./sdk";
 import { callTools } from "./tools/call-tools";
@@ -18,12 +19,12 @@ import type { GuideTreeNode } from "../../shared/guides";
  * The manifest is `call` alone. Every capability Persephone once advertised as a
  * separate tool is a path under it.
  */
-export function createMcpServer(tips: AgentTipsRegistry): McpServerInstance {
+export function createMcpServer(tips: AgentTipsRegistry, mcpStatus: McpServerStatus): McpServerInstance {
     const { McpServer, z } = requireSdk();
     const server = new McpServer(getServerInfo(), { instructions: SERVER_INSTRUCTIONS });
 
     const ctx = createToolContext(z);
-    registerTools(server, callTools(ctx, tips));
+    registerTools(server, callTools(ctx, tips, mcpStatus));
     const guideIndex = createGuideIndex(createMountedGuideSource(
         new MainGuideSource(),
         resolveMainBoardGuideMounts,

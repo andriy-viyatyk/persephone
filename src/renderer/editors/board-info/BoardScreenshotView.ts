@@ -7,6 +7,9 @@ import {
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import "../../uikit/Panel/Panel.css";
 
+// The image is loaded straight from the catalog URL, not fetched through main or stored by the app,
+// so screenshots are the one part of a catalog that may be missing offline.
+
 /** 16:10 — the shape board authors are asked to capture. */
 const ASPECT = 0.625;
 const ASPECT_RATIO = "16 / 10";

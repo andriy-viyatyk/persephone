@@ -33,13 +33,13 @@ export default [
             const variables = await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.variables, (rows) => rows.some((row) => row.name === "API_TOKEN"));
             ctx.expect(variables.find((row) => row.name === "API_TOKEN").value).toBe("test-secret-value");
 
-            const closeResult = await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("pages.closePage", [page.id], { dialog: true });
+            const closeResult = await ctx.call("pages.closePage", [page.id], { dialog: true });
             if (closeResult?.pending) {
                 await ctx.waitFor(
                     (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
                     (title) => title === "Unsaved Changes",
                 );
-                await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Save"], { dialog: true });
+                await ctx.call("dialogs[0].click", ["Save"], { dialog: true });
             }
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((entry) => entry.id === page.id));
             page = await openEnvVarsFromSettings(ctx);
@@ -48,23 +48,23 @@ export default [
                 { name: "API_TOKEN", value: "test-secret-value" },
             ]);
 
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call(`pages[${JSON.stringify(page.id)}].editor.deleteProfile`, ["us-2052-test", "integration"], { dialog: true });
+            await ctx.call(`pages[${JSON.stringify(page.id)}].editor.deleteProfile`, ["us-2052-test", "integration"], { dialog: true });
             const profileDialogTitle = await ctx.waitFor(
                 (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
                 (title) => title.toLowerCase().includes("profile"),
             );
             ctx.expect(profileDialogTitle.toLowerCase()).toContain("profile");
             ctx.expect(await ctx.callText("dialogs[0].message", undefined, { dialog: true })).toContain("integration");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.profiles, (profiles) => !profiles.includes("integration"))).toEqual([]);
 
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call(`pages[${JSON.stringify(page.id)}].editor.deleteNamespace`, ["us-2052-test"], { dialog: true });
+            await ctx.call(`pages[${JSON.stringify(page.id)}].editor.deleteNamespace`, ["us-2052-test"], { dialog: true });
             const namespaceDialogTitle = await ctx.waitFor(
                 (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
                 (title) => title.toLowerCase().includes("namespace"),
             );
             ctx.expect(namespaceDialogTitle.toLowerCase()).toContain("namespace");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.namespaces, (namespaces) => !namespaces.includes("us-2052-test"))).toEqual([]);
         } finally {
             await restoreStore(ctx, store, page);
@@ -86,17 +86,17 @@ export default [
             ctx.expect(await screenSnapshot(ctx)).toContain("This environment variables file is encrypted.");
             const elements = await editor.elements;
             ctx.expect(elements.some((element) => element.name === "env-vars-unlock" && element.visible)).toBe(true);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("window.screen.click", ['[data-name="env-vars-unlock"]'], { dialog: true });
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Decrypt"], { dialog: true });
+            await ctx.call("window.screen.click", ['[data-name="env-vars-unlock"]'], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Decrypt"], { dialog: true });
             const dialog = await ctx.waitFor(
                 (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }], { dialog: true }),
                 (snapshot) => snapshot.includes("textbox") && snapshot.includes('button "Decrypt"'),
             );
             const passwordField = dialog.match(/textbox[^\n]*\[ref=(e\d+)\]/i)?.[1];
             ctx.expect(passwordField).toBeTruthy();
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("window.screen.click", [{ ref: passwordField }], { dialog: true });
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("window.screen.type", [{ ref: passwordField }, password], { dialog: true });
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Decrypt"], { dialog: true });
+            await ctx.call("window.screen.click", [{ ref: passwordField }], { dialog: true });
+            await ctx.call("window.screen.type", [{ ref: passwordField }, password], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Decrypt"], { dialog: true });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.status, (status) => status === "ok")).toBe("ok");
             ctx.expect(await editor.unlocked).toBe(true);
             ctx.expect(await editor.variables).toEqual([{ name: "TOKEN", value: "decrypted-value" }]);

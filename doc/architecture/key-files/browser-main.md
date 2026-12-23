@@ -1,0 +1,40 @@
+# Key files: browser in main
+
+Main-process browser: guests, sessions, permissions, downloads, Tor, profile network and video. Design: [browser editor](../browser-editor.md). [All areas](../key-files.md).
+
+| Purpose | Files |
+|---|---|
+| Profile network in main: per-partition proxy for profiles and Incognito, `profile-src://` tokens, WebRTC policy, routed fetch | `/src/main/browser-network-service.ts`, `/src/ipc/browser-network-ipc.ts` |
+| Default-browser registration owner and backends (Windows registry; Linux XDG registration/check/removal) | `/src/main/browser-registration.ts`, `/src/main/browser-registration-windows.ts`, `/src/main/browser-registration-linux.ts` |
+| Browser main-process composition/API, dependency wiring, guest DOM snapshots, guest and popup lifecycle registries, and per-window fullscreen coordination | `/src/main/browser-service.ts`, `/src/main/browser-service-composition.ts`, `/src/main/browser-dom-snapshot.ts`, `/src/main/browser/BrowserGuest.ts`, `/src/main/browser/BrowserGuestRegistry.ts`, `/src/main/host-fullscreen-controller.ts` |
+| Persistent browser profile partition policy reused at webview attachment for request listener registration | `/src/main/browser/browser-partition-policy.ts` |
+| Browser real-popup lifecycle and agent targets (main ownership, renderer projection, lifecycle operations, and CDP target routing) | `/src/main/browser/BrowserPopupRegistry.ts`, `/src/main/browser/browser-popup-service.ts`, `/src/renderer/editors/browser/BrowserPopupModel.ts`, `/src/renderer/editors/browser/BrowserTargetModel.ts` |
+| Browser guest registration at attach: pairs the identity with the new webContents, creates the `BrowserGuest`, refuses key conflicts | `/src/main/browser/guest-registration.ts` |
+| Page owner of a WebContents (`pageOwnerOf`, `logPageOfId`, `requireBrowserGuestPage`, `browserGuestKey`, `parseBrowserGuestKey`) | `/src/main/browser/page-owner.ts`, `/src/ipc/browser-ipc.ts` |
+| Embedded browser top-document Page Visibility override (Electron's guest visibility message; main owns unseen-mode delivery to every frame and the document-start answer) | `/src/main/browser/PageVisibilityOverride.ts`, `/src/preload-webview/page-visibility-shim.ts` |
+| Private browser sessions in main: owner window, end and emptying, and the one private-page-session rule (Tor or in-memory) | `/src/main/browser/private-session.ts` |
+| Browser page guards: user activation, popup gate with per-tab grant, `beforeunload` confirm, JS dialogs, download limiter | `/src/main/browser/user-activation.ts`, `/src/main/browser/popup-gate.ts`, `/src/main/browser/unload-guard.ts`, `/src/main/browser/page-dialog-guard.ts`, `/src/main/browser/download-request-limiter.ts`, `/src/main/browser/browser-page-guard-service.ts` |
+| TLS client-certificate policy (no certificate for Tor, proxied and in-memory browser sessions; persistent direct sessions keep Electron's selection) | `/src/main/client-certificate-policy.ts` |
+| File-clipboard service (main; Windows CF_HDROP via snip and Linux `text/uri-list` plus GNOME cut convention) | `/src/main/clip-service.ts`, `/src/main/clip-service-linux.ts`, `/src/main/clip-service-windows.ts` |
+| Browser captured downloads: armed test-page capture, confined temporary files, metadata and run-folder attachment | `/src/main/download-capture.ts`, `/src/renderer/scripting/api-wrapper/browser/BrowserDownloadCapture.ts`, `/src/test-host/captured-downloads.ts`, `/src/test-host/url-redaction.ts` |
+| Downloads of one page that wait for their Save dialog | `/src/main/download-path-queue.ts` |
+| Browser downloads in main (`will-download`): URL claims, Save As while bytes stage, per-page limit, Mark-of-the-Web, private owners | `/src/main/download-service.ts` |
+| Isolated HTML preview origin (per-preview content and storage lifecycle; live root HTML plus folder-confined sibling resources under a preview CSP) | `/src/main/html-preview-protocol.ts` |
+| Browser request log: bounded per-tab metadata and response bodies, routed outcomes, `forHost` and `forAgent` views, redacted headers | `/src/main/network-logger.ts`, `/src/main/PageNetworkLog.ts`, `/src/main/session-request-hooks.ts` |
+| Per-kind one-shot media grant lifecycle (expiry, optional frame/target binding, and destroyed cleanup) | `/src/main/one-shot-frame-grant.ts` |
+| Browser site permission policy and persistent/private decision store | `/src/main/permission-policy-service.ts` |
+| Shared Tor/profile routed-URL parsing and fetch response handling | `/src/main/routed-fetch-protocol.ts` |
+| Session proxy primitives shared by Tor and profile networks (one proxy, no `direct://` fallback, close connections; set direct; geo lookup) | `/src/main/session-proxy.ts` |
+| `session-src://` capability: binds one HTTP(S) URL to its session; board handles enforce network policy and pin DNS per redirect | `/src/main/session-src-protocol.ts` |
+| Persistent browser site decisions and memory-only private-session decisions | `/src/main/site-permission-store.ts` |
+| Tor service: tor.exe lifecycle and restart, per-partition SOCKS5 proxy armed before the daemon starts (fails closed), exit-IP lookup | `/src/main/tor-service.ts`, `/src/main/tor-torrc.ts` |
+| Tor routed-fetch policy: `tor-src://` needs a Tor-shaped host, a live partition and an `http(s)` target | `/src/main/tor-src-protocol.ts` |
+| Video streaming server: HTTP range sessions for local, HTTP and renderer-pipe sources; a session ends with its page or window | `/src/main/video-stream-server.ts` |
+| VLC launcher | `/src/main/vlc-launcher.ts` |
+| Windows SSO adapter (global opt-in policy, eligible-session/origin checks, snip-tool process invocation, header mapping, and request-log redaction) | `/src/main/windows-sso.ts` |
+| Pure agent-access predicates for browser pages (`agentMayAccessBrowserPage`), shared by the renderer's `agent-access.ts` and the test runner | `/src/shared/browser-agent-access.ts` |
+| Browser guest identity in the `<webview>`'s `webpreferences` (format and validator) | `/src/shared/browser-guest-identity.ts` |
+| Navigation scheme and page-open policy (main and renderer), guest and popup scheme guards, popup size and title policy | `/src/shared/browser-navigation-policy.ts`, `/src/main/browser/navigation-scheme-guards.ts`, `/src/main/browser/popup-policy.ts` |
+| Browser partition strings, parsing and profile storage keys; the partition main remembers for each browser session | `/src/shared/browser-partition.ts`, `/src/main/browser/session-partitions.ts` |
+| Browser URL glob matcher (case-insensitive whole-URL compiler anchored at both ends) | `/src/shared/browser-url-masks.ts` |
+| Redirect rule shared by Node HTTP followers (`redirectHop`: web targets only, credential headers dropped on an origin change) | `/src/shared/http-redirect.ts` |

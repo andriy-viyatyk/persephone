@@ -2,7 +2,7 @@ import { EditorId } from "../../shared/editor-ids";
 import { app } from "../api/app";
 import { editorCatalog } from "../editors/base/editor-catalog";
 import { isArchivePath } from "../core/utils/file-path";
-import { createPipeFromDescriptor } from "./registry";
+import { createPipeFromDescriptor } from "./ContentPipe";
 import { dispatchRegisteredSchemeResolve } from "./scheme-registry";
 import { runOpenStep } from "./open-actions/dispatch";
 import { handoff } from "./link-handoff";

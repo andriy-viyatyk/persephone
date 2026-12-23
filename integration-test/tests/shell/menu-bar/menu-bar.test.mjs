@@ -82,10 +82,10 @@ export default [
             );
             ctx.expect(contentListing).toContain(userFolderContents);
 
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.click", [rowSelector, { button: "right" }], { dialog: true });
-            const menuItems = await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("menus[0].items", undefined, { dialog: true });
+            await ctx.call("window.screen.click", [rowSelector, { button: "right" }], { dialog: true });
+            const menuItems = await ctx.call("menus[0].items", undefined, { dialog: true });
             ctx.expect(menuItems.some((item) => item.displayedLabel === "Remove Folder" && item.enabled)).toBe(true);
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("menus[0].click", ["Remove Folder"], { dialog: true });
+            await ctx.call("menus[0].click", ["Remove Folder"], { dialog: true });
             const remainingFolders = await ctx.waitFor(
                 (activeContext) => activeContext.app.window.menuBar.folders,
                 (folders) => !folders.some((folder) => folder.id === folderId),
@@ -93,7 +93,7 @@ export default [
             ctx.expect(remainingFolders.some((folder) => folder.id === folderId)).toBe(false);
             folderId = undefined;
         } finally {
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("menus[0].close", [], { dialog: true }).catch(() => undefined);
+            await ctx.call("menus[0].close", [], { dialog: true }).catch(() => undefined);
             try {
                 const configuredFolders = await ctx.app.menuFolders.folders;
                 for (const folder of configuredFolders) {

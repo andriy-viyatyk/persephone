@@ -72,6 +72,7 @@ export interface BoardsApi {
         expectedUses?: import("../../shared/board/board-service-declarations").BoardServiceUseDeclaration[],
         acceptedFileAccess?: import("../board-snapshot-channels").BoardFileAccessGrants,
     ) => Promise<string[]>;
+    moveBoardTrust: (fromRoot: string, toRoot: string) => Promise<string[]>;
     getBoardSnapshot: () => Promise<import("../board-snapshot-channels").BoardSnapshot>;
     getBoardServiceProviders: (interfaceId: string) => Promise<
         import("../board-bridge/port-protocol").BoardServiceProvider[]
@@ -147,6 +148,7 @@ export const boardTimeoutExemptions = {
     authorizeBoardFilePath: "Canonicalization, stats, and path checks are not request-bounded.",
     getBoardVersions: "Remote catalog fetch has no request-level bound.",
     setBoardTrust: "Trust queue, persistence, rebuild, and notification are not request-bounded.",
+    moveBoardTrust: "Trust queue, persistence, rebuild, and notification are not request-bounded.",
     downloadBoardArchive: "Archive streams and hashes until completion or cancellation.",
     getPublishedBoards: "Remote catalog fetch has no request-level bound.",
     grantBoardSourceReads: "Canonicalization, stats, and per-path checks are not request-bounded.",

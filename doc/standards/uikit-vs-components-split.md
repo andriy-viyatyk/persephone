@@ -42,4 +42,4 @@ If a primitive *could* depend on `app.*` but the dependency can be injected as a
 
 - [`src/renderer/uikit/CLAUDE.md`](../../src/renderer/uikit/CLAUDE.md) — UIKit authoring rules (data-attributes, controlled components, traits, model-view, naming, file template).
 - [`/doc/standards/component-guide.md`](./component-guide.md) — decision tree for where a new component goes.
-- [`/doc/standards/coding-style.md`](./coding-style.md) — Emotion / `style=` / `className=` boundary (Rule 7).
+- [`/doc/standards/coding-style.md`](./coding-style.md) — static CSS / `style=` / `className=` boundary (Rule 7).

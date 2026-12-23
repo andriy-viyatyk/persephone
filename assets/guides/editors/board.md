@@ -108,7 +108,8 @@ app scripting, or full file/network access are marked **Full access**. With all 
 board can still show its own pages, work with its currently opened document, copy to the clipboard,
 and open links inside Persephone. Bundled boards supplied by Persephone skip the trust gate.
 
-Trust is remembered per board root. A trusted parent folder does not trust boards inside it; each
+Trust is remembered per board root, together with the `name` and `author` in the board's manifest; a
+change of either asks again. A trusted parent folder does not trust boards inside it; each
 board must pass its own trust gate. If a trusted board adds a permission or raises an access level,
 opening or reloading it shows **Board permissions
 changed**: the kept (check), added (**+**) and removed (struck-through **−**) permissions in one list,

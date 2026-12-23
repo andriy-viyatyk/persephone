@@ -4,10 +4,10 @@ import { startRedirectOrigins } from "../../helpers/redirect-origins.mjs";
 const closePages = async (ctx, pageIds) => {
     for (const pageId of new Set(pageIds.filter(Boolean))) {
         try {
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("pages.closePage", [pageId], { dialog: true });
-            const buttons = await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].buttons", undefined, { dialog: true }).catch(() => undefined);
+            await ctx.call("pages.closePage", [pageId], { dialog: true });
+            const buttons = await ctx.call("dialogs[0].buttons", undefined, { dialog: true }).catch(() => undefined);
             const discard = buttons?.find((button) => /don't save|discard/i.test(button));
-            if (discard) await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].click", [discard], { dialog: true });
+            if (discard) await ctx.call("dialogs[0].click", [discard], { dialog: true });
         } catch {
             // Cleanup must not hide the original test failure.
         }
@@ -250,21 +250,21 @@ export default [
             openedPageIds.push(page.id);
             await ctx.app.pages.showPage(page.id);
 
-            const pending = await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call(pagePath(page.id, "runScript"), [], { dialog: true });
+            const pending = await ctx.call(pagePath(page.id, "runScript"), [], { dialog: true });
             ctx.expect(pending.pending).toBe(true);
             ctx.expect(await ctx.waitFor(
-                (activeContext) => /* ctx.call remains because the app stand-in cannot pass call options such as dialog. */ activeContext.call("dialogs[0].message", undefined, { dialog: true }),
+                (activeContext) => activeContext.call("dialogs[0].message", undefined, { dialog: true }),
                 (value) => value === "US-2032 script input",
             )).toBe("US-2032 script input");
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].value", undefined, { dialog: true })).toBe("dialog-answer");
-            ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].click", ["OK"], { dialog: true })).toBe(true);
+            ctx.expect(await ctx.call("dialogs[0].value", undefined, { dialog: true })).toBe("dialog-answer");
+            ctx.expect(await ctx.call("dialogs[0].click", ["OK"], { dialog: true })).toBe(true);
 
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].content, (value) => value === "dialog-answer")).toBe("dialog-answer");
             const grouped = await ctx.app.pages[page.id].grouped;
             openedPageIds.push(grouped.id);
             ctx.expect(await ctx.app.pages[grouped.id].content).toBe("dialog-answer");
         } finally {
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
+            await ctx.call("dialogs[0].cancel", [], { dialog: true }).catch(() => {});
             await closePages(ctx, openedPageIds);
         }
     }),

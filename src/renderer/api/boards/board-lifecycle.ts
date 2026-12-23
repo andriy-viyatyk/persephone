@@ -132,7 +132,6 @@ class BoardLifecycle {
         if (await fs.exists(newRoot)) throw new Error(`Cannot rename: "${newRoot}" already exists.`);
 
         // Capture BEFORE the rename: both are looked up by the old root.
-        const wasTrusted = boardRegistry.isTrusted(boardRoot);
         await boardInstallRegistry.load();
         const installEntry = boardInstallRegistry.getByRoot(boardRoot);
         const matchingPages = pages.boardPageRouter.findPagesByBoardRoot(boardRoot);
@@ -158,12 +157,14 @@ class BoardLifecycle {
                 await api.dropGitBoardIndex({ sourceKey: currentInstallEntry.source, boardId: currentInstallEntry.id, root: boardRoot });
             } catch (error) { console.warn(`Could not drop the Git index of a renamed board: ${errMessage(error)}`); }
         }
-        // Carry the category membership FIRST (US-1836 D4): `untrust(old)` makes this window's model prune `old`,
-        // and with the ref already re-keyed there is nothing left to drop.
         editorCategories.moveBoardRef(boardRoot, newRoot);
-        if (wasTrusted) {
-            await boardRegistry.untrust(boardRoot);
-            await boardRegistry.trust(newRoot);
+        // The record moves as it is: a rename grants nothing and a pending permission change stays pending.
+        // Also drops a stale record of the new path.
+        // The folder has its new name already, so a failure leaves the board untrusted there and the rename goes on.
+        try {
+            await boardRegistry.move(boardRoot, newRoot);
+        } catch (error) {
+            void ui.notify(errMessage(error), "warning");
         }
         invalidateBoardDisplayText(boardRoot);
         for (const page of matchingPages) {

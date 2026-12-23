@@ -12,6 +12,11 @@ Trust controls whether a board runs. Its object-form `permissions` separately ga
 capabilities. New blank boards start with every flag false and
 `minBridgeVersion: "1.39.0"` for the starter's board-pack i18n and watch API reference; auto-trust
 of a board created by Persephone does not add grants.
+Trust belongs to the folder together with the manifest's `author` and `name`. Changing either one ends
+trust: the next open asks again and the board's remembered files and folders are dropped. A board you
+create is already trusted with its starting values, so tell the user before you change them. While the manifest cannot be read, the board has no permissions.
+`app.boards.renameBoard` keeps trust; renaming the folder in the file system does not.
+
 Keep only permissions used by reachable code. The permission lines below are the approved
 user-facing wording:
 

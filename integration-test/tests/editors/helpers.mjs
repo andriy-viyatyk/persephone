@@ -107,7 +107,7 @@ export async function openLogViewPage(ctx, folder, filename, entries) {
 export async function closeNewManagedLogPage(ctx, previousPageIds) {
     const clearMessage = await ctx.callText("dialogs[0].message", undefined, { dialog: true }).catch(() => "");
     if (clearMessage.toLowerCase().includes("clear all log entries")) {
-        await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Yes"], { dialog: true });
+        await ctx.call("dialogs[0].click", ["Yes"], { dialog: true });
     }
     const pages = await ctx.app.pages.all;
     const page = pages.find((entry) => entry.id === "mcp-ui-log" && !previousPageIds.includes(entry.id));
@@ -127,13 +127,13 @@ export async function closeEditorPage(ctx, page) {
 
 export async function closePage(ctx, pageId) {
     if (!pageId) return;
-    const closed = await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("pages.closePage", [pageId], { dialog: true });
+    const closed = await ctx.call("pages.closePage", [pageId], { dialog: true });
     if (closed?.pending) {
         await ctx.waitFor(
             (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
             (title) => title === "Unsaved Changes",
         );
-        await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true } or maxLength. */ ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
+        await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
     }
     await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === pageId));
 }

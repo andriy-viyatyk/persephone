@@ -313,12 +313,12 @@ export default [
 
             await openTreeContextMenu(ctx, "renamed.txt");
             await chooseTreeMenuItem(ctx, "delete");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.click", [`text=${JSON.stringify(moveToTrashLabel)}`], { dialog: true });
+            await ctx.call("window.screen.click", [`text=${JSON.stringify(moveToTrashLabel)}`], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("renamed.txt")), (exists) => exists === false);
             await waitForExplorerEntry(ctx, fixture.pageId, "renamed.txt", false);
 
             const renameRowRef = await explorerRowRef(ctx, "keyboard-rename.txt");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.pressKey", ["F2", { target: { ref: renameRowRef } }], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["F2", { target: { ref: renameRowRef } }], { dialog: true });
             await answerInputDialog(ctx, "keyboard-renamed.txt", "Rename");
             await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("keyboard-renamed.txt")), Boolean);
             await waitForExplorerEntry(ctx, fixture.pageId, "keyboard-renamed.txt");
@@ -330,14 +330,14 @@ export default [
                 (activeContext) => activeContext.app.window.screen.evaluate("document.activeElement.closest('[data-type=tree-provider-view]')!==null"),
                 Boolean,
             );
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.pressKey", ["Delete"], { dialog: true });
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].click", [moveToTrashLabel], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Delete"], { dialog: true });
+            await ctx.call("dialogs[0].click", [moveToTrashLabel], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("keyboard-delete.txt")), (exists) => exists === false);
             await waitForExplorerEntry(ctx, fixture.pageId, "keyboard-delete.txt", false);
 
             await openTreeContextMenu(ctx, "renamed-folder");
             await chooseTreeMenuItem(ctx, "delete");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("window.screen.click", [`text=${JSON.stringify(moveToTrashLabel)}`], { dialog: true });
+            await ctx.call("window.screen.click", [`text=${JSON.stringify(moveToTrashLabel)}`], { dialog: true });
             const folderDeletion = await ctx.waitFor(
                 async (activeContext) => ({
                     stat: await activeContext.app.fs.stat(filePath("renamed-folder")),

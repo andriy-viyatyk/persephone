@@ -4,6 +4,7 @@ import { normalizeServiceUses, type BoardServiceUseDeclaration } from "../shared
 import type { NormalizedBoardPermissions } from "../shared/board/board-permissions";
 import { restoreBrowserSessions } from "../shared/board/board-browser-sessions";
 import { BoardRoot } from "../shared/board/board-root";
+import type { BoardTrustIdentity } from "../shared/board/board-stable-identity";
 import { JsonFileStore } from "./json-file-store";
 import { readBoardManifest } from "./board-manifest-reader";
 import { manifestPermissions } from "./board-trust-snapshot-builder";
@@ -32,9 +33,21 @@ export interface TrustedBoardGrant {
     manifestChanged?: boolean;
     uses?: BoardServiceUseDeclaration[];
     manifestUses?: BoardServiceUseDeclaration[];
+    /** The board this record belongs to. Absent: an older record, the board there is adopted. `null`: matches none. */
+    identity?: BoardTrustIdentity | null;
 }
 
 interface TrustedBoardsFile { version: 1; boards: TrustedBoardGrant[] }
+
+/** A malformed identity fails closed (`null`): the record stays until a board is at the path, which is then asked about. */
+function storedIdentity(value: unknown, root: unknown): BoardTrustIdentity | null | undefined {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    const { author, name } = value as { author?: unknown; name?: unknown };
+    if (typeof author === "string" && typeof name === "string") return { author, name };
+    console.warn("[BoardTrustService] Malformed board identity; the next board at this path is asked about", { root });
+    return null;
+}
 
 function validateTrustFile(value: unknown, ctx: { markDirty(): void }): TrustedBoardsFile | null {
     try {
@@ -49,7 +62,7 @@ function validateTrustFile(value: unknown, ctx: { markDirty(): void }): TrustedB
                 console.warn("[BoardTrustService] Skipping malformed trusted board record", { index, root: undefined, reason });
                 continue;
             }
-            const record = item as { root?: unknown; permissions?: unknown; folderGrants?: unknown; fileGrants?: unknown; uses?: unknown };
+            const record = item as { root?: unknown; permissions?: unknown; folderGrants?: unknown; fileGrants?: unknown; uses?: unknown; identity?: unknown };
             if (typeof record.root !== "string" || !BoardRoot.tryFrom(record.root)) reason = "root is not an absolute path";
             const permissions = record.permissions;
             if (!reason && (!permissions || typeof permissions !== "object")) reason = "permissions are not an object";
@@ -103,7 +116,8 @@ function validateTrustFile(value: unknown, ctx: { markDirty(): void }): TrustedB
                 return result;
             };
             result.push({ root: BoardRoot.from(record.root as string).path, permissions: permissions as NormalizedBoardPermissions,
-                folderGrants: validPaths(record.folderGrants), fileGrants: validPaths(record.fileGrants), uses: normalizeServiceUses(record.uses) });
+                folderGrants: validPaths(record.folderGrants), fileGrants: validPaths(record.fileGrants), uses: normalizeServiceUses(record.uses),
+                identity: storedIdentity(record.identity, record.root) });
         }
         if (migrated) ctx.markDirty();
         return { version: 1, boards: result };

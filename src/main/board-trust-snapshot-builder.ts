@@ -8,7 +8,7 @@ import { normalizePermissions, type NormalizedBoardPermissions } from "../shared
 import { BoardRoot } from "../shared/board/board-root";
 import type { NormalizedBoardManifest } from "../shared/board/board-manifest-schema";
 import { boardLocalCallerId } from "./board-root-hashes";
-import { boardIdentity } from "../shared/board/board-stable-identity";
+import { boardIdentity, boardTrustIdentity, sameBoardTrustIdentity } from "../shared/board/board-stable-identity";
 import { boardManifestCompatibility } from "../shared/board/board-manifest-queries";
 import { boardDisplayName } from "./board-manifest-reader";
 import type { TrustedBoardGrant } from "./board-trust-store";
@@ -18,6 +18,8 @@ export interface BoardSource {
     root: string;
     manifest: NormalizedBoardManifest | null;
     bundledId?: string;
+    /** No manifest, no stored identity, and the folder is gone while its drive is there. */
+    folderGone?: boolean;
 }
 
 export interface BoardTrustSnapshot {
@@ -46,6 +48,10 @@ export interface BoardTrustReduction {
 export interface BoardTrustBuild {
     grants: TrustedBoardGrant[];
     reductions: BoardTrustReduction[];
+    /** Roots whose trust ended: another board is there now. */
+    ended: string[];
+    /** A record took an identity, was marked, or ended. */
+    identityChanged: boolean;
     snapshot: BoardTrustSnapshot;
 }
 
@@ -57,10 +63,18 @@ export const manifestPermissions = (manifest: NormalizedBoardManifest | null): N
 const storedGrantFor = (grants: readonly TrustedBoardGrant[], root: string): TrustedBoardGrant | undefined =>
     grants.find((grant) => BoardRoot.from(grant.root).equals(root));
 
+/** A folder without a readable manifest declares nothing: it gets no permissions, never those of the board before. */
+const declaredPermissions = (source: BoardSource): NormalizedBoardPermissions =>
+    source.manifest ? manifestPermissions(source.manifest) : BoardGrant.NONE.clone();
+
+const grantedUses = (source: BoardSource, storedGrant: TrustedBoardGrant | undefined) =>
+    !source.manifest ? [] : source.bundledId ? source.manifest.uses ?? [] : storedGrant?.uses ?? [];
+
 function grantedFor(source: BoardSource, storedGrant: TrustedBoardGrant | undefined): NormalizedBoardPermissions {
+    if (!source.manifest) return BoardGrant.NONE.clone();
     return source.bundledId
         ? manifestPermissions(source.manifest)
-        : storedGrant?.permissions ?? manifestPermissions(source.manifest);
+        : storedGrant?.permissions ?? BoardGrant.NONE.clone();
 }
 
 function isBoardCompatible(source: BoardSource): boolean {
@@ -68,7 +82,8 @@ function isBoardCompatible(source: BoardSource): boolean {
 }
 
 function isManifestChanged(source: BoardSource, storedGrant: TrustedBoardGrant | undefined): boolean {
-    return !!storedGrant
+    // Without a manifest there is nothing to ask about; the record waits for the board to come back.
+    return !!source.manifest && !!storedGrant
         && (!BoardGrant.same(manifestPermissions(source.manifest), storedGrant.permissions)
             || JSON.stringify(source.manifest?.uses ?? []) !== JSON.stringify(storedGrant.uses ?? []));
 }
@@ -85,9 +100,9 @@ function buildEntries(grants: readonly TrustedBoardGrant[], trusted: readonly Bo
         const base = {
             root: source.root,
             permissions: grantedFor(source, storedGrant),
-            manifestPermissions: manifestPermissions(source.manifest),
+            manifestPermissions: declaredPermissions(source),
             manifestChanged: isManifestChanged(source, storedGrant),
-            uses: source.bundledId ? manifestUses : storedGrant?.uses ?? [],
+            uses: grantedUses(source, storedGrant),
             manifestUses,
             fileAccess: source.bundledId ? { folderGrants: [], fileGrants: [] } : fileAccessFor(grants, source.root),
         };
@@ -107,7 +122,8 @@ function reduceGrants(grants: readonly TrustedBoardGrant[], trusted: readonly Bo
     const reductions: BoardTrustReduction[] = [];
     const nextGrants = grants.map((grant) => {
         const source = trusted.find(({ root }) => BoardRoot.from(root).equals(grant.root));
-        if (!source) return grant;
+        // An unreadable manifest is "unknown", not "declares nothing": the record stays as it is.
+        if (!source?.manifest) return grant;
         const currentManifestPermissions = manifestPermissions(source.manifest);
         const changes = BoardGrant.from(grant.permissions).reductionTo(currentManifestPermissions);
         const manifestUses = source.manifest?.uses ?? [];
@@ -142,10 +158,10 @@ function buildServiceSnapshot(grants: readonly TrustedBoardGrant[], trusted: rea
             capabilities: compatible ? mergeCapabilityDeclarations(declarations, manifestInterfaces) : [],
             canStartService: BoardGrant.from(granted).canRunService(),
             permissions: granted,
-            manifestPermissions: manifestPermissions(source.manifest),
+            manifestPermissions: declaredPermissions(source),
             ...(manifestChanged ? { manifestChanged: true } : {}),
             ...(service ? { service } : {}),
-            uses: source.bundledId ? manifestUses : storedGrant?.uses ?? [],
+            uses: grantedUses(source, storedGrant),
             manifestUses,
             serviceInterfaces: manifestInterfaces,
             boardName: boardDisplayName(BoardRoot.from(source.root), source.manifest),
@@ -176,15 +192,52 @@ function buildClaims(trusted: readonly BoardSource[], bundled: readonly BoardSou
     return claims;
 }
 
+/**
+ * A record belongs to the board it was trusted for (`author` and `name`), not to the folder path. When the
+ * manifest there names another board, the record ends and that board is asked about like a new one.
+ */
+function matchIdentities(grants: readonly TrustedBoardGrant[], trusted: readonly BoardSource[]): {
+    grants: TrustedBoardGrant[];
+    ended: string[];
+    identityChanged: boolean;
+} {
+    const ended: string[] = [];
+    let identityChanged = false;
+    const next = grants.flatMap((grant): TrustedBoardGrant[] => {
+        const source = trusted.find(({ root }) => BoardRoot.from(root).equals(grant.root));
+        if (!source) return [grant];
+        if (!source.manifest) {
+            if (grant.identity !== undefined || !source.folderGone) return [grant];
+            identityChanged = true;
+            return [{ ...grant, identity: null }];
+        }
+        const current = boardTrustIdentity(source.manifest);
+        if (grant.identity === undefined) {
+            identityChanged = true;
+            return [{ ...grant, identity: current }];
+        }
+        if (sameBoardTrustIdentity(grant.identity, current)) return [grant];
+        identityChanged = true;
+        ended.push(grant.root);
+        return [];
+    });
+    return { grants: next, ended, identityChanged };
+}
+
 export function buildBoardTrustSnapshot(sources: BoardTrustSources): BoardTrustBuild {
-    const reduced = reduceGrants(sources.grants, sources.trusted);
+    const matched = matchIdentities(sources.grants, sources.trusted);
+    // An ended root has no record any more: it must not reach any consumer.
+    const trustedSources = sources.trusted.filter(({ root }) => !matched.ended.some((ended) => BoardRoot.from(ended).equals(root)));
+    const reduced = reduceGrants(matched.grants, trustedSources);
     const grants = reduced.grants;
-    const selected = selectActiveBoardSources(sources.trusted, sources.bundled);
+    const selected = selectActiveBoardSources(trustedSources, sources.bundled);
     const trusted = selected.trusted.map((item) => item.source);
     const bundled = selected.bundled.map((item) => item.source);
     return {
         grants,
         reductions: reduced.reductions,
+        ended: matched.ended,
+        identityChanged: matched.identityChanged,
         snapshot: {
             serviceSnapshot: buildServiceSnapshot(grants, trusted, bundled),
             claims: buildClaims(trusted, bundled),

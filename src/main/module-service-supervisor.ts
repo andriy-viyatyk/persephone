@@ -228,6 +228,8 @@ class ModuleServiceSupervisor {
 
     async start(boardRoot: string, mode: "explicit" | "request"): Promise<StartResult> {
         await this.awaitTrustReady();
+        // A service is code from the folder: end trust first when another board is there now.
+        await boardTrustService.recheckBoardAt(boardRoot);
         const record = this.requireRecord(boardRoot);
         if (record.state === "running" && record.current) {
             return {

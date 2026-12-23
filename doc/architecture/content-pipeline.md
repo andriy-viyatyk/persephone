@@ -11,7 +11,7 @@ The pipeline replaces scattered file I/O calls across the codebase. It handles e
 The content registry is split by the kind of extension point it owns:
 
 - `registry.ts` maps persisted provider and transformer type names to factories and
-  reconstructs `IContentPipe` instances from `IPipeDescriptor`. It contains the built-in
+  supplies the factories that `createPipeFromDescriptor()` (`ContentPipe.ts`) uses. It contains the built-in
   provider/transformer registrations and is also the target of the script-facing
   `io.registerProvider()` API.
 - `scheme-registry.ts` maps URL schemes to paired parse and resolve hooks. It normalizes scheme
@@ -60,6 +60,28 @@ lifecycle metadata; the `contentProviders` array is the functional provider-regi
 The same registered-scheme lookup is used by `pages.openUrl` and by browser page-initiated
 navigation. A registered custom scheme is therefore routed into `openRawLink` rather than being
 left for Chromium's navigation machinery.
+
+### Board tree providers
+
+A `contentProviders` entry may set `tree: true`. The module service registers `list` and `stat` handlers through
+`persephone.treeProviders.register`; optional `mkdir`, `rename` and `delete` handlers define the supported
+mutations. The renderer's `ProxyTreeProvider` sends requests through the shared provider client, which parses every
+result once (`parseProviderResult` in `src/ipc/provider-wire.ts`), and requires each file link to use a scheme owned
+by that board. The calls use the module-service provider channel and its shared deadline policy.
+
+`persephone.openTree()` opens an Explorer page for one of the caller's declared tree types. The
+`{ type, config, rootPath }` descriptor is persisted and `config` stays opaque to core; a board stores connection
+references there, not credentials.
+
+A provider may implement `watch(config, path, onChange)`. The host asks the service to watch the root and the
+folders expanded in each Explorer. The board decides how to detect changes and returns a synchronous disposer; a
+notification makes the host list that folder again. Wanted watches are restored when the provider registers again
+after a service restart. A tree without `watch` is refreshed by hand.
+
+A listing may mark a folder `readOnly: true`. On the tree root it disables writes for that connection's Explorer
+tree even when the provider type supports writes; the service still enforces its own access rules. Copy and move
+between trees use `TreeTransfer` (see [Content Pipe](#content-pipe)). URL scheme claims of boards are described in
+[Board link handlers](capabilities.md#board-link-handlers).
 
 ## 3-Layer Pipeline
 
@@ -128,7 +150,7 @@ opening pages, launching URLs, or invoking capabilities themselves.
 
 ### Layer 2 — Resolvers
 
-Registered in `resolvers.ts` via `registerResolvers()`. Each resolver uses `resolveUrlToPipeDescriptor()` (from `link-utils.ts`) to create a pipe descriptor, then `createPipeFromDescriptor()` (from `registry.ts`) to instantiate the pipe. It enriches the `ILinkData` object and forwards content outcomes on `app.events.openContent`; non-content outcomes are returned as typed actions for the action dispatcher. Each parser and resolver subscriber enters through `runOpenStep()`, which clears any action supplied by a caller before that step runs.
+Registered in `resolvers.ts` via `registerResolvers()`. Each resolver uses `resolveUrlToPipeDescriptor()` (from `link-utils.ts`) to create a pipe descriptor, then `createPipeFromDescriptor()` (from `ContentPipe.ts`) to instantiate the pipe. It enriches the `ILinkData` object and forwards content outcomes on `app.events.openContent`; non-content outcomes are returned as typed actions for the action dispatcher. Each parser and resolver subscriber enters through `runOpenStep()`, which clears any action supplied by a caller before that step runs.
 
 - **File resolver** (fallback) -- resolves file paths and archive paths (with "!") to pipe descriptors. Resolves target editor via `editorRegistry.resolveId()`. Explicit **browser intent** (`data.target === "browser"` or a `browserMode` is set) normalizes the path to a `file://` URL via `toFileUrl()` and records a browser action. A plain (non-virtual, non-archive) path is `stat`-ed via `app.fs.stat()` and, if it is a **directory**, records a folder-page action. The executor creates an empty page with the Explorer panel rooted at the folder, then assigns its id to the ephemeral `data.openedPageId` output. Directories never produce a content pipe. `openedPageId` is an output for callers such as `pages.openPath()`; it is not an input and is stripped before link data can be persisted.
 - **HTTP resolver** -- resolves HTTP/HTTPS URLs to pipe descriptors. A content-extension set decides whether a URL is content or should open in the browser; once it is content, the normal editor registry resolves the built-in editor and the merged resolver may select an eligible board. URLs without recognized extensions (or explicit browser intent) record a browser action. cURL/fetch requests with `Accept` headers use header-based editor resolution.
@@ -459,7 +481,7 @@ encoding cannot hold also stop the save. What happens to a stopped save depends 
 | `notify` | bookmarks autosave, board page that is not visible | Toast that opens the dialog when clicked |
 | `throw` | scripts, agents, board variables | `SaveRefusedError`; nothing is written |
 
-The dialogs and the Compare page are in `save-questions.ts`, the script-facing messages in
+The dialogs are in `save-questions.ts`, the Compare page in `api/pages/document-pages.ts`, the script-facing messages in
 `save-errors.ts`. Compare opens the disk version in a grouped page in compare mode, unlocked with the
 same password when the document is encrypted.
 
@@ -503,7 +525,7 @@ interface IPipeDescriptor {
 
 Key rules:
 - Only transformers with `persistent === true` are included. `DecryptTransformer` (password) is excluded.
-- `createPipeFromDescriptor()` in `registry.ts` reconstructs a pipe from its descriptor using registered factories.
+- `createPipeFromDescriptor()` in `ContentPipe.ts` reconstructs a pipe from its descriptor using registered factories.
 - Provider and transformer types are registered at module load time in `registry.ts` (e.g., `registerProvider("file", ...)`, `registerTransformer("archive", ...)`). Script-owned provider registrations can replace earlier script-owned entries; platform-owned entries remain first-wins and report a duplicate.
 
 ## Key Files
@@ -511,7 +533,7 @@ Key rules:
 | File | Purpose |
 |------|---------|
 | `/src/renderer/content/ContentPipe.ts` | `ContentPipe` class -- pipe implementation |
-| `/src/renderer/content/registry.ts` | Provider/transformer factory registry, `createPipeFromDescriptor()` |
+| `/src/renderer/content/registry.ts` | Provider/transformer factory registry |
 | `/src/renderer/content/scheme-registry.ts` | Parse/resolve registry for platform and script URL schemes, including source-path reconstruction |
 | `/src/renderer/content/builtin-schemes.ts` | Built-in URL-scheme hooks and browser/content resolution |
 | `/src/renderer/content/parsers.ts` | Layer 1 -- scheme dispatch plus plain-file/archive and cURL/fetch adapters |
@@ -542,7 +564,7 @@ Key rules:
 
 ## Related Documentation
 
-- [Architecture Overview](./overview.md) -- Section 5 covers the pipeline at a high level
+- [Architecture Overview](./overview.md#content-delivery-pipeline) -- the pipeline in one paragraph
 - [Editors](./editors.md) -- Editor system that consumes pipes
 - [Scripting](./scripting.md) -- Script `io` namespace for pipe access
 - [Pages Architecture](./pages-architecture.md) -- Page lifecycle and pipe ownership

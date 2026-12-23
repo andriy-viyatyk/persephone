@@ -3,7 +3,7 @@ import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
 import { errMessage } from "../../../shared/utils";
 import { codedError } from "../../../shared/coded-error";
-import { appWindow } from "../window";
+import { windowIdentity } from "../window-identity";
 
 /** Resolves after the first paint, or after 1 second when the window is hidden or never paints. */
 function waitForFirstPaint(): Promise<void> {
@@ -61,7 +61,7 @@ export class StartupPageRestore {
     /** The window-ready handshake: main learns the renderer can take work after the first paint. Not used by a
      *  browser-session window (it signals `browser-session-ready` instead and has no restore). */
     async acknowledgeWindowReady(windowReady: () => Promise<void>): Promise<void> {
-        if (appWindow.isSessionMode) return;
+        if (windowIdentity.isSessionMode) return;
         this.retryReadiness = windowReady;
         try {
             await Promise.all([windowReady(), waitForFirstPaint()]);

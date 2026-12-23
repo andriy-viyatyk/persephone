@@ -3,10 +3,10 @@ import { BoardRoot } from "../../shared/board/board-root";
 import { OwnershipRegistry } from "../../shared/ownership-registry";
 import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
 import {
-    createPipeFromDescriptor,
     type RegistrationOptions,
     type RegistrationResult,
 } from "./registry";
+import { createPipeFromDescriptor } from "./ContentPipe";
 import { handoff } from "./link-handoff";
 
 export type SchemePhase = "open" | "source-path";

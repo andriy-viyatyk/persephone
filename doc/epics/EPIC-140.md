@@ -47,7 +47,7 @@ records a minute of speech and writes the text to a file.
 See US-1792 for the verified inventory. The
 facts the design rests on:
 
-- **Capability bus** ([capability-bus.md](../architecture/capability-bus.md)). Each renderer
+- **Capability bus** (`capability-bus.md`). Each renderer
   builds its own index from:
   - the built-in editor table (`text.open`, `content.view`);
   - the `capabilities` array of each trusted board manifest.

@@ -114,7 +114,8 @@ the manifest's `loadOrder`.
   for portable namespaces used by board environment variables; a missing or empty author keeps
   the ordinary board-root fallback. Changing either identity field after variables exist moves
   the namespace and orphans the old values. Persephone does not migrate, copy, merge, or prune
-  those values, so any deliberate migration is the user's responsibility. `minBridgeVersion`
+  those values, so any deliberate migration is the user's responsibility. Changing either field also
+  ends the board's trust. `minBridgeVersion`
   rejects a board on an older bridge;
   `permissions` is the enforced object-form grant set; new boards start all-false and need
   `minBridgeVersion: "1.30.0"`. Add only flags used by reachable calls;

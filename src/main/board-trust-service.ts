@@ -1,6 +1,8 @@
+import fs from "node:fs/promises";
 import path from "node:path";
 import type { BoardFileAccessGrants, DisabledBundledBoard } from "../ipc/board-snapshot-channels";
-import { SerialQueue } from "../shared/serial-queue";
+import { KeyedSerialQueue, SerialQueue } from "../shared/serial-queue";
+import { boardTrustIdentity, sameBoardTrustIdentity } from "../shared/board/board-stable-identity";
 import type { BoardServiceUseDeclaration } from "../shared/board/board-service-declarations";
 import { BoardGrant } from "../shared/board/board-grant";
 import type { NormalizedBoardPermissions } from "../shared/board/board-permissions";
@@ -38,6 +40,9 @@ class BoardTrustService {
     private disabledBundledBoards = new Set<string>();
     private paths: string[] = [];
     private grants: TrustedBoardGrant[] = [];
+    /** Trusted roots whose manifest the last rebuild could not read; the snapshot gives them no permissions. */
+    private unreadableRoots = new Set<string>();
+    private readonly rechecks = new KeyedSerialQueue();
     private snapshot: BoardTrustSnapshot = { serviceSnapshot: { trustedPaths: [], boards: [] }, claims: [], entries: [], disabledBundled: [], replacements: {}, change: "rebuild" };
     private readonly snapshotListeners = new Set<BoardTrustSnapshotListener>();
     private readonly boardAccessChangedListeners = new Set<BoardAccessChangedListener>();
@@ -172,18 +177,24 @@ class BoardTrustService {
             const nextGrants = [...this.grants];
             if (trusted) {
                 const manifest = await readBoardManifest(boardRootIdentity);
+                // A record without a board identity would fit whatever board appears there later.
+                if (!manifest) throw new Error("The board manifest cannot be read, so the board cannot be trusted. Fix board-manifest.json and try again.");
+                const identity = boardTrustIdentity(manifest);
                 const permissions = manifestPermissions(manifest);
-                const uses = manifest?.uses ?? [];
-                if ((expectedPermissions && !BoardGrant.same(permissions, expectedPermissions))
+                const uses = manifest.uses ?? [];
+                // Stored and shown as the resolved path (backslashes, original case); compare with the key.
+                const stored = this.grants.find(({ root }) => BoardRoot.from(root).equals(boardRootIdentity));
+                const sameBoard = !!stored && (stored.identity === undefined || sameBoardTrustIdentity(stored.identity, identity));
+                if ((stored && !sameBoard && expectedPermissions)
+                    || (expectedPermissions && !BoardGrant.same(permissions, expectedPermissions))
                     || (expectedUses && JSON.stringify(uses) !== JSON.stringify(expectedUses))) {
                     throw new Error("Board permissions changed while the trust dialog was open. Review the updated permissions and try again.");
                 }
-                // Stored and shown as the resolved path (backslashes, original case); compare with the key.
-                const previous = this.grants.find(({ root }) => BoardRoot.from(root).equals(boardRootIdentity));
+                const previous = sameBoard ? stored : undefined; // another board inherits no remembered paths
                 // Only stored paths the user was shown survive. The argument selects among stored values and is
                 // never copied into the record, so the renderer cannot add a grant.
                 const grant: TrustedBoardGrant = {
-                    root: boardRootIdentity.path, permissions, uses: expectedUses ?? uses,
+                    root: boardRootIdentity.path, permissions, uses: expectedUses ?? uses, identity,
                     folderGrants: selectStoredPaths(previous?.folderGrants, acceptedFileAccess?.folderGrants),
                     fileGrants: selectStoredPaths(previous?.fileGrants, acceptedFileAccess?.fileGrants),
                 };
@@ -201,6 +212,52 @@ class BoardTrustService {
             await this.notifyBoardAccessChanged([boardRoot]);
             await applied;
             return [...this.paths];
+        });
+    }
+
+    /** Carry a renamed board's record to its new root. Reads no manifest and grants nothing. */
+    async moveTrust(fromRoot: string, toRoot: string): Promise<string[]> {
+        return this.change(async () => {
+            if (![fromRoot, toRoot].every((root) => typeof root === "string" && path.isAbsolute(root))) {
+                throw new Error("Moving board trust requires absolute root paths.");
+            }
+            const from = BoardRoot.from(fromRoot);
+            const to = BoardRoot.from(toRoot);
+            const record = this.grants.find(({ root }) => BoardRoot.from(root).equals(from));
+            const others = this.grants.filter(({ root }) => !BoardRoot.from(root).equals(from) && !BoardRoot.from(root).equals(to));
+            if (!record && others.length === this.grants.length) return [...this.paths];
+            // A record already stored for the target path belongs to a folder that is gone: replaced, never merged.
+            const next = record ? [...others, { ...record, root: to.path }] : others;
+            await this.saveGrants(next);
+            this.grants = next;
+            this.paths = next.map(({ root }) => root);
+            if (!from.equals(to)) this.dropFromSnapshot(from);
+            const applied = this.publish(await this.rebuild());
+            applied.catch((): undefined => undefined);
+            await this.notifyBoardAccessChanged([from.path, to.path]);
+            await applied;
+            return [...this.paths];
+        });
+    }
+
+    /**
+     * The check before code from a board folder is loaded or started: a folder replaced or a manifest broken
+     * since the last rebuild must not get what the snapshot holds. Never call it inside the trust queue.
+     * Serial per root, so that callers continue in the order they arrived.
+     */
+    recheckBoardAt(boardRoot: string): Promise<void> {
+        const root = BoardRoot.from(boardRoot);
+        return this.rechecks.run(root.key, async () => {
+            await this.ready();
+            // A rebuild that is running has changed the records already, but its consumers still hold the old snapshot.
+            await this.queue.drain();
+            const record = this.grants.find((entry) => BoardRoot.from(entry.root).equals(root));
+            if (!record) return; // bundled or not trusted
+            const manifest = await readBoardManifest(root);
+            const readable = manifest !== null;
+            if (readable !== this.unreadableRoots.has(root.key)
+                && (!manifest || sameBoardTrustIdentity(record.identity, boardTrustIdentity(manifest)))) return;
+            await this.refresh();
         });
     }
 
@@ -254,10 +311,7 @@ class BoardTrustService {
     }
 
     private async rebuild(): Promise<BoardTrustSnapshot> {
-        const trustedSources = await Promise.all(this.paths.map(async (root): Promise<BoardSource> => ({
-            root,
-            manifest: await readBoardManifest(BoardRoot.from(root)),
-        })));
+        const trustedSources = await Promise.all(this.paths.map((root) => this.readTrustedSource(root)));
         const bundledSources = await this.readBundledSources();
         const build = buildBoardTrustSnapshot({
             grants: this.grants,
@@ -265,23 +319,46 @@ class BoardTrustService {
             bundled: bundledSources.enabled,
             disabledBundled: bundledSources.disabled,
         });
-        if (build.reductions.length > 0) {
-            const reductionLogs = build.reductions.flatMap(({ root, permissionChanges }) => permissionChanges
-                ? [appendBoardLog(root, "info", `Board permissions reduced automatically: ${permissionChanges.join(", ")}.`)]
-                : []);
-            await this.saveGrants(build.grants);
+        if (build.identityChanged || build.reductions.length > 0) {
+            // Memory first: a failed save must not leave the old snapshot in force. The next change saves the list.
             this.grants = build.grants;
             this.paths = build.grants.map(({ root }) => root);
-            await Promise.all(reductionLogs.map((entry) => entry.catch((error: unknown) => {
-                console.error("[BoardTrustService] Failed to write a permission-reduction board-log entry", error);
+            await this.saveGrants(build.grants).catch((error: unknown) => {
+                console.error("[BoardTrustService] Failed to save the trusted boards list", error);
+            });
+            const logs = [
+                ...build.ended.map((root) => appendBoardLog(root, "info",
+                    "Another board is at this path now. Its trust was removed; the next open asks again.")),
+                ...build.reductions.flatMap(({ root, permissionChanges }) => permissionChanges
+                    ? [appendBoardLog(root, "info", `Board permissions reduced automatically: ${permissionChanges.join(", ")}.`)]
+                    : []),
+            ];
+            await Promise.all(logs.map((entry) => entry.catch((error: unknown) => {
+                console.error("[BoardTrustService] Failed to write a board-log entry", error);
             })));
         }
         // Publish the current snapshot before access notifications; `recheckBoardWatches` and `BoardBrowserSessions.recheck` read it synchronously.
         this.snapshot = build.snapshot;
-        if (build.reductions.length > 0) {
-            await this.notifyBoardAccessChanged(this.grants.map(({ root }) => root));
+        this.unreadableRoots = new Set(trustedSources.filter(({ manifest }) => !manifest)
+            .map(({ root }) => BoardRoot.from(root).key));
+        if (build.reductions.length > 0 || build.ended.length > 0) {
+            // Watches and browser sessions of an ended root close only when it is named here.
+            await this.notifyBoardAccessChanged([...build.ended, ...this.grants.map(({ root }) => root)]);
         }
         return build.snapshot;
+    }
+
+    private async readTrustedSource(root: string): Promise<BoardSource> {
+        const manifest = await readBoardManifest(BoardRoot.from(root));
+        const unknownRecord = !manifest
+            && this.grants.find((grant) => BoardRoot.from(grant.root).equals(root))?.identity === undefined;
+        return { root, manifest, ...(unknownRecord && await this.folderGone(root) ? { folderGone: true } : {}) };
+    }
+
+    /** Gone while its drive is there. A drive or share that is away is unknown, not gone. */
+    private async folderGone(root: string): Promise<boolean> {
+        const missing = await fs.stat(root).then(() => false, (error: NodeJS.ErrnoException) => error.code === "ENOENT");
+        return missing && fs.stat(path.parse(root).root).then(() => true, () => false);
     }
 
     private async readBundledSources(): Promise<{ enabled: BoardSource[]; disabled: DisabledBundledBoard[] }> {

@@ -287,6 +287,12 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
         await this.pullAfterMutation();
     }
 
+    /** Carry a renamed board's trust record to its new root. Grants nothing. */
+    async move(fromRoot: string, toRoot: string): Promise<void> {
+        await api.moveBoardTrust(fromRoot, toRoot);
+        await this.pullAfterMutation();
+    }
+
     async revokeFileAccessGrant(root: string, kind: "folder" | "file", canonicalPath: string): Promise<void> {
         await api.revokeBoardFileAccessGrant(root, kind, canonicalPath);
         await this.pullAfterMutation();

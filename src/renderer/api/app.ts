@@ -14,12 +14,12 @@ import {
 import { runAppStartupPhase, type AppStartupContext } from "./app-startup";
 import type { PagesModel } from "./pages/PagesModel";
 import type { ILinkData } from "./types/io.link-data";
-import { readBrowserSessionId } from "../../shared/browser-session/session-window-arguments";
+import { windowIdentity } from "./window-identity";
 
 // Note: IApp (.d.ts) is the script-facing interface for Monaco IntelliSense.
 // App class has additional internal methods and rich internal types.
 class App {
-    private readonly _isSessionWindow = readBrowserSessionId(process.argv) !== undefined;
+    private readonly _isSessionWindow = windowIdentity.isSessionMode;
     private _version = "";
     private _initialized = false;
     private _setupInitialized = false;

@@ -35,7 +35,7 @@ status.
 | `TOneState<T>` | Simple reactive value (standalone or inside a model) | Anywhere |
 | `TGlobalState<T>` | Application-wide state intent marker | `api/` modules |
 | `TComponentState<T>` | Component-scoped state | `TComponentModel` instances |
-| `TModel<T>` | Stateful business logic (non-React) | Models, services |
+| `TModel<T>` | Stateful business logic | Models, services |
 | `TComponentModel<T, P>` | Component model with props, state, handlers, and synchronously maintained derived fields; driven by an explicit lifecycle adapter | `VanillaView` classes |
 | `TDialogModel<T, R>` | Dialog/modal with async result | Dialogs |
 | `EditorModel<T, R>` | Editor instance (every editor subclasses this) | Editors |
@@ -295,6 +295,8 @@ removed, `model.dispose()` runs and then the result promise resolves (also when 
 registered with `own()`. `runBusy(flag, work, onError)` is the busy and retry block: the flag stays set on success and
 is cleared on a failure, and the message to the user stays with the caller.
 
+The steps for a new dialog are in [Adding a dialog](../standards/component-guide.md#adding-a-dialog).
+
 ### ComponentQueue
 
 `ComponentQueue` is the model-to-view mailbox for imperative commands that do not belong in
@@ -372,7 +374,7 @@ interface IPipeDescriptor {
 
 **Non-persistent transformers:** `DecryptTransformer` is marked `persistent: false` — it is excluded from serialized descriptors. After restart, encrypted files show as encrypted (user must re-enter password).
 
-**Pipe registry:** `src/renderer/content/registry.ts` maps type strings to factory functions for deserialization (`createPipeFromDescriptor()`).
+**Pipe registry:** `src/renderer/content/registry.ts` maps type strings to factory functions for deserialization; `createPipeFromDescriptor()` in `ContentPipe.ts` builds a pipe with them.
 
 ## Disposable Pattern
 
@@ -564,6 +566,13 @@ renderer state primitive. `api/ui-preferences.ts` hydrates a validated scalar sn
 write updates that cache immediately and sends the last value as-is to the main process for
 best-effort JSON persistence. Page-specific persisted state still wins during restore; learned
 preferences are used only when a genuinely new page first creates its lazy layout model.
+
+### Settings storage
+
+Configuration that a user or an agent may read and edit belongs in `appSettings.json`, including lists such as
+`tab-recent-languages` and default choices such as `browser-search-engine`. Window and UI geometry belongs in
+`uiPreferences`. The schema and migration are in `settings-schema.ts`; scalar preference access is owned by
+`ui-preferences.ts`.
 
 ## Using State in Components
 

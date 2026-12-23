@@ -6,6 +6,16 @@ How sidebar panels work in Persephone. Covers registration, lifecycle hooks, nav
 
 ---
 
+## Which sidebar
+
+| | Page sidebar | Menu Bar |
+|---|---|---|
+| Belongs to | one page | the window |
+| Shows | panels of the page's editors (`secondaryView`) | built-in and user folders |
+| Registered in | `secondaryViewRegistry` rows in `editors/register-editors.ts` | `BuiltinFolderId` and `MENU_BAR_BUILTIN_FOLDERS` in `api/menu-bar.ts`; a row in `BUILTIN_FOLDER_UI` in `ui/sidebar/menu-bar-folder-ui.ts` |
+| Views | `editors/base/secondary-views/` and each editor's folder | `ui/sidebar/` |
+| To add one | [section 11](#11-adding-a-new-secondary-editor) | the three places above |
+
 ## Overview
 
 PageModel owns attached editors in `editors[]`; its `panelEditors` projection selects those contributing sidebar panels. In the legacy diagrams below, `secondaryViews[]` denotes this projection rather than a stored array. Secondary views can be separate models (like ExplorerEditor) or the mainEditor itself (like ArchiveEditorModel when browsing an archive).
@@ -439,7 +449,7 @@ A refs tree built by `git-refs-tree.ts` (`buildRefsTree`) from the `GitRefs` DTO
 
 The working-tree view: unstaged (top) + staged (bottom) `FileGrid`s split by a `Splitter`.
 
-- **Stage / unstage / commit.** A bar above the Staged grid carries a "Commit" button (left) + the stage/unstage arrows (right). Commit opens the modal `showCommitDialog` (`ui/dialogs/CommitDialog.ts`) — an editable branch field, required unless HEAD is detached (red border when a required one is empty, via the UIKit `Input` `invalid` prop) + editable author Name/Email (prepopulated from git config) + message. The author identity is applied as a per-commit `-c` override (no config file is written); the `buttons` array is forward-compatible for a future "Commit and Push".
+- **Stage / unstage / commit.** A bar above the Staged grid carries a "Commit" button (left) + the stage/unstage arrows (right). Commit opens the modal `showCommitDialog` (`api/dialogs/CommitDialog.ts`, view `ui/dialogs/CommitDialogView.ts`) — an editable branch field, required unless HEAD is detached (red border when a required one is empty, via the UIKit `Input` `invalid` prop) + editable author Name/Email (prepopulated from git config) + message. The author identity is applied as a per-commit `-c` override (no config file is written); the `buttons` array is forward-compatible for a future "Commit and Push".
 
   The dialog **drives the commit itself** and is git-agnostic: the caller injects an `onAction` callback (which calls `model.changes.commit(message, identity, branch, openedBranch)`), and the dialog gates closing on it via `TDialogModel.canClose` — staying open on failure (e.g. an invalid or duplicate branch name) for a fix-and-retry, closing only on success, with its action buttons disabled while in flight (`committing`). The model compares the field with the branch checked out at that moment: the same name commits to it (an empty one keeps a detached HEAD detached); another name creates **and checks out** that branch first (`git switch -c`, which carries the staged index). If the field was not touched and HEAD moved while the dialog was open, nothing is committed and the user is told. The dialog compares the edited value against the open-time branch (`originalBranch`) and relabels the action button **"Create Branch & Commit"** in that case (the button's action identity stays `"Commit"`).
 - **Stage/unstage/reset** are also available via double-click and a right-click context menu on the file grid (`FileGrid`). `git-change-paths.ts` says which paths a change touches (only the unstage of a rename also names the old path) and which resets delete the file (`?`, unstaged `A`). `working-copy-discard-guard.ts` refuses the whole reset before anything changes when it would destroy a file the user did not select.

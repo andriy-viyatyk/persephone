@@ -289,9 +289,6 @@ written; the doc carries the research notes.
 - [ ] **Console output of a top-level script is not forwarded to the Log View after `ui`:** `console` is bound before `ui` is first read, though docs say it is forwarded. (US-2483)
 - [ ] **A `call` that blocks the window's event loop for more than 30 s still loses its result** ("Request timeout"): main could make the run id and
   send it with the request, so the renderer can keep a result whose request has ended. (EPIC-261)
-- [ ] **The production bundle depends on an import order:** `api/window` and `api/window-screen` import each other, and `window` creates a
-  `WindowScreen` while it loads. When `ScriptContext` loaded `AppWrapper` before `api/pages`, dev worked and the packaged app did not start.
-  The order is back, with a comment; break the cycle, and start the built app once at the end of each epic. (EPIC-261)
 
 ### Follow-ups from EPIC-263 (app lifecycle and page moves)
 
@@ -307,6 +304,16 @@ written; the doc carries the research notes.
 - [ ] **A notification hides a running progress overlay for two seconds**, so the window is not blocked then (`ProgressOverlayView`).
 - [ ] **Link Script Library accepts a relative path** and creates it under the app's working folder.
 - [ ] **`assets/guides/scripting/api/ui.md` shows `addScreenLock` and `createProgress` as synchronous**; both return a promise.
+
+### Follow-ups from EPIC-267 (documents and board trust)
+
+- [ ] **Data of a board belongs to its folder path only:** the board storage folder and the `board://` origin data (localStorage, IndexedDB)
+  survive Unregister, and another board that is trusted later at the same path can read them. Use the identity of the trust record. (US-2509)
+- [ ] **A folder that is replaced while the "Trust this board?" dialog is open** is trusted under its new name when it asks for the same
+  permissions. Send the shown identity with the answer. (US-2509)
+- [ ] **Names in architecture pages that the code does not have any more** (not React): for example `AutoloadReloadButton` (`scripting.md`),
+  `LinkItemList`, `MarkdownBody` (`context-menu.md`), `_openArchive`, `pendingSecondaryDescriptors` (`secondary-views.md`), `ensurePipeOwner`,
+  `IPageInfo` (`pages-architecture.md`), `attachEditorToPage` (`editors.md`). `docs-check` can check symbols there once they are fixed. (US-2522)
 
 ### Test runner follow-ups from US-2327
 

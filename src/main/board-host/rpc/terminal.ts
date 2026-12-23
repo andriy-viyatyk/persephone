@@ -47,6 +47,7 @@ export function createTerminalHandlers() {
                 } catch (error: unknown) {
                     throw asBoardRpcError(error);
                 }
+                await boardTrustService.recheckBoardAt(entry.root);
                 requireLiveFrame(entry, token);
                 if (entry.hostWebContents !== hostWebContents) {
                     throw new BoardRpcError("cancelled", "The board host changed before the terminal could launch.");

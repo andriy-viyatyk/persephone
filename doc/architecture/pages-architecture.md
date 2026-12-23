@@ -15,19 +15,53 @@ lock, and calls `setupMainProcess()` from `src/main/main-setup.ts`. The renderer
 Monaco NLS first, then synchronously installs the saved theme before loading the app, IPC API, and
 settings. It starts one renderer-index import and passes its promise to `app.startup()`, whose
 bootstrap phase waits for that import together with `app.init()` and `app.initSetup()` before any
-services start. See [Bootstrap Sequence](overview.md#bootstrap-sequence) for the ordered startup
-table and its constraints.
+services start. [Startup details](#startup-details) lists the ordered phases; [the overview](overview.md#bootstrap-sequence)
+has the short form.
 
 The remaining phases load app services and settings, initialize registries and the renderer RPC
 queue before restoring pages, then register and initialize event handlers before marking RPC ready.
 Independent background services remain non-blocking. A deferred callback starts Mneme status and
 connection plus autoload scripts after 1.5 seconds. Before mounting, board-mode windows open and
-lock their requested board page, then dispatch startup inputs.
+lock their requested board page, then dispatch startup inputs. The kind of window (board or browser session) is
+fixed by its launch arguments: `windowIdentity` (`api/window-identity.ts`). Page code imports it, not `api/window`.
 
 Bootstrap schedules `api.windowReady()` on a zero-delay timer and returns `renderer/index.ts`'
 `mount` callback. `startRenderer()` invokes that callback before the timer fires. The shell and editor
 views use native `VanillaView` classes; browser pages own Chromium `<webview>` elements and board
 pages host board content in an iframe.
+
+### Startup details
+
+**Renderer entry.** `src/renderer.ts` imports `renderer/i18n/startup.ts` synchronously, so the locale, language-pack
+catalogs and UIKit text overrides are ready before views are created. It awaits `loadMonacoNls()`
+(`renderer/i18n/monaco-nls.ts`) before any import that can load Monaco. The loader imports the languages Monaco
+ships explicitly; other locales leave Monaco's widgets in English. Tab titles of the app are formatted by functions in
+`editors/tab-title-registry.ts` and exposed as `EditorModel.displayTitle`; stored and API titles stay English.
+
+**Main process.** `setupMainProcess()` sets permission and protocol policy, initializes main-owned trust state,
+registers services and IPC handlers, and creates windows when Electron is ready. `src/main/main-services.ts` orders
+the service starts at the setup boundaries around certificate selection and IPC registration, then after CDM
+readiness. A failed start of a row marked `required` shows the error and ends the app; any other failure is logged.
+`src/main/app-lifecycle.ts` owns start, quit and disposal: a second launch or pipe message waits until the app has
+started and while a quit is in progress, and everything is disposed once, on `will-quit`. The disposers (listed in
+`main-services.ts`) all start, each isolated from the others' failures, then pending saves are awaited, within one
+time limit. `OpenWindows` creates no window and writes no window list before it has read the saved one.
+
+**Phases** (`src/renderer/api/app-startup.ts`). The entry passes the renderer index import to `app.startup()`; the
+renderer index also registers the shell's link context-menu contributions first.
+
+| Phase | Work |
+|---|---|
+| `bootstrap` | Waits for the renderer index, `app.init()` and `app.initSetup()` before any service starts |
+| `services` | Typed app services (`app.initServices()`), UI preferences, module-service status, filesystem and settings readiness, board variable and keep-awake watchers, theme and custom-theme storage; published boards, the board install registry, the board Git catalog and registered tools start in the background |
+| `before-pages` | Waits for settings, loads the board and editor registries, installs the renderer RPC queue, restores pages |
+| `events` | Registers trust, navigation, alert and content handlers in order, starts the four event services in parallel, marks renderer RPC ready, applies settings effects; then voice typing, the browser sessions mirror and Mneme exit notices |
+| `deferred` | After 1.5 s: Mneme status and connection, then autoload scripts; failures are reported and block nothing |
+| `before-mount` | Board-mode windows open and lock their board page; startup inputs are dispatched; an empty page is made if needed |
+
+The settings effects apply immediate effects after settings load and keep their own 1.5 s delay for MCP, Mneme and
+clipboard. `app.initServices()` also fills the renderer's synchronous UI-preference cache from the main-process JSON
+owner over typed IPC, before `app.initPages()`; writes update the cache at once and persist best-effort.
 
 ```mermaid
 graph TD
@@ -163,6 +197,10 @@ attach content again.
 Consumers that operate on tabs must therefore use the `PageModel` identity rather than treating a
 missing main editor as a missing page.
 
+A text document reaches the window's pages through its page: `page.documentPages` (`api/pages/document-pages.ts`,
+set by `PagesModel.attachPage`) shows the page, writes the session and opens Compare with the disk version. The text
+host does not import `api/pages`.
+
 ### Pin sides and the right-page popover
 
 `pinSide` is `"left"`, `"right"`, or `undefined`. The `pinned` boolean remains a compatibility
@@ -269,7 +307,7 @@ second app-level confirmation protocol.
 placeholder per page and appends each placeholder directly to its manager root. A page view is
 constructed only after its page becomes active (or has been active before), then its root is
 mounted directly in the placeholder. `PageSlot` has one native arm, and `PageManagerView` uses the
-same native slot contract for browser internal tabs; there is no page-manager React arm. Native
+same native slot contract for browser internal tabs. Native
 page views dispose synchronously after the placeholder is detached. This prevents iframes,
 webviews, and canvas elements from reloading when pages are closed, reordered, grouped, or
 ungrouped. Placeholders are never reparented (moved between containers) — grouping is achieved

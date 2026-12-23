@@ -15,7 +15,7 @@ import { editorRegistry } from "../../editors/base/editorRegistry";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import { RestoreFailedEditor } from "../../editors/restore-failed/RestoreFailedEditor";
 import { attachExplorer } from "../../editors/explorer/page-explorer";
-import { appWindow } from "../window";
+import { windowIdentity } from "../window-identity";
 import { fs as appFs } from "../fs";
 import { editorCache } from "../editor-cache";
 import { PageModel } from "./PageModel";
@@ -70,7 +70,7 @@ export class PagesPersistenceModel {
     private keepFailureReported = false;
 
     saveState = async (): Promise<void> => {
-        if (!this.restored || appWindow.isEphemeral) return;
+        if (!this.restored || windowIdentity.isEphemeral) return;
         // A draft is on disk before the state says `modified`. Failures are reported by the draft store.
         await Promise.allSettled(this.model.state.get().pages.flatMap((page) => page.editors)
             .map(async (editor) => editor.contentHost?.drafts.flushOnce()));
@@ -82,7 +82,7 @@ export class PagesPersistenceModel {
      * finished, or an unread session could not be kept aside. A window that keeps no state answers true.
      */
     writeState = async (): Promise<boolean> => {
-        if (appWindow.isEphemeral) return true;
+        if (windowIdentity.isEphemeral) return true;
         if (!this.restored) return false;
 
         const { pages, leftRight } = this.model.state.get();
@@ -137,7 +137,7 @@ export class PagesPersistenceModel {
     saveStateDebounced = debounce(this.saveState, 500, () => this.restored);
 
     restoreState = async () => {
-        if (appWindow.isEphemeral) return;
+        if (windowIdentity.isEphemeral) return;
         const filePath = await appFs.dataFileName(openFilesNameTemplate);
         let read = await onDataPath(filePath, () => readOrKeepAside(filePath, parseWindowState));
         for (let retry = 0; read.status === "locked" && retry < SESSION_READ_RETRIES; retry++) {
@@ -351,7 +351,7 @@ export class PagesPersistenceModel {
      */
     init = async () => {
         try {
-            if (!appWindow.isEphemeral) await this.restoreState();
+            if (!windowIdentity.isEphemeral) await this.restoreState();
         } finally {
             this.restored = true;
         }

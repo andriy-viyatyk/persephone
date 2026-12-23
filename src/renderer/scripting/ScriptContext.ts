@@ -3,8 +3,6 @@ import type { ScriptOrigin } from "./script-origin";
 import { isAgentCaller } from "./script-origin";
 import type { AgentTipCollector } from "./ai-vision/agent-tip-collector";
 import type { EditorModelInstance as EditorModel } from "../editors/base";
-// Before AppWrapper: it loads api/pages first, which api/window needs (a cycle through api/window-screen; the production
-// bundle fails at startup with "WindowScreen is not a constructor" in the other order).
 import { ScriptUi, serializeArg } from "./script-ui";
 import { AppWrapper } from "./api-wrapper/AppWrapper";
 import { PageWrapper } from "./api-wrapper/PageWrapper";

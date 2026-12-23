@@ -27,13 +27,13 @@ async function closeOwnedPages(ctx, pageIds) {
     const pages = await ctx.app.pages.all;
     for (const page of pages.filter((candidate) => pageIds.has(candidate.id))) {
         if (page.pinned || page.pinSide) await ctx.app.pages.unpinTab(page.id);
-        const closed = await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("pages.closePage", [page.id], { dialog: true });
+        const closed = await ctx.call("pages.closePage", [page.id], { dialog: true });
         if (closed?.pending) {
             await ctx.waitFor(
                 (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
                 (title) => title === "Unsaved Changes",
             );
-            await /* ctx.call remains because the app stand-in cannot pass call options such as dialog or maxLength. */ ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
         }
         await ctx.waitFor((activeContext) => activeContext.app.pages.all, (remaining) => !remaining.some((candidate) => candidate.id === page.id));
     }

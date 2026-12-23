@@ -11,6 +11,8 @@
  *
  *     tor-src://<partition>/?u=<encodeURIComponent(originalUrl)>
  *
+ * The target travels in `?u=` because Chromium canonicalizes the path of a standard scheme.
+ *
  * Deliberately NOT restricted to images — it is a generic "fetch this through
  * that Tor partition" primitive, hence the name. The three guards below are what
  * keep it safe, and they are load-bearing:

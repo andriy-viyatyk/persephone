@@ -1,7 +1,7 @@
 import type { IContentPipe, IPipeDescriptor, IPipeStage } from "../api/types/io.pipe";
 import type { IProvider, IProviderStat, IPipeStageStatus, ProviderWatchDetails } from "../api/types/io.provider";
 import type { ITransformer } from "../api/types/io.transformer";
-import { createProviderFromDescriptor } from "./registry";
+import { createProviderFromDescriptor, createTransformerFromDescriptor } from "./registry";
 import { decodeBuffer, encodeString } from "../core/utils/text-encoding";
 import { FileProvider } from "./providers/FileProvider";
 import { ArchiveTransformer } from "./transformers/ArchiveTransformer";
@@ -343,6 +343,12 @@ export class ContentPipe implements IContentPipe {
             for (const listener of [...this.statusListeners]) listener();
         }, wait);
     }
+}
+
+export function createPipeFromDescriptor(descriptor: IPipeDescriptor): IContentPipe {
+    const provider = createProviderFromDescriptor(descriptor.provider);
+    const transformers = descriptor.transformers.map(createTransformerFromDescriptor);
+    return new ContentPipe(provider, transformers, descriptor.encoding);
 }
 
 /** Create a content pipe from a provider and optional transformers. */

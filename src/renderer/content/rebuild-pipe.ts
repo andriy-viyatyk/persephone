@@ -1,8 +1,7 @@
 import type { IContentPipe } from "../api/types/io.pipe";
-import { ContentPipe } from "./ContentPipe";
+import { ContentPipe, createPipeFromDescriptor } from "./ContentPipe";
 import { FileProvider } from "./providers/FileProvider";
 import "./builtin-schemes";
-import { createPipeFromDescriptor } from "./registry";
 import { resolveUrlToPipeDescriptor } from "./link-utils";
 import { isSchemeRegistered, resolveRegisteredSourcePath, schemeOf } from "./scheme-registry";
 import type { ILinkData } from "../../shared/link-data";

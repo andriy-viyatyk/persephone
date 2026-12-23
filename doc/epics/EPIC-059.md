@@ -89,7 +89,7 @@ each editor's own conversion, not deferred to an epic that does not exist.
 **5. Emotion never enters `editors/`, and it is not because the styles were converted.** Zero Emotion
 importers, 4 `.css` files, and **103 literal `style={{…}}` sites across 35 files** — measured
 geometry, third-party handles and content presentation, which
-[styling-inventory.md](../architecture/styling-inventory.md) already classifies as legitimately
+styling-inventory.md already classifies as legitimately
 editor-local. Epic A's token work is therefore not a prerequisite for any editor, and Epic F's Emotion
 uninstall does not wait on Epic E.
 

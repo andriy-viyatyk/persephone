@@ -129,8 +129,8 @@ and `click` always fails. Before EPIC-084's `/review`, `dialogs[i]` *threw* in t
 broke every open dialog at once. If a test ever sees `UnknownDialog`, that is a missing adapter to
 add — not a failure of the node.
 
-The 14 renderer dialog adapters are inventoried in
-[doc/tasks/US-1298-dialogs-node/README.md](../../doc/tasks/US-1298-dialogs-node/README.md).
+The renderer dialog adapters are in
+`src/renderer/scripting/ai-vision/dialogs/`.
 A dialog with no test here is not untested code — it shares one adapter mechanism and one
 `click`/`cancel` path — but a dialog whose *buttons* or *close mapping* is unusual deserves a test
 of its own.

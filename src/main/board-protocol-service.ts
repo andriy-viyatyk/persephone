@@ -292,7 +292,10 @@ async function serveBoardFile(request: Request): Promise<Response> {
     const root = hostToRoot.get(host);
     if (!root) return new Response("No board registered", { status: 404 });
 
+    // The folder may hold another board than the one the grant belongs to; nothing of it is served then.
+    await boardTrustService.recheckBoardAt(root);
     const grant = await boardTrustService.getGrant(root);
+    if (!grant) return new Response("Not found", { status: 404 });
     const confined = grant?.isDeclared() || (await readBoardManifest(BoardRoot.from(root)))?.permissions.kind === "flags";
     let rel: string;
     try {

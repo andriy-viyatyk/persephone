@@ -158,6 +158,9 @@ export function initBoardHandlers(): void {
                 acceptedFileAccess,
             );
         },
+        moveBoardTrust: async (_event, fromRoot: string, toRoot: string): Promise<string[]> => {
+            return boardTrustService.moveTrust(fromRoot, toRoot);
+        },
         getBoardSnapshot: async (): Promise<BoardSnapshot> => {
             // refresh() re-reads manifests (agents edit them on disk) and republishes;
             // an unchanged result keeps its revision.

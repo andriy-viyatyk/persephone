@@ -28,12 +28,12 @@ export default [
             previousLinkBehavior = await ctx.app.settings.get("link-open-behavior");
             await ctx.app.settings.set("link-open-behavior", "internal-browser");
             const before = await ctx.app.pages.all;
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Ctrl+O"], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Ctrl+O"], { dialog: true });
             await waitForDialog(ctx, "dialogs[0].title", (title) => title === "Open");
             ctx.expect(await ctx.callText("dialogs[0].message", undefined, { dialog: true })).toBe("Paste file path, URL, or cURL command");
             const url = ctx.httpUrl("/echo?source=us2036-dialog");
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.type", ['[data-name="open-url-input"]', url], { dialog: true });
-            await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Open"], { dialog: true });
+            await ctx.call("window.screen.type", ['[data-name="open-url-input"]', url], { dialog: true });
+            await ctx.call("dialogs[0].click", ["Open"], { dialog: true });
 
             const openedPages = await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => pages.filter((page) => !before.some((old) => old.id === page.id)).length > 0
                 ? pages.filter((page) => !before.some((old) => old.id === page.id))
@@ -51,9 +51,9 @@ export default [
         }
 
         const beforeCancel = await ctx.app.pages.all;
-        await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("window.screen.pressKey", ["Ctrl+O"], { dialog: true });
+        await ctx.call("window.screen.pressKey", ["Ctrl+O"], { dialog: true });
         await waitForDialog(ctx, "dialogs[0].title", (title) => title === "Open");
-        await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
+        await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
         const afterCancel = await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => pages.every((page) => beforeCancel.some((old) => old.id === page.id)));
         ctx.expect(afterCancel.map((page) => page.id)).toEqual(beforeCancel.map((page) => page.id));
     }),

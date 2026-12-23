@@ -24,7 +24,12 @@ export async function readBoardManifest(root: BoardRoot): Promise<NormalizedBoar
         cache.set(root.key, entry);
     }
     const manifest = await entry.manifest;
-    return manifest ? structuredClone(manifest) : null;
+    if (!manifest) {
+        // A file locked or half written for a moment must be read again, not remembered as "no manifest".
+        if (cache.get(root.key) === entry) cache.delete(root.key);
+        return null;
+    }
+    return structuredClone(manifest);
 }
 
 async function loadManifest(file: string): Promise<NormalizedBoardManifest | null> {

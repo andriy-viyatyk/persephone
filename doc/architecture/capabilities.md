@@ -58,6 +58,15 @@ agent-enabled methods and eligible providers. A channel is discovery-only for ag
 invocable through the agent tree. Agent calls may pin a provider without changing the user's
 provider preference.
 
+## Platform `open` capabilities
+
+A caller can ask for a page or editor without importing an editor module or building a page. The platform `open` ids
+are `text.open` and `content.view` (representations `svg`, `html`, `markdown`, `mermaid`, `grid`, `log`).
+They create the declared built-in editor page, and page-producing calls return a `pageId`. Bundled boards declare
+`image.edit` and `diagram.edit` (Excalidraw) and `http.request.open` (REST Client); `diagram.edit` may return a
+conversion-failed result. Enabled board declarations may own editing handlers too. Bundled declarations are loaded
+from the shipped manifests and use manifest grants.
+
 ## Snapshot eligibility, trust and resolution
 
 [`src/main/board-trust-service.ts`](../../src/main/board-trust-service.ts) builds authoritative
@@ -122,13 +131,12 @@ calls/channels, while `AudioBackend` adapts the audio service. For `open`, main 
 `open-dispatch-server.ts` validates platform payloads and dispatches to a built-in editor handler
 or `BoardCapabilityDispatcher`. The RPC propagates cancellation to the renderer; its request has no
 second timeout because the router owns the deadline (`RENDERER_REQUEST_NO_TIMEOUT`). The renderer
-RPC's dedicated cancel channel replaces the former `eCapabilityOpen`, `eCapabilityOpenCancel` and
-`eCapabilityOpenResult` event sequence and its `BoundOpenSettlement` type.
+RPC has its own cancel channel.
 
 ### Board link handlers
 
 A board may declare `linkHandlers` to bind one or more URL schemes to one of its own capabilities
-with an `open` method. The renderer's `BoardLinkHandlerRegistry` registers accepted claims after
+with an `open` method. `commitBoardLinkHandlers` (`api/boards/board-link-handler-registry.ts`) registers accepted claims after
 content-provider schemes, so a provider claim wins and the first accepted handler claim owns a
 scheme. Reserved or already-owned claims are reported as registration issues. When a link resolves,
 the shared pipeline records a capability action pinned to the claiming board and passes the URL and
@@ -141,6 +149,46 @@ window receives the open. Concurrent cold opens for one board share a temporary 
 The router only selects a destination: capability resolution and authorization still bind the call to
 the claiming board, and intent delivery continues through the existing `capabilityOpen` RPC. This
 internal routing option is not part of the public `CapabilityInvokeOptions` scripting type.
+
+## Where one call goes
+
+A board page calls a method that another board's service answers. Files are under `src/`.
+
+| # | File | Symbol | Does |
+|---|---|---|---|
+| 1 | `board-shim/capability-api.ts` | `getCapability` | asks for the provider, builds the request |
+| 2 | `shared/capability-client.ts` | `createCapabilityProxy` | method proxy |
+| 3 | `board-shim/main-port-channel.ts` | `rpc` | request id, port post |
+| 4 | `ipc/board-bridge/port-protocol.ts` | `BoardPortMethods` (`capabilityInvoke`) | the contract |
+| 5 | `main/board-host/BoardBridgeConnection.ts` | port listener, `capabilities` | the frame's `CapabilityClient` and identity |
+| 6 | `main/board-host/rpc/dispatch.ts`, `table.ts`, `capabilities.ts` | `handleBoardMessage`, `capabilityHandlers` | live-frame gate and handler |
+| 7 | `main/capability-client.ts` | `CapabilityClient.invoke` | validation, duplicate ids, cancel, bind |
+| 8 | `main/capability-router.ts` | `invoke`, `invokeCall` | authorization, JSON check |
+| 9 | `main/capability-invocation.ts` | `CapabilityInvocation` | deadline, handler slot, cycle, watches, re-authorization |
+| 10 | `main/capability-registry.ts` | `capabilityRegistry` | registrations and board lookup |
+| 11 | `main/capability-backend-registry.ts` | `getBackend` | backend by kind |
+| 12 | `main/board-service-backend.ts` | `BoardServiceBackend.call` | wire context and message |
+| 13 | `main/module-service-supervisor.ts` | `callCapability` | service record |
+| 14 | `main/module-service/capability-client-adapter.ts` | `ServiceCapabilityClientAdapter` (`call`, `handleResult`) | starts the service, matches the reply |
+| 15 | `main/module-service/process.ts` | `ModuleServiceProcess` | posts to and receives from the process |
+| 16 | `module-service-host/index.ts` | parent message switch | routes to the host |
+| 17 | `module-service-host/capabilities.ts` | `createCapabilityHost`, `runCall` | runs the handler |
+
+`main/board-bridge.ts` wires 5 and 6 when the port is made. Types: `shared/capability-contract.ts`,
+`ipc/capability-bus-channels.ts`, `ipc/module-service-channels.ts`, `main/capability-backend.ts`. Other callers
+enter at step 7: a window through `ipc/main/capability-handlers.ts` (`capabilityClientForWindow`), a service
+through `capability-client-adapter.ts` (`handleClient`).
+
+**A `channel` method adds:** `main/channel-delivery.ts`, `main/module-service/channel-broker.ts`,
+`ipc/renderer/api.ts` (`onBoardServiceChannel`), `renderer/editors/board/frame/BoardFrameSession.ts` (forwards the
+port), `board-shim/service-api.ts` (`waitForServiceChannel`), `board-shim/service-port-inbox.ts`,
+`shared/service-channel.ts`, and `main/capability-resume/` when the method is resumable.
+
+**An `open` method replaces steps 11-17 with:** `ipc/renderer-rpc.ts`, `main/renderer-rpc.ts`,
+`renderer/api/renderer-rpc.ts`, `renderer/api/capabilities/open-dispatch-server.ts`, then either
+`builtin-open-handlers.ts` with `platform-payload-validators.ts`, or `BoardCapabilityDispatcher.ts`,
+`board-capability-frame-adapter.ts`, `editors/board/frame/board-frame-composition.ts`, `BoardFrameEndpoint.ts` and
+the shim's `capabilities.intent` handler. `main/board-link-window-router.ts` picks the window for link handlers.
 
 ## Method routing
 
@@ -175,9 +223,32 @@ from callers without a board-page owner retain their existing teardown behavior.
 `BoardOwnerLifetime` (whose release runs the owner's `BoardOwnerScope`) coordinates releases with the page-move hand-off so source-window teardown
 does not release a page that the target has restored.
 
+## Add a main-owned provider
+
+`terminal@1` (the smaller one) and `audio@1` are main-owned. `certificate.view` is not: a board provides it.
+"Silent" means that no compile or lint error appears when the step is forgotten.
+
+| # | Step | If forgotten |
+|---|---|---|
+| 1 | `shared/capability-constants.ts`: the platform id | compile error where it is used |
+| 2 | `shared/platform-capabilities.ts`: methods table, `PLATFORM_BACKEND_CAPABILITIES` row, `CapabilityBackendKind` | **silent** without the row: every call gets `no-handler` |
+| 3 | `shared/capability-contract.ts`: a one-word id is already refused by the id pattern (`terminal` is the exception); add the legacy check in `validateLegacyCapabilityDeclaration`. `capability-registry.ts` drops board rows for a backend-owned id (`isBoardDeclarable` exempts `terminal`) | **silent** |
+| 4 | `shared/board/board-service-declarations.ts`: whether a board may name the id in `uses` or provide it | **silent**: the manifest entry is rejected as invalid at run time |
+| 5 | `main/<name>-service.ts`: own registration check and `assertCallerUses`, `call`, channel open (`MainChannelTable`, `deliverConsumerPort`, `capability-resume/resumable-open.ts`) | **silent**: a missing check is not reported |
+| 6 | `main/<name>-backend.ts`: implements `CapabilityBackend` | compile error where it is registered |
+| 7 | `main/capability-backend-registry.ts`: dependency and `registerBackend` | **silent** without `registerBackend`: a call gets `no-handler`, a channel `rejected` |
+| 8 | `main/main-services.ts`: service row (start, dispose) and the backend in the "capability routing" row | the backend is a compile error if the dependency field exists; the service row is **silent** |
+| 9 | `renderer/api/boards/board-permission-copy.ts`: trust dialog text | **silent** |
+| 10 | `board-shim/capability-api.ts`: client adapter, when the proxy result differs from the channel | **silent** |
+| 11 | A hidden window or a utility host (`audio.html` input, `terminal-host` entry): build entry in `scripts/dev.mjs` and `scripts/build-prod.mjs`, resource and file exclusion in `electron-builder.yml` | **silent** until the packaged app |
+| 12 | The contract page under `assets/guides/` | **silent** |
+
+The registration itself needs no edit in `capability-registry.ts`: it is built from
+`PLATFORM_BACKEND_CAPABILITIES`.
+
 ## Platform-owned `audio@1` methods
 
-Microphone capture accepts `processing: "raw"` as of bridge 1.53.0. Raw and default requests use
+Microphone capture accepts `processing: "raw"`. Raw and default requests use
 separate source keys; direct browser capture remains outside the audio service. Managed default
 capture uses the DTLN cleaning worker when enabled in settings. A default processed capture may
 also request shared loopback cancellation: while that reference is requested, capture runs DTLN
@@ -344,8 +415,7 @@ Legacy APIs remain compatibility projections, not the unified provider API:
   interfaces and streaming channels. Their discovery and wire protocol are not replaced by named
   capability methods; they continue to be governed by service trust and the v1 service contract.
 
-The former renderer `CapabilityBus` and `registerCapabilityTransport` injection are removed: the
-renderer no longer owns capability deadlines, payload limits, outstanding-call counters or cycle
+The renderer owns no capability deadlines, payload limits, outstanding-call counters or cycle
 checks. `capability-bus-channels.ts` remains a shared type module for capability requests, outcomes
 and board intents; it is not a second invocation pipeline. Legacy wrappers are projections over the
 main-owned registry and router. Do not use their result projection as the contract for

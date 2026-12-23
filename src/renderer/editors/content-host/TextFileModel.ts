@@ -18,7 +18,7 @@ import { SourceSync, type SaveProblemMode, type SourceStamp } from "./SourceSync
 import type { HostDescriptor } from "../../../shared/persistence";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { IPageHost } from "../../api/pages/IPageHost";
-import { createPipeFromDescriptor } from "../../content/registry";
+import { createPipeFromDescriptor } from "../../content/ContentPipe";
 
 export interface TextFileEditorModelState extends IEditorState {
     content: string;

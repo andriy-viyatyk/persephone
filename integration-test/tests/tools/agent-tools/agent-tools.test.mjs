@@ -61,7 +61,6 @@ async function removeFixtureDirectory(ctx, folder) {
 
 async function cancelPendingDialog(ctx) {
     try {
-        // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
         await ctx.call("dialogs[0].cancel", [], { dialog: true });
     } catch {
         // There may be no pending dialog.
@@ -105,23 +104,17 @@ process.exitCode = 7;
 `;
 
 async function registerToolset(ctx, name, folder) {
-    // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
     const pending = await ctx.call("tools.createToolset", [name, folder], { dialog: true });
     ctx.expect(pending.pending).toBe(true);
     const title = await ctx.waitFor(
-        // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
         (activeContext) => activeContext.call("dialogs[0].title", [], { dialog: true }),
         (value) => value === "Register this toolset?",
     );
     ctx.expect(title).toBe("Register this toolset?");
-    // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
     ctx.expect(await ctx.call("dialogs[0].toolsetName", [], { dialog: true })).toBe(name);
     const expectedRoot = path.join(folder, name);
-    // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
     ctx.expect(await ctx.call("dialogs[0].toolsetRoot", [], { dialog: true })).toBe(expectedRoot);
-    // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
     ctx.expect(await ctx.call("dialogs[0].buttons", [], { dialog: true })).toEqual(["Cancel", "Register toolset"]);
-    // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
     await ctx.call("dialogs[0].click", ["Register toolset"], { dialog: true });
     return expectedRoot;
 }
@@ -260,7 +253,6 @@ export default [
                 (pages) => pages.some((page) => !initialPageIds.has(page.id) && page.title === "tools-execution.log"),
             );
             const logPage = pagesWithLog.find((page) => !initialPageIds.has(page.id) && page.title === "tools-execution.log");
-            // ctx.callText remains because the app stand-in cannot pass maxLength and exact text is required.
             const logContent = await ctx.waitFor(
                 (activeContext) => activeContext.callText(
                     `pages[${JSON.stringify(logPage.id)}].content`,

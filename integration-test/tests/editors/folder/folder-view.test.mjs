@@ -67,29 +67,23 @@ async function openFolderView(ctx, workspaceParent, folderName) {
 
 async function openContextMenu(ctx, root, name) {
     const ref = await snapshotRowRef(ctx, root, name);
-    // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
     await ctx.call("window.screen.click", [{ ref }, { button: "right" }], { dialog: true });
     await ctx.waitFor(
-        // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
         (activeContext) => activeContext.call("menus[0].items", undefined, { dialog: true }),
         (items) => Array.isArray(items),
     );
 }
 
 async function chooseMenuAction(ctx, actionId) {
-    // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
     return ctx.call("menus[0].click", [actionId], { dialog: true });
 }
 
 async function chooseViewMode(ctx, pageId, mode) {
-    // ctx.call remains because opening the popup menu requires call options such as { dialog: true }.
     await ctx.call("window.screen.click", ['[data-name="folder-view-mode"]'], { dialog: true });
     await ctx.waitFor(
-        // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
         (activeContext) => activeContext.call("menus[0].items", undefined, { dialog: true }),
         (items) => items.some((item) => item.id === mode),
     );
-    // ctx.call remains because the popup menu requires call options such as { dialog: true }.
     await ctx.call("menus[0].click", [mode], { dialog: true });
     await ctx.waitFor(
         (activeContext) => activeContext.app.pages[pageId].editor.viewMode,
@@ -99,7 +93,6 @@ async function chooseViewMode(ctx, pageId, mode) {
 
 async function closeOpenMenu(ctx) {
     try {
-        // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
         await ctx.call("menus[0].close", [], { dialog: true });
     } catch {
         // No menu is open.
@@ -332,7 +325,6 @@ export default [
             await openContextMenu(ctx, '[data-type="category-view"]', "source.txt");
             await chooseMenuAction(ctx, "new-file");
             await ctx.waitFor(
-                // ctx.callText remains because the app stand-in cannot pass call options such as { dialog: true }.
                 (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }], { dialog: true }),
                 (snapshot) => snapshot.includes("textbox"),
             );
@@ -343,7 +335,6 @@ export default [
             await openContextMenu(ctx, '[data-type="category-view"]', "source.txt");
             await chooseMenuAction(ctx, "new-folder");
             await ctx.waitFor(
-                // ctx.callText remains because the app stand-in cannot pass call options such as { dialog: true }.
                 (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }], { dialog: true }),
                 (snapshot) => snapshot.includes("textbox"),
             );
@@ -357,7 +348,6 @@ export default [
             await openContextMenu(ctx, '[data-type="category-view"]', "created-folder");
             await chooseMenuAction(ctx, "rename");
             await ctx.waitFor(
-                // ctx.callText remains because the app stand-in cannot pass call options such as { dialog: true }.
                 (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }], { dialog: true }),
                 (snapshot) => snapshot.includes("textbox"),
             );
@@ -373,7 +363,6 @@ export default [
             await openContextMenu(ctx, '[data-type="category-view"]', "created.txt");
             await chooseMenuAction(ctx, "rename");
             await ctx.waitFor(
-                // ctx.callText remains because the app stand-in cannot pass call options such as { dialog: true }.
                 (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }], { dialog: true }),
                 (snapshot) => snapshot.includes("textbox"),
             );
@@ -389,14 +378,11 @@ export default [
             await openContextMenu(ctx, '[data-type="category-view"]', "renamed.txt");
             await chooseMenuAction(ctx, "delete");
             await ctx.waitFor(
-                // ctx.callText remains because the app stand-in cannot pass call options such as { dialog: true }.
                 (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
                 (title) => title.length > 0,
             );
-            // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
             const deleteButtons = await ctx.call("dialogs[0].buttons", undefined, { dialog: true });
             ctx.expect(deleteButtons).toContain(moveToTrashLabel);
-            // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
             await ctx.call("dialogs[0].click", [moveToTrashLabel], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("renamed.txt")), (exists) => exists === false);
             await ctx.waitFor(
@@ -469,11 +455,9 @@ export default [
             ctx.expect(items.map((item) => [item.title, item.isDirectory])).toEqual([["..", true], ["inside.txt", false]]);
 
             await openContextMenu(ctx, '[data-type="category-view"]', "inside.txt");
-            // ctx.call remains because the popup menu requires call options such as { dialog: true }.
             const menuItems = await ctx.call("menus[0].items", undefined, { dialog: true });
             const mutatingActions = ["rename", "delete", "new-file", "new-folder", "cut", "copy", "paste"];
             ctx.expect(menuItems.some((item) => mutatingActions.includes(item.id))).toBe(false);
-            // ctx.call remains because the popup menu requires call options such as { dialog: true }.
             await ctx.call("menus[0].close", [], { dialog: true });
 
             await editor.openItem(items[0]);
@@ -643,7 +627,6 @@ export default [
             await press("Delete");
             await ctx.waitFor(() => dialogText(ctx), (text) => text.includes("3 items"));
             ctx.expect(await dialogText(ctx)).toContain(isWindows ? "to the Recycle Bin?" : "to Trash?");
-            // ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }.
             await ctx.call("dialogs[0].click", [moveToTrashLabel], { dialog: true });
 
             await ctx.waitFor(() => dialogText(ctx), (text) => text.includes("permanently"));
