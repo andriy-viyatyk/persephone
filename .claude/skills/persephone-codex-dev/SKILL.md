@@ -38,7 +38,7 @@ always answers no.
 | Task investigation and writing the task document | Codex |
 | Reviewing that document, and the corrections sent back | **You** |
 | Task implementation | Codex |
-| Live smoke test of the change | **You**, shallowly. UI tests are not run during development |
+| Live smoke test of the change, and running the UI tests it created or rewrote | **You**, shallowly. Only those individual tests; never an area or the full suite during development |
 | `/review`, `/document`, `/userdoc` at epic close | Codex |
 | Confirming the app still renders | **You**, shallowly — see step 5 |
 | A bug or visual defect the user reports | **You**, directly — see below |
@@ -237,8 +237,9 @@ Name the document path explicitly and tell it to read the document first:
 > document is a reviewed, corrected plan — implement it as written, and treat `doc/agents-common.md`'s
 > coding standards as mandatory. Do not write unit
 > tests or test harnesses — this project does not use them. Do not run the UI suite
-> (`npm run test:ui`), not even one test; it is a pre-release step. Do not commit. Run
-> `npm run typecheck`, `npm run lint`, and `npm run build-prod` and fix what they report.
+> (`npm run test:ui`), not even one test: you cannot start the app, so I run the new and rewritten tests. Do not commit. Run
+> `npm run typecheck` and `npm run lint` and fix what they report. Run `npm run build-prod` only when no dev server runs
+> (it refuses otherwise; do not stop the server).
 > Reply with only a ≤15-line summary: files changed, and anything you could not complete.
 
 ### 5. Smoke verification — deliberately shallow
@@ -317,7 +318,7 @@ instructions do the rest:
 > `npm run i18n:check` reports every pack complete. Do not commit. Reply with only a ≤15-line
 > summary: what each skill changed, the i18n:check result, and any finding you did not act on.
 
-Do not run UI tests before or after it ("Smoke test, not UI tests" in `doc/agents-common.md`). Timing follows `doc/agents-common.md`, not convenience: for an **epic task** these are deferred to
+If `/review` changes code that a new or rewritten UI test covers, run that test again; no other UI tests ("Smoke test, not UI tests" in `doc/agents-common.md`). Timing follows `doc/agents-common.md`, not convenience: for an **epic task** these are deferred to
 epic close, so do not run them per task. For a **standalone task** they are mandatory at
 completion. Use a fresh session — completion work reads broadly and deserves clean context.
 
