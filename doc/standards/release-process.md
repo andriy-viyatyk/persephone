@@ -53,10 +53,10 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
    `--with virtual-desktop,git,mneme --desktop 2` the user can keep working; run the skipped `desktop` tests on
    the main desktop afterwards.
 
-   **Last full UI test run:** 2026-12-23, prod build, code of commit `403a2a86b` plus the fixes of US-2535 that follow it
+   **Last full UI test run:** 2026-12-23, prod build, code of commit `403a2a86b` plus most fixes of `11a83158d` (US-2535)
    (`--with virtual-desktop,git,mneme --desktop 2`, Windows locked): 1124 passed, 27 failed, 25 skipped. All 27 passed in
-   targeted runs after the last fixes and with Windows unlocked. Still open: 21 of the skipped tests need a visible window
-   on the main desktop; the other 4 need Tor or Linux.
+   targeted runs after the last fixes and with Windows unlocked, and the 21 skipped tests that need a visible window
+   passed on the main desktop (dev build of `11a83158d`). Not run: 4 tests that need Tor or Linux.
 
 1. **Check for uncommitted changes** on the working branch.
    - If there are any, stage and commit them with an appropriate message.

@@ -332,7 +332,7 @@ The site page (US-2422) moved to the dashboard for the user. [Epic doc](EPIC-251
 
 ## EPIC-250 — Lock in the refactoring guardrails
 
-Completed 2026-12-11. Phase 6, the last item of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md):
+Completed 2026-12-11. Phase 6, the last item of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md):
 guardrails 8–12 (named rules, extract on the second copy, member facts on the descriptor, declared resource scopes,
 platform branches in backends) are in `doc/agents-common.md`, each pointing at its owner or check; the delegated
 planning brief and the `/review` checklist check guardrails 1–12. Both enforcing checks run in `npm run lint`; the
@@ -347,7 +347,7 @@ Sonnet agents (`/document` and `/userdoc`: nothing to update). [Epic doc](EPIC-2
 
 ## EPIC-249 — Test host and test mode
 
-Completed 2026-12-11. Roadmap item 5.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 5.3 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (AUT-3, AUT-8, AUT-9, AUT-10, AUT-11): the CDP test features use `KeyedSerialQueue`, one URL-pattern compiler and a
 restore that runs once per debugger attach; automation timeouts have one shared, commented module; the test-instance
 options and host configuration live in `src/ipc/test-host-protocol.ts`; the runner is split into `RunSession`,
@@ -370,7 +370,7 @@ by Sonnet agents. [Epic doc](EPIC-249.md).
 
 ## EPIC-248 — Tree transfer phases
 
-Completed 2026-12-11. Roadmap item 5.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 5.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (TREE-8), plus US-2354: `TreeTransfer` stays the owner and entry point (482 → 27 lines); a per-call `TransferRun`
 runs the plan, copy, delete-moved-sources and cancel-finalize phases (the "cancelled, source retained" rule is written
 once), and `copyPipeContent` owns the byte copy. No board-facing change (no bridge bump), no new catalog messages. One
@@ -388,7 +388,7 @@ reviewed and results verified by Claude, completion skills by Sonnet agents. [Ep
 
 ## EPIC-247 — Browser editor collaborators
 
-Completed 2026-12-11. Roadmap item 5.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 5.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRW-2, BRW-3, BRW-4, BRW-9, BRW-10): the browser editor's site-extension, tab-lifetime, guest-message and navigation
 rules each get one owner. `BrowserEditor.ts` 577 → 424 lines, `BrowserSiteExtensionController.ts` 821 → 434.
 Behaviour-preserving; no board-facing change (no bridge bump), no new catalog messages. Investigated and implemented by
@@ -408,7 +408,7 @@ Sonnet agents, plans reviewed and results verified by Claude, completion skills 
 
 ## EPIC-246 — Per-concern platform backends
 
-Completed 2026-12-11. Roadmap item 4.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 4.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (PLT-1, PLT-3, PLT-4, PLT-7, PLT-8, PLT-10, BRW-6): every platform-specific feature is an owner plus `*-windows.ts` /
 `*-linux.ts` backends selected by its feature id, the feature table has one reason rule, and the ESLint platform rule
 covers `isLinux` / `isWindows` / `isMac` with a reason for every remaining use (guardrail 12). No board-facing change
@@ -434,7 +434,7 @@ skills by Sonnet agents. [Epic doc](EPIC-246.md).
 
 ## EPIC-245 — Window layer
 
-Completed 2026-12-11. Roadmap item 3.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 3.3 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (PLT-2, PLT-5, PLT-6, PLT-9, BRT-5): `openWindows` owns window choice and reveal, one launch dispatcher serves every
 launch path, geometry and launch handling left the window registry, and the renderer startup gate has one owner. No
 board-facing change (no bridge bump). Behaviour changes: every app-window reveal also raises (`moveTop`) and re-fits;
@@ -455,7 +455,7 @@ and results verified by Claude, completion skills by Sonnet agents. [Epic doc](E
 
 ## EPIC-244 — Browser page ownership in main
 
-Completed 2026-12-11. Roadmap item 3.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 3.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRW-1, BRW-7, BRW-8, BRW-11), the structural follow-up to the US-2317 privacy fixes: one resolver in main,
 `pageOwnerOf(contents)`, answers "whose browser page is this" for tabs, popup windows and pending guests, and every
 main-process page policy asks it. No board-facing change (no bridge bump). Behaviour changes: no Mark-of-the-Web source
@@ -472,7 +472,7 @@ and results verified by Claude, completion skills by Sonnet agents. [Epic doc](E
 
 ## EPIC-243 — Board resource scopes
 
-Completed 2026-12-11. Roadmap item 3.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 3.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRT-1, BRT-2, BRT-4, BRT-6, BRT-7, BRT-10; D5): board resources in main register with a declared scope, the
 connection scope (one frame) or the owner scope (one board editor that can move between windows). No board-facing
 change (no bridge bump); one app-internal behaviour change: a board browser session URL off the declared hosts is
@@ -492,7 +492,7 @@ Sonnet agents. [Epic doc](EPIC-243.md).
 
 ## EPIC-242 — Automation surface owner
 
-Completed 2026-12-11. Roadmap item 2.5 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 2.5 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (SCR-2, SCR-6, SCR-7, SCR-8, SCR-9, SCR-11) plus the privacy bug US-2361: agent-origin scripts no longer reach a
 browser page the user opened in Incognito/Tor mode, and the automation surface has one owner in `automation/`.
 Agent-facing changes: `script.execute`, an agent's `runScript()` and a board's `persephone.call` get `private-page` on
@@ -515,7 +515,7 @@ implemented by Sonnet agents, plans reviewed and results verified by Claude, com
 
 ## EPIC-241 — Locator page engine
 
-Completed 2026-12-11. Roadmap item 2.4 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 2.4 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (AUT-1, AUT-2, AUT-12, BUG-7, BUG-17 by D3) plus the EPIC-240 follow-up US-2360: one locator target-selection rule
 with named purposes, one page snippet library (M option), and automation targets that declare their capabilities.
 Agent-facing changes: locator reads count all matches and `nth` picks from all matches (D3, help fixed); `hover` and
@@ -534,7 +534,7 @@ Sonnet agents. [Epic doc](EPIC-241.md).
 
 ## EPIC-240 — Browser agent gate and test-run owner
 
-Completed 2026-12-11. Roadmap item 2.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-11. Roadmap item 2.3 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRW-5, AUT-4, AUT-5, SCR-3, SCR-4, SCR-5) with decisions D1 (kept as implemented by US-2317) and D2: one browser agent
 gate with one declared tier per member, and one owner of the test run that undoes exactly what the run added.
 Agent-facing changes: init scripts and the page clock are test powers (bridge 1.74.0); facade private-page refusals
@@ -553,7 +553,7 @@ Claude, completion skills by Sonnet agents. [Epic doc](EPIC-240.md).
 
 ## EPIC-239 — Tree item capabilities
 
-Completed 2026-12-10. Roadmap item 2.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 2.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (TREE-1, TREE-2, TREE-3, TREE-5, TREE-6, TREE-9, TREE-11, TREE-12) and BUG-18 (decision D4): each tree rule gets one
 owner. Refactor: menus, shortcuts, dialogs, drop behaviour and the board tree provider contract are unchanged; a
 board tree's folder page now updates live. Investigated and implemented by Sonnet agents, plans reviewed and results
@@ -574,7 +574,7 @@ verified by Claude, completion skills by Sonnet agents. [Epic doc](EPIC-239.md).
 
 ## EPIC-238 — Catalog source owner
 
-Completed 2026-12-10. Roadmap item 2.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 2.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (CAT-1, CAT-2, CAT-6, CAT-7, CAT-8, CAT-9, CAT-10, open parts of CAT-12): each catalog rule gets one named owner and
 the call sites ask it. Refactor, with the deliberate behavior changes recorded in the task docs; persisted files, IPC
 contracts and `app.boards` signatures are unchanged. Source removal keeps the detach-first order (decision in the epic
@@ -598,7 +598,7 @@ by Sonnet agents. [Epic doc](EPIC-238.md).
 
 ## EPIC-237 — Main-owned capability channel backend
 
-Completed 2026-12-10. Roadmap item 1.4 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 1.4 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (BRT-3, BRT-8, BRT-9): the channel machinery `TerminalService` copied from `AudioService` becomes one generic
 main-owned channel table that both configure, the resumable-open rule lives once in `capability-resume/`, and the
 terminal host session is a class with one teardown path. Refactor only: `terminal@1` / `audio@1` contracts, error codes
@@ -616,7 +616,7 @@ reviewed and results verified by Claude, completion skills by Sonnet agents. [Ep
 
 ## EPIC-236 — Typed provider wire and one write session
 
-Completed 2026-12-10. Roadmap item 1.3 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 1.3 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (TREE-4, TREE-7, TREE-10): one renderer client and one result parser for the provider wire, one write-session state
 machine for file, proxy and host chunked writes (abort awaits the running operation instead of polling), and a
 smaller host `provider-dispatch.ts`. Refactor only: board-facing registration, wire error codes, `IProviderWrite` and
@@ -633,7 +633,7 @@ Claude, completion skills by Sonnet agents. [Epic doc](EPIC-236.md).
 
 ## EPIC-235 — Main Git plumbing
 
-Completed 2026-12-10. Roadmap item 1.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 1.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (CAT-3, CAT-4, CAT-5, CAT-11, version compare from CAT-12): the catalog services' private copies of Git runners,
 object-id and source-key regexes, output parsers, board-index builders and push-retry loops become one generic
 `src/main/git/` module plus board-side owners. Refactor only: wire results, coded errors, messages and on-disk layout
@@ -655,7 +655,7 @@ skills by Sonnet agents. [Epic doc](EPIC-235.md).
 
 ## EPIC-234 — Call policy on member descriptors
 
-Completed 2026-12-10. Roadmap item 1.1 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md)
+Completed 2026-12-10. Roadmap item 1.1 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md)
 (SCR-1, AUT-6, AUT-7, SCR-10; fixes BUG-6): one shared declaration of wait and sensitive members replaces the private
 path-regex lists in the `call` transport, the MCP entry, the request log and the test runner. Planned and implemented
 by Sonnet agents, plans reviewed and results verified by Claude, completion skills by Sonnet agents.
@@ -677,7 +677,7 @@ by Sonnet agents, plans reviewed and results verified by Claude, completion skil
 
 ## EPIC-233 — Functional bug fixes from the 2026-12 refactoring review
 
-Completed 2026-12-10. Roadmap item 0.2 of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md):
+Completed 2026-12-10. Roadmap item 0.2 of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md):
 small local fixes for BUG-8..BUG-16 and BUG-19..BUG-21, grouped by area; the structural follow-ups stay with the later
 roadmap epics each task names. BUG-14 (catalog source removal order) was found to be deliberate and messaged, so it
 was left as is. Planned and implemented by Sonnet agents, plans reviewed and results verified by Claude, completion
@@ -751,7 +751,7 @@ default `persephone-boards` source can be disabled but not removed. Failures com
 repository not found, branch not found, invalid catalog, network). The published list shows every enabled source,
 labeled; one installed board per id across sources, so the data id stays the folder name (open item 6); editor ties
 go to local boards, then source order; the Trust board dialog, Board Info and Publish name the source. Epic 4, the
-last epic of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-230.md).
+last epic of the [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md). [Epic doc](EPIC-230.md).
 
 - [x] US-2304: Catalog sources engine: registry v2, add/remove/order/enable, URL cleanup, error codes
 - [x] US-2305: Settings: Board catalogs section
@@ -770,7 +770,7 @@ catalog: files reviewed with an exclude list, one plumbing commit that adds `boa
 on the branch tip, and the folder becomes a git board in place (trust, data and origin unchanged). **Push** commits
 later changes; **Release** bumps the manifest version and pushes the commit and an annotated `<id>-v<version>` tag in
 one atomic push. Pull requests on GitHub (token from `git credential fill`) for all three. Epic 5 of the
-[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-229.md).
+[git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md). [Epic doc](EPIC-229.md).
 
 - [x] US-2300: Publish engine: commit build, push and rebuild (main and shared)
 - [x] US-2301: Push, Release and pull requests (main)
@@ -793,7 +793,7 @@ Completed 2026-12-07. The `persephone-boards` publish automation releases a boar
 with no GitHub release gets one on the existing tag, with the ZIP built from the tagged commit, and its manifest entry
 and history line on main. The workflow also runs on `*-v*` tag pushes and on demand, and starts the site's deploy when
 it released something (needs the user's `SITE_DEPLOY_TOKEN` secret). `boards-manifest.json` stays as the site's list
-and gains `size`. Epic 6 of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md).
+and gains `size`. Epic 6 of the [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md).
 [Epic doc](EPIC-228.md).
 
 - [x] US-2298: Publish script: release tags without a GitHub release, `size` field, in the `persephone-boards` repo
@@ -815,7 +815,7 @@ mapped onto today's install root with its own index file, so trust, storage, ori
 the same root. Zip installs are adopted in place after a refresh (hashing only, no download). Board Info shows the
 status line, local changes with Discard, Versions / Branches / Commits lists, the pinned state and "Back to the latest
 release". A background refresh runs at startup and daily. Epic 3 of the
-[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-227.md).
+[git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md). [Epic doc](EPIC-227.md).
 
 - [x] US-2295: Git board checkout engine (main process)
 - [x] US-2296: Install, update and adopt through git
@@ -836,7 +836,7 @@ release". A background refresh runs at startup and daily. Epic 3 of the
 Completed 2026-12-06. The engine behind git board catalogs: shared catalog rules (`catalog.json`, strict
 `<id>-v<semver>` tags, semver order with pre-releases, source URL rules) and a main-process service that keeps one
 blob-less `catalog.git` per source and refreshes it in a fixed number of git processes. `persephone-boards` writes
-`catalog.json` (US-2292, in that repo). Epic 2 of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md).
+`catalog.json` (US-2292, in that repo). Epic 2 of the [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md).
 [Epic doc](EPIC-226.md).
 
 - [x] US-2292: `catalog.json` in `persephone-boards` (script + generated file), in the `persephone-boards` repo
@@ -855,7 +855,7 @@ blob-less `catalog.git` per source and refreshes it in a fixed number of git pro
 
 Completed 2026-12-06. Persephone ships dugite-native git 2.56.1 for Windows x64 and Linux x64 under `resources/git/`,
 git integration is on by default, and Settings shows the git in use. Epic 1 of the
-[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md). [Epic doc](EPIC-225.md).
+[git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md). [Epic doc](EPIC-225.md).
 
 - [x] US-2289: Download, verify and package dugite-native git
 - [x] US-2290: `git-binary.ts` locator and the two-role rule

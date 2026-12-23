@@ -8,7 +8,7 @@
 
 ## Overview
 
-Roadmap item **3.1** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.5). Board
+Roadmap item **3.1** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.5). Board
 resources in main live at two scopes that nothing declares: the **connection** (one board frame, one port: watches,
 service channels, browser sessions, TS projects) and the **owner** (one board editor, which can move between windows:
 jobs and resumable channels). Each new resource picks a scope by copying a neighbour and wires its teardown through
@@ -20,7 +20,7 @@ parsed by suffix in two other modules. One board browser session's facts are kep
 close listener, and six window-owned session endpoints have no caller.
 
 Findings: BRT-1, BRT-2, BRT-4, BRT-6, BRT-7, BRT-10 (area report
-[03](../reviews/refactoring-2026-12/03-board-runtime.md)). BRT-3, BRT-8 and BRT-9 were done by EPIC-237; BRT-5 (window
+[03](../reviews/archive/refactoring-2026-12/03-board-runtime.md)). BRT-3, BRT-8 and BRT-9 were done by EPIC-237; BRT-5 (window
 choice and reveal) belongs to epic 3.3 and is out of scope.
 
 ## Goals

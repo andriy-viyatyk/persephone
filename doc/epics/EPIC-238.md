@@ -8,7 +8,7 @@
 
 ## Overview
 
-Roadmap item **2.1** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.3, "named
+Roadmap item **2.1** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.3, "named
 rules, not inline re-spellings"). In the renderer, the rule "which catalog source owns this installed board"
 (`installed.source ?? boardGitCatalog.getDefaultKey()`) is spelled inline about 30 times, and "is that source enabled"
 is asked over IPC about 12 times although the `BoardGitCatalog` mirror already knows. Installing or switching a version
@@ -22,7 +22,7 @@ names and the agent-facing `app.boards` signatures and error texts do not change
 deliberate change.
 
 Findings: CAT-1, CAT-2, CAT-6, CAT-7, CAT-8, CAT-9, CAT-10 and the open parts of CAT-12 (area report
-[01](../reviews/refactoring-2026-12/01-board-catalogs.md)). EPIC-235 (roadmap 1.2) already did CAT-3, CAT-4, CAT-5,
+[01](../reviews/archive/refactoring-2026-12/01-board-catalogs.md)). EPIC-235 (roadmap 1.2) already did CAT-3, CAT-4, CAT-5,
 CAT-11 and the Git version compare from CAT-12, and built `src/main/git/`, `board-index-store.ts`,
 `board-remote-update.ts` and `isCatalogSourceKey`; this epic builds on them.
 

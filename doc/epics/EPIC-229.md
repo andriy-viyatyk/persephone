@@ -11,7 +11,7 @@ A user (or an agent) who built a board can publish it to a git board catalog fro
 release versions, without moving the folder and without a git install. The board's own folder is mapped with its own
 index, a commit is built with plumbing commands that replace only the board's path on the branch tip, and the folder
 becomes a git board in place: trust, grants, storage and the `board://` origin stay as they are. This is epic 5 of the
-[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (section 6, with sections 3 and 5a). Origin:
+[git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md) (section 6, with sections 3 and 5a). Origin:
 US-2288. Builds on [EPIC-225](EPIC-225.md) (`catalogGit()`),
 [EPIC-226](EPIC-226.md) (`boardCatalogService`, catalog rules), [EPIC-227](EPIC-227.md) (`BoardCheckoutService`, the
 per-root index and pin ref, registry git fields, Board Info's source section) and [EPIC-228](EPIC-228.md) (the

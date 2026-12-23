@@ -7,7 +7,7 @@
 
 ## Overview
 
-Roadmap item **Phase 6** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§4), the last
+Roadmap item **Phase 6** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§4), the last
 epic of that roadmap. The review's §6 proposed guardrails 8–12 for the drift forms it found (named rules spelled
 inline, plumbing copied per service, member facts inferred from path strings, undeclared lifetimes, platform branches
 in feature code). EPIC-234 to EPIC-249 built the owners and checks those guardrails point at. This epic writes the

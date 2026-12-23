@@ -7,7 +7,7 @@
 
 ## Overview
 
-Roadmap item **5.3** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§4, Phase 5).
+Roadmap item **5.3** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§4, Phase 5).
 The web-app test runner (`src/test-host/`), its app-side test mode (`src/main/test-mode/`) and the CDP test features
 (`src/main/cdp/`) arrived as small files, but their plumbing is repeated one level down: two hand-rolled per-key
 queues next to `KeyedSerialQueue`, three URL-pattern compilers, test-target state restored on every raw CDP command,
@@ -17,7 +17,7 @@ prints the human report, timeout numbers (28 s, 595 s, `?? 3000`) with no stated
 spelled and parsed in three places.
 
 Findings: AUT-3, AUT-8, AUT-9, AUT-10, AUT-11 (area report
-[05](../reviews/refactoring-2026-12/05-automation-test-runner.md)). Builds on EPIC-234 (call policy, `_meta`),
+[05](../reviews/archive/refactoring-2026-12/05-automation-test-runner.md)). Builds on EPIC-234 (call policy, `_meta`),
 EPIC-240 (`BrowserTestRun`, the runner's one-call release) and EPIC-241 (`selectTargets`, `runOnLocator`).
 
 ## Goals

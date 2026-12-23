@@ -8,7 +8,7 @@
 
 ## Overview
 
-Roadmap item **4.1** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.7). The
+Roadmap item **4.1** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.7). The
 multiplatform roadmap decided that "each OS-facing owner gets per-platform collaborators beside it", but only the
 clipboard-files concern got that shape. Elsewhere the Windows code stays inline in the owner and each function starts
 with `if (isLinux) return linuxX()`; unsupported platforms behave differently per function (throw, `false`, `""`,
@@ -21,8 +21,8 @@ The clipboard history persistence split is a 12-callback bag. The browser file-a
 containment engine.
 
 Findings: PLT-1, PLT-3, PLT-4, PLT-7, PLT-8, PLT-10 (area report
-[07](../reviews/refactoring-2026-12/07-platform-shell.md)) and BRW-6 (area report
-[04](../reviews/refactoring-2026-12/04-browser.md)).
+[07](../reviews/archive/refactoring-2026-12/07-platform-shell.md)) and BRW-6 (area report
+[04](../reviews/archive/refactoring-2026-12/04-browser.md)).
 
 ## Goals
 

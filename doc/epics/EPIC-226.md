@@ -10,7 +10,7 @@
 The engine behind git board catalogs: a source registry, one blob-less `catalog.git` clone per source, and a refresh
 that reads `catalog.json`, the `<id>-v<semver>` release tags and each release's `board-manifest.json` in two or three
 round trips. `persephone-boards` is the default source and gets its `catalog.json`. This is epic 2 of the
-[git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (sections 2-4, 7 and 8 change 1); epic 3 builds
+[git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md) (sections 2-4, 7 and 8 change 1); epic 3 builds
 install, update and switch on it. Origin: US-2288. Uses the
 catalog-role git from [EPIC-225](EPIC-225.md) (`catalogGit()` in `src/main/git-binary.ts`).
 

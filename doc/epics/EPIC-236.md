@@ -8,7 +8,7 @@
 
 ## Overview
 
-Roadmap item **1.3** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.4). The
+Roadmap item **1.3** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.4). The
 private host↔renderer provider wire has no typed client: the renderer writes request, envelope check and error mapping
 four times (`moduleService.requestTree`, `ProxyTreeProvider.request`, `ProxyProvider.request`, the proxy write
 session), and one tree result is validated three times. Chunked writes have three copies of one lifecycle
@@ -21,7 +21,7 @@ board-facing `persephone.treeProviders.register` / provider registration contrac
 (`provider-invalid-result`, `provider-payload-too-large`, …), the script-facing `IProviderWrite` interface and its
 "terminated / cancelled" error texts, status throttling (250 ms) and the `null` status clear event do not change.
 
-Findings: TREE-4, TREE-7, TREE-10 (area report [02](../reviews/refactoring-2026-12/02-tree-providers.md)). The other
+Findings: TREE-4, TREE-7, TREE-10 (area report [02](../reviews/archive/refactoring-2026-12/02-tree-providers.md)). The other
 TREE findings belong to roadmap epic 2.2 (tree item capabilities: TREE-1, -2, -3, -5, -6, -9, -11, -12) and epic 5.2
 (TreeTransfer split: TREE-8) and are out of scope here.
 

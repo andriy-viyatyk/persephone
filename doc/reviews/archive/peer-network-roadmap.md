@@ -1,7 +1,7 @@
 # Peer network roadmap
 
 **Date:** 2026-12-04 · **Status:** idea, accepted as a direction; not yet split into epics. Supersedes the transport
-and pairing design of [EPIC-039](../epics/EPIC-039.md) (MQTT broker, contact files); its feature ideas (remote file
+and pairing design of [EPIC-039](../../epics/EPIC-039.md) (MQTT broker, contact files); its feature ideas (remote file
 editing, remote control, chat, remote browser mirror) are carried forward below.
 
 ## Goal

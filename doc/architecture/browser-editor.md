@@ -1991,8 +1991,9 @@ page subtree allowed by the target but excludes browser webviews and their frame
 `actOn` (`action-pipeline.ts`) runs click, check, uncheck, hover and element screenshots: wait until
 the target can be used, run the action's step, and never retry an error of that step, because input may
 already have reached the page. Before a click or check presses, it moves the pointer, settles for one
-animation frame, re-hit-tests and resolves a replaced target (up to three rounds). This lets hover
-handlers finish replacing their target before press. Hover has no recheck.
+animation frame, re-hit-tests and re-resolves a replaced target or one that moved away from the
+dispatch point (up to three rounds). This lets hover handlers finish replacing or moving the target
+before press. Hover has no recheck.
 
 `check()` and `uncheck()` wait with the action timeout and then confirm the checked state. A control
 that is hidden or covered but has a label is pressed through the label, avoiding links and buttons inside

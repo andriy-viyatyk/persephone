@@ -8,7 +8,7 @@
 
 ## Overview
 
-Roadmap item **1.4** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.4). The second
+Roadmap item **1.4** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.4). The second
 main-owned platform capability backend, `TerminalService`, copied the first, `AudioService`, instead of extracting
 from it: two `withAbort` copies, two channel-record shapes with the same `closed` / `listeners` / `ports` /
 `removeOwnerListener` / `onClose(listener)` idiom, two per-caller quota counts, two re-authorize loops on
@@ -23,7 +23,7 @@ board-facing `terminal@1` and `audio@1` contracts, their in-band channel message
 `error` codes), the channel limits, and the resumable detach semantics (`channel-detached`, `owner-released`,
 bridge 1.72.0) do not change.
 
-Findings: BRT-3, BRT-8, BRT-9 (area report [03](../reviews/refactoring-2026-12/03-board-runtime.md)). The other BRT
+Findings: BRT-3, BRT-8, BRT-9 (area report [03](../reviews/archive/refactoring-2026-12/03-board-runtime.md)). The other BRT
 findings belong to roadmap epic 3.1 (board resource scopes: BRT-1, -2, -4, -6, -7, -10) and epic 3.3 (window layer:
 BRT-5) and are out of scope here.
 

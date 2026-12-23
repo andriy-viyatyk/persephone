@@ -11,7 +11,7 @@ Boards from a git catalog are installed, updated and switched with git instead o
 where today's installs put it (`<install parent>/<boardId>`); git maps the board's repo subfolder onto it with its own
 index file, so trust, storage, the `board://` origin and window state, all keyed by the root, never change. Boards
 installed from the zip catalog become git boards in place, without a download. Board Info gets Version, Branch and
-Commit lists. This is epic 3 of the [git board catalogs roadmap](../reviews/git-board-catalogs-roadmap.md) (sections 3,
+Commit lists. This is epic 3 of the [git board catalogs roadmap](../reviews/archive/git-board-catalogs-roadmap.md) (sections 3,
 5 and 5a). Origin: US-2288. Builds on the engine from
 [EPIC-226](EPIC-226.md) (`boardCatalogService`, `src/main/board-catalog/`) and the catalog git from
 [EPIC-225](EPIC-225.md) (`catalogGit()` in `src/main/git-binary.ts`).

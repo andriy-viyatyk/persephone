@@ -1,17 +1,17 @@
 # Persephone refactoring review, 2026-12
 
 > **Roadmap complete (2026-12-11).** Every §4 item is Done: US-2317 (privacy and security bugs), then EPIC-233 to
-> EPIC-250 ([completed epics](../epics/completed.md)). Guardrails 8–12 from §6 are now in `doc/agents-common.md`.
-> Open follow-ups recorded during the run (Planned on the [dashboard](../active-work.md)): US-2324, US-2339, US-2390,
+> EPIC-250 ([completed epics](../../epics/completed.md)). Guardrails 8–12 from §6 are now in `doc/agents-common.md`.
+> Open follow-ups recorded during the run (Planned on the [dashboard](../../active-work.md)): US-2324, US-2339, US-2390,
 > US-2391 and US-2406 (UI tests that fail or are flaky, not caused by the epics), US-2353 ("Empty" title on a tree page
 > opened by `openTree`), US-2370 (`script.execute` runs a failing expression script twice), US-2398 (board
 > content-provider guide misses the tree `stat()` fields), US-2404 (init scripts missing on the first reload after a
 > CDP detach), US-2405 (test-controller flags without `--test` hang on an error dialog), US-2409 (five namespaces the
-> describe check cannot read). Smaller items went to the [backlog](../tasks/backlog.md), BRT-7's main-owned var store
+> describe check cannot read). Smaller items went to the [backlog](../../tasks/backlog.md), BRT-7's main-owned var store
 > among them.
 
 > Reviewed at commit `37d0cde3` (2026-12-10). Baseline: `4c874072` (2026-11-15), the end of the
-> [2026-11 refactoring roadmap](archive/refactoring-roadmap.md). Line numbers in the area reports drift; search by
+> [2026-11 refactoring roadmap](refactoring-roadmap.md). Line numbers in the area reports drift; search by
 > symbol when they no longer match.
 
 ## How this was produced
@@ -70,7 +70,7 @@ security ones first.
 
 ### 2.1 Privacy and security
 
-**Done 2026-12-10:** BUG-1 to BUG-5 fixed by US-2317 (see [completed tasks](../tasks/completed.md)).
+**Done 2026-12-10:** BUG-1 to BUG-5 fixed by US-2317 (see [completed tasks](../../tasks/completed.md)).
 
 | ID | Bug | Status | Report |
 |---|---|---|---|

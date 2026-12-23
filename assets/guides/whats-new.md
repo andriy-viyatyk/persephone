@@ -34,6 +34,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **A tab drops onto another window where the windows overlap,** and board and browser-session windows with many tabs show both scroll buttons.
 - **Dropdowns and popups close when expected.** Tab closes a dropdown list, and a second click on the tab's sessions button, the pipe status or the File Diff revision picker closes its popup.
 - **A typed tag or category is saved with the link,** also when you press **Save** or `Ctrl+Enter` right after typing it.
+- **Explorer shows what is on disk.** A folder that was collapsed while many files changed at once no longer lists deleted items when you open it again.
 - **Small interface fixes.** Tooltips work after you drag a file out of Explorer, list rows keep their icons, and a new notification shows even behind three errors.
 - **Ctrl+wheel zooms SVG and Mermaid previews without zooming the app.**
 - **The window close button's × is easy to see on hover.** It is now white on red in every theme, like Windows' own title bar; it used to be gray and faded into the red.

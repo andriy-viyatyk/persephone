@@ -215,7 +215,7 @@ This table stays short. New or changed key files go into the pages of
 ## Refactoring guardrails
 
 The [2026-11 roadmap](reviews/archive/refactoring-roadmap.md) and the
-[2026-12 review](reviews/refactoring-review-2026-12.md) removed duplicated rules, protocols and teardown lists; the
+[2026-12 review](reviews/archive/refactoring-review-2026-12.md) removed duplicated rules, protocols and teardown lists; the
 [code review of 2026-12-21](reviews/code-review-2026-12-21.md) removed the causes of lost data. These
 keep them from coming back; a plan or change that breaks one is sent back:
 

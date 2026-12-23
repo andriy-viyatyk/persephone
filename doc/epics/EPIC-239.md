@@ -7,7 +7,7 @@
 
 ## Overview
 
-Roadmap item **2.2** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.3, "named
+Roadmap item **2.2** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.3, "named
 rules, not inline re-spellings"). The tree UI decides almost every action (copy, cut, paste, delete, download,
 OS-drag, reveal) by combining `isLocalFileProvider` (`type === "file"`), `transfer?.sourceKind === "board"`,
 `writable` and `deleteItem` again at about 40 call sites. Href identity and path joining are written six ways. The
@@ -21,7 +21,7 @@ contents and their order, keyboard shortcuts, dialog texts and buttons, drop beh
 D4): a board tree's folder page updates live.
 
 Findings: TREE-1, TREE-2, TREE-3, TREE-5, TREE-6, TREE-9, TREE-11, TREE-12 and BUG-18 (area report
-[02](../reviews/refactoring-2026-12/02-tree-providers.md)). TREE-4, TREE-7 and TREE-10 were done by EPIC-236; TREE-8
+[02](../reviews/archive/refactoring-2026-12/02-tree-providers.md)). TREE-4, TREE-7 and TREE-10 were done by EPIC-236; TREE-8
 (the `TreeTransfer` split) belongs to roadmap epic 5.2 and is out of scope.
 
 ## Goals

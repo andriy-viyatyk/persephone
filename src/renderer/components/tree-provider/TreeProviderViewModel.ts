@@ -391,6 +391,7 @@ export class TreeProviderViewModel extends TComponentModel<
             const visible = this.expansion.visibleHrefs(workingTree, searchText);
 
             this.store.setSnapshot(workingTree);
+            this.loading.expireLoaded(workingTree);
             this.state.update((s) => {
                 s.tree = workingTree;
                 s.displayTree = displayTree;
@@ -546,6 +547,8 @@ export class TreeProviderViewModel extends TComponentModel<
             s.expandedValues = expandedValues;
         });
         this.reconcileFolderWatches();
+        // Deep search also shows what collapsed folders hold.
+        if (isDeep && !wasDeep) void this.loading.loadExpired();
         if (wasDeep && !isDeep) this.props.onStateChange?.(this.getState());
     };
 

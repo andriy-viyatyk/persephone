@@ -148,6 +148,41 @@ export default [
         }
     }),
 
+    test("A folder collapsed during a mass deletion shows what is left when it is opened again", async (ctx) => {
+        const folder = "us-2536/explorer-mass-deletion";
+        const removed = Array.from({ length: 150 }, (_, index) => `gone-${String(index).padStart(3, "0")}`);
+        const fixture = await openExplorerFixture(ctx, folder, {
+            "marker.txt": "Deleted last.\n",
+            "list/kept.txt": "Stays.\n",
+            ...Object.fromEntries(removed.map((name) => [`list/${name}/file.txt`, "Goes.\n"])),
+        });
+        const snapshot = (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true, root: '[data-type="tree-provider-view"]' }]);
+        const toggleList = async (button) => {
+            const lines = (await snapshot(ctx)).split("\n");
+            const row = lines.findIndex((line) => line.includes('treeitem "list"'));
+            const ref = lines.slice(row).find((line) => line.includes(`button "${button}"`))?.match(/\bref=(e\d+)\b/)?.[1];
+            await ctx.app.window.screen.click({ ref });
+        };
+        try {
+            await toggleList("Expand");
+            await ctx.waitFor(snapshot, (text) => text.includes(`treeitem "${removed[0]}"`));
+            await toggleList("Collapse");
+            await ctx.waitFor(snapshot, (text) => !text.includes(`treeitem "${removed[0]}"`));
+
+            // More changes than one batch lists one by one, so the tree is rebuilt.
+            await Promise.all(removed.map((name) => nodeFs.rm(path.join(fixture.folderPath, "list", name), { recursive: true })));
+            await nodeFs.rm(path.join(fixture.folderPath, "marker.txt"));
+            // The row, not `listItems`: that one reads the disk and is ahead of the tree.
+            await ctx.waitFor(snapshot, (text) => !text.includes('treeitem "marker.txt"'));
+
+            await toggleList("Expand");
+            const reopened = await ctx.waitFor(snapshot, (text) => text.includes('treeitem "kept.txt"'));
+            ctx.expect(reopened.includes('treeitem "gone-')).toBe(false);
+        } finally {
+            await closeExplorerFixture(ctx, fixture);
+        }
+    }),
+
     test("New File, New Folder and Rename never replace an existing item", async (ctx) => {
         const fixtureFolder = "us-2446/explorer-new-name";
         const fixture = await openExplorerFixture(ctx, fixtureFolder, {

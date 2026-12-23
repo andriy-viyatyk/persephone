@@ -53,6 +53,8 @@ installed resources.
 - Trust is never read from a manifest or any in-board file: a received board cannot trust itself.
 - A foreign board shows the "Trust board" dialog on first open. Boards created through Persephone's API
   (`app.boards.createBoard` / `createDemoBoard`, by user or agent) are trusted at creation.
+- If every caller that started a shared trust preflight has closed before the dialog opens, the request
+  returns without asking; another live caller keeps the shared request active.
 - Trust and permissions are separate. Trust lets a board run; the granted permissions limit its bridge.
 - Boards never nest. Trust, grants and the service supervisor use each board's exact `BoardRoot.key`.
 

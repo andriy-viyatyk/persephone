@@ -8,7 +8,7 @@
 
 ## Overview
 
-Roadmap item **2.4** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md). "Pick the element
+Roadmap item **2.4** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md). "Pick the element
 this locator means" is one rule, but each page snippet re-implements it, and the copies disagree: actions are strict
 among visible matches, reads are strict among all matches, the legacy getters and `waitFor` take the first match, the
 synthetic paths filter `visibleOnly`, and forced hover indexes an already-sliced list (BUG-7). `ref` + `nth` means
@@ -20,7 +20,7 @@ asking the target.
 This epic gives locator target selection one named rule with named purposes, gives the page snippets one shared
 library, lets automation operations ask the target for its capabilities, decides BUG-17 by D3, and closes US-2360.
 
-Findings: AUT-1, AUT-2, AUT-12 ([05](../reviews/refactoring-2026-12/05-automation-test-runner.md)), BUG-7, BUG-17
+Findings: AUT-1, AUT-2, AUT-12 ([05](../reviews/archive/refactoring-2026-12/05-automation-test-runner.md)), BUG-7, BUG-17
 (D3), and the follow-up US-2360 from EPIC-240.
 
 ## Policy

@@ -8,7 +8,7 @@
 
 ## Overview
 
-Roadmap item **1.2** of the [2026-12 refactoring review](../reviews/refactoring-review-2026-12.md) (§3.4). Each
+Roadmap item **1.2** of the [2026-12 refactoring review](../reviews/archive/refactoring-review-2026-12.md) (§3.4). Each
 main-process catalog service (`catalog-repository.ts`, `board-checkout.ts`, `board-publish.ts`, `board-release.ts`,
 `board-publish-review.ts`, `host-pull-request.ts`) grew its own copy of the Git plumbing: three bounded runners, five
 object-id regexes with two different rules, four NUL and tree-entry parsers, ten source-key regexes, three private
@@ -19,7 +19,7 @@ This epic extracts the shared part once (guardrail 9, "extract on the second cop
 use it. It is a refactor: wire results, coded errors, persisted files and on-disk layout do not change.
 
 Findings: CAT-3, CAT-4, CAT-5, CAT-11, and the Git version compare from CAT-12 (area report
-[01](../reviews/refactoring-2026-12/01-board-catalogs.md)). The other CAT findings (CAT-1, CAT-2, CAT-6..CAT-10 and the
+[01](../reviews/archive/refactoring-2026-12/01-board-catalogs.md)). The other CAT findings (CAT-1, CAT-2, CAT-6..CAT-10 and the
 rest of CAT-12) belong to roadmap epic 2.1 (catalog source owner) and are out of scope here.
 
 ## Goals
