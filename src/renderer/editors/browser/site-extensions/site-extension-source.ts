@@ -1,5 +1,5 @@
-import { siteExtensionTrust } from "../../../api/site-extension-trust";
-import type { SiteExtensionRecord } from "../../../api/site-extensions";
+import { siteExtensionTrust } from "../../../api/site-extensions/site-extension-trust";
+import type { SiteExtensionRecord } from "../../../api/site-extensions/site-extensions";
 import { fs } from "../../../api/fs";
 import { api } from "../../../../ipc/renderer/api";
 import { matchTemporarySiteExtensionHost } from "../../../../shared/temporary-site-extension";

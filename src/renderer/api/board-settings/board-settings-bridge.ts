@@ -4,7 +4,7 @@ import type { BoardSettingDeclaration, BoardSettingValue } from "../../../shared
 import { readBoardManifest } from "../boards/board-manifest-io";
 import { resolveBoardNamespace } from "../boards/board-namespace";
 import { fpJoin, fpNormalizeForCompare } from "../../core/utils/file-path";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 import { api } from "../../../ipc/renderer/api";
 import { errMessage } from "../../../shared/utils";
 import { SerialQueue } from "../../../shared/serial-queue";

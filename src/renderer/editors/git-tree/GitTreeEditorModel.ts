@@ -12,7 +12,7 @@ import { app } from "../../api/app";
 import { api } from "../../../ipc/renderer/api";
 import { git } from "../../api/git";
 import { ui } from "../../api/ui";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { createLinkData } from "../../../shared/link-data";
 import { fpBasename, fpJoin } from "../../core/utils/file-path";
 import { toForwardSlashPath } from "../../../shared/platform";

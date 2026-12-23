@@ -18,7 +18,7 @@ import {
     SearchComplete,
     SearchError,
 } from "../../../ipc/search-ipc";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { fpBasename } from "../../core/utils/file-path";
 
 const { ipcRenderer } = require("electron");

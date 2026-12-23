@@ -525,7 +525,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/automation/snapshot.ts` | Renderer | Accessibility tree → YAML formatter for automation snapshots |
 | `src/renderer/automation/CdpSession.ts` | Renderer | CDP session wrapper (IPC to main process debugger) |
 | `src/renderer/automation/AppTargetModel.ts` | Renderer | App-window adapter for the narrow automation target interfaces (`pageId: "app"`) |
-| `src/renderer/api/window-screen.ts` | Renderer | Object Model adapter exposing the app-window target as `app.window.screen` |
+| `src/renderer/api/window/window-screen.ts` | Renderer | Object Model adapter exposing the app-window target as `app.window.screen` |
 | `src/renderer/scripting/ai-vision/browser-automation-members.ts` | Renderer | Shared automation descriptor used by browser, board, and app-window hosts |
 | `src/renderer/scripting/ai-vision/namespaces/window-screen.ts` | Renderer | `window.screen` descriptor, help, summary, and active-private-page restriction |
 | `src/renderer/automation/types.ts` | Renderer | Narrow automation, synthetic-input, navigation, and tab target interfaces |
@@ -1956,7 +1956,7 @@ until restored. The rule lives in `editors/browser/agent-access.ts` (its pure pr
 `shared/browser-agent-access.ts`, which the test runner also uses on `pages.all` flags; a thrown page-tier refusal carries the
 code `private-page`; the test-power refusal stays uncoded) and also guards AiVision page
 summaries. The app target is refused while its active page is private because its snapshot includes
-that page. Inactive pages are hidden and absent from the AX tree. Agent-origin scripts (`script.execute`, a board's `persephone.call`, an agent-run `runScript()`) meet the same boundary: `ScriptContext` records the origin in `IAiCallContext`, `isAgentCaller` (`scripting/script-origin.ts`) names an agent caller, `BrowserAgentGate.require` enforces tier `open` as `page` for one, and `AutomationSurface.access` gates the shared automation members. `app.window.screen` for an agent caller is a guarded `WindowScreen` (`api/window-screen.ts`, rule `windowScreenRefusal`). A script still has full Node.js and the user's privileges; the gate covers the script API surface only.
+that page. Inactive pages are hidden and absent from the AX tree. Agent-origin scripts (`script.execute`, a board's `persephone.call`, an agent-run `runScript()`) meet the same boundary: `ScriptContext` records the origin in `IAiCallContext`, `isAgentCaller` (`scripting/script-origin.ts`) names an agent caller, `BrowserAgentGate.require` enforces tier `open` as `page` for one, and `AutomationSurface.access` gates the shared automation members. `app.window.screen` for an agent caller is a guarded `WindowScreen` (`api/window/window-screen.ts`, rule `windowScreenRefusal`). A script still has full Node.js and the user's privileges; the gate covers the script API surface only.
 
 ### Shared input and actionability
 

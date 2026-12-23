@@ -465,5 +465,5 @@ not gate platform-to-board `theme.edit` dispatch. The Theme Editor receives fres
 requests through `persephone.intent.onRequest()`. It should validate id, version and payload, then
 resolve a valid request promptly before loading source or opening a dialog. With no
 `alwaysOpensNewPage` declaration, an existing page for the winning board is focused and reused.
-See [`theme-edit.ts`](../../src/renderer/api/theme-edit.ts) and preserve the
+See [`theme-edit.ts`](../../src/renderer/api/theme/theme-edit.ts) and preserve the
 `well-known-capability-themeedit` anchor for links to this section.

@@ -5,8 +5,8 @@ Renderer APIs of boards and user tools, and the shared board rules. Design: [boa
 | Purpose | Files |
 |---|---|
 | Board navigation-return service: nonce `.invalid` return URLs, claims delivered to the owning page or frame | `/src/renderer/api/board-navigation-return.ts` |
-| Host-managed board-service settings bridge (validates trust and service permission, reads effective settings, and relays changes to service processes) | `/src/renderer/api/board-service-settings.ts` |
-| Board service settings and environment-variable RPC registration and renderer client | `/src/renderer/api/board-service-vars.ts` |
+| Host-managed board-service settings bridge (validates trust and service permission, reads effective settings, and relays changes to service processes) | `/src/renderer/api/module-service/board-service-settings.ts` |
+| Board service settings and environment-variable RPC registration and renderer client | `/src/renderer/api/module-service/board-service-vars.ts` |
 | Board settings bridge (manifest declaration normalization, effective defaults, validation, reset, legacy Excalidraw migration, and frame subscriptions) | `/src/renderer/api/board-settings/board-settings-bridge.ts` |
 | Board settings store (renderer-owned scalar values in `board-settings.json`, serialized mutations, and change notifications) | `/src/renderer/api/board-settings/BoardSettingsStore.ts` |
 | Board settings types (declarations, scalar values, persisted file/change payloads, and multiselect codec) | `/src/renderer/api/board-settings/types.ts` |
@@ -28,9 +28,9 @@ Renderer APIs of boards and user tools, and the shared board rules. Design: [boa
 | Renderer board registry: mirror of trusted and enabled bundled boards, keyed by root; permission and file-access lookups | `/src/renderer/api/boards/board-registry.ts` |
 | Busy-boards reactive registry (busy board roots → Boards panel "running" dot) | `/src/renderer/api/boards/busy-boards.ts` |
 | Custom-editor registry: file and folder map over trusted or bundled boards, claim issues, dynamic board editor ids | `/src/renderer/api/boards/custom-editor-registry.ts` |
-| Module-service status cache in the renderer: hydration and status events for the board list and Board Info | `/src/renderer/api/module-service-status.ts` |
-| Renderer notification when a board tree provider becomes available again for a service lease | `/src/renderer/api/module-service-tree-availability.ts` |
-| Renderer module-service client: main-routed requests and the optional `MessagePort` lease | `/src/renderer/api/module-service.ts` |
+| Module-service status cache in the renderer: hydration and status events for the board list and Board Info | `/src/renderer/api/module-service/module-service-status.ts` |
+| Renderer notification when a board tree provider becomes available again for a service lease | `/src/renderer/api/module-service/module-service-tree-availability.ts` |
+| Renderer module-service client: main-routed requests and the optional `MessagePort` lease | `/src/renderer/api/module-service/module-service.ts` |
 | Toolset `.env` loader (`loadDotEnv` via Node `util.parseEnv`) | `/src/renderer/api/tools/dotenv.ts` |
 | Registered-toolsets model (enumerate roots → manifests → flat tool list `<toolset>/<tool>`; reactive; `refresh()`) | `/src/renderer/api/tools/registered-tools.ts` |
 | Tool execution engine (`executeToolById` — cwd = toolset root, stdin-JSON args, `.env` env, `##PERSEPHONE_RESULT##` output contract, failure payload for self-repair) | `/src/renderer/api/tools/tool-executor.ts` |

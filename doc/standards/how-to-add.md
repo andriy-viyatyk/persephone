@@ -10,12 +10,12 @@ What a forgotten step does: **lint** (`npm run lint` fails), **compile** (`npm r
 
 Example: `browser-windows-sso`
 
-1. `renderer/api/settings-schema.ts`: entry in `SETTINGS_SCHEMA` (`default`, `comment`, optional `normalize`). **SILENT: any key is accepted without it.**
+1. `renderer/api/settings/settings-schema.ts`: entry in `SETTINGS_SCHEMA` (`default`, `comment`, optional `normalize`). **SILENT: any key is accepted without it.**
 2. `renderer/editors/settings/settings-catalog.ts`: row `{ key, label, purpose }` in `SETTINGS_CATALOG`. **SILENT: agents do not see the setting.**
 3. The section view in `renderer/editors/settings/sections/` (small sections share `SettingsSections.ts`): `CheckboxField` with `appSettingsStore`. **SILENT: no checkbox.**
 4. New section only: `SETTINGS_SECTION_HEADER_METADATA` and `SECTION_VIEW_FACTORIES` (`SettingsView.ts`), or opening Settings throws.
 5. `shared/i18n/en/settings.ts`: label and help text ([A language message](#a-language-message)). Literal text: lint.
-6. Main or a service must react: row in `renderer/api/settings-effects.ts` (`watch`, `applyImmediately`). **SILENT: applied late or never.**
+6. Main or a service must react: row in `renderer/api/settings/settings-effects.ts` (`watch`, `applyImmediately`). **SILENT: applied late or never.**
 7. The effect runs in every window, so main must accept repeated calls. **SILENT.**
 8. `assets/guides/screens/settings.md`, `assets/guides/scripting/api/settings.md`. **SILENT.**
 
@@ -39,7 +39,7 @@ Example: `app.languages`
 Example: `app.window.keepScreenAwake`
 
 1. `renderer/api/types/window.d.ts`: declare the member on the interface.
-2. `renderer/api/window.ts`: implement it. A class that `implements` the interface: compile.
+2. `renderer/api/window/window.ts`: implement it. A class that `implements` the interface: compile.
 3. `renderer/scripting/ai-vision/namespaces/window.ts`: row in `WINDOW_MEMBERS`. Missing row: lint.
 4. A destructive member gets a `caution` on its row. **SILENT.**
 5. A member that waits or carries secrets: see the call-policy step of [A script facade member](#a-script-facade-member).

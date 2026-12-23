@@ -96,10 +96,16 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | `api/capabilities/` | Capability client, dispatch and board adapters |
 | `api/events/`, `api/internal/` | Event classes; IPC event services |
 | `api/mcp/` | Renderer side of MCP calls |
+| `api/mneme/` | Mneme client, connection and status |
+| `api/module-service/` | Renderer side of board module services: calls, status, service channel ports |
 | `api/setup/` | Monaco setup; `monaco-languages/` |
+| `api/settings/` | Settings store, schema, file and side effects |
 | `api/shell/` | Shell service |
+| `api/site-extensions/` | Site extension registry, trust and agent API |
 | `api/speech/`, `api/translation/` | Speech and voice typing; text translation |
+| `api/theme/` | Themes service, custom and default themes, board theme edit |
 | `api/tools/` | User toolsets |
+| `api/window/` | App window, its identity, screen, recording and Menu Bar |
 | `audio/` | Hidden audio window; `dsp/` |
 | `automation/` | Browser-like automation and CDP sessions |
 | `components/` | App-coupled views: `catalog-publish/`, `file-grid/`, `file-list/`, `file-search/`, `git-tree/`, `icons/`, `page-manager/`, `pipe-status/`, `tree-provider/` |
@@ -124,6 +130,7 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 
 `browser/` holds the editor, its state and models at the top, and these folders: `site-extensions/`, `page-model/` (page remote and WebMCP),
 `test-run/` (test powers: clock, routes, storage state, clipboard), `translation/`, `views/`, `session/` (board-owned browser sessions).
+
 ## When to Create New Folders
 
 | Scenario | Location |

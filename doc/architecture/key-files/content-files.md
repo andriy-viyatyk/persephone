@@ -12,7 +12,7 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 | Renderer file and directory watchers | `/src/renderer/api/file-watcher.ts` |
 | File operations | `/src/renderer/api/fs.ts` |
 | Renderer path-watch client (local reference-counted subscriptions and opt-in folder recovery over IPC) | `/src/renderer/api/path-watch.ts` |
-| Data file that other windows or programs change too (pending changes, echo guard, debounce, merge); settings file parse and serialize | `/src/renderer/api/watched-data-file.ts`, `/src/renderer/api/settings-file.ts` |
+| Data file that other windows or programs change too (pending changes, echo guard, debounce, merge); settings file parse and serialize | `/src/renderer/api/watched-data-file.ts`, `/src/renderer/api/settings/settings-file.ts` |
 | Board pipe content-type helper (logical extension and archive-entry MIME mapping for ranged resource responses) | `/src/renderer/content/board-pipe-utils.ts` |
 | Board provider factory (constructs the renderer-side service delegate) | `/src/renderer/content/board-provider-factory.ts` |
 | Built-in URL-scheme hooks | `/src/renderer/content/builtin-schemes.ts` |

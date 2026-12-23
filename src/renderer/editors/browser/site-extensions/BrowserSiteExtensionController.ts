@@ -1,7 +1,7 @@
-import { siteExtensionStore } from "../../../api/site-extensions";
-import type { SiteExtensionRecord } from "../../../api/site-extensions";
+import { siteExtensionStore } from "../../../api/site-extensions/site-extensions";
+import type { SiteExtensionRecord } from "../../../api/site-extensions/site-extensions";
 import type { SiteExtensionReloadResult, SiteActionOutcome } from "../../../api/types/site-extensions";
-import { siteExtensionTrust, sameSiteExtensionPermissions } from "../../../api/site-extension-trust";
+import { siteExtensionTrust, sameSiteExtensionPermissions } from "../../../api/site-extensions/site-extension-trust";
 import { api } from "../../../../ipc/renderer/api";
 import type { SiteActionItem } from "../../../../shared/site-extension-actions";
 import { SiteExtensionTrustPrompt, SiteExtensionTrustPrompts } from "./site-extension-trust-prompt";

@@ -1,4 +1,4 @@
-import { settings } from "../../../api/settings";
+import { settings } from "../../../api/settings/settings";
 import { api } from "../../../../ipc/renderer/api";
 import { getPlatformFeature } from "../../../../shared/platform-features";
 import { CheckboxField } from "../fields/CheckboxField";

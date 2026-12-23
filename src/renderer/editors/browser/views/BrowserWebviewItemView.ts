@@ -11,7 +11,7 @@ import { BrowserBookmarks } from "../BrowserBookmarks";
 import { LinkActionView, LinkBreadcrumbView } from "../../link-editor/LinkToolbarViews";
 import { LinkBodyView } from "../../link-editor/LinkBody";
 import { BrowserExclusiveAccessNotice } from "./BrowserExclusiveAccessNotice";
-import { requestRulesReady } from "../../../api/site-extension-request-rules";
+import { requestRulesReady } from "../../../api/site-extensions/site-extension-request-rules";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const WEBVIEW_PRELOAD_URL = (window as any).webviewPreloadUrl as string;
 const isBlankUrl = (url: string | undefined): boolean => !url || url === "about:blank";

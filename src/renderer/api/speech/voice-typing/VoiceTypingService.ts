@@ -1,7 +1,7 @@
 import { errMessage } from "../../../../shared/utils";
 import { api } from "../../../../ipc/renderer/api";
 import rendererEvents from "../../../../ipc/renderer/renderer-events";
-import { settings } from "../../settings";
+import { settings } from "../../settings/settings";
 import { ui } from "../../ui";
 import { t } from "../../../../shared/i18n/t";
 import {

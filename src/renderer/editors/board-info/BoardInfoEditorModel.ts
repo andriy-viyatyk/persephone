@@ -44,7 +44,7 @@ import type { BoardSettingDeclaration } from "../../../shared/board/board-settin
 import { BoardColorIcon } from "../../theme/icons";
 import { errMessage } from "../../../shared/utils";
 import { DraftReadError } from "../../api/editor-draft-store";
-import { moduleServiceStatus } from "../../api/module-service-status";
+import { moduleServiceStatus } from "../../api/module-service/module-service-status";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 import { englishMessage, t } from "../../../shared/i18n/t";
 import { BoardInfoSourceController } from "./BoardInfoSourceController";

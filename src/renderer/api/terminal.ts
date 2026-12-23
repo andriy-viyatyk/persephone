@@ -1,5 +1,5 @@
 import { api } from "../../ipc/renderer/api";
-import { settings } from "./settings";
+import { settings } from "./settings/settings";
 import { ui } from "./ui";
 import { errMessage } from "../../shared/utils";
 import { t } from "../../shared/i18n/t";

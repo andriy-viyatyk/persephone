@@ -1,7 +1,7 @@
 import type { RendererRpcServer } from "../renderer-rpc";
 import type { BrowserSessionProfile } from "../../../shared/browser-session/browser-session-types";
 import { codedError } from "../../../shared/coded-error";
-import { appWindow } from "../window";
+import { appWindow } from "../window/window";
 import { pages } from "../pages";
 import { sessionBrowserOptions } from "./session-browser-options";
 

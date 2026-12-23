@@ -1,4 +1,4 @@
-import { settings } from "../api/settings";
+import { settings } from "../api/settings/settings";
 import { wrapModuleCode } from "./script-globals";
 
 const fs = require("fs") as typeof import("fs");

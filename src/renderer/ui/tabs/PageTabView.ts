@@ -8,7 +8,7 @@ import { pages } from "../../api/pages";
 import { canDrag, canMoveToWindow, tabIsActive, tabIsGrouped, tabMenuAvailability, tabPopoverIsOpen, tabSoundInputs } from "../../api/pages/page-tab-state";
 import { foreignTabDragId, writeTabTransfer } from "../../api/pages/page-tab-transfer";
 import { browserSessionsStore } from "../../api/browser-sessions/session-store";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import { displayPageTitle } from "../../editors/tab-title-registry";
 import { editorlessPageTitle } from "../../editors/explorer/page-explorer";

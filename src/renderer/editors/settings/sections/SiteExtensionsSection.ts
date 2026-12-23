@@ -1,9 +1,9 @@
 import { api } from "../../../../ipc/renderer/api";
 import { errMessage } from "../../../../shared/utils";
 import { t } from "../../../../shared/i18n/t";
-import { siteExtensionStore } from "../../../api/site-extensions";
-import { siteExtensionTrust } from "../../../api/site-extension-trust";
-import { settings } from "../../../api/settings";
+import { siteExtensionStore } from "../../../api/site-extensions/site-extensions";
+import { siteExtensionTrust } from "../../../api/site-extensions/site-extension-trust";
+import { settings } from "../../../api/settings/settings";
 import { pages } from "../../../api/pages";
 import { fs } from "../../../api/fs";
 import { ui } from "../../../api/ui";

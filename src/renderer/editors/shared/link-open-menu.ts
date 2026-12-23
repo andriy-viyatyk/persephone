@@ -3,7 +3,7 @@ import type { MenuItem } from "../../uikit/Menu/types";
 import { IncognitoIcon } from "../../theme/language-icons";
 import { DEFAULT_BROWSER_COLOR } from "../../theme/palette-colors";
 import { createLinkData } from "../../../shared/link-data";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { t } from "../../../shared/i18n/t";
 
 function createDirectMenuIcon(component: { createElement?: () => SVGElement }): SVGElement {

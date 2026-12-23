@@ -399,7 +399,7 @@ action, compare. What it left open:
 - **Not measured:** Log View and MCP Inspector history (no entry cap), a persistent browser
   profile's in-memory footprint, unseen mode while on, a Tor browsing run.
 - **Recording:** `recording.start()` never resolves if `cancel()` runs while it waits for the
-  recorder's `start` event (`src/renderer/api/window-recording.ts`).
+  recorder's `start` event (`src/renderer/api/window/window-recording.ts`).
 
 ### Agent-answered browser JavaScript dialogs leave Electron's native box open
 

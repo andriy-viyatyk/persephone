@@ -1,8 +1,8 @@
 import { BrowserChannel, type BrowserPermissionDecisionEntry } from "../../ipc/browser-ipc";
 import type { BrowserNetwork } from "../../ipc/browser-network-ipc";
 import { getPartitionString } from "../../shared/browser-partition";
-import type { BrowserProfile } from "./settings-schema";
-import { settings } from "./settings";
+import type { BrowserProfile } from "./settings/settings-schema";
+import { settings } from "./settings/settings";
 
 const { ipcRenderer } = require("electron");
 

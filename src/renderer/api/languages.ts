@@ -11,7 +11,7 @@ import { fs } from "./fs";
 import { onDataPath, writeDataPath } from "./data-files";
 import { reportDamaged } from "./data-file-report";
 import { keepAside } from "../../shared/node/durable-file";
-import { flushSettingsSave, settings } from "./settings";
+import { flushSettingsSave, settings } from "./settings/settings";
 import { api } from "../../ipc/renderer/api";
 import { validateBoardLanguagePack } from "./boards/board-i18n";
 import type {

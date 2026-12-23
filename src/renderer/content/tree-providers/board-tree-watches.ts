@@ -1,4 +1,4 @@
-import { moduleService } from "../../api/module-service";
+import { moduleService } from "../../api/module-service/module-service";
 import type { ClassifiedTreeWatchBatch } from "./tree-provider-capabilities";
 import type { AcceptedTreeProviderTracker } from "./accepted-tree-provider-tracker";
 

@@ -1,6 +1,6 @@
 import { ScriptContext } from "./ScriptContext";
 import { scriptLibrary } from "./ScriptLibrary";
-import { settings } from "../api/settings";
+import { settings } from "../api/settings/settings";
 import { fpJoin, fpResolve } from "../core/utils/file-path";
 import { fs } from "../api/fs";
 import { TOneState } from "../core/state/state";

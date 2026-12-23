@@ -14,7 +14,7 @@
 
 import type { IFetchOptions } from "./types/app";
 import { TorChannel } from "../../ipc/tor-ipc";
-import { settings } from "./settings";
+import { settings } from "./settings/settings";
 import { agentFor, parseProxy, type ProxyRoute } from "./proxy-tunnel";
 import { assertBoardNetworkAllowed, pinnedLookup } from "../../shared/board-network-guard";
 import type { BoardNetworkPolicy } from "../../shared/board/board-grant";

@@ -2,7 +2,7 @@ import { t } from "../../shared/i18n/t";
 import { errMessage } from "../../shared/utils";
 import { fs } from "../api/fs";
 import { libraryService, type ScriptPanelEntry } from "../api/library-service";
-import { settings } from "../api/settings";
+import { settings } from "../api/settings/settings";
 import { ui } from "../api/ui";
 import { DialogButton, dialogButton } from "../api/dialogs/dialog-buttons";
 import { showInputDialog } from "../api/dialogs/InputDialog";

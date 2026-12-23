@@ -9,17 +9,17 @@ import { api } from "../../../ipc/renderer/api";
 import ipcRendererEvents from "../../../ipc/renderer/renderer-events";
 import { ui } from "../../api/ui";
 import { fs } from "../../api/fs";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { fpJoin, fpBasename } from "../../core/utils/file-path";
 import { showProgress } from "../../uikit/Progress/progressModel";
-import { mnemeStatusModel } from "../../api/mneme-status";
-import { mnemeConnection } from "../../api/mneme-connection";
-import { mnemeClient } from "../../api/mneme-client";
+import { mnemeStatusModel } from "../../api/mneme/mneme-status";
+import { mnemeConnection } from "../../api/mneme/mneme-connection";
+import { mnemeClient } from "../../api/mneme/mneme-client";
 import {
     isModelReady,
     isStatusBusy,
-} from "../../api/mneme-types";
-import type { WikiStatus, WikiRootConfig, WikiReindexProgress, StaleIndexEntry } from "../../api/mneme-types";
+} from "../../api/mneme/mneme-types";
+import type { WikiStatus, WikiRootConfig, WikiReindexProgress, StaleIndexEntry } from "../../api/mneme/mneme-types";
 import { errMessage } from "../../../shared/utils";
 import { t, untranslated } from "../../../shared/i18n/t";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";

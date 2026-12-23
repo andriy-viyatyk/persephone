@@ -1,6 +1,6 @@
 import { pages } from "../../api/pages";
 import { resolveSessionPrivacy } from "../../api/pages/page-session-privacy";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { shell } from "../../api/shell";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { api } from "../../../ipc/renderer/api";

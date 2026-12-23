@@ -1,7 +1,7 @@
 import { errMessage } from "../../../../shared/utils";
 import { getActiveLocale } from "../../../../shared/i18n/active-locale";
 import { t } from "../../../../shared/i18n/t";
-import { settings } from "../../../api/settings";
+import { settings } from "../../../api/settings/settings";
 import { ui } from "../../../api/ui";
 import { TOneState } from "../../../core/state/state";
 import { getTextTranslationProvider, type TranslationDetection, type TranslationOperation } from "../../../api/translation/TextTranslationProvider";

@@ -26,7 +26,7 @@ import type {
     CapabilityRegistration,
 } from "../../../ipc/capability-bus-channels";
 import { CapabilityError, noHandlerError, toCapabilityError } from "../capability-error";
-import { serviceChannelPorts } from "../service-channel-ports";
+import { serviceChannelPorts } from "../module-service/service-channel-ports";
 import { capabilityIndex } from "./capability-index";
 import { boardCapabilityDispatcher } from "./BoardCapabilityDispatcher";
 import { pages } from "../pages";

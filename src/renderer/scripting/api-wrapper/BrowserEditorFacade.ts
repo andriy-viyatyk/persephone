@@ -1,4 +1,4 @@
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { EditorFacadeBase } from "./EditorFacadeBase";
 import { AutomationSurface } from "../../automation/AutomationSurface";
 import { applyAutomationMethods } from "../../automation/automation-methods";

@@ -7,7 +7,7 @@ import { shell } from "../shell";
 import { t } from "../../../shared/i18n/t";
 import { ui } from "../ui";
 import { fs } from "../fs";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 import {
     BoardVarsFile,
     BoardVarsLoadResult,

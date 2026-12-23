@@ -3,7 +3,7 @@ import type { ScriptOrigin } from "./script-origin";
 import type { EditorModelInstance as EditorModel } from "../editors/base";
 import { pages } from "../api/pages";
 import type { ConsoleLogEntry, ScriptOutputFlags } from "./ScriptContext";
-import { settings } from "../api/settings";
+import { settings } from "../api/settings/settings";
 import { convertToText, toScriptError } from "./script-utils";
 import { scriptEngine } from "./script-engine";
 import { scriptLibrary } from "./ScriptLibrary";

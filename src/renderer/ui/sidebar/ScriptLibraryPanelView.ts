@@ -1,5 +1,5 @@
 import { t } from "../../../shared/i18n/t";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { app } from "../../api/app";
 import { createLinkData } from "../../../shared/link-data";
 import { TreeProviderView } from "../../components/tree-provider/TreeProviderView";

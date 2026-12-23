@@ -12,7 +12,7 @@ How sidebar panels work in Persephone. Covers registration, lifecycle hooks, nav
 |---|---|---|
 | Belongs to | one page | the window |
 | Shows | panels of the page's editors (`secondaryView`) | built-in and user folders |
-| Registered in | `secondaryViewRegistry` rows in `editors/register-editors.ts` | `BuiltinFolderId` and `MENU_BAR_BUILTIN_FOLDERS` in `api/menu-bar.ts`; a row in `BUILTIN_FOLDER_UI` in `ui/sidebar/menu-bar-folder-ui.ts` |
+| Registered in | `secondaryViewRegistry` rows in `editors/register-editors.ts` | `BuiltinFolderId` and `MENU_BAR_BUILTIN_FOLDERS` in `api/window/menu-bar.ts`; a row in `BUILTIN_FOLDER_UI` in `ui/sidebar/menu-bar-folder-ui.ts` |
 | Views | `editors/base/secondary-views/` and each editor's folder | `ui/sidebar/` |
 | To add one | [section 11](#11-adding-a-new-secondary-editor) | the three places above |
 

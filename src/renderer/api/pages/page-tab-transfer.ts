@@ -1,4 +1,4 @@
-import { appWindow } from "../window";
+import { appWindow } from "../window/window";
 import { parseObject } from "../../core/utils/parse-utils";
 
 const TAB_MIME = "application/persephone-tab";

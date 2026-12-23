@@ -1,5 +1,5 @@
 const { ipcRenderer } = require("electron");
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { TorChannel, TorStatus } from "../../../ipc/tor-ipc";
 import { errMessage } from "../../../shared/utils";
 import type { BrowserEditor } from "./BrowserEditor";

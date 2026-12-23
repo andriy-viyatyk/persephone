@@ -13,7 +13,7 @@ import type { BoardServiceUseDeclaration } from "../../../shared/board/board-ser
 import { BoardRoot } from "../../../shared/board/board-root";
 import type { NormalizedBoardManifest } from "../../../shared/board/board-manifest-schema";
 import { errMessage } from "../../../shared/utils";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 import { MainSnapshotMirror } from "../../core/state/MainSnapshotMirror";
 import { Emitter } from "../../core/state/events";
 import { fpBasename, fpDirname, fpNormalizeForCompare } from "../../core/utils/file-path";

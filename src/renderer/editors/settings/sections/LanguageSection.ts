@@ -1,4 +1,4 @@
-import { settings } from "../../../api/settings";
+import { settings } from "../../../api/settings/settings";
 import { applyLanguageAndReload, loadLanguageSettings } from "../../../api/languages";
 import { ui } from "../../../api/ui";
 import { errMessage } from "../../../../shared/utils";

@@ -1,7 +1,7 @@
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
 import { fs } from "../../api/fs";
-import { settings } from "../../api/settings";
+import { settings } from "../settings/settings";
 import { ui } from "../../api/ui";
 import { copyExampleScripts } from "../../api/library-service";
 import { api } from "../../../ipc/renderer/api";

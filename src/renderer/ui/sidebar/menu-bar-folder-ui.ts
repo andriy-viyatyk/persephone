@@ -4,7 +4,7 @@ import { isOpenTerminalHereAvailable } from "../../api/terminal";
 import { app } from "../../api/app";
 import { api } from "../../../ipc/renderer/api";
 import { libraryService } from "../../api/library-service";
-import { menuFolders, type MenuFolder } from "../../api/menu-folders";
+import { menuFolders, type MenuFolder } from "../../api/window/menu-folders";
 import {
     isBuiltinFolder,
     openTabsId,
@@ -12,8 +12,8 @@ import {
     scriptLibraryId,
     toolsEditorsId,
     type BuiltinFolderId,
-} from "../../api/menu-bar";
-import { settings } from "../../api/settings";
+} from "../../api/window/menu-bar";
+import { settings } from "../../api/settings/settings";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import { TreeProviderView } from "../../components/tree-provider/TreeProviderView";
 import type {

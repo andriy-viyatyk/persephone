@@ -8,7 +8,7 @@ import { isProviderResolutionError } from "../../content/registry";
 import { registerPipeResource, unregisterPipeResource } from "../../content/pipe-resource-server";
 import { reportProviderError } from "../../content/source-recovery";
 import { watchPipeSource } from "../../content/source-watch";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { ui } from "../../api/ui";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { PlayerState, VideoFormat } from "./video-types";

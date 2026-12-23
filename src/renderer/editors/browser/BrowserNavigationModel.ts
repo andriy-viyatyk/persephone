@@ -1,4 +1,4 @@
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { ui } from "../../api/ui";
 import { t } from "../../../shared/i18n/t";
 import { searchHistoryManager } from "./browser-search-history";

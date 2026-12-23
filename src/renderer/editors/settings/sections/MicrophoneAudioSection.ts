@@ -1,5 +1,5 @@
-import { settings } from "../../../api/settings";
-import { settingDefault, settingRange } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import { settingDefault, settingRange } from "../../../api/settings/settings-schema";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { CheckboxView } from "../../../uikit/Checkbox/CheckboxView";
 import type { CheckboxProps } from "../../../uikit/Checkbox/CheckboxView";

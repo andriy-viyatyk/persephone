@@ -1,5 +1,5 @@
-import { settings } from "../../api/settings";
-import { siteExtensionStore } from "../../api/site-extensions";
+import { settings } from "../../api/settings/settings";
+import { siteExtensionStore } from "../../api/site-extensions/site-extensions";
 
 export interface TipObservation {
     action: string;

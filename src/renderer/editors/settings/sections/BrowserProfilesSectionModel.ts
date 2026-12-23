@@ -1,5 +1,5 @@
-import { settings } from "../../../api/settings";
-import type { BrowserProfile } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import type { BrowserProfile } from "../../../api/settings/settings-schema";
 import type { BrowserNetwork } from "../../../../ipc/browser-network-ipc";
 import { browserProfiles } from "../../../api/browser-profiles";
 import { ui } from "../../../api/ui";

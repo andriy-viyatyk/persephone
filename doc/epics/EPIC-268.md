@@ -22,7 +22,7 @@ changes nothing else; only the last part also splits one class.
 | Task | Title | Finding | Status |
 |------|-------|---------|--------|
 | [US-2527](../tasks/US-2527-browser-editor-folders/README.md) | Subfolders in `editors/browser/` | BRW-8 | Done |
-| US-2528 | Subfolders in `renderer/api/` | CORE-10 | Planned |
+| [US-2528](../tasks/US-2528-renderer-api-folders/README.md) | Subfolders in `renderer/api/` | CORE-10 | Done |
 | US-2529 | Group the root of `src/main/` | MAIN-3 | Planned |
 | US-2530 | Neutral catalog code in neutral places | CAT-5 | Planned |
 
@@ -47,3 +47,4 @@ One commit per task, in this order.
 ### 2026-12-23
 
 - Epic created at commit `497446d5b`.
+- US-2528: a sixth folder `module-service/` was added to the review's five; it mirrors `src/main/module-service/`.

@@ -2,16 +2,16 @@ import { t } from "../../../shared/i18n/t";
 import { formatShortcut, keymap } from "../../../shared/keymap";
 import { api } from "../../../ipc/renderer/api";
 import { pages } from "../../api/pages";
-import { menuFolders, type MenuFolder } from "../../api/menu-folders";
+import { menuFolders, type MenuFolder } from "../../api/window/menu-folders";
 import {
     getMenuBarSourceFolders,
     isBuiltinFolder,
     openTabsId,
     scriptLibraryId,
-} from "../../api/menu-bar";
+} from "../../api/window/menu-bar";
 import { recent } from "../../api/recent";
 import { app } from "../../api/app";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { ContextMenuEvent } from "../../api/events/events";
 import { FileTreeProvider } from "../../content/tree-providers/FileTreeProvider";
 import type { TreeProviderViewSavedState } from "../../components/tree-provider/TreeProviderViewModel";

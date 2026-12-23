@@ -1,8 +1,8 @@
 import { createContentsElement } from "../../uikit/shared/create-contents-element";
 import { englishMessage, t } from "../../../shared/i18n/t";
 import { getPlatformFeature, isFeatureRequirementMet, type PlatformFeatureId } from "../../../shared/platform-features";
-import { settings } from "../../api/settings";
-import { keepScreenAwakeModel } from "../../api/keep-screen-awake";
+import { settings } from "../../api/settings/settings";
+import { keepScreenAwakeModel } from "../../api/window/keep-screen-awake";
 import { PopoverView, type PopoverViewProps } from "../../uikit/Popover/PopoverView";
 import { SwitchView } from "../../uikit/Switch/SwitchView";
 import { restoreFocus } from "../../uikit/shared/focus-restore";

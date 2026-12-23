@@ -2,7 +2,7 @@ import { api } from "../../../ipc/renderer/api";
 import type { AudioProcessingMode } from "../../../ipc/audio-channels";
 import { PcmAudioCapture, type ReopenedStream } from "../../audio/dsp/PcmAudioCapture";
 import { resolveMicrophoneDevice } from "../../audio/dsp/microphone-device";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 import { openPrivateLoopback } from "./private-loopback";
 import { microphoneOptions, reportMicrophoneStatus, watchMicrophoneSettings } from "./microphone-settings";
 import { getPlatformFeature } from "../../../shared/platform-features";

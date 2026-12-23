@@ -1,4 +1,4 @@
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import {
     ANNOTATION_COLORS, ANNOTATION_WIDTHS, DEFAULT_ANNOTATION_COLOR, DEFAULT_ANNOTATION_TOOL, DEFAULT_ANNOTATION_WIDTH,
     type AnnotationColorName, type AnnotationTool, type AnnotationWidth,

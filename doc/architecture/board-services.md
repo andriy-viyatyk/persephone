@@ -42,7 +42,7 @@ opens include `info.page.boardId`, while cross-board opens add `info.interface` 
 fields. Both directions use the shared `ServiceChannel` protocol in `src/shared/service-channel.ts`, with ordered
 sequence numbers, cumulative acknowledgements, bounded in-flight delivery and a common wire-error shape. The Node
 utility-process host uses the shared Electron adapter in `src/shared/service-channel-node.ts`. Renderer-targeted
-ports are delivered by `channelId` through `src/renderer/api/service-channel-ports.ts`, while board-frame ports
+ports are delivered by `channelId` through `src/renderer/api/module-service/service-channel-ports.ts`, while board-frame ports
 remain owned by their board views. The protocol rejects payloads over the 1 MiB serialized cap. Board frames have no
 Node integration, so page-to-service traffic is count-bounded only. Reload, service exit, trust loss, and quit close
 channels with their lifecycle codes. Service channels and provider renderer leases are separate port paths.

@@ -1,5 +1,5 @@
 import type { ICategorySegment, ILink, ITreeProvider, ITreeStat } from "../../api/types/io.tree";
-import { moduleService } from "../../api/module-service";
+import { moduleService } from "../../api/module-service/module-service";
 import { ui } from "../../api/ui";
 import { fpExtname } from "../../core/utils/file-path";
 import {

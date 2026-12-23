@@ -1,6 +1,6 @@
 import { pages } from "../../../api/pages";
 import { ui } from "../../../api/ui";
-import type { AppSettingsKey, BrowserProfile } from "../../../api/settings-schema";
+import type { AppSettingsKey, BrowserProfile } from "../../../api/settings/settings-schema";
 import type { ISettings } from "../../../api/types/settings";
 import { createElements } from "ai-vision/dom";
 import { englishMessage } from "../../../../shared/i18n/t";

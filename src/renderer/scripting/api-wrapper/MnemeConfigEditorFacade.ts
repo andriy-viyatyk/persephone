@@ -17,7 +17,7 @@ import type {
     WikiReindexProgress,
     WikiRootConfig,
     WikiRootStatus,
-} from "../../api/mneme-types";
+} from "../../api/mneme/mneme-types";
 
 const MNEME_CONFIG_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "mneme-start", purpose: "Start Mneme (also turns on mneme.enabled).", where: "center, while stopped" },

@@ -1,7 +1,7 @@
 import { api } from "../../../../ipc/renderer/api";
 import { t } from "../../../../shared/i18n/t";
-import { externalExecutableSetting } from "../../../api/external-executable-settings";
-import { settings } from "../../../api/settings";
+import { externalExecutableSetting } from "../../../api/settings/external-executable-settings";
+import { settings } from "../../../api/settings/settings";
 import { PathField, type PathFieldProps } from "./PathField";
 import { appSettingsStore, type SettingsStore } from "./settings-store";
 

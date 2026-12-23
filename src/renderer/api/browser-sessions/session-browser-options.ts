@@ -2,7 +2,7 @@ import { codedError } from "../../../shared/coded-error";
 import type { BrowserSessionProfile } from "../../../shared/browser-session/browser-session-types";
 import type { BrowserNewOptions } from "../../editors/browser/BrowserEditor";
 import { browserProfiles } from "../browser-profiles";
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 
 /**
  * The browser page options for a board browser session profile: the session page and "Open in browser tab" both use it.

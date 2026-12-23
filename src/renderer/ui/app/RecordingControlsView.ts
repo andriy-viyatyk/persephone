@@ -1,5 +1,5 @@
 import { app } from "../../api/app";
-import { windowRecording, type WindowRecordingState } from "../../api/window-recording";
+import { windowRecording, type WindowRecordingState } from "../../api/window/window-recording";
 import type { IconName } from "../../theme/icon-registry";
 import { createIconElement } from "../../uikit/shared/slots";
 import { VanillaView } from "../../uikit/shared/vanilla-view";

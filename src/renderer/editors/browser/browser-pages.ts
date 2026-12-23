@@ -1,7 +1,7 @@
 import { BrowserEditor, type BrowserNewOptions } from "./BrowserEditor";
 import type { PagesModel } from "../../api/pages/PagesModel";
 import type { PageModel } from "../../api/pages/PageModel";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { ui } from "../../api/ui";
 import { resolveSessionPrivacy, type SessionPrivacyRequest } from "../../api/pages/page-session-privacy";
 

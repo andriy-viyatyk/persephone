@@ -1,7 +1,7 @@
 import { registerBoardHostRpc } from "./boards/board-host-rpc";
 import { registerBrowserSessionRpc } from "./browser-sessions/session-rpc";
-import { registerBoardServiceSettingsRpc } from "./board-service-settings";
-import { registerBoardServiceVarsRpc } from "./board-service-vars";
+import { registerBoardServiceSettingsRpc } from "./module-service/board-service-settings";
+import { registerBoardServiceVarsRpc } from "./module-service/board-service-vars";
 import { registerMcpCallRpc } from "./mcp/mcp-call-rpc";
 import { rendererRpc } from "./renderer-rpc";
 import { registerTerminalRpc } from "./terminal-rpc";

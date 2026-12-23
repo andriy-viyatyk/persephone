@@ -1,5 +1,5 @@
 import { t } from "../../../../shared/i18n/t";
-import { externalExecutableSetting } from "../../../api/external-executable-settings";
+import { externalExecutableSetting } from "../../../api/settings/external-executable-settings";
 import { appSettingsStore } from "../fields/settings-store";
 import type { SettingsStore } from "../fields/settings-store";
 import { ChoiceField } from "../fields/ChoiceField";

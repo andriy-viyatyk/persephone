@@ -488,7 +488,7 @@ intercept events before app handlers. Its `subscribe()` also returns `() => void
 The Object Model (`/src/renderer/api/`) uses these primitives internally. Each API module owns its state and exposes it through typed interfaces.
 
 ```typescript
-// api/settings.ts — uses TGlobalState internally
+// api/settings/settings.ts — uses TGlobalState internally
 class Settings implements ISettings {
     readonly onChanged;
     private _state = new TGlobalState<SettingsState>(defaults);

@@ -1,8 +1,8 @@
 import { t } from "../../../shared/i18n/t";
 import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
-import { settings } from "../../api/settings";
-import type { AppSettingsKey } from "../../api/settings-schema";
+import { settings } from "../../api/settings/settings";
+import type { AppSettingsKey } from "../../api/settings/settings-schema";
 import { app } from "../../api/app";
 import { createLinkData } from "../../../shared/link-data";
 import { encodePersephoneBoardLink } from "../../content/persephone-board-link";

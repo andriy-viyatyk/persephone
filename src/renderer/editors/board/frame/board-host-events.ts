@@ -1,7 +1,7 @@
 import type { BoardToHostEvents } from "../../../../ipc/board-bridge/frame-protocol";
 import { errMessage } from "../../../../shared/utils";
 import { app } from "../../../api/app";
-import { themeService } from "../../../api/theme-service";
+import { themeService } from "../../../api/theme/theme-service";
 import { getPreviewGeneration } from "../../../theme/themes";
 import { dismissOverlays } from "../../../uikit/shared/overlayLayer";
 import type { BoardEditorModel } from "../BoardEditorModel";

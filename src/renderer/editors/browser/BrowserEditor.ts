@@ -14,7 +14,7 @@ import { Subscription, globalKeyDown } from "../../core/state/events";
 import { pages } from "../../api/pages";
 import { IncognitoIcon, TorIcon } from "../../theme/language-icons";
 import { GlobeIcon } from "../../theme/icons";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { errMessage } from "../../../shared/utils";
 import { BrowserWebviewModel } from "./BrowserWebviewModel";
 import { BrowserTranslationController } from "./translation/BrowserTranslationController";

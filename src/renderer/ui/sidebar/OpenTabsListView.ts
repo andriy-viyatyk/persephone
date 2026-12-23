@@ -1,7 +1,7 @@
 import { t } from "../../../shared/i18n/t";
 import { api } from "../../../ipc/renderer/api";
 import { pages } from "../../api/pages";
-import { appWindow } from "../../api/window";
+import { appWindow } from "../../api/window/window";
 import type { IEditorState, WindowPages } from "../../../shared/types";
 import type { PageModel } from "../../api/pages/PageModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";

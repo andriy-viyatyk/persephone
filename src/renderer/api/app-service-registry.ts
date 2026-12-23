@@ -1,5 +1,5 @@
 import type { IApp } from "./types/app";
-import type { Window } from "./window";
+import type { Window } from "./window/window";
 
 type NonServiceAppKey =
     | "version"
@@ -33,11 +33,11 @@ function defineService<const TKey extends AppServiceKey, TValue extends IApp[TKe
 export const appServiceDescriptors = [
     defineService({
         key: "settings",
-        load: async (): Promise<IApp["settings"]> => (await import("./settings")).settings,
+        load: async (): Promise<IApp["settings"]> => (await import("./settings/settings")).settings,
     }),
     defineService({
         key: "themes",
-        load: async (): Promise<IApp["themes"]> => (await import("./themes")).themes,
+        load: async (): Promise<IApp["themes"]> => (await import("./theme/themes")).themes,
     }),
     defineService({
         key: "languages",
@@ -57,7 +57,7 @@ export const appServiceDescriptors = [
     }),
     defineService({
         key: "window",
-        load: async (): Promise<Window> => (await import("./window")).appWindow,
+        load: async (): Promise<Window> => (await import("./window/window")).appWindow,
     }),
     defineService({
         key: "shell",
@@ -74,7 +74,7 @@ export const appServiceDescriptors = [
     }),
     defineService({
         key: "menuFolders",
-        load: async (): Promise<IApp["menuFolders"]> => (await import("./menu-folders")).menuFolders,
+        load: async (): Promise<IApp["menuFolders"]> => (await import("./window/menu-folders")).menuFolders,
     }),
     defineService({
         key: "proc",
@@ -86,7 +86,7 @@ export const appServiceDescriptors = [
     }),
     defineService({
         key: "siteExtensions",
-        load: async (): Promise<IApp["siteExtensions"]> => (await import("./site-extensions-agent")).siteExtensions,
+        load: async (): Promise<IApp["siteExtensions"]> => (await import("./site-extensions/site-extensions-agent")).siteExtensions,
     }),
     defineService({
         key: "boardVars",

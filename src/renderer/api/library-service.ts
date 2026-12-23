@@ -1,7 +1,7 @@
 import { TModel } from "../core/state/model";
 import { TGlobalState } from "../core/state/state";
 import { LatestRequest } from "../core/utils/latest-request";
-import { settings } from "./settings";
+import { settings } from "./settings/settings";
 import { scriptLibrary } from "../scripting/ScriptLibrary";
 
 import { fs } from "./fs";

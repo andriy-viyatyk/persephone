@@ -6,7 +6,7 @@ import { installBoardDialogController } from "./ui/dialogs/board-dialog-controll
 import { PoppersView } from "./ui/dialogs/poppers/PoppersView";
 import { MainPageView } from "./ui/app/MainPageView";
 import { SessionWindowView } from "./ui/app/SessionWindowView";
-import { appWindow } from "./api/window";
+import { appWindow } from "./api/window/window";
 import { installGlobalStyles } from "./theme/global-styles";
 import { installPageActivationEvents } from "./scripting/ai-vision/page-activation";
 import { installBoardWindowIdentity } from "./editors/board/board-window-identity";

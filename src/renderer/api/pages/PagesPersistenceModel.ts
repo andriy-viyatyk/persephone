@@ -15,7 +15,7 @@ import { editorRegistry } from "../../editors/base/editorRegistry";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import { RestoreFailedEditor } from "../../editors/restore-failed/RestoreFailedEditor";
 import { attachExplorer } from "../../editors/explorer/page-explorer";
-import { windowIdentity } from "../window-identity";
+import { windowIdentity } from "../window/window-identity";
 import { fs as appFs } from "../fs";
 import { editorCache } from "../editor-cache";
 import { PageModel } from "./PageModel";

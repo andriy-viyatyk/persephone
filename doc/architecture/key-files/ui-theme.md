@@ -62,7 +62,7 @@ UIKit primitives, theme, translations and guide mounts. Design: [theming](../the
 | UIKit's standalone English defaults and app-supplied text overrides (`uikitText()` / `setUikitText()`) | `/src/renderer/uikit/shared/uikit-text.ts` |
 | Vanilla view lifecycle and ownership: `VanillaView`, `IOwnedView`, `IMountableView`, guarded `bind`/`listen`, `ownSubscription`, FIFO cleanup | `/src/renderer/uikit/shared/vanilla-view.ts` |
 | Controlled accessible switch primitive (role switch, keyboard activation, checked state, and compact size) | `/src/renderer/uikit/Switch/SwitchView.ts`, `/src/renderer/uikit/Switch/Switch.css` |
-| Shared miniature theme preview and theme-color mapping | `/src/renderer/uikit/ThemePreview/ThemePreviewView.ts`, `/src/renderer/api/theme-preview-colors.ts` |
+| Shared miniature theme preview and theme-color mapping | `/src/renderer/uikit/ThemePreview/ThemePreviewView.ts`, `/src/renderer/api/theme/theme-preview-colors.ts` |
 | Native toolbar styling and DOM helpers (toolbar layout, separators, and static toolbar CSS contract) | `/src/renderer/uikit/Toolbar/toolbar-style.ts`, `/src/renderer/uikit/Toolbar/ToolbarView.ts` |
 | Tree expansion state: controlled `expanded` map or internal state; `onExpandedChange` (full map) and `onExpandChange` (one row) | `/src/renderer/uikit/Tree/tree-expansion-map.ts`, `/src/renderer/uikit/Tree/types.ts` |
 | Tree trait/native-file drag-and-drop interaction (drag state, nested enter/leave handling, and delayed hover expansion) | `/src/renderer/uikit/Tree/TreeDndModel.ts` |

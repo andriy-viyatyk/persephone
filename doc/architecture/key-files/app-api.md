@@ -15,8 +15,8 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Renderer clipboard helpers (text, HTML + plain text, and PNG via main-process IPC; native writes in `system-clipboard.ts`) | `/src/renderer/api/clipboard.ts`, `/src/ipc/main/clipboard-handlers.ts`, `/src/ipc/main/media-handlers.ts`, `/src/main/system-clipboard.ts` |
 | Renderer core bootstrap (guard reporter and app-backed `OsFile` / `ILink` trait registrations) | `/src/renderer/api/core-bootstrap.ts` |
 | Creatable-items registry (`CreatableItem` list shared by the Editors tree and `+` new-page popover) | `/src/renderer/api/creatable-items.ts` |
-| Saved custom theme persistence and change watching (validated theme files, serialized writes, and cross-window reload) | `/src/renderer/api/custom-theme-storage.ts` |
-| Quick-switch theme slot settings, assignment, and read-only fallback resolution | `/src/renderer/api/default-themes.ts` |
+| Saved custom theme persistence and change watching (validated theme files, serialized writes, and cross-window reload) | `/src/renderer/api/theme/custom-theme-storage.ts` |
+| Quick-switch theme slot settings, assignment, and read-only fallback resolution | `/src/renderer/api/theme/default-themes.ts` |
 | Commit dialog model (message + author Name/Email + branch; "Commit" / "Commit & Push" actions; `showCommitDialog`) | `/src/renderer/api/dialogs/CommitDialog.ts` |
 | Confirmation and input dialog models (`initialConfirmationButton` focuses the harmless button; `submit` keeps the dialog open on error) | `/src/renderer/api/dialogs/ConfirmationDialog.ts`, `/src/renderer/api/dialogs/InputDialog.ts` |
 | Create-board dialog model (folder picker + name + live target-location label; defaults folder to the Explorer root; both inputs required) | `/src/renderer/api/dialogs/CreateBoardDialog.ts` |
@@ -34,21 +34,21 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Editor categories (setting owner, exclusive membership, board-pin pruning, and editor/board ref encoding) | `/src/renderer/api/editor-categories.ts` |
 | App events namespace | `/src/renderer/api/events/AppEvents.ts` |
 | Event channel system (FIFO `send`, LIFO async pipeline, disposable subscriptions/channels) | `/src/renderer/api/events/EventChannel.ts` |
-| External executable settings (renderer; setting keys and descriptors for `tor.exe-path`, `vlc-path`, `terminal.command`, `terminal.open-in`) | `/src/renderer/api/external-executable-settings.ts` |
-| Shared Keep Screen Awake state mirror (subscription-before-snapshot initialization and stale-snapshot guard) | `/src/renderer/api/keep-screen-awake.ts` |
+| External executable settings (renderer; setting keys and descriptors for `tor.exe-path`, `vlc-path`, `terminal.command`, `terminal.open-in`) | `/src/renderer/api/settings/external-executable-settings.ts` |
+| Shared Keep Screen Awake state mirror (subscription-before-snapshot initialization and stale-snapshot guard) | `/src/renderer/api/window/keep-screen-awake.ts` |
 | Agent language-pack API (app.languages): inspect, audit, validate, save and delete packs, and apply a locale | `/src/renderer/api/languages.ts`, `/src/renderer/api/types/languages.d.ts` |
 | Script library service and folder selection/unlink actions | `/src/renderer/api/library-service.ts` |
-| Menu Bar model (reactive openness, folder discovery/selection, strict model opener, and legacy opener bridge) | `/src/renderer/api/menu-bar.ts` |
-| Sidebar folder collection and folder-add action | `/src/renderer/api/menu-folders.ts` |
-| Typed Mneme MCP client and shared tool result types (tool names, timeouts, parsing, progress parsing, and index inventory) | `/src/renderer/api/mneme-client.ts`, `/src/renderer/api/mneme-types.ts` |
-| Mneme shared MCP connection (single auto-reconnecting client; refcounted subscriptions → per-document watchers) | `/src/renderer/api/mneme-connection.ts` |
-| Mneme status prober + reactive status (drives sidecar launch + indicators; auto-opens the config editor once per session when active but unprovisioned) | `/src/renderer/api/mneme-status.ts` |
+| Menu Bar model (reactive openness, folder discovery/selection, strict model opener, and legacy opener bridge) | `/src/renderer/api/window/menu-bar.ts` |
+| Sidebar folder collection and folder-add action | `/src/renderer/api/window/menu-folders.ts` |
+| Typed Mneme MCP client and shared tool result types (tool names, timeouts, parsing, progress parsing, and index inventory) | `/src/renderer/api/mneme/mneme-client.ts`, `/src/renderer/api/mneme/mneme-types.ts` |
+| Mneme shared MCP connection (single auto-reconnecting client; refcounted subscriptions → per-document watchers) | `/src/renderer/api/mneme/mneme-connection.ts` |
+| Mneme status prober + reactive status (drives sidecar launch + indicators; auto-opens the config editor once per session when active but unprovisioned) | `/src/renderer/api/mneme/mneme-status.ts` |
 | Node.js HTTP client: board requests enforce network permissions; direct requests pin DNS on each hop to checked addresses | `/src/renderer/api/node-fetch.ts` |
 | Process execution (app.proc.execute): renderer client, IPC transport and the drift guard against script types | `/src/renderer/api/proc.ts` |
-| Service channel port routing in the renderer: claim by channel ID, unclaimed ports close after 10 seconds | `/src/renderer/api/service-channel-ports.ts` |
-| Settings side effects (MCP, Mneme, clipboard, scripting, capabilities, SSO, and microphone) | `/src/renderer/api/settings-effects.ts` |
-| App settings schema (ordered defaults, normalization, migrations, options and ranges) | `/src/renderer/api/settings-schema.ts` |
-| App settings runtime store and typed per-key subscriptions | `/src/renderer/api/settings.ts` |
+| Service channel port routing in the renderer: claim by channel ID, unclaimed ports close after 10 seconds | `/src/renderer/api/module-service/service-channel-ports.ts` |
+| Settings side effects (MCP, Mneme, clipboard, scripting, capabilities, SSO, and microphone) | `/src/renderer/api/settings/settings-effects.ts` |
+| App settings schema (ordered defaults, normalization, migrations, options and ranges) | `/src/renderer/api/settings/settings-schema.ts` |
+| App settings runtime store and typed per-key subscriptions | `/src/renderer/api/settings/settings.ts` |
 | Monaco setup: languages, custom tokenizers, theme, keybindings, compiler and IntelliSense configuration | `/src/renderer/api/setup/configure-monaco.ts`, `/src/renderer/api/setup/monaco-languages/*.ts` |
 | Script library IntelliSense in Monaco (`loadLibraryIntelliSense`) | `/src/renderer/api/setup/library-intellisense.ts` |
 | Shell service: external open, screen snip, version and password encryption | `/src/renderer/api/shell/index.ts`, `/src/renderer/api/shell/shell-calls.ts`, `/src/renderer/api/shell/version.ts`, `/src/renderer/api/shell/encryption.ts` |
@@ -57,15 +57,15 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Shared live speech provider discovery/describe cache, microphone settings, private loopback and per-window session lease | `/src/renderer/api/speech/SpeechTranscriptionProvider.ts`, `/src/renderer/api/speech/microphone-settings.ts`, `/src/renderer/api/speech/private-loopback.ts` |
 | App-level Voice Typing service and per-session capture, insertion, auto-stop, and overlay | `/src/renderer/api/speech/voice-typing/VoiceTypingService.ts`, `/src/renderer/api/speech/voice-typing/VoiceTypingSession.ts`, `/src/renderer/api/speech/voice-typing/LiveTextInserter.ts`, `/src/renderer/api/speech/voice-typing/SpeechAutoStop.ts`, `/src/renderer/ui/voice-typing/VoiceTypingOverlayView.ts` |
 | Terminal open helper: bundled Terminal board or external launcher for "Open Terminal here", and the board bridge's terminal | `/src/renderer/api/terminal.ts`, `/src/renderer/api/terminal-rpc.ts` |
-| Board theme-edit capability and permission-gated bridge (`theme.edit`, `themes` grant, and per-frame preview cleanup) | `/src/renderer/api/theme-edit.ts`, `/src/renderer/editors/board/frame/board-host-events.ts` |
-| Theme setting watcher and application service | `/src/renderer/api/theme-service.ts` |
-| Script and MCP theme service (app.themes): discover, derive, preview, persist and apply themes | `/src/renderer/api/themes.ts`, `/src/renderer/api/types/themes.d.ts` |
+| Board theme-edit capability and permission-gated bridge (`theme.edit`, `themes` grant, and per-frame preview cleanup) | `/src/renderer/api/theme/theme-edit.ts`, `/src/renderer/editors/board/frame/board-host-events.ts` |
+| Theme setting watcher and application service | `/src/renderer/api/theme/theme-service.ts` |
+| Script and MCP theme service (app.themes): discover, derive, preview, persist and apply themes | `/src/renderer/api/theme/themes.ts`, `/src/renderer/api/types/themes.d.ts` |
 | Board TypeScript project file selection (tsconfig include/exclude/files matching, recursive enumeration and bounded source/JSON reads) | `/src/renderer/api/ts-project-files.ts` |
 | Renderer TypeScript project registry (board-owned roots, authorization results, lazy project file metadata and file-to-project lookup) | `/src/renderer/api/ts-project-registry.ts` |
 | Renderer UI service: dialogs, notifications, progress, alerts and highlights (`highlightElement`, `clearHighlights`) | `/src/renderer/api/ui.ts` |
-| What kind of window this is, from its launch arguments (`windowIdentity`: board, browser session, `isEphemeral`) | `/src/renderer/api/window-identity.ts` |
-| App-window screen adapter and window recording (`WindowScreen`, `windowScreenRefusal` is the one private-page rule) | `/src/renderer/api/window-screen.ts`, `/src/renderer/api/window-recording.ts`, `/src/renderer/scripting/ai-vision/namespaces/window-screen.ts` |
-| App window model (app.window): display listing, movement and fullscreen, menu bar, screen automation, global mute, Keep Screen Awake | `/src/renderer/api/window.ts` |
+| What kind of window this is, from its launch arguments (`windowIdentity`: board, browser session, `isEphemeral`) | `/src/renderer/api/window/window-identity.ts` |
+| App-window screen adapter and window recording (`WindowScreen`, `windowScreenRefusal` is the one private-page rule) | `/src/renderer/api/window/window-screen.ts`, `/src/renderer/api/window/window-recording.ts`, `/src/renderer/scripting/ai-vision/namespaces/window-screen.ts` |
+| App window model (app.window): display listing, movement and fullscreen, menu bar, screen automation, global mute, Keep Screen Awake | `/src/renderer/api/window/window.ts` |
 | Hidden audio renderer host and capture-source pool, playback, source subscriptions, speech gate, and capture worklet loading | `/src/renderer/audio/audio-window.ts`, `/src/renderer/audio/CaptureSourcePool.ts`, `/src/renderer/audio/PlaybackChannel.ts`, `/src/renderer/audio/dsp/ComputerAudioGate.ts`, `/src/renderer/audio/dsp/PcmAudioCapture.ts`, `/src/renderer/audio/dsp/StereoPcmCapture.ts`, `/src/renderer/audio/dsp/audio-worklet-loader.ts` |
 | DTLN microphone cleaning pipeline, timestamped loopback alignment, and worker | `/src/renderer/audio/dsp/DtlnAudioPipeline.ts`, `/src/renderer/audio/dsp/DtlnEngine.ts`, `/src/renderer/audio/dsp/LoopbackReference.ts`, `/src/renderer/audio/dsp/dtln-cleaning-worker.ts`, `/src/renderer/audio/dsp/echo-tuning.ts` |
 | Base event, context menu event and the application event types | `/src/renderer/core/events/BaseEvent.ts`, `/src/renderer/core/events/context-menu.ts`, `/src/renderer/api/events/events.ts`, `/src/renderer/api/events/index.ts` |

@@ -1,5 +1,5 @@
 import { toAgentMember } from "../../../../shared/ai-vision-call-policy";
-import { windowScreenRefusal } from "../../../api/window-screen";
+import { windowScreenRefusal } from "../../../api/window/window-screen";
 import { AUTOMATION_MEMBER_GROUPS, BROWSER_AUTOMATION_MEMBERS } from "../browser-automation-members";
 import type { IAiMember, IAiVisionDescriptor } from "ai-vision";
 import type { IWindowScreen, IWindowRecording } from "../../../api/types/window";
@@ -21,7 +21,7 @@ whole app-window accessibility tree: the shell plus the active page's visible co
 
 /**
  * The app-window boundary is stricter than the adjacent browser-page boundary: see windowScreenRefusal
- * (api/window-screen.ts), which this descriptor's `restricted` and the agent screen's access hook share.
+ * (api/window/window-screen.ts), which this descriptor's `restricted` and the agent screen's access hook share.
  */
 const recordingMembers: readonly IAiMember[] = [
     { name: "start", kind: "method", signature: "start({ region: 'window' | 'page' | 'editor', openPlayer?, hideStatusChrome? }) -> null", summary: "Start recording at once." },

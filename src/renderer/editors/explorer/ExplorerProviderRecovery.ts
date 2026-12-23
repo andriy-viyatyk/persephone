@@ -1,5 +1,5 @@
-import { moduleServiceStatus } from "../../api/module-service-status";
-import { subscribeModuleServiceTreeAvailability } from "../../api/module-service-tree-availability";
+import { moduleServiceStatus } from "../../api/module-service/module-service-status";
+import { subscribeModuleServiceTreeAvailability } from "../../api/module-service/module-service-tree-availability";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { acceptedBoardTreeProvider } from "../../content/registry";
 import { onAcceptedTreeOwnersSettled } from "../../content/tree-providers/accepted-tree-provider-tracker";

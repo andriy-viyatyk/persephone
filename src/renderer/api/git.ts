@@ -12,7 +12,7 @@
 import { fpDirname } from "../core/utils/file-path";
 import { errMessage } from "../../shared/utils";
 import { api } from "../../ipc/renderer/api";
-import { settings } from "./settings";
+import { settings } from "./settings/settings";
 import type { GitRepoInfo, GitProbeResult, GitBinaryPreference, GitLogOptions, GitLogResult, GitCommitFilesResult, GitStatusResult, GitMutationResult, GitIdentity, GitRefs, GitSwitchTarget, GitFetchOptions, GitAheadBehind, GitPushOptions, GitPushResult, GitPullOptions, GitPullResult } from "../../ipc/git-ipc";
 
 const EMPTY_STATUS: GitStatusResult = { staged: [], unstaged: [] };

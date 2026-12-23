@@ -1,6 +1,6 @@
 import type { IProvider, IProviderDescriptor } from "../../api/types/io.provider";
-import { mnemeConnection } from "../../api/mneme-connection";
-import { mnemeClient } from "../../api/mneme-client";
+import { mnemeConnection } from "../../api/mneme/mneme-connection";
+import { mnemeClient } from "../../api/mneme/mneme-client";
 
 /**
  * MnemeProvider — reads/writes Mneme wiki documents over MCP.

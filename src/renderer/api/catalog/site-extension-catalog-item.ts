@@ -7,8 +7,8 @@ import { sameSiteExtensionRequestRules } from "../../../shared/site-extension-re
 import { fpBasename, fpDirname } from "../../core/utils/file-path";
 import { showConfirmationDialog } from "../dialogs/ConfirmationDialog";
 import { DialogButton, dialogButton } from "../dialogs/dialog-buttons";
-import { sameSiteExtensionHostSet, siteExtensionTrust } from "../site-extension-trust";
-import { siteExtensionStore, type SiteExtensionRecord } from "../site-extensions";
+import { sameSiteExtensionHostSet, siteExtensionTrust } from "../site-extensions/site-extension-trust";
+import { siteExtensionStore, type SiteExtensionRecord } from "../site-extensions/site-extensions";
 import type { CatalogItemKind, CatalogUpdateCandidate } from "./catalog-item-kind";
 
 /** The removal question of a site extension, with or without a catalog record. */

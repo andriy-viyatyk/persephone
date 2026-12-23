@@ -1,10 +1,10 @@
 import { pages } from "../../api/pages";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
-import { siteExtensionStore, type SiteExtensionListingWithTrust } from "../../api/site-extensions";
-import { sameSiteExtensionPermissions, siteExtensionTrust } from "../../api/site-extension-trust";
-import { confirmAndRemoveSiteExtension, confirmAndTrustSiteExtension, siteExtensionFolder } from "../../api/site-extension-management";
-import { settings } from "../../api/settings";
+import { siteExtensionStore, type SiteExtensionListingWithTrust } from "../../api/site-extensions/site-extensions";
+import { sameSiteExtensionPermissions, siteExtensionTrust } from "../../api/site-extensions/site-extension-trust";
+import { confirmAndRemoveSiteExtension, confirmAndTrustSiteExtension, siteExtensionFolder } from "../../api/site-extensions/site-extension-management";
+import { settings } from "../../api/settings/settings";
 import type { CatalogItemSurface } from "../../api/catalog/catalog-item-lifecycle";
 import { catalogLifecycles } from "../../api/catalog/catalog-lifecycles";
 import { ui } from "../../api/ui";

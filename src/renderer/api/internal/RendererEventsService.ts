@@ -2,7 +2,7 @@ import rendererEvents from "../../../ipc/renderer/renderer-events";
 import { pages } from "../pages";
 import { app } from "../app";
 import { createLinkData } from "../../../shared/link-data";
-import { appWindow, signalReadyToQuit } from "../window";
+import { appWindow, signalReadyToQuit } from "../window/window";
 import { ui } from "../ui";
 import { guard } from "../../core/utils/guard";
 import { rendererRpc } from "../renderer-rpc";

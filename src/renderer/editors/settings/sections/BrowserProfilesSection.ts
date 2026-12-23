@@ -1,5 +1,5 @@
-import { settings } from "../../../api/settings";
-import { settingRange, type AppSettingsKey, type BrowserProfile } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import { settingRange, type AppSettingsKey, type BrowserProfile } from "../../../api/settings/settings-schema";
 import type { BrowserNetwork } from "../../../../ipc/browser-network-ipc";
 import { createComponentModelDriver, type ComponentModelDriver } from "../../../core/state/model";
 import { DEFAULT_BROWSER_COLOR, TAG_COLORS } from "../../../theme/palette-colors";
@@ -17,7 +17,7 @@ import { BrowserProfilesSectionModel, defaultBrowserProfilesSectionState, type B
 import { browserProfiles } from "../../../api/browser-profiles";
 import type { BrowserPermissionDecisionEntry } from "../../../../ipc/browser-ipc";
 import { t } from "../../../../shared/i18n/t";
-import { externalExecutableSetting } from "../../../api/external-executable-settings";
+import { externalExecutableSetting } from "../../../api/settings/external-executable-settings";
 import { createExecutablePathField } from "../fields/ExecutablePathField";
 import { getPlatformFeature } from "../../../../shared/platform-features";
 import { listBrowserTranslationTargets } from "../../../api/translation/TranslationWorkflow";

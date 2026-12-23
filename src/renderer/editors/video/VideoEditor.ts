@@ -15,7 +15,7 @@ import { parseHttpRequest } from "../../core/utils/curl-parser";
 import { detectVideoFormat } from "./video-types";
 import type { VideoFormat, PlayerState } from "./video-types";
 import { api } from "../../../ipc/renderer/api";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { ui } from "../../api/ui";
 import { pages } from "../../api/pages";
 import { fpNormalizeForCompare } from "../../core/utils/file-path";
@@ -26,7 +26,7 @@ import {
     discard as discardRecording,
     isTemporaryRecording as isTemporaryRecordingPath,
     saveAs as saveRecordingAs,
-} from "../../api/window-recording";
+} from "../../api/window/window-recording";
 import { videoSessionStore } from "../../api/video-session-store";
 import { VideoStreamSession } from "./VideoStreamSession";
 import type { VideoStreamStartOptions } from "./VideoStreamSession";

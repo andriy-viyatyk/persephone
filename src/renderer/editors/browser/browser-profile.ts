@@ -1,6 +1,6 @@
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { browserProfiles } from "../../api/browser-profiles";
-import type { BrowserProfile } from "../../api/settings-schema";
+import type { BrowserProfile } from "../../api/settings/settings-schema";
 import { DEFAULT_BROWSER_COLOR } from "../../theme/palette-colors";
 
 interface BrowserProfileState {

@@ -2,7 +2,7 @@ import { EditorFacadeBase } from "./EditorFacadeBase";
 import type { IMnemeRootEditor, IMnemeSearchHit, MnemeSearchMode } from "../../api/types/mneme-root-editor";
 import type { IAiElementDeclaration, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
 import type { MnemeRootEditorModel } from "../../editors/mneme-root/MnemeRootEditorModel";
-import type { WikiSearchHit } from "../../api/mneme-types";
+import type { WikiSearchHit } from "../../api/mneme/mneme-types";
 
 const MNEME_ROOT_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "mneme-search-input", purpose: "Search query.", where: "search toolbar, left" },

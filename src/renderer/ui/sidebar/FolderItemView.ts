@@ -1,5 +1,5 @@
 import { t } from "../../../shared/i18n/t";
-import { menuFolders, type MenuFolder } from "../../api/menu-folders";
+import { menuFolders, type MenuFolder } from "../../api/window/menu-folders";
 import {
     getTraitDragData,
     hasTraitDragData,

@@ -1,5 +1,5 @@
-import type { SiteExtensionRecord } from "../../../api/site-extensions";
-import { sameSiteExtensionPermissions, type siteExtensionTrust } from "../../../api/site-extension-trust";
+import type { SiteExtensionRecord } from "../../../api/site-extensions/site-extensions";
+import { sameSiteExtensionPermissions, type siteExtensionTrust } from "../../../api/site-extensions/site-extension-trust";
 import { TComponentState } from "../../../core/state/state";
 
 export interface SiteExtensionTrustPromptData {

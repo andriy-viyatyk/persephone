@@ -23,7 +23,7 @@ queue before restoring pages, then register and initialize event handlers before
 Independent background services remain non-blocking. A deferred callback starts Mneme status and
 connection plus autoload scripts after 1.5 seconds. Before mounting, board-mode windows open and
 lock their requested board page, then dispatch startup inputs. The kind of window (board or browser session) is
-fixed by its launch arguments: `windowIdentity` (`api/window-identity.ts`). Page code imports it, not `api/window`.
+fixed by its launch arguments: `windowIdentity` (`api/window/window-identity.ts`). Page code imports it, not `api/window/window`.
 
 Bootstrap schedules `api.windowReady()` on a zero-delay timer and returns `renderer/index.ts`'
 `mount` callback. `startRenderer()` invokes that callback before the timer fires. The shell and editor
@@ -916,4 +916,4 @@ Its locked board page cannot be closed or moved out of the window.
 [`/src/main/app-lifecycle.ts`](../../src/main/app-lifecycle.ts),
 [`/src/main/tray-service.ts`](../../src/main/tray-service.ts),
 [`/src/main/window-states.ts`](../../src/main/window-states.ts),
-[`/src/renderer/api/window.ts`](../../src/renderer/api/window.ts) (`signalReadyToQuit`)
+[`/src/renderer/api/window/window.ts`](../../src/renderer/api/window/window.ts) (`signalReadyToQuit`)

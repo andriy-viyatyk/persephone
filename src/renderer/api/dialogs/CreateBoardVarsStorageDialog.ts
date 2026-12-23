@@ -2,7 +2,7 @@ import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
 import { fs } from "../../api/fs";
 import { ui } from "../../api/ui";
-import { settings } from "../../api/settings";
+import { settings } from "../settings/settings";
 import { errMessage } from "../../../shared/utils";
 import { showDialog } from "./dialogs-state";
 import { t } from "../../../shared/i18n/t";

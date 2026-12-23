@@ -1,6 +1,6 @@
 const { ipcRenderer } = require("electron");
-import { settings } from "../../api/settings";
-import type { AppSettingsKey, BrowserProfile } from "../../api/settings-schema";
+import { settings } from "../../api/settings/settings";
+import type { AppSettingsKey, BrowserProfile } from "../../api/settings/settings-schema";
 import { ui } from "../../api/ui";
 import { BrowserNetworkChannel, proxyLabel } from "../../../ipc/browser-network-ipc";
 import type { BrowserNetwork, BrowserNetworkApplyResult } from "../../../ipc/browser-network-ipc";

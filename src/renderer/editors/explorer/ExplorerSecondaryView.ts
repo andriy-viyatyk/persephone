@@ -1,5 +1,5 @@
 import { ContextMenuEvent } from "../../api/events/events";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { TOOLS_MANIFEST_FILE } from "../../api/tools/tools-manifest";
 import { openWithDefaultApp } from "../../content/open-with-default-app";
 import type { ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";

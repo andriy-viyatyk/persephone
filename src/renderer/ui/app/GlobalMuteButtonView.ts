@@ -1,4 +1,4 @@
-import { globalMuteClient } from "../../api/global-mute";
+import { globalMuteClient } from "../../api/window/global-mute";
 import type { GlobalMuteSnapshot } from "../../../ipc/global-mute-channels";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";

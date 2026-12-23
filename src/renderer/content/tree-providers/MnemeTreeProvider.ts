@@ -5,8 +5,8 @@ import type {
     ICategorySegment,
 } from "../../api/types/io.tree";
 import type { IFileLink } from "../../core/traits/fileLinkTraits";
-import { mnemeConnection } from "../../api/mneme-connection";
-import { mnemeClient } from "../../api/mneme-client";
+import { mnemeConnection } from "../../api/mneme/mneme-connection";
+import { mnemeClient } from "../../api/mneme/mneme-client";
 import { toMnemeAddress, toMnemeHref } from "../mneme-link";
 import { fpExtname, fpNormalizeForCompare } from "../../core/utils/file-path";
 import { assertLocalEntryName } from "./local-entry-name";

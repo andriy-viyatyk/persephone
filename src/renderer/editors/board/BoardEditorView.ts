@@ -17,7 +17,7 @@ import type { TextFileModel } from "../content-host/TextFileModel";
 import { spacing } from "../../theme/tokens";
 import { BoardStatusBarItems } from "./BoardStatusBarItems";
 import { t } from "../../../shared/i18n/t";
-import { appWindow } from "../../api/window";
+import { appWindow } from "../../api/window/window";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { TextPageKeymap } from "../base/TextPageKeymap";
 import "../../uikit/Panel/Panel.css";

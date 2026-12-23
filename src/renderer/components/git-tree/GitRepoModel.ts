@@ -6,7 +6,7 @@
 import { TComponentState } from "../../core/state/state";
 import { TModel } from "../../core/state/model";
 import { LatestRequest } from "../../core/utils/latest-request";
-import { settings } from "../../api/settings";
+import { settings } from "../../api/settings/settings";
 import { git } from "../../api/git";
 import { ui } from "../../api/ui";
 import { errMessage } from "../../../shared/utils";

@@ -1,4 +1,4 @@
-import { moduleService } from "../../api/module-service";
+import { moduleService } from "../../api/module-service/module-service";
 import type { ProviderOperation, ProviderRequest } from "../../../ipc/module-service-channels";
 import { parseProviderResult, type ProviderSuccess } from "../../../ipc/provider-wire";
 import { ProviderOperationError } from "./provider-operation-error";

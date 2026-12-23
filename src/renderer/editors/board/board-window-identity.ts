@@ -1,5 +1,5 @@
 import { api } from "../../../ipc/renderer/api";
-import { appWindow } from "../../api/window";
+import { appWindow } from "../../api/window/window";
 import { boardDisplayText, boardMetadataKeys, ensureBoardDisplayText } from "../../api/boards/board-display-text";
 import { readBoardManifest } from "../../api/boards/board-manifest-io";
 import { fpBasename } from "../../core/utils/file-path";

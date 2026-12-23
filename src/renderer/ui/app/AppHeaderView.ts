@@ -1,6 +1,6 @@
 import { app } from "../../api/app";
 import { autoloadService } from "../../api/autoload-service";
-import { windowRecording } from "../../api/window-recording";
+import { windowRecording } from "../../api/window/window-recording";
 import { rendererProfileName } from "../../../shared/application-profile";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";

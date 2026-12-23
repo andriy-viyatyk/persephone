@@ -1,5 +1,5 @@
-import { settings } from "./settings";
-import type { EditorCategory } from "./settings-schema";
+import { settings } from "./settings/settings";
+import type { EditorCategory } from "./settings/settings-schema";
 import { boardRegistry, type BoardRegistryChange } from "./boards/board-registry";
 import { BoardRoot } from "../../shared/board/board-root";
 

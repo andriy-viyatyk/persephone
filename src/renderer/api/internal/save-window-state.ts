@@ -1,6 +1,6 @@
 import { pages } from "../pages";
-import { windowRecording } from "../window-recording";
-import { appWindow } from "../window";
+import { windowRecording } from "../window/window-recording";
+import { appWindow } from "../window/window";
 import { flushDataFiles } from "../data-files";
 import { errMessage } from "../../../shared/utils";
 

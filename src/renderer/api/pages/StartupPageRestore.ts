@@ -3,7 +3,7 @@ import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
 import { errMessage } from "../../../shared/utils";
 import { codedError } from "../../../shared/coded-error";
-import { windowIdentity } from "../window-identity";
+import { windowIdentity } from "../window/window-identity";
 
 /** Resolves after the first paint, or after 1 second when the window is hidden or never paints. */
 function waitForFirstPaint(): Promise<void> {

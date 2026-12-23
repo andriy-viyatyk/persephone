@@ -14,7 +14,7 @@ import {
 import { runAppStartupPhase, type AppStartupContext } from "./app-startup";
 import type { PagesModel } from "./pages/PagesModel";
 import type { ILinkData } from "./types/io.link-data";
-import { windowIdentity } from "./window-identity";
+import { windowIdentity } from "./window/window-identity";
 
 // Note: IApp (.d.ts) is the script-facing interface for Monaco IntelliSense.
 // App class has additional internal methods and rich internal types.

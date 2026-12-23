@@ -19,7 +19,7 @@ async function bootstrap(): Promise<(container: HTMLElement) => () => void> {
     const [{ app }, { api }] = await Promise.all([
         import("./renderer/api/app"),
         import("./ipc/renderer/api"),
-        import("./renderer/api/settings"),
+        import("./renderer/api/settings/settings"),
     ]);
     const rendererIndex = import("./renderer/index");
     await app.startup(rendererIndex);

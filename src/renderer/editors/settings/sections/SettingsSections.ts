@@ -1,6 +1,6 @@
 import { app } from "../../../api/app";
-import { settings } from "../../../api/settings";
-import { settingDefault, settingOptions } from "../../../api/settings-schema";
+import { settings } from "../../../api/settings/settings";
+import { settingDefault, settingOptions } from "../../../api/settings/settings-schema";
 import { ui } from "../../../api/ui";
 import { ButtonView } from "../../../uikit/Button/ButtonView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";

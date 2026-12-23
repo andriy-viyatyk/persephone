@@ -18,7 +18,7 @@ import { refreshBoardDisplayText } from "../../../api/boards/board-display-text"
 import { boardNavigationReturnService } from "../../../api/board-navigation-return";
 import { boardCapabilityDispatcher } from "../../../api/capabilities/BoardCapabilityDispatcher";
 import { CapabilityError } from "../../../api/capability-error";
-import { settings } from "../../../api/settings";
+import { settings } from "../../../api/settings/settings";
 import { ListenerList } from "../../../core/state/listener-list";
 import { isPlainLocalPath } from "../../../core/utils/file-path";
 import { computeBoardThemePalette, BOARD_TOKEN_VARS } from "../board-theme";

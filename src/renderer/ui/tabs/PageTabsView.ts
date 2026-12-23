@@ -1,8 +1,8 @@
 import { t } from "../../../shared/i18n/t";
 import { app } from "../../api/app";
 import { pages } from "../../api/pages";
-import { settings } from "../../api/settings";
-import type { AppSettingsKey } from "../../api/settings-schema";
+import { settings } from "../../api/settings/settings";
+import type { AppSettingsKey } from "../../api/settings/settings-schema";
 import { createLinkData } from "../../../shared/link-data";
 import { encodePersephoneBoardLink } from "../../content/persephone-board-link";
 import { boardIdentity } from "../../editors/board/board-identity";
@@ -23,7 +23,7 @@ import { PageTabView } from "./PageTabView";
 import type { PageModel } from "../../api/pages/PageModel";
 import "./PageTabs.css";
 import { EditorCategoriesPopoverView } from "./EditorCategoriesPopoverView";
-import { appWindow } from "../../api/window";
+import { appWindow } from "../../api/window/window";
 import { boardRegistry } from "../../api/boards/board-registry";
 
 interface TabProjection {

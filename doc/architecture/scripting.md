@@ -845,8 +845,8 @@ same per-window recorder used by the header. `stop()` returns the temporary reco
 MIME type, and decoded frame dimensions. `openPlayer` defaults to false for scripts; completed files
 remain in the app data recordings folder until saved or discarded. Closing the last player page for
 an unsaved recording discards it; startup cleanup removes leftovers after seven days. The adapter is
-`/src/renderer/api/window-screen.ts` and the shared capture state machine is
-`/src/renderer/api/window-recording.ts`.
+`/src/renderer/api/window/window-screen.ts` and the shared capture state machine is
+`/src/renderer/api/window/window-recording.ts`.
 
 `app.window.getGlobalMuteSnapshot()` reads the current global mute holders and each managed
 webContents' local and effective mute states across application windows. The snapshot includes a

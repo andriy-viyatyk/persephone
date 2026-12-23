@@ -1,4 +1,4 @@
-import { moduleService } from "../../api/module-service";
+import { moduleService } from "../../api/module-service/module-service";
 import type { IPipeStageStatus, IProvider, IProviderDescriptor, IProviderStat } from "../../api/types/io.provider";
 import {
     type ProviderOperation,

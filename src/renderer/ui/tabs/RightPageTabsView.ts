@@ -5,7 +5,7 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { PageModel } from "../../api/pages/PageModel";
 import { PageTabView } from "./PageTabView";
 import "./PageTabs.css";
-import { appWindow } from "../../api/window";
+import { appWindow } from "../../api/window/window";
 
 export class RightPageTabsView extends VanillaView<object> {
     private readonly tabViews = new WeakMap<HTMLElement, PageTabView>();

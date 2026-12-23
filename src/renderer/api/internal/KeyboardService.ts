@@ -1,8 +1,8 @@
 import { globalKeyDown } from "../../core/state/events";
 import { pages } from "../pages";
 import { api } from "../../../ipc/renderer/api";
-import { appWindow } from "../window";
-import { themeService } from "../theme-service";
+import { appWindow } from "../window/window";
+import { themeService } from "../theme/theme-service";
 import { getGuideIndex, type GuideTreeNode } from "../../guides";
 import { getBoardGuideMountId } from "../../guides/board-guide-mounts";
 import { BOARD_GUIDES_PREFIX, BOARD_SELF_EDITOR_ID } from "../../../shared/guides/mounted-source";

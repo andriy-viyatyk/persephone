@@ -1,4 +1,4 @@
-import { settings } from "../settings";
+import { settings } from "../settings/settings";
 import type { MicrophoneCleaningOptions } from "../../../shared/microphone-cleaning-types";
 import { AUDIO_RETRY, AUDIO_SETTINGS_DEVICES, AUDIO_STATUS, AUDIO_STATUS_GET } from "../../../ipc/audio-channels";
 import type { AudioDevice, AudioProcessingMode, AudioProcessingStatus } from "../../../ipc/audio-channels";
