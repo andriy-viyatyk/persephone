@@ -77,6 +77,9 @@ export default [
             ctx.expect(await editor.app.addLink("beta", gammaId)).toBe(true);
             await editor.app.save();
 
+            // The board only asks for the save, which ends a moment later.
+            await ctx.waitFor((active) => active.callText("fs.read", [handle.file]), (text) => text.includes("Beta Updated"));
+            await ctx.waitFor((active) => active.app.pages[handle.id].modified, (value) => value === false);
             const saved = JSON.parse(await ctx.callText("fs.read", [handle.file]));
             const beta = saved.nodes.find(({ id }) => id === "beta");
             const gamma = saved.nodes.find(({ id }) => id === gammaId);

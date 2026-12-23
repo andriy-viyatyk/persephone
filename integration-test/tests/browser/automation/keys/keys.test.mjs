@@ -3,6 +3,8 @@ import { closeBrowserPage, fixturePage, openBrowserPage } from "../../helpers.mj
 
 const BUTTON_REF = /button "Key button" \[ref=(f\d+-e\d+)\]/;
 
+const FIRST_PAINT = "new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))); setTimeout(() => resolve(false), 3000); })";
+
 async function captureError(operation) {
     try { await operation(); }
     catch (error) { return error; }
@@ -12,6 +14,8 @@ async function captureError(operation) {
 async function withPage(ctx, run, file = "keys.html") {
     const page = await openBrowserPage(ctx, fixturePage(ctx, "automation", file));
     try {
+        // Chromium drops input that comes before the first paint of a page.
+        await page.editor.evaluate(FIRST_PAINT);
         await run(page.editor, page);
     } finally {
         for (const key of ["Control", "Shift"]) {
@@ -81,7 +85,7 @@ export default [
             await editor.evaluate("document.querySelector('#input').focus()");
             await clearLog(editor);
             for (const key of ["?", "Shift+1", "+", "é"]) await editor.pressKey(key);
-            ctx.expect(await readInput(editor)).toBe("?!+é");
+            await ctx.expect.poll(() => readInput(editor)).toBe("?!+é");
             const bang = ofType(await readLog(editor), "keydown").find((entry) => entry.key === "!");
             ctx.expect([bang?.code, bang?.keyCode]).toEqual(["Digit1", 49]);
         });
@@ -120,11 +124,11 @@ export default [
             await clearLog(editor);
             await editor.click("#box");
             await editor.click("#box");
-            ctx.expect(ofType(await readLog(editor), "click").map((entry) => entry.ctrl)).toEqual([true, true]);
+            await ctx.expect.poll(async () => ofType(await readLog(editor), "click").map((entry) => entry.ctrl)).toEqual([true, true]);
             await editor.keyUp("Control");
             await clearLog(editor);
             await editor.click("#box");
-            ctx.expect(ofType(await readLog(editor), "click").map((entry) => entry.ctrl)).toEqual([false]);
+            await ctx.expect.poll(async () => ofType(await readLog(editor), "click").map((entry) => entry.ctrl)).toEqual([false]);
         });
     }),
 

@@ -198,6 +198,9 @@ export default [
             const data = await dataFolder(ctx);
             const list = path.join(data, "trustedBoards.json");
             for (const root of [boardA, boardB]) fs.cpSync(fixtureBoard(ctx, BOARD), root, { recursive: true });
+            // Two boards with one author and name share a settings namespace, and trusting the second asks about it.
+            const manifestB = path.join(boardB, "board-manifest.json");
+            fs.writeFileSync(manifestB, JSON.stringify({ ...JSON.parse(fs.readFileSync(manifestB, "utf8")), name: "US-2465 Board B" }));
             await trustFixtureBoard(ctx, boardA);
             const copiesBefore = keptCopies(data, "trustedBoards.json");
 

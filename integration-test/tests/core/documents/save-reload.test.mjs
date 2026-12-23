@@ -62,6 +62,25 @@ const GATE = `(action, method, file, mode) => {
                 return real.call(this, target, ...rest);
             };
         }
+        /* A document is saved through a file handle: the same "writeFile" rules apply to opening it for writing. */
+        const realOpen = fs.promises.open;
+        fs.promises.open = async function (target, flags, ...rest) {
+            const rule = flags === "w" ? gate.rules["writeFile:" + norm(target)] : undefined;
+            if (rule?.truncate) {
+                const handle = await realOpen.call(this, target, flags, ...rest);
+                const write = handle.writeFile.bind(handle);
+                handle.writeFile = async (data) => {
+                    await write(data.subarray(0, data.length >> 1));
+                    throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+                };
+                return handle;
+            }
+            if (rule) {
+                if (rule.fail) throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+                await new Promise((resolve) => rule.waiting.push(resolve));
+            }
+            return realOpen.call(this, target, flags, ...rest);
+        };
     }
     const key = method + ":" + norm(file);
     if (action === "set") gate.rules[key] = { fail: mode === "fail", truncate: mode === "truncate", waiting: [] };

@@ -140,7 +140,7 @@ class BoardHostView extends VanillaView<BoardHostViewProps> {
     }
 
     private async preflightWebview(): Promise<void> {
-        const permitted = await requestBoardTrust(this.props.boardRoot);
+        const permitted = await requestBoardTrust(this.props.boardRoot, () => !this.isDisposed);
         if (permitted && !this.isDisposed) this.webview.mount();
     }
 

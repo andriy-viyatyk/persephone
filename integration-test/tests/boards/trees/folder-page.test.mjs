@@ -1,6 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
-import { answerInputDialog } from "../../helpers/sidebar-helpers.mjs";
+import { answerInputDialog, dismissAlerts } from "../../helpers/sidebar-helpers.mjs";
 
 const BOARD = "trees/tree-board";
 const VIEW = '[data-type="category-view"]';
@@ -47,6 +47,8 @@ async function withNestedFolderPage(ctx, body) {
     let board;
     let id;
     try {
+        // Error messages of earlier tests cover the first rows.
+        await dismissAlerts(ctx);
         await trustFixtureBoard(ctx, root);
         board = await openBoardPage(ctx, root);
         await board.editor.evaluate('async () => await window.persephone.openTree({ type: "test/tree", config: { conn: "a" }, rootPath: "/" })');

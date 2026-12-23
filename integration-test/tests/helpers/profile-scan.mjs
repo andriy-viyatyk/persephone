@@ -36,12 +36,22 @@ export async function scanProfile(root, markers) {
 
 /**
  * Fails when a file holds a marker, or was locked and is neither an empty-by-design LOCK file, part of
- * the Chromium partition of the test's own ordinary pages, nor Chromium's GPU shader cache.
+ * the Chromium partition of the test's own ordinary pages, the cookie file of the app's own session, nor
+ * Chromium's GPU shader cache. `restartWithDiskCheck` reads those too.
  */
 export async function expectNoMarkersOnDisk(ctx, root, markers) {
     const { holding, locked } = await scanProfile(root, markers);
-    ctx.expect(holding.join(", ")).toBe("");
+    ctx.expect(holding.map((name) => `holds a marker: ${name}`).join(", ")).toBe("");
     ctx.expect(locked.filter((name) => !name.endsWith("/LOCK")
         && !name.startsWith("Partitions/browser-default/")
-        && !name.startsWith("GPUPersistentCache/")).join(", ")).toBe("");
+        && !name.startsWith("Network/Cookies")
+        && !name.startsWith("GPUPersistentCache/")).map((name) => `locked: ${name}`).join(", ")).toBe("");
+}
+
+/** Restarts the app and scans the profile while it is stopped, when no file is locked. */
+export async function restartWithDiskCheck(ctx, root, markers) {
+    let stopped;
+    await ctx.restartApp(async () => { stopped = await scanProfile(root, markers); });
+    ctx.expect(stopped.holding.map((name) => `holds a marker: ${name}`).join(", ")).toBe("");
+    ctx.expect(stopped.locked.map((name) => `locked: ${name}`).join(", ")).toBe("");
 }

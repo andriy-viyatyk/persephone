@@ -133,7 +133,8 @@ export default [
                 await ctx.waitFor((activeContext) => activeContext.app.window.isMaximized, (value) => value === true);
             }
         }
-    }),
+        // On another virtual desktop (--desktop) a maximized window is never restored: that would activate it.
+    }, { requires: ["desktop"] }),
 
     test("last page can close while the window creates a usable page", async (ctx) => {
         const pagesBefore = await ctx.app.pages.all;

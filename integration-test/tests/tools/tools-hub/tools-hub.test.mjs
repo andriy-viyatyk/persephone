@@ -251,7 +251,7 @@ export default [
             const pending = await ctx.call("tools.createToolset", ["ToolsHubProbe", folder], { dialog: true });
             ctx.expect(pending.pending).toBe(true);
             await ctx.waitFor(
-                (activeContext) => activeContext.call("dialogs[0].title", undefined, { dialog: true }),
+                (activeContext) => activeContext.call("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
                 (title) => title === "Register this toolset?",
                 { dialog: true },
             );
@@ -335,7 +335,7 @@ export default [
                     const pending = await ctx.call("siteExtensions.remove", [extensionId], { dialog: true });
                     ctx.expect(pending.pending).toBe(true);
                     await ctx.waitFor(
-                        (activeContext) => activeContext.call("dialogs[0].title", undefined, { dialog: true }),
+                        (activeContext) => activeContext.call("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
                         (title) => title === "Remove site extension",
                         { dialog: true },
                     );

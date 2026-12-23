@@ -210,7 +210,7 @@ export default [
             if (await ctx.app.fs.exists(newPath)) await ctx.app.fs.delete(newPath);
             await openTabMenu(ctx, page.id, "rename");
             await clickTabMenuItem(ctx, "rename");
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Rename File");
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Rename File");
             ctx.expect(await ctx.callText("dialogs[0].value", undefined, { dialog: true })).toBe(oldName);
             await ctx.call("window.screen.type", ['[data-name="input-dialog-input"] input', newName], { dialog: true });
             await ctx.call("dialogs[0].click", ["Rename"], { dialog: true });
@@ -257,21 +257,21 @@ export default [
 
             const [savePage, discardPage, cancelPage] = files;
             ctx.expect(await ctx.call("pages.closePage", [savePage.id], { dialog: true })).toEqual({ pending: true });
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Unsaved Changes");
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Unsaved Changes");
             await ctx.call("dialogs[0].click", ["Save"], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === savePage.id));
             owned.delete(savePage.id);
             ctx.expect(await ctx.callText("fs.read", [savePage.filePath])).toBe(savePage.changed);
 
             ctx.expect(await ctx.call("pages.closePage", [discardPage.id], { dialog: true })).toEqual({ pending: true });
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Unsaved Changes");
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Unsaved Changes");
             await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });
             await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => !pages.some((page) => page.id === discardPage.id));
             owned.delete(discardPage.id);
             ctx.expect(await ctx.callText("fs.read", [discardPage.filePath])).toBe(discardPage.original);
 
             ctx.expect(await ctx.call("pages.closePage", [cancelPage.id], { dialog: true })).toEqual({ pending: true });
-            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }), (title) => title === "Unsaved Changes");
+            await ctx.waitFor((activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Unsaved Changes");
             await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
             ctx.expect(await ctx.waitFor((activeContext) => activeContext.app.pages[cancelPage.id].modified, (modified) => modified)).toBe(true);
             ctx.expect((await ctx.app.pages.all).some((page) => page.id === cancelPage.id)).toBe(true);

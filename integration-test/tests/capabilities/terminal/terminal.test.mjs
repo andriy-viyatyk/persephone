@@ -28,7 +28,8 @@ async function openFolderContextMenu(ctx, folderId, label) {
             const rows = Array.from(list?.querySelectorAll('[data-type="list-item"]') ?? []);
             return rows.find((item) => item.textContent.trim().endsWith(${JSON.stringify(label)}))?.id ?? null;
         }`),
-        (value) => typeof value === "string" && value.length > 0,
+        // The list may still show the previous test's folder, which has the same name.
+        (value) => typeof value === "string" && value.endsWith(folderId),
     );
     const selector = `[data-name="menubar-folders"] [id=${JSON.stringify(rowId)}]`;
     await ctx.app.window.screen.click(selector);

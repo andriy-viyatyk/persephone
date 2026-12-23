@@ -90,6 +90,8 @@ export interface ActionablePoint {
     alreadyInState?: true;
     /** `checkable` only: the point is on the control's label, because the control itself cannot be pressed. */
     viaLabel?: true;
+    /** The point in the element's own document, before the offsets of its frames. */
+    documentPoint?: { x: number; y: number };
 }
 
 function actionabilityFunction(): string {
@@ -181,10 +183,14 @@ function actionabilityFunction(): string {
                     if (container instanceof Element) {
                         const style = getComputedStyle(container);
                         const rect = container.getBoundingClientRect();
-                        const left = rect.left + container.clientLeft;
-                        const top = rect.top + container.clientTop;
-                        const right = left + container.clientWidth;
-                        const bottom = top + container.clientHeight;
+                        /* The overflow of html and body applies to the window, not to their own boxes: a body
+                           with only positioned content is 0 px high and clips nothing. */
+                        const doc = container.ownerDocument;
+                        const isRoot = container === doc.body || container === doc.documentElement;
+                        const left = isRoot ? 0 : rect.left + container.clientLeft;
+                        const top = isRoot ? 0 : rect.top + container.clientTop;
+                        const right = isRoot ? innerWidth : left + container.clientWidth;
+                        const bottom = isRoot ? innerHeight : top + container.clientHeight;
                         const clipsX = style.overflowX !== 'visible' && (x < left || x > right);
                         const clipsY = style.overflowY !== 'visible' && (y < top || y > bottom);
                         if (clipsX || clipsY) {
@@ -234,6 +240,8 @@ function actionabilityFunction(): string {
 
 export interface HitTargetRecheck {
     matchesResolvedTarget: boolean;
+    /** The element is the same, but its box no longer holds the point. */
+    movedAway?: boolean;
     description: string;
 }
 
@@ -297,7 +305,11 @@ function recheckTail(action: ActionablePoint): string {
         const identity = ${NODE_IDENTITY_SOURCE};
         const hitTest = ${HIT_TEST_SOURCE};
         const { hit } = hitTest(el, ${JSON.stringify(action.x)}, ${JSON.stringify(action.y)});
-        return { matchesResolvedTarget: identity(el) === ${action.identity}, description: describe(hit) };`;
+        /* A late layout change (a toolbar that gets one more button) leaves a neighbour under the point. */
+        const point = ${JSON.stringify(action.viaLabel ? null : action.documentPoint ?? null)};
+        const box = el.getBoundingClientRect();
+        const movedAway = point !== null && (point.x < box.left - 1 || point.x > box.right + 1 || point.y < box.top - 1 || point.y > box.bottom + 1);
+        return { matchesResolvedTarget: identity(el) === ${action.identity}, movedAway, description: describe(hit) };`;
 }
 
 /** Resolve a locator and wait for the selected element to be actionable. */
@@ -332,7 +344,7 @@ export async function resolveActionablePoint(
                 return { x: 0, y: 0, width: 0, height: 0, description: "", identity: 0, locator, cdp: input.cdp, sessionId: input.sessionId, alreadyInState: true };
             }
             const point = input.mapPoint({ x: result.x, y: result.y }, result.frameOffsets);
-            return { ...result, ...point, locator, cdp: input.cdp, sessionId: input.sessionId, selectedAmongAll: revealed && options.nth !== undefined };
+            return { ...result, ...point, documentPoint: { x: result.x, y: result.y }, locator, cdp: input.cdp, sessionId: input.sessionId, selectedAmongAll: revealed && options.nth !== undefined };
         } catch (error: unknown) {
             const message = errMessage(error, "Mouse action failed.");
             if (message.includes("ACTIONABILITY_FATAL:")) throw new Error(message.replace("ACTIONABILITY_FATAL: ", ""), { cause: error });

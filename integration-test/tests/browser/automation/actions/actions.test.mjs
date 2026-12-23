@@ -37,6 +37,12 @@ JSON.stringify([...context.getImageData(Math.floor(bitmap.width / 2), Math.floor
 `;
 
 export default [
+    test("a click follows a button that moves when the pointer arrives", (ctx) => withPage(ctx, "actions-shift.html", async (editor) => {
+        await editor.waitFor({ selector: "#target" });
+        await editor.click("#target");
+        ctx.expect(await editor.evaluate("() => window.results")).toEqual(["target"]);
+    })),
+
     test("drag reaches a drop target below the viewport", (ctx) => withPage(ctx, "actions-drag.html", async (editor) => {
         await editor.waitFor({ selector: "#far" });
         await editor.drag("#card", "#far");

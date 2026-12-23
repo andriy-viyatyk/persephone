@@ -35,7 +35,7 @@ export default [
             await ctx.app.fs.write(path.join(root, "fixture.js"), "// Synthetic collision fixture.\n");
             const registration = await ctx.call("tools.createToolset", [id, path.dirname(root)], { dialog: true });
             ctx.expect(registration.pending).toBe(true);
-            await ctx.waitFor((active) => active.call("dialogs[0].title", [], { dialog: true }), (title) => title === "Register this toolset?", { dialog: true });
+            await ctx.waitFor((active) => active.call("dialogs[0].title", [], { dialog: true }).catch(() => ""), (title) => title === "Register this toolset?", { dialog: true });
             await ctx.call("dialogs[0].click", ["Register toolset"], { dialog: true });
             source = await addSourceThroughSettings(ctx, slug, slug);
             ctx.expect(source.url).toBe(sourceUrl(slug));

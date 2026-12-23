@@ -299,7 +299,7 @@ export default [
                     ctx.expect(pending.pending).toBe(true);
                     if (pending?.pending) {
                         await ctx.waitFor(
-                            (activeContext) => activeContext.call("dialogs[0].title", undefined, { dialog: true }),
+                            (activeContext) => activeContext.call("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
                             (title) => title === "Remove root",
                         );
                         await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });

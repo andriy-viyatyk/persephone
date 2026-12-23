@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { test } from "../../../lib/context.mjs";
 import { close, open } from "../../helpers/pilot-helpers.mjs";
-import { expectNoMarkersOnDisk, profileFolder, scanProfile } from "../../helpers/profile-scan.mjs";
+import { expectNoMarkersOnDisk, profileFolder, restartWithDiskCheck, scanProfile } from "../../helpers/profile-scan.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
 const permissionsButton = '[data-name="url-site-permissions"]';
@@ -99,7 +99,8 @@ export default [
                 (activeContext) => activeContext.app.window.screen.evaluate(
                     '() => document.querySelector("[data-type=tooltip]")?.textContent?.trim() || ""',
                 ),
-                (value) => value.length > 0,
+                // The tooltip of the button clicked before may still be there.
+                (value) => value.toLowerCase().includes("viewer"),
             );
             ctx.expect(tooltip.toLowerCase()).toContain("viewer");
             ctx.expect(tooltip.toLowerCase()).toContain("install");
@@ -406,7 +407,7 @@ export default [
             ctx.expect((await scanProfile(folder, [plainText.id])).holding).toContain("data/openFiles0.json");
             await expectNoMarkersOnDisk(ctx, folder, markers);
 
-            await ctx.restartApp();
+            await restartWithDiskCheck(ctx, folder, markers);
             const restored = await ctx.waitFor((active) => active.app.pages.all,
                 (items) => items.some((item) => item.id === plainText.id));
             ctx.expect(restored.some((item) => privateIds.includes(item.id))).toBe(false);

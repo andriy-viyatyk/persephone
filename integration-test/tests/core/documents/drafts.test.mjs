@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { test } from "../../../lib/context.mjs";
-import { expectNoMarkersOnDisk, profileFolder } from "../../helpers/profile-scan.mjs";
+import { expectNoMarkersOnDisk, profileFolder, restartWithDiskCheck } from "../../helpers/profile-scan.mjs";
 import {
     addUntitled, blockDraft, closeOwnedPages, content, decryptText, draftPaths, duplicateTab, encryptPage,
     encryptText, exists, hostId, member, moveToNewWindow, openBytes, removeDrafts, restoredContent, setContent,
@@ -461,7 +461,7 @@ export default [
             await removeDrafts(ctx, id);
             await setContent(ctx, page.id, `${marker} final\n`);
 
-            await ctx.restartApp();
+            await restartWithDiskCheck(ctx, profile, [marker]);
 
             await expectNoMarkersOnDisk(ctx, profile, [marker]);
             const locked = await restoredContent(ctx, page.id);
@@ -495,7 +495,7 @@ export default [
             }, Boolean);
             await expectNoMarkersOnDisk(ctx, profile, [marker]);
 
-            await ctx.restartApp();
+            await restartWithDiskCheck(ctx, profile, [marker]);
 
             await expectNoMarkersOnDisk(ctx, profile, [marker]);
             const locked = await restoredContent(ctx, page.id);

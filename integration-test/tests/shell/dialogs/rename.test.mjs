@@ -5,7 +5,7 @@ export default test("dialog: cancel rename preserves file", async (ctx) => {
     const p = await open(ctx, "pilot.txt", text, "monaco");
     ctx.expect(await ctx.call(`pages[${JSON.stringify(p.id)}].editor.promptRename`, [], { dialog: true })).toEqual({ pending: true });
     await ctx.waitFor(
-        (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
+        (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
         (title) => title === "Rename File",
     );
     ctx.expect(await ctx.callText("dialogs[0].value", undefined, { dialog: true })).toBe('pilot.txt');

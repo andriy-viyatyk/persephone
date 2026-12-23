@@ -150,7 +150,8 @@ The suite never uses the user's app or data.
   (4 seconds, 48 kHz, mono) and passes it as `PERSEPHONE_TEST_AUDIO_CAPTURE_FILE`; only a test instance uses it, and
   only for an existing WAV file.
 - They start with `--password-store=basic` and `--disable-features=DbusSecretPortal`, so a locked Linux login keyring
-  cannot stall them (Windows and macOS ignore both). These are command-line switches because
+  cannot stall them (Windows and macOS ignore both). The same list turns off `CalculateNativeWinOcclusion`, so board
+  frames keep drawing on another virtual desktop (Windows). These are command-line switches because
   `app.commandLine.appendSwitch` is too late.
 - Their main process gets `%LOCALAPPDATA%` = `<userData>/test-local-app-data` before child processes start, so board
   runtimes, models and enrollment data stay in the test profile.
@@ -396,6 +397,7 @@ desktop (a number from 1 or an exact case-insensitive name; a missing one report
 with Win+Ctrl+D). It is for owned runs only. Placed windows show inactive, ignore focus requests (still recorded for
 policy checks) and `windows[i].desktopVisible` says whether each is on the current desktop. `desktopVisible` is false
 for a destroyed, minimized, hidden, locked or other-desktop window, and `main.session.locked` follows Windows lock
-events. Native file dialogs are managed by Windows and may not appear on the chosen desktop. A failed placement ends
+events. Native file dialogs are managed by Windows and may not appear on the chosen desktop. A maximized window is not
+restored there, because that would activate it. A test that needs any of this declares `desktop`. A failed placement ends
 the run with an error. How placement works:
 [Desktop placement](../architecture/ui-test-runner.md#desktop-placement).

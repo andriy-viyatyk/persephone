@@ -14,20 +14,26 @@ import { boardGitCatalog } from "./board-git-catalog";
 
 /** In-flight trust requests by board root, so concurrent opens/reloads of the same board share
  *  one dialog instead of stacking a copy per caller. */
-const pendingRequests = new Map<string, Promise<boolean>>();
+const pendingRequests = new Map<string, { result: Promise<boolean>; askers: Array<() => boolean> }>();
 
-/** Request permission for a board, returning true when its root is permitted. */
-export function requestBoardTrust(boardRoot: string): Promise<boolean> {
+/** Request permission for a board, returning true when its root is permitted.
+ *  `isWanted` says whether the caller still needs the answer: when no caller does (a page that was
+ *  closed while it started), the user is not asked and the result is false. */
+export function requestBoardTrust(boardRoot: string, isWanted: () => boolean = () => true): Promise<boolean> {
     const key = BoardRoot.from(boardRoot).key;
     const pending = pendingRequests.get(key);
-    if (pending) return pending;
-    const request = requestBoardTrustOnce(boardRoot)
+    if (pending) {
+        pending.askers.push(isWanted);
+        return pending.result;
+    }
+    const askers = [isWanted];
+    const result = requestBoardTrustOnce(boardRoot, () => askers.some((wanted) => wanted()))
         .finally(() => pendingRequests.delete(key));
-    pendingRequests.set(key, request);
-    return request;
+    pendingRequests.set(key, { result, askers });
+    return result;
 }
 
-async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
+async function requestBoardTrustOnce(boardRoot: string, isWanted: () => boolean): Promise<boolean> {
     await boardRegistry.load();
     await Promise.all([boardInstallRegistry.load(), boardGitCatalog.load()]);
     const install = boardInstallRegistry.getByRoot(boardRoot);
@@ -59,6 +65,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
         const englishName = manifest?.name?.trim() || fpBasename(boardRoot);
         if (manifest) await ensureBoardDisplayText(boardRoot, manifest).catch((): void => undefined);
         const boardName = boardDisplayText(boardRoot, manifest, boardMetadataKeys.name, englishName);
+        if (!isWanted()) return false;
         for (;;) {
             const choice = await showBoardPermissionChangeDialog(boardRoot, {
                 boardName,
@@ -86,7 +93,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
                 return true;
             } catch (error) {
                 if (!errMessage(error).includes("Board permissions changed while the trust dialog was open")) throw error;
-                return requestBoardTrustOnce(boardRoot);
+                return requestBoardTrustOnce(boardRoot, isWanted);
             }
         }
     }
@@ -98,6 +105,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
         : { permissions: BoardGrant.fromManifest(undefined).toWire(), serviceDeclared: false, capabilities: [] as string[], linkHandlerSchemes: [] as string[], serviceInterfaces: [], uses: [] };
     const englishName = manifest?.name?.trim() || fpBasename(boardRoot);
     const boardName = boardDisplayText(boardRoot, manifest, boardMetadataKeys.name, englishName);
+    if (!isWanted()) return false;
     const accepted = await showTrustBoardDialog(boardRoot, { ...disclosure, boardName, source });
     if (!accepted) return false;
     if (!(await confirmNamespaceNotColliding(boardRoot))) return false;
@@ -107,7 +115,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
         return true;
     } catch (error) {
         if (!errMessage(error).includes("Board permissions changed while the trust dialog was open")) throw error;
-        return requestBoardTrustOnce(boardRoot);
+        return requestBoardTrustOnce(boardRoot, isWanted);
     }
 }
 

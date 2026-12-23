@@ -48,8 +48,15 @@ When the user says **"let's publish new build"** (or similar), follow the steps 
    run the full suite now, or release without it. Never start the run without the user's word. After a full
    run, update the record.
 
-   **Last full UI test run:** 2026-12-22, dev build, code of commit `7a4eb3d2b` (EPIC-254) before its last
-   small edits to the test runner: 757 passed, 0 failed, 6 skipped (`--with git,mneme`).
+   A full run takes about 90 minutes. Keep Windows unlocked for all of it: a locked session cannot open the
+   clipboard, so copy and paste tests fail, and tests that need a visible window are skipped. With
+   `--with virtual-desktop,git,mneme --desktop 2` the user can keep working; run the skipped `desktop` tests on
+   the main desktop afterwards.
+
+   **Last full UI test run:** 2026-12-23, prod build, code of commit `403a2a86b` plus the fixes of US-2535 that follow it
+   (`--with virtual-desktop,git,mneme --desktop 2`, Windows locked): 1124 passed, 27 failed, 25 skipped. All 27 passed in
+   targeted runs after the last fixes and with Windows unlocked. Still open: 21 of the skipped tests need a visible window
+   on the main desktop; the other 4 need Tor or Linux.
 
 1. **Check for uncommitted changes** on the working branch.
    - If there are any, stage and commit them with an appropriate message.

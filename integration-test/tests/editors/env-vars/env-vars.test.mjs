@@ -78,7 +78,7 @@ export default [
             const closeResult = await ctx.call("pages.closePage", [page.id], { dialog: true });
             if (closeResult?.pending) {
                 await ctx.waitFor(
-                    (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
+                    (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
                     (title) => title === "Unsaved Changes",
                 );
                 await ctx.call("dialogs[0].click", ["Save"], { dialog: true });
@@ -92,7 +92,7 @@ export default [
 
             await ctx.call(`pages[${JSON.stringify(page.id)}].editor.deleteProfile`, ["us-2052-test", "integration"], { dialog: true });
             const profileDialogTitle = await ctx.waitFor(
-                (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
+                (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
                 (title) => title.toLowerCase().includes("profile"),
             );
             ctx.expect(profileDialogTitle.toLowerCase()).toContain("profile");
@@ -102,7 +102,7 @@ export default [
 
             await ctx.call(`pages[${JSON.stringify(page.id)}].editor.deleteNamespace`, ["us-2052-test"], { dialog: true });
             const namespaceDialogTitle = await ctx.waitFor(
-                (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
+                (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
                 (title) => title.toLowerCase().includes("namespace"),
             );
             ctx.expect(namespaceDialogTitle.toLowerCase()).toContain("namespace");

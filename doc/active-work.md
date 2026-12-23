@@ -8,6 +8,9 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
+- *(no epic)*
+  - [ ] US-2535: Full UI test run before v5.0.26 — fixes for the tests and the bugs it found (automation clicks on a moving button, late board trust question); left: 21 tests that need a visible window
+
 ## Planned
 
 - *(no epic)*

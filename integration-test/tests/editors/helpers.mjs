@@ -130,7 +130,7 @@ export async function closePage(ctx, pageId) {
     const closed = await ctx.call("pages.closePage", [pageId], { dialog: true });
     if (closed?.pending) {
         await ctx.waitFor(
-            (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
+            (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
             (title) => title === "Unsaved Changes",
         );
         await ctx.call("dialogs[0].click", ["Don't Save"], { dialog: true });

@@ -107,7 +107,7 @@ async function registerToolset(ctx, name, folder) {
     const pending = await ctx.call("tools.createToolset", [name, folder], { dialog: true });
     ctx.expect(pending.pending).toBe(true);
     const title = await ctx.waitFor(
-        (activeContext) => activeContext.call("dialogs[0].title", [], { dialog: true }),
+        (activeContext) => activeContext.call("dialogs[0].title", [], { dialog: true }).catch(() => ""),
         (value) => value === "Register this toolset?",
     );
     ctx.expect(title).toBe("Register this toolset?");

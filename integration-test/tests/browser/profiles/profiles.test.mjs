@@ -66,7 +66,7 @@ async function openBookmark(ctx, page, title, url) {
     await activatePage(ctx, page.id);
     await ctx.call("window.screen.click", [STAR], { dialog: true });
     const dialogTitle = await ctx.waitFor(
-        (activeContext) => dialogProperty(activeContext, "title"),
+        (activeContext) => dialogProperty(activeContext, "title").catch(() => ""),
         (value) => value === ADD_BOOKMARK_TITLE,
     );
     ctx.expect(dialogTitle).toBe(ADD_BOOKMARK_TITLE);
@@ -261,7 +261,7 @@ export default [
             await activatePage(ctx, page.id);
             await ctx.call("window.screen.click", [STAR], { dialog: true });
             const addTitle = await ctx.waitFor(
-                (activeContext) => dialogProperty(activeContext, "title"),
+                (activeContext) => dialogProperty(activeContext, "title").catch(() => ""),
                 (value) => value === ADD_BOOKMARK_TITLE,
             );
             ctx.expect(addTitle).toBe(ADD_BOOKMARK_TITLE);
@@ -272,7 +272,7 @@ export default [
             await activatePage(ctx, page.id);
             await ctx.call("window.screen.click", [STAR], { dialog: true });
             const editTitle = await ctx.waitFor(
-                (activeContext) => dialogProperty(activeContext, "title"),
+                (activeContext) => dialogProperty(activeContext, "title").catch(() => ""),
                 (value) => value === EDIT_BOOKMARK_TITLE,
             );
             ctx.expect(editTitle).toBe(EDIT_BOOKMARK_TITLE);
@@ -314,7 +314,7 @@ export default [
             ctx.expect(menuItems.some((item) => item.id === "link-delete" && item.enabled)).toBe(true);
             await ctx.call("menus[0].click", ["link-delete"], { dialog: true });
             const deleteTitle = await ctx.waitFor(
-                (activeContext) => dialogProperty(activeContext, "title"),
+                (activeContext) => dialogProperty(activeContext, "title").catch(() => ""),
                 (value) => value === DELETE_LINK_TITLE,
             );
             ctx.expect(deleteTitle).toBe(DELETE_LINK_TITLE);

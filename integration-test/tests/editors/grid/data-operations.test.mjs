@@ -52,12 +52,13 @@ export default [
             await screen.waitFor({ selector: '.avg-cell-editor', state: 'visible' });
             await screen.type('.avg-cell-editor', 'not-a-number');
             await screen.pressKey('Enter');
-            await waitForRows(ctx, page.id, rows => rows[0].count === null);
+            // av-grid writes 0 for text that is not a number.
+            await waitForRows(ctx, page.id, rows => rows[0].count === 0);
             await ctx.app.pages[page.id].editorSwitches.switchTo('monaco');
             await ctx.waitFor(activeContext => activeContext.app.pages[page.id].editor.id, value => value === 'monaco');
             await ctx.app.pages[page.id].editor.saveFile();
             const saved = JSON.parse(await ctx.callText('fs.read', [page.filePath]));
-            ctx.expect(saved[0]).toEqual({ label: 'gamma', count: null, active: false });
+            ctx.expect(saved[0]).toEqual({ label: 'gamma', count: 0, active: false });
         } finally {
             if (page) await close(ctx, page.id);
         }

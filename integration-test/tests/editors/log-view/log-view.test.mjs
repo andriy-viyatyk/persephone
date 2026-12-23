@@ -146,7 +146,7 @@ export default [
 
             await clickLogControl(ctx, "log-clear");
             await ctx.waitFor(
-                (activeContext) => activeContext.callText("dialogs[0].message", undefined, { dialog: true }),
+                (activeContext) => activeContext.callText("dialogs[0].message", undefined, { dialog: true }).catch(() => ""),
                 (message) => message.toLowerCase().includes("clear"),
             );
             await ctx.call("dialogs[0].click", ["Yes"], { dialog: true });

@@ -253,7 +253,7 @@ export default [
             const pending = await ctx.call(pagePath(page.id, "runScript"), [], { dialog: true });
             ctx.expect(pending.pending).toBe(true);
             ctx.expect(await ctx.waitFor(
-                (activeContext) => activeContext.call("dialogs[0].message", undefined, { dialog: true }),
+                (activeContext) => activeContext.call("dialogs[0].message", undefined, { dialog: true }).catch(() => ""),
                 (value) => value === "US-2032 script input",
             )).toBe("US-2032 script input");
             ctx.expect(await ctx.call("dialogs[0].value", undefined, { dialog: true })).toBe("dialog-answer");

@@ -46,6 +46,9 @@ export default [
             await ctx.waitFor(activeContext => activeContext.app.pages[page.id].editor.csvDelimiter, delimiter => delimiter === ',');
             ctx.expect(await editor.csvWithColumns).toBe(true);
             ctx.expect(await editor.csvDelimiter).toBe(',');
+            // An open popover would cover the next test's page.
+            await screen.pressKey('Escape');
+            await screen.waitFor({ selector: '[data-name="csv-options"]', state: 'detached' });
             await ctx.app.pages[page.id].editorSwitches.switchTo('monaco');
             await ctx.waitFor(activeContext => activeContext.app.pages[page.id].editor.id, value => value === 'monaco');
             await ctx.app.pages[page.id].editor.saveFile();

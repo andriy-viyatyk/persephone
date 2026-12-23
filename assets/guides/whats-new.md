@@ -51,6 +51,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Script errors show their name and line again.** The line counts from the start of the script or selection you ran.
 - **Paths in Cyrillic, Greek or CJK open.** This covers links to folders, boards, toolsets and wikis.
 - **`localhost:3000` and `myserver:8080` open from the URL bar.** They are treated as addresses, not as searches or unknown schemes.
+- **Automation clicks no longer hit the neighbour.** When a page or toolbar shifts just as the pointer arrives, a click from a script or an agent now follows the element. The "Element is clipped by body" error now names what really covers it.
 - **A page dialog you answer yourself no longer blocks automation** on that browser tab.
 - **Emptying a CSV in the Grid keeps its header row.**
 - **A cell edit in the Grid changes only that cell.** Repeated or empty CSV headers, extra fields, line breaks, a single JSON object, plain values and large numbers are saved as they were, and the Grid is read-only while it can't read the text or the file is locked.

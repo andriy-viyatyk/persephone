@@ -52,7 +52,7 @@ async function withPublishedToolset(ctx, run) {
         await ctx.app.fs.write(path.join(root, "tools-manifest.json"), JSON.stringify({ schemaVersion: 1, name: id, tools: [{ name: "fixture", description: "Synthetic release fixture", command: "node fixture.js" }] }, null, 2));
         await ctx.app.fs.write(path.join(root, "fixture.js"), "process.stdout.write('fixture');\n");
         await ctx.call("tools.createToolset", [id, parent], { dialog: true });
-        await ctx.waitFor((active) => active.call("dialogs[0].title", [], { dialog: true }), (title) => title === "Register this toolset?");
+        await ctx.waitFor((active) => active.call("dialogs[0].title", [], { dialog: true }).catch(() => ""), (title) => title === "Register this toolset?");
         await ctx.call("dialogs[0].click", ["Register toolset"], { dialog: true });
         source = await addSourceThroughSettings(ctx, slug, slug);
 

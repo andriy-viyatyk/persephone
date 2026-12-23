@@ -3,7 +3,7 @@ import { isTransientLocatorError } from "./context-loss";
 import { recheckHitTarget, resolveActionablePoint } from "./locator";
 import { PRE_PRESS_RECHECK_ROUNDS, waitForTargetFrame } from "./lost-click";
 import { dispatchMouseEvent } from "./pointer-actions";
-import type { ActionablePoint, ElementLocator, MouseActionOptions } from "./locator";
+import type { ActionablePoint, ElementLocator, HitTargetRecheck, MouseActionOptions } from "./locator";
 import type { IAutomationTarget, ISyntheticInputHost } from "./types";
 
 /** What one action does with the element once it can be used. */
@@ -57,11 +57,14 @@ export async function actOn<T>(
             for (let round = 0; round < PRE_PRESS_RECHECK_ROUNDS; round++) {
                 await move();
                 const checked = await recheck(action, options.nth);
-                // Only a replaced target is re-resolved. Something that now covers the same element (a
-                // hover tooltip) does not stop the action: the press goes to the point as before.
-                if (checked.matchesResolvedTarget) { settled = true; break; }
+                // A replaced target is re-resolved, and so is one that moved away from the point, or the
+                // press would hit its neighbour. One that never stops moving is pressed where it was last
+                // seen. Something that now covers the same element (a hover tooltip) does not stop the
+                // action: the press goes to the point as before.
+                const lastRound = round + 1 === PRE_PRESS_RECHECK_ROUNDS;
+                if (checked.matchesResolvedTarget && (!checked.movedAway || lastRound)) { settled = true; break; }
                 lastDescription = checked.description;
-                if (round + 1 < PRE_PRESS_RECHECK_ROUNDS) {
+                if (!lastRound) {
                     action = await resolve();
                     if (action.alreadyInState) return undefined;
                 }
@@ -73,7 +76,7 @@ export async function actOn<T>(
 }
 
 /** A document that is replaced during the check counts as a replaced target. */
-async function recheck(action: ActionablePoint, nth: number | undefined): Promise<{ matchesResolvedTarget: boolean; description: string }> {
+async function recheck(action: ActionablePoint, nth: number | undefined): Promise<HitTargetRecheck> {
     try {
         await waitForTargetFrame(action.cdp, action.sessionId);
         return await recheckHitTarget(action, nth);

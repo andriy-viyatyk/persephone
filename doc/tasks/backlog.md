@@ -276,6 +276,14 @@ written; the doc carries the research notes.
   applies. (US-2482)
 - [ ] **`nodeFetch` never removes the abort listeners it adds to a signal;** harmless with one signal per load. (US-2482)
 
+### Follow-ups from the full UI run of 2026-12-23
+
+- [ ] **Boards do not draw in unseen mode.** `main.unseenMode` keeps the window and browser guests drawing, but a board frame
+  runs in its own process and gets no animation frames while the window is on another virtual desktop (seen in the draw.io, PDF
+  and PE viewers: `requestAnimationFrame` never fired, `visibilityState` was `visible`). An agent that works while the user is
+  away then waits for a board that never finishes. Test instances turn off `CalculateNativeWinOcclusion`; the app cannot do that
+  while it runs. Small to investigate: whether Electron can keep child frames awake, or say so in `main.unseenMode.$help`.
+
 ### Follow-ups from EPIC-260 (private browsing and guests)
 
 - [ ] **Site permissions of a profile deleted before v5.0.26 stay in `browser-permissions.json`** and apply to a new profile with the same

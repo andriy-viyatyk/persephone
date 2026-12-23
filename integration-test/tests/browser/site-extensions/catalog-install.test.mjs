@@ -171,7 +171,9 @@ export default [
             await ctx.waitFor(async () => JSON.parse(await readFile(registryPath(ctx, catalog.source.key), "utf8")).some((item) => item.id === id), (present) => present === false);
             const recreated = await ctx.app.siteExtensions.create(id, { name: "Trust revocation probe", hosts: [HOST] });
             state.removed.delete(id);
-            ctx.expect((await ctx.app.siteExtensions.list()).find((item) => item.id === id).trustState).toBe("untrusted");
+            // The uninstall revokes trust as its last step, after the folder and the record are gone.
+            await ctx.waitFor((active) => active.app.siteExtensions.list(),
+                (items) => items.find((item) => item.id === id)?.trustState === "untrusted");
             ctx.expect(recreated.requiresTrust).toBe(true);
         } finally {
             await closeBrowserPage(ctx, page);

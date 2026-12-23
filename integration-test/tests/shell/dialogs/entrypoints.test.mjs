@@ -10,7 +10,7 @@ export default [
             await closePendingDialog(ctx);
             previousPath = await ctx.app.settings.get("script-library.path");
             await ctx.app.pages.showSettingsPage({ section: "script-library" });
-            await ctx.app.window.screen.click('[data-name="settings-panel-script-library"] button:has-text("Browse")');
+            await ctx.call("window.screen.click", ['[data-name="settings-panel-script-library"] button:has-text("Browse")'], { dialog: true });
             await ctx.waitFor(() => dialogHeaderTitle(ctx), (value) => value === "Link Script Library", { timeout: 5000 });
         } finally {
             await closePendingDialog(ctx);

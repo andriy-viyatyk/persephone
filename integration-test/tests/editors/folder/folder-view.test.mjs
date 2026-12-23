@@ -378,7 +378,7 @@ export default [
             await openContextMenu(ctx, '[data-type="category-view"]', "renamed.txt");
             await chooseMenuAction(ctx, "delete");
             await ctx.waitFor(
-                (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }),
+                (activeContext) => activeContext.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""),
                 (title) => title.length > 0,
             );
             const deleteButtons = await ctx.call("dialogs[0].buttons", undefined, { dialog: true });
@@ -500,14 +500,13 @@ export default [
 
             await restore();
             restore = undefined;
-            await ctx.app.window.screen.click('[data-name="folder-view-retry"]');
+            // Restoring the rights may refresh the page by itself, which takes the button away.
+            await ctx.app.window.screen.click('[data-name="folder-view-retry"]', { timeout: 1000 }).catch(() => undefined);
             await ctx.waitFor(
                 (activeContext) => activeContext.app.pages[pageId].editor.items,
                 (items) => items.some((item) => item.title === "secret.txt"),
             );
-            if (await elementShown(ctx, '[data-name="tree-provider-folder-retry"]')) {
-                await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]');
-            }
+            await ctx.app.window.screen.click('[data-name="tree-provider-folder-retry"]', { timeout: 1000 }).catch(() => undefined);
             await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("secret.txt"));
             await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-folder-retry"]'), (shown) => !shown);
         } finally {

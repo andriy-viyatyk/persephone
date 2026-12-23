@@ -65,7 +65,7 @@ export default [
             await ctx.app.fs.write(path.join(root, "nested", ".Env.local"), "TOKEN=synthetic-nested-secret\n");
             const registration = await ctx.call("tools.createToolset", [id, parent], { dialog: true });
             ctx.expect(registration.pending).toBe(true);
-            await ctx.waitFor((active) => active.call("dialogs[0].title", [], { dialog: true }), (title) => title === "Register this toolset?");
+            await ctx.waitFor((active) => active.call("dialogs[0].title", [], { dialog: true }).catch(() => ""), (title) => title === "Register this toolset?");
             await ctx.call("dialogs[0].click", ["Register toolset"], { dialog: true });
             source = await addSourceThroughSettings(ctx, slug, slug);
             ctx.expect(source.url).toBe(sourceUrl(slug));

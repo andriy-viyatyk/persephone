@@ -35,7 +35,7 @@ export default [
             const pending = await ctx.call(pagePath(page.id, "runScript"), [], { dialog: true });
             ctx.expect(pending.pending).toBe(true);
             await ctx.waitFor(
-                (c) => c.call("dialogs[0].message", undefined, { dialog: true }),
+                (c) => c.call("dialogs[0].message", undefined, { dialog: true }).catch(() => ""),
                 (value) => value === "US-2483 dialog",
             );
             await ctx.call("dialogs[0].click", ["OK"], { dialog: true });

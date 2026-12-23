@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
-import { expectNoMarkersOnDisk, profileFolder } from "../../helpers/profile-scan.mjs";
+import { expectNoMarkersOnDisk, profileFolder, restartWithDiskCheck } from "../../helpers/profile-scan.mjs";
 import { activatePage, closeBrowserPage, closePage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
 const DOWNLOAD_LINE = "Persephone download fixture.\n";
@@ -299,7 +299,7 @@ export default [
             const openedAt = Date.now();
             await ctx.waitFor(() => Date.now() - openedAt > 2000, Boolean);
             await expectNoMarkersOnDisk(ctx, folder, [marker]);
-            await ctx.restartApp();
+            await restartWithDiskCheck(ctx, folder, [marker]);
             await ctx.waitFor((active) => active.app.pages.all, (items) => items.length > 0);
             ctx.expect((await ctx.app.pages.all).some((item) => item.id === boardPageId)).toBe(false);
             await expectNoMarkersOnDisk(ctx, folder, [marker]);

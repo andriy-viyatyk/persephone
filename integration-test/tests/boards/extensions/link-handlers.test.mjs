@@ -386,7 +386,7 @@ const crossWindowTests = [
             await disposeWindow(ctx, second);
             await cleanup(ctx, [root]);
         }
-    }, { requires: ["windows"] }),
+    }, { requires: ["desktop", "windows"] }),
 
     test("an ordinary capability call still opens in its caller window", async (ctx) => {
         const root = handlerBoard(ctx);
