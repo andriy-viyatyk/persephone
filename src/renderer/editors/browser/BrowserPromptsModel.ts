@@ -22,12 +22,15 @@ export interface BrowserPromptsState {
     blockedPopupCount: number;
     /** The tab whose popups were last blocked; "Allow" grants that tab's current site. */
     blockedPopupTabId: string;
+    /** Who was blocked in that tab: popup window ids, and "" for the tab's own page. */
+    blockedPopupSources: string[];
     permissionPrompts: BrowserPermissionPrompt[];
 }
 
 const DEFAULT_PROMPTS_STATE: BrowserPromptsState = {
     blockedPopupCount: 0,
     blockedPopupTabId: "",
+    blockedPopupSources: [],
     permissionPrompts: [],
 };
 
@@ -41,11 +44,15 @@ export class BrowserPromptsModel {
         model.tabReleased.subscribe((tabId) => this.clearTab(tabId));
     }
 
-    countBlockedPopup = (internalTabId: string): void => {
+    countBlockedPopup = (internalTabId: string, popupId = ""): void => {
         this.state.update((state) => {
-            if (state.blockedPopupTabId !== internalTabId) state.blockedPopupCount = 0;
+            if (state.blockedPopupTabId !== internalTabId) {
+                state.blockedPopupCount = 0;
+                state.blockedPopupSources = [];
+            }
             state.blockedPopupTabId = internalTabId;
             state.blockedPopupCount++;
+            if (!state.blockedPopupSources.includes(popupId)) state.blockedPopupSources.push(popupId);
         });
     };
 
@@ -74,24 +81,38 @@ export class BrowserPromptsModel {
         });
     };
 
-    /** A tab started a navigation: its permission prompts go, and a new document also drops its popup bar. */
+    /** A tab started loading a document: its prompts and popup bar go. A same-document change keeps both. */
     clearTab = (internalTabId: string, sameDocument = false): void => {
+        if (sameDocument) return;
         for (const prompt of this.state.get().permissionPrompts) {
             if (prompt.internalTabId === internalTabId) this.localResolvers.delete(prompt.requestId);
         }
         this.state.update((state) => {
             state.permissionPrompts = state.permissionPrompts.filter((item) => item.internalTabId !== internalTabId);
-            if (!sameDocument && state.blockedPopupTabId === internalTabId) state.blockedPopupCount = 0;
+            if (state.blockedPopupTabId === internalTabId) {
+                state.blockedPopupCount = 0;
+                state.blockedPopupSources = [];
+            }
+        });
+    };
+
+    /** Main settled this request: remove its bar. Queued prompts behind it stay. */
+    withdrawPermission = (requestId: string): void => {
+        this.state.update((state) => {
+            state.permissionPrompts = state.permissionPrompts.filter((item) => item.requestId !== requestId);
         });
     };
 
     dismissBlockedPopups = (): void => {
-        this.state.update((state) => { state.blockedPopupCount = 0; });
+        this.state.update((state) => {
+            state.blockedPopupCount = 0;
+            state.blockedPopupSources = [];
+        });
     };
 
     allowPopups = (): void => {
-        const tabId = this.state.get().blockedPopupTabId;
-        if (tabId) this.model.guest.allowPopups(tabId);
+        const { blockedPopupTabId: tabId, blockedPopupSources } = this.state.get();
+        if (tabId) for (const source of blockedPopupSources) this.model.guest.allowPopups(tabId, source || undefined);
         this.dismissBlockedPopups();
     };
 

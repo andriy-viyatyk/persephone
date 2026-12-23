@@ -96,6 +96,8 @@ export default [
             for (const text of ["python:3", "tel:911", "ratio 4:3", "myserver:99999", "tel:5551", "javascript:80/x"]) {
                 await expectUrl(ctx, page, text, `https://www.google.com/search?q=${encodeURIComponent(text)}`);
             }
+            const requests = await page.editor.networkRequests();
+            ctx.expect(requests.some((request) => request.statusLine === "HTTP/1.1 200 (routed)")).toBe(true);
         } finally {
             await closeRoutedPage(ctx, page);
             await ctx.app.settings.set("browser-search-engine", previousEngine);

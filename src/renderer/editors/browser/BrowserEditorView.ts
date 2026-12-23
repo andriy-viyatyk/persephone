@@ -144,9 +144,8 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
     private readonly syncShell = (state: BrowserEditorState): void => {
         const active = this.model.activeTab;
         this.toolbar.update({ model: this.model, state }); this.tabs.update(this.tabsProps(state)); this.tabsHost.style.width = `${state.tabsPanelWidth}px`; this.loadingBar.toggleAttribute("data-loading", !!active?.loading); this.splitter.update({ name: "tabs-webview-splitter", orientation: "vertical", value: state.tabsPanelWidth, onChange: this.model.tabs.setPanelWidth, side: "before", min: 32, background: "default", hoverBackground: "light", border: "none" });
-        // No webview mounts while the profile's proxy could not be applied:
-        // its session route is unknown, and a mounted webview would start loading.
-        this.pageManager.update({ pageIds: state.networkError ? [] : state.tabs.filter((tab) => this.model.tabs.isMaterialized(tab.id)).map((tab) => tab.id), activeId: state.activeTabId, renderPage: () => this.pageViewCtor });
+        // A webview mounts only once the page's route is set: a mounted webview starts loading.
+        this.pageManager.update({ pageIds: state.route.status !== "ready" ? [] : state.tabs.filter((tab) => this.model.tabs.isMaterialized(tab.id)).map((tab) => tab.id), activeId: state.activeTabId, renderPage: () => this.pageViewCtor });
         const activeUrl = active?.url || "";
         if (state.activeTabId !== this.lastActiveTabId || activeUrl !== this.lastUrl) {
             this.lastActiveTabId = state.activeTabId;
@@ -191,12 +190,17 @@ export class BrowserEditorView extends VanillaView<{ model: BrowserEditor }> {
         this.siteExtensionTrustView?.update({ model: this.model, prompt });
     }
     private syncTor(state: BrowserEditorState): void {
-        if (!state.isTor || !state.torOverlayVisible) { this.torView = undefined; this.torSwap.clear(); return; }
-        let created: TorStatusOverlayView | undefined; this.torSwap.set("tor", () => { created = new TorStatusOverlayView({ model: this.model, torStatus: state.torStatus, torLog: state.torLog }); this.torView = created; return created; }); created?.mount(); this.torView?.update({ model: this.model, torStatus: state.torStatus, torLog: state.torLog });
+        // A page without a route always has its overlay with Reconnect: a Tor restart in another page
+        // reports "connected" to every page.
+        const failed = state.route.status === "failed";
+        if (!state.isTor || !(state.torOverlayVisible || failed)) { this.torView = undefined; this.torSwap.clear(); return; }
+        const torStatus = failed ? "error" : state.torStatus;
+        let created: TorStatusOverlayView | undefined; this.torSwap.set("tor", () => { created = new TorStatusOverlayView({ model: this.model, torStatus, torLog: state.torLog }); this.torView = created; return created; }); created?.mount(); this.torView?.update({ model: this.model, torStatus, torLog: state.torLog });
     }
     private syncNetworkError(state: BrowserEditorState): void {
-        if (!state.networkError) { this.networkView = undefined; this.networkSwap.clear(); return; }
-        let created: ProfileNetworkErrorView | undefined; this.networkSwap.set("network", () => { created = new ProfileNetworkErrorView({ model: this.model, error: state.networkError }); this.networkView = created; return created; }); created?.mount(); this.networkView?.update({ model: this.model, error: state.networkError });
+        if (state.isTor || state.route.status !== "failed") { this.networkView = undefined; this.networkSwap.clear(); return; }
+        const { error } = state.route;
+        let created: ProfileNetworkErrorView | undefined; this.networkSwap.set("network", () => { created = new ProfileNetworkErrorView({ model: this.model, error }); this.networkView = created; return created; }); created?.mount(); this.networkView?.update({ model: this.model, error });
     }
     private syncClick(state: BrowserEditorState): void {
         if (!state.popupOpen) { this.clickSwap.clear(); return; }

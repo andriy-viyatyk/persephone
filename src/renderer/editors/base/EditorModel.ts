@@ -200,6 +200,11 @@ export abstract class EditorModel<
         return false;
     }
 
+    /** The page moved to another window, which rebuilt it from its descriptor with the same editor ids. Override to
+     *  release what stays behind in this window. Must not delete anything the other window reads. Base: nothing
+     *  (several editors' `dispose()` deletes cache files the target needs). */
+    async releaseMovedOut(): Promise<void> {}
+
     /** Called when `activePanel` changes to one this editor owns. */
     onPanelExpanded(_panelId: string): void {
         // Override in subclasses.

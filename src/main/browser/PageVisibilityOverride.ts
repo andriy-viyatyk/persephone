@@ -34,7 +34,7 @@ export class PageVisibilityOverride {
     start(enabled: boolean): void {
         this.enabled = enabled;
         if (this.unsubscribeAttachments) return;
-        // Top-document rewrite stays on registration (unchanged timing).
+        // The top document is rewritten from registration (attach), and again for each of its documents.
         this.unsubscribeAttachments = browserGuests.subscribeAttachments((attachment) => {
             if (attachment.type !== "attach") return;
             this.wrapTopDocumentVisibility(attachment.webContents);
@@ -126,6 +126,8 @@ export class PageVisibilityOverride {
             channel,
             ...(channel === GUEST_VISIBILITY_CHANNEL && this.keepsVisible(contents) ? ["visible"] : args),
         );
+        // Electron sends nothing to the documents of a guest attached while its window was hidden: push each one.
+        contents.on("dom-ready", () => { if (this.keepsVisible(contents)) this.sendTopDocumentVisibility(contents); });
     }
 
     /** Pushes the current state now: "visible" while enabled, otherwise the embedder window's real state. */

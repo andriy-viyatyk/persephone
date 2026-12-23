@@ -1,40 +1,19 @@
 /**
  * Network request logger for browser webview sessions.
  *
- * Attaches webRequest listeners to every Electron session to capture
- * HTTP/HTTPS request and response metadata. Logs are stored per page
+ * Captures HTTP/HTTPS request and response metadata. Logs are stored per page
  * (registration key: tabId/internalTabId) and exposed to the renderer
  * via IPC. Cleared automatically when the webview is unregistered.
- * Agents (`main.networkLog`, `main.script`) use only the `Agent` readers, which skip private pages.
  *
- * Its onBeforeSendHeaders listener is the only one a session can have, so it also adds the
- * Windows single sign-on proof to Microsoft sign-in navigations (see windows-sso.ts).
+ * The session listeners that feed this log are in session-request-hooks.ts. Agents read only
+ * `networkLogs.forAgent`, which skips private pages.
  */
-import { app, Session } from "electron";
 import { performance } from "node:perf_hooks";
 import { type NetworkLogEntry, type NetworkLogOptions } from "../ipc/browser-ipc";
-import { addWindowsSsoHeaders, redactWindowsSsoHeaders, wantsWindowsSso } from "./windows-sso";
+import { PageNetworkLog } from "./PageNetworkLog";
 
-const MAX_LOG_ENTRIES = 200;
 const MAX_BODY_SIZE = 100 * 1024; // 100 KB — skip larger bodies
 
-interface PageLog {
-    /** Circular buffer of network log entries. */
-    entries: NetworkLogEntry[];
-    /** Pending request map (request id → entry reference). */
-    pending: Map<number, NetworkLogEntry>;
-    /** Decided when the log is created; a private log is never shown to agents. */
-    readonly isPrivate: boolean;
-}
-
-/** One log per page (registration key). */
-const pageLogs = new Map<string, PageLog>();
-
-/** Sessions already hooked — prevent double-hooking. */
-const hookedSessions = new WeakSet<Session>();
-
-let resolveWebContentsId: (wcId: number) => string | undefined = () => undefined;
-export interface NetworkLogAttribution { pageId?: string; editorId: string; popupId?: string; }
 export interface NetworkOutcome {
     pageId: string | null;
     editorId: string;
@@ -47,28 +26,50 @@ export interface NetworkOutcome {
     statusCode?: number;
     error?: string;
 }
-interface PendingNetworkOutcome { registrationKey: string; attribution: NetworkLogAttribution; startedAt: string; startTick: number; }
+interface PendingNetworkOutcome {
+    registrationKey: string;
+    attribution: { pageId?: string; editorId: string; popupId?: string };
+    startedAt: string;
+    startTick: number;
+}
 const pendingNetworkOutcomes = new Map<string, PendingNetworkOutcome>();
 const networkLogListeners = new Set<(outcome: NetworkOutcome) => void>();
-let resolveAttribution: (webContentsId: number) => NetworkLogAttribution | undefined = () => undefined;
-type ResponseBodyFields = { responseBody: string; responseBodyBase64Encoded: boolean; responseBodyTruncated: boolean };
-let resolveResponseBodies: (key: string, entries: NetworkLogEntry[], maxBodyBytes: number) => Promise<Map<number, ResponseBodyFields>> = async () => new Map();
-let isPrivateKey: (registrationKey: string) => boolean = () => true;
 
-function pageLogFor(key: string): PageLog {
-    let log = pageLogs.get(key);
+/** What the logger needs to know about the page behind a webContents. Resolved by `browser/page-owner.ts`. */
+export interface NetworkLogPage {
+    /** `<editorId>/<internalTabId>` for a tab, `<editorId>/<popupId>` for a popup. */
+    readonly key: string;
+    readonly editorId: string;
+    readonly pageId?: string;
+    readonly popupId?: string;
+    /** Read only when a log is created. */
+    readonly isPrivate: boolean;
+}
+
+type ResponseBodyFields = { responseBody: string; responseBodyBase64Encoded: boolean; responseBodyTruncated: boolean };
+let resolvePage: (webContentsId: number) => NetworkLogPage | undefined = () => undefined;
+let resolveResponseBodies: (key: string, entries: NetworkLogEntry[], maxBodyBytes: number) => Promise<Map<number, ResponseBodyFields>> = async () => new Map();
+
+/** One log per page (registration key). */
+const logs = new Map<string, PageNetworkLog>();
+
+function logFor(key: string, page: NetworkLogPage | undefined): PageNetworkLog {
+    let log = logs.get(key);
     if (!log) {
-        log = { entries: [], pending: new Map(), isPrivate: isPrivateKey(key) };
-        pageLogs.set(key, log);
+        // A log whose page nobody knows is private.
+        log = new PageNetworkLog(key, page?.key === key ? page.isPrivate : true);
+        logs.set(key, log);
     }
     return log;
 }
 
+function pageOf(webContentsId: number | undefined): NetworkLogPage | undefined {
+    return webContentsId != null ? resolvePage(webContentsId) : undefined;
+}
+
 export interface NetworkLoggerStartDependencies {
-    resolveWebContentsId: (webContentsId: number) => string | undefined;
-    resolveAttribution: (webContentsId: number) => NetworkLogAttribution | undefined;
+    resolvePage: (webContentsId: number) => NetworkLogPage | undefined;
     resolveResponseBodies: (key: string, entries: NetworkLogEntry[], maxBodyBytes: number) => Promise<Map<number, ResponseBodyFields>>;
-    isPrivateKey: (registrationKey: string) => boolean;
 }
 
 /** Decode request body from uploadData. Returns undefined if empty or too large. */
@@ -86,13 +87,9 @@ function decodeBody(uploadData?: Electron.UploadData[]): string | undefined {
 }
 
 /** Record a request in its page's log. `requestHeaders` is what may be stored and shown. */
-function logRequest(details: Electron.OnBeforeSendHeadersListenerDetails, requestHeaders: Record<string, string>): void {
-    const key = details.webContentsId != null
-        ? resolveWebContentsId(details.webContentsId)
-        : undefined;
-    if (!key) return;
-
-    const { entries: log, pending } = pageLogFor(key);
+export function logRequest(details: Electron.OnBeforeSendHeadersListenerDetails, requestHeaders: Record<string, string>): void {
+    const page = pageOf(details.webContentsId);
+    if (!page) return;
 
     const entry: NetworkLogEntry = {
         id: details.id,
@@ -105,25 +102,19 @@ function logRequest(details: Electron.OnBeforeSendHeadersListenerDetails, reques
         requestBody: decodeBody(details.uploadData),
     };
 
-    // Circular buffer: remove oldest if at capacity
-    if (log.length >= MAX_LOG_ENTRIES) {
-        const removed = log.shift();
-        pending.delete(removed.id);
-    }
-
-    pending.set(details.id, entry);
-    log.push(entry);
+    logFor(page.key, page).add(entry, true);
 }
 
 function requestOutcomeKey(webContentsId: number, requestId: number): string { return `${webContentsId}/${requestId}`; }
 
-function captureNetworkStart(details: Electron.OnBeforeSendHeadersListenerDetails): void {
+export function captureNetworkStart(details: Electron.OnBeforeSendHeadersListenerDetails): void {
     if (!networkLogListeners.size || details.webContentsId == null) return;
-    const registrationKey = resolveWebContentsId(details.webContentsId);
-    const attribution = resolveAttribution(details.webContentsId);
-    if (!registrationKey || !attribution) return;
+    const page = resolvePage(details.webContentsId);
+    if (!page) return;
     pendingNetworkOutcomes.set(requestOutcomeKey(details.webContentsId, details.id), {
-        registrationKey, attribution, startedAt: new Date().toISOString(), startTick: performance.now(),
+        registrationKey: page.key,
+        attribution: { pageId: page.pageId, editorId: page.editorId, popupId: page.popupId },
+        startedAt: new Date().toISOString(), startTick: performance.now(),
     });
 }
 
@@ -153,69 +144,23 @@ export function subscribeNetworkLog(listener: (outcome: NetworkOutcome) => void)
     return () => networkLogListeners.delete(listener);
 }
 
-/**
- * Attach webRequest listeners to a session for network logging.
- * Idempotent via WeakSet guard.
- */
-function hookSession(ses: Session): void {
-    if (hookedSessions.has(ses)) return;
-    hookedSessions.add(ses);
-
-    const filter = { urls: ["http://*/*", "https://*/*"] };
-
-    ses.webRequest.onBeforeSendHeaders(filter, (details, callback) => {
-        captureNetworkStart(details);
-        // Skip OPTIONS preflight requests — not useful as resources
-        if (details.method === "OPTIONS") {
-            callback({ requestHeaders: details.requestHeaders });
-            return;
-        }
-
-        if (wantsWindowsSso(ses, details.url, details.resourceType)) {
-            void addWindowsSsoHeaders(details.url, details.requestHeaders).then((requestHeaders) => {
-                logRequest(details, redactWindowsSsoHeaders(requestHeaders));
-                callback({ requestHeaders });
-            });
-            return;
-        }
-
-        logRequest(details, { ...details.requestHeaders });
-        // Pass through unchanged
-        callback({ requestHeaders: details.requestHeaders });
+export function recordCompleted(details: Electron.OnCompletedListenerDetails): void {
+    publishNetworkOutcome(details, { statusCode: details.statusCode });
+    const page = pageOf(details.webContentsId);
+    if (!page) return;
+    logs.get(page.key)?.complete(details.id, {
+        statusCode: details.statusCode,
+        statusLine: details.statusLine,
+        responseHeaders: details.responseHeaders,
+        fromCache: details.fromCache,
     });
+}
 
-    ses.webRequest.onCompleted(filter, (details) => {
-        publishNetworkOutcome(details, { statusCode: details.statusCode });
-        const key = details.webContentsId != null
-            ? resolveWebContentsId(details.webContentsId)
-            : undefined;
-        if (!key) return;
-
-        const pending = pageLogs.get(key)?.pending;
-        const entry = pending?.get(details.id);
-        if (entry) {
-            entry.statusCode = details.statusCode;
-            entry.statusLine = details.statusLine;
-            entry.responseHeaders = details.responseHeaders;
-            entry.fromCache = details.fromCache;
-            pending.delete(details.id);
-        }
-    });
-
-    ses.webRequest.onErrorOccurred(filter, (details) => {
-        publishNetworkOutcome(details, { error: details.error });
-        const key = details.webContentsId != null
-            ? resolveWebContentsId(details.webContentsId)
-            : undefined;
-        if (!key) return;
-
-        const pending = pageLogs.get(key)?.pending;
-        const entry = pending?.get(details.id);
-        if (entry) {
-            entry.error = details.error;
-            pending.delete(details.id);
-        }
-    });
+export function recordFailed(details: Electron.OnErrorOccurredListenerDetails): void {
+    publishNetworkOutcome(details, { error: details.error });
+    const page = pageOf(details.webContentsId);
+    if (!page) return;
+    logs.get(page.key)?.complete(details.id, { error: details.error });
 }
 
 let nextRoutedRequestId = -1;
@@ -226,13 +171,8 @@ let nextRoutedRequestId = -1;
  * the failure bundle. Metadata only — the routed body and response headers are never stored. Ids are negative so they
  * cannot collide with webRequest ids (and never match a CDP response body).
  */
-export function recordRoutedRequest(key: string, request: { url: string; method: string; resourceType: string; statusCode?: number; error?: string }): void {
-    const { entries: log, pending } = pageLogFor(key);
-    if (log.length >= MAX_LOG_ENTRIES) {
-        const removed = log.shift();
-        pending.delete(removed.id);
-    }
-    log.push({
+export function recordRoutedRequest(key: string, webContentsId: number, request: { url: string; method: string; resourceType: string; statusCode?: number; error?: string }): void {
+    logFor(key, resolvePage(webContentsId)).add({
         id: nextRoutedRequestId--,
         url: request.url,
         method: request.method,
@@ -243,12 +183,12 @@ export function recordRoutedRequest(key: string, request: { url: string; method:
         requestBody: undefined,
         ...(request.statusCode === undefined ? {} : { statusCode: request.statusCode, statusLine: `HTTP/1.1 ${request.statusCode} (routed)` }),
         ...(request.error === undefined ? {} : { error: request.error }),
-    });
+    }, false);
 }
 
-/** Clear the network log for a page. Called when webview is unregistered. */
+/** Clear one page's log, when its guest or popup is removed. */
 export function clearNetworkLog(key: string): void {
-    pageLogs.delete(key);
+    logs.delete(key);
     for (const [requestKey, request] of pendingNetworkOutcomes) {
         if (request.registrationKey === key) pendingNetworkOutcomes.delete(requestKey);
     }
@@ -267,57 +207,52 @@ export interface NetworkLogMetadata {
     error?: string;
 }
 
-// Agent readers (`main.networkLog`, `main.script`). A private log behaves exactly like an unknown key.
-
-function agentVisibleLog(key: string): PageLog | undefined {
-    const log = pageLogs.get(key);
+/** A private log behaves exactly like an unknown key. */
+function agentVisibleLog(key: string): PageNetworkLog | undefined {
+    const log = logs.get(key);
     return log && !log.isPrivate ? log : undefined;
 }
 
-export function getAgentNetworkLogSnapshot(): { keys: Array<{ key: string; count: number }> } {
-    return { keys: [...pageLogs].filter(([, log]) => !log.isPrivate).map(([key, log]) => ({ key, count: log.entries.length })) };
-}
-
-/** Bounded request metadata only; no headers or bodies. */
-export function getAgentNetworkLogMetadata(key: string, limit = 20): NetworkLogMetadata[] {
-    const entries = agentVisibleLog(key)?.entries ?? [];
-    const boundedLimit = Math.max(0, Math.min(200, Math.floor(limit)));
-    return entries.slice(-boundedLimit).map(({ id, url, method, resourceType, referrer, timestamp, statusCode, statusLine, fromCache, error }) => ({
-        id,
-        url,
-        method,
-        resourceType,
-        referrer,
-        timestamp,
-        ...(statusCode === undefined ? {} : { statusCode }),
-        ...(statusLine === undefined ? {} : { statusLine }),
-        ...(fromCache === undefined ? {} : { fromCache }),
-        ...(error === undefined ? {} : { error }),
-    }));
-}
-
-export function clearAgentNetworkLog(key: string): void {
-    if (agentVisibleLog(key)) clearNetworkLog(key);
-}
+/** The two readers. A new reader of the logs picks one of them. */
+export const networkLogs = {
+    /** The app window: every log, with headers and (on request) bodies. */
+    async forHost(key: string, options: NetworkLogOptions = {}) {
+        const entries = logs.get(key)?.entries ?? [];
+        if (!options.includeBodies) return entries.map(entry => ({ ...entry }));
+        const requestedLimit = options.maxBodyBytes ?? 64 * 1024;
+        const maxBodyBytes = Number.isFinite(requestedLimit) ? Math.max(0, Math.min(1024 * 1024, Math.floor(requestedLimit))) : 64 * 1024;
+        const bodies = await resolveResponseBodies(key, entries, maxBodyBytes);
+        return entries.map(entry => ({ ...entry, ...(bodies.get(entry.id) ?? {}) }));
+    },
+    /** Agents. A private log behaves exactly like an unknown key. Metadata only; no headers or bodies. */
+    forAgent: {
+        getSnapshot: (): { keys: Array<{ key: string; count: number }> } => {
+            return { keys: [...logs].filter(([, log]) => !log.isPrivate).map(([key, log]) => ({ key, count: log.entries.length })) };
+        },
+        get: (key: string, limit = 20): NetworkLogMetadata[] => {
+            const entries = agentVisibleLog(key)?.entries ?? [];
+            const boundedLimit = Math.max(0, Math.min(200, Math.floor(limit)));
+            return entries.slice(-boundedLimit).map(({ id, url, method, resourceType, referrer, timestamp, statusCode, statusLine, fromCache, error }) => ({
+                id,
+                url,
+                method,
+                resourceType,
+                referrer,
+                timestamp,
+                ...(statusCode === undefined ? {} : { statusCode }),
+                ...(statusLine === undefined ? {} : { statusLine }),
+                ...(fromCache === undefined ? {} : { fromCache }),
+                ...(error === undefined ? {} : { error }),
+            }));
+        },
+        clear: (key: string): void => {
+            if (agentVisibleLog(key)) clearNetworkLog(key);
+        },
+    },
+};
 
 /** Initialize network logging. Call once during app startup. */
 export function initNetworkLogger(dependencies: NetworkLoggerStartDependencies): void {
-    resolveWebContentsId = dependencies.resolveWebContentsId;
-    resolveAttribution = dependencies.resolveAttribution;
+    resolvePage = dependencies.resolvePage;
     resolveResponseBodies = dependencies.resolveResponseBodies;
-    isPrivateKey = dependencies.isPrivateKey;
-    app.on("session-created", (ses: Session) => {
-        hookSession(ses);
-    });
-
-}
-
-/** The app window's reader: every log, with headers and (on request) bodies. */
-export async function getAppWindowNetworkLog(key: string, options: NetworkLogOptions = {}) {
-    const entries = pageLogs.get(key)?.entries ?? [];
-    if (!options.includeBodies) return entries.map(entry => ({ ...entry }));
-    const requestedLimit = options.maxBodyBytes ?? 64 * 1024;
-    const maxBodyBytes = Number.isFinite(requestedLimit) ? Math.max(0, Math.min(1024 * 1024, Math.floor(requestedLimit))) : 64 * 1024;
-    const bodies = await resolveResponseBodies(key, entries, maxBodyBytes);
-    return entries.map(entry => ({ ...entry, ...(bodies.get(entry.id) ?? {}) }));
 }

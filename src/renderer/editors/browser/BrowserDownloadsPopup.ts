@@ -297,7 +297,7 @@ class DownloadsPopupContentView extends VanillaView<undefined> {
                 size: "sm",
                 title: t("browser.downloadsDismiss"),
                 icon: "close",
-                onClick: entry.canSaveAgain ? () => { void downloads.discardDownload(id); } : this.clearCompleted,
+                onClick: entry.canSaveAgain ? () => { void downloads.discardDownload(id); } : () => { void downloads.removeDownload(id); },
             }));
         }
         itemPanel.append(buttonsPanel);

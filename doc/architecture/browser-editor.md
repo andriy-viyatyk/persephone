@@ -24,7 +24,7 @@ normalization, keyboard shortcuts, and popup policy while composing focused subm
 - `BrowserEditor` owns the resolved Electron session partition and its stable incognito/Tor IDs,
   composes the focused feature models, and announces tab release on `tabReleased`; each owner subscribes in
   its own constructor (the ordering rules are documented in the `BrowserEditor` constructor).
-- `BrowserTorModel` owns proxy arming, Tor listeners and reconnect lifecycle, and window-close cleanup.
+- `BrowserTorModel` owns proxy arming, Tor listeners and reconnect lifecycle.
 - `BrowserNavigationModel` (`editor.navigation`) owns address resolution, search engines, tab navigation,
   Home, and per-tab navigation history.
 - `BrowserWebviewModel` owns the private guest registry, readiness and navigation commands, announces
@@ -66,7 +66,10 @@ existing AiVision binding. Main forwards execution-context identity; browser web
 only the current main-frame context for a tracked, trusted injected document. Publication during
 injection is held until evaluation succeeds. Navigation, reload, tab closure, disposal and trust
 changes invalidate the state. The toolbar and browser facade share the same run and choice paths;
-result validation happens before dispatch to existing editors. A page shares its extension's main
+result validation happens before dispatch to existing editors. On a routed page (Tor or a proxy) a
+result must not leave the route (`SiteActionResults.ts`): a `url` opens as a tab of the same page,
+`video` and `links` results are refused with a message, and a `markdown` result opens as source,
+because the preview loads remote images directly. A page shares its extension's main
 world, so the grant authorizes that page context, not an independently authenticated script.
 
 ### Tab Reordering
@@ -154,7 +157,7 @@ centred on the opener inside that work area (first-level and nested popups alike
 
 ### Popup/Tab Rate Limiting
 
-`BrowserPopupGate` (`src/main/browser/popup-gate.ts`, one per tab guest) is the single owner of "may this
+`BrowserPopupGate` (`src/main/browser/popup-gate.ts`, one per tab guest and one per popup window) is the single owner of "may this
 page open a tab or window now", for both internal tabs and real popup windows. Without the user's
 grant, a page-initiated open needs a **fresh user gesture** — `UserActivation`
 (`src/main/browser/user-activation.ts`), noted on mouse press/release and key press in the guest and
@@ -169,15 +172,16 @@ focus is not a gesture, so a popup cannot open further windows or tabs without a
 inside it. The popup's activation is kept in its `PopupEntry`. The renderer no longer rate-limits page-opened tabs
 itself; `BrowserPageLinkOpener.openLink(..., "page")` opens what main relayed.
 
-A notification bar appears below the loading indicator showing the blocked count. **Allow** sends
-`BrowserChannel.allowPopups` with the blocked tab's registration key; `browserPageGuardService`
-(`src/main/browser/browser-page-guard-service.ts`) calls `BrowserPopupGate.grant()`, which records that
-tab's current top-level **http(s) origin**. The grant skips the gesture and the rate limit for that tab
-while it shows a document from that origin; `onNavigated()` drops it when the tab commits another
+A notification bar appears below the loading indicator showing the blocked count. The blocked request
+can come from the tab's page or from one of its popup windows; `popups-blocked` then carries the popup
+id. **Allow** sends `BrowserChannel.allowPopups` once for each blocked source, with the tab's
+registration key and the popup id if there is one; `browserPageGuardService`
+(`src/main/browser/browser-page-guard-service.ts`) calls `grant()` on that source's `BrowserPopupGate`,
+which records its current top-level **http(s) origin**. The grant skips the gesture and the rate limit
+while that tab or popup shows a document from that origin; `onNavigated()` drops it when the tab commits another
 origin (same-origin navigations keep it), and it is never app-wide. The renderer hides the bar when that
-tab starts a cross-document navigation. Because the renderer re-registers a guest on every `dom-ready`,
-`registerWebview` hands the previous `BrowserGuest` for the same webContents to the new one, which keeps
-its `activation`, `popups` and `unload` collaborators.
+tab starts a cross-document navigation. Each guest has one `BrowserGuest` for its whole life, so
+its `activation`, `popups` and `unload` collaborators keep their state across documents.
 
 ## Process Architecture
 
@@ -222,17 +226,26 @@ is disposed.
 
 The `BrowserNavigationModel.navigate()` command forwards active-tab URL requests to
 `BrowserWebviewModel.load()`. The model calls `loadURL()` only when the registered webview
-has reached its `dom-ready` state. Automation readiness waiters are separate: they resolve after the
-guest is registered with main, or after a bounded timeout, so a targeted background tab can be used
+has reached its `dom-ready` state. Automation readiness waiters are separate: they resolve at the
+guest's first `dom-ready`, or after a bounded timeout, so a targeted background tab can be used
 without activating it.
 
 ### IPC Registration
 
 `BrowserWebviewItemView` attaches and detaches each webview through `BrowserWebviewModel`. The model
-owns the `dom-ready` listener and registration lifecycle; `BrowserGuestChannel` owns the registration
-key `${editorId}/${internalTabId}` and is the renderer's browser IPC path. Detaching removes the
-listener and unregisters the guest. Main also removes registrations when the webContents or sender is
-destroyed. URL projection changes preserve the view and its readiness state.
+owns the `dom-ready` listener; `BrowserGuestChannel` owns the registration key
+`${editorId}/${internalTabId}` and is the renderer's browser IPC path. Detaching removes the listener and
+unregisters the guest. URL projection changes preserve the view and its readiness state.
+
+**A guest is registered once, when it attaches.** Before the first `src` assignment, `BrowserWebviewModel`
+writes the guest's identity (editor id, internal tab id, page id; `src/shared/browser-guest-identity.ts`)
+into the element's `webpreferences` attribute. `main/browser/guest-registration.ts` takes it out of the
+preferences in `will-attach-webview`, and creates and registers the `BrowserGuest` in
+`did-attach-webview`, before the guest's first request. A guest without a valid identity, or whose
+embedder is not an app window, is never registered: the creation guards stay and permission requests are
+denied. The `BrowserGuest` lives until the webContents or its sender is destroyed or the tab is closed.
+The renderer's `dom-ready` message only updates page id and zoom of a guest the sender hosts. The first
+document's `did-start-loading` and `did-start-navigation` happen before registration and are not relayed.
 
 The guest preload sends `GuestMessage` values from the shared IPC union over Electron's existing
 `ipc-message` event. `BrowserWebviewModel` handles that union exhaustively. The guest transport does
@@ -322,14 +335,13 @@ Who applies them:
 
 | Where | What | Rule |
 |---|---|---|
-| `guardBrowserGuestAtCreation()` (`main/browser/navigation-scheme-guards.ts`, from `web-contents-created`) | Every webview guest from creation: `will-navigate`, `will-redirect`, `will-frame-navigate`; window opening denied until registration | Main frame: non-`chromium` prevented. Redirects and subframes: `blocked` prevented |
+| `guardBrowserGuestAtCreation()` (`main/browser/navigation-scheme-guards.ts`, from `web-contents-created`) | Every webview guest from creation: `will-navigate`, `will-redirect`, `will-frame-navigate`; window opening denied until registration (at attach) | Main frame: non-`chromium` prevented. Redirects and subframes: `blocked` prevented |
 | `BrowserGuest` `will-navigate` (after registration) | Page navigation of a registered tab | `external` → prevented, then sent to the tab's editor as `scheme-handoff` after a fresh, consumed user activation (`handOffExternal`) |
 | `BrowserGuest` / `guardPopupWindow` `setWindowOpenHandler` | `target=_blank`, `window.open` | `getPageOpenAction`: only `open` proceeds; `handoff` goes through `handOffExternal` (tabs) |
 | `BrowserPageLinkOpener` (renderer) | Context-menu "Open Link/Image in New Tab", the `"new-window"` event | `getPageOpenAction` for links; images refuse only `blocked` (the image viewer draws them in the host) |
 
-The creation-time guards exist because the renderer registers a guest only after its first
-`dom-ready`. A new tab loads its `src` document — and starts that document's iframes — before then,
-so guards attached at registration would miss them.
+The creation-time guards exist because a guest is registered when it attaches, after its first load
+events, and a guest without a valid identity is never registered at all.
 
 **Trusted sources skip the page-open rule.** The address bar, Home, session restore, scripts/MCP,
 the open pipeline and bookmarks call `editor.navigation.navigate()` / `addTab()` directly. Those loads are
@@ -423,7 +435,7 @@ grace period can therefore lose its app menu once. Callers can opt into the app 
 
 The budget is per call site: a context-menu item that merely appears or disappears can afford 250 ms, while a dialog gathering image suggestions is given 1 s.
 - **View Actual DOM / Show Resources:** Uses `ipcRenderer.invoke(BrowserChannel.collectDom, key)` to collect the full DOM from the main process. The main process iterates `webContents.mainFrame.framesInSubtree` to collect DOM from all frames (including cross-origin iframes), then uses cheerio to inject each iframe's DOM inside the corresponding `<iframe>` element in the parent HTML.
-- **Show Resources:** Combines links extracted from that DOM with the network log and loaded font URLs. `BrowserChannel.collectLoadedResources` reads each frame's Resource Timing entries in the main process, including cache hits and requests made before tab registration; destroyed or navigating frames are skipped. The browser's finite timing buffers can limit the results. DOM favicons use image thumbnails and the image viewer; media links target the video viewer, which also plays audio. Network entries become `curl` commands (`network-log-links.ts`) whose URL, method, every header and the body are single-quoted shell words (`'` as `'''`); an entry with a control character in its URL, method or a header is left out, and a body with control characters other than tab/CR/LF (ESC can end a terminal's bracketed paste) is left out of the command. `curl-parser.ts` reads the quoting back for the REST Client.
+- **Show Resources:** Combines links extracted from that DOM with the network log and loaded font URLs. `BrowserChannel.collectLoadedResources` reads each frame's Resource Timing entries in the main process, including cache hits and requests made before the network log started; destroyed or navigating frames are skipped. The browser's finite timing buffers can limit the results. DOM favicons use image thumbnails and the image viewer; media links target the video viewer, which also plays audio. Network entries become `curl` commands (`network-log-links.ts`) whose URL, method, every header and the body are single-quoted shell words (`'` as `'''`); an entry with a control character in its URL, method or a header is left out, and a body with control characters other than tab/CR/LF (ESC can end a terminal's bracketed paste) is left out of the command. `curl-parser.ts` reads the quoting back for the REST Client.
 - **Copy for selections:** Uses the renderer's helper, which writes through main-process IPC, instead of `webview.copy()` because the webview loses focus when the popup menu opens. Renderer-owned writes should use the native path for focus independence and compatibility with other history tools; see [Clipboard writes](../standards/coding-style.md#clipboard-writes). Native webview editing commands, including a page's own Ctrl+C, are still captured by the clipboard watcher: Chromium owns those writes through Electron's main-process pid, which the watcher trusts only for its `CanIncludeInClipboardHistory` marker. Its explicit `ExcludeClipboardContentFromMonitorProcessing` marker remains authoritative.
 - **Popup dismissal:** Webview clicks don't bubble to the renderer DOM. A transparent overlay (`webview-click-overlay`) is rendered over the webview area while a popup menu is open, allowing clicks to reach the renderer's `document` and trigger the popup's dismiss handler.
 - **skipInspect:** The browser context menu provides its own "Inspect Element" item, so `showAppPopupMenu` is called with `{ skipInspect: true }` to suppress the app's default "Inspect" item.
@@ -461,7 +473,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/BrowserSitePermissionsModel.ts` | Renderer | Site permissions and certificate actions |
 | `src/renderer/editors/browser/BrowserGuestChannel.ts` | Renderer | Browser guest IPC and registration keys |
 | `src/renderer/editors/browser/browser-state.ts` | Renderer | Browser state/defaults, tab/group IDs, and title policy |
-| `src/shared/browser-partition.ts` | Shared | Partition string mapping for default, named, Incognito, and Tor profiles |
+| `src/shared/browser-partition.ts` | Shared | Partition string mapping and parsing for default, named, Incognito, and Tor profiles; profile name to permission-file key |
 | `src/renderer/api/browser-profiles.ts` | Renderer | Browser profile settings rules, partition lookup, and permission-decision IPC |
 | `src/renderer/editors/browser/search-engines.ts` | Renderer | Search-engine definitions and URL detection |
 | `src/renderer/editors/browser/BrowserTorModel.ts` | Renderer | Tor proxy arming, daemon listeners/reconnect, and cleanup |
@@ -515,6 +527,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/browser-service.ts` | Main | Browser service composition and IPC-facing methods |
 | `src/main/site-extension-request-service.ts` | Main | Validated compiled request-rule snapshot and per-session blocking listener |
 | `src/main/browser/browser-partition-policy.ts` | Main | Persistent browser-profile partition eligibility for saved request rules |
+| `src/main/browser/session-partitions.ts` | Main | Remembers which partition each browser session has (`sessionFor`, `partitionOf`) |
 | `src/main/browser/BrowserGuest.ts`, `BrowserGuestRegistry.ts` | Main | Per-registration guest listeners, state, disposal, and lookup |
 | `src/main/browser/popup-gate.ts`, `user-activation.ts`, `unload-guard.ts`, `page-dialog-guard.ts`, `download-request-limiter.ts`, `browser-page-guard-service.ts` | Main | Page guards: gesture-gated tabs/popups (popup windows included) and the per-tab Allow grant, async `beforeunload` confirm, one JS dialog at a time, automatic-download limit |
 | `src/main/browser/popup-policy.ts` | Main | Popup window size clamp, origin title, nested-popup admission |
@@ -529,7 +542,9 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/cdp/cdp-storage-state.ts` | Main | Cookie storage-state capture and application through CDP |
 | `src/main/cdp/cdp-request-routes.ts` | Main | Page-scoped Fetch interception for declarative route actions and routed request metadata |
 | `src/main/download-capture.ts` | Main | Captures armed test-page downloads outside the normal Save dialog flow |
-| `src/main/network-logger.ts` | Main | Per-page HTTP request/response logging via `session.webRequest`, circular buffer, IPC access; each log records whether its page is private, and the agent readers skip those logs |
+| `src/main/network-logger.ts` | Main | Which log a request goes to and who may read it (`networkLogs.forHost` / `forAgent`); the test-log outcome stream |
+| `src/main/PageNetworkLog.ts` | Main | One page's log: circular buffer, pending requests, key and privacy (fixed when the log is created) |
+| `src/main/session-request-hooks.ts` | Main | The one `webRequest` listener set of a session: calls the Windows sign-in step and the network log |
 | `src/main/network-logger.ts` `recordRoutedRequest()` | Main | Records metadata for requests fulfilled or aborted before `session.webRequest` sees them |
 | `src/renderer/editors/browser/BrowserTestPowerAdoption.ts`, `agent-access.ts` | Renderer | Ephemeral `ctx.usePage()` adoption (with `BrowserTestAdoptionConsent.ts`, the once-per-run user consent) and shared test-power access predicate |
 | `src/renderer/editors/browser/BrowserStorageState.ts` | Renderer | Storage-state capture/apply workflow (records its seeding script in the test run) |
@@ -546,7 +561,8 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/test-host/captured-downloads.ts` | Test host | Copies captured files into run output and attaches report metadata |
 | `src/main/tor-service.ts` | Main | Tor process lifecycle: spawn/kill tor.exe, restart, per-partition SOCKS5 proxy (armed before the daemon starts so the partition fails closed), torrc generation, exit-IP lookup |
 | `src/main/tor-src-protocol.ts`, `src/main/routed-fetch-protocol.ts` | Main | Tor partition policy plus the shared simple routed-fetch implementation |
-| `src/main/session-proxy.ts` | Main | Shared session proxy primitives (apply one proxy with no fallback, set direct, geo lookup) used by Tor and profile networks |
+| `src/main/session-proxy.ts` | Main | Shared session proxy primitives (apply one proxy with no fallback and the caller's bypass rule, set direct, geo lookup) used by Tor and profile networks |
+| `src/main/browser/private-session.ts` | Main | Registry of open Tor and Incognito sessions: which window holds one, when it ends, how it is emptied; the one definition of a private page session |
 | `src/main/client-certificate-policy.ts` | Main | TLS client-certificate selection: none for Tor, proxied and in-memory browser sessions |
 | `src/main/browser-network-service.ts`, `src/main/routed-fetch-protocol.ts` | Main | Profile/Incognito proxy state and route policy, shared simple routed-fetch implementation, WebRTC policy for routed sessions (guests and popups), egress check, `session-src` hand-off |
 | `src/ipc/browser-network-ipc.ts` | Shared | `BrowserNetwork` type, endpoint validation, `browser-network:*` channels |
@@ -559,7 +575,7 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/ipc/tor-ipc.ts` | Shared | Tor IPC channels + `TorStatus`/`TorIpInfo` types: arm, start, stop, log, check-ip, restart, status |
 | `src/ipc/popup-rate-limiter.ts` | Shared | Time-window rate limiter for popup/tab spam blocking |
 | `src/renderer/editors/shared/link-open-menu.ts` | Renderer | Shared helper for "Open in..." browser menu items |
-| `src/renderer/core/state/events.ts` | Renderer | `globalKeyDown` Subscription for keyboard event broadcasting, `browserUrlChanged` for cross-editor URL event broadcasting (including navigation-return claims), `windowClosing` for resource cleanup on window close, `secondaryViewsToggled` for sidebar open/close, `panelExpanded` for secondary panel expansion |
+| `src/renderer/core/state/events.ts` | Renderer | `globalKeyDown` Subscription for keyboard event broadcasting, `browserUrlChanged` for cross-editor URL event broadcasting (including navigation-return claims), `secondaryViewsToggled` for sidebar open/close, `panelExpanded` for secondary panel expansion |
 
 ## Unseen mode and guest visibility
 
@@ -569,7 +585,9 @@ these through `Document.prototype`. Electron updates them from the main process 
 private `GUEST_INSTANCE_VISIBILITY_CHANGE` message through the guest's `_sendInternal` method.
 `PageVisibilityOverride` wraps that method to keep the top document visible while unseen mode is
 enabled, and sends the window's real state when the mode is disabled. The preload visibility shim
-handles subframes and reconciles visibility changes in the page's main world.
+handles subframes and reconciles visibility changes in the page's main world. Electron sends nothing to
+the documents of a guest attached while its window was hidden, so the override also pushes the state at
+each guest `dom-ready` while the guest is kept visible.
 
 Main owns delivery of the mode end to end; the renderer is not a relay. `PageVisibilityOverride` tracks
 browser guests itself and, on a change, sends `BrowserChannel.guestVisibilityMode` to every frame of each
@@ -585,8 +603,8 @@ missing, the implementation warns once and leaves the top document's real visibi
 
 The `<webview>` DOM element's event API is unreliable — events like `page-favicon-updated` don't fire consistently on back/forward navigation. The main process has direct access to the real `webContents` object, where these events fire reliably. The bridge:
 
-1. Renderer registers webview via `BrowserChannel.register` (sends `webContentsId`, `tabId`, `internalTabId`)
-2. Main process calls `webContents.fromId(id)` to get the real object
+1. Renderer writes the guest's identity into the `<webview>`'s `webpreferences` before setting `src`
+2. Main process receives the real webContents in `did-attach-webview` and creates the `BrowserGuest`
 3. Main process attaches native event listeners
 4. Events are relayed back via `BrowserChannel.event` with `internalTabId` for routing
 5. Main process also sets `windowOpenHandler` to intercept new-window requests
@@ -758,9 +776,9 @@ session-only page; `BrowserPageLinkOpener.privacy` supplies the value, and such 
 [Session-only pages](pages-architecture.md#session-only-pages).
 
 The main network log records, when a page's log is created, whether the page is private
-(`isPrivateRegistrationKey`; an unresolvable key counts as private). The agent readers (`main.networkLog`,
-`main.script`) treat a private log as an unknown key, including pages the agent opened; the app window
-reads every log, and an agent reads its own private page through `page.editor.networkRequests()`.
+(`logPageOfId`; an unresolvable key counts as private). The logs are read through two views of `networkLogs`:
+`forAgent` (`main.networkLog`, `main.script`) treats a private log as an unknown key, including pages the agent
+opened; `forHost` (the app window) reads every log, and an agent reads its own private page through `page.editor.networkRequests()`.
 
 ### Page owner
 
@@ -770,7 +788,8 @@ window at any depth, resolved through `BrowserPopupRegistry.findByWebContents`) 
 page contents no registry knows yet, resolved through its opener chain when possible). Each carries
 `host`, `editorId`, the gesture `activation` (popups have their own) and a lazy `isPrivate`
 (`isPrivatePageSession`, evaluated on first read so hot paths such as the network log never pay for it).
-Related helpers in the same module: `pageOwnerOfId`, `webContentsForRegistrationKey`, `logAttributionOf`,
+Related helpers in the same module: `logPageOfId` (key, privacy and attribution of a webContents id, for the
+network log), `webContentsForRegistrationKey`,
 `isBrowserGuestContents` and `requireBrowserGuestPage` (a `SenderPolicy` for guest-origin IPC).
 Registration keys are built and parsed by `browserGuestKey` / `parseBrowserGuestKey` in
 `src/ipc/browser-ipc.ts`. Do not add a second lookup that maps a contents to its page; extend the owner.
@@ -809,11 +828,15 @@ presents prompts and controls.
 
 The service classifies sessions by their Electron `Session`, rather than trusting a renderer mode
 flag. The app renderer session has a small built-in allowlist for app UI capabilities. The
-file-access persistence session denies web permission requests. Browser sessions are identified
-separately; persistent `persist:browser-<name>` sessions map to that named profile, while
-non-persistent Incognito and Tor sessions have no profile name. Profile decisions are stored in
-`browser-permissions.json` under the app data folder. Decisions for Incognito and Tor are held in
-memory for the lifetime of their Electron session and are never written to disk.
+file-access persistence session denies web permission requests. Main remembers the partition of a
+browser session when it first uses it (`sessionFor()` in `src/main/browser/session-partitions.ts`)
+and never reads it back from the storage path. A saved profile's decisions are filed in
+`browser-permissions.json` under the app data folder, keyed by `profileStorageKey(name)`
+(`src/shared/browser-partition.ts`): the name as Electron writes it in the profile's folder name
+(ASCII lower case, percent-escaped), so callers pass display names and existing files are unchanged.
+Decisions for Incognito and Tor, and for a name with no usable key (it holds a `/`, or the key is
+over 720 characters), are held in memory for the lifetime of their Electron session and are never
+written to disk. A session main does not know gets no saved decision and no prompt grant.
 
 Window recording has a narrow exception in the app renderer session: main arms a short-lived,
 one-shot grant for the requesting `webContents` when it issues that window's desktop source id.
@@ -877,8 +900,14 @@ action, and a short pulse when first shown or when a new request arrives; the pu
 reduced-motion preferences. Allow and Block
 send only the opaque request ID and decision back over `BrowserGuestChannel.resolvePermissionRequest` (which invokes `BrowserChannel.resolvePermissionRequest`);
 the main process owns the pending callback, and `SitePermissionStore` stores the decision (none for a
-file-access prompt). Closing a webContents or
-starting its main-frame navigation settles outstanding prompts as denied. The URL bar's site
+file-access prompt).
+
+A prompt lives as long as its document. A new main-frame document, a crashed renderer process or the
+end of the guest settles it as denied, and main sends `permission-settled` so the renderer removes that
+bar (`withdrawPermission`); a same-document navigation keeps it. A request that no tab bar can show
+(a popup or an unregistered page) is denied at once, so a bar on screen always has a waiting request.
+
+The URL bar's site
 permissions popover reads, changes, and resets decisions through main-process IPC keyed by the
 registered webview. Main verifies that the caller owns that registration and derives the current
 origin from the webContents. `SitePermissionStore` persists profile decisions through
@@ -894,11 +923,11 @@ initial value and later changes to the main process over the typed
 appears in Settings → Browser → Browser Profiles.
 
 When enabled on Windows, the sole `session.webRequest.onBeforeSendHeaders` listener in
-`network-logger.ts` may add Windows sign-in proof to `mainFrame` and `subFrame` HTTPS requests
+`session-request-hooks.ts` may add Windows sign-in proof to `mainFrame` and `subFrame` HTTPS requests
 whose normalized origin is exactly `https://login.microsoftonline.com` or
-`https://login.live.com`. Eligibility is derived from the Electron `Session`: it must be
-persistent and its storage path must identify a `Partitions/browser-<name>` profile. The result
-is cached per Session, which excludes Incognito and Tor because their sessions are in-memory.
+`https://login.live.com`. Eligibility comes from the partition main remembered for the `Session`:
+it must be a saved profile whose name has a storage key. Incognito, Tor, app, file-access and
+unknown sessions are excluded.
 Other requests, origins, and platforms keep the normal pass-through path. The policy does not
 discover tenant or sovereign-cloud endpoints.
 
@@ -909,8 +938,8 @@ stdout, and returns no cookies if the helper is missing, fails, or exceeds its 3
 It maps `x-ms-*` records to individual headers and other records to the existing `Cookie` header.
 
 These values are transient credentials. They stay in the main process, are not cached or sent
-over IPC, and are removed from the cloned request headers before `network-logger.ts` stores an
-entry for the browser network log. Keep the SSO composition inside that one listener because
+over IPC, and the hook removes them from a copy of the request headers before the network log stores
+the entry. Keep the SSO composition inside that one listener because
 Electron supports only one `onBeforeSendHeaders` listener per session.
 
 ### Profile Settings
@@ -953,15 +982,24 @@ Tor mode routes all webview traffic through the Tor network via a SOCKS5 proxy. 
 
 **Session restore:** Tor pages are restored with `torStatus: "disconnected"`, `torOverlayVisible: true`, and an empty tab. User must click "Reconnect" — no auto-connect on restore.
 
-**Window close cleanup:** `BrowserTorModel` subscribes to the `windowClosing` event (from `GlobalEventService.beforeunload`) to release Tor partitions when the window closes without explicit tab disposal.
+**Main owns the life of a private session** (`src/main/browser/private-session.ts`, Tor and Incognito
+alike). `tor:arm`, `tor:start` and `browser-network:apply` open the partition for the calling window;
+`tor:stop` / `browser-network:release` end it, and so does that window being destroyed, crashing or
+reloading. A page moved to another window is released in the source window
+(`EditorModel.releaseMovedOut`, overridden by `BrowserEditor`) and gets a new partition in the target.
+An ended partition is refused by a late arm, start or apply.
 
-**A closed page's partition is retired, never set direct.** The in-memory `Session` outlives the
-page, so `TorService.stopForPartition` keeps it on the Tor SOCKS port (`retirePartition` re-applies
-the proxy, which also closes pooled connections) and clears its storage and cache — no service
-worker, keepalive `fetch` or `sendBeacon` of the closed page can later leave from the real address.
-With the daemon stopped such a request fails; with another Tor page running it still goes over Tor.
-The partition stays in `proxiedPartitions`, so `isTorSession` keeps covering it for the WebRTC and
-client-certificate policies. Partition ids are per editor instance and never reused.
+**An ended session is emptied, never set direct.** The in-memory `Session` outlives the page, so the
+end first keeps its route (Tor re-applies the SOCKS proxy; Incognito revokes its `profile-src` token
+and leaves the proxy), then closes connections and clears storage, caches and auth, then releases
+what the page held (the Tor daemon stops when idle). No service worker, keepalive `fetch` or
+`sendBeacon` of a closed Tor page can later leave from the real address: with the daemon stopped such
+a request fails; with another Tor page running it still goes over Tor. The partition stays in
+`proxiedPartitions`, so `isTorSession` keeps covering it for the WebRTC and client-certificate
+policies. Partition ids are per editor instance and never reused.
+
+**Loopback goes to Tor.** A Tor session uses the bypass rule `<-loopback>`, so a Tor page cannot reach
+a service on the user's own machine; Tor refuses such a request.
 
 #### The partition fails closed
 
@@ -981,32 +1019,33 @@ daemon exists, not once it bootstraps:
    traffic on Tor; on failure it is what keeps the partition failing closed, so a daemon that
    never bootstraps does not leave a page browsing normally.
 
-`armTorProxy` is idempotent — the flag is set only on success — because three callers each have
-to guarantee arming without being able to see whether another already did:
+**One route state.** `state.route` is `arming`, `ready` or `failed` (with the error). It starts as
+`arming`, is written only by `BrowserTorModel` or `BrowserProfileNetworkModel`, and is never
+persisted or copied to another window. `ready` means the route is set, not that Tor is connected. The
+view mounts a webview only when the route is `ready`, and until then app-drawn content of the page has
+a closed route. Main holds a second guard: `will-attach-webview` refuses a browser partition whose
+route was never set (`BrowserNetworkService.mayHostGuest`).
 
-- **`restore()`** is the one that always runs, and it records a failure into `torStatus` rather
-  than throwing, so a failed arm never drops a page from a session restore.
-- **`showBrowserPage`** re-asserts it and, if arming fails, notifies and **does not open the
-  page** — a Tor page whose partition could not be proxied would browse over the normal network,
-  so no page is the correct outcome.
-- **`reconnectTor`** covers a partition whose earlier arming failed. It matters because
-  `initTorProxy` reaches `setProxyForPartition` only *after* the daemon settles: on a cold daemon
-  that is another 5–30 s window, and it is reachable, since a restored Tor page resets its tabs
-  to `about:blank` but leaves the URL bar live.
+`BrowserTorModel.armProxy()` does nothing once the route is `ready`. Three paths reach it:
+
+- **`restore()`** always runs it. A failure sets the route to `failed` and `torStatus` to `error`
+  instead of throwing, so a failed arm never drops a page from a session restore.
+- **`BrowserEditor.createNew()`** (new pages) tries once more and, if that also fails, **refuses to
+  open the page**.
+- **Reconnect** (`BrowserTorModel.reconnect`) arms first and starts Tor only when that succeeds. A
+  page whose route failed always shows the status overlay with this button.
 
 Arming deliberately does not add the partition to `activePartitions`. That set, via
 `isActiveTorPartition()`, answers a different question — "is this a live, *bootstrapped* Tor
 session?" — for the `tor-src://` handler and `checkIp`, and an armed partition is not one yet.
 
-Consequently no navigation site consults `torStatus`: the armed proxy is the single enforcement
-point, rather than a check duplicated across `navigate`, `addTab`, and the URL bar.
+Consequently no navigation site consults `torStatus`: the armed proxy and the route state are the
+enforcement points, rather than a check duplicated across `navigate`, `addTab`, and the URL bar.
 
-One gap remains by design. A daemon that dies is caught — `child.on("close")` broadcasts
-`tor:status` `"error"` when `isCurrent(child)` still holds, which distinguishes an unexpected
-exit from a deliberate `stopTorProcess()` or `restart()` (both null out `torProcess`
-synchronously, before their own close event arrives). But a daemon that stays alive while its
-circuits fail keeps a green dot: detecting that needs active probing. It is a status-honesty
-gap, not a leak — such requests already fail closed.
+One gap remains by design. A daemon that dies is caught: `SidecarProcess` calls `onUnexpectedExit`
+only for an exit that no stop or restart caused, and `TorService` then broadcasts `tor:status`
+`"error"`. But a daemon that stays alive while its circuits fail keeps a green dot: detecting that
+needs active probing. It is a status-honesty gap, not a leak — such requests already fail closed.
 
 #### The proxy covers the webview, not the renderer
 
@@ -1016,7 +1055,7 @@ code runs in the app window's own session (`nopersist`), which is unproxied. Any
 fetches a remote URL from the renderer on behalf of a routed page therefore bypasses the route
 unless it is routed deliberately. `BrowserProfileNetworkModel.imageRoute` is the one place that
 answers "how does app-drawn content of this page reach the network": a Tor route, a profile route,
-or `null` for a direct page.
+`null` for a direct page, or a closed route (nothing loads) while the page's route is not ready.
 
 The consequences handled explicitly:
 
@@ -1104,15 +1143,15 @@ a renderer-side fetch would go out unproxied and hand the checker the user's rea
 and the geo providers carry separate timeouts, and a failing geo provider still leaves the IP visible.
 
 **Reconnect** restarts `tor.exe` (`TorService.restart`) rather than signalling `NEWNYM` over a control
-port; that keeps `torrc` untouched and adds no loopback control surface. Two invariants make the
-restart safe:
+port; that keeps `torrc` untouched and adds no loopback control surface. `SidecarProcess.restart`
+makes it safe:
 
-- The old process's `close`/`error` handlers only clear shared state when
-  `this.torProcess === child`. The old child's `close` event arrives after the replacement is already
-  assigned, so an unguarded reset would null out a healthy process and leave `running` false while
-  Tor is up.
-- `stopTorProcessAndWait()` awaits the old process's exit before respawning. Tor holds a `lock` file
-  inside its `DataDirectory`, and a replacement that races the exit fails to start.
+- It waits for the old process to exit before it spawns the new one. Tor holds a `lock` file inside its
+  `DataDirectory`, and a replacement that races the exit fails to start.
+- The pending attempt is registered before the first wait, so two Reconnects share one restart.
+- The old process's late `close` event is ignored, so it cannot mark the new process as gone.
+
+If every Tor page closed while the restart ran, `TorService` stops the new daemon.
 
 Because the daemon is shared, a restart affects every open Tor page. Their `torStatus` lives in
 renderer state that main cannot see, so `TorService` broadcasts `tor:status` and each Tor page's
@@ -1129,7 +1168,7 @@ instead of a direct connection: `BrowserProfile.network`, `browser-default-netwo
 
 At the Chromium level a proxied page is the same as a Tor page: its session gets exactly one proxy
 through `applySessionProxy` (`src/main/session-proxy.ts`) — `mode: "fixed_servers"`, empty bypass
-rules, no `direct://` fallback, then `closeAllConnections()` — so an unreachable proxy fails with
+rules (Tor passes `<-loopback>` instead), no `direct://` fallback, then `closeAllConnections()` — so an unreachable proxy fails with
 `ERR_PROXY_CONNECTION_FAILED` / `ERR_SOCKS_CONNECTION_FAILED` rather than browsing direct. Chromium's
 implicit loopback/link-local bypass is kept: routing `localhost` into a remote proxy would only
 break local development. With SOCKS5, host names are resolved by the proxy.
@@ -1143,10 +1182,13 @@ in-memory partition, released when the page closes.
   from `BrowserEditor.restore()` — the same ordering Tor relies on. `BrowserNetworkService.apply` is
   idempotent per partition: an unchanged network joins the pending or finished apply, so the Nth
   page of a profile neither resets its connections nor mounts before the first apply settles.
-- **Fail closed.** If main cannot apply the proxy (a hand-edited invalid host), `networkError` is
-  set: `showBrowserPage` refuses a new page, and an existing or restored page keeps its tabs but
-  mounts **no webview** — `BrowserEditorView` passes an empty page list to the page manager and shows
-  `ProfileNetworkErrorView` with Retry. Fixing the setting re-applies it.
+- **Fail closed.** If main cannot apply the proxy (a hand-edited invalid host), it puts the session
+  on a dead proxy, so popups and service workers of the profile send nothing either, and the page's
+  `state.route` is `failed`: `showBrowserPage` refuses a new page, and an existing or restored page
+  keeps its tabs but mounts **no webview** — `BrowserEditorView` shows `ProfileNetworkErrorView` with
+  Retry. Fixing the setting re-applies it. Main runs one network change of a partition at a time, so
+  the newest setting wins. A live page follows its setting, also back to direct; only ended sessions
+  and Tor sessions are never set direct.
 - **Follow edits.** The model subscribes to the three settings and re-applies on change; main
   closes connections, re-issues the `profile-src` token, and re-applies the guest WebRTC policy to
   existing guests. Documents already loaded keep their route until reloaded, so a notice says so.
@@ -1184,7 +1226,7 @@ The `clearCache` IPC handler runs four operations in parallel:
 
 Skipped for incognito and Tor pages since they use non-persistent partitions (no `persist:` prefix = memory-only).
 
-**Disposal lifecycle:** `page.dispose()` is called from the `onClose` callback in `PagesModel.ts`, which fires when the user closes a tab. The `movePageOut` flow (tab transfer to another window) calls `detachPage()` first, which clears `onClose`, preventing disposal of transferred pages.
+**Disposal lifecycle:** `page.dispose()` is called from the `onClose` callback in `PagesModel.ts`, which fires when the user closes a tab. The `movePageOut` flow (tab transfer to another window) calls `detachPage()` first, which clears `onClose`, so the page is not disposed; it then calls `releaseMovedOut()` on each editor. `BrowserEditor` disposes itself there, but keeps the profile caches, which the page in the target window is using.
 
 ## Link Integration
 
@@ -1481,6 +1523,11 @@ later reload. Because it lives in the main process, both keyboard layers must ar
 - **Layer 1** (`before-input-event`, focus inside the page) arms the guest's bypass and calls `reloadIgnoringCache()` directly.
 - **Layer 2** (`globalKeyDown`, focus on browser chrome) calls `BrowserWebviewModel.hardReload()`, which sends the `BrowserChannel.hardReload` IPC (key `${tabId}/${internalTabId}`); the main handler arms the bypass and reloads — mirroring Layer 1 so both paths have identical semantics. (Soft reload stays renderer-side via `reloadOrStop()` → `<webview>.reload()`, which reports a reload intent and still triggers the confirm.)
 
+**Popup windows.** Electron silently cancels the close of a popup whose page has a `beforeunload`
+handler. `guardPopupUnload` (same module) asks with the same box when the user closes the window, once
+per popup: every later close by the user destroys the window. `window.close()`, navigations and reloads
+raise no question, and an agent's `closePopup()` shows no box.
+
 ### JavaScript dialogs
 
 Electron answers a page's `alert()`/`confirm()`/`prompt()` in its own JavaScript, through the
@@ -1515,11 +1562,13 @@ in another process sends `Page.frameNavigated` and no Closed event.
 `download-service.ts` applies three rules to browser downloads:
 
 - **Automatic downloads** — `DownloadRequestLimiter` (`src/main/browser/download-request-limiter.ts`)
-  lets a tab's document start one download on its own; each further one needs a fresh user gesture in
-  the page (consumed). The allowance resets when the tab commits a new document. A blocked download is
-  cancelled before any claim or Save dialog, and the first one per document shows a warning
-  notification (`main.downloadsBlocked`, through the generic `eBoardNotify` route). Popup windows are
-  not gated (opening them already needed a gesture).
+  lets a tab or popup window start one download on its own per origin; each further one needs a fresh
+  user gesture in that page (consumed). The allowance renews when the page commits a navigation that
+  Persephone started (address bar, reload, back/forward, agent) or that followed a gesture, so a page
+  cannot renew it by reloading or navigating itself. A page with no gesture source yet has only the
+  free download. A blocked download is cancelled before any claim or Save dialog, and the first one of
+  a document shows a warning notification (`main.downloadsBlocked`, through the generic `eBoardNotify`
+  route).
 - **One Save dialog at a time per page** — `SavePathQueue` (`src/main/download-path-queue.ts`) runs a
   page's Save dialogs one after another, keyed by the initiating `webContents`; a page with 3 downloads
   already queued (the open dialog included) loses further ones.
@@ -1534,9 +1583,9 @@ stays whole until the new one is in place. A save that fails leaves the entry `f
 `canSaveAgain`, and the temp file is held for **Save again** (`downloads.saveAgain`). Only that row's
 Dismiss (`discardDownload`) deletes it; Clear skips it. The held file lasts while the app runs: it is
 not persisted, and the next start's temp cleanup removes it. A private download's held file is also
-deleted when its browser page is disposed, when its window is destroyed, and at quit. A private page
-moved to another window is not disposed; the entry stays with the source window and is not listed in
-the target, and is listed again if the page moves back.
+deleted when its browser page is disposed (also when the page moves to another window), when its
+window is destroyed, and at quit. A move also ends the private session, so it stops the page's running
+downloads, as closing the page does.
 
 ## Scripting Facade
 
@@ -1961,8 +2010,8 @@ Text-node refs are coerced to their displaying element for element operations.
 
 `src/main/cdp-service.ts` records page events per webContents or frame session via
 `subscribeCdpEvents`: dialogs, console records, page errors, network requests, execution contexts,
-and lifecycle/navigation state. Browser webview registration preserves that state with
-`keepCdpState` while `dom-ready` re-registers the same webContents.
+and lifecycle/navigation state. That state lasts as long as the guest: it is cleared
+when the `BrowserGuest` is disposed, not per document.
 
 An automation activity begins before an operation. Dialog preflight handles a pending dialog under
 the configured policy or blocks the operation in manual mode. During automation and a two-second
@@ -2007,8 +2056,9 @@ guest key and sender, and records each immediate opener WebContents and opener I
 remain owned by the root browser page. `BrowserGuest` registers a kept window only after the
 Node-integration policy allows it; `popup-policy.ts` retains the navigation guards, dialog guard, mute
 setup, origin title, size clamp, rate limit, nested-window activation gate, and recursive registration. Popup lifecycle events are
-sent through the current `BrowserGuest` resolved by root key, so re-registering the same webContents
-does not strand the popup event route.
+sent through the `BrowserGuest` resolved by root key. Disposing that guest closes its popups. A popup
+has its own gesture activation and popup gate, and its close by the user is guarded as described in
+[Reload and the `beforeunload` guard](#reload-and-the-beforeunload-guard).
 
 `BrowserPopupModel` in the renderer subscribes to the existing `BrowserGuestChannel` event stream
 and keeps a page-local projection outside browser tab state and restore data. It verifies that the
@@ -2048,7 +2098,7 @@ Additionally, `LinkViewModel.onGetLinkMenuItems` is an optional callback that al
 
 6. **The preload script runs in an isolated context.** It shares the DOM with the page but not JavaScript objects. Page scripts cannot access or interfere with the preload's `ipcRenderer` or `MutationObserver`.
 
-7. **Registration/unregistration lifecycle.** The webview registers with the main process on `dom-ready` (when `getWebContentsId()` is available) and unregisters on cleanup. The main process also cleans up if the webContents or sender is destroyed. **Every listener attached inside `registerWebview` MUST go through the local tracked `on()` helper** — `dom-ready` fires on every document load, so `registerWebview` re-runs many times per tab, and only tracked listeners are removed by the `unregisterWebview()` call at the top. A listener attached directly with `wc.on(...)` stacks one copy per navigation (this is what used to trip `MaxListenersExceededWarning`).
+7. **Registration/unregistration lifecycle.** Main registers the guest once, at attach, and disposes it on the tab's cleanup message or when the webContents or sender is destroyed. Per-contents listeners are added in `BrowserGuest.attach()` through its tracked `on()` helper, which `dispose()` removes. Work needed for every document needs its own trigger (the renderer's `dom-ready` handler, or a `webContents` event in main).
 
 8. **Webview background color.** Sites that don't set an explicit background rely on the browser default (white). The webview uses dynamic background: `color.background.default` for blank/new tabs (matching the app theme), switching to `#ffffff` once the user navigates to a real page.
 

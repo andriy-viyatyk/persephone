@@ -31,13 +31,14 @@ export interface PermissionPromptData {
     /** Set for a File System Access request; such a prompt is answered once and never remembered. */
     fileAccess?: BrowserFileAccessPrompt;
 }
-export type PermissionPromptHandler = (webContents: WebContents, data: PermissionPromptData) => boolean;
+/** Shows the bar; returns how to take it down when main settles the request itself, or undefined if it cannot show. */
+export type PermissionPromptHandler = (webContents: WebContents, data: PermissionPromptData) => (() => void) | undefined;
 type PermissionRequest = Parameters<Session["setPermissionRequestHandler"]>[0] extends (wc: WebContents, permission: infer P, cb: (allowed: boolean) => void, details: infer D) => void ? { webContents: WebContents; permission: P; details: D; callback: (allowed: boolean) => void } : never;
 type PermissionCheck = Parameters<Session["setPermissionCheckHandler"]>[0] extends (wc: WebContents | null, permission: infer P, origin: string, details: infer D) => boolean ? { webContents: WebContents | null; permission: P; details: D; origin: string } : never;
 
 const APP_ALLOW = new Set(["clipboard-read", "clipboard-sanitized-write", "fullscreen", "pointerLock"]);
 const installedSessions = new WeakSet<Session>();
-const pending = new Map<string, { callback: (allowed: boolean) => void; session: Session; webContents: WebContents; profileName: string | null; origin: string; keys: BrowserPermissionKey[] }>();
+const pending = new Map<string, { callback: (allowed: boolean) => void; session: Session; webContents: WebContents; profileName: string | null; origin: string; keys: BrowserPermissionKey[]; withdraw: () => void }>();
 let appSession: Session;
 let fileAccessSession: Session;
 let promptHandler: PermissionPromptHandler | undefined;
@@ -250,13 +251,18 @@ function promptForRequest(
     prompt: Omit<PermissionPromptData, "requestId" | "topLevelOrigin">,
 ): void {
     const { callback, webContents } = request;
-    if (!promptHandler) { callback(false); return; }
+    const profileName = sitePermissionStore.profileKeyFor(ses);
+    if (!promptHandler || profileName === undefined) { callback(false); return; }
     const requestId = crypto.randomUUID();
-    pending.set(requestId, { callback, session: ses, webContents, profileName: sitePermissionStore.profileNameFor(ses), origin, keys });
-    if (!promptHandler(webContents, { requestId, topLevelOrigin: origin, ...prompt })) {
+    const entry = { callback, session: ses, webContents, profileName, origin, keys, withdraw: (): void => undefined };
+    pending.set(requestId, entry);
+    const withdraw = promptHandler(webContents, { requestId, topLevelOrigin: origin, ...prompt });
+    if (!withdraw) {
         pending.delete(requestId);
         callback(false);
+        return;
     }
+    entry.withdraw = withdraw;
 }
 
 /** The app session is often created (and installed) before `appSession` is assigned, so the display-media
@@ -330,6 +336,7 @@ export function settlePermissionRequestsForWebContents(contents: WebContents): v
         if (request.webContents === contents) {
             pending.delete(id);
             request.callback(false);
+            request.withdraw();
         }
     }
 }

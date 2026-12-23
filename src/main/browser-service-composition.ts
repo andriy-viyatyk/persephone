@@ -5,9 +5,10 @@ import { pageOwnerOf } from "./browser/page-owner";
 export function createBrowserPermissionPromptHandler(): PermissionPromptHandler {
     return (contents, permissionRequest) => {
         const owner = pageOwnerOf(contents);
-        if (owner?.kind !== "tab") return false; // a popup or pending page has no prompt bar: denied
-        owner.guest.sendEvent("permission-request", { permissionRequest });
-        return true;
+        if (owner?.kind !== "tab") return undefined; // a popup or pending page has no prompt bar: denied
+        const { guest } = owner;
+        guest.sendEvent("permission-request", { permissionRequest });
+        return () => guest.sendEvent("permission-settled", { requestId: permissionRequest.requestId });
     };
 }
 

@@ -115,6 +115,7 @@ class Downloads extends TModel<DownloadsState> implements IDownloads {
     openDownload = (id: string) => api.openDownload(id);
     saveAgain = (id: string) => api.saveDownloadAgain(id);
     discardDownload = (id: string) => api.discardDownload(id);
+    removeDownload = (id: string) => api.removeDownload(id);
     /** Delete the unsaved downloads of a private page that is closing. */
     discardUnsaved = (privateOwnerId: string): void => {
         for (const download of downloadsInScope(this.state.get().downloads, privateOwnerId)) {

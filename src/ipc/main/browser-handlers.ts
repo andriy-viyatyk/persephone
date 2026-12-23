@@ -21,10 +21,10 @@ export function initBrowserHandlers(): void {
     guardedIpcHandle(BrowserChannel.removePermissionDecision, (_event, request: { profileName: string; origin: string; permission: string }) => browserService.removePermissionDecision(request));
     guardedIpcHandle(BrowserChannel.clearPermissionDecisions, (_event, profileName: string) => browserService.clearPermissionDecisions(profileName));
     guardedIpcOn(BrowserChannel.register, (event, request: BrowserRegisterRequest) => browserService.registerWebview(event, request));
-    guardedIpcOn(BrowserChannel.unregister, (_event, key: string) => browserService.unregisterWebview(key));
+    guardedIpcOn(BrowserChannel.unregister, (event, key: string) => browserService.unregisterWebview(event, key));
     guardedIpcOn(BrowserChannel.setAudioMuted, (_event, key: string, muted: boolean) => browserService.setAudioMuted(key, muted));
     guardedIpcOn(BrowserChannel.exitHtmlFullscreen, (_event, key: string) => browserService.exitHtmlFullscreen(key));
-    guardedIpcOn(BrowserChannel.allowPopups, (event, key: string) => browserPageGuardService.allowPopups(event, key));
+    guardedIpcOn(BrowserChannel.allowPopups, (event, key: string, popupId?: string) => browserPageGuardService.allowPopups(event, key, popupId));
     guardedIpcOn(BrowserChannel.navigationIntent, (event, request: BrowserNavigationIntentRequest) => browserPageGuardService.noteNavigationIntent(event, request));
     guardedIpcOn(BrowserChannel.hardReload, (_event, key: string) => browserService.hardReload(key));
     guardedIpcHandle(BrowserChannel.clearProfileData, (_event, partition: string) => browserService.clearProfileData(partition));

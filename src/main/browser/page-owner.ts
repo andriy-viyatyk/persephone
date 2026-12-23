@@ -1,5 +1,6 @@
 import { webContents as electronWebContents, type WebContents } from "electron";
 import type { SenderPolicy } from "../ipc-sender-guard";
+import type { NetworkLogPage } from "../network-logger";
 import { browserGuests } from "./BrowserGuestRegistry";
 import { browserPopups } from "./BrowserPopupRegistry";
 import { isPrivatePageSession } from "./private-session";
@@ -42,7 +43,8 @@ export interface PopupPageOwner extends PageOwnerBase {
     readonly activation: UserActivation;
 }
 
-/** A browser page contents no registry knows yet: an unregistered `<webview>`, a popup window before `guardPopupWindow`
+/** A browser page contents no registry knows: a `<webview>` before it attaches or one attached without a valid
+ *  identity (never registered), a popup window before `guardPopupWindow`
  *  registers it, or any other contents on a private page session. Has no gesture. */
 export interface PendingPageOwner extends PageOwnerBase {
     readonly kind: "pending";
@@ -132,26 +134,22 @@ export function isBrowserGuestContents(contents: WebContents): boolean {
 /** A frame of a browser page guest (a tab or a not-yet-registered guest). Excludes popups and the app renderer. */
 export const requireBrowserGuestPage: SenderPolicy = (event) => isBrowserGuestContents(event.sender);
 
-/** The registered owner of a webContents id, for the network logger. */
-export function pageOwnerOfId(webContentsId: number): RegisteredPageOwner | undefined {
+/** The registered page behind a webContents id, as the network log needs it. */
+export function logPageOfId(webContentsId: number): NetworkLogPage | undefined {
     const contents = electronWebContents.fromId(webContentsId);
-    return contents ? registeredPageOwnerOf(contents) : undefined;
+    const owner = contents ? registeredPageOwnerOf(contents) : undefined;
+    if (!owner) return undefined;
+    return {
+        key: owner.registrationKey,
+        editorId: owner.editorId,
+        pageId: owner.pageId,
+        popupId: owner.kind === "popup" ? owner.popupId : undefined,
+        get isPrivate() { return owner.isPrivate; },
+    };
 }
 
 /** CDP: the tab guest's contents, else the popup's. */
 export function webContentsForRegistrationKey(key: string): WebContents | undefined {
     const guest = browserGuests.get(key);
     return guest && !guest.webContents.isDestroyed() ? guest.webContents : browserPopups.getWebContents(key);
-}
-
-/** Privacy of the page registered under `key`. A key no registry can answer for counts as private (fail closed). */
-export function isPrivateRegistrationKey(key: string): boolean {
-    const contents = webContentsForRegistrationKey(key);
-    return (contents ? registeredPageOwnerOf(contents)?.isPrivate : undefined) ?? true;
-}
-
-export function logAttributionOf(owner: PageOwner | undefined): { pageId?: string; editorId: string; popupId?: string } | undefined {
-    if (owner?.kind === "tab") return { pageId: owner.pageId, editorId: owner.editorId };
-    if (owner?.kind === "popup") return { pageId: owner.pageId, editorId: owner.editorId, popupId: owner.popupId };
-    return undefined;
 }

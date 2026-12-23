@@ -44,6 +44,12 @@ export interface BrowserTabData {
     groupId: string;
 }
 
+/** Whether the page's session has its route. "ready" = the proxy setting is applied, not "Tor is connected". */
+export type BrowserRoute =
+    | { status: "arming" }
+    | { status: "ready" }
+    | { status: "failed"; error: string };
+
 export interface BrowserEditorState extends IEditorState {
     /** All internal browser tabs. */
     tabs: BrowserTabData[];
@@ -86,8 +92,8 @@ export interface BrowserEditorState extends IEditorState {
     networkToken: string;
     /** Proxy shown in the URL bar, e.g. "SOCKS5 127.0.0.1:1080"; "" when direct. */
     networkLabel: string;
-    /** Why the profile network could not be applied; "" when it was. */
-    networkError: string;
+    /** Whether the session has its route; no webview mounts unless it is "ready". Never persisted. */
+    route: BrowserRoute;
     /** Whether a context menu popup is open (shows transparent overlay). */
     popupOpen: boolean;
     /** Whether the bookmarks drawer is visible. */
@@ -159,7 +165,7 @@ export const getDefaultBrowserPageState = (): BrowserEditorState => {
         testPowerAdopted: false,
         networkToken: "",
         networkLabel: "",
-        networkError: "",
+        route: { status: "arming" },
         popupOpen: false,
         bookmarksOpen: false,
         bookmarksWidth: 0,

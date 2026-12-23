@@ -26,124 +26,166 @@ import {
     validateProxyEndpoint,
 } from "../ipc/browser-network-ipc";
 import type { BrowserNetwork, BrowserNetworkApplyResult, EgressIpInfo } from "../ipc/browser-network-ipc";
-import { applySessionProxy, lookupGeo, setSessionDirect } from "./session-proxy";
+import { applySessionProxy, lookupGeo, PROXY_LOOPBACK_TOO, setSessionDirect } from "./session-proxy";
 import { registerSessionSource } from "./session-src-protocol";
+import type { PrivateSessionEnd } from "./browser/private-session";
 import { createRoutedFetchHandler, isHttpUrl } from "./routed-fetch-protocol";
 import { torService } from "./tor-service";
+import { isProxyablePartition } from "./browser/browser-partition-policy";
+import { sessionFor } from "./browser/session-partitions";
+import { parseBrowserPartition } from "../shared/browser-partition";
 import { errMessage } from "../shared/utils";
+import { KeyedSerialQueue } from "../shared/serial-queue";
 
-/**
- * Shapes produced by `getPartitionString` for a profile page and an Incognito
- * page. Never matches Tor (`browser-tor-…`) or the app session.
- */
-const PROFILE_PARTITION_RE = /^(?:persist:browser-.+|browser-incognito-[0-9a-f-]+)$/;
-/** An Incognito page's own in-memory partition (`getPartitionString`). */
-const INCOGNITO_PARTITION_RE = /^browser-incognito-[0-9a-f-]+$/;
 const TOKEN_RE = /^[a-f0-9]{32}$/;
-
-/** Release everything a closed page's in-memory session still holds. */
-async function emptyClosedSession(ses: Session, partition: string): Promise<void> {
-    try {
-        await ses.closeAllConnections();
-        await Promise.all([
-            ses.clearCache(),
-            ses.clearStorageData(),
-            ses.clearCodeCaches({}),
-            ses.clearHostResolverCache(),
-            ses.clearAuthCache(),
-        ]);
-    } catch (err) {
-        console.warn(`[browser-network] Could not empty ${partition}: ${errMessage(err)}`);
-    }
-}
 
 /** Cap on the egress IP lookup, so an unreachable proxy cannot hang the dialog. */
 const LOOKUP_TIMEOUT_MS = 20_000;
 /** Keyless IP echo, used when no geo provider reports the address. */
 const IP_ECHO_URL = "https://api.ipify.org?format=json";
+/** A proxy that accepts nothing: every request of the session fails, none goes direct. */
+const BLOCKED_PROXY_RULES = "socks5://127.0.0.1:0";
 
 interface ProxiedPartition {
     readonly rules: string;
     readonly token: string;
-    /** Settles when `setProxy` has taken effect; concurrent callers await it too. */
-    readonly ready: Promise<void>;
 }
 
 class BrowserNetworkService {
     private readonly proxied = new Map<string, ProxiedPartition>();
     private readonly partitionByToken = new Map<string, string>();
 
+    /** One network change of a partition at a time, in call order: the newest call decides the final proxy. */
+    private readonly changes = new KeyedSerialQueue();
+    /** Partitions whose network was applied (proxy or direct). */
+    private readonly applied = new Set<string>();
+    /** Partitions whose network could not be applied: on the dead proxy, never treated as direct. */
+    private readonly refused = new Set<string>();
+
     async apply(partition: string, network: BrowserNetwork): Promise<BrowserNetworkApplyResult> {
-        if (!PROFILE_PARTITION_RE.test(partition)) {
+        if (!isProxyablePartition(partition)) {
             throw new Error(`Not a browser profile partition: ${partition}`);
         }
-        const ses = session.fromPartition(partition);
+        return this.changes.run(partition, () => this.applyNow(partition, network));
+    }
+
+    /** Call only inside `changes.run(partition, ...)`. */
+    private async applyNow(partition: string, network: BrowserNetwork): Promise<BrowserNetworkApplyResult> {
+        const ses = sessionFor(partition);
         const current = this.proxied.get(partition);
 
         if (network.kind === "direct") {
-            // A partition this run never proxied is direct already (Electron starts direct).
-            if (!current) return {};
-            this.forget(partition, current);
-            await setSessionDirect(ses);
+            // A partition this run never proxied or refused is direct already (Electron starts direct).
+            if (!current && !this.refused.has(partition)) {
+                this.routeSet(partition);
+                return {};
+            }
+            if (current) this.forget(partition, current);
+            try {
+                await setSessionDirect(ses);
+            } catch (err) {
+                await this.refuse(partition);
+                throw err;
+            }
+            this.routeSet(partition);
             this.setGuestWebRtcPolicy(ses, false);
             return {};
         }
 
         const endpointError = validateProxyEndpoint(network.host, network.port);
-        if (endpointError) throw new Error(endpointError);
+        if (endpointError) {
+            await this.refuse(partition);
+            throw new Error(endpointError);
+        }
         const rules = proxyRulesFor(network);
 
-        // A second page of the same profile — join the first apply, never mount early.
-        if (current?.rules === rules) {
-            await current.ready;
-            return { token: current.token };
-        }
+        // A second page of the same profile: the queue has finished the attempt that applied these rules.
+        if (current?.rules === rules) return { token: current.token };
 
         if (current) this.forget(partition, current);
         const token = randomBytes(16).toString("hex");
-        const ready = applySessionProxy(ses, rules);
-        const entry: ProxiedPartition = { rules, token, ready };
-        this.proxied.set(partition, entry);
+        this.proxied.set(partition, { rules, token });
         this.partitionByToken.set(token, partition);
         try {
-            await ready;
+            await applySessionProxy(ses, rules, "");
         } catch (err) {
-            if (this.proxied.get(partition) === entry) this.forget(partition, entry);
+            await this.refuse(partition);
             throw err;
         }
+        this.routeSet(partition);
         this.setGuestWebRtcPolicy(ses, true);
         return { token };
     }
 
+    /** Call only inside `changes.run(partition, ...)`. Never rejects, so the caller throws its own error. */
+    private async refuse(partition: string): Promise<void> {
+        const current = this.proxied.get(partition);
+        if (current) this.forget(partition, current);
+        this.applied.delete(partition);
+        this.refused.add(partition);
+        const ses = sessionFor(partition);
+        this.setGuestWebRtcPolicy(ses, true);
+        try {
+            await applySessionProxy(ses, BLOCKED_PROXY_RULES, PROXY_LOOPBACK_TOO);
+        } catch (err) {
+            console.warn(`[browser-network] Could not block a refused session: ${errMessage(err)}`);
+        }
+    }
+
+    private routeSet(partition: string): void {
+        this.refused.delete(partition);
+        this.applied.add(partition);
+    }
+
+    /** May a webview be attached on this partition? A browser partition only once its route was set. */
+    mayHostGuest(partition: string): boolean {
+        if (!/^(?:persist:)?browser-/.test(partition)) return true;
+        const parsed = parseBrowserPartition(partition);
+        if (!parsed) return false; // looks like a browser partition but does not parse: refused
+        return parsed.kind === "tor" ? torService.hasRoute(partition) : this.applied.has(partition);
+    }
+
     /**
-     * Drop an Incognito page's entry when the page closes, and empty its session.
-     *
-     * Electron never destroys a session: an in-memory partition keeps its HTTP cache, storage and
-     * pooled connections in the main and network processes until the app quits. Each Incognito
-     * page has its own partition, so without this every closed page stays in memory (measured:
-     * ~75 MB after 18 page loads).
+     * An Incognito page's own session ends: revoke its token. The session keeps its proxy and the
+     * private-session registry empties it. Undefined for any other partition.
      */
-    release(partition: string): void {
-        if (!INCOGNITO_PARTITION_RE.test(partition)) return;
-        const entry = this.proxied.get(partition);
-        if (entry) this.forget(partition, entry);
-        void emptyClosedSession(session.fromPartition(partition), partition);
+    privateSessionEnd(partition: string): PrivateSessionEnd | undefined {
+        if (parseBrowserPartition(partition)?.kind !== "incognito") return undefined;
+        const revoke = (): void => {
+            const entry = this.proxied.get(partition);
+            if (entry) this.forget(partition, entry);
+        };
+        return {
+            keepRoute: async () => {
+                revoke();
+                // Again behind any `apply` still in flight, so it cannot bring back a token.
+                await this.changes.run(partition, () => {
+                    revoke();
+                    this.applied.delete(partition);
+                    this.refused.delete(partition);
+                });
+            },
+        };
     }
 
     /** True when `ses` is a browser profile session currently behind a proxy. */
     isProxiedSession(ses: Session): boolean {
-        for (const partition of this.proxied.keys()) {
+        // A refused session counts as routed: it sits on the dead proxy.
+        for (const partition of [...this.proxied.keys(), ...this.refused]) {
             if (session.fromPartition(partition) === ses) return true;
         }
         return false;
     }
 
-    /** True when `ses` leaves through Tor (armed, live or retired) or through a profile proxy. The one "routed" rule. */
+    /** True when `ses` leaves through Tor (armed, live or ended) or through a profile proxy. The one "routed" rule. */
     isRoutedSession(ses: Session): boolean {
         return torService.isTorSession(ses) || this.isProxiedSession(ses);
     }
 
     async checkIp(partition: string): Promise<EgressIpInfo> {
+        if (this.refused.has(partition)) {
+            return { ip: "", error: "This page's proxy could not be applied." };
+        }
         if (!this.proxied.has(partition)) {
             return { ip: "", error: "This page is not using a proxy." };
         }

@@ -221,6 +221,17 @@ class DownloadService {
         this.persist();
     }
 
+    /** Remove one finished entry (a row's dismiss). A private one only from the window hosting its page. */
+    removeDownload(id: string, sender: WebContents): void {
+        const record = this.downloads.get(id);
+        if (!record || record.entry.canSaveAgain) return; // a held file goes only through discardDownload
+        if (record.entry.status === "downloading" || record.entry.status === "awaitingPath") return;
+        if (record.entry.privateOwnerId !== undefined && record.privateHost !== sender) return;
+        this.downloads.delete(id);
+        this.notify(record, "eDownloadRemoved", { id });
+        this.persist();
+    }
+
     /** A kept download the caller may act on: a private one only from the window hosting its page. */
     private keptDownload(id: string, sender: WebContents): DownloadRecord | undefined {
         const record = this.downloads.get(id);
@@ -328,7 +339,7 @@ class DownloadService {
         if (claim) {
             item.cancel();
             const torPartition = torService.findActivePartitionForSession(webContents.session);
-            // Armed and retired Tor sessions are routed too: `routed` keeps the handle off the direct pinned fetch.
+            // Armed and ended Tor sessions are routed too: `routed` keeps the handle off the direct pinned fetch.
             const routed = browserNetworkService.isRoutedSession(webContents.session);
             const sessionHandle = torPartition
                 || !webContents.session.isPersistent()

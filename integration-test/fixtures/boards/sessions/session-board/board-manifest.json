@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "Browser Session Fixture Board",
+  "author": "Fixture Author",
+  "minBridgeVersion": "1.69.0",
+  "permissions": {
+    "browserSessions": {
+      "fixture": {
+        "hosts": ["127.0.0.1"],
+        "script": "site/session.js",
+        "purpose": "Read the loopback fixture page"
+      }
+    }
+  }
+}

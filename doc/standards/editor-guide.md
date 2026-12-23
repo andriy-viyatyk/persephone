@@ -460,6 +460,7 @@ the editor explicitly owns that panel. Do not register a replaced record view wi
 - [ ] Constructor calls `super()` with a `TOneState` seeded from `IEditorState` fields
 - [ ] Non-host editors: `restore()` handles the initial async load; text-bearing editors inherit `restore()` and wire domain logic in the `adoptHost` override (calling `super.adoptHost(host)` first)
 - [ ] `getRestoreData()` returns persisted state (stripped of runtime-only fields) — text-bearing editors inherit the identity-only base and extend it only for extra durable fields
+- [ ] If something stays behind in the source window when the page moves to another one (a session, a process), `releaseMovedOut()` releases it without deleting anything the target window reads
 - [ ] `dispose()` calls `super.dispose()` and cleans up domain-only resources (host subscriptions registered via `registerHostSubscription` are torn down by the base)
 - [ ] For text-bearing editors: `displayName` set; host content writes go through `writeToHost`; view settings ride `mirrorHostSettings`
 - [ ] `EditorModule` exports `createEditor` + required native `View` (plus `newEditorModel` for standalone file-open editors, `newEditorModelForFolder` for standalone folder editors)

@@ -48,7 +48,8 @@ user-installed CLIs are unavailable (`test-bin` holds only a `node.cmd` forwardi
 The suite setup exposes `ctx.httpUrl(path)` and `ctx.httpsUrl(path)` for fixture files under
 `integration-test/fixtures/http/`. Browser tests are grouped under
 `browser/automation/{input,observe}/`, `browser/page-models/`, `browser/site-extensions/`,
-`browser/popups/`, `browser/page-tools/`, and `browser/tor/`; the popup and temporary site-extension
+`browser/popups/`, `browser/page-tools/`, `browser/private-sessions/`, and `browser/tor/`
+(with `fake-tor.mjs`, a loopback stand-in for Tor); the popup and temporary site-extension
 tests moved from the former `editors/browser/` area. The HTTPS server runs on port 17868 with the
 committed test-only certificate under `integration-test/lib/tls/`. Only normal owned module runs
 trust its exact SHA-256 fingerprint; `--open` and `--attach` do not. The test seed sets
@@ -56,9 +57,10 @@ trust its exact SHA-256 fingerprint; `--open` and `--attach` do not. The test se
 and needs `PERSEPHONE_TEST_TOR_EXE` to point to a compatible `tor.exe`.
 
 The `boards` area is organized under
-`tests/boards/{lifecycle,permissions,info,bridge,extensions,catalog,published,excalidraw,rest-client}/`.
+`tests/boards/{lifecycle,permissions,info,bridge,extensions,catalog,published,excalidraw,rest-client,sessions}/`.
 Shared board setup and trust helpers live in `tests/helpers/boards.mjs`; the cross-area
-published-board registration helper is `tests/helpers/published-boards.mjs`. Cross-cutting tests
+published-board registration helper is `tests/helpers/published-boards.mjs`, and
+`tests/helpers/native-box.mjs` sends Win32 input to native windows of the test instance. Cross-cutting tests
 for app capabilities live under `tests/capabilities/<module>/`; current modules cover `proc/`,
 `terminal/`, `proxy/`, `module-service/`, `translate/`, and `speech/`. Their fixtures are under
 `fixtures/boards/module-service/`, `fixtures/boards/translate/`, `fixtures/boards/speech/`,

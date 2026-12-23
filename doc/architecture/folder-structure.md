@@ -152,7 +152,9 @@ shared private-address check and DNS-pinned lookup used for board network reques
 builds the origin label shown on host-drawn browser surfaces and `/src/shared/safe-download-filename.ts`
 sanitizes the file names of downloads captured for automation. `/src/shared/mime-types.ts` maps filename
 extensions to MIME types for main and renderer consumers. `/src/shared/windows-executable-lookup.ts` (Node only; main,
-terminal host and test host) owns the Windows PATH-only program search and the System32 program paths. `/src/shared/site-extension-request-rules.ts`
+terminal host and test host) owns the Windows PATH-only program search and the System32 program paths. `/src/shared/browser-partition.ts`
+builds and parses browser partition strings and profile storage keys, and
+`/src/shared/browser-guest-identity.ts` is the guest identity carried in a `<webview>`'s `webpreferences`. `/src/shared/site-extension-request-rules.ts`
 owns the process-neutral manifest/trust rule validation, ordered equality, and bounded matcher compiler.
 The main-process
 `/src/main/board-pipe-range-reader.ts` owns board-pipe range resolution, reply validation, and
@@ -1283,6 +1285,9 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── file-system-access-policy-windows.ts # Windows sensitive-folder roots
 ├── file-system-access-policy-linux.ts # Linux sensitive-folder roots
 ├── browser-service-composition.ts # Injects shared guest lookup into browser/CDP/network services
+├── network-logger.ts       # Which page log a request goes to and who may read it
+├── PageNetworkLog.ts       # One page's network log: ring buffer, pending requests, privacy
+├── session-request-hooks.ts # The one webRequest listener set of a session (Windows sign-in, network log)
 ├── browser/                # Browser guest registration and per-guest policies
 │   ├── browser-partition-policy.ts # Persistent browser-profile partition predicate shared with request-rule registration
 │   ├── page-owner.ts       # pageOwnerOf: the one "whose page is this WebContents" answer (tab/popup/pending, lazy isPrivate) plus guest-IPC policy
@@ -1290,13 +1295,16 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   ├── BrowserPopupRegistry.ts # Real popup ownership, metadata (findByWebContents), events, and teardown
 │   ├── browser-popup-service.ts # Sender-validated popup close, teardown, focus, and text operations
 │   ├── BrowserGuest.ts     # Per-registration listeners, state, and disposal
+│   ├── guest-registration.ts # Registers the one BrowserGuest of a guest when its webview attaches
+│   ├── session-partitions.ts # The partition of each browser session (never read from the storage path)
+│   ├── private-session.ts  # Life of Tor and Incognito sessions; the one "private page session" rule
 │   ├── navigation-scheme-guards.ts # Scheme guards for guests (attached at creation) and popups; rules in shared/browser-navigation-policy.ts
 │   ├── popup-policy.ts     # Popup window options (size clamp, origin title) and nested-popup admission
 │   ├── popup-gate.ts       # Gesture + rate-limit gate for page-opened tabs/windows; per-tab "Allow popups" origin grant
 │   ├── user-activation.ts  # Recent user gesture of a guest (consumed by opens, downloads, hand-offs)
 │   ├── unload-guard.ts     # Async beforeunload confirm; replays the recorded navigation intent on Leave
 │   ├── page-dialog-guard.ts # One JS dialog box at a time per page (replaces Electron's -run-dialog handler)
-│   ├── download-request-limiter.ts # One automatic download per document; more need a gesture
+│   ├── download-request-limiter.ts # One automatic download per page and origin; more need a gesture
 │   └── browser-page-guard-service.ts # IPC entry: "Allow popups" grant and host navigation intents
 ├── browser-dom-snapshot.ts # DOM and loaded-resource collection for browser guests
 ├── host-fullscreen-controller.ts # Per-window host fullscreen intent and guest coordination

@@ -30,7 +30,7 @@ export class BrowserGuestChannel {
     hardReload(tabId: string): void { ipcRenderer.send(BrowserChannel.hardReload, this.key(tabId)); }
     exitHtmlFullscreen(tabId: string): void { ipcRenderer.send(BrowserChannel.exitHtmlFullscreen, this.key(tabId)); }
     clearCache(partition: string): Promise<void> { return ipcRenderer.invoke(BrowserChannel.clearCache, partition); }
-    allowPopups(tabId: string): void { ipcRenderer.send(BrowserChannel.allowPopups, this.key(tabId)); }
+    allowPopups(tabId: string, popupId?: string): void { ipcRenderer.send(BrowserChannel.allowPopups, this.key(tabId), popupId); }
     /** Tell main what the host is about to do in a tab, so a `beforeunload` confirm can repeat it. */
     noteNavigation(tabId: string, intent: BrowserNavigationIntent): void {
         ipcRenderer.send(BrowserChannel.navigationIntent, { registrationKey: this.key(tabId), intent });

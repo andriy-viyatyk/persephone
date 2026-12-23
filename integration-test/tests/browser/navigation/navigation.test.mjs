@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { test } from "../../../lib/context.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
 
@@ -257,6 +258,26 @@ key`,
                 } catch { /* Preserve the test result. */ }
             }
             try { await ctx.app.settings.set("browser-search-engine", previousEngine); } catch { /* Preserve the test result. */ }
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("a refused local link leaves the tab where it is", async (ctx) => {
+        const first = ctx.fixture("us-2482/blocked/a.html");
+        await ctx.call("fs.write", [first, '<!doctype html><title>US-2482 A</title><a id="next" href="b.html">next</a>']);
+        await ctx.call("fs.write", [ctx.fixture("us-2482/blocked/b.html"), "<!doctype html><title>US-2482 B</title>B"]);
+        let page;
+        try {
+            page = await openBrowserPage(ctx, START_URL(ctx));
+            const url = pathToFileURL(first).href;
+            await page.editor.navigate(url);
+            await page.editor.waitFor({ selector: "#next" });
+            await waitForUrl(ctx, page, url);
+            await page.editor.click("#next");
+            const clickedAt = Date.now();
+            await ctx.waitFor(() => Date.now() - clickedAt > 2000, Boolean);
+            ctx.expect(await page.editor.url).toBe(url);
+        } finally {
             await closeBrowserPage(ctx, page);
         }
     }),

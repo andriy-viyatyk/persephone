@@ -8,6 +8,11 @@ import { desktopPlacement } from "../test-mode/desktop-placement";
 import { BrowserPopupGate } from "./popup-gate";
 import { BrowserUnloadGuard } from "./unload-guard";
 import { UserActivation } from "./user-activation";
+import { browserGuests } from "./BrowserGuestRegistry";
+import { browserPopups } from "./BrowserPopupRegistry";
+import { settlePermissionRequestsForWebContents } from "../permission-policy-service";
+import { clearNetworkLog } from "../network-logger";
+import { clearCdpTargetState } from "../cdp-service";
 
 type AnyEventHandler = (...args: unknown[]) => void;
 interface EventTarget {
@@ -20,26 +25,14 @@ export interface BrowserGuestHostHooks {
     markGuestTransition(sender: WebContents): void;
     getHostFullscreenIntent(sender: WebContents): boolean;
     releaseHostFullscreen(sender: WebContents): void;
-}
-
-export interface BrowserGuestHooks {
-    host: BrowserGuestHostHooks;
     forwardVoiceTypingInput(parentWindow: BrowserWindow, event: Electron.Event, input: Electron.Input, guest: WebContents): void;
-    settlePermissionRequests(contents: WebContents): void;
-    clearNetworkLog(key: string): void;
-    clearCdpTargetState(key: string): void;
-    removeFromRegistry(guest: BrowserGuest): void;
-    unregisterFromRegistry(guest: BrowserGuest): void;
-    isCurrent(guest: BrowserGuest): boolean;
-    registerPopup(window: BrowserWindow, rootKey: string, openerId: string, opener: WebContents, sender: WebContents, activation: UserActivation): string | undefined;
-    sendPopupEvent(rootKey: string, sender: WebContents, type: BrowserEvent["type"], data: BrowserEvent["data"]): void;
 }
 
 export class BrowserGuest {
     readonly key: string;
     readonly tabId: string;
     readonly internalTabId: string;
-    readonly pageId?: string;
+    pageId?: string;
     readonly webContents: WebContents;
     readonly senderWebContents: WebContents;
     readonly listeners: Array<{ event: string; handler: AnyEventHandler }> = [];
@@ -60,10 +53,7 @@ export class BrowserGuest {
         webContents: WebContents;
         senderWebContents: WebContents;
         zoomPercent: number;
-        hooks: BrowserGuestHooks;
-        /** The registration this one replaces for the same webContents (the renderer re-registers on every
-         *  document): the page's gesture, popup grant and unload state carry over. */
-        previous?: BrowserGuest;
+        host: BrowserGuestHostHooks;
     }) {
         this.key = args.key;
         this.tabId = args.tabId;
@@ -72,13 +62,13 @@ export class BrowserGuest {
         this.webContents = args.webContents;
         this.senderWebContents = args.senderWebContents;
         this.zoomPercent = args.zoomPercent;
-        this.hooks = args.hooks;
-        this.activation = args.previous?.activation ?? new UserActivation();
-        this.popups = args.previous?.popups ?? new BrowserPopupGate(args.webContents, this.activation);
-        this.unload = args.previous?.unload ?? new BrowserUnloadGuard(args.webContents, args.senderWebContents);
+        this.host = args.host;
+        this.activation = new UserActivation();
+        this.popups = new BrowserPopupGate(args.webContents, this.activation);
+        this.unload = new BrowserUnloadGuard(args.webContents, args.senderWebContents);
     }
 
-    private readonly hooks: BrowserGuestHooks;
+    private readonly host: BrowserGuestHostHooks;
 
     sendEvent(type: BrowserEvent["type"], data: BrowserEvent["data"]): void {
         try {
@@ -110,7 +100,6 @@ export class BrowserGuest {
         const rootSender = this.senderWebContents;
         const rootTabId = this.internalTabId;
         const rootContents = this.webContents;
-        const hooks = this.hooks;
         const on = (event: string, handler: AnyEventHandler): void => {
             contents.on(event, handler);
             this.listeners.push({ event, handler });
@@ -128,10 +117,11 @@ export class BrowserGuest {
         on("did-start-navigation", (_event: Electron.Event, url: string, inPlace: boolean, isMainFrame: boolean) => {
             if (!inPlace) this.navigationGeneration++;
             if (isMainFrame) {
-                this.hooks.settlePermissionRequests(this.webContents);
+                if (!inPlace) settlePermissionRequestsForWebContents(this.webContents); // a same-document change keeps its prompts
                 this.sendEvent("did-start-navigation", { url, isMainFrame, isSameDocument: inPlace });
             }
         });
+        on("render-process-gone", () => settlePermissionRequestsForWebContents(this.webContents));
         on("did-start-loading", () => this.sendEvent("did-start-loading", {}));
         on("did-stop-loading", () => {
             this.unload.clearBypass();
@@ -185,19 +175,19 @@ export class BrowserGuest {
             if (destroyPopupWithNodeIntegration(childWindow, details)) return;
             this.releaseLostPress("a popup window");
             const sendPopupEvent = (type: BrowserEvent["type"], data: BrowserEvent["data"]): void =>
-                hooks.sendPopupEvent(rootKey, rootSender, type, data);
-            const registerPopup = (window: BrowserWindow, openerId: string, opener: WebContents, activation: UserActivation): string | undefined =>
-                hooks.registerPopup(window, rootKey, openerId, opener, rootSender, activation);
+                browserPopups.sendEvent(rootKey, rootSender, type, data);
+            const registerPopup = (window: BrowserWindow, openerId: string, opener: WebContents, popups: BrowserPopupGate): string | undefined =>
+                browserPopups.register({ window, rootKey, openerId, immediateOpener: opener, sender: rootSender, popups });
             guardPopupWindow(childWindow, sendPopupEvent, registerPopup, rootTabId, rootContents);
             desktopPlacement.showPlacedWindow(childWindow);
         });
-        on("destroyed", () => this.hooks.unregisterFromRegistry(this));
+        on("destroyed", () => this.dispose()); // this object, never "whatever is under the key now"
     }
 
     private setHtmlFullscreen(on: boolean): void {
         this.htmlFullscreen = on;
-        this.hooks.host.markGuestTransition(this.senderWebContents);
-        if (!on) this.hooks.host.releaseHostFullscreen(this.senderWebContents);
+        this.host.markGuestTransition(this.senderWebContents);
+        if (!on) this.host.releaseHostFullscreen(this.senderWebContents);
     }
 
     private trackPress(mouse: Electron.MouseInputEvent): void {
@@ -218,7 +208,6 @@ export class BrowserGuest {
         if (scheme === "chromium") this.unload.noteIntent({ kind: "load", url });
         else if (scheme === "blocked") {
             event.preventDefault();
-            this.sendEvent("did-start-navigation", { url, blocked: true });
         } else if (scheme === "external") {
             event.preventDefault();
             this.handOffExternal(url);
@@ -233,7 +222,7 @@ export class BrowserGuest {
 
     handleInput(event: Electron.Event, input: Electron.Input): void {
         const parentWindow = BrowserWindow.fromWebContents(this.senderWebContents);
-        if (parentWindow) this.hooks.forwardVoiceTypingInput(parentWindow, event, input, this.webContents);
+        if (parentWindow) this.host.forwardVoiceTypingInput(parentWindow, event, input, this.webContents);
         if (input.type !== "keyDown" || event.defaultPrevented) return;
         this.activation.noteKey(event, input);
         if (input.key === "Escape" && this.htmlFullscreen) {
@@ -326,7 +315,7 @@ export class BrowserGuest {
     }
 
     private assertCurrent(generation: number): void {
-        if (this.disposed || !this.hooks.isCurrent(this) || this.webContents.isDestroyed() || this.navigationGeneration !== generation) {
+        if (this.disposed || browserGuests.get(this.key) !== this || this.webContents.isDestroyed() || this.navigationGeneration !== generation) {
             throw new Error("Browser tab navigated or closed");
         }
     }
@@ -345,17 +334,17 @@ export class BrowserGuest {
         const fallback = setTimeout(() => {
             if (!this.htmlFullscreen) return;
             const win = BrowserWindow.fromWebContents(sender);
-            if (win && !win.isDestroyed() && !this.hooks.host.getHostFullscreenIntent(sender)) win.setFullScreen(false);
+            if (win && !win.isDestroyed() && !this.host.getHostFullscreenIntent(sender)) win.setFullScreen(false);
         }, 1000);
         try {
             await Promise.race([
                 webContents.executeJavaScript("document.fullscreenElement ? document.exitFullscreen() : undefined", true),
                 new Promise((_, reject) => setTimeout(() => reject(new Error("Browser fullscreen exit timed out")), 2500)),
             ]);
-            if (this.disposed || !this.hooks.isCurrent(this)) throw new Error("Browser tab navigated or closed during fullscreen exit");
+            if (this.disposed || browserGuests.get(this.key) !== this) throw new Error("Browser tab navigated or closed during fullscreen exit");
             const deadline = Date.now() + 2500;
             while (this.htmlFullscreen) {
-                if (this.disposed || !this.hooks.isCurrent(this) || this.webContents !== webContents || this.webContents.isDestroyed()) {
+                if (this.disposed || browserGuests.get(this.key) !== this || this.webContents !== webContents || this.webContents.isDestroyed()) {
                     throw new Error("Browser tab navigated or closed during fullscreen exit");
                 }
                 if (Date.now() >= deadline) throw new Error("Timed out waiting for browser fullscreen exit");
@@ -380,24 +369,23 @@ export class BrowserGuest {
         this.webContents.reloadIgnoringCache();
     }
 
-    dispose(options: { keepCdpState?: boolean } = {}): void {
+    dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        this.hooks.settlePermissionRequests(this.webContents);
+        settlePermissionRequestsForWebContents(this.webContents);
         for (const { event, handler } of this.listeners) {
             try {
                 if (!this.webContents.isDestroyed()) (this.webContents as unknown as EventTarget).removeListener(event, handler);
             } catch { /* webContents may already be destroyed */ }
         }
-        this.hooks.removeFromRegistry(this);
+        browserPopups.closeOwned(this.key, this.senderWebContents); // while still registered, so "popup-closed" is sent
+        browserGuests.removeIfCurrent(this);
         if (this.htmlFullscreen) {
-            this.hooks.host.markGuestTransition(this.senderWebContents);
-            this.hooks.host.releaseHostFullscreen(this.senderWebContents);
+            this.host.markGuestTransition(this.senderWebContents);
+            this.host.releaseHostFullscreen(this.senderWebContents);
             this.htmlFullscreen = false;
         }
-        if (!options.keepCdpState) {
-            this.hooks.clearNetworkLog(this.key);
-            this.hooks.clearCdpTargetState(this.key);
-        }
+        clearNetworkLog(this.key);
+        clearCdpTargetState(this.key);
     }
 }

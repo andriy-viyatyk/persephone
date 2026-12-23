@@ -65,6 +65,11 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Pasting an item onto itself through another tree no longer deletes it.**
 - **Toolsets and site extensions from catalogs can be released and removed.** The Release dialog takes release notes, a failed update goes back even offline, deleting a folder by hand no longer blocks the catalog, and changing the site extensions folder no longer leaves installs stuck.
 - **A failed board download, install or update leaves nothing half-finished,** and every installed board can be renamed and uninstalled, also after its catalog drops it.
+- **Proxy and Tor pages stay on their route.** A page loads nothing until its route is set. Site action results no longer leave it: a link opens as a tab of the same page, videos and link lists are refused. A Tor page can no longer open services on your own computer (`localhost`).
+- **Private pages end cleanly.** Closing an Incognito or Tor page or its window, or moving it to another window, ends its session and stops its running downloads.
+- **Permission bars keep working.** A bar stays while the page changes its address without loading a new page, and one from a page that is still loading works. Saved site permissions of a profile with capitals, spaces or non-English letters in its name can be listed and revoked again.
+- **Pop-up windows with unsaved changes can be closed.** Closing one asks once, and **Allow** in the blocked-popup bar now also covers blocked pop-up windows.
+- **A page can't get extra automatic downloads by reloading itself,** and the **×** on a failed or cancelled download removes only that row.
 
 ---
 

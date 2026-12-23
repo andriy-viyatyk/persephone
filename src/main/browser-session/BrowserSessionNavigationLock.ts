@@ -16,21 +16,24 @@ export class BrowserSessionNavigationLock {
     private readonly seen = new WeakSet<WebContents>();
     private readonly detachers = new Map<WebContents, () => void>();
     private readonly unsubscribe: () => void;
+    private disposed = false;
 
     constructor(private readonly host: WebContents, private readonly hooks: BrowserSessionNavigationLockHooks) {
         this.unsubscribe = browserGuests.subscribeAttachments((attachment) => {
             const guest = attachment.webContents;
             if (attachment.type === "detach") {
-                // A document re-registration detaches then re-attaches the same contents; only a destroyed one is dropped.
-                if (guest.isDestroyed()) this.forget(guest);
+                this.forget(guest);
                 return;
             }
             if (browserGuests.getByWebContents(guest)?.senderWebContents !== this.host) return;
-            this.watch(guest);
+            // The first load is not checked: a window becomes visible only after it, and a hidden session may pass
+            // through a sign-in host on it.
+            guest.once("dom-ready", () => this.watch(guest));
         });
     }
 
     dispose(): void {
+        this.disposed = true;
         this.unsubscribe();
         for (const detach of [...this.detachers.values()]) detach();
         this.detachers.clear();
@@ -46,7 +49,7 @@ export class BrowserSessionNavigationLock {
     }
 
     private watch(contents: WebContents): void {
-        if (contents.isDestroyed() || this.seen.has(contents)) return;
+        if (this.disposed || contents.isDestroyed() || this.seen.has(contents)) return;
         this.seen.add(contents);
         contents.setBackgroundThrottling(false);
         unseenMode.keepGuestVisible(contents);
@@ -94,7 +97,7 @@ export class BrowserSessionNavigationLock {
             contents.removeListener("did-navigate-in-page", onInPage);
             contents.removeListener("page-title-updated", onTitle);
         });
-        // The guest registers after its first document may have committed, so its did-navigate and title events can
+        // The watch starts after the first document has committed, so its did-navigate and title events can
         // precede this watch: report what is already loaded.
         const url = contents.getURL();
         if (url && !isNeutralSessionUrl(url)) this.hooks.onNavigated(url);

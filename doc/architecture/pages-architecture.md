@@ -256,7 +256,7 @@ sidebar-only page invariant; an editorless page that never had a panel is not cl
 6. → `removePage(page)` — removes from `pages[]` and `ordered[]`
 7. → `page.dispose()` — disposes secondary views, tree providers, navigator model, then main editor (content pipes, cache files)
 
-For multi-window transfer, `movePageOut()` calls `detachPage()` WITHOUT calling `dispose()`. Cache files survive for the target window.
+For multi-window transfer, `movePageOut()` calls `detachPage()` WITHOUT calling `dispose()`. Cache files survive for the target window. It then calls `EditorModel.releaseMovedOut()` on each editor, so an editor can release what stays behind in the source window.
 
 Plain board pages participate in this same release gate. The board frame reports `modified` state
 and registers an asynchronous save callback; close, navigation, editor switch, and explicit board
@@ -543,6 +543,7 @@ When a tab is dragged to another window:
    - Returns null and keeps the page when it cannot move (`canBeginDetach` false, which includes session-only pages) or main's move deadline passed during the save; main then fails the move
    - Calls `detachPage()` — unsubscribes but does NOT dispose. **Cache files survive.**
    - Calls `removePage()` — removes from arrays (or closes the window when it was the last page; the close round-trip lets the reply reach main first)
+   - Calls `releaseMovedOut()` on each editor. The base does nothing, and an override must not delete anything the target reads. Only `BrowserEditor` overrides it: it disposes itself, because its sessions and guests belong to this window
    - Replies with the page's descriptor as saved
 4. **Target window** — only after the source replied, main sends the `movePageIn` renderer request with that `PageDescriptor` (main awaits `whenReady` first):
    - `movePageIn(data)` creates a new PageModel with the **same page ID** from the descriptor

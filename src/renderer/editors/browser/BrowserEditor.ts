@@ -82,8 +82,8 @@ export class BrowserEditor extends EditorModel<
             editor.configureMode(options); editor.navigation.applyRememberedSearchEngine();
             if (options.url && !options.tor) editor.navigation.navigate(options.url);
             await editor.restore({ retryTorOnFailure: true });
-            const networkError = editor.state.get().networkError;
-            if (networkError) throw new Error(t("browser.browserProxyOpenFailed", { error: networkError }));
+            const { route } = editor.state.get();
+            if (route.status === "failed") throw new Error(t("browser.browserProxyOpenFailed", { error: route.error }));
             return { editor };
         } catch (error) {
             await editor.dispose(); return { refused: errMessage(error) };
@@ -219,8 +219,16 @@ export class BrowserEditor extends EditorModel<
     /** Put the profile session on its configured route before the first navigation. */
     armProfileNetwork = async (): Promise<void> => this.network.armProxy();
     showNetworkInfoDialog = async (): Promise<void> => this.network.showInfoDialog();
-    retryProfileNetwork = async (): Promise<void> => { try { await this.network.armProxy(); } catch { /* `networkError` carries the error-panel reason. */ } };
+    retryProfileNetwork = async (): Promise<void> => { try { await this.network.armProxy(); } catch { /* `route` carries the error-panel reason. */ } };
     releaseTab = (internalTabId: string): void => this.tabReleased.send(internalTabId);
+
+    /** Set when the page moved to another window: its profile stays in use there. */
+    private movedOut = false;
+
+    override async releaseMovedOut(): Promise<void> {
+        this.movedOut = true;
+        await this.dispose();
+    }
 
     async dispose(): Promise<void> {
         for (const tab of this.state.get().tabs) this.tabReleased.send(tab.id);
@@ -239,7 +247,8 @@ export class BrowserEditor extends EditorModel<
         // Clear this profile's page caches (HTTP, code, shader, shared dictionaries)
         // to free disk space; site data stays.
         // Skip incognito/tor: no persist: prefix means no disk storage.
-        if (!isPrivateBrowserSession(s)) {
+        // Skip a moved page: this also removes service workers, which the target's page is using.
+        if (!isPrivateBrowserSession(s) && !this.movedOut) {
             this.guest.clearCache(this.partition);
         }
     }
@@ -262,7 +271,7 @@ export class BrowserEditor extends EditorModel<
             try {
                 await this.armProfileNetwork();
             } catch {
-                // Recorded in `networkError` by the sub-model.
+                // Recorded in `route` by the sub-model.
             }
         }
 
@@ -340,6 +349,8 @@ export class BrowserEditor extends EditorModel<
                 if (data.url && s.tabs[0]) s.tabs[0].url = data.url;
                 if (data.pageTitle && s.tabs[0]) s.tabs[0].pageTitle = data.pageTitle;
             }
+            // Never persisted or copied: the new partition has no route until its model sets one.
+            s.route = { status: "arming" };
             s._anyTabAudible = false;
             if (!data.tabs?.length && s.tabs.length) {
                 s.tabs[0].loading = false;

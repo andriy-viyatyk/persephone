@@ -15,11 +15,14 @@ export interface SenderPolicyOptions {
 
 const warnedChannelsBySender = new WeakMap<WebContents, Set<string>>();
 
+/** True for the contents of an app window (its session, a BrowserWindow of its own). */
+export function isAppWindowContents(contents: WebContents): boolean {
+    return !contents.isDestroyed() && contents.session === session.fromPartition(appPartition)
+        && !!BrowserWindow.fromWebContents(contents);
+}
+
 export function isAppRenderer(event: IpcEvent): boolean {
-    return event.sender.session === session.fromPartition(appPartition)
-        && !event.sender.isDestroyed()
-        && event.sender.mainFrame === event.senderFrame
-        && !!BrowserWindow.fromWebContents(event.sender);
+    return isAppWindowContents(event.sender) && event.sender.mainFrame === event.senderFrame;
 }
 
 /** Returns false and logs once when an IPC event did not come from an app main frame. */

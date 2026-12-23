@@ -26,15 +26,28 @@ export function createNodeFetchLoaderClass(
         context: LoaderContext | null = null;
         stats: LoaderStats = new LoadStats();
         private controller: AbortController | null = null;
+        private callbacks: LoaderCallbacks<LoaderContext> | null = null;
 
         constructor(_config: HlsConfig) {}
 
+        /** As hls.js's own loaders: no callback after `destroy()`, only `onAbort` on `abort()`. */
         destroy(): void {
-            this.abort();
+            this.callbacks = null;
+            this.stop();
         }
 
         abort(): void {
-            this.controller?.abort();
+            this.stop();
+            const callbacks = this.callbacks;
+            this.callbacks = null;
+            if (this.context) callbacks?.onAbort?.(this.stats, this.context, null);
+        }
+
+        private stop(): void {
+            if (this.controller && !this.stats.loading.end) {
+                this.stats.aborted = true;
+                this.controller.abort();
+            }
             this.controller = null;
         }
 
@@ -44,7 +57,10 @@ export function createNodeFetchLoaderClass(
             callbacks: LoaderCallbacks<LoaderContext>,
         ): Promise<void> {
             this.context = context;
-            this.controller = new AbortController();
+            this.callbacks = callbacks;
+            const controller = new AbortController();
+            this.controller = controller;
+            const { signal } = controller;
             const stats = this.stats;
 
             stats.loading.start = performance.now();
@@ -65,10 +81,13 @@ export function createNodeFetchLoaderClass(
 
             try {
                 const { nodeFetch } = await import("../../api/node-fetch");
+                if (signal.aborted) return;
                 const response = await nodeFetch(context.url, {
                     method: "GET",
                     headers,
+                    signal,
                 });
+                if (signal.aborted) return;
 
                 if (!response.ok) {
                     callbacks.onError(
@@ -90,6 +109,7 @@ export function createNodeFetchLoaderClass(
                     context.responseType === "arraybuffer"
                         ? await response.arrayBuffer()
                         : await response.text();
+                if (signal.aborted) return;
 
                 stats.loaded =
                     typeof data === "string" ? data.length : data.byteLength;
@@ -102,11 +122,7 @@ export function createNodeFetchLoaderClass(
                     response,
                 );
             } catch (error: unknown) {
-                if (error instanceof Error && error.name === "AbortError") {
-                    stats.aborted = true;
-                    callbacks.onAbort?.(stats, context, null);
-                    return;
-                }
+                if (signal.aborted) return;
                 callbacks.onError(
                     {
                         code: 0,

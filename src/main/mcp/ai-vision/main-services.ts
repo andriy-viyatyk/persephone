@@ -3,7 +3,7 @@ import { getMcpClientCount, getMcpSessionSnapshots, getMcpUrl, isMcpHttpServerRu
 import { getBoardDownloadSnapshot, cancelBoardDownload } from "../../board-download-service";
 import { getBoardRegistrationSnapshot } from "../../board-protocol-service";
 import { downloadService } from "../../download-service";
-import { getAgentNetworkLogMetadata, getAgentNetworkLogSnapshot, clearAgentNetworkLog } from "../../network-logger";
+import { networkLogs } from "../../network-logger";
 import { getRuntimeVersions, getAppVersion } from "../../version-service";
 import { torService } from "../../tor-service";
 import { getAppRootPath, getAssetPath } from "../../utils";
@@ -183,9 +183,9 @@ export class MainDownloadsNode implements IAiVisible {
 }
 
 export class MainNetworkLogNode implements IAiVisible {
-    get keys() { return getAgentNetworkLogSnapshot().keys; }
-    get(key: string, limit = 20) { return getAgentNetworkLogMetadata(key, limit); }
-    clear(key: string) { clearAgentNetworkLog(key); return { ok: true }; }
+    get keys() { return networkLogs.forAgent.getSnapshot().keys; }
+    get(key: string, limit = 20) { return networkLogs.forAgent.get(key, limit); }
+    clear(key: string) { networkLogs.forAgent.clear(key); return { ok: true }; }
 
     get aiVision(): IAiVisionDescriptor {
         return {

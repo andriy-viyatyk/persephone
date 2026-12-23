@@ -15,7 +15,6 @@ import {
     shouldStandDownFromImagePaste,
     shouldStandDownFromPaste,
 } from "./clipboard-image";
-import { windowClosing } from "../../core/state/events";
 import type { ILink } from "../types/io.tree";
 import { fpBasename, fpJoin } from "../../core/utils/file-path";
 import { isFileDrag, setEventTraitDragData } from "../../core/traits/dnd";
@@ -95,7 +94,6 @@ export class GlobalEventService {
         // handled the paste itself.
         document.addEventListener("paste", this.handlePastedHtmlFallback);
         window.addEventListener("unhandledrejection", this.handleUnhandledRejection);
-        window.addEventListener("beforeunload", this.handleBeforeUnload);
     }
 
     private handleContextMenu = async (e: PointerEvent) => {
@@ -257,9 +255,5 @@ export class GlobalEventService {
         if (scriptRunner.inRejectionWindow) {
         ui.notify(t("api.unhandledPromiseRejection", { reason: e.reason }), "error");
         }
-    };
-
-    private handleBeforeUnload = () => {
-        windowClosing.send();
     };
 }

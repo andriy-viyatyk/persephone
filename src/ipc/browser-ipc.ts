@@ -1,10 +1,10 @@
 /**
  * IPC channel definitions and types for browser webview management.
  *
- * The renderer creates a <webview> element and registers it with the main
- * process by sending its webContentsId. The main process then attaches
- * reliable event listeners on the actual webContents object and relays
- * supported events back to the renderer.
+ * The renderer creates a <webview> element that names itself in `webpreferences`;
+ * main registers the guest when it attaches, listens on the actual webContents
+ * object and relays supported events back to the renderer. The `register`
+ * message, sent at each `dom-ready`, only reports the page id and zoom.
  */
 
 // IPC channel names
@@ -82,7 +82,7 @@ export const BrowserChannel = {
     cdpSendInputEvent: "browser:cdp-send-input-event",
     /** Renderer → Main: mute/unmute a webview's audio. Args: (key: string, muted: boolean) */
     setAudioMuted: "browser:set-audio-muted",
-    /** Renderer → Main: the user's "Allow popups" for one browser tab's current site. Args: (key: string) */
+    /** Renderer → Main: the user's "Allow popups" for one browser tab's current site. Args: (key: string, popupId?: string) */
     allowPopups: "browser:allow-popups",
     /** Renderer → Main: the host is about to load/reload/go back/forward in a tab, so a `beforeunload`
      *  confirm can repeat it on "Leave". Args: ({ registrationKey, intent: BrowserNavigationIntent }) */
@@ -110,7 +110,7 @@ export const BrowserChannel = {
     event: "browser:event",
 } as const;
 
-// Renderer → Main: register a webview
+// Renderer → Main: page id and zoom of a registered webview, at its `dom-ready`
 export interface BrowserRegisterRequest {
     tabId: string;
     pageId?: string;
@@ -306,6 +306,7 @@ export type BrowserEventType =
     | "audio-state-changed"
     | "popups-blocked"
     | "permission-request"
+    | "permission-settled"
     | "ai-vision-signal"
     | "popup-opened"
     | "popup-changed"
@@ -356,7 +357,8 @@ export interface BrowserEventData {
     canGoForward?: boolean;
     isMainFrame?: boolean;
     isSameDocument?: boolean;
-    blocked?: boolean;
+    /** `popups-blocked`: the popup window that was refused; absent for the tab's own page. */
+    popupId?: string;
     disposition?: string;
     /** Context menu fields (from Electron's context-menu event params) */
     linkURL?: string;
@@ -376,6 +378,8 @@ export interface BrowserEventData {
     executionContextId?: number;
     mainContext?: boolean;
     permissionRequest?: BrowserPermissionPromptData;
+    /** "permission-settled": main answered this request itself; remove its bar. */
+    requestId?: string;
     popup?: BrowserPopupSnapshot;
 }
 

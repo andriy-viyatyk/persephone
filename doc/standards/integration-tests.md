@@ -392,14 +392,16 @@ before a normal run that resets the profile. Attach never retains or closes the 
 
 Browser tests are grouped under `tests/browser/`: `automation/input/` and `automation/observe/`,
 `page-models/`, `site-extensions/` (saved and temporary extensions), `popups/`, `page-tools/`,
-and `tor/`; the older `tests/editors/browser/` location is retired. Their HTTP/HTTPS pages and
+`private-sessions/`, `tor/`, and the other module folders there (`fake-tor.mjs` in `tor/` is a loopback
+stand-in for the Tor executable and its SOCKS proxy); the older `tests/editors/browser/` location is retired. Their HTTP/HTTPS pages and
 assets live under `fixtures/http/browser/<module>/`.
 
 Board platform tests live under `tests/boards/`: `lifecycle/`, `permissions/`, `info/`, `bridge/`,
-`extensions/`, `catalog/`, `published/`, `excalidraw/`, and `rest-client/`. Shared board setup and
+`extensions/`, `catalog/`, `published/`, `excalidraw/`, `rest-client/`, and `sessions/`. Shared board setup and
 trust helpers belong in `tests/helpers/boards.mjs`; the cross-area checkout registration helper is
 `tests/helpers/published-boards.mjs`. Catalog toolset and site-extension steps are in
-`tests/helpers/catalog-items.mjs`; `tests/helpers/deny-access.mjs` makes a write fail on Windows. Cross-cutting capability tests live under
+`tests/helpers/catalog-items.mjs`; `tests/helpers/deny-access.mjs` makes a write fail on Windows;
+`tests/helpers/native-box.mjs` sends Win32 input to native windows of the test instance. Cross-cutting capability tests live under
 `tests/capabilities/<module>/`; current modules cover `proc/`, `terminal/`, `proxy/`,
 `module-service/`, `translate/`, and `speech/`. Their fixtures live under
 `fixtures/boards/module-service/`, `fixtures/boards/translate/`, `fixtures/boards/speech/`,

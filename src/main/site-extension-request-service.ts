@@ -1,8 +1,9 @@
-import { session, webContents, type Session } from "electron";
+import { webContents, type Session } from "electron";
 import { isExactSiteExtensionHost } from "../shared/site-extension-validation";
 import { compileRequestRules, validateSiteExtensionRequestRules } from "../shared/site-extension-request-rules";
 import { isPersistentBrowserProfilePartition } from "./browser/browser-partition-policy";
 import { isPrivatePageSession } from "./browser/private-session";
+import { sessionFor } from "./browser/session-partitions";
 
 type CompiledSnapshot = Readonly<Record<string, (url: string) => boolean>>;
 
@@ -24,7 +25,7 @@ class SiteExtensionRequestService {
 
     registerPartition(partition: unknown): void {
         if (!isPersistentBrowserProfilePartition(partition)) return;
-        this.register(session.fromPartition(partition));
+        this.register(sessionFor(partition));
     }
 
     private register(ses: Session): void {

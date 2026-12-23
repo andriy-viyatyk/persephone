@@ -3,8 +3,8 @@
  *
  * Manages a single tor.exe child process shared across all Tor browser
  * partitions. Starts lazily when the first Tor page opens, stops when the
- * last Tor page closes. Each Tor page gets its own ephemeral Electron
- * session with a SOCKS5h proxy pointing to the local Tor daemon.
+ * last Tor session ends and no fetch holds it. Each Tor page gets its own
+ * ephemeral Electron session with a SOCKS5h proxy pointing to the local Tor daemon.
  */
 import path from "path";
 import fs from "fs";
@@ -13,7 +13,8 @@ import { TorChannel, TorIpInfo, TorStatus } from "../ipc/tor-ipc";
 import { SidecarProcess } from "./sidecar-process";
 import { errMessage } from "../shared/utils";
 import { writeFileAtomicSync } from "../shared/node/durable-file";
-import { applySessionProxy, lookupGeo } from "./session-proxy";
+import { applySessionProxy, lookupGeo, PROXY_LOOPBACK_TOO } from "./session-proxy";
+import type { PrivateSessionEnd } from "./browser/private-session";
 import { onWebContentsGone } from "./webcontents-lifetime";
 import { toForwardSlashPath } from "../shared/platform";
 import { resolveTorExecutable } from "./tor-executable";
@@ -39,8 +40,8 @@ class TorService {
     private fetchLeases = new Map<number, number>();
     private fetchIdleTimer: ReturnType<typeof setTimeout> | undefined;
     /**
-     * Every partition carrying the Tor SOCKS proxy: armed, bootstrapped, or retired
-     * after its page closed (a retired partition keeps the proxy for the rest of the run).
+     * Every partition carrying the Tor SOCKS proxy: armed, bootstrapped, or ended
+     * (an ended partition keeps the proxy for the rest of the run).
      * Answers "is this a Tor session?" for the WebRTC and client-certificate policies,
      * which must hold from the first navigation — before `activePartitions` includes it.
      */
@@ -53,6 +54,8 @@ class TorService {
      * Per-partition ports would need a `Map<partition, port>` instead.
      */
     private socksPort = 9050;
+    /** Partitions whose SOCKS proxy was applied: the ones a webview may be attached on. */
+    private routedPartitions = new Set<string>();
     /** Retained so `restart()` can respawn without the renderer re-supplying it. */
     private torExePath = "";
 
@@ -150,17 +153,17 @@ class TorService {
     }
 
     /**
-     * The Tor page closed. Its partition is retired, never set direct: the
-     * in-memory session outlives the page, and a service worker, keepalive
-     * `fetch` or `sendBeacon` still running on it would otherwise leave from the
-     * real address. It stays in `proxiedPartitions` (still a Tor session for the
-     * WebRTC and client-certificate policies); a partition id is never reused.
+     * The Tor page is gone. Its session stays on the SOCKS port for the rest of the run (never direct: a straggler
+     * must not leave from the real address) and in `proxiedPartitions`; the daemon stops when nothing else uses it.
      */
-    async stopForPartition(partition: string): Promise<void> {
-        this.activePartitions.delete(partition);
-        await this.retirePartition(partition);
-
-        this.stopIfIdle();
+    privateSessionEnd(partition: string): PrivateSessionEnd {
+        return {
+            keepRoute: async () => {
+                this.activePartitions.delete(partition); // first: tor-src, checkIp, restart go inert
+                await this.setProxyForPartition(partition);
+            },
+            afterEmptied: () => this.stopIfIdle(),
+        };
     }
 
     async acquireFetch(senderId: number, torExePath: string, socksPort: number): Promise<
@@ -236,6 +239,7 @@ class TorService {
         this.sidecar.stop();
         this.activePartitions.clear();
         this.proxiedPartitions.clear();
+        this.routedPartitions.clear();
         this.fetchLeases.clear();
     }
 
@@ -245,7 +249,13 @@ class TorService {
      * Tor page is running — do not relax this to a plain `activePartitions` check.
      */
     isActiveTorPartition(partition: string): boolean {
-        return this.sidecar.isRunning && this.activePartitions.has(partition);
+        // `hasRoute`: a partition whose proxy could not be applied is never live.
+        return this.sidecar.isRunning && this.activePartitions.has(partition) && this.hasRoute(partition);
+    }
+
+    /** True once the proxy of `partition` is applied. An ended partition keeps the fact: it keeps the proxy. */
+    hasRoute(partition: string): boolean {
+        return this.routedPartitions.has(partition);
     }
 
     /** True when `ses` belongs to a Tor page, armed or live. */
@@ -342,6 +352,11 @@ class TorService {
         }
 
         this.broadcastStatus(result.success ? "connected" : "error", result.error);
+        // Every page may have closed while the old process was exiting: its stop found no process.
+        // A pending fetch grace timer keeps the daemon.
+        if (this.activePartitions.size === 0 && this.fetchLeases.size === 0 && this.fetchIdleTimer === undefined) {
+            this.sidecar.stop();
+        }
         return result;
     }
 
@@ -428,27 +443,9 @@ class TorService {
         await applySessionProxy(
             session.fromPartition(partition),
             `socks5://127.0.0.1:${this.socksPort}`,
+            PROXY_LOOPBACK_TOO,
         );
-    }
-
-    /**
-     * Keep a closed page's partition on the Tor SOCKS port — with the daemon
-     * stopped every request fails (`ERR_SOCKS_CONNECTION_FAILED`); with another
-     * Tor page running a straggler still goes over Tor — and drop what could
-     * send later traffic: pooled connections (`applySessionProxy` closes them),
-     * service workers, cache storage and the HTTP cache.
-     */
-    private async retirePartition(partition: string): Promise<void> {
-        const ses = session.fromPartition(partition);
-        try {
-            await this.setProxyForPartition(partition);
-            await ses.clearStorageData();
-            await ses.clearCache();
-            // Electron never destroys the session, so drop the rest of what it holds in memory too.
-            await Promise.all([ses.clearCodeCaches({}), ses.clearHostResolverCache(), ses.clearAuthCache()]);
-        } catch (err) {
-            this.broadcastLog(`Could not fully retire ${partition}: ${errMessage(err)}`);
-        }
+        this.routedPartitions.add(partition);
     }
 
     // -------------------------------------------------------------------------

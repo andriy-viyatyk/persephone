@@ -27,9 +27,7 @@
 import { session } from "electron";
 import { torService } from "./tor-service";
 import { createRoutedFetchHandler } from "./routed-fetch-protocol";
-
-/** Shape produced by `getPartitionString` for a Tor page: `browser-tor-<uuid>`. */
-const TOR_PARTITION_RE = /^browser-tor-[0-9a-f-]+$/;
+import { parseBrowserPartition } from "../shared/browser-partition";
 
 /** Register the handler on a session. Call once per app session at startup. */
 export function registerTorSrcProtocol(partition: string): void {
@@ -37,7 +35,7 @@ export function registerTorSrcProtocol(partition: string): void {
         scheme: "tor-src",
         resolvePartition: host => {
             // These guards keep the scheme inert unless it routes through a live Tor page.
-            if (!TOR_PARTITION_RE.test(host)) return { status: 403, body: "Not a Tor partition" };
+            if (parseBrowserPartition(host)?.kind !== "tor") return { status: 403, body: "Not a Tor partition" };
             if (!torService.isActiveTorPartition(host)) {
                 return { status: 403, body: "No live Tor session for this partition" };
             }

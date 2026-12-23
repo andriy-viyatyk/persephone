@@ -3,7 +3,7 @@ import { globalPopupRateLimiter } from "../../ipc/popup-rate-limiter";
 import type { UserActivation } from "./user-activation";
 
 /** The http(s) origin of a URL, or undefined for anything else (an opaque origin is never granted). */
-function webOrigin(url: string): string | undefined {
+export function webOrigin(url: string): string | undefined {
     try {
         const parsed = new URL(url);
         return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.origin : undefined;
@@ -23,7 +23,7 @@ function webOrigin(url: string): string | undefined {
 export class BrowserPopupGate {
     private grantedOrigin: string | undefined;
 
-    constructor(private readonly contents: WebContents, private readonly activation: UserActivation) {}
+    constructor(private readonly contents: WebContents, readonly activation: UserActivation) {}
 
     allowOpen(kind: "tabs" | "popups"): boolean {
         if (this.isGranted()) return true;

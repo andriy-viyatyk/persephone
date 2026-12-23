@@ -113,6 +113,9 @@ While this transient popup is open, Cancel uses `downloads-cancel`, failed or ca
 has `downloads-save-again`; its `downloads-dismiss` deletes the unsaved file. The popup itself is also
 transient and is not a permanent shell element.
 
+The **×** on any other failed or cancelled row removes only that row. Closing an Incognito or Tor page,
+closing its window, or moving it to another window stops its running downloads.
+
 When the translation popover is open, its transient popover root is
 `[data-name="translation-source-popover"]` and its source-language selector is
 `[data-name="translation-source-language"]`. These selectors are available through
@@ -162,7 +165,7 @@ or `undefined` for a non-HTTPS page or when Chromium has no chain yet. The curat
 Only requests from the active inner tab show here. The warning tint, icon, and brief pulse draw
 attention to a new request; **Allow** is the primary action. Allow and Block remember the choice for
 that site in a regular browser profile. Incognito and Tor keep choices only for the life of their
-session.
+session. The bar stays while the page changes its address without loading a new page.
 
 As in Chrome, an embedded frame from another site can't ask for notifications or external links,
 and it can't use the permission you gave the page around it. Camera, microphone, location and
@@ -209,7 +212,8 @@ or when the page leaves full screen → `browser-exclusive-access-notice`.
 
 The bar counts tabs and windows the page tried to open without a click in it. **Allow** lets the tab
 that was blocked open them from its current site until that tab moves to another site; other tabs and
-sites are not affected. A pop-up window follows the same rule: it needs a fresh click or key press inside
+sites are not affected. If a pop-up window of that tab was blocked too, **Allow** also covers that
+window on its current site. A pop-up window follows the same rule: it needs a fresh click or key press inside
 it for each tab or window it opens, and just gaining focus does not count.
 
 ### When the Tor overlay is open

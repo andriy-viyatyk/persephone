@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Permission prompt life</title></head>
+<body>
+  <output id="permission-result">waiting</output>
+  <button id="request-then-replace" type="button">Request, then replace the address</button>
+  <button id="request" type="button">Request</button>
+  <a id="leave" href="notifications.html">leave</a>
+  <script>
+    const request = () => {
+      Notification.requestPermission().then((result) => { document.querySelector("#permission-result").textContent = result; });
+    };
+    document.querySelector("#request-then-replace").addEventListener("click", () => {
+      request();
+      history.replaceState(null, "", "?replaced");
+    });
+    document.querySelector("#request").addEventListener("click", request);
+  </script>
+</body>
+</html>

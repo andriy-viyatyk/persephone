@@ -37,6 +37,8 @@ interface RouteRecord {
 interface PausedRequest { requestId: string; url: string; method: string; resourceType: string; route?: RouteRecord; cancelDelay?: () => void; }
 interface TargetState {
     wc: WebContents;
+    /** Kept because `wc` may be destroyed when a routed request is recorded. */
+    webContentsId: number;
     cdp: CdpTarget;
     generation: number;
     unsubscribe?: () => void;
@@ -131,7 +133,7 @@ async function activateTarget(key: string, wc: WebContents, cdp: CdpTarget): Pro
     let state = targetsByKey.get(key);
     if (!state || state.wc !== wc || state.cdp !== cdp) {
         if (state) clearTransient(state);
-        state = { wc, cdp, generation: 0, paused: new Map(), timers: new Map() };
+        state = { wc, webContentsId: wc.id, cdp, generation: 0, paused: new Map(), timers: new Map() };
         const active = state;
         state.unsubscribe = cdp.subscribeCdpEvents((method, params, sessionId) => {
             if (method !== "Fetch.requestPaused" || sessionId !== undefined || !isRecord(params)
@@ -206,7 +208,7 @@ async function onRequestPaused(key: string, state: TargetState, raw: PausedReque
         } else if (action === "abort" || isAbortAction(action)) {
             const reason = action === "abort" ? "Failed" : action.abort;
             await finishRequest(state, request.requestId, "Fetch.failRequest", { errorReason: reason });
-            recordRoutedRequest(key, { url: request.url, method: request.method, resourceType: request.resourceType, error: `net::ERR_${reason} (routed abort)` });
+            recordRoutedRequest(key, state.webContentsId, { url: request.url, method: request.method, resourceType: request.resourceType, error: `net::ERR_${reason} (routed abort)` });
         } else if (isDelayOnly(action)) {
             await finishRequest(state, request.requestId, "Fetch.continueRequest");
         } else {
@@ -218,7 +220,7 @@ async function onRequestPaused(key: string, state: TargetState, raw: PausedReque
                 responseHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })),
                 body,
             });
-            recordRoutedRequest(key, { url: request.url, method: request.method, resourceType: request.resourceType, statusCode: action.status ?? 200 });
+            recordRoutedRequest(key, state.webContentsId, { url: request.url, method: request.method, resourceType: request.resourceType, statusCode: action.status ?? 200 });
         }
     } catch {
         await finishRequest(state, request.requestId, "Fetch.continueRequest");

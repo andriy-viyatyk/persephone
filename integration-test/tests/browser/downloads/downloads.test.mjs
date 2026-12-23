@@ -375,4 +375,70 @@ export default [
             await closeBrowserPage(ctx, page);
         }
     }),
+
+    test("a self-reload does not renew the free download", async (ctx) => {
+        const name = "us2482-loop.txt";
+        await resetFixture(ctx, "loop");
+        const count = async () => (await ctx.app.downloads.downloads)
+            .filter((entry) => entry.url.includes(`name=${name}`)).length;
+        const settle = async () => {
+            const from = Date.now();
+            await ctx.waitFor(() => Date.now() - from > 1000, Boolean);
+        };
+        const clickWithoutGesture = (page) => page.editor.evaluate(`() => {
+            const link = document.createElement("a");
+            link.href = "/download?name=${name}";
+            document.body.append(link);
+            link.click();
+        }`);
+        let page;
+        try {
+            page = await openBrowserPage(ctx, `${fixturePage(ctx, "downloads", "reload-loop.html")}?name=${name}`);
+            await ctx.waitFor((active) => active.app.pages[page.id].editor.title, (title) => title === "done", { timeout: 20000 });
+            await settle();
+            ctx.expect(await count()).toBe(1);
+
+            await page.editor.reload();
+            await clickWithoutGesture(page);
+            await ctx.waitFor(count, (value) => value === 2);
+            await clickWithoutGesture(page);
+            await settle();
+            ctx.expect(await count()).toBe(2);
+        } finally {
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("dismiss removes one row", async (ctx) => {
+        const names = ["us2482-row-a.txt", "us2482-row-b.txt"];
+        await resetFixture(ctx, "rows");
+        const rows = async () => (await ctx.app.downloads.downloads).filter((entry) => names.includes(entry.filename.replace(/ \(\d+\)/, "")));
+        let page;
+        try {
+            page = await openBrowserPage(ctx, fixturePage(ctx, "downloads", "index.html"));
+            await page.editor.waitFor({ selector: "#download-slow" });
+            for (const name of names) {
+                await page.editor.evaluate(`() => {
+                    document.querySelector("#download-slow").href = "/download?name=${name}&bytes=65536&chunks=64&ms=100";
+                }`);
+                await page.editor.click("#download-slow");
+                const entry = await waitForDownload(ctx, name, "downloading");
+                await ctx.app.downloads.cancelDownload(entry.id);
+                await waitForDownload(ctx, name, "cancelled");
+            }
+
+            await openDownloadsPopup(ctx, page.id);
+            await activatePage(ctx, page.id);
+            await ctx.app.window.screen.click('[data-name="downloads-dismiss"]', { nth: 0 });
+            await ctx.waitFor(rows, (value) => value.length < 2);
+            const from = Date.now();
+            await ctx.waitFor(() => Date.now() - from > 1000, Boolean);
+            const left = await rows();
+            ctx.expect(left.length).toBe(1);
+            ctx.expect(left[0].status).toBe("cancelled");
+        } finally {
+            await closeDownloadsPopup(ctx, page?.id);
+            await closeBrowserPage(ctx, page);
+        }
+    }),
 ];

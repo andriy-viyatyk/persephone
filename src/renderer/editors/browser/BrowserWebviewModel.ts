@@ -2,6 +2,7 @@ import { PAGE_ZOOM_DEFAULT, PAGE_ZOOM_STEP, clampPageZoom, isValidPageZoom } fro
 import { type BrowserEvent, type BrowserPermissionPromptData, type BrowserRegisterRequest } from "../../../ipc/browser-ipc";
 import { Subscription, browserUrlChanged, type BrowserUrlEvent } from "../../core/state/events";
 import { DEFAULT_URL } from "./browser-state";
+import { formatGuestIdentity } from "../../../shared/browser-guest-identity";
 import type { BrowserEditor } from "./BrowserEditor";
 import { showBrowserContextMenu } from "./webview-context-menu";
 import { BrowserGuestMessageRouter } from "./BrowserGuestMessageRouter";
@@ -66,7 +67,11 @@ export class BrowserWebviewModel {
         // A held webview was created without `src`, and a guest with no `src` never fires
         // `dom-ready`, so the first navigation is the `src` assignment itself.
         if (this.isReady(tabId)) this.loadReady(webview, url);
-        else webview.src = url;
+        else {
+            const identity = formatGuestIdentity({ editorId: this.model.id, internalTabId: tabId, pageId: this.model.page?.id });
+            if (identity) webview.setAttribute("webpreferences", identity); // main reads it when `src` attaches the guest
+            webview.src = url;
+        }
     }
     /** Remove the exact guest owned by a view, then announce it on `guestDetached`. */
     detach(tabId: string, webview: Electron.WebviewTag): boolean {
@@ -250,9 +255,10 @@ export class BrowserWebviewModel {
             webview.loadURL(DEFAULT_URL).catch((): void => undefined);
             return;
         }
-        const safeUrl = previousUrl || DEFAULT_URL;
-        if (webview) this.load(internalTabId, safeUrl);
-        else this.model.navigation.setFutureUrl(internalTabId, safeUrl);
+        // A guest with no finished document has no page to return to: previousUrl is the address being loaded,
+        // and loading it again would redirect to the claim again.
+        if (webview) this.load(internalTabId, DEFAULT_URL);
+        else this.model.navigation.setFutureUrl(internalTabId, previousUrl || DEFAULT_URL);
     }
 
     setTabZoom = (internalTabId: string, zoomPercent: number): void => {
@@ -308,13 +314,6 @@ export class BrowserWebviewModel {
             case "did-start-navigation": {
                 this.model.siteExtensions.onNavigationStarted(internalTabId, data.isMainFrame, data.isSameDocument);
                 this.model.prompts.clearTab(internalTabId, data.isSameDocument);
-                if (data.blocked) {
-                    const webview = this.get(internalTabId);
-                    const tabData = this.model.findTab(internalTabId);
-                    if (webview && tabData && tabData.url !== data.url) {
-                        webview.goBack();
-                    }
-                }
                 break;
             }
             case "new-window":
@@ -322,7 +321,7 @@ export class BrowserWebviewModel {
                 if (data.url) this.model.pageLinks.openLink(data.url, internalTabId, "page");
                 break;
             case "popups-blocked":
-                this.model.prompts.countBlockedPopup(internalTabId); break;
+                this.model.prompts.countBlockedPopup(internalTabId, data.popupId); break;
             case "permission-request": {
                 const prompt = data.permissionRequest as BrowserPermissionPromptData | undefined;
                 if (prompt && this.model.state.get().tabs.some((tab) => tab.id === internalTabId)) {
@@ -330,13 +329,17 @@ export class BrowserWebviewModel {
                 }
                 break;
             }
+            case "permission-settled":
+                if (data.requestId) this.model.prompts.withdrawPermission(data.requestId);
+                break;
             case "ai-vision-signal":
                 this.model.pageRemote.onSignal(internalTabId, data);
                 break;
             case "context-menu": {
                 if (this.model.automationMenuGuard.consume(internalTabId)) break;
                 const webview = this.get(internalTabId);
-                if (!webview) break;
+                // The menu calls executeJavaScript, which throws before `dom-ready`.
+                if (!webview || !this.isReady(internalTabId)) break;
                 await showBrowserContextMenu({ model: this.model, webview, internalTabId, data });
                 break;
             }

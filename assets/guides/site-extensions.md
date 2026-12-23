@@ -48,6 +48,8 @@ A trusted extension may add a puzzle-piece **Site actions** button inside the ad
 left of Translate. Open it and choose an action for the current tab; a video action may ask you which video to
 open. Results can open Video, a text or grid editor, a link collection, or a notification. Actions
 are available only for the current trusted document and disappear when you navigate or revoke trust.
+On a page with a proxy or Tor route, a link result opens as a tab of the same page, videos and link
+lists are refused with a message, and Markdown opens as source.
 
 A page shares its main world with its extension, so page scripts can use the granted action
 capability. Opening a result may contact loopback or private network addresses. Redirects, media

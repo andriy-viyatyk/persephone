@@ -10,6 +10,8 @@ export interface DownloadsApi {
     saveDownloadAgain: (id: string) => Promise<void>;
     /** Delete a download whose save failed, with its held file. */
     discardDownload: (id: string) => Promise<void>;
+    /** Remove one finished entry from the list. */
+    removeDownload: (id: string) => Promise<void>;
     /** Clear finished entries of one scope: normal downloads, or one private page's (`privateOwnerId`). */
     clearCompletedDownloads: (privateOwnerId?: string) => Promise<void>;
 }

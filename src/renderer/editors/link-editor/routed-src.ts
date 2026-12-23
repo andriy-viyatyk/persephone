@@ -44,6 +44,11 @@ export function torImageRoute(partition: string, ready: boolean): ImageRoute {
     return { toUrl: (src) => routedUrl("tor-src", partition, src), ready, private: true };
 }
 
+/** A page without a route: remote sources are suppressed and nothing reaches the disk cache. */
+export function closedImageRoute(): ImageRoute {
+    return { toUrl: () => "", ready: false, private: true };
+}
+
 /**
  * Route through a proxied profile's session, by the token main issued for it.
  * `isPrivate` for a proxied Incognito page, which must leave no disk trace either.

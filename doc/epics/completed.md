@@ -1,3 +1,21 @@
+## EPIC-260 — Private browsing and guests
+
+Completed 2026-12-23. Roadmap item 2.2 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (BRW-1, BRW-2, BRW-3, BRW-5, BRW-7,
+every open BRW-B bug except B8, which does not exist on Electron 44.9.3). Main registers a guest once, when its `<webview>` attaches and before
+its first request (`guest-registration.ts`; the identity travels in `webpreferences`). `private-session.ts` opens and ends Tor and Incognito
+sessions with their page, window or renderer. `state.route` decides in the renderer what may load, and `will-attach-webview` refuses a browser
+partition without a route; a session whose proxy cannot be applied sits on a dead proxy. The network log has two readers, `forHost` and
+`forAgent`. `browser-partition.ts` owns partition strings and the permission-file key; strings and files are unchanged. No bridge change; 3 new
+messages in all 17 packs. Planned and implemented by Sonnet 5.6; plans and the whole code diff reviewed by Opus 5.6. Only the new and changed UI
+tests were run (user's rule): all passed; the full suite has not run on this code. [Epic doc](EPIC-260.md).
+
+- [x] US-2477: a network log that knows its page.
+- [x] US-2478: a guest is registered once, when it attaches.
+- [x] US-2479: main owns the life of a private session.
+- [x] US-2480: one fail-closed route state.
+- [x] US-2481: one module for browser partitions and profile keys.
+- [x] US-2482: popups that close, and small browser bugs.
+
 ## EPIC-259 — Catalog items
 
 Completed 2026-12-23. Roadmap item 2.1 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (CAT-1, CAT-2, CAT-7 with NAV-4,

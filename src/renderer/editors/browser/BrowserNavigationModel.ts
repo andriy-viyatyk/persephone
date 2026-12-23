@@ -1,4 +1,6 @@
 import { settings } from "../../api/settings";
+import { ui } from "../../api/ui";
+import { t } from "../../../shared/i18n/t";
 import { searchHistoryManager } from "./browser-search-history";
 import { isPrivateBrowserSession } from "./agent-access";
 import { isLoopbackHost } from "./url-display";
@@ -83,6 +85,8 @@ export class BrowserNavigationModel {
 
         const tab = this.model.activeTab;
         if (!tab) return;
+        // With no webview the URL is only kept on the tab; it loads through the route after Retry or Reconnect.
+        if (this.model.state.get().route.status === "failed") ui.notify(t("browser.routeNotReady"), "warning");
         this.model.state.update((state) => {
             const active = state.tabs.find((item) => item.id === tab.id);
             if (active) active.homeUrl = normalizedUrl;

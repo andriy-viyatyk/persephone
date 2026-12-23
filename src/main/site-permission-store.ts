@@ -1,6 +1,8 @@
 import type { Session } from "electron";
 import type { BrowserSitePermissionKey } from "../ipc/browser-ipc";
 import { JsonFileStore } from "./json-file-store";
+import { partitionOf } from "./browser/session-partitions";
+import { profileStorageKey } from "../shared/browser-partition";
 
 export type BrowserPermissionKey =
     | "camera" | "microphone" | "geolocation" | "notifications" | "midi" | "midiSysex"
@@ -19,7 +21,8 @@ export const PROMPTABLE = new Set<BrowserPermissionKey>([
     "clipboard-read", "idle-detection", "window-management", "speaker-selection",
 ]);
 export const EXTERNAL_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
-const SESSION_PROFILE_PATH = /[\\/]Partitions[\\/]browser-([^\\/]+)[\\/]?$/i;
+/** 80 name characters (the longest the permission endpoints accepted) × 9 (a 3-byte character as three %XX). */
+const PROFILE_KEY_MAX_LENGTH = 80 * 9;
 
 export function normalizeOrigin(value: string | undefined): string | undefined {
     if (!value) return undefined;
@@ -30,9 +33,15 @@ export function normalizeOrigin(value: string | undefined): string | undefined {
 }
 
 function isSafeProfileName(profile: string): boolean {
-    return profile.length <= 80
+    return profile.length <= PROFILE_KEY_MAX_LENGTH
         && !/[\\/]/.test(profile)
         && !Array.from(profile).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127);
+}
+
+/** The key a saved profile's decisions are filed under; undefined when they cannot be saved. */
+function savedKey(profileName: string): string | undefined {
+    const key = profileStorageKey(profileName);
+    return key !== undefined && key.length <= PROFILE_KEY_MAX_LENGTH ? key : undefined;
 }
 
 function sanitizePermissionStore(raw: unknown): PermissionStoreData | null {
@@ -73,7 +82,6 @@ export class SitePermissionStore {
         notice: "main.dataResetSitePermissions",
     });
     private readonly privateDecisions = new WeakMap<Session, Map<string, PermissionDecision>>();
-    private readonly sessionProfiles = new WeakMap<Session, string | null>();
     private readonly store: PermissionStoreData = { version: 1, profiles: Object.create(null) as PermissionStoreData["profiles"] };
     private appSession: Session | undefined;
     private fileAccessSession: Session | undefined;
@@ -88,7 +96,8 @@ export class SitePermissionStore {
     }
 
     get(ses: Session, origin: string, key: BrowserPermissionKey): PermissionDecision | undefined {
-        const profileName = this.profileNameFor(ses);
+        const profileName = this.profileKeyFor(ses);
+        if (profileName === undefined) return undefined;
         if (profileName !== null) return this.store.profiles[profileName]?.[origin]?.[key];
         return this.decisionMap(ses, profileName)?.get(storageKey(origin, key));
     }
@@ -105,7 +114,8 @@ export class SitePermissionStore {
     }
 
     reset(ses: Session, origin: string): boolean {
-        const profileName = this.profileNameFor(ses);
+        const profileName = this.profileKeyFor(ses);
+        if (profileName === undefined) return false;
         if (profileName === null) {
             const decisions = this.decisionMap(ses, profileName);
             for (const key of decisions?.keys() ?? []) {
@@ -130,7 +140,8 @@ export class SitePermissionStore {
         }
         if (origin === undefined) return [];
         const ses = sesOrProfile;
-        const profileName = this.profileNameFor(ses);
+        const profileName = this.profileKeyFor(ses);
+        if (profileName === undefined) return [];
         const decisions = profileName === null
             ? Array.from(this.decisionMap(ses, profileName)?.entries() ?? [])
             : Object.entries(this.store.profiles[profileName]?.[origin] ?? {});
@@ -179,17 +190,11 @@ export class SitePermissionStore {
         return this.isProtected(ses);
     }
 
-    profileNameFor(ses: Session): string | null {
-        let profile = this.sessionProfiles.get(ses);
-        if (profile !== undefined) return profile;
-        profile = null;
-        if (ses.isPersistent()) {
-            const storage = ses.getStoragePath();
-            const match = storage?.match(SESSION_PROFILE_PATH);
-            if (match) profile = match[1];
-        }
-        this.sessionProfiles.set(ses, profile);
-        return profile;
+    /** A saved profile's key, null for decisions kept in memory, undefined for an unknown session. */
+    profileKeyFor(ses: Session): string | null | undefined {
+        const partition = partitionOf(ses);
+        if (!partition) return undefined;
+        return partition.kind === "profile" ? savedKey(partition.profileName) ?? null : null;
     }
 
     private decisionMap(ses: Session, profileName: string | null): Map<string, PermissionDecision> | undefined {
@@ -221,7 +226,8 @@ export function setSitePermissionDecision(
     const origin = normalizeOrigin(originValue);
     if (!origin || sitePermissionStore.isProtectedSession(ses)
         || (decision !== "allow" && decision !== "block") || !isSitePermissionKey(key)) return false;
-    const profileName = sitePermissionStore.profileNameFor(ses);
+    const profileName = sitePermissionStore.profileKeyFor(ses);
+    if (profileName === undefined) return false;
     if (key.startsWith("openExternal:") && !sitePermissionStore.get(ses, origin, key)) return false;
     sitePermissionStore.set(ses, profileName, origin, key, decision);
     return true;
@@ -234,17 +240,22 @@ export function resetSitePermissionDecisions(ses: Session, originValue: string):
 }
 
 export function listProfilePermissionDecisions(profileName: string): Array<{ origin: string; permission: string; decision: PermissionDecision }> {
-    return sitePermissionStore.list(profileName) as Array<{ origin: string; permission: string; decision: PermissionDecision }>;
+    const key = savedKey(profileName);
+    if (key === undefined) return [];
+    return sitePermissionStore.list(key) as Array<{ origin: string; permission: string; decision: PermissionDecision }>;
 }
 
 export function hasSavedProfilePermissionDecisions(profileName: string): boolean {
-    return sitePermissionStore.hasSavedProfile(profileName);
+    const key = savedKey(profileName);
+    return key !== undefined && sitePermissionStore.hasSavedProfile(key);
 }
 
 export function removeProfilePermissionDecision(profileName: string, origin: string, permission: string): void {
-    sitePermissionStore.remove(profileName, origin, permission);
+    const key = savedKey(profileName);
+    if (key !== undefined) sitePermissionStore.remove(key, origin, permission);
 }
 
 export function clearProfilePermissionDecisions(profileName: string): void {
-    sitePermissionStore.remove(profileName);
+    const key = savedKey(profileName);
+    if (key !== undefined) sitePermissionStore.remove(key);
 }

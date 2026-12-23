@@ -158,7 +158,7 @@ extensions share one Git engine; toolsets and extensions now share one lifecycle
 applied per reader, so a new reader forgets them (BRW-B1).
 
 **Target:** one main-owned install record plus one `CatalogItemLifecycle` (CAT-1, CAT-2); a `PageNetworkLog` that knows its
-owner (BRW-1); private sessions owned by main (BRW-2).
+owner (BRW-1); private sessions owned by main (BRW-2); both done in EPIC-260.
 
 ### 3.8 Shared behavior without a shared owner
 
@@ -225,7 +225,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
 
 - **2.1 Catalog items: done** in [EPIC-259](../epics/EPIC-259.md): CAT-1 and CAT-2, with CAT-7 (NAV-4 without its file moves), all open
   CAT-B bugs (B1 to B6, B8 to B17) and CORE-B18. (CAT-6 and CAT-B7: done in EPIC-252.)
-- **2.2 Private browsing and guests:** BRW-1, BRW-2, BRW-3, BRW-5, BRW-7.
+- **2.2 Private browsing and guests: done** in [EPIC-260](../epics/EPIC-260.md): BRW-1, BRW-2, BRW-3, BRW-5 and BRW-7, with BRW-B3 to B7, B9, B10 and
+  B13 to B18. BRW-B8 does not exist on the pinned Electron.
 - **2.3 Script runs:** SCR-1, SCR-2, SCR-3.
 - **2.4 Dialogs and focus:** UI-1, UI-2, UI-4.
 - **2.5 App and service lifecycle:** MAIN-1, PLAT-1, PLAT-2, CORE-8.
@@ -392,14 +393,14 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CORE-B17](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | After a tab moves to another window, its old model stays alive and can overwrite the draft |
 | [CORE-B18](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-259) | Cut and paste of an item onto itself through two trees deletes it |
 | [BRW-B2](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-252) | Content opened out of a private page becomes an ordinary page that is saved to disk |
-| [BRW-B3](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | An Incognito or Tor session outlives its page when the page moves to another window or its window closes |
-| [BRW-B4](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A permission request made while a page is loading is denied, and its bar stays on screen but does nothing |
-| [BRW-B5](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | Saved site permissions of a profile with a capital letter or a space cannot be listed, revoked or deleted |
-| [BRW-B6](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | Results of a site action ignore the page's proxy or Tor route |
-| [BRW-B7](code-review-2026-12-21/05-browser.md) | Medium | Plausible | A Tor page stays usable when its proxy could not be set |
-| [BRW-B8](code-review-2026-12-21/05-browser.md) | Medium | Plausible | A page can use a permission of the site the user is going to |
-| [BRW-B9](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A same-document navigation cancels an open permission prompt |
-| [BRW-B10](code-review-2026-12-21/05-browser.md) | Medium | Confirmed | A page can open a popup window that the user cannot close |
+| [BRW-B3](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-260) | An Incognito or Tor session outlives its page when the page moves to another window or its window closes |
+| [BRW-B4](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-260) | A permission request made while a page is loading is denied, and its bar stays on screen but does nothing |
+| [BRW-B5](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-260) | Saved site permissions of a profile with a capital letter or a space cannot be listed, revoked or deleted |
+| [BRW-B6](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-260) | Results of a site action ignore the page's proxy or Tor route |
+| [BRW-B7](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-260) | A Tor page stays usable when its proxy could not be set |
+| [BRW-B8](code-review-2026-12-21/05-browser.md) | Medium | Not reproducible (EPIC-260) | A page can use a permission of the site the user is going to |
+| [BRW-B9](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-260) | A same-document navigation cancels an open permission prompt |
+| [BRW-B10](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-260) | A page can open a popup window that the user cannot close |
 | [BRW-B11](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-254) | Typing `localhost:3000` in the URL bar searches the web |
 | [BRW-B12](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-253) | A failed save destroys both the old file and the new download |
 | [AUT-B3](code-review-2026-12-21/06-automation-testing.md) | Medium | Fixed (EPIC-254) | A test file that fails to import can disappear, and an empty selection exits 0 |
@@ -487,12 +488,12 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CORE-B19](code-review-2026-12-21/04-renderer-core.md) | Low | Fixed (EPIC-257) | A pending settings or side-menu change is lost when the file reloads first |
 | [CORE-B20](code-review-2026-12-21/04-renderer-core.md) | Low | Confirmed | `app.fs.delete()` and `mkdir()` hide failures; a "moved" file can stay behind |
 | [CORE-B21](code-review-2026-12-21/04-renderer-core.md) | Low | Confirmed | Changing the script library folder twice quickly can leave the old folder active |
-| [BRW-B13](code-review-2026-12-21/05-browser.md) | Low | Confirmed | Clicking a link to a blocked address sends the tab back one page |
-| [BRW-B14](code-review-2026-12-21/05-browser.md) | Low | Confirmed | A page can renew its free automatic download by reloading itself |
-| [BRW-B15](code-review-2026-12-21/05-browser.md) | Low | Confirmed | hls.js requests with custom headers are never cancelled |
-| [BRW-B16](code-review-2026-12-21/05-browser.md) | Low | Confirmed | "Allow" for blocked popups does nothing when a popup window asked |
-| [BRW-B17](code-review-2026-12-21/05-browser.md) | Low | Confirmed | The dismiss button of one failed download clears the whole list |
-| [BRW-B18](code-review-2026-12-21/05-browser.md) | Low | Plausible | Tor pages can reach services on the user's own machine directly |
+| [BRW-B13](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | Clicking a link to a blocked address sends the tab back one page |
+| [BRW-B14](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | A page can renew its free automatic download by reloading itself |
+| [BRW-B15](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | hls.js requests with custom headers are never cancelled |
+| [BRW-B16](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | "Allow" for blocked popups does nothing when a popup window asked |
+| [BRW-B17](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | The dismiss button of one failed download clears the whole list |
+| [BRW-B18](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | Tor pages can reach services on the user's own machine directly |
 | [AUT-B13](code-review-2026-12-21/06-automation-testing.md) | Low | Confirmed | Response bodies of cross-site iframes are never returned |
 | [AUT-B18](code-review-2026-12-21/06-automation-testing.md) | Low | Confirmed | Hook and file-cleanup failures are missing from the suite report |
 | [AUT-B19](code-review-2026-12-21/06-automation-testing.md) | Low | Plausible | Two quick main-process rebuilds can start two dev apps |

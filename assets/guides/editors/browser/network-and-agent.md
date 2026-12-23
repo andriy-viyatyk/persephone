@@ -34,9 +34,13 @@ exception is the resources list opened by **Show Resources** (in the page menu o
 is a separate Link page outside the profile's session, so on a Tor or proxied page its tiles show no
 thumbnails rather than loading them directly, and opening an entry from it uses your normal connection.
 
-Local addresses (`localhost` and link-local addresses) are never sent through the proxy, matching
-ordinary browser behavior; routing them to a remote proxy would only break local development without
-adding privacy. WebRTC on a proxied or Tor page — and in any pop-up window it opens — is restricted
+A site action's result stays on the route of a Tor or proxied page: a link opens as a tab of the same
+page, videos and link lists are refused with a message, and Markdown opens as source.
+
+On a proxied profile and on a proxied Incognito page, local addresses (`localhost` and link-local
+addresses) are not sent through the proxy, as in ordinary browsers, so local development keeps
+working. A **Browser (Tor)** page is different: it sends them to Tor, which refuses them, so it cannot
+open a service on your own computer. WebRTC on a proxied or Tor page — and in any pop-up window it opens — is restricted
 to the proxy connection, so it cannot reveal your local or public IP address outside it.
 
 Proxied, Incognito and Tor pages never send a TLS client certificate (for example a smart-card or
@@ -102,8 +106,9 @@ setting is invalid shows an error panel instead of any webview — fix the setti
   click or type in it, one per click; anything else is blocked and counted in the blocked-popup bar
   ([layout](layout.md#when-popups-are-blocked)). A pop-up window fits on your screen, and its title
   starts with the site that controls it, for example `https://accounts.example.com — Sign in`.
-- **Downloads.** A page may start one download on its own; each further download needs a click in the
-  page, and a page that tries to download several files automatically is stopped with a notification.
+- **Downloads.** A page may start one download on its own for each site; each further download needs a
+  click in the page. A page that reloads or redirects itself does not get a new free download; one
+  comes back when you navigate yourself or follow a click. A page that tries to download several files automatically is stopped with a notification.
   Save dialogs from one page open one after another, and a download waiting for its Save dialog pauses
   after 32 MB until you choose where to save it. Saving over an existing file replaces it only once
   the new file is complete; a read-only file, or one open in another program, cannot be replaced. When
@@ -114,7 +119,8 @@ setting is invalid shows an error panel instead of any webview — fix the setti
   tick **Prevent this page from creating additional dialogs**.
 - **Leaving a page with unsaved changes.** When the page asks before you leave it, choose **Leave** to
   continue to where you were going or **Cancel** to stay. The question does not block the rest of
-  Persephone while it is open.
+  Persephone while it is open. When you close a pop-up window whose page asks this, the question comes
+  once: after **Cancel**, the next close closes the window.
 - **Page titles** longer than 1,024 characters are shortened.
 
 After a restart, only the active browser tab loads immediately. Other tabs retain their saved titles and icons and load when first activated; subsequent switches keep them loaded. A tab's muted setting is also restored.

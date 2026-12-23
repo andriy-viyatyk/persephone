@@ -269,6 +269,24 @@ written; the doc carries the research notes.
 - [ ] **`shellNotify` writes a file named `$null` into the current folder:** `cmd` reads its `2>$null` as a redirect
   (`src/main/browser-registration-windows.ts`). (US-2442)
 
+### Follow-ups from US-2482 (popups and small browser bugs)
+
+- [ ] **A navigation or reload inside a popup whose page has `beforeunload` is cancelled silently.** It needs a replay
+  intent for popup windows. (US-2482)
+- [ ] **"Allow" grants nothing for an `about:blank` popup or tab written by its opener:** `BrowserPopupGate.grant()` takes
+  the origin from the URL. Needs `mainFrame.origin`. (US-2482)
+- [ ] **`NodeFetchHlsLoader` ignores the hls.js load-policy timeouts and `onProgress`;** `nodeFetch`'s 30 s idle timeout
+  applies. (US-2482)
+- [ ] **`nodeFetch` never removes the abort listeners it adds to a signal;** harmless with one signal per load. (US-2482)
+
+### Follow-ups from EPIC-260 (private browsing and guests)
+
+- [ ] **Site permissions of a profile deleted before v5.0.26 stay in `browser-permissions.json`** and apply to a new profile with the same
+  name. They are listed and can be revoked now; a cleanup would compare the keys with the profile list. (US-2481)
+- [ ] **Each browser session window logs `permission-denied` once,** probably because it sends the capability preferences, which main accepts
+  only from app windows. Harmless; the caller was not traced. (EPIC-260)
+- [ ] **The Linux runner cannot run `boards/sessions`:** a session host cannot declare a port, so the test server needs port 80. (EPIC-260)
+
 ### Test runner follow-ups from US-2327
 
 - ai-vision resolver: give `No item ... in ...` a `no-item` code so the test runner can drop `isNoItemError`'s text

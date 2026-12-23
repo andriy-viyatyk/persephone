@@ -1,10 +1,11 @@
 /**
  * Session proxy primitives shared by Tor mode and proxied browser profiles.
  *
- * Both put an Electron session behind a single proxy with no direct fallback
- * and no bypass rules beyond Chromium's implicit loopback/link-local ones, and
- * both look up the egress address through that same session — a main-process
- * or renderer fetch would go out unproxied and report the user's real IP.
+ * Both put an Electron session behind a single proxy with no direct fallback,
+ * and both look up the egress address through that same session — a main-process
+ * or renderer fetch would go out unproxied and report the user's real IP. The
+ * caller chooses the bypass rule: Tor sends loopback to the proxy too
+ * (`PROXY_LOOPBACK_TOO`); proxied profiles keep Chromium's loopback exception.
  */
 import type { Session } from "electron";
 import type { EgressIpInfo } from "../ipc/browser-network-ipc";
@@ -19,15 +20,22 @@ const GEO_URLS = [
 ];
 
 /**
+ * Removes Chromium's implicit rule that sends loopback and link-local destinations direct, so a page cannot reach the
+ * own machine around the proxy. Tor passes it. Proxied profiles and Incognito pass "" and keep the exception, which
+ * local development needs.
+ */
+export const PROXY_LOOPBACK_TOO = "<-loopback>";
+
+/**
  * Point `ses` at exactly one proxy, then drop pooled connections so nothing
  * keeps flowing over the previous route.
  *
- * `proxyBypassRules: ""` adds no bypass; Chromium still sends loopback and
- * link-local destinations direct. No `direct://` fallback is ever appended, so an
- * unreachable proxy fails closed with ERR_PROXY/SOCKS_CONNECTION_FAILED.
+ * `proxyBypassRules` is the caller's choice (`""` or `PROXY_LOOPBACK_TOO`). No
+ * `direct://` fallback is ever appended, so an unreachable proxy fails closed
+ * with ERR_PROXY/SOCKS_CONNECTION_FAILED.
  */
-export async function applySessionProxy(ses: Session, proxyRules: string): Promise<void> {
-    await ses.setProxy({ mode: "fixed_servers", proxyRules, proxyBypassRules: "" });
+export async function applySessionProxy(ses: Session, proxyRules: string, proxyBypassRules: string): Promise<void> {
+    await ses.setProxy({ mode: "fixed_servers", proxyRules, proxyBypassRules });
     await ses.closeAllConnections();
 }
 

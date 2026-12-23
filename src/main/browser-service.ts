@@ -1,24 +1,23 @@
-import { PAGE_ZOOM_DEFAULT, isValidPageZoom } from "../shared/browser-zoom";
+import { isValidPageZoom } from "../shared/browser-zoom";
 /**
  * Main process browser service.
  *
- * Manages webContents for browser tab webviews. When a renderer registers
- * a webview by its webContentsId, this service attaches event listeners
- * on the actual webContents and relays events back to the renderer via IPC.
+ * Manages webContents for browser tab webviews. A guest is registered when its
+ * `<webview>` attaches (`browser/guest-registration.ts`): event listeners on the
+ * actual webContents relay events back to the renderer via IPC.
  * This provides reliable navigation and lifecycle events compared to the
  * <webview> DOM element's event API.
  *
  * Registration key is `${tabId}/${internalTabId}` to support multiple
  * internal browser tabs per persephone page tab.
  */
-import { app, BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, session, webContents } from "electron";
+import { app, IpcMainEvent, IpcMainInvokeEvent, session } from "electron";
 import { globalMuteService } from "./global-mute-service";
-import { openWindows } from "./open-windows";
 import { collectDom, collectLoadedResources } from "./browser-dom-snapshot";
-import { BrowserGuest, BrowserGuestHostHooks } from "./browser/BrowserGuest";
+import type { BrowserGuest } from "./browser/BrowserGuest";
+import { createGuestHostHooks, GuestAttachPairing } from "./browser/guest-registration";
 import { browserGuests } from "./browser/BrowserGuestRegistry";
 import { unseenMode } from "./unseen-mode";
-import { browserPopups } from "./browser/BrowserPopupRegistry";
 import { pageOwnerOf } from "./browser/page-owner";
 import { guardBrowserGuestAtCreation, guardBrowserPopupAtCreation } from "./browser/navigation-scheme-guards";
 import { applyPageDialogPreferences } from "./browser/page-dialog-guard";
@@ -31,12 +30,13 @@ import {
     SetBrowserSitePermissionRequest,
     BrowserSitePermissions,
 } from "../ipc/browser-ipc";
-import { clearNetworkLog } from "./network-logger";
-import { clearCdpTargetState } from "./cdp-service";
 import { appPartition, fileAccessPersistPartition } from "./constants";
 import { clearProfilePermissionDecisions, getSitePermissionEntries, hasSavedProfilePermissionDecisions, listProfilePermissionDecisions, removeProfilePermissionDecision, resetSitePermissionDecisions, setSitePermissionDecision } from "./site-permission-store";
-import { resolvePermissionRequest, settlePermissionRequestsForWebContents } from "./permission-policy-service";
+import { resolvePermissionRequest } from "./permission-policy-service";
 import { isPersistentBrowserProfilePartition } from "./browser/browser-partition-policy";
+import { sessionFor } from "./browser/session-partitions";
+import { browserNetworkService } from "./browser-network-service";
+import { parseBrowserPartition } from "../shared/browser-partition";
 import { registerSiteExtensionRequestSession } from "./site-extension-request-service";
 
 // Track sessions whose User-Agent has already been cleaned
@@ -84,64 +84,18 @@ async function exitHtmlFullscreen(key: string): Promise<void> {
     await browserGuests.get(key)?.exitHtmlFullscreen();
 }
 
+/** `dom-ready` of a guest the sender hosts: its page id and zoom. Never creates a guest. */
 function registerWebview(event: IpcMainEvent, request: BrowserRegisterRequest): void {
-    const { tabId, pageId, internalTabId, webContentsId } = request;
-    const key = browserGuestKey(tabId, internalTabId);
-    const contents = webContents.fromId(webContentsId);
-    if (!contents || contents.isDestroyed() || contents.hostWebContents !== event.sender) return;
-    const previous = browserGuests.get(key);
-    if (previous && previous.senderWebContents !== event.sender) return;
-    if (previous && previous.webContents.id !== webContentsId) browserPopups.closeOwned(key, event.sender);
-    browserGuests.unregister(key, { keepCdpState: previous?.webContents.id === webContentsId });
-
-    const sender = event.sender;
-    const hostHooks: BrowserGuestHostHooks = {
-        markGuestTransition: (guestSender) => {
-            const win = BrowserWindow.fromWebContents(guestSender);
-            if (win) openWindows.findByWindow(win)?.hostFullscreen.markGuestTransition(guestSender);
-        },
-        getHostFullscreenIntent: (guestSender) => {
-            const win = BrowserWindow.fromWebContents(guestSender);
-            if (!win) return false;
-            const owner = openWindows.findByWindow(win);
-            return owner ? owner.hostFullscreen.getHostFullscreenIntent() : !win.isDestroyed() && win.isFullScreen();
-        },
-        releaseHostFullscreen: (guestSender) => {
-            const win = BrowserWindow.fromWebContents(guestSender);
-            if (win) openWindows.findByWindow(win)?.hostFullscreen.releaseWindowFullscreen(guestSender);
-        },
-    };
-    const guest = new BrowserGuest({
-        key, tabId, pageId, internalTabId, webContents: contents, senderWebContents: sender, previous: previous?.webContents.id === webContentsId ? previous : undefined,
-        zoomPercent: validZoomPercent(request.zoomPercent) ? request.zoomPercent : PAGE_ZOOM_DEFAULT,
-        hooks: {
-            host: hostHooks,
-            forwardVoiceTypingInput: (parentWindow, inputEvent, input, guestContents) =>
-                openWindows.findByWindow(parentWindow)?.handleGuestVoiceTypingInput(inputEvent, input, guestContents),
-            settlePermissionRequests: settlePermissionRequestsForWebContents,
-            clearNetworkLog,
-            clearCdpTargetState,
-            removeFromRegistry: (current) => browserGuests.removeIfCurrent(current),
-            unregisterFromRegistry: (current) => browserGuests.unregister(current.key),
-            isCurrent: (current) => browserGuests.get(current.key) === current,
-            registerPopup: (window, rootKey, openerId, opener, popupSender, activation) => browserPopups.register({ window, rootKey, openerId, immediateOpener: opener, sender: popupSender, activation }),
-            sendPopupEvent: (rootKey, popupSender, type, data) => browserPopups.sendEvent(rootKey, popupSender, type, data),
-        },
-    });
-    browserGuests.register(guest);
-    guest.attach();
-    browserGuests.watchSender(sender, () => {
-        BrowserWindow.fromWebContents(sender)?.on("blur", () => {
-            for (const [, current] of browserGuests.entries()) {
-                if (current.senderWebContents === sender) current.releaseLostPress("window focus loss");
-            }
-        });
-    });
+    const guest = browserGuests.owned(browserGuestKey(request.tabId, request.internalTabId), event.sender);
+    if (!guest || guest.webContents.id !== request.webContentsId) return;
+    guest.pageId = request.pageId;
+    if (validZoomPercent(request.zoomPercent)) guest.zoomPercent = request.zoomPercent;
     guest.applyZoom();
 }
 
-function unregisterWebview(key: string, options: { keepCdpState?: boolean } = {}): void {
-    browserGuests.unregister(key, options);
+/** A late message from another window cannot drop a page: only the guest's own host may. */
+function unregisterWebview(event: IpcMainEvent, key: string): void {
+    browserGuests.owned(key, event.sender)?.dispose();
 }
 
 /**
@@ -152,9 +106,18 @@ export function initializeBrowserService(): void {
         const type = contents.getType();
         if (type === "webview") guardBrowserGuestAtCreation(contents);
         else if (type === "window" && pageOwnerOf(contents)?.kind === "pending") guardBrowserPopupAtCreation(contents);
-        contents.on("will-attach-webview", (_event, webPreferences, params) => {
+        const pairing = new GuestAttachPairing(contents, createGuestHostHooks());
+        contents.on("will-attach-webview", (event, webPreferences, params) => {
             let argumentsList = webPreferences.additionalArguments || [];
             const browserPreload = typeof params.preload === "string" && params.preload.toLowerCase().includes("preload-webview");
+            pairing.expect(webPreferences, browserPreload); // first: the identity never reaches the guest
+            const partition = webPreferences.partition ?? params.partition ?? "";
+            // Second guard behind the view, which mounts no webview without a route. The partition is not logged.
+            if (!browserNetworkService.mayHostGuest(partition)) {
+                console.warn("[browser] refused a webview on a partition whose route was never set");
+                event.preventDefault();
+                return;
+            }
             if (browserPreload) {
                 webPreferences.nodeIntegrationInSubFrames = true;
                 webPreferences.contextIsolation = true;
@@ -172,6 +135,7 @@ export function initializeBrowserService(): void {
                 ];
                 argumentsList = webPreferences.additionalArguments;
             }
+            if (parseBrowserPartition(partition)) sessionFor(partition);
             if (!isPersistentBrowserProfilePartition(params.partition)) {
                 if (argumentsList.includes("--persephone-webmcp-enabled")) {
                     webPreferences.additionalArguments = argumentsList.filter(
@@ -212,8 +176,7 @@ function isBrowserPermissionSession(registration: BrowserGuest): boolean {
 }
 
 function validProfileName(name: unknown): name is string {
-    return typeof name === "string" && name.trim().length > 0 && name.length <= 80 && !/[\\/]/.test(name)
-        && !Array.from(name).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127);
+    return typeof name === "string" && name.trim().length > 0;
 }
 
 export const browserService = {
@@ -279,7 +242,7 @@ export const browserService = {
         return true;
     },
     registerWebview(event: Electron.IpcMainEvent, request: BrowserRegisterRequest): void { registerWebview(event, request); },
-    unregisterWebview(key: string): void { unregisterWebview(key); },
+    unregisterWebview(event: Electron.IpcMainEvent, key: string): void { unregisterWebview(event, key); },
     setAudioMuted(key: string, muted: boolean): void {
         const registration = browserGuests.get(key);
         if (registration && !registration.webContents.isDestroyed()) globalMuteService.setLocalMuted(registration.webContents, muted);
@@ -294,7 +257,7 @@ export const browserService = {
             console.warn(`[IPC] Rejected invalid partition for ${BrowserChannel.clearProfileData}`);
             return;
         }
-        const ses = session.fromPartition(partition);
+        const ses = sessionFor(partition);
         await ses.clearStorageData();
         await ses.clearCache();
     },
@@ -303,7 +266,7 @@ export const browserService = {
             console.warn(`[IPC] Rejected invalid partition for ${BrowserChannel.clearCache}`);
             return;
         }
-        const ses = session.fromPartition(partition);
+        const ses = sessionFor(partition);
         // Page caches only — cookies, localStorage, IndexedDB and File System are site data and stay.
         await Promise.all([
             ses.clearCache(),

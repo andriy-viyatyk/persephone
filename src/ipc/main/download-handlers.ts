@@ -12,6 +12,7 @@ export function initDownloadHandlers(): void {
         // Not awaited: the reply must not be held while the Save dialog is open.
         saveDownloadAgain: async (event: IpcMainEvent, id: string) => { void downloadService.saveAgain(id, event.sender); },
         discardDownload: async (event: IpcMainEvent, id: string) => downloadService.discardDownload(id, event.sender),
+        removeDownload: async (event: IpcMainEvent, id: string) => downloadService.removeDownload(id, event.sender),
         clearCompletedDownloads: async (_event: IpcMainEvent, privateOwnerId?: string) =>
             downloadService.clearCompleted(typeof privateOwnerId === "string" ? privateOwnerId : undefined),
     });

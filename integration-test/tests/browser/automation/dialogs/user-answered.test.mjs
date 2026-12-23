@@ -1,75 +1,10 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { test } from "../../../../lib/context.mjs";
+import { mainProcessId, pressOk } from "../../../helpers/native-box.mjs";
 import { closeBrowserPage, fixturePage, openBrowserPage } from "../../helpers.mjs";
 
 const ARM_DELAY_MS = 3500; // longer than the 2 s automation window of the arming call
 const BOX_TIMEOUT_MS = 10000;
 const DIALOG = { dialog: true };
-
-// Presses OK on the native box. Only a visible #32770 window with this title that belongs to the
-// test instance's main process is ever touched.
-const PRESS_OK_SCRIPT = `
-$ErrorActionPreference = 'Stop'
-Add-Type @'
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Text;
-public static class UiTestBox {
-    delegate bool EnumProc(IntPtr window, IntPtr param);
-    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc callback, IntPtr param);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder text, int max);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
-    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
-    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
-    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
-    public static bool Matches(IntPtr window, string title, uint processId) {
-        uint owner;
-        GetWindowThreadProcessId(window, out owner);
-        if (owner != processId || !IsWindowVisible(window)) return false;
-        var name = new StringBuilder(256);
-        GetClassName(window, name, name.Capacity);
-        var text = new StringBuilder(1024);
-        GetWindowText(window, text, text.Capacity);
-        return name.ToString() == "#32770" && text.ToString() == title;
-    }
-    public static IntPtr[] Find(string title, uint processId) {
-        var found = new List<IntPtr>();
-        EnumWindows((window, param) => { if (Matches(window, title, processId)) found.Add(window); return true; }, IntPtr.Zero);
-        return found.ToArray();
-    }
-    public static void Press(IntPtr window, string title, uint processId, uint message, int button) {
-        if (Matches(window, title, processId)) PostMessage(window, message, new IntPtr(button), IntPtr.Zero);
-    }
-}
-'@
-$title = $env:UITEST_BOX_TITLE
-$owner = [uint32]$env:UITEST_BOX_PID
-$boxes = @([UiTestBox]::Find($title, $owner))
-if ($boxes.Count -ne 1) { throw "Expected one native box titled '$title' in process $owner, found $($boxes.Count)." }
-$box = $boxes[0]
-# WM_COMMAND IDOK, then TDM_CLICK_BUTTON for Electron's first custom button.
-foreach ($attempt in @(@(0x0111, 1), @(0x0466, 100))) {
-    [UiTestBox]::Press($box, $title, $owner, $attempt[0], $attempt[1])
-    Start-Sleep -Milliseconds 700
-    if (-not [UiTestBox]::Matches($box, $title, $owner)) { exit 0 }
-}
-throw "The native box titled '$title' did not close."
-`;
-
-async function mainProcessId(ctx) {
-    const snapshot = await ctx.app.main.runtime.processes;
-    const main = snapshot.processes.find((entry) => entry.type === "Browser");
-    if (!Number.isInteger(main?.pid) || main.pid <= 0) throw new Error("The test app did not report its main process id.");
-    return main.pid;
-}
-
-async function pressOk(title, processId) {
-    await promisify(execFile)("powershell.exe",
-        ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(PRESS_OK_SCRIPT, "utf16le").toString("base64")],
-        { env: { ...process.env, UITEST_BOX_TITLE: title, UITEST_BOX_PID: String(processId) }, windowsHide: true, timeout: 30000 });
-}
 
 const boxOpen = (ctx) => ctx.call("windows[0].nativeDialog.open", undefined, DIALOG);
 const waitForBox = (ctx, open) => ctx.waitFor("windows[0].nativeDialog.open", (value) => value === open,

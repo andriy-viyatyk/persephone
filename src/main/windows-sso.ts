@@ -3,8 +3,9 @@
 // On an Entra-joined device, Conditional Access can require proof that the sign-in comes from
 // that device. Edge, Chrome and Firefox get it from Windows (IProofOfPossessionCookieInfoManager)
 // and send it with requests to the Microsoft sign-in origins. Persephone gets it through the
-// `sso-cookies` subcommand of persephone-snip.exe (snip-tool/src/sso_cookies.rs) and adds it in
-// the network logger's request hook, the only onBeforeSendHeaders listener a session can have.
+// `sso-cookies` subcommand of persephone-snip.exe (snip-tool/src/sso_cookies.rs). The proof is added
+// by the request hook in session-request-hooks.ts, the only onBeforeSendHeaders listener a session
+// can have.
 //
 // The returned values are credentials: they are never logged, cached, stored or sent to the
 // renderer, and the request log records the headers with them removed.
@@ -12,6 +13,8 @@
 import { spawn } from "child_process";
 import type { Session } from "electron";
 import { getSnipToolPath } from "./snip-service";
+import { partitionOf } from "./browser/session-partitions";
+import { profileStorageKey } from "../shared/browser-partition";
 
 /** Exact origins that receive the proof — Chromium's defaults for its Windows SSO provider. */
 const SSO_ORIGINS = new Set(["https://login.microsoftonline.com", "https://login.live.com"]);
@@ -20,9 +23,6 @@ const SSO_ORIGINS = new Set(["https://login.microsoftonline.com", "https://login
 const SSO_TIMEOUT_MS = 3000;
 
 let enabled = false;
-
-/** Session → whether it belongs to a normal (saved) browser profile. */
-const eligibleSessions = new WeakMap<Session, boolean>();
 
 interface SsoCookie {
     name: string;
@@ -37,16 +37,11 @@ export function setWindowsSsoEnabled(value: boolean): void {
 /**
  * Only browser profile sessions (`persist:browser-<profile>`) qualify. Incognito and Tor
  * partitions are in-memory, and the app's own sessions live elsewhere, so both are excluded
- * by the session itself rather than by anything a page reports.
+ * by the session's remembered partition rather than by anything a page reports.
  */
 function isEligibleSession(ses: Session): boolean {
-    let eligible = eligibleSessions.get(ses);
-    if (eligible === undefined) {
-        const storage = ses.isPersistent() ? ses.getStoragePath() : null;
-        eligible = !!storage && /[\\/]Partitions[\\/]browser-[^\\/]+[\\/]?$/i.test(storage);
-        eligibleSessions.set(ses, eligible);
-    }
-    return eligible;
+    const partition = partitionOf(ses);
+    return partition?.kind === "profile" && profileStorageKey(partition.profileName) !== undefined;
 }
 
 /** Whether this request should carry the Windows sign-in proof. */

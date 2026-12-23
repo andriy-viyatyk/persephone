@@ -18,7 +18,7 @@ import {
     createBrowserPermissionPromptHandler,
     sendBrowserAiVisionSignal,
 } from "./browser-service-composition";
-import { isPrivateRegistrationKey, logAttributionOf, pageOwnerOfId, webContentsForRegistrationKey } from "./browser/page-owner";
+import { logPageOfId, webContentsForRegistrationKey } from "./browser/page-owner";
 import { initializeBrowserNetworkService, registerProfileSrcProtocol } from "./browser-network-service";
 import { BoardServiceBackend } from "./board-service-backend";
 import { capabilityRouter } from "./capability-router";
@@ -30,6 +30,7 @@ import { initHtmlPreviewProtocol } from "./html-preview-protocol";
 import { getBoardRootForHost, initBoardProtocol } from "./board-protocol-service";
 import { initializeRecordingService } from "./recording-service";
 import { initNetworkLogger } from "./network-logger";
+import { initSessionRequestHooks } from "./session-request-hooks";
 import { startTestModeLog, disposeTestModeLog } from "./test-mode/TestModeLog";
 import { moduleServiceSupervisor } from "./module-service-supervisor";
 import { shutdownClipboard } from "./clipboard-service";
@@ -101,10 +102,8 @@ const browserCompositionDependencies = {
         onAiVisionSignal: sendBrowserAiVisionSignal,
     },
     networkLogger: {
-        resolveWebContentsId: (id: number) => pageOwnerOfId(id)?.registrationKey,
-        resolveAttribution: (id: number) => logAttributionOf(pageOwnerOfId(id)),
+        resolvePage: logPageOfId,
         resolveResponseBodies: resolveNetworkResponseBodies,
-        isPrivateKey: isPrivateRegistrationKey,
     },
 };
 
@@ -121,6 +120,7 @@ function startBrowserComposition(dependencies: typeof browserCompositionDependen
     initializeBrowserService();
     startCdpService(dependencies.cdp);
     initNetworkLogger(dependencies.networkLogger);
+    initSessionRequestHooks();
 }
 
 const mainServiceTable: readonly MainServiceRow[] = [

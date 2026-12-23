@@ -1,6 +1,5 @@
 const { ipcRenderer } = require("electron");
 import { settings } from "../../api/settings";
-import { windowClosing } from "../../core/state/events";
 import { TorChannel, TorStatus } from "../../../ipc/tor-ipc";
 import { errMessage } from "../../../shared/utils";
 import type { BrowserEditor } from "./BrowserEditor";
@@ -8,14 +7,12 @@ import { DisposableStore } from "../../../shared/disposable-store";
 
 /** Owns Tor arming, daemon listeners, reconnect, and cleanup for one browser editor page. */
 export class BrowserTorModel {
-    private torArmed = false;
     private readonly disposables = new DisposableStore();
     private readonly overlayHideTimers = new Set<ReturnType<typeof setTimeout>>();
     private lifecycleGeneration = 0;
     private disposed = false;
 
     constructor(readonly model: BrowserEditor) {
-        this.disposables.add(windowClosing.subscribe(() => this.handleWindowClosing()));
         this.disposables.add(() => {
             ipcRenderer.removeListener(TorChannel.log, this.torLogListener);
             ipcRenderer.removeListener(TorChannel.status, this.torStatusListener);
@@ -30,10 +27,15 @@ export class BrowserTorModel {
 
     /** Put this page's partition behind the SOCKS proxy before anything can load. */
     armProxy = async (): Promise<void> => {
-        if (this.torArmed) return;
+        if (this.model.state.get().route.status === "ready") return;
         const socksPort = settings.get("tor.socks-port");
-        await ipcRenderer.invoke(TorChannel.arm, socksPort, this.model.partition);
-        this.torArmed = true;
+        try {
+            await ipcRenderer.invoke(TorChannel.arm, socksPort, this.model.partition);
+        } catch (error) {
+            this.model.state.update((s) => { s.route = { status: "failed", error: errMessage(error) }; });
+            throw error;
+        }
+        this.model.state.update((s) => { s.route = { status: "ready" }; });
     };
 
     /** Start Tor proxy for this page's partition. Shows overlay with progress. */
@@ -140,12 +142,4 @@ export class BrowserTorModel {
         }, 500);
         this.overlayHideTimers.add(timer);
     }
-
-    private handleWindowClosing = () => {
-        if (this.model.state.get().isTor) {
-            ipcRenderer.removeListener(TorChannel.log, this.torLogListener);
-            ipcRenderer.removeListener(TorChannel.status, this.torStatusListener);
-            ipcRenderer.invoke(TorChannel.stop, this.model.partition);
-        }
-    };
 }

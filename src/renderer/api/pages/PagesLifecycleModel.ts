@@ -4,6 +4,7 @@ import type { PagesModel } from "./PagesModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import { EditorView, PageDescriptor } from "../../../shared/types";
 import { t } from "../../../shared/i18n/t";
+import { errMessage } from "../../../shared/utils";
 import { cleanForStorage } from "../../../shared/link-data";
 import type { ILinkData } from "../../../shared/link-data";
 import { newTextFileModel } from "../../editors/content-host/TextFileModel";
@@ -605,12 +606,23 @@ export class PagesLifecycleModel {
         // The target owns the drafts from here; both branches leave the source models alive.
         for (const editor of page.editors) editor.contentHost?.handOver();
 
+        // Both branches: the last window may only be hidden to the tray, so this renderer lives on.
+        const releaseMoved = (): void => {
+            for (const editor of [...page.editors]) {
+                void editor.releaseMovedOut().catch((error: unknown) => {
+                    console.warn("[page] move release:", errMessage(error));
+                });
+            }
+        };
+
         if (closeWindow) {
             this.model.removePage(page, { save: "debounced", ensureActivePage: false });
+            releaseMoved();
             api.closeWindow();
         } else {
             this.model.detachPage(page);
             this.model.removePage(page);
+            releaseMoved();
             // Keep-alive editors (busy Board) never transfer their
             // processes to the target window: the page is re-created there from
             // its descriptor, so the source-side model would otherwise leak —
