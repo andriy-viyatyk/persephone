@@ -2,8 +2,9 @@
 
 ## Status
 
-**Status:** Active
+**Status:** Completed
 **Created:** 2026-12-23
+**Completed:** 2026-12-23
 
 ## Overview
 
@@ -24,7 +25,7 @@ changes nothing else; only the last part also splits one class.
 | [US-2527](../tasks/US-2527-browser-editor-folders/README.md) | Subfolders in `editors/browser/` | BRW-8 | Done |
 | [US-2528](../tasks/US-2528-renderer-api-folders/README.md) | Subfolders in `renderer/api/` | CORE-10 | Done |
 | [US-2529](../tasks/US-2529-main-process-folders/README.md) | Group the root of `src/main/` | MAIN-3 | Done |
-| US-2530 | Neutral catalog code in neutral places | CAT-5 | Planned |
+| [US-2530](../tasks/US-2530-neutral-catalog-code/README.md) | Neutral catalog code in neutral places | CAT-5 | Done |
 
 One commit per task, in this order.
 
@@ -49,3 +50,21 @@ One commit per task, in this order.
 - Epic created at commit `497446d5b`.
 - US-2528: a sixth folder `module-service/` was added to the review's five; it mirrors `src/main/module-service/`.
 - US-2529: `core/`, `terminal/`, `downloads/`, `permissions/` and `site-extensions/` were added to the review's table; the task document says why.
+- US-2530: the source service cannot know the board catalog, but a new source is accepted only after its first board refresh. So the service states
+  what it needs as an interface (`CatalogSourceContent`), and the board half implements it and connects itself.
+
+## Results
+
+- 253 plain moves in the first three tasks. The production build after each is the same as before (525 files); after US-2529 two files differ in
+  comments that name source paths.
+- US-2530: seven files moved or got a new name, and `CatalogService` was split. Only `main.js` differs because of the split.
+- Two existing UI tests, unchanged, passed on the production build: "Search in Folder limits content results to the selected folder" (it uses the
+  moved search worker) and "board tags are fetched and pruned when the upstream release tag is removed".
+- Live in the development app: a web page in the browser editor, theme, settings, Menu Bar, and the whole life of a catalog source from a local
+  fixture repository.
+
+## Known limits
+
+- The full UI suite has not run on this code. Areas closest to the changes: `boards/catalog`, `tools/catalog`, `tools/tools-hub`.
+- Publishing and releasing a toolset or site extension after US-2530 was checked by reading and by the policy values, not by running.
+- Finished tasks, finished epics and archived reviews name the old paths.

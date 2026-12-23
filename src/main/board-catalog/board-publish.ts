@@ -11,14 +11,14 @@ import {
 } from "../../shared/board/board-publish";
 import { codedError } from "../../shared/coded-error";
 import { runGitInDirectory } from "../git/git-runner";
-import { boardCatalogService } from "./catalog-service";
-import { catalogOperationQueue } from "./catalog-operation-queue";
-import { catalogRepository } from "./catalog-repository";
+import { catalogSourceService } from "../catalog/catalog-source-service";
+import { catalogOperationQueue } from "../catalog/catalog-operation-queue";
+import { boardCatalogRepository } from "./board-catalog-repository";
 import { boardPublishFileReview } from "./board-publish-review";
 import { catalogBoardLocation, type CatalogBoardLocation } from "./board-location";
 import { boardTreeBuilder } from "./board-tree-builder";
 import { boardRemoteUpdate, type LinkErrors } from "./board-remote-update";
-import type { RegisteredCatalogSource } from "./source-registry";
+import type { RegisteredCatalogSource } from "../catalog/catalog-source-registry";
 import { createCatalogPullRequest } from "../catalog/host-pull-request";
 import { linkCatalogPublish, listCatalogPublishFiles, publishCatalog, selectCatalogPublishFiles, setCatalogGitIdentity } from "../catalog/catalog-publish";
 
@@ -38,9 +38,9 @@ export class BoardPublishService {
             rootKey: (location) => location.root.key,
             sourceKey: (value) => value.sourceKey,
             runRootAndSource: (rootKey, sourceKey, operation) => catalogOperationQueue.runRootAndSource(rootKey, sourceKey, operation),
-            requireSource: (sourceKey) => boardCatalogService.requireSource(sourceKey, { enabled: false }),
+            requireSource: (sourceKey) => catalogSourceService.requireSource(sourceKey, { enabled: false }),
             assertLocalFolder: (location) => this.assertLocalBoard(location),
-            prepareTip: (sourceKey, source) => catalogRepository.preparePublishTip(sourceKey, source),
+            prepareTip: (sourceKey, source) => boardCatalogRepository.preparePublishTip(sourceKey, source),
             review: boardPublishFileReview,
         });
     }
@@ -55,17 +55,17 @@ export class BoardPublishService {
     async publish(request: PublishGitBoardRequest): Promise<PublishGitBoardResult> {
         const location = catalogBoardLocation(request, { requireCommit: false });
         return catalogOperationQueue.runRootAndSource(location.root.key, request.sourceKey, async () => {
-            const source = await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
+            const source = await catalogSourceService.requireSource(request.sourceKey, { enabled: false });
             await this.assertLocalBoard(location);
             const pathInCatalog = this.validatePublishRequest(request, location);
             // A source that was never refreshed has no clone yet; the review below runs git in it.
-            await catalogRepository.preparePublishTip(request.sourceKey, source);
+            await boardCatalogRepository.preparePublishTip(request.sourceKey, source);
             const files = await selectCatalogPublishFiles(location, request.include, "board-manifest.json", boardPublishFileReview);
             const manifest = await this.readManifest(location);
             return publishCatalog(location, source, {
                 sourceKey: request.sourceKey, id: request.boardId, path: pathInCatalog, include: request.include, pullRequest: request.pullRequest,
             }, files, manifest.version, {
-                prepareTip: (sourceKey, registered) => catalogRepository.preparePublishTip(sourceKey, registered),
+                prepareTip: (sourceKey, registered) => boardCatalogRepository.preparePublishTip(sourceKey, registered),
                 readCatalog: (targetLocation, tip) => boardTreeBuilder.readCatalogAtTip(targetLocation as CatalogBoardLocation, tip),
                 entryAt: (text, id) => (text === undefined ? undefined : parseCatalog(text).boards.find((entry) => entry.id === id)),
                 pathTree: (targetLocation, tip, folder) => boardTreeBuilder.pathTree(targetLocation as CatalogBoardLocation, tip, folder),

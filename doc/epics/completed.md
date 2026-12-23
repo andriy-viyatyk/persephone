@@ -1,3 +1,18 @@
+## EPIC-268 — Folder moves
+
+Completed 2026-12-23. Phase 4 and the last epic of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (BRW-8, CORE-10, MAIN-3, CAT-5).
+`editors/browser/`, `renderer/api/` and `src/main/` have one folder per subsystem; 253 files moved with their names, and the production build stayed the
+same except for comments that name paths. The repositories of every catalog kind now belong to `CatalogSourceService` in `src/main/catalog/`;
+`BoardCatalogResults` in `src/main/board-catalog/` has the board half, and import zones keep the order Git, catalogs, boards. Names on disk are
+unchanged. No bridge change, no new translated text, no behavior change for the user.
+Planned and implemented by Opus 5.6 with a script; reviewed by Sonnet 5.6. Two existing UI tests ran on the production build, both passed; the full suite
+has not run on this code. [Epic doc](EPIC-268.md).
+
+- [x] US-2527: subfolders in `editors/browser/`.
+- [x] US-2528: subfolders in `renderer/api/`.
+- [x] US-2529: the root of `src/main/` grouped by subsystem.
+- [x] US-2530: neutral catalog code in neutral places, `CatalogService` split.
+
 ## EPIC-267 — Documents for agents, import cycles and board trust
 
 Completed 2026-12-23. Phase 3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (NAV-1 to 3, NAV-5, NAV-6, UI-3, PLAT-11, AUT-9,

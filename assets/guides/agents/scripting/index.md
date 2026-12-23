@@ -37,7 +37,9 @@ The `call` tree also exposes `main.script.execute(code)`, guarded by Settings â†
 `Allow main-process scripts`. This runs in Electron's main process and can freeze or terminate the
 whole app, so use it only for deliberate diagnostics. The evaluator supplies these scope names:
 `electron`, `openWindows`, `torService`, `downloadService`, `boardDownloadService`,
-`publishedBoardsService`, `boardProtocol`, and `networkLogger`. `networkLogger` does not list, read or clear Incognito or Tor pages.
+`publishedBoardsService`, `catalogSourceService`, `boardCatalogResults`, `boardCheckoutService`,
+`boardPublishService`, `boardReleaseService`, `boardProtocol`, `networkLogger`, and `capabilityRouter`.
+`networkLogger` does not list, read or clear Incognito or Tor pages.
 Expressions and `await` work, and
 the result is shaped as `{ result, isError, timedOut?, consoleLogs }`; console logs use
 `{ level, args, timestamp }` entries like renderer script capture. `result` follows the return-value

@@ -3,12 +3,12 @@ import path from "node:path";
 import { BOARD_PUSH_REJECTED, type BoardPushRefused } from "../../shared/board/board-publish";
 import { codedError } from "../../shared/coded-error";
 import { PushMoved } from "../git/git-push";
-import { boardCatalogService } from "./catalog-service";
-import { catalogRepository } from "./catalog-repository";
+import { boardCatalogResults } from "./board-catalog-results";
+import { boardCatalogRepository } from "./board-catalog-repository";
 import { boardIndexTarget, installIndex } from "./board-index-store";
 import { boardTreeBuilder } from "./board-tree-builder";
 import type { CatalogBoardLocation } from "./board-location";
-import type { RegisteredCatalogSource } from "./source-registry";
+import type { RegisteredCatalogSource } from "../catalog/catalog-source-registry";
 import {
     catalogRemoteBranchContains, linkCatalogCheckout, pushCatalogRefspecs, readCatalogRemoteTag, fetchCatalogRemoteTag,
     type CatalogLinkTarget,
@@ -58,11 +58,11 @@ export class BoardRemoteUpdate {
             treeChanged: errors.treeChanged,
             installFailed: errors.installFailed,
         }, {
-            refresh: (catalogSource) => boardCatalogService.refreshWhileSourceLocked(catalogSource.key, source),
+            refresh: (catalogSource) => boardCatalogResults.refreshWhileSourceLocked(catalogSource.key, source),
             refreshed: (state) => !!state.result,
             refreshError: (state) => state.lastError?.message,
             itemPath: (state, id) => state.result?.boards.find((entry) => entry.id === id)?.path,
-            branchTip: (catalogSource, branch) => catalogRepository.prepareBoardBranch(catalogSource.key, source, branch),
+            branchTip: (catalogSource, branch) => boardCatalogRepository.prepareBranchTip(catalogSource.key, source, branch),
             pathTree: (catalogLocation, commit, itemPath) => boardTreeBuilder.pathTree(location, commit, itemPath),
             install: async (catalogLocation, options) => {
                 const manifestText = await fs.readFile(path.join(catalogLocation.root.path, "board-manifest.json"), "utf8");

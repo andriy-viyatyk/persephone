@@ -1,3 +1,5 @@
+import type { CatalogErrorCode } from "./catalog-error";
+
 export interface CatalogSource {
     readonly url: string;
     readonly branch: string;
@@ -12,6 +14,22 @@ export interface CatalogSourceRecord extends CatalogSource {
     readonly name?: string;
     readonly enabled: boolean;
 }
+
+export interface CatalogSourceEntry {
+    key: string;
+    url: string;
+    branch: string;
+    isDefault: boolean;
+    name?: string;
+    enabled: boolean;
+    displayName: string;
+    lastRefreshedAt?: string;
+    lastError?: { at: string; code: CatalogErrorCode; message: string };
+}
+
+export type AddCatalogSourceResult =
+    | { ok: true; source: CatalogSourceEntry }
+    | { ok: false; code: CatalogErrorCode; message: string };
 
 export const DEFAULT_CATALOG_SOURCE: CatalogSource = Object.freeze({
     url: "https://github.com/andriy-viyatyk/persephone-boards",

@@ -5,7 +5,6 @@ Main-process browser: guests, sessions, permissions, downloads, Tor, profile net
 | Purpose | Files |
 |---|---|
 | Profile network in main: per-partition proxy for profiles and Incognito, `profile-src://` tokens, WebRTC policy, routed fetch | `/src/main/network/browser-network-service.ts`, `/src/ipc/browser-network-ipc.ts` |
-| Default-browser registration owner and backends (Windows registry; Linux XDG registration/check/removal) | `/src/main/os/browser-registration.ts`, `/src/main/os/browser-registration-windows.ts`, `/src/main/os/browser-registration-linux.ts` |
 | Browser main-process composition/API, dependency wiring, guest DOM snapshots, guest and popup lifecycle registries, and per-window fullscreen coordination | `/src/main/browser/browser-service.ts`, `/src/main/browser/browser-service-composition.ts`, `/src/main/browser/browser-dom-snapshot.ts`, `/src/main/browser/BrowserGuest.ts`, `/src/main/browser/BrowserGuestRegistry.ts`, `/src/main/windows/host-fullscreen-controller.ts` |
 | Persistent browser profile partition policy reused at webview attachment for request listener registration | `/src/main/browser/browser-partition-policy.ts` |
 | Browser real-popup lifecycle and agent targets (main ownership, renderer projection, lifecycle operations, and CDP target routing) | `/src/main/browser/BrowserPopupRegistry.ts`, `/src/main/browser/browser-popup-service.ts`, `/src/renderer/editors/browser/BrowserPopupModel.ts`, `/src/renderer/editors/browser/BrowserTargetModel.ts` |
@@ -15,13 +14,12 @@ Main-process browser: guests, sessions, permissions, downloads, Tor, profile net
 | Private browser sessions in main: owner window, end and emptying, and the one private-page-session rule (Tor or in-memory) | `/src/main/browser/private-session.ts` |
 | Browser page guards: user activation, popup gate with per-tab grant, `beforeunload` confirm, JS dialogs, download limiter | `/src/main/browser/user-activation.ts`, `/src/main/browser/popup-gate.ts`, `/src/main/browser/unload-guard.ts`, `/src/main/browser/page-dialog-guard.ts`, `/src/main/browser/download-request-limiter.ts`, `/src/main/browser/browser-page-guard-service.ts` |
 | TLS client-certificate policy (no certificate for Tor, proxied and in-memory browser sessions; persistent direct sessions keep Electron's selection) | `/src/main/network/client-certificate-policy.ts` |
-| File-clipboard service (main; Windows CF_HDROP via snip and Linux `text/uri-list` plus GNOME cut convention) | `/src/main/clipboard/clip-service.ts`, `/src/main/clipboard/clip-service-linux.ts`, `/src/main/clipboard/clip-service-windows.ts` |
 | Browser captured downloads: armed test-page capture, confined temporary files, metadata and run-folder attachment | `/src/main/downloads/download-capture.ts`, `/src/renderer/scripting/api-wrapper/browser/BrowserDownloadCapture.ts`, `/src/test-host/captured-downloads.ts`, `/src/test-host/url-redaction.ts` |
 | Downloads of one page that wait for their Save dialog | `/src/main/downloads/download-path-queue.ts` |
 | Browser downloads in main (`will-download`): URL claims, Save As while bytes stage, per-page limit, Mark-of-the-Web, private owners | `/src/main/downloads/download-service.ts` |
-| Isolated HTML preview origin (per-preview content and storage lifecycle; live root HTML plus folder-confined sibling resources under a preview CSP) | `/src/main/app/html-preview-protocol.ts` |
 | Browser request log: bounded per-tab metadata and response bodies, routed outcomes, `forHost` and `forAgent` views, redacted headers | `/src/main/network/network-logger.ts`, `/src/main/network/PageNetworkLog.ts`, `/src/main/network/session-request-hooks.ts` |
 | Per-kind one-shot media grant lifecycle (expiry, optional frame/target binding, and destroyed cleanup) | `/src/main/media/one-shot-frame-grant.ts` |
+| Browser File System Access requests (one containment engine, same-origin requester, one-shot prompt data; per-OS sensitive-folder roots in the backends) | `/src/main/permissions/file-system-access-policy.ts`, `/src/main/permissions/file-system-access-policy-windows.ts`, `/src/main/permissions/file-system-access-policy-linux.ts` |
 | Browser site permission policy and persistent/private decision store | `/src/main/permissions/permission-policy-service.ts` |
 | Shared Tor/profile routed-URL parsing and fetch response handling | `/src/main/network/routed-fetch-protocol.ts` |
 | Session proxy primitives shared by Tor and profile networks (one proxy, no `direct://` fallback, close connections; set direct; geo lookup) | `/src/main/network/session-proxy.ts` |

@@ -27,7 +27,8 @@ import type { BoardServiceUseDeclaration } from "../../shared/board/board-servic
 import type { BoardServiceProvider } from "../board-bridge/port-protocol";
 import { bindDomain } from "./endpoint-registry";
 import { boardCheckoutService } from "../../main/board-catalog/board-checkout";
-import { boardCatalogService } from "../../main/board-catalog/catalog-service";
+import { boardCatalogResults } from "../../main/board-catalog/board-catalog-results";
+import { catalogSourceService } from "../../main/catalog/catalog-source-service";
 import { boardPublishService } from "../../main/board-catalog/board-publish";
 import { boardReleaseService } from "../../main/board-catalog/board-release";
 import { onDemandCatalogService } from "../../main/catalog/on-demand-catalog-service";
@@ -239,8 +240,8 @@ export function initBoardHandlers(): void {
         listGitBoardReleases: async (_event, sourceKey, boardId) => boardCheckoutService.listReleases(sourceKey, boardId),
         listGitBoardCommits: async (_event, request) => boardCheckoutService.listCommits(request),
         listGitBoardBranches: async (_event, request) => boardCheckoutService.listBranches(request),
-        getBoardCatalogLastResult: async (_event, sourceKey) => boardCatalogService.getLastResult(sourceKey),
-        refreshBoardCatalog: async (_event, sourceKey) => boardCatalogService.refresh(sourceKey),
+        getBoardCatalogLastResult: async (_event, sourceKey) => boardCatalogResults.getLastResult(sourceKey),
+        refreshBoardCatalog: async (_event, sourceKey) => boardCatalogResults.refresh(sourceKey),
         loadOnDemandCatalog: async (_event, kind) => {
             if (!Object.hasOwn(onDemandCatalogKinds, kind)) throw new TypeError("Invalid on-demand catalog kind.");
             return onDemandCatalogService.load(kind);
@@ -252,11 +253,11 @@ export function initBoardHandlers(): void {
         revertCatalogItem: async (_event, request) => catalogInstallService.revert(request),
         uninstallCatalogItem: async (_event, request) => catalogInstallService.uninstall(request),
         detachCatalogItems: async (_event, request) => catalogInstallService.detach(request),
-        listBoardCatalogSources: async () => boardCatalogService.listBoardCatalogSources(),
-        addBoardCatalogSource: async (_event, input) => boardCatalogService.addSource(input),
-        setBoardCatalogSourceEnabled: async (_event, key, enabled) => boardCatalogService.setSourceEnabled(key, enabled),
-        moveBoardCatalogSource: async (_event, key, direction) => boardCatalogService.moveSource(key, direction),
-        removeBoardCatalogSource: async (_event, key) => boardCatalogService.removeSource(key),
+        listCatalogSources: async () => catalogSourceService.listSourceEntries(),
+        addCatalogSource: async (_event, input) => catalogSourceService.addSource(input),
+        setCatalogSourceEnabled: async (_event, key, enabled) => catalogSourceService.setSourceEnabled(key, enabled),
+        moveCatalogSource: async (_event, key, direction) => catalogSourceService.moveSource(key, direction),
+        removeCatalogSource: async (_event, key) => catalogSourceService.removeSource(key),
         listBoardPublishFiles: async (_event, request) => boardPublishService.listPublishFiles(request),
         publishGitBoard: async (_event, request) => boardPublishService.publish(request),
         setGitIdentity: async (_event, request) => boardPublishService.setGitIdentity(request),

@@ -1,16 +1,16 @@
 import { compareVersions } from "../../shared/version-utils";
-import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/board/catalog-error";
+import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/catalog/catalog-error";
 import { annotateCatalogDuplicates } from "../../shared/catalog/catalog-result";
 import type { OnDemandCatalogEntry, OnDemandCatalogKind, OnDemandCatalogRelease, OnDemandCatalogSourceResult } from "../../shared/catalog/catalog-result";
 import { CATALOG_SOURCE_UNAVAILABLE } from "../../shared/catalog/catalog-install";
 import { onDemandCatalogKinds } from "../../shared/catalog/catalog-kinds";
 import { isCoded } from "../../shared/coded-error";
-import type { RegisteredCatalogSource } from "../board-catalog/source-registry";
+import type { RegisteredCatalogSource } from "./catalog-source-registry";
 import { summarizeCatalogManifest } from "../../shared/catalog/catalog-summary";
 import { selectLatestKindCatalogReleases } from "../../shared/catalog/catalog-release";
 import { errMessage } from "../../shared/utils";
-import { catalogOperationQueue } from "../board-catalog/catalog-operation-queue";
-import { boardCatalogService } from "../board-catalog/catalog-service";
+import { catalogOperationQueue } from "./catalog-operation-queue";
+import { catalogSourceService } from "./catalog-source-service";
 import { onDemandCatalogRepository } from "./on-demand-catalog-repository";
 import type { CatalogRepositorySnapshot } from "./catalog-repository";
 
@@ -23,8 +23,8 @@ export class OnDemandCatalogService {
     async load(kind: OnDemandCatalogKind): Promise<OnDemandCatalogSourceResult[]> {
         this.assertKind(kind);
         const [sources, sourceEntries] = await Promise.all([
-            boardCatalogService.listSources(),
-            boardCatalogService.listBoardCatalogSources(),
+            catalogSourceService.listSources(),
+            catalogSourceService.listSourceEntries(),
         ]);
         const displayNames = new Map(sourceEntries.map((source) => [source.key, source.displayName]));
         const enabledSources = sources.filter((source) => source.enabled);
@@ -43,8 +43,8 @@ export class OnDemandCatalogService {
     /** One source only, so that no other repository is fetched. Throws when the source cannot be used. */
     async loadSource(kind: OnDemandCatalogKind, sourceKey: string): Promise<OnDemandCatalogSourceResult> {
         this.assertKind(kind);
-        const source = await boardCatalogService.requireSource(sourceKey, { enabled: true });
-        const entry = (await boardCatalogService.listBoardCatalogSources()).find((item) => item.key === sourceKey);
+        const source = await catalogSourceService.requireSource(sourceKey, { enabled: true });
+        const entry = (await catalogSourceService.listSourceEntries()).find((item) => item.key === sourceKey);
         return this.loadOne(kind, source, entry?.displayName ?? source.name ?? source.url);
     }
 
@@ -54,7 +54,7 @@ export class OnDemandCatalogService {
 
     private loadOne(kind: OnDemandCatalogKind, source: RegisteredCatalogSource, displayName: string): Promise<OnDemandCatalogSourceResult> {
         return catalogOperationQueue.runSource(source.key, async () => {
-            const current = await boardCatalogService.requireSource(source.key, { enabled: true });
+            const current = await catalogSourceService.requireSource(source.key, { enabled: true });
             try {
                 const snapshot = await onDemandCatalogRepository.refresh(kind, current.key, current);
                 const entries = this.projectEntries(kind, snapshot);

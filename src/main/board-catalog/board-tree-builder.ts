@@ -3,7 +3,7 @@ import { parseBoardCheckoutManifest } from "../../shared/board/board-checkout";
 import { BOARD_GIT_IDENTITY_MISSING, BOARD_PUBLISH_CONFLICT } from "../../shared/board/board-publish";
 import { boardCatalogKind } from "../../shared/board/catalog-kind";
 import { codedError } from "../../shared/coded-error";
-import { catalogRepository } from "./catalog-repository";
+import { boardCatalogRepository } from "./board-catalog-repository";
 import { boardPublishFileReview } from "./board-publish-review";
 import type { CatalogBoardLocation } from "./board-location";
 import { CatalogTreeBuilder, type CatalogCommitRequest, type CatalogTreeLocation, type FolderSnapshot } from "../catalog/catalog-tree-builder";
@@ -23,7 +23,7 @@ const catalogTreeBuilder = new CatalogTreeBuilder({
     incompatibleCatalog: () => codedError(BOARD_PUBLISH_CONFLICT, "The branch has an incompatible catalog.json entry."),
     identityMissing: () => codedError(BOARD_GIT_IDENTITY_MISSING, "Git user.name and user.email must be configured before publishing."),
     review: boardPublishFileReview,
-    fetchObjectBlobs: (sourceKey, objects) => catalogRepository.fetchObjectBlobs(sourceKey, objects),
+    fetchObjectBlobs: (sourceKey, objects) => boardCatalogRepository.fetchObjectBlobs(sourceKey, objects),
 });
 
 function neutralLocation(location: CatalogBoardLocation): CatalogTreeLocation {

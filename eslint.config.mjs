@@ -817,8 +817,13 @@ const automationZone = { target: "./src/renderer/automation", from: ["./src/rend
     "./src/renderer/scripting", "./src/renderer/theme", "./src/renderer/types", "./src/renderer/uikit"],
     message: "automation/ imports only api/, core/, IPC, and shared contracts." };
 // EPIC-235: the generic Git plumbing never depends on board rules; board code builds on it.
-const mainGitZone = { target: "./src/main/git", from: ["./src/main/board-catalog", "./src/shared/board"],
-    message: "main/git/ is generic Git plumbing; board rules stay in main/board-catalog/ and shared/board/ (EPIC-235)." };
+const mainGitZone = { target: "./src/main/git",
+    from: ["./src/main/board-catalog", "./src/shared/board", "./src/main/catalog", "./src/shared/catalog"],
+    message: "main/git/ is generic Git plumbing; catalog and board rules build on it (EPIC-235)." };
+// EPIC-268: git, then catalog, then boards. main/catalog/ serves every catalog kind.
+const mainCatalogZone = { target: "./src/main/catalog",
+    from: ["./src/main/board-catalog", "./src/main/board", "./src/shared/board"],
+    message: "main/catalog/ is neutral for every catalog kind; board catalog code in main/board-catalog/ builds on it (EPIC-268)." };
 
 export default tseslint.config(
     // Global ignores (flat-config replacement for ignorePatterns). The *.{js,jsx,mjs,cjs}
@@ -1058,6 +1063,10 @@ export default tseslint.config(
         files: ["src/main/git/**/*.ts"],
         rules: { "import-x/no-restricted-paths": ["error", { zones: [mainGitZone] }] },
     },
+    {
+        files: ["src/main/catalog/**/*.ts"],
+        rules: { "import-x/no-restricted-paths": ["error", { zones: [mainCatalogZone] }] },
+    },
     // US-1824: api/ may construct board editors only at its three documented exception sites.
     {
         files: ["src/renderer/api/**/*.ts"],
@@ -1083,7 +1092,9 @@ export default tseslint.config(
                         "./src/renderer/editors/board",
                         "./src/renderer/editors/board-info",
                         "./src/renderer/api/boards",
+                        "./src/renderer/api/catalog",
                         "./src/shared/board-source-context.ts",
+                        "./src/shared/catalog",
                     ],
                     message: "editors/base must not depend on board implementation/domain modules; use its generic catalog and traits.",
                 }, {

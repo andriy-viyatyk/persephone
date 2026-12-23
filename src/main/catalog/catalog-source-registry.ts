@@ -8,7 +8,7 @@ import {
     normalizeCatalogSourceInput,
     type CatalogSource,
     type CatalogSourceRecord,
-} from "../../shared/board/catalog-source";
+} from "../../shared/catalog/catalog-source";
 import { JsonFileStore } from "../storage/json-file-store";
 
 export type RegisteredCatalogSource = CatalogSourceRecord;
@@ -69,7 +69,7 @@ export class CatalogSourceRegistry {
         return data.sources.map((source) => ({ ...source }));
     }
 
-    /** Persist a source staged by CatalogService after its first refresh succeeds. */
+    /** Persist a source staged by CatalogSourceService after its first refresh succeeds. */
     async commitStagedSource(input: RegisteredCatalogSource): Promise<RegisteredCatalogSource> {
         return this.mutations.run(async () => {
             const data = await this.load();

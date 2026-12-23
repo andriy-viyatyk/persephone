@@ -5,13 +5,13 @@ import { selectLatestCatalogReleases } from "../../shared/board/catalog-release"
 import { isNonBoardTagRef } from "../../shared/catalog/catalog-kinds";
 import { compareVersions } from "../../shared/version-utils";
 import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState, CatalogRelease } from "../../shared/board/catalog-result";
-import type { CatalogSource } from "../../shared/board/catalog-source";
-import { CatalogRepository, type CatalogRepositoryData } from "./catalog-repository";
+import type { CatalogSource } from "../../shared/catalog/catalog-source";
+import { BoardCatalogRepository, type BoardCatalogRepositoryData } from "./board-catalog-repository";
 import { CatalogResultStore } from "./result-store";
-import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/board/catalog-error";
+import { catalogErrorCodeOf, redactCatalogErrorDetail } from "../../shared/catalog/catalog-error";
 import { GIT_FETCH_DEADLINE_MS } from "../git/git-runner";
 
-function validateRelease(data: CatalogRepositoryData, location: CatalogRepositoryData["manifestLocations"][number]):
+function validateRelease(data: BoardCatalogRepositoryData, location: BoardCatalogRepositoryData["manifestLocations"][number]):
     { manifest: NormalizedBoardManifest } | { error: string } {
     if (location.error) return { error: location.error };
     if (!location.manifestBlobId) return { error: "board-manifest.json blob was not found." };
@@ -23,7 +23,7 @@ function validateRelease(data: CatalogRepositoryData, location: CatalogRepositor
     return "error" in parsed ? { error: parsed.error } : { manifest: parsed.manifest };
 }
 
-function createRelease(data: CatalogRepositoryData, location: CatalogRepositoryData["manifestLocations"][number], tagInfo: CatalogRepositoryData["tags"][number]): CatalogRelease {
+function createRelease(data: BoardCatalogRepositoryData, location: BoardCatalogRepositoryData["manifestLocations"][number], tagInfo: BoardCatalogRepositoryData["tags"][number]): CatalogRelease {
     const outcome = validateRelease(data, location);
     return {
         id: location.id,
@@ -41,7 +41,7 @@ function createRelease(data: CatalogRepositoryData, location: CatalogRepositoryD
 
 export class CatalogRefreshFlow {
     constructor(
-        private readonly repository: CatalogRepository,
+        private readonly repository: BoardCatalogRepository,
         private readonly results: CatalogResultStore,
     ) {}
 
@@ -116,7 +116,7 @@ export class CatalogRefreshFlow {
         return this.results.load(sourceKey);
     }
 
-    private async refreshRepository(sourceKey: string, source: CatalogSource, options: { deadlineMs?: number }): Promise<CatalogRepositoryData> {
+    private async refreshRepository(sourceKey: string, source: CatalogSource, options: { deadlineMs?: number }): Promise<BoardCatalogRepositoryData> {
         try {
             return await this.repository.refresh(sourceKey, source, { deadlineMs: options.deadlineMs ?? GIT_FETCH_DEADLINE_MS });
         } catch (error) {

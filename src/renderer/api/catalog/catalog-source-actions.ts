@@ -1,23 +1,22 @@
 import { api } from "../../../ipc/renderer/api";
-import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
-import type { CatalogErrorCode } from "../../../shared/board/catalog-error";
-import type { CatalogSource } from "../../../shared/board/catalog-source";
+import type { CatalogErrorCode } from "../../../shared/catalog/catalog-error";
+import type { CatalogSource, CatalogSourceEntry } from "../../../shared/catalog/catalog-source";
 import type { CatalogKindId } from "../../../shared/catalog/catalog-kind";
 import { CATALOG_INSTALLS_CHANGED } from "../../../shared/catalog/catalog-install";
 import { isCoded } from "../../../shared/coded-error";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
 import type { MessageKey } from "../../../shared/i18n/en";
-import { boardGitCatalog } from "./board-git-catalog";
-import { BoardInstallRegistryChangedError } from "./board-install-registry";
-import { CatalogInstallRegistryChangedError } from "../catalog/catalog-install-registry";
-import { detachRegisteredCatalogInstallsBySource, listRegisteredCatalogInstallsBySource, type CatalogInstallDetachMessageKey } from "../catalog/catalog-install-kinds";
+import { boardGitCatalog } from "../boards/board-git-catalog";
+import { BoardInstallRegistryChangedError } from "../boards/board-install-registry";
+import { CatalogInstallRegistryChangedError } from "./catalog-install-registry";
+import { detachRegisteredCatalogInstallsBySource, listRegisteredCatalogInstallsBySource, type CatalogInstallDetachMessageKey } from "./catalog-install-kinds";
 // Registers the on-demand catalog kinds with the handler map above.
-import "../catalog/catalog-lifecycles";
+import "./catalog-lifecycles";
 
 export type AddSourceOutcome =
     | { kind: "declined" }
-    | { kind: "added"; source: BoardCatalogSourceEntry }
+    | { kind: "added"; source: CatalogSourceEntry }
     | { kind: "rejected"; code: CatalogErrorCode; message: string };
 
 const CATALOG_ERROR_MESSAGES: Record<CatalogErrorCode, MessageKey> = {
@@ -46,7 +45,7 @@ export type RemoveSourceOutcome =
     | { kind: "detached-not-removed"; error: string };
 
 /** The source if it is still registered and removable (re-read once: other windows can change the list). */
-async function removableSource(key: string): Promise<BoardCatalogSourceEntry | undefined> {
+async function removableSource(key: string): Promise<CatalogSourceEntry | undefined> {
     await boardGitCatalog.reloadSources();
     const source = boardGitCatalog.getSource(key);
     return source && !source.isDefault ? source : undefined;
@@ -66,7 +65,7 @@ export async function addSource(
 ): Promise<AddSourceOutcome> {
     if (!(await confirm(source))) return { kind: "declined" };
     try {
-        const result = await api.addBoardCatalogSource({ ...source, ...(name ? { name } : {}) });
+        const result = await api.addCatalogSource({ ...source, ...(name ? { name } : {}) });
         return result.ok === true
             ? { kind: "added", source: result.source }
             : { kind: "rejected", code: result.code, message: result.message };
@@ -76,7 +75,7 @@ export async function addSource(
 /** Detach the installed boards of the source, then remove it (order decided in EPIC-238: no rollback). */
 export async function removeSource(
     key: string,
-    confirm: (installed: readonly { kind: CatalogKindId; ids: readonly string[]; messageKey: CatalogInstallDetachMessageKey }[], source: BoardCatalogSourceEntry) => Promise<boolean>,
+    confirm: (installed: readonly { kind: CatalogKindId; ids: readonly string[]; messageKey: CatalogInstallDetachMessageKey }[], source: CatalogSourceEntry) => Promise<boolean>,
 ): Promise<RemoveSourceOutcome> {
     try {
         let installed = await installedByKind(key);
@@ -98,7 +97,7 @@ export async function removeSource(
                 throw error;
             }
             try {
-                await api.removeBoardCatalogSource(key);
+                await api.removeCatalogSource(key);
                 return { kind: "removed", name: source.displayName };
             } catch (error) {
                 return { kind: "detached-not-removed", error: errMessage(error) };
@@ -120,12 +119,12 @@ function sameInstalledByKind(
 }
 
 export async function setSourceEnabled(key: string, enabled: boolean): Promise<void> {
-    try { await api.setBoardCatalogSourceEnabled(key, enabled); }
+    try { await api.setCatalogSourceEnabled(key, enabled); }
     finally { await syncMirror(); }
 }
 
 export async function moveSource(key: string, direction: "up" | "down"): Promise<void> {
-    try { await api.moveBoardCatalogSource(key, direction); }
+    try { await api.moveCatalogSource(key, direction); }
     finally { await syncMirror(); }
 }
 

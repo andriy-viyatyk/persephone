@@ -37,19 +37,28 @@ remains keyed by id; installs and updates resolve through that installed board's
 identified in the Trust board dialog and Board Info, while Publish targets an enabled source chosen by the user.
 Editor claims use manifest priority first, then prefer local boards, then the configured source order.
 
+The registered sources (repositories) belong to every catalog kind. In main, `CatalogSourceService`
+(`src/main/catalog/catalog-source-service.ts`) owns their list and the lifecycle of one source: add, remove, enable, move,
+and `requireSource`, the one rule for whether a source can be used now. Each source has one blob-less `catalog.git` clone
+under `data/board-sources/`; the folder and file names say "board" because released versions wrote them.
+The layers are Git (`main/git/`), then catalogs (`main/catalog/`), then boards (`main/board-catalog/`), and import zones keep that order.
+A new source is accepted only after its first refresh, which reads the board catalog, so `BoardCatalogResults` connects
+itself to the source service as its `CatalogSourceContent`. In the renderer, `catalogSources` mirrors the list and
+`catalog-source-actions.ts` runs the user's actions.
+
 ## Git catalog and checkout
 
 **Git board catalog and checkout:** `src/shared/board/` owns validation for `catalog.json`, exact
-`<board-id>-v<semver>` release tags, source URLs and branches, SemVer ordering, refresh results, checkout refs and
-update offers. The main-process `boardCatalogService` in `src/main/board-catalog/` keeps one blob-less `catalog.git`
-clone per source under `data/board-sources/`, fetches the configured branch and tags, batches missing release
+`<board-id>-v<semver>` release tags, SemVer ordering, refresh results, checkout refs and update offers;
+`src/shared/catalog/` validates source URLs and branches. The main-process `boardCatalogResults` in
+`src/main/board-catalog/` fetches the configured branch and tags of a source into its clone, batches missing release
 manifests by object id, and preserves the last successful result after a failed refresh. `catalog-scheduler.ts`
-refreshes registered sources shortly after startup and daily; `catalog-operation-queue.ts` serializes operations per
-source and installed root. The `board-checkout.ts` engine installs each catalog subfolder into the existing board
-root with a per-root index in the catalog clone. A private ref pins the installed commit, and registry metadata
-records the source, tag or branch, commit and tree hash. Updates and ref switches reject tracked local edits,
-recheck compatibility and target identity before changing files, and roll back failed tree application. Adoption of
-a ZIP install hashes the existing files and writes registry/index metadata without replacing those files. The
+refreshes registered sources shortly after startup and daily; `main/catalog/catalog-operation-queue.ts` serializes
+operations per source and installed root. The `board-checkout.ts` engine installs each catalog subfolder into the
+existing board root with a per-root index in the catalog clone. A private ref pins the installed commit, and registry
+metadata records the source, tag or branch, commit and tree hash. Updates and ref switches reject tracked local edits,
+recheck compatibility and target identity before changing files, and roll back failed tree application. Adoption of a
+ZIP install hashes the existing files and writes registry/index metadata without replacing those files. The
 main-script diagnostic scope can inspect catalog state; renderer operations use typed board IPC.
 
 For a board with a matching release in the last successful Git refresh, the published list installs and updates

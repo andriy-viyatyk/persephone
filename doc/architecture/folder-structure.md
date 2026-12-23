@@ -54,13 +54,13 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 |---|---|
 | `main/app/` | Startup, service wiring, launch arguments, single instance, updates, app protocols |
 | `main/board/` | `board://`, board files, pipes, storage, trust, shortcuts, bundled and published boards |
-| `main/board-catalog/` | Board catalog, checkout and publish policy |
+| `main/board-catalog/` | Board catalog results, checkout and publish policy; builds on `main/catalog/` |
 | `main/board-host/` | Board frames, ports, scopes; `rpc/` handles board calls |
 | `main/browser/` | Browser service, guests, popups, page guards, private sessions |
 | `main/browser-session/` | Board-owned browser sessions and their windows |
 | `main/capability/` | Capability registry, router, client, invocations |
 | `main/capability-resume/` | Capability work resumed across windows |
-| `main/catalog/` | Shared Git catalog, publish and release services |
+| `main/catalog/` | Catalog sources (repositories), and the Git catalog, install, publish and release services of every kind |
 | `main/cdp/` | Chrome DevTools Protocol service and features |
 | `main/clipboard/` | System clipboard, file clipboard, clipboard history |
 | `main/core/` | Bottom layer: paths, constants, small helpers |
@@ -89,7 +89,7 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | `ipc/contracts/` | Endpoint types, one file per domain |
 | `ipc/board-bridge/` | Board bridge message contracts |
 | `shared/board/` | Board manifest, permissions, identity and catalog rules |
-| `shared/catalog/` | Catalog rules common to all kinds |
+| `shared/catalog/` | Catalog rules common to all kinds: sources, errors, install records |
 | `shared/browser-session/` | Browser session contracts |
 | `shared/guides/` | Guide corpus contract and mounted sources |
 | `shared/i18n/` | Translation runtime; `en/` is the English catalog |
@@ -104,7 +104,7 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 |---|---|
 | `api/` | Object model behind `app.*`; the service table is `api/app-service-registry.ts` |
 | `api/boards/` | Board registry, trust, install, update and host services |
-| `api/catalog/` | Toolset and site-extension lifecycle and catalog mirrors |
+| `api/catalog/` | Catalog sources and their actions, toolset and site-extension lifecycle, catalog mirrors |
 | `api/pages/` | Pages model and its collaborators |
 | `api/dialogs/` | Dialog models |
 | `api/types/` | Script-facing `.d.ts` files (copied to `assets/editor-types/`) |
@@ -152,9 +152,10 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | Scenario | Location |
 |----------|----------|
 | New editor type | `/editors/[name]/` |
-| New Object Model interface | `/api/[name].ts` + `/api/types/[name].d.ts` |
+| New Object Model interface | `/api/[name].ts`, or in its subsystem folder of `/api/` (`window/`, `theme/`, `settings/`, …), + `/api/types/[name].d.ts` |
 | New composed API (multiple files) | `/api/[name]/` subfolder |
 | New internal service | `/api/internal/` |
+| New file of the browser editor | The subsystem folder in `/editors/browser/`; the editor, its state and models stay at the top |
 | New main-process service | `/src/main/<subsystem>/`; no file at the root of `src/main/` |
 | New reusable UIKit primitive | `/uikit/<ComponentName>/` |
 | New persephone-coupled component | `/components/<existing-keep-folder>/` (`icons/`, `page-manager/`, `file-search/`, `file-list/`, `file-grid/`, `tree-provider/`, `git-tree/`) |

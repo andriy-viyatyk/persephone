@@ -1,8 +1,7 @@
-import type { BoardCatalogSourceEntry } from "../../../shared/board/board-checkout";
-import { parseCatalogSource } from "../../../shared/board/catalog-source";
+import { parseCatalogSource, type CatalogSourceEntry } from "../../../shared/catalog/catalog-source";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
-import { addSource, catalogErrorText, moveSource, refreshSource, removeSource, setSourceEnabled } from "../../api/boards/board-catalog-sources";
+import { addSource, catalogErrorText, moveSource, refreshSource, removeSource, setSourceEnabled } from "../../api/catalog/catalog-source-actions";
 import { boardGitCatalog } from "../../api/boards/board-git-catalog";
 import { toolsetOnDemandCatalog, siteExtensionOnDemandCatalog } from "../../api/catalog/on-demand-catalog";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
@@ -10,7 +9,7 @@ import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
 import { TComponentModel } from "../../core/state/model";
 
 export interface RepositoryFacts {
-    source: BoardCatalogSourceEntry;
+    source: CatalogSourceEntry;
     boardCount?: number;
     toolsetCount?: number;
     extensionCount?: number;
@@ -20,7 +19,7 @@ export interface RepositoryFacts {
 }
 
 export interface RepositoriesState {
-    sources: BoardCatalogSourceEntry[];
+    sources: CatalogSourceEntry[];
     loading: boolean;
     busy: boolean;
     open: boolean;
@@ -68,7 +67,7 @@ export class RepositoriesModel extends TComponentModel<RepositoriesState, Record
         }
     }
 
-    facts(source: BoardCatalogSourceEntry): RepositoryFacts {
+    facts(source: CatalogSourceEntry): RepositoryFacts {
         const board = boardGitCatalog.get(source.key);
         const tools = toolsetOnDemandCatalog.state.get().sources.find((item) => item.sourceKey === source.key);
         const extensions = siteExtensionOnDemandCatalog.state.get().sources.find((item) => item.sourceKey === source.key);

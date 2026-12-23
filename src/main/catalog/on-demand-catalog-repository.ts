@@ -2,16 +2,16 @@ import { onDemandCatalogKinds, onDemandCatalogNamespace } from "../../shared/cat
 import { parseCatalogDocument } from "../../shared/catalog/catalog-format";
 import type { OnDemandCatalogKindDescription } from "../../shared/catalog/catalog-kind";
 import type { OnDemandCatalogKind } from "../../shared/catalog/catalog-result";
-import { assertCatalogSourceKey, isValidCatalogBranch, type CatalogSource } from "../../shared/board/catalog-source";
+import { assertCatalogSourceKey, isValidCatalogBranch, type CatalogSource } from "../../shared/catalog/catalog-source";
 import { CatalogRepository } from "./catalog-repository";
 import type { CatalogRepositorySnapshot } from "./catalog-repository";
-import { boardBranchRef, onDemandCatalogRef } from "../board-catalog/board-branch-ref";
+import { catalogBranchRef, onDemandCatalogRef } from "./catalog-branch-ref";
 
 function repositoryFor(kind: OnDemandCatalogKindDescription): CatalogRepository {
     return new CatalogRepository({
         assertSourceKey: assertCatalogSourceKey,
         isValidBranch: isValidCatalogBranch,
-        branchRef: boardBranchRef,
+        branchRef: catalogBranchRef,
         privateCatalogRef: onDemandCatalogRef,
         catalogKind: kind,
         catalogEntryLabel: kind.label,
@@ -29,6 +29,18 @@ const repositories: Record<OnDemandCatalogKind, CatalogRepository> = {
 export class OnDemandCatalogRepository {
     refresh(kind: OnDemandCatalogKind, key: string, source: CatalogSource): Promise<CatalogRepositorySnapshot> {
         return repositories[kind].refreshKind(key, source, onDemandCatalogNamespace[kind]);
+    }
+
+    preparePublishTip(kind: OnDemandCatalogKind, key: string, source: CatalogSource): Promise<string> {
+        return repositories[kind].preparePublishTip(key, source);
+    }
+
+    prepareBranchTip(kind: OnDemandCatalogKind, key: string, source: CatalogSource, branch: string): Promise<string> {
+        return repositories[kind].prepareBranchTip(key, source, branch);
+    }
+
+    fetchObjectBlobs(kind: OnDemandCatalogKind, key: string, objectIds: string[]): Promise<void> {
+        return repositories[kind].fetchObjectBlobs(key, objectIds);
     }
 }
 

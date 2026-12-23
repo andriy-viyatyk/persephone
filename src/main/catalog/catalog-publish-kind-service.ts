@@ -8,14 +8,13 @@ import type { OnDemandCatalogKind } from "../../shared/catalog/catalog-result";
 import { CATALOG_ID_IN_USE, type CatalogInstallRecord } from "../../shared/catalog/catalog-install";
 import { CATALOG_GIT_IDENTITY_MISSING, CATALOG_RELEASE_TAG_CONFLICT, insertCatalogEntry, catalogPullRequestBranch, compareCatalogReleaseVersion } from "../../shared/catalog/catalog-publish";
 import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseRequest, CatalogKindReleaseResult } from "../../shared/catalog/catalog-publish";
-import { isCatalogSourceKey, isValidCatalogBranch } from "../../shared/board/catalog-source";
+import { isCatalogSourceKey, isValidCatalogBranch } from "../../shared/catalog/catalog-source";
 import { resolvedPathCompareKey } from "../../shared/path-containment";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { parseStrictSemVer } from "../../shared/version-utils";
-import { boardCatalogService } from "../board-catalog/catalog-service";
-import { catalogOperationQueue } from "../board-catalog/catalog-operation-queue";
-import { catalogRepository } from "../board-catalog/catalog-repository";
-import type { RegisteredCatalogSource } from "../board-catalog/source-registry";
+import { catalogSourceService } from "./catalog-source-service";
+import { catalogOperationQueue } from "./catalog-operation-queue";
+import type { RegisteredCatalogSource } from "./catalog-source-registry";
 import { validateCatalogPublishPath, setCatalogPublishManifestVersion } from "./catalog-publish-kinds";
 import { CatalogPublishFileReview } from "./catalog-publish-review";
 import { CatalogTreeBuilder, type CatalogTreeLocation } from "./catalog-tree-builder";
@@ -61,7 +60,7 @@ function treeBuilder(kind: OnDemandCatalogKind, review: CatalogPublishFileReview
         incompatibleCatalog: () => new Error(`${itemKind.catalogFile} has an incompatible entry.`),
         identityMissing: () => codedError(CATALOG_GIT_IDENTITY_MISSING),
         review,
-        fetchObjectBlobs: (sourceKey, objects) => catalogRepository.fetchObjectBlobs(sourceKey, objects),
+        fetchObjectBlobs: (sourceKey, objects) => onDemandCatalogRepository.fetchObjectBlobs(kind, sourceKey, objects),
     });
 }
 
@@ -117,9 +116,9 @@ export class CatalogPublishKindService {
             rootKey: (value) => resolvedPathCompareKey(value.root.path),
             sourceKey: () => request.sourceKey,
             runRootAndSource: (rootKey, sourceKey, operation) => catalogOperationQueue.runRootAndSource(rootKey, sourceKey, operation),
-            requireSource: (sourceKey) => boardCatalogService.requireSource(sourceKey, { enabled: false }),
+            requireSource: (sourceKey) => catalogSourceService.requireSource(sourceKey, { enabled: false }),
             assertLocalFolder: async () => undefined,
-            prepareTip: (sourceKey, registered) => catalogRepository.preparePublishTip(sourceKey, registered),
+            prepareTip: (sourceKey, registered) => onDemandCatalogRepository.preparePublishTip(request.kind, sourceKey, registered),
             review,
         });
     }
@@ -130,7 +129,7 @@ export class CatalogPublishKindService {
         const review = reviewFor(request.kind);
         const builder = treeBuilder(request.kind, review);
         return catalogInstallService.transaction(request.kind, request.id, () => catalogOperationQueue.runRootAndSource(resolvedPathCompareKey(location.root.path), request.sourceKey, async () => {
-            const source = await boardCatalogService.requireSource(request.sourceKey, { enabled: false });
+            const source = await catalogSourceService.requireSource(request.sourceKey, { enabled: false });
             const prior = await catalogInstallStore.get(request.kind, request.id);
             if (prior && await ownedElsewhere(prior, request.sourceKey, location.root.path)) {
                 throw codedError(CATALOG_ID_IN_USE, `Catalog item "${request.id}" is already installed from another source or folder.`);
@@ -143,11 +142,11 @@ export class CatalogPublishKindService {
             const manifest = kind.validateManifest(manifestText, request.id);
             if (manifest.version && manifest.version !== request.version) throw new TypeError("The manifest version changed. Review and confirm again.");
             const updatedManifest = setCatalogPublishManifestVersion(request.kind, request.id, manifestText, request.version);
-            await catalogRepository.preparePublishTip(request.sourceKey, source);
+            await onDemandCatalogRepository.preparePublishTip(request.kind, request.sourceKey, source);
             const include = await selectCatalogPublishFiles(location, request.include, kind.manifestFile, review);
             const publishInput: CatalogPublishInput = { sourceKey: request.sourceKey, id: request.id, path: location.entryPath, include, pullRequest: request.pullRequest };
             const policy: CatalogPublishPolicy<KindLocation, RegisteredCatalogSource, CatalogKindPublishResult> = {
-                prepareTip: (key, registered) => catalogRepository.preparePublishTip(key, registered),
+                prepareTip: (key, registered) => onDemandCatalogRepository.preparePublishTip(request.kind, key, registered),
                 readCatalog: (target, tip) => builder.readCatalogAtTip(target, tip),
                 entryAt: (text, id) => parseEntry(text, id, kind),
                 pathTree: (target, tip, itemPath) => builder.pathTree(target, tip, itemPath),
@@ -179,8 +178,8 @@ export class CatalogPublishKindService {
                             refreshed: (state) => state.catalogPresent,
                             refreshError: () => undefined,
                             itemPath: (state, id) => state.catalog.entries.find((entry) => entry.id === id)?.path,
-                            branchTip: (value, branch) => branch === value.branch ? catalogRepository.preparePublishTip(value.key, registered)
-                                : catalogRepository.prepareBoardBranch(value.key, registered, branch),
+                            branchTip: (value, branch) => branch === value.branch ? onDemandCatalogRepository.preparePublishTip(request.kind, value.key, registered)
+                                : onDemandCatalogRepository.prepareBranchTip(request.kind, value.key, registered, branch),
                             pathTree: (targetLocation, commit, itemPath) => builder.pathTree(targetLocation, commit, itemPath),
                             install: (targetLocation, options) => installCatalogIndex({ repo: targetLocation.repo, root: targetLocation.root.path,
                                 index: targetLocation.index, pin: targetLocation.pin }, { commit: options.commit, tree: options.tree, refresh: true }),
@@ -229,7 +228,7 @@ export class CatalogPublishKindService {
         return catalogInstallService.transaction(request.kind, request.id, () => catalogInstallService.onRecord(request, async (record) => {
             const location = makeLocation({ kind: record.kind, sourceKey: record.sourceKey, id: record.id, root: record.root,
                 path: record.path, include: request.include, version: request.version }, false);
-            const source = await boardCatalogService.requireSource(record.sourceKey, { enabled: false });
+            const source = await catalogSourceService.requireSource(record.sourceKey, { enabled: false });
             const branch = record.ref.kind === "branch" && isValidCatalogBranch(record.ref.branch) ? record.ref.branch : source.branch;
             await requireItemFolder(location.root.path, request.id);
             const manifestPath = path.join(location.root.path, kind.manifestFile);
@@ -271,8 +270,8 @@ export class CatalogPublishKindService {
                             refreshError: () => undefined,
                             itemPath: (snapshot, id) => snapshot.catalog.entries.find((entry) => entry.id === id)?.path,
                             branchTip: (_value, targetRef) => targetRef === registered.branch
-                                ? catalogRepository.preparePublishTip(record.sourceKey, registered)
-                                : catalogRepository.prepareBoardBranch(record.sourceKey, registered, targetRef),
+                                ? onDemandCatalogRepository.preparePublishTip(request.kind, record.sourceKey, registered)
+                                : onDemandCatalogRepository.prepareBranchTip(request.kind, record.sourceKey, registered, targetRef),
                             pathTree: (targetLocation, tip, entryPath) => builder.pathTree(targetLocation, tip, entryPath),
                             install: (targetLocation, options) => installCatalogIndex({ repo: targetLocation.repo, root: targetLocation.root.path,
                                 index: targetLocation.index, pin: targetLocation.pin }, { commit: options.commit, tree: options.tree, refresh: true }),
@@ -289,8 +288,8 @@ export class CatalogPublishKindService {
                     maxRebases: 2,
                     snapshotFolder: (folderLocation, selected, itemPath, base, changed) => builder.snapshotFolder(folderLocation, selected, itemPath, base, changed),
                     prepareTip: (folderLocation, catalogSource, branchName) => branchName === catalogSource.branch
-                        ? catalogRepository.preparePublishTip(record.sourceKey, catalogSource)
-                        : catalogRepository.prepareBoardBranch(record.sourceKey, catalogSource, branchName),
+                        ? onDemandCatalogRepository.preparePublishTip(request.kind, record.sourceKey, catalogSource)
+                        : onDemandCatalogRepository.prepareBranchTip(request.kind, record.sourceKey, catalogSource, branchName),
                     pathTree: (folderLocation, tip, itemPath) => builder.pathTree(folderLocation, tip, itemPath),
                     pathChanges: (folderLocation, from, to, itemPath) => builder.pathChanges(folderLocation, from, to, itemPath),
                     updateFolderToTip: (folderLocation, baseTree, tipTree, tip, remote, local) => updateCatalogFolderToTip(folderLocation, baseTree, tipTree, tip, remote, local, {

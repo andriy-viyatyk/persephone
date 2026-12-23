@@ -1,6 +1,6 @@
 import type { NormalizedBoardManifest } from "./board-manifest-schema";
-import type { CatalogSource } from "./catalog-source";
-import type { CatalogErrorCode } from "./catalog-error";
+import type { CatalogSource } from "../catalog/catalog-source";
+import type { CatalogErrorCode } from "../catalog/catalog-error";
 
 export interface CatalogRelease {
     id: string;

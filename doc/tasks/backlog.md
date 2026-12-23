@@ -305,6 +305,11 @@ written; the doc carries the research notes.
 - [ ] **Link Script Library accepts a relative path** and creates it under the app's working folder.
 - [ ] **`assets/guides/scripting/api/ui.md` shows `addScreenLock` and `createProgress` as synchronous**; both return a promise.
 
+### Follow-ups from EPIC-268 (folder moves)
+
+- [ ] **A guide names code that is gone:** `assets/guides/agents/capabilities/index.md` explains the provider key with `boardRootKey(root)` in
+  `src/main/board-root-key.ts`; neither exists any more. Describe the key by what it is, without a source path. `guides:check` does not check paths.
+
 ### Follow-ups from EPIC-267 (documents and board trust)
 
 - [ ] **Data of a board belongs to its folder path only:** the board storage folder and the `board://` origin data (localStorage, IndexedDB)

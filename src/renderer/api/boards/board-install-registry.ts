@@ -19,7 +19,7 @@ import { isBoardFolder } from "./board-manifest-io";
 import { api } from "../../../ipc/renderer/api";
 import { fpDirname } from "../../core/utils/file-path";
 import { fs } from "../fs";
-import { isCatalogSourceKey, isValidCatalogBranch } from "../../../shared/board/catalog-source";
+import { isCatalogSourceKey, isValidCatalogBranch } from "../../../shared/catalog/catalog-source";
 import { isGitObjectId } from "../../../shared/git-object-id";
 import { isMatchingBoardRelease } from "../../../shared/board/board-checkout";
 import { CatalogInstallRegistry, CatalogInstallRegistryChangedError as SharedRegistryChangedError } from "../catalog/catalog-install-registry";

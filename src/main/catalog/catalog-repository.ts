@@ -8,7 +8,7 @@ import type { CatalogDocument } from "../../shared/catalog/catalog-format";
 import { parseKindCatalogReleaseTag } from "../../shared/catalog/catalog-release";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { errMessage } from "../../shared/utils";
-import { classifyCatalogError } from "../../shared/board/catalog-error";
+import { classifyCatalogError } from "../../shared/catalog/catalog-error";
 import { getDataFolder } from "../core/utils";
 import { emptyTreeIdFor, parseBatchCheck, parseTreeEntry } from "../git/git-output";
 import { GIT_FETCH_DEADLINE_MS, runGit, runGitInDirectory, type GitRunOptions, type GitTarget } from "../git/git-runner";

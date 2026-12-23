@@ -10,10 +10,10 @@ import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../boar
 import type { BoardNotifyMsg } from "../board-bridge/port-protocol";
 import type { NormalizedBoardPermissions } from "../../shared/board/board-permissions";
 import type { EventObject } from "./event-object";
-import type { AddCatalogSourceResult, BoardAdoptionResult, BoardBranchEntry, BoardCatalogSourceEntry, BoardCheckoutRef, BoardCheckoutStatus, BoardCommitEntry, BoardReleaseEntry } from "../../shared/board/board-checkout";
+import type { BoardAdoptionResult, BoardBranchEntry, BoardCheckoutRef, BoardCheckoutStatus, BoardCommitEntry, BoardReleaseEntry } from "../../shared/board/board-checkout";
 import type { CatalogRefreshState } from "../../shared/board/catalog-result";
 import type { OnDemandCatalogKind, OnDemandCatalogSourceResult } from "../../shared/catalog/catalog-result";
-import type { CatalogSourceInput } from "../../shared/board/catalog-source";
+import type { AddCatalogSourceResult, CatalogSourceEntry, CatalogSourceInput } from "../../shared/catalog/catalog-source";
 import type { CatalogCheckoutStatus } from "../../shared/catalog/catalog-checkout";
 import type { CatalogInstallRecord, CatalogInstallSnapshot, CatalogItemKey, CatalogReleaseRef } from "../../shared/catalog/catalog-install";
 import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseRequest, CatalogKindReleaseResult, CatalogPublishFile } from "../../shared/catalog/catalog-publish";
@@ -102,11 +102,11 @@ export interface BoardsApi {
     revertCatalogItem: (request: CatalogItemKey & { commit: string }) => Promise<void>;
     uninstallCatalogItem: (request: CatalogItemKey & { commit: string }) => Promise<void>;
     detachCatalogItems: (request: { kind: OnDemandCatalogKind; sourceKey: string; ids: string[] }) => Promise<void>;
-    listBoardCatalogSources: () => Promise<BoardCatalogSourceEntry[]>;
-    addBoardCatalogSource: (input: CatalogSourceInput) => Promise<AddCatalogSourceResult>;
-    setBoardCatalogSourceEnabled: (key: string, enabled: boolean) => Promise<void>;
-    moveBoardCatalogSource: (key: string, direction: "up" | "down") => Promise<void>;
-    removeBoardCatalogSource: (key: string) => Promise<void>;
+    listCatalogSources: () => Promise<CatalogSourceEntry[]>;
+    addCatalogSource: (input: CatalogSourceInput) => Promise<AddCatalogSourceResult>;
+    setCatalogSourceEnabled: (key: string, enabled: boolean) => Promise<void>;
+    moveCatalogSource: (key: string, direction: "up" | "down") => Promise<void>;
+    removeCatalogSource: (key: string) => Promise<void>;
     listBoardPublishFiles: (request: ListBoardPublishFilesRequest) => Promise<BoardPublishFile[]>;
     publishGitBoard: (request: PublishGitBoardRequest) => Promise<PublishGitBoardResult>;
     setGitIdentity: (request: SetGitIdentityRequest) => Promise<void>;
@@ -124,7 +124,7 @@ export interface BoardsEvents {
     eBoardInstallProgress: EventObject<{ installId: string; receivedBytes: number; totalBytes: number }>;
     eBoardSnapshotChanged: EventObject<import("../board-snapshot-channels").BoardSnapshot>;
     eBoardCatalogRefreshed: EventObject<{ sourceKey: string }>;
-    eBoardCatalogSourcesChanged: EventObject<{}>;
+    eCatalogSourcesChanged: EventObject<{}>;
     eCatalogInstallsChanged: EventObject<CatalogInstallSnapshot>;
 }
 
@@ -169,8 +169,8 @@ export const boardTimeoutExemptions = {
     updateCatalogItem: "Queued catalog checkout can materialize Git blobs.",
     revertCatalogItem: "Waits for in-flight operations for the catalog folder and source.",
     uninstallCatalogItem: "Waits for in-flight operations and removes the item folder.",
-    addBoardCatalogSource: "Initial catalog clone, refresh, or rollback can take several minutes.",
-    removeBoardCatalogSource: "Waits for refresh and removes catalog repository data.",
+    addCatalogSource: "Initial catalog clone, refresh, or rollback can take several minutes.",
+    removeCatalogSource: "Waits for refresh and removes catalog repository data.",
     listBoardPublishFiles: "Queued file enumeration and ignore checks are not request-bounded.",
     publishGitBoard: "Publishing builds Git objects, pushes and refreshes the remote catalog.",
     setGitIdentity: "Writes the user's global Git identity configuration.",

@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isCatalogSourceKey } from "../../shared/board/catalog-source";
+import { isCatalogSourceKey } from "../../shared/catalog/catalog-source";
 import { hasTrackedCatalogChanges, type CatalogCheckoutStatus } from "../../shared/catalog/catalog-checkout";
 import { validateCatalogEntryPath } from "../../shared/catalog/catalog-format";
 import { CATALOG_ID_IN_USE, CATALOG_LOCAL_CHANGES, CATALOG_TARGET_CHANGED, sameCatalogInstall,
@@ -12,7 +12,7 @@ import { isGitObjectId } from "../../shared/git-object-id";
 import { resolvedPathCompareKey } from "../../shared/path-containment";
 import { SerialQueue } from "../../shared/serial-queue";
 import { errMessage } from "../../shared/utils";
-import { boardCatalogService } from "../board-catalog/catalog-service";
+import { catalogSourceService } from "./catalog-source-service";
 import { runGit } from "../git/git-runner";
 import { siteExtensionTrustService } from "../site-extensions/site-extension-trust-service";
 import { catalogCheckoutService, type CatalogResolvedRelease, type MappedCatalogCheckout } from "./catalog-checkout";
@@ -148,7 +148,7 @@ export class CatalogInstallService {
                 ref: { kind: "release", tag: ref.tag }, commit: release.commit, treeHash: release.treeHash };
             const target = locate(record);
             return catalogCheckoutService.run(target, async () => {
-                await boardCatalogService.requireSource(sourceKey, { enabled: true });
+                await catalogSourceService.requireSource(sourceKey, { enabled: true });
                 const prior = await catalogInstallStore.get(kind, id);
                 if (prior && catalogInstallStore.isShown(prior)) {
                     throw codedError(CATALOG_ID_IN_USE, `Catalog item "${id}" is already installed from another source or folder.`);
@@ -181,7 +181,7 @@ export class CatalogInstallService {
         const { kind, id } = request;
         await this.reconcile();
         return this.onRecord({ kind, id }, async (record, target) => {
-            await boardCatalogService.requireSource(record.sourceKey, { enabled: false });
+            await catalogSourceService.requireSource(record.sourceKey, { enabled: false });
             await this.requirePresentRoot(target, id);
             const current = await this.currentCheckout(target, record);
             return catalogCheckoutService.status(target, current.commit, current.treeHash, refreshCatalogIndex);
@@ -197,7 +197,7 @@ export class CatalogInstallService {
             const before = await this.currentRecord(kind, id, commit);
             const { release } = await this.resolveRelease(kind, id, before.sourceKey, ref, before.path);
             return this.onRecord({ kind, id, commit }, async (record, target) => {
-                await boardCatalogService.requireSource(record.sourceKey, { enabled: true });
+                await catalogSourceService.requireSource(record.sourceKey, { enabled: true });
                 await this.requirePresentRoot(target, id);
                 const current = await this.currentCheckout(target, record);
                 await this.assertTargetCurrent(target, ref.tag, release);

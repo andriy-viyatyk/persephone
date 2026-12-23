@@ -1,5 +1,5 @@
 import path from "node:path";
-import { isCatalogSourceKey, isValidCatalogBranch } from "../../shared/board/catalog-source";
+import { isCatalogSourceKey, isValidCatalogBranch } from "../../shared/catalog/catalog-source";
 import { validateCatalogEntryPath } from "../../shared/catalog/catalog-format";
 import type { CatalogInstallRef } from "../../shared/catalog/catalog-checkout";
 import { CATALOG_INSTALLS_CHANGED, sameCatalogInstall, type CatalogInstallRecord, type CatalogInstallSnapshot } from "../../shared/catalog/catalog-install";

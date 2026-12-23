@@ -24,7 +24,7 @@ Example: `browser-windows-sso`
 Example: `app.languages`
 
 1. `renderer/api/types/<name>.d.ts`: the interface. `types/app.d.ts`: the member on `IApp`.
-2. `renderer/api/<name>.ts`: the implementation.
+2. `renderer/api/<name>.ts`, or in its subsystem folder of `renderer/api/`: the implementation.
 3. `renderer/api/app-service-registry.ts`: `defineService({ key, load, initialize? })`. Missing: compile. `app` and scripts need no other edit.
 4. `renderer/scripting/ai-vision/namespaces/<name>.ts`: `describeX` and its rows.
 5. `namespaces/index.ts`: `registerAiVisionFor`. **SILENT.**

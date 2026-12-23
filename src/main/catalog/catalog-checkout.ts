@@ -11,7 +11,7 @@ import { isPathInside } from "../core/utils";
 import { errMessage } from "../../shared/utils";
 import { parseBatchCheck, parseNulList, type GitObjectCheck } from "../git/git-output";
 import { runGit, type GitTarget } from "../git/git-runner";
-import { catalogOperationQueue } from "../board-catalog/catalog-operation-queue";
+import { catalogOperationQueue } from "./catalog-operation-queue";
 import { installCatalogIndex, isNotFound, resolveCatalogIndexPin, type CatalogIndexTarget } from "./catalog-index-store";
 
 export interface MappedCatalogCheckout extends CatalogIndexTarget {

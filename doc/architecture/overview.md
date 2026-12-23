@@ -101,12 +101,13 @@ The following rules are enforced at error level by `import-x/no-restricted-paths
 6. **UIKit (`uikitZone`, Rule 6):** non-story `uikit/` imports only `core/`, `theme/` and itself among renderer layers, plus the one dependency-free file `shared/disposable-store.ts` (exception stated in `uikitZone`); it does not import other `shared/` modules, IPC, main, renderer composition roots, host or preload modules. Stories retain the UI boundary.
 7. **Theme (`themeZones`):** `theme/` does not import UIKit or application layers. It may import only the pure `shared/platform.ts` helper for platform-owned theme values; that helper has no renderer dependency. Its only permitted IPC module is `ipc/renderer/api`, used for native theme synchronization.
 8. **API (`apiBoardZone`, `capabilitiesBoardZone`):** its board-editor imports are limited by the documented US-1824 exceptions, and capabilities cannot import board-editor implementation.
-9. **Editor base (the `editors/base` zones):** editor base does not import board implementation or domain modules, except the pure `shared/board/board-editor-id.ts` helper.
+9. **Editor base (the `editors/base` zones):** editor base does not import board or catalog implementation or domain modules, except the pure `shared/board/board-editor-id.ts` helper.
 10. **Audio (`audioZone`):** `audio/` does not import other renderer layers; IPC and shared contracts remain available.
 11. **Automation (`automationZone`):** `automation/` imports only `api/`, `core/`, IPC and shared contracts among the listed layers.
 12. **Guides (`guidesZone`):** `guides/` does not import audio, automation, components, content, editors, i18n, scripting, theme, renderer types or UIKit.
 13. **Internationalization (`i18nZone`):** `i18n/` does not import API, audio, automation, components, content, editors, guides, scripting, theme or renderer types; UIKit remains allowed.
-14. **Main Git plumbing (`mainGitZone`):** `src/main/git/` imports neither `main/board-catalog/` nor `shared/board/`; board code depends on it, never the reverse.
+14. **Main Git plumbing (`mainGitZone`):** `src/main/git/` imports no board or catalog module (`main/board-catalog/`, `main/catalog/`, `shared/board/`, `shared/catalog/`); they depend on it, never the reverse.
+15. **Main catalogs (`mainCatalogZone`):** `src/main/catalog/` serves every catalog kind and imports neither `main/board-catalog/`, `main/board/` nor `shared/board/`; board catalog code builds on it.
 
 There is also no runtime import cycle in `src/`; `scripts/import-cycles-check.mjs` checks this in `npm run lint`
 (type-only and lazy `import()` imports do not count).

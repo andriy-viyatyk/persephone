@@ -8,7 +8,8 @@ import { networkLogs } from "../../network/network-logger";
 import { downloadService } from "../../downloads/download-service";
 import { openWindows } from "../../windows/open-windows";
 import { publishedBoardsService } from "../../board/published-boards-service";
-import { boardCatalogService } from "../../board-catalog/catalog-service";
+import { boardCatalogResults } from "../../board-catalog/board-catalog-results";
+import { catalogSourceService } from "../../catalog/catalog-source-service";
 import { boardCheckoutService } from "../../board-catalog/board-checkout";
 import { boardPublishService } from "../../board-catalog/board-publish";
 import { boardReleaseService } from "../../board-catalog/board-release";
@@ -85,7 +86,8 @@ function createScope(consoleLogs: MainConsoleLogEntry[]): Record<string, unknown
         downloadService,
         boardDownloadService,
         publishedBoardsService,
-        boardCatalogService,
+        catalogSourceService,
+        boardCatalogResults,
         boardCheckoutService,
         boardPublishService,
         boardReleaseService,

@@ -1,6 +1,7 @@
 # Persephone code review, 2026-12-21
 
-> **Status:** proposed, waiting for your decisions ([§6](#6-decisions-for-you)). No code was changed.
+> **Status:** the roadmap ([§5](#5-proposed-roadmap)) is done, in EPIC-252 to EPIC-268 (2026-12-22 and 2026-12-23). Nine bugs of Appendix A were
+> never on the roadmap (EDC-B6, B7, B10, B15 to B17, EDT-B16, B20, B21) and follow in EPIC-269. The full UI suite has not run on this code yet.
 > Reviewed at commit `0bdca988` plus the uncommitted US-2437 audio work. Line numbers in the area reports drift; search
 > by symbol when they no longer match.
 
@@ -250,8 +251,8 @@ It touches almost no code and makes every later task cheaper.
 
 ### 5.5 Phase 4: folder moves (last, each alone in one commit)
 
-MAIN-3 (`src/main`), CORE-10 (`renderer/api`), BRW-8 (`editors/browser`), CAT-5 (neutral catalog code). Do them only when
-no other branch is open: they touch many imports and would conflict with everything.
+**Done** in [EPIC-268](../epics/EPIC-268.md): BRW-8 (`editors/browser`), CORE-10 (`renderer/api`), MAIN-3 (`src/main`) and CAT-5 (neutral catalog
+code, with the split of `CatalogService` and an import zone), each alone in one commit.
 
 ### 5.6 Order
 
@@ -556,7 +557,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [NAV-2](code-review-2026-12-21/11-navigability.md) | P1 | M | Remove the React and Emotion era from the standards |
 | [NAV-3](code-review-2026-12-21/11-navigability.md) | P1 | S | Add an "Add X" page and fix the editor guide |
 | [NAV-4](code-review-2026-12-21/11-navigability.md) | P1 | L | One record per catalog kind, and one folder layout for catalogs |
-| [MAIN-3](code-review-2026-12-21/01-main-services.md) | P2 | M | Group the 157 files at the root of `src/main/` |
+| [MAIN-3](code-review-2026-12-21/01-main-services.md) | P2 | M | Group the 157 files at the root of `src/main/`. **Done (EPIC-268)** |
 | [MAIN-4](code-review-2026-12-21/01-main-services.md) | P2 | S | One helper for one-shot `persephone-snip` commands |
 | [MAIN-5](code-review-2026-12-21/01-main-services.md) | P2 | S | Name the rules for "the renderer that owned this is gone" |
 | [MAIN-6](code-review-2026-12-21/01-main-services.md) | P2 | S | Move window readiness into `OpenWindows` |
@@ -572,7 +573,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [PLAT-11](code-review-2026-12-21/02-board-platform.md) | P2 | S | Put the call path into the architecture doc |
 | [CAT-3](code-review-2026-12-21/03-catalogs-tools.md) | P2 | M | Replace the callback policies of publish and release with a concrete workspace class |
 | [CAT-4](code-review-2026-12-21/03-catalogs-tools.md) | P2 | M | One publish dialog model |
-| [CAT-5](code-review-2026-12-21/03-catalogs-tools.md) | P2 | M | Put neutral code in neutral places with neutral names |
+| [CAT-5](code-review-2026-12-21/03-catalogs-tools.md) | P2 | M | Put neutral code in neutral places with neutral names. **Done (EPIC-268)** |
 | [CAT-6](code-review-2026-12-21/03-catalogs-tools.md) | P2 | S | One publish exclusion rule |
 | [CORE-4](code-review-2026-12-21/04-renderer-core.md) | P2 | S | End the 28-file import cycle with four small cuts |
 | [CORE-5](code-review-2026-12-21/04-renderer-core.md) | P2 | M | One durable store for renderer data files |
@@ -582,7 +583,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [BRW-5](code-review-2026-12-21/05-browser.md) | P2 | S | One module for browser partitions and profile keys |
 | [BRW-6](code-review-2026-12-21/05-browser.md) | P2 | M | One owner for "open something out of this page" |
 | [BRW-7](code-review-2026-12-21/05-browser.md) | P2 | S | One fail-closed route state for Tor, proxied and Incognito pages |
-| [BRW-8](code-review-2026-12-21/05-browser.md) | P2 | S | Give `editors/browser/` subfolders |
+| [BRW-8](code-review-2026-12-21/05-browser.md) | P2 | S | Give `editors/browser/` subfolders. **Done (EPIC-268)** |
 | [BRW-9](code-review-2026-12-21/05-browser.md) | P2 | S | Always check the owner in browser IPC |
 | [AUT-2](code-review-2026-12-21/06-automation-testing.md) | P2 | S | One result ledger for a test run |
 | [AUT-3](code-review-2026-12-21/06-automation-testing.md) | P2 | S | Take the runner's request deadline from the call policy |
@@ -623,7 +624,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CAT-8](code-review-2026-12-21/03-catalogs-tools.md) | P3 | S | Give toolsets and site extensions the missing Discard action |
 | [CORE-8](code-review-2026-12-21/04-renderer-core.md) | P3 | S | Move window transfer and duplicate out of `PagesLifecycleModel` |
 | [CORE-9](code-review-2026-12-21/04-renderer-core.md) | P3 | S | Merge the tiniest files in `content/` |
-| [CORE-10](code-review-2026-12-21/04-renderer-core.md) | P3 | S | Group the flat `api/` root |
+| [CORE-10](code-review-2026-12-21/04-renderer-core.md) | P3 | S | Group the flat `api/` root. **Done (EPIC-268)** |
 | [BRW-10](code-review-2026-12-21/05-browser.md) | P3 | S | Simplify the one-shot media grants |
 | [AUT-10](code-review-2026-12-21/06-automation-testing.md) | P3 | S | Drop the paths for older apps from the test host |
 | [AUT-11](code-review-2026-12-21/06-automation-testing.md) | P3 | S | Small structure fixes in the test host |

@@ -16,7 +16,9 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Renderer IPC client (contract-keyed requests, shared pending-request handling, default timeout, and convenience port adapters) | `/src/ipc/renderer/api.ts` |
 | Start, quit and disposal state (launch hold, quit cancel, the one disposal run) | `/src/main/app/app-lifecycle.ts` |
 | Application profile parsing and renderer metadata/default-port helpers | `/src/main/app/application-profile.ts`, `/src/shared/application-profile.ts` |
+| Isolated HTML preview origin (per-preview content and storage lifecycle; live root HTML plus folder-confined sibling resources under a preview CSP) | `/src/main/app/html-preview-protocol.ts` |
 | Main audio capability channel owner (authorization rechecks, hidden window lifecycle, per-caller channels and capture indicator count) | `/src/main/media/audio-service.ts`, `/src/main/media/audio-capture-state.ts` |
+| File-clipboard service (main; Windows CF_HDROP via snip and Linux `text/uri-list` plus GNOME cut convention) | `/src/main/clipboard/clip-service.ts`, `/src/main/clipboard/clip-service-linux.ts`, `/src/main/clipboard/clip-service-windows.ts` |
 | Clipboard history service (main; platform capture backend and serialized operations; unavailable on Linux) | `/src/main/clipboard/clipboard-service.ts`, `/src/main/clipboard/clipboard-watch-ping.ts`, `/src/main/clipboard/clipboard-history-store.ts` |
 | Linux direct command-line parser for process execution | `/src/main/processes/command-line-linux.ts` |
 | Command runner in main: spawn, tree kill, jobId registry, `JobProcess`, `startJobTo`, `startNodeJobTo`, `getJobsBySinkIds` | `/src/main/processes/command-runner.ts` |
@@ -25,12 +27,13 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Platform session-lock state and live per-window desktop visibility | `/src/main/windows/desktop-awareness.ts`, `/src/main/windows/desktop-awareness-linux.ts` |
 | Native dialog folder memory per dialog kind (`resolveDefaultPath` owns the precedence of caller path, remembered folder and `location`) | `/src/main/windows/dialog-folder-memory.ts` |
 | Main-process electron-store wrapper (lazily creates the per-profile `config.json` store after the active `userData` path is applied) | `/src/main/storage/e-store.ts` |
+| Default-browser registration owner and backends (Windows registry; Linux XDG registration/check/removal) | `/src/main/os/browser-registration.ts`, `/src/main/os/browser-registration-windows.ts`, `/src/main/os/browser-registration-linux.ts` |
 | External executable lookup (Tor, VLC, terminal: configured path validation, default install locations and PATH search, `desktop.executableLookup` backend; detached launch) | `/src/main/os/external-executable.ts`, `/src/main/os/external-executable-windows.ts`, `/src/main/os/external-executable-linux.ts`, `/src/main/network/tor-executable.ts`, `/src/shared/windows-executable-lookup.ts` |
-| Browser File System Access requests (one containment engine, same-origin requester, one-shot prompt data; per-OS sensitive-folder roots in the backends) | `/src/main/permissions/file-system-access-policy.ts`, `/src/main/permissions/file-system-access-policy-windows.ts`, `/src/main/permissions/file-system-access-policy-linux.ts` |
 | Windows pre-checks before the OS trash (items Windows would destroy or confuse: no bin, bin off, file over capacity, name ending in a dot or space) | `/src/main/os/file-trash-windows.ts` |
 | Recycle Bin / Trash (`trashPath`): releases the app's watches first and bounds the wait; serves `moveToTrash` and board `trashFile` | `/src/main/os/file-trash.ts` |
 | Global audio mute lease owner (composes board leases with local webContents mute state and applies effective mute across managed application contents) | `/src/main/media/global-mute-service.ts` |
 | Main-process locale and pack loading (tray and native dialogs) | `/src/main/app/i18n-locale.ts` |
+| Main channel delivery: typed consumer port delivery and delivery owner selection | `/src/main/ipc/channel-delivery.ts` |
 | Shared main IPC sender authorization (`guardedIpcOn`, `guardedIpcHandle`, `guardedGuestIpcOn`) | `/src/main/ipc/ipc-sender-guard.ts` |
 | Main-process JSON persistence (validated load, `notice` message for a kept file, `locked` result, serialized atomic writes, synchronous save path) | `/src/main/storage/json-file-store.ts` |
 | App-wide display-sleep blocker lifecycle and state broadcast | `/src/main/windows/keep-screen-awake.ts` |
@@ -40,6 +43,7 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Linux desktop executable lookup and optional external-tool discovery | `/src/main/os/linux-executable-lookup.ts` |
 | "Not read yet" state of a main list that must not be replaced by an empty one | `/src/main/storage/locked-list.ts` |
 | Main-owned channel table (quota reservations, finish-once, owner-gone watch, re-authorization) shared by audio and terminal | `/src/main/ipc/main-channel-table.ts` |
+| Main-to-renderer RPC request lifecycle (readiness, pending requests, cancellation, timeout selection, renderer lifetime) | `/src/main/ipc/renderer-rpc.ts` |
 | Ordered main-process service startup table, required rows and the disposer list | `/src/main/app/main-services.ts` |
 | Main-process lifecycle composition root (setup/ready boundaries, Electron listeners, failed start) | `/src/main/app/main-setup.ts` |
 | One-shot app media grants and frame-bound hidden audio-window grants | `/src/main/media/media-grants.ts` |
