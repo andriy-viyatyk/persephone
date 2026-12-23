@@ -30,6 +30,7 @@ type ChromeState = Pick<
     | "totalMatches"
     | "totalFiles"
     | "truncated"
+    | "unreadableCount"
 >;
 
 interface ResultsProjection {
@@ -142,6 +143,7 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
             totalMatches: state.totalMatches,
             totalFiles: state.totalFiles,
             truncated: state.truncated,
+            unreadableCount: state.unreadableCount,
         }), this.applyChrome);
         this.bind(this.model.state, (state): ResultsProjection => ({
             resultsVersion: state.resultsVersion,
@@ -217,6 +219,12 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
 
         const status = this.statusText(state);
         this.statusHost.textContent = status;
+        if (state.unreadableCount && state.query.trim() && !state.isSearching && !state.error) {
+            const unreadable = document.createElement("div");
+            unreadable.className = "fs-status-unreadable";
+            unreadable.textContent = t("menus.unreadableSearchItems", { count: state.unreadableCount });
+            this.statusHost.append(unreadable);
+        }
         this.statusHost.toggleAttribute("data-empty", !status);
         this.applyArm(state);
     };

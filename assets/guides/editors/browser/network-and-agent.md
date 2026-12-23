@@ -43,6 +43,9 @@ working. A **Browser (Tor)** page is different: it sends them to Tor, which refu
 open a service on your own computer. WebRTC on a proxied or Tor page — and in any pop-up window it opens — is restricted
 to the proxy connection, so it cannot reveal your local or public IP address outside it.
 
+The Tor SOCKS port setting (`tor.socks-port`) is written to the `SocksPort` line of `tor/torrc` in the
+app data folder when Tor next starts; the rest of the file is kept. A running Tor keeps its port.
+
 Proxied, Incognito and Tor pages never send a TLS client certificate (for example a smart-card or
 device certificate) to a site that asks for one; regular direct profiles keep the usual automatic
 choice, which some company sign-in pages rely on. A page's favicon or a clicked thumbnail that points

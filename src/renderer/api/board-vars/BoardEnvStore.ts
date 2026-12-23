@@ -11,8 +11,9 @@ import { settings } from "../settings";
 import {
     BoardVarsFile,
     BoardVarsLoadResult,
+    bareLevel,
     DEFAULT_PROFILE,
-    parseBoardVarsText,
+    parseBoardVarsStore,
 } from "./types";
 import { errMessage } from "../../../shared/utils";
 import { SerialQueue } from "../../../shared/serial-queue";
@@ -37,7 +38,7 @@ class BoardEnvStore {
     private model: TextFileModel | null = null;
     /** Path the current model was built for; null when no model. */
     private loadedPath: string | null = null;
-    private parsed: BoardVarsFile = {};
+    private parsed: BoardVarsFile = bareLevel();
     private started = false;
     private generation = 0;
     private modelLoad?: { path: string; generation: number; promise: Promise<BoardVarsLoadResult> };
@@ -70,7 +71,7 @@ class BoardEnvStore {
         void this.model?.dispose();
         this.model = null;
         this.loadedPath = null;
-        this.parsed = {};
+        this.parsed = bareLevel();
     }
 
     /**
@@ -157,8 +158,7 @@ class BoardEnvStore {
 
         try {
             const text = model.state.get().content || "";
-            const parsed = parseBoardVarsText(text);
-            this.parsed = parsed && typeof parsed === "object" ? parsed as BoardVarsFile : {};
+            this.parsed = parseBoardVarsStore(text);
         } catch (e) {
             return { status: "error", message: errMessage(e) };
         }
@@ -195,7 +195,7 @@ class BoardEnvStore {
         if (this.model) void this.model.dispose();
         this.model = null;
         this.loadedPath = null;
-        this.parsed = {};
+        this.parsed = bareLevel();
     }
 
     // ── Sync accessors — call ensureLoaded() (status "ok") first ─────────────
@@ -224,8 +224,8 @@ class BoardEnvStore {
     set(namespace: string, name: string, value: string, env?: string): Promise<void> {
         const profile = env || DEFAULT_PROFILE;
         return this.writes.run(() => this.change((next) => {
-            (next[namespace] ??= {});
-            (next[namespace][profile] ??= {});
+            (next[namespace] ??= bareLevel());
+            (next[namespace][profile] ??= bareLevel());
             next[namespace][profile][name] = value;
             return true;
         }));
@@ -248,8 +248,7 @@ class BoardEnvStore {
         await model.source.reload();
         const text = model.state.get().content || "";
         if (shell.encryption.isEncrypted(text)) throw new Error("Board environment variables file is locked.");
-        const parsed = parseBoardVarsText(text);
-        const next = (parsed && typeof parsed === "object" ? parsed : {}) as BoardVarsFile;
+        const next = parseBoardVarsStore(text);
         if (!apply(next)) return;
         model.changeContent(JSON.stringify(next, null, 4));
         try {

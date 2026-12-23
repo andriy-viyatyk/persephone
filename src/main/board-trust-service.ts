@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { DisabledBundledBoard } from "../ipc/board-snapshot-channels";
+import type { BoardFileAccessGrants, DisabledBundledBoard } from "../ipc/board-snapshot-channels";
 import { SerialQueue } from "../shared/serial-queue";
 import type { BoardServiceUseDeclaration } from "../shared/board/board-service-declarations";
 import { BoardGrant } from "../shared/board/board-grant";
@@ -14,6 +14,16 @@ import { readBoardManifest } from "./board-manifest-reader";
 import { bundledBoardId, listBundledBoards } from "./bundled-boards";
 
 type BoardAccessChangedListener = (boardRoot: string) => Promise<void>;
+
+function isStringArray(value: unknown): value is string[] {
+    return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
+/** The stored paths that are also in `accepted`; nothing when there is no list. */
+function selectStoredPaths(stored: readonly string[] | undefined, accepted: readonly string[] | undefined): string[] {
+    const keys = new Set((accepted ?? []).map(comparePathKey));
+    return (stored ?? []).filter((value) => keys.has(comparePathKey(value)));
+}
 
 class BoardTrustService {
     private initialization: Promise<void> | undefined;
@@ -150,10 +160,13 @@ class BoardTrustService {
         return (await this.getGrant(boardRoot))?.allows(flag) ?? false;
     }
 
-    async setTrust(boardRoot: string, trusted: boolean, expectedPermissions?: NormalizedBoardPermissions, expectedUses?: BoardServiceUseDeclaration[]): Promise<string[]> {
+    async setTrust(boardRoot: string, trusted: boolean, expectedPermissions?: NormalizedBoardPermissions, expectedUses?: BoardServiceUseDeclaration[], acceptedFileAccess?: BoardFileAccessGrants): Promise<string[]> {
         return this.change(async () => {
             if (typeof boardRoot !== "string" || !path.isAbsolute(boardRoot)) {
                 throw new Error("Board trust requires an absolute root path.");
+            }
+            if (acceptedFileAccess !== undefined && !(isStringArray(acceptedFileAccess?.folderGrants) && isStringArray(acceptedFileAccess.fileGrants))) {
+                throw new Error("Accepted file access must list folder and file paths.");
             }
             const boardRootIdentity = BoardRoot.from(boardRoot);
             const nextGrants = [...this.grants];
@@ -161,14 +174,21 @@ class BoardTrustService {
                 const manifest = await readBoardManifest(boardRootIdentity);
                 const permissions = manifestPermissions(manifest);
                 const uses = manifest?.uses ?? [];
-                if ((expectedPermissions && JSON.stringify(permissions) !== JSON.stringify(expectedPermissions))
+                if ((expectedPermissions && !BoardGrant.same(permissions, expectedPermissions))
                     || (expectedUses && JSON.stringify(uses) !== JSON.stringify(expectedUses))) {
                     throw new Error("Board permissions changed while the trust dialog was open. Review the updated permissions and try again.");
                 }
                 // Stored and shown as the resolved path (backslashes, original case); compare with the key.
-                const grant = { root: boardRootIdentity.path, permissions, uses: expectedUses ?? uses };
-                const kept = nextGrants.filter(({ root }) => !BoardRoot.from(root).equals(boardRootIdentity));
-                nextGrants.splice(0, nextGrants.length, ...kept, grant);
+                const previous = this.grants.find(({ root }) => BoardRoot.from(root).equals(boardRootIdentity));
+                // Only stored paths the user was shown survive. The argument selects among stored values and is
+                // never copied into the record, so the renderer cannot add a grant.
+                const grant: TrustedBoardGrant = {
+                    root: boardRootIdentity.path, permissions, uses: expectedUses ?? uses,
+                    folderGrants: selectStoredPaths(previous?.folderGrants, acceptedFileAccess?.folderGrants),
+                    fileGrants: selectStoredPaths(previous?.fileGrants, acceptedFileAccess?.fileGrants),
+                };
+                const others = nextGrants.filter(({ root }) => !BoardRoot.from(root).equals(boardRootIdentity));
+                nextGrants.splice(0, nextGrants.length, ...others, grant);
             } else {
                 nextGrants.splice(0, nextGrants.length, ...nextGrants.filter(({ root }) => !BoardRoot.from(root).equals(boardRootIdentity)));
             }

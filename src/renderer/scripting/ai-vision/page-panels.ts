@@ -115,6 +115,7 @@ function panelState(record: RenderedPanel): Record<string, unknown> {
                 excludePattern: search.excludePattern, searchFolder: search.searchFolder,
                 results: search.results.slice(0, 200).map(result => ({ ...result })),
                 totalMatches: search.totalMatches, totalFiles: search.totalFiles,
+                unreadableCount: search.unreadableCount,
             } : { kind: "search" };
         }
         return {
@@ -213,6 +214,7 @@ function panelSpecificMembers(kind: ReturnType<typeof panelKind>): readonly IAiM
         { name: "query", kind: "property", summary: "Search query." }, { name: "includePattern", kind: "property", summary: "Include pattern." }, { name: "excludePattern", kind: "property", summary: "Exclude pattern." },
         { name: "searchFolder", kind: "property", summary: "Search folder." }, { name: "results", kind: "property", summary: "Copied result rows (first 200), or undefined before a search." },
         { name: "totalMatches", kind: "property", summary: "Total matches." }, { name: "totalFiles", kind: "property", summary: "Total files with matches." },
+        { name: "unreadableCount", kind: "property", summary: "Files and folders the last search could not read." },
         { name: "openSearchResult", kind: "method", signature: "openSearchResult(path, lineNumber?)", summary: "Open a result, navigating this page." }, { name: "close", kind: "method", signature: "close()", summary: "Close Search." },
     ];
     if (kind === "boards") return [
@@ -276,6 +278,7 @@ export class PagePanelNode implements IAiVisible {
     get results(): readonly Record<string, unknown>[] | undefined { return this.searchState()?.results.slice(0, 200).map(result => ({ ...result })); }
     get totalMatches(): number | undefined { return this.searchState()?.totalMatches; }
     get totalFiles(): number | undefined { return this.searchState()?.totalFiles; }
+    get unreadableCount(): number | undefined { return this.searchState()?.unreadableCount; }
     openSearchResult(path: string, lineNumber?: number): Promise<void> { return this.requireExplorer().openSearchResult(path, lineNumber); }
 
     get tab(): "boards" | "tools" | undefined { const owner = this.owner; return owner instanceof BoardsPanelEditor && owner.rootPath ? owner.boardsTab : undefined; }

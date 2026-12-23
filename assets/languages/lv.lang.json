@@ -290,6 +290,11 @@
     "board.permissionBrowserSessionDetail": "Tas attiecas uz visiem jūsu pārlūka profiliem, tostarp tiem, kuros jau esat pierakstījies šajās vietnēs. Dēlis izvēlas izmantojamo profilu.",
     "board.permissionCamera": "Izmantot kameru.",
     "board.permissionChangeMessage": "{boardName} tagad pieprasa citas atļaujas. Pieņemiet tās, lai turpinātu lietot tāfeli, vai atceliet tās reģistrāciju.",
+    "board.permissionChangeRememberedKept": {
+      "zero": "Pēc pieņemšanas saglabāsies {count} šai tāfelei atcerēto failu un mapju.",
+      "one": "Pēc pieņemšanas saglabāsies {count} šai tāfelei atcerētais fails vai mape.",
+      "other": "Pēc pieņemšanas saglabāsies {count} šai tāfelei atcerētie faili un mapes."
+    },
     "board.permissionChangeTitle": "Tāfeles atļaujas ir mainītas",
     "board.permissionClipboardRead": "Lasīt starpliktuves saturu.",
     "board.permissionComputerAudio": "Tvert datorā atskaņoto skaņu.",
@@ -1460,6 +1465,11 @@
     },
     "menus.unableToLoadContent": "Neizdevās ielādēt saturu",
     "menus.unableToLoadContentPeriod": "Neizdevās ielādēt saturu.",
+    "menus.unreadableSearchItems": {
+      "zero": "Neizdevās nolasīt {count} failu vai mapju.",
+      "one": "Neizdevās nolasīt {count} failu vai mapi.",
+      "other": "Neizdevās nolasīt {count} failus vai mapes."
+    },
     "menus.viewMode": "Skata režīms",
     "menus.visibleItemsCount": "Parādītie vienumi: {shown} / {total}",
     "mneme.active": "aktīvs",
@@ -2690,6 +2700,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3700,6 +3711,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

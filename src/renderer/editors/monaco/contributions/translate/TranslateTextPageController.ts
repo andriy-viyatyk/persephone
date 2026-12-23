@@ -225,16 +225,23 @@ export class TranslateTextPageController {
                     if (code === "cancelled" || cancelled) return;
                     if (code === "not-ready" && !retryNotReady) {
                         retryNotReady = true;
-                        const freshRoute = findTranslationRoute(description.pairs, chosen.value.source, chosen.value.target);
-                        if (freshRoute && await downloadTranslationRoute(this.provider, provider, scope, chosen.value.source, chosen.value.target, freshRoute, t("translation.dialogTitle"), (progress) => {
-                            model.setProgress({ progressVisible: true, progress: progress.loaded, progressMax: progress.total, progressText: progress.text });
-                        }, (op) => { currentOperation = op; }, () => cancelled)) {
+                        // The description read before this run does not show a model removed since.
+                        const current = await this.provider.describe(provider, scope).promise
+                            .catch((describeError: unknown): undefined => { if (cancelled) return undefined; throw describeError; });
+                        if (!current || cancelled) return;
+                        const freshRoute = findTranslationRoute(current.pairs, chosen.value.source, chosen.value.target);
+                        if (!freshRoute) throw error;
+                        if (!freshRoute.installed) {
+                            if (!await downloadTranslationRoute(this.provider, provider, scope, chosen.value.source, chosen.value.target, freshRoute, t("translation.dialogTitle"), (progress) => {
+                                model.setProgress({ progressVisible: true, progress: progress.loaded, progressMax: progress.total, progressText: progress.text });
+                            }, (op) => { currentOperation = op; }, () => cancelled)) {
+                                if (!cancelled) model.cancelTranslation();
+                                return;
+                            }
                             model.setProgress({ progressVisible: false, progress: 0, progressMax: 0, progressText: "" });
-                            batchIndex--;
-                            continue;
                         }
-                        if (!cancelled) model.cancelTranslation();
-                        return;
+                        batchIndex--;
+                        continue;
                     }
                     throw error;
                 }

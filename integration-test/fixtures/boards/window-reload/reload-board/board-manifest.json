@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "name": "Window Reload Fixture",
+  "description": "Offline fixture for what a window reload ends and keeps.",
+  "author": "Persephone test fixture",
+  "minBridgeVersion": "1.72.0",
+  "permissions": {
+    "execute": true,
+    "fileSystem": "board",
+    "browserSessions": {
+      "fixture": {
+        "hosts": ["127.0.0.1"],
+        "script": "site/session.js",
+        "purpose": "Read the loopback fixture page"
+      }
+    }
+  },
+  "uses": [
+    { "id": "terminal", "version": 1 },
+    { "id": "fixture.reload-echo", "version": 1 }
+  ]
+}

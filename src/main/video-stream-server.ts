@@ -19,8 +19,8 @@ import {
 } from "../shared/range-utils";
 import { errMessage } from "../shared/utils";
 import { mimeTypeForPath } from "../shared/mime-types";
-
-const SESSION_EXPIRY_MS = 30 * 60 * 1000; // 30 minutes
+import { coalescePendingCall } from "./coalesce-pending-call";
+import { onWebContentsGone } from "./webcontents-lifetime";
 
 // ── Faststart types ────────────────────────────────────────────────
 
@@ -49,55 +49,66 @@ interface FaststartLayout {
 
 interface SessionData {
     config: VideoStreamSessionConfig;
-    lastAccessed: number;
     pageId: string | undefined;
     pipeResourceId?: string;
-    owner?: WebContents;
+    /** The window document that asked for the session; the session ends with it. */
+    owner: WebContents;
+    stopWatchingOwner: () => void;
     faststart?: FaststartLayout;
     activePipeRequests: Set<AbortController>;
 }
 
 const sessions = new Map<string, SessionData>();
-let httpServer: http.Server | undefined;
-let currentPort = 7866;
-let cleanupInterval: ReturnType<typeof setInterval> | undefined;
+let httpServer: http.Server | undefined; // set only while listening
+let currentPort = 0;
+let requestedPort = 0;
+let stopCount = 0;
+const startServerOnce = coalescePendingCall(startServer);
 
 // ── Public API ──────────────────────────────────────────────────────
 
 export async function createSession(
     config: VideoStreamSessionConfig,
     port = profileDefaultPort(7866, applicationProfileName()),
-    owner?: WebContents,
+    owner: WebContents,
 ): Promise<VideoStreamSessionResult> {
     const sourceCount = [config.filePath !== undefined, config.url !== undefined, config.pipe === true]
         .filter(Boolean).length;
     if (sourceCount !== 1) {
         throw new Error("A video stream session must have exactly one source.");
     }
-    if (config.pipe === true && (!config.pipeResourceId || !owner)) {
-        throw new Error("A pipe video stream session requires a resource id and renderer owner.");
+    if (config.pipe === true && !config.pipeResourceId) {
+        throw new Error("A pipe video stream session requires a resource id.");
     }
-    await ensureServerRunning(port);
     const sessionId = randomUUID();
+    // Watched before the first await, so a reload during the start leaves no session behind.
+    let ownerGone = false;
+    const stopWatchingOwner = onWebContentsGone(owner, () => {
+        ownerGone = true;
+        removeSession(sessionId);
+    });
 
-    let faststart: FaststartLayout | undefined;
-    if (config.filePath && /\.mp4$/i.test(config.filePath)) {
-        const layout = await buildFaststartLayout(config.filePath);
-        if (layout) faststart = layout;
-    }
-
-    let resourceRegistered = false;
     try {
-        if (config.pipe === true && owner) {
+        await ensureServerRunning(port);
+
+        let faststart: FaststartLayout | undefined;
+        if (config.filePath && /\.mp4$/i.test(config.filePath)) {
+            const layout = await buildFaststartLayout(config.filePath);
+            if (layout) faststart = layout;
+        }
+
+        if (ownerGone || owner.isDestroyed()) {
+            throw new Error("The window that asked for the video stream is gone.");
+        }
+        if (config.pipe === true) {
             boardPipeService.registerResourceIfUnowned(config.pipeResourceId, owner);
-            resourceRegistered = true;
         }
         sessions.set(sessionId, {
             config,
-            lastAccessed: Date.now(),
             pageId: config.pageId,
             pipeResourceId: config.pipeResourceId,
-            owner: config.pipe === true ? owner : undefined,
+            owner,
+            stopWatchingOwner,
             faststart,
             activePipeRequests: new Set(),
         });
@@ -106,10 +117,7 @@ export async function createSession(
             streamingUrl: `http://127.0.0.1:${currentPort}/video-stream/${sessionId}`,
         };
     } catch (error) {
-        sessions.delete(sessionId);
-        if (resourceRegistered && owner && config.pipeResourceId) {
-            boardPipeService.unregisterResource(config.pipeResourceId, owner);
-        }
+        stopWatchingOwner();
         throw error;
     }
 }
@@ -118,27 +126,26 @@ export function deleteSession(sessionId: string): void {
     removeSession(sessionId);
 }
 
-export function deleteSessionsByPage(pageId: string): void {
+export function deleteSessionsByPage(pageId: string, owner: WebContents): void {
+    // A moved page keeps its id, so only the sender's own sessions are its to end.
     for (const [id, session] of sessions) {
-        if (session.pageId === pageId) removeSession(id);
+        if (session.pageId === pageId && session.owner === owner) removeSession(id);
     }
 }
 
 function removeSession(sessionId: string): void {
     const session = sessions.get(sessionId);
     if (!session) return;
+    session.stopWatchingOwner();
     abortPipeRequests(session);
-    if (session.pipeResourceId && session.owner) {
+    if (session.pipeResourceId) {
         boardPipeService.unregisterResource(session.pipeResourceId, session.owner);
     }
     sessions.delete(sessionId);
 }
 
 export function stopVideoStreamServer(): void {
-    if (cleanupInterval) {
-        clearInterval(cleanupInterval);
-        cleanupInterval = undefined;
-    }
+    stopCount++;
     httpServer?.close();
     httpServer = undefined;
     for (const sessionId of sessions.keys()) removeSession(sessionId);
@@ -146,28 +153,28 @@ export function stopVideoStreamServer(): void {
 
 // ── Server lifecycle ────────────────────────────────────────────────
 
-async function ensureServerRunning(port: number): Promise<void> {
-    if (httpServer?.listening) return;
+/** Calls made while the server starts or runs keep the port of the first one. */
+function ensureServerRunning(port: number): Promise<void> {
+    if (httpServer) return Promise.resolve();
+    requestedPort = port;
+    return startServerOnce();
+}
 
-    currentPort = port;
+async function startServer(): Promise<void> {
+    const port = requestedPort; // read before any await: the first caller's port
+    const stops = stopCount;
     const server = http.createServer(handleRequest);
-    httpServer = server;
-
-    // Expire idle sessions every 5 minutes
-    cleanupInterval = setInterval(() => {
-        const now = Date.now();
-        for (const [id, session] of sessions) {
-            if (now - session.lastAccessed > SESSION_EXPIRY_MS) {
-                if (session.activePipeRequests.size > 0) continue;
-                removeSession(id);
-            }
-        }
-    }, 5 * 60 * 1000);
-
     await new Promise<void>((resolve, reject) => {
         server.once("error", reject);
         server.listen(port, "127.0.0.1", resolve);
     });
+    // Closed here and not by the stop: closing before "listening" would leave the start unsettled.
+    if (stops !== stopCount) {
+        server.close();
+        throw new Error("The video stream server was stopped.");
+    }
+    httpServer = server;
+    currentPort = port;
 }
 
 // ── Request handler ─────────────────────────────────────────────────
@@ -201,7 +208,6 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
         return;
     }
 
-    session.lastAccessed = Date.now();
     const rangeHeader = req.headers.range;
     const { config } = session;
 
@@ -224,7 +230,7 @@ function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): voi
             handleFileRequest(config.filePath, rangeHeader, res).catch(onError);
         }
     } else if (config.url) {
-        handleHttpRequest(config, rangeHeader, res).catch(onError);
+        handleHttpRequest(config, rangeHeader, res, req.method === "HEAD").catch(onError);
     } else {
         res.writeHead(400, { "Content-Type": "text/plain" });
         res.end("Invalid session config: no filePath or url");
@@ -541,6 +547,7 @@ async function handleHttpRequest(
     config: VideoStreamSessionConfig,
     rangeHeader: string | undefined,
     res: http.ServerResponse,
+    headOnly: boolean,
 ): Promise<void> {
     const { url, headers: customHeaders = {}, method = "GET" } = config;
 
@@ -560,7 +567,10 @@ async function handleHttpRequest(
         requestHeaders["Range"] = rangeHeader;
     }
 
-    const sourceResponse = await makeHttpRequest(url, method, requestHeaders);
+    const request = new AbortController();
+    // "close" also follows a complete response; then the source socket goes back to the keep-alive pool.
+    res.once("close", () => { if (!res.writableFinished) request.abort(); });
+    const sourceResponse = await makeHttpRequest(url, method, requestHeaders, request.signal);
     const statusCode = sourceResponse.statusCode ?? 200;
 
     const forwardHeaders: Record<string, string | number> = {
@@ -583,10 +593,12 @@ async function handleHttpRequest(
     }
 
     res.writeHead(statusCode, forwardHeaders);
-    sourceResponse.on("error", (err) => {
-        if (!res.writableEnded) res.destroy(err);
-    });
-    sourceResponse.pipe(res);
+    if (headOnly) {
+        sourceResponse.destroy();
+        res.end();
+        return;
+    }
+    await pipeline(sourceResponse, res);
 }
 
 // ── HTTP request helper ─────────────────────────────────────────────
@@ -595,6 +607,7 @@ function makeHttpRequest(
     url: string,
     method: string,
     headers: Record<string, string>,
+    signal: AbortSignal,
     redirectsLeft = 10,
 ): Promise<http.IncomingMessage> {
     return new Promise((resolve, reject) => {
@@ -608,6 +621,7 @@ function makeHttpRequest(
             path: urlObj.pathname + urlObj.search,
             method,
             headers,
+            signal,
         };
 
         const req = lib.request(options, (res) => {
@@ -628,7 +642,7 @@ function makeHttpRequest(
                     reject(error);
                     return;
                 }
-                makeHttpRequest(hop.url, hop.method, hop.headers, redirectsLeft - 1)
+                makeHttpRequest(hop.url, hop.method, hop.headers, signal, redirectsLeft - 1)
                     .then(resolve, reject);
                 return;
             }

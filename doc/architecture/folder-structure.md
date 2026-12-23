@@ -1236,7 +1236,8 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── app-lifecycle.ts        # Start, quit and disposal state: held launches, quit cancel, one disposal
 ├── keep-screen-awake.ts    # App-wide display-sleep blocker owner and status broadcast
 ├── capability-client.ts    # Per-caller-owner capability list/get/invoke client
-├── capability-router.ts    # Main capability resolution, authorization, limits and dispatch
+├── capability-router.ts    # Main capability resolution, authorization and dispatch
+├── capability-invocation.ts # The guard around one capability call: limits, deadline, watches and re-authorization
 ├── capability-resume/      # Opaque page-owner keys, release notifications and the resumable-open rule
 ├── capability-backend.ts   # Backend interface for capability method dispatch
 ├── board-service-backend.ts # Board-service capability adapter
@@ -1338,7 +1339,10 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── ipc-sender-guard.ts     # Shared authorization for every ipcMain registration; accepts only the app's live main frame
 ├── html-preview-protocol.ts # Isolated html-preview:// origin, folder-confined sibling resources, and per-preview storage cleanup
 ├── sidecar-process.ts      # Shared sidecar lifecycle (spawn → stdout-readiness sentinel → stop) used by tor-service and mneme-service: start dedupe, readiness timeout, stale-child guard, unexpected-death callback, stop-and-wait before respawn
-├── tor-service.ts          # Tor concerns on top of sidecar-process: per-partition SOCKS5 proxy (fail-closed arming), torrc generation, restart-based reconnect, exit-IP/geo lookup through the partition's session
+├── resource-scope.ts       # ResourceScope: resources that end together, each registering its own cleanup
+├── utility-process-kill.ts # Kill of a utility process that may not have spawned yet
+├── tor-service.ts          # Tor concerns on top of sidecar-process: per-partition SOCKS5 proxy (fail-closed arming), restart-based reconnect, exit-IP/geo lookup through the partition's session
+├── tor-torrc.ts            # torrc generation; keeps its SocksPort line equal to the port setting
 ├── session-proxy.ts        # Shared session proxy primitives (one proxy, no direct fallback; set direct; geo lookup) for Tor and profile networks
 ├── browser-network-service.ts # Profile/Incognito proxy state, profile-src:// policy setup, guest WebRTC policy, egress check, session-src hand-off
 ├── tor-src-protocol.ts     # tor-src:// scheme policy setup — fetches through a Tor partition session; guarded by partition shape and live-partition check
@@ -1383,11 +1387,11 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   ├── BoardHostService.ts  # Board mount/theme/port/frame lifecycle orchestration for IPC handlers
 │   ├── BoardFrameRegistry.ts # Mounted-frame identity and metadata used by dialogs, CDP and board pipes
 │   ├── BoardBrowserSessions.ts # Board-authorized browser-session ownership and event routing (the owner's declaration and root ride on the service record as opaque context)
-│   ├── BoardScope.ts       # Abstract base of the two board resource scopes; carries the scope table (what lives where)
+│   ├── BoardScope.ts       # Abstract base of the two board resource scopes, on ResourceScope; carries the scope table (what lives where)
 │   ├── BoardConnectionScope.ts # One board frame: resources register their own disposal here
 │   ├── BoardOwnerScope.ts  # One board editor (survives reload and window moves); ended only by BoardOwnerLifetime.release
 │   ├── BoardBridgeConnection.ts # Per-port watches, capability client, folder cursors, watchdog; owns the connection scope; port closes last
-│   ├── BoardBridgeConnections.ts # Live connection index, host teardown, watch reservations and load reporting
+│   ├── BoardBridgeConnections.ts # Live connection index, host teardown (a reload ends the frames, a crash or close also the owners), watch reservations and load reporting
 │   ├── BoardJobRetention.ts # Busy-owner job retention and per-sink/owner/host reaping
 │   ├── BoardOwnerLifetime.ts # Page owner binding, move hand-off and release (runs the owner scope)
 │   └── rpc/                 # Typed RPC composition, dispatch/errors, and app/files/watch/services/capabilities/storage domains
@@ -1424,6 +1428,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── snip-service.ts         # Screen snip (spawns the platform-named helper, reads PNG from stdout; exports getSnipToolPath for clipboard services)
 ├── recording-service.ts    # Per-webContents video recording files, ordered chunk writes, permission grants, and seven-day cleanup
 ├── clipboard-service.ts    # Opt-in clipboard history — shared storage and available platform capture backend
+├── clipboard-watch-ping.ts # Pings to the clipboard watcher: its health and the current clipboard sequence number
 ├── clipboard-history-store.ts # Clipboard history items, index file and payload files
 ├── clip-service.ts         # Platform dispatch for file clipboard read/write
 ├── clip-service-linux.ts   # Linux text/uri-list and GNOME cut/copy file clipboard interop

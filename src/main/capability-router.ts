@@ -1,61 +1,47 @@
 import { isCapabilityErrorCode } from "../shared/capability-constants";
 import { capabilityRegistry, type CapabilityRegistration } from "./capability-registry";
 import { randomUUID } from "node:crypto";
-import { MAX_INTENT_DEPTH, MAX_INTENT_PAYLOAD_BYTES, MAX_OUTSTANDING_INTENTS_PER_HANDLER } from "../shared/capability-limits";
+import { MAX_INTENT_PAYLOAD_BYTES } from "../shared/capability-limits";
 import type { CapabilityCallerIdentity, CapabilityJson } from "../shared/capability-contract";
 import { errMessage } from "../shared/utils";
 import type { WebContents } from "electron";
 import type { ChannelDelivery } from "./channel-delivery";
-import { app, BrowserWindow } from "electron";
+import { BrowserWindow } from "electron";
 import { openWindows } from "./open-windows";
 import type { BoundOpenDispatch, CapabilityOutcome, CapabilityKey, CapabilityProvider } from "../ipc/capability-bus-channels";
 import { BoardRoot } from "../shared/board/board-root";
 import { boardRootDigest } from "./board-root-hashes";
 import { codedError, isCoded } from "../shared/coded-error";
-import { onWebContentsGone } from "./webcontents-lifetime";
 import { requestRenderer, RENDERER_REQUEST_NO_TIMEOUT } from "./renderer-rpc";
 import type { OpenedCapabilityChannel } from "./capability-backend";
 import { capabilityBackendRegistry } from "./capability-backend-registry";
 import { boardLinkWindowRouter } from "./board-link-window-router";
 import type { ResumeOwner } from "./capability-resume/ResumeOwner";
+import { CapabilityInvocation, HandlerSlots, type MainCapabilityInvocationContext } from "./capability-invocation";
+
+export type { MainCapabilityInvocationContext };
 
 export type CapabilityCaller = { kind: "platform" | "agent" } | { kind: "board-page" | "board-service"; provider: string };
 export interface CapabilityOptions { version?: number; provider?: string; filter?: { mime?: string; representation?: string }; forOpen?: boolean }
 export interface BoundCapability { caller: CapabilityCaller; registration: CapabilityRegistration; filter?: CapabilityOptions["filter"] }
 export interface CapabilityCallContext {
-    signal?: AbortSignal;
-    chain?: readonly string[];
-    depth?: number;
-    deadlineAt?: number;
-    owner?: WebContents;
+    invocation: CapabilityInvocation;
     target?: WebContents;
-    parentRequestId?: string;
     deadlineMs?: number;
-    originatingWindowId?: number;
     /** Window-selection request from an app window link pipeline; the capability client sets it only for platform callers. */
     linkHandler?: boolean;
     /** How the page an open creates is kept; set by the capability client for platform callers only. */
     sessionOnly?: "user" | "agent" | false;
-    caller?: CapabilityCallerIdentity;
-    /** Page owner for a resume-aware capability; the router only carries it to the backend. */
-    resume?: ResumeOwner;
-    invocation?: MainCapabilityInvocationContext;
     channelDelivery?: ChannelDelivery;
 }
 
-export interface MainCapabilityInvocationContext {
-    readonly caller: CapabilityCallerIdentity;
-    readonly owner: { kind: "window"; webContents: WebContents } | { kind: "service"; boardRoot: string };
-    readonly signal: AbortSignal;
-    readonly chain: readonly string[];
-    readonly depth: number;
-    readonly originatingWindowId?: number;
-    readonly controller: AbortController;
-    readonly requestId?: string;
-    readonly parentRequestId?: string;
-    /** Set for a board page calling a resume-aware capability; read by backends. */
-    readonly resume?: ResumeOwner;
-    readonly dispose: () => void;
+export interface InvocationRequest {
+    signal?: AbortSignal;
+    owner?: WebContents;
+    target?: WebContents;
+    parentRequestId?: string;
+    /** Page owner for a resume-aware capability; the router only carries it to the backend. */
+    resume?: ResumeOwner;
 }
 
 function checkedJson(value: unknown, maxBytes = MAX_INTENT_PAYLOAD_BYTES): CapabilityJson {
@@ -92,6 +78,20 @@ function toOpenError(error: unknown): Error {
     return codedError("rejected", errMessage(error, "rejected"));
 }
 
+function toCallError(error: unknown): Error {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (typeof code === "string" && isCapabilityErrorCode(code)) return codedError(code, errMessage(error, code));
+    if (code === "service-exited" || code === "process-exit-before-ready" || code === "service-failed") return codedError("crashed");
+    if (code === "quit" || code === "service-not-declared") return codedError("handler-closed");
+    return codedError("rejected", "Capability call failed.");
+}
+
+function toChannelError(error: unknown): Error {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (typeof code === "string" && isCapabilityErrorCode(code)) return codedError(code, errMessage(error, code));
+    return codedError("handler-closed", errMessage(error, "Channel establishment failed."));
+}
+
 type CallerBoard = NonNullable<ReturnType<typeof capabilityRegistry.board>>;
 
 /**
@@ -111,7 +111,7 @@ export function assertCallerUses(bound: BoundCapability, message = "Capability p
 
 class CapabilityRouter {
     private preferences: Record<string, string> = {};
-    private readonly handlerCounts = new Map<string, number>();
+    private readonly slots = new HandlerSlots();
     private readonly invocationContexts = new Map<string, MainCapabilityInvocationContext>();
     /** Lets a nested call that names `parentRequestId` inherit this call's lifetime and ancestry. */
     trackInvocation(context: MainCapabilityInvocationContext & { requestId: string }): () => void {
@@ -127,26 +127,22 @@ class CapabilityRouter {
     }
 
     /** Build a trusted context, or inherit its lifecycle and ancestry from an active service call. */
-    createInvocationContext(bound: BoundCapability, input: Omit<CapabilityCallContext, "invocation"> = {}): MainCapabilityInvocationContext {
+    createInvocationContext(bound: BoundCapability, input: InvocationRequest = {}): CapabilityInvocation {
+        // The bound caller, not the identity: a nested call inherits its parent's identity.
+        const connectionOwned = bound.caller.kind === "board-page";
         if (input.parentRequestId) {
             const parent = this.invocationContexts.get(input.parentRequestId);
             if (!parent) throw codedError("cancelled", "The parent capability request is no longer active.");
             const owner = bound.caller.kind === "board-service"
                 ? { kind: "service" as const, boardRoot: capabilityRegistry.board(bound.caller.provider)?.boardRoot ?? bound.caller.provider }
                 : input.owner ? { kind: "window" as const, webContents: input.owner } : parent.owner;
-            const caller = input.caller ?? (parent.owner.kind === "service"
+            const caller = parent.owner.kind === "service"
                 ? this.identityForServiceRoot(parent.owner.boardRoot)
-                : parent.caller);
-            const controller = new AbortController();
-            const abort = () => controller.abort(parent.signal.reason ?? input.signal?.reason ?? codedError("cancelled"));
-            input.signal?.addEventListener("abort", abort, { once: true });
-            parent.signal.addEventListener("abort", abort, { once: true });
-            if (parent.signal.aborted || input.signal?.aborted) abort();
-            return { caller, owner, signal: controller.signal, controller, chain: [...parent.chain], depth: parent.depth,
+                : parent.caller;
+            return new CapabilityInvocation({ caller, owner, chain: parent.chain, depth: parent.depth,
                 originatingWindowId: parent.originatingWindowId, requestId: parent.requestId,
-                dispose: () => { parent.signal.removeEventListener("abort", abort); input.signal?.removeEventListener("abort", abort); } };
+                signal: input.signal, parentSignal: parent.signal, watchOwner: false, connectionOwned });
         }
-        const caller = input.caller ?? this.callerIdentity(bound.caller);
         const target = input.owner ?? input.target;
         let owner: MainCapabilityInvocationContext["owner"];
         if (bound.caller.kind === "board-service") {
@@ -154,24 +150,9 @@ class CapabilityRouter {
         } else if (target) owner = { kind: "window", webContents: target };
         else if ("provider" in bound.caller) owner = { kind: "service", boardRoot: capabilityRegistry.board(bound.caller.provider)?.boardRoot ?? bound.caller.provider };
         else throw codedError("no-handler", "A target renderer is required.");
-        const controller = new AbortController();
-        const abort = () => controller.abort(input.signal?.reason ?? codedError("cancelled"));
-        input.signal?.addEventListener("abort", abort, { once: true });
-        if (input.signal?.aborted) abort();
-        const ownerContents = owner.kind === "window" ? owner.webContents : undefined;
-        const ownerClosed = () => controller.abort(codedError("cancelled"));
-        const stopWatchingOwner = ownerContents ? onWebContentsGone(ownerContents, ownerClosed) : undefined;
-        const ancestry = input.chain ?? [];
-        const depth = input.depth ?? ancestry.length;
-        if (depth > MAX_INTENT_DEPTH) throw codedError("cycle");
-        const originatingWindowId = input.originatingWindowId
-            ?? (target && BrowserWindow.fromWebContents(target)?.id)
-            ?? ("provider" in bound.caller ? undefined : undefined);
-        return { caller, owner, signal: controller.signal, controller, chain: [...ancestry], depth, originatingWindowId,
-            ...(input.resume ? { resume: input.resume } : {}), dispose: () => {
-            input.signal?.removeEventListener("abort", abort);
-            stopWatchingOwner?.();
-        } };
+        return new CapabilityInvocation({ caller: this.callerIdentity(bound.caller), owner, chain: [], depth: 0,
+            originatingWindowId: target ? BrowserWindow.fromWebContents(target)?.id : undefined,
+            resume: input.resume, signal: input.signal, watchOwner: true, connectionOwned });
     }
 
     private callerIdentity(caller: CapabilityCaller): CapabilityCallerIdentity {
@@ -241,70 +222,40 @@ class CapabilityRouter {
         if (!current || JSON.stringify(current) !== JSON.stringify(bound.registration) || !current.methods[method]) throw codedError("no-handler", "Capability handler unavailable.");
         return current;
     }
-    async invoke(bound: BoundCapability, method: string, args: unknown[], context: CapabilityCallContext = {}): Promise<CapabilityJson | OpenedCapabilityChannel> {
+    async invoke(bound: BoundCapability, method: string, args: unknown[], context: CapabilityCallContext): Promise<CapabilityJson | OpenedCapabilityChannel> {
         const registration = this.authorize(bound, method);
-        const invocation = context.invocation ?? this.createInvocationContext(bound, context);
-        context = { ...context, invocation, signal: invocation.signal, chain: invocation.chain, depth: invocation.depth,
-            originatingWindowId: invocation.originatingWindowId,
-            ...(invocation.owner.kind === "window" ? { owner: invocation.owner.webContents } : {}) };
+        const { kind } = registration.methods[method];
+        if (kind === "channel") return this.invokeChannel(bound, registration, method, args, context);
+        if (kind === "open") return this.invokeOpen(bound, registration, method, args, context);
+        return this.invokeCall(bound, registration, method, args, context);
+    }
+
+    private async invokeCall(bound: BoundCapability, registration: CapabilityRegistration, method: string, args: unknown[], { invocation }: CapabilityCallContext): Promise<CapabilityJson> {
         const declaration = registration.methods[method];
-        if (declaration.kind === "channel") return this.invokeChannel(bound, method, args, context);
-        if (declaration.kind === "open") return this.invokeOpen(bound, method, args, context);
         const backend = capabilityBackendRegistry.getBackend(registration.backend);
         if (declaration.kind !== "call" || !backend) throw codedError("no-handler");
         if (!Array.isArray(args)) throw codedError("rejected", "Arguments must be an array.");
         const jsonArgs = checkedJson(args) as CapabilityJson[];
-        const chain = invocation.chain;
-        if (invocation.depth + 1 > MAX_INTENT_DEPTH || chain.includes(registration.handlerKey)) throw codedError("cycle");
-        const count = this.handlerCounts.get(registration.handlerKey) ?? 0;
-        if (count >= MAX_OUTSTANDING_INTENTS_PER_HANDLER) throw codedError("busy");
-        const deadlineAt = Math.min(Date.now() + declaration.timeoutMs, context.deadlineAt ?? Infinity);
-        if (deadlineAt <= Date.now()) throw codedError("timeout");
-        if (context.signal?.aborted) throw codedError("cancelled");
-        const controller = invocation.controller;
-        const cancel = () => controller.abort(codedError("cancelled"));
-        const timer = setTimeout(() => controller.abort(codedError("timeout")), Math.max(0, deadlineAt - Date.now()));
-        if (context.signal !== controller.signal) context.signal?.addEventListener("abort", cancel, { once: true });
-        this.handlerCounts.set(registration.handlerKey, count + 1);
-        const removeListener = capabilityRegistry.onChange(() => {
-            try { this.authorize(bound, method); }
-            catch (error) { controller.abort(error); }
-        });
-        let rejectOnAbort: (() => void) | undefined;
-        const interrupted = new Promise<never>((_resolve, reject) => {
-            rejectOnAbort = () => reject(controller.signal.reason);
-            controller.signal.addEventListener("abort", rejectOnAbort, { once: true });
-            if (controller.signal.aborted) rejectOnAbort();
-        });
+        invocation.assertAncestry(registration.handlerKey);
+        invocation.assertSlot(this.slots, registration.handlerKey);
+        const deadlineAt = invocation.deadline(declaration.timeoutMs);
+        invocation.assertLive();
+        const reauthorize = (): void => { this.authorize(bound, method); };
+        invocation.arm({ deadlineAt, reauthorize, releaseSlot: this.slots.take(registration.handlerKey) });
         try {
+            const interrupted = invocation.interrupted();
             const operation = (async () => {
-                let untrackOwner: (() => void) | undefined;
-                try {
-                    untrackOwner = capabilityBackendRegistry.watchServiceOwner(invocation);
-                    return await backend.call({ bound, registration, method, args: jsonArgs, invocation, deadlineAt,
-                        reauthorize: () => { this.authorize(bound, method); } });
-                } finally { untrackOwner?.(); invocation.dispose(); }
+                invocation.watchServiceOwner();
+                return backend.call({ bound, registration, method, args: jsonArgs, invocation, deadlineAt, reauthorize });
             })();
-            const result = await Promise.race([operation, interrupted]);
-            return checkedJson(result);
-        } catch (error) {
-            const code = (error as { code?: unknown } | null)?.code;
-            if (typeof code === "string" && isCapabilityErrorCode(code)) throw codedError(code, errMessage(error, code));
-            if (code === "service-exited" || code === "process-exit-before-ready" || code === "service-failed") throw codedError("crashed");
-            if (code === "quit" || code === "service-not-declared") throw codedError("handler-closed");
-            throw codedError("rejected", "Capability call failed.");
-        } finally {
-            clearTimeout(timer);
-            if (rejectOnAbort) controller.signal.removeEventListener("abort", rejectOnAbort);
-            if (context.signal !== controller.signal) context.signal?.removeEventListener("abort", cancel);
-            removeListener();
-            const remaining = (this.handlerCounts.get(registration.handlerKey) ?? 1) - 1;
-            if (remaining) this.handlerCounts.set(registration.handlerKey, remaining); else this.handlerCounts.delete(registration.handlerKey);
-        }
+            return checkedJson(await invocation.race(operation, interrupted));
+        } catch (error) { throw toCallError(error); }
+        finally { invocation.dispose(); }
     }
 
-    private async invokeOpen(bound: BoundCapability, method: string, args: unknown[], context: CapabilityCallContext): Promise<CapabilityJson> {
-        const registration = this.authorize(bound, method);
+    private async invokeOpen(bound: BoundCapability, registration: CapabilityRegistration, method: string, args: unknown[], context: CapabilityCallContext): Promise<CapabilityJson> {
+        const { invocation } = context;
+        const owner = invocation.ownerContents;
         if (!Array.isArray(args) || args.length !== 1) throw codedError("rejected");
         const unlimited = bound.caller.kind === "platform" && registration.origin === "platform";
         const payload = checkedJson(args[0], unlimited ? Infinity : undefined);
@@ -316,22 +267,18 @@ class CapabilityRouter {
             || (typeof mime === "string" && registration.accepts !== undefined && !registration.accepts.includes(mime))
             || (bound.filter?.representation && representation && bound.filter.representation !== representation)
             || (bound.filter?.mime && mime && bound.filter.mime !== mime) || registration.headless) throw codedError("no-handler");
-        const invocation = context.invocation as MainCapabilityInvocationContext;
-        const chain = invocation.chain;
-        if (invocation.depth + 1 > MAX_INTENT_DEPTH || chain.includes(registration.handlerKey)) throw codedError("cycle");
-        const count = this.handlerCounts.get(registration.handlerKey) ?? 0;
-        if (!unlimited && count >= MAX_OUTSTANDING_INTENTS_PER_HANDLER) throw codedError("busy");
-        const callerTarget = context.target ?? context.owner
+        invocation.assertAncestry(registration.handlerKey);
+        if (!unlimited) invocation.assertSlot(this.slots, registration.handlerKey);
+        const callerTarget = context.target ?? owner
             ?? (invocation.originatingWindowId !== undefined ? openWindows.getRendererByWindowId(invocation.originatingWindowId) : undefined)
             ?? (bound.caller.kind === "board-service" ? openWindows.getLastFocusedNormalRenderer() : undefined);
         if (!callerTarget || !openWindows.readyWindowFor(callerTarget)) throw codedError("no-handler");
         const board = registration.origin === "board" ? capabilityRegistry.board(registration.provider) : undefined;
         if (registration.origin === "board" && !board) throw codedError("untrusted");
-        const deadlineAt = Math.min(Date.now() + (context.deadlineMs ?? registration.methods[method].timeoutMs), context.deadlineAt ?? Infinity);
-        if (deadlineAt <= Date.now()) throw codedError("timeout");
-        if (context.signal?.aborted || context.owner?.isDestroyed()) throw codedError("cancelled");
+        const deadlineAt = invocation.deadline(context.deadlineMs ?? registration.methods[method].timeoutMs);
+        invocation.assertLive(owner);
         // The hint selects a window only; the exact bound provider was authorized above and again before dispatch.
-        const lease = context.linkHandler && bound.caller.kind === "platform" && context.owner
+        const lease = context.linkHandler && bound.caller.kind === "platform" && owner
             && registration.origin === "board" && registration.boardRoot
             ? boardLinkWindowRouter.acquire(registration.boardRoot, callerTarget) : undefined;
         const target = lease?.target ?? callerTarget;
@@ -342,95 +289,58 @@ class CapabilityRouter {
                 ...(board ? { boardRoot: board.boardRoot, boardName: board.boardName } : {}),
                 ...(registration.representation !== undefined ? { representation: registration.representation } : {}),
                 ...(registration.alwaysOpensNewPage !== undefined ? { alwaysOpensNewPage: registration.alwaysOpensNewPage } : {}) },
-            request: { requestId, id: registration.id, version: registration.version, payload, chain: [...chain], depth: invocation.depth, deadlineAt },
+            request: { requestId, id: registration.id, version: registration.version, payload, chain: [...invocation.chain], depth: invocation.depth, deadlineAt },
             ...(lease?.pageId ? { pageId: lease.pageId } : {}),
             ...(context.sessionOnly !== undefined ? { sessionOnly: context.sessionOnly } : {}),
         };
-        this.handlerCounts.set(registration.handlerKey, count + 1);
-        const openAbort = new AbortController();
-        const abortOpen = (reason: unknown): void => openAbort.abort(reason);
-        const signal = context.signal ? AbortSignal.any([context.signal, openAbort.signal]) : openAbort.signal;
-        const cancel = () => abortOpen(codedError("cancelled"));
-        const closed = () => abortOpen(codedError("handler-closed"));
-        const crashed = () => abortOpen(codedError("crashed"));
-        const unsubscribe = capabilityRegistry.onChange(() => { try { this.authorize(bound, method); } catch (error) { abortOpen(error); } });
-        const stopTarget = onWebContentsGone(target, (event) => (event === "destroyed" ? closed() : crashed()));
-        const stopOwner = context.owner !== target && context.owner ? onWebContentsGone(context.owner, cancel) : undefined;
-        const deadlineTimer = setTimeout(() => abortOpen(codedError("timeout")), Math.max(0, deadlineAt - Date.now()));
-        app.once("before-quit", cancel);
-        let untrackOwner: (() => void) | undefined;
-        this.invocationContexts.set(requestId, { caller: invocation.caller, owner: invocation.owner, signal, controller: invocation.controller,
-            chain: [...chain, registration.handlerKey], depth: invocation.depth + 1,
-            ...(invocation.originatingWindowId !== undefined ? { originatingWindowId: invocation.originatingWindowId } : {}),
-            requestId, dispose: () => undefined });
+        invocation.arm({ deadlineAt, reauthorize: () => { this.authorize(bound, method); },
+            releaseSlot: this.slots.take(registration.handlerKey) });
         try {
-            untrackOwner = capabilityBackendRegistry.watchServiceOwner(invocation);
+            if (lease) invocation.own(lease.release);
+            invocation.watchTarget(target);
+            if (owner !== target) invocation.watchOwner(owner);
+            invocation.cancelOnQuit();
+            invocation.own(this.trackInvocation({ caller: invocation.caller, owner: invocation.owner, signal: invocation.signal,
+                controller: invocation.controller, chain: [...invocation.chain, registration.handlerKey], depth: invocation.depth + 1,
+                ...(invocation.originatingWindowId !== undefined ? { originatingWindowId: invocation.originatingWindowId } : {}),
+                requestId, dispose: () => undefined }));
+            invocation.watchServiceOwner();
             let outcome: CapabilityOutcome | undefined;
             try {
                 this.authorize(bound, method);
                 if (target !== callerTarget) openWindows.reveal(target);
-                outcome = await requestRenderer("capabilityOpen", dispatch, { webContents: target }, RENDERER_REQUEST_NO_TIMEOUT, signal);
+                outcome = await requestRenderer("capabilityOpen", dispatch, { webContents: target }, RENDERER_REQUEST_NO_TIMEOUT, invocation.signal);
             } catch (error) { throw toOpenError(error); }
             return checkedJson({ ...(typeof outcome?.pageId === "string" ? { pageId: outcome.pageId } : {}), result: outcome?.result ?? null });
-        } finally {
-            clearTimeout(deadlineTimer);
-            lease?.release();
-            unsubscribe();
-            stopTarget();
-            stopOwner?.();
-            app.removeListener("before-quit", cancel);
-            untrackOwner?.();
-            this.invocationContexts.delete(requestId);
-            invocation.dispose();
-            const remaining = (this.handlerCounts.get(registration.handlerKey) ?? 1) - 1;
-            if (remaining) this.handlerCounts.set(registration.handlerKey, remaining); else this.handlerCounts.delete(registration.handlerKey);
-        }
+        } finally { invocation.dispose(); }
     }
 
-    private async invokeChannel(bound: BoundCapability, method: string, args: unknown[], context: CapabilityCallContext) {
-        const registration = this.authorize(bound, method);
+    private async invokeChannel(bound: BoundCapability, registration: CapabilityRegistration, method: string, args: unknown[], context: CapabilityCallContext): Promise<OpenedCapabilityChannel> {
+        const { invocation } = context;
+        const owner = invocation.ownerContents;
         if (bound.caller.kind === "agent") throw codedError("permission-denied");
         const backend = capabilityBackendRegistry.getBackend(registration.backend);
         if (!backend || !Array.isArray(args) || args.length > 1) throw codedError("rejected");
         backend.checkChannelArguments?.(method, args);
         const argument = args.length ? checkedJson(args[0]) : {};
         if (!argument || typeof argument !== "object" || Array.isArray(argument) || Object.hasOwn(argument, "type")) throw codedError("rejected");
-        const invocation = context.invocation as MainCapabilityInvocationContext;
-        const chain = invocation.chain;
-        if (invocation.depth + 1 > MAX_INTENT_DEPTH || chain.includes(registration.handlerKey)) throw codedError("cycle");
-        const controller = invocation.controller;
-        const abort = () => controller.abort(codedError("cancelled"));
-        const deadlineAt = Math.min(Date.now() + registration.methods[method].timeoutMs, context.deadlineAt ?? Infinity);
-        if (deadlineAt <= Date.now()) throw codedError("timeout");
-        if (context.signal?.aborted || context.owner?.isDestroyed()) throw codedError("cancelled");
-        const timer = setTimeout(() => controller.abort(codedError("timeout")), deadlineAt - Date.now());
-        if (context.signal !== controller.signal) context.signal?.addEventListener("abort", abort, { once: true });
-        const stopOwner = context.owner ? onWebContentsGone(context.owner, abort) : undefined;
-        const unsubscribe = capabilityRegistry.onChange(() => {
-            try { this.authorize(bound, method); } catch (error) { controller.abort(error); }
-        });
-        const cleanup = () => {
-            unsubscribe();
-            invocation.dispose();
-            if (context.signal !== controller.signal) context.signal?.removeEventListener("abort", abort);
-            stopOwner?.();
-        };
+        invocation.assertAncestry(registration.handlerKey);
+        const deadlineAt = invocation.deadline(registration.methods[method].timeoutMs);
+        invocation.assertLive(owner);
+        const reauthorize = (): void => { this.authorize(bound, method); };
+        // The deadline covers establishment only; the other watches last until the channel closes.
+        invocation.arm({ deadlineAt, reauthorize });
         try {
-            const opening = backend.openChannel({ bound, registration, method, argument: argument as Record<string, unknown>, invocation,
-                delivery: context.channelDelivery, reauthorize: () => { this.authorize(bound, method); } });
-            const interrupted = new Promise<never>((_resolve, reject) => {
-                if (controller.signal.aborted) reject(controller.signal.reason);
-                else controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true });
-            });
-            const channel = await Promise.race([opening, interrupted]);
-            channel.onClose(cleanup);
+            invocation.watchOwner(owner);
+            const channel = await invocation.race(backend.openChannel({ bound, registration, method,
+                argument: argument as Record<string, unknown>, invocation, delivery: context.channelDelivery, reauthorize }));
+            invocation.clearDeadline();
+            channel.onClose(invocation.dispose);
             return channel;
         } catch (error) {
-            cleanup();
-            const code = (error as { code?: unknown } | null)?.code;
-            if (typeof code === "string" && isCapabilityErrorCode(code)) throw codedError(code, errMessage(error, code));
-            throw codedError("handler-closed", errMessage(error, "Channel establishment failed."));
-        } finally { clearTimeout(timer); }
+            invocation.dispose();
+            throw toChannelError(error);
+        }
     }
 }
 export const capabilityRouter = new CapabilityRouter();

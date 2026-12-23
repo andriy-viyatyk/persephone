@@ -12,6 +12,7 @@ import { writeClipboardFiles } from "./clip-service";
 import { getSnipToolPath } from "./snip-service";
 import { openWindows } from "./open-windows";
 import { SidecarProcess } from "./sidecar-process";
+import { ClipboardWatcherPing } from "./clipboard-watch-ping";
 import { getPlatformFeature } from "../shared/platform-features";
 import {
     ClipboardHistoryStore,
@@ -24,7 +25,7 @@ import {
 
 const READINESS_TIMEOUT_MS = 20_000;
 const PING_INTERVAL_MS = 1_000;
-const PONG_TIMEOUT_INTERVALS = 3;
+const SEQUENCE_ANSWER_TIMEOUT_MS = 3_000;
 const DEAF_AHEAD_PONG_THRESHOLD = 3;
 const UINT32_HALF_RANGE = 0x80000000;
 /** `clipboard.history` is a per-OS constant; read it once here. */
@@ -81,7 +82,6 @@ let health: ClipboardStatus["health"] = "disabled";
 let lastEmittedSequence: number | null = null;
 let lastObservedSequence: number | null = null;
 let pendingDeafCount = 0;
-let lastPingDeadline = 0;
 let pingTimer: NodeJS.Timeout | undefined;
 const monitoringOwners = new Set<number>();
 const ownerCleanup = new Map<number, () => void>();
@@ -108,11 +108,14 @@ const sidecar = new SidecarProcess({
         broadcastStatus();
     },
     onUnexpectedExit: (code) => {
+        watcherPing.reset();
         health = "error";
         lastError = `Clipboard watcher stopped unexpectedly (exit code ${code})`;
         broadcastStatus();
     },
 });
+
+const watcherPing = new ClipboardWatcherPing((line) => sidecar.writeLine(line));
 
 function getClipboardDirectory(): string {
     return path.join(app.getPath("userData"), "data", "clipboard");
@@ -220,14 +223,8 @@ function hasFormat(formats: ClipboardFormat[], ids: number[], name?: string): bo
     );
 }
 
-async function captureChange(event: ClipboardChangeEvent): Promise<void> {
-    if (!enabled || event.exclusion.excluded) return;
-
-    const formats = event.formats;
+async function readLivePayloads(formats: ClipboardFormat[]): Promise<CapturedPayload[]> {
     const payloads: CapturedPayload[] = [];
-    let files: ClipboardFileListWire | null = null;
-
-    if (event.files && isValidFileList(event.files)) files = event.files;
 
     let items: Electron.ClipboardItem[] = [];
     try {
@@ -265,6 +262,21 @@ async function captureChange(event: ClipboardChangeEvent): Promise<void> {
         } catch (err) {
             log(`Failed to capture text: ${errMessage(err)}`);
         }
+    }
+
+    return payloads;
+}
+
+async function captureChange(event: ClipboardChangeEvent): Promise<void> {
+    if (!enabled || event.exclusion.excluded) return;
+
+    // The files were read with the exclusion flags; everything else is read from the clipboard of now.
+    const files = event.files && isValidFileList(event.files) ? event.files : null;
+    let payloads: CapturedPayload[] = [];
+    if (lastEmittedSequence === event.sequence) {
+        payloads = await readLivePayloads(event.formats);
+        if (payloads.length &&
+            await watcherPing.currentSequence(SEQUENCE_ANSWER_TIMEOUT_MS) !== event.sequence) payloads = [];
     }
 
     if (!enabled) return;
@@ -338,7 +350,7 @@ function processSidecarLine(line: string): boolean {
             return true;
         }
         if (isClipboardPong(parsed)) {
-            processPong(parsed);
+            if (watcherPing.accept(parsed.sequence)) processPong(parsed);
             return true;
         }
         // Parsed, but no known type: unexpected, so let it through to the log.
@@ -352,26 +364,21 @@ function processSidecarLine(line: string): boolean {
 
 function pingWatcher(): void {
     if (!sidecar.isRunning) return;
-    const now = Date.now();
-    if (lastPingDeadline !== 0 && now > lastPingDeadline) {
-        if (health !== "error") {
-            health = "error";
-            lastError = "Clipboard watcher did not answer a health ping";
-            broadcastStatus();
-        }
+    if (watcherPing.isSilent() && health !== "error") {
+        health = "error";
+        lastError = "Clipboard watcher did not answer a health ping";
+        broadcastStatus();
     }
-    if (!sidecar.writeLine('{"type":"ping"}')) {
+    if (!watcherPing.sendHealthPing()) {
         health = "error";
         lastError = "Clipboard watcher did not accept a health ping";
         broadcastStatus();
-        return;
     }
-    lastPingDeadline = now + PONG_TIMEOUT_INTERVALS * PING_INTERVAL_MS;
 }
 
 function startPingMonitoring(): void {
     if (pingTimer) return;
-    lastPingDeadline = Date.now() + PONG_TIMEOUT_INTERVALS * PING_INTERVAL_MS;
+    watcherPing.resetSilence();
     pingTimer = setInterval(pingWatcher, PING_INTERVAL_MS);
 }
 
@@ -380,7 +387,6 @@ function stopPingMonitoring(): void {
     pingTimer = undefined;
     pendingDeafCount = 0;
     lastObservedSequence = null;
-    lastPingDeadline = 0;
 }
 
 function registerOwner(ownerId: number): void {
@@ -422,6 +428,7 @@ function unregisterOwner(ownerId: number): void {
 }
 
 function resetHealthForStart(): void {
+    watcherPing.reset();
     lastError = undefined;
     pendingDeafCount = 0;
     lastObservedSequence = null;
@@ -485,6 +492,8 @@ async function setEnabledInternal(value: boolean, cap: number): Promise<Clipboar
 }
 
 export function setClipboardEnabled(value: boolean, cap: number): Promise<ClipboardStatus> {
+    // A capture that runs or waits in the queue must not write after history was switched off.
+    if (!value) enabled = false;
     return enqueue(() => setEnabledInternal(value, cap));
 }
 
@@ -619,6 +628,7 @@ export function restartClipboard(cap: number): Promise<ClipboardStatus> {
 
 export function shutdownClipboard(): void {
     sidecar.stop();
+    watcherPing.reset();
     markDisabled();
 }
 

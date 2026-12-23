@@ -292,6 +292,12 @@
     "board.permissionBrowserSessionDetail": "Гэта датычыцца ўсіх вашых профіляў браўзера, у тым ліку тых, дзе вы ўжо ўвайшлі на гэтыя сайты. Дошка выбірае профіль.",
     "board.permissionCamera": "Выкарыстоўваць камеру.",
     "board.permissionChangeMessage": "Дошка {boardName} запытвае іншыя дазволы. Каб працягнуць карыстацца дошкай, прыміце іх або скасуйце яе рэгістрацыю.",
+    "board.permissionChangeRememberedKept": {
+      "one": "Калі прыняць, для гэтай дошкі застанецца {count} запомнены вамі файл або папка.",
+      "few": "Калі прыняць, для гэтай дошкі застануцца {count} запомненыя вамі файлы і папкі.",
+      "many": "Калі прыняць, для гэтай дошкі застанецца {count} запомненых вамі файлаў і папак.",
+      "other": "Калі прыняць, для гэтай дошкі застанецца {count} запомненага вамі файла і папкі."
+    },
     "board.permissionChangeTitle": "Дазволы дошкі змяніліся",
     "board.permissionClipboardRead": "Чытаць змесціва буфера абмену.",
     "board.permissionComputerAudio": "Захопліваць гук, які прайграецца на вашым камп’ютары.",
@@ -1491,6 +1497,12 @@
     },
     "menus.unableToLoadContent": "Не ўдалося загрузіць змесціва",
     "menus.unableToLoadContentPeriod": "Не ўдалося загрузіць змесціва.",
+    "menus.unreadableSearchItems": {
+      "one": "Не ўдалося прачытаць {count} файл або папку.",
+      "few": "Не ўдалося прачытаць {count} файлы або папкі.",
+      "many": "Не ўдалося прачытаць {count} файлаў або папак.",
+      "other": "Не ўдалося прачытаць {count} файла або папкі."
+    },
     "menus.viewMode": "Рэжым прагляду",
     "menus.visibleItemsCount": "Паказана элементаў: {shown} / {total}",
     "mneme.active": "актыўны",
@@ -2744,6 +2756,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3743,6 +3756,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

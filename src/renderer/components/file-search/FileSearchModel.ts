@@ -57,6 +57,8 @@ export interface FileSearchState {
     results: SearchResultRow[];
     totalMatches: number;
     totalFiles: number;
+    /** Files and folders the last search could not read. Absent in older saved state. */
+    unreadableCount?: number;
 }
 
 /**
@@ -91,6 +93,7 @@ export const defaultFileSearchState: FileSearchInternalState = {
     error: null,
     totalMatches: 0,
     totalFiles: 0,
+    unreadableCount: 0,
     filesSearched: 0,
     resultsVersion: 0,
     firstChangedRow: 0,
@@ -199,6 +202,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
                 s.totalMatches = data.totalMatches;
                 s.totalFiles = data.totalFiles;
                 s.truncated = data.truncated;
+                s.unreadableCount = data.unreadableCount;
             });
             this.emitStateChange();
         });
@@ -232,6 +236,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
             s.error = null;
             s.totalMatches = 0;
             s.totalFiles = 0;
+            s.unreadableCount = 0;
             s.filesSearched = 0;
             s.truncated = false;
             s.firstChangedRow = 0;
@@ -270,7 +275,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
 
     private emitStateChange = () => {
         if (!this.onStateChange) return;
-        const { query, includePattern, excludePattern, showFilters, searchFolder, totalMatches, totalFiles } = this.state.get();
+        const { query, includePattern, excludePattern, showFilters, searchFolder, totalMatches, totalFiles, unreadableCount } = this.state.get();
         this.onStateChange({
             query,
             includePattern,
@@ -280,6 +285,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
             results: this.allResults,
             totalMatches,
             totalFiles,
+            unreadableCount,
         });
     };
 
@@ -296,6 +302,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
                 s.error = null;
                 s.totalMatches = 0;
                 s.totalFiles = 0;
+                s.unreadableCount = 0;
                 s.filesSearched = 0;
                 s.truncated = false;
                 s.firstChangedRow = 0;
@@ -379,6 +386,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
             s.error = null;
             s.totalMatches = 0;
             s.totalFiles = 0;
+            s.unreadableCount = 0;
             s.filesSearched = 0;
             s.truncated = false;
             s.firstChangedRow = 0;

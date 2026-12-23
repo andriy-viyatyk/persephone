@@ -86,7 +86,8 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   const bytes = await persephone.readFile(path, { encoding: "binary" });  // Uint8Array
   ```
 - `listFolder()` skips symlinks and junctions, limits recursive depth to 32, and expires cursors
-  after five minutes. Stable error codes include `permission-denied`, `invalid-argument`, `not-found`,
+  after five minutes. An entry that cannot be read or has gone is left out; a subfolder that cannot be listed is
+  returned without its contents. The requested folder itself still fails the call. Stable error codes include `permission-denied`, `invalid-argument`, `not-found`,
   `not-directory`, `too-many-entries`, `depth-limit`, `cursor-expired`, and `io-error`. Persephone
   returns `invalid-argument: The folder cursor is invalid.` when a cursor belongs to a disposed,
   replaced, or different board-port connection; a lookup from another connection does not consume

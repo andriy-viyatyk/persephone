@@ -53,6 +53,8 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
         const requiresPrompt = grant.widensTo(proposedGrant)
             || snapshot.useChanges.some(({ kind }) => kind === "added");
         if (!requiresPrompt) return true;
+        const { folderGrants, fileGrants } = snapshot.fileAccess;
+        const remembered = folderGrants.length || fileGrants.length ? snapshot.fileAccess : undefined;
         const manifest = await readBoardManifest(boardRoot);
         const englishName = manifest?.name?.trim() || fpBasename(boardRoot);
         if (manifest) await ensureBoardDisplayText(boardRoot, manifest).catch((): void => undefined);
@@ -67,7 +69,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
                 linkHandlerSchemes: [],
                 serviceInterfaces: [],
                 uses: snapshot.manifestUses,
-                change: { granted: snapshot.permissions, proposed, changes, legacyTransition, grantedUses: snapshot.uses, proposedUses: snapshot.manifestUses, useChanges: snapshot.useChanges },
+                change: { granted: snapshot.permissions, proposed, changes, legacyTransition, grantedUses: snapshot.uses, proposedUses: snapshot.manifestUses, useChanges: snapshot.useChanges, remembered },
             });
             // Closed without a decision: the board does not run, and comes off its pages. The
             // dialog appears again on the next open.
@@ -80,7 +82,7 @@ async function requestBoardTrustOnce(boardRoot: string): Promise<boolean> {
                 continue;
             }
             try {
-                await boardRegistry.trust(boardRoot, proposed, [...snapshot.manifestUses]);
+                await boardRegistry.trust(boardRoot, proposed, [...snapshot.manifestUses], remembered);
                 return true;
             } catch (error) {
                 if (!errMessage(error).includes("Board permissions changed while the trust dialog was open")) throw error;

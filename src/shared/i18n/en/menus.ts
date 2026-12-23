@@ -13,6 +13,7 @@ export const menusCatalog = {
     noResults: { message: "No results" },
     resultSummary: { message: { one: "Matches: {matches}; {count} file", other: "Matches: {matches}; {count} files" } },
     truncatedResultSummary: { message: { one: "Matches: {matches}; {count} file. Results are truncated; refine your search.", other: "Matches: {matches}; {count} files. Results are truncated; refine your search." } },
+    unreadableSearchItems: { message: { one: "{count} file or folder could not be read.", other: "{count} files or folders could not be read." }, note: "Second line under the file search result summary." },
     findPlaceholder: { message: "Find..." },
     noMatchingItems: { message: "No matching items" },
     emptyFolder: { message: "Empty folder" },

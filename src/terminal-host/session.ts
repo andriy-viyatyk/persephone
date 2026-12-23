@@ -21,6 +21,8 @@ const STARTUP_PROMPT_MARKER = "\u001b]133;A\u0007";
 const STARTUP_BUFFER_LIMIT_BYTES = 64 * 1024;
 /** How long an integrated shell may take to print the prompt marker before `opened` is sent anyway. */
 const STARTUP_OPEN_TIMEOUT_MS = 2000;
+/** A consumer that takes no output for this long after the shell ended loses the rest. */
+const EXIT_DRAIN_STALL_MS = 10_000;
 
 export interface TerminalSessionStart {
     channelId: string;
@@ -132,10 +134,7 @@ class TerminalSession implements HostSession {
         try { next.send(this.openedMessage(true)); } catch { this.end(); return; }
         await this.pump.sendScreen(screen);
         if (this.binding?.channel !== next) return;
-        if (this.exitInfo) {
-            try { next.send({ type: "exit", exitCode: this.exitInfo.exitCode ?? null, signal: this.exitInfo.signal ?? null }); } catch { /* Consumer disconnected. */ }
-            this.end();
-        }
+        if (this.exitInfo) await this.reportExit();
     }
 
     private async run(): Promise<void> {
@@ -180,9 +179,10 @@ class TerminalSession implements HostSession {
 
     private async reportExit(): Promise<void> {
         if (this.state === "starting") this.sendOpened(false);
-        await this.pump.flush();
         const binding = this.binding;
-        if (!binding) return;
+        if (!binding || this.pump.holdingOutput) return; // attach is sending the screen; it reports the exit itself
+        await this.pump.drain(EXIT_DRAIN_STALL_MS);
+        if (this.binding !== binding) return; // ended or taken over while waiting
         try { binding.channel.send({ type: "exit", exitCode: this.exitInfo?.exitCode ?? null, signal: this.exitInfo?.signal ?? null }); } catch { /* Consumer disconnected. */ }
         this.end();
     }
@@ -225,9 +225,11 @@ class TerminalSession implements HostSession {
     private onChannelMessage(channel: ServiceChannel, raw: unknown): void {
         if (this.binding?.channel !== channel) return;
         const message = raw as SessionMessage;
-        if (message?.type === "input" && typeof message.data === "string") this.pty?.write(message.data);
+        if (message?.type === "input" && typeof message.data === "string") {
+            if (!this.exitInfo) this.pty?.write(message.data);
+        }
         else if (message?.type === "resize" && isTerminalSize(message.cols) && isTerminalSize(message.rows)) this.resizeTo(message.cols, message.rows);
-        else if (message?.type === "pause") { this.pump.setConsumerPaused(true); this.pty?.pause(); }
+        else if (message?.type === "pause") { this.pump.setConsumerPaused(true); this.pump.pause(); }
         else if (message?.type === "resume") { this.pump.setConsumerPaused(false); this.pump.resumeIfWritable(); }
         else this.sendError("invalid-message", "Invalid terminal input or resize message.");
     }
@@ -273,6 +275,7 @@ class TerminalSession implements HostSession {
 
     private clearTimers(): void {
         this.pump.clearTimer();
+        this.pump.stopExitWatch();
         if (this.openTimer) clearTimeout(this.openTimer);
         this.openTimer = undefined;
     }

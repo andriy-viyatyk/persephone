@@ -23,6 +23,7 @@
 import { ChildProcessWithoutNullStreams, spawn } from "child_process";
 import path from "node:path";
 import { IpcMainEvent, UtilityProcess, WebContents, utilityProcess } from "electron";
+import { killWhenSpawned } from "./utility-process-kill";
 import {
     RunnerChannel,
     RunnerJobMsg,
@@ -313,6 +314,8 @@ export function startNodeJobTo(sink: JobSink, msg: RunnerStartMsg, boardRoot: st
         sink.send(RunnerChannel.error, { jobId, message: errMessage(err) });
         return;
     }
+    let exited = false;
+    child.once("exit", () => { exited = true; });
     // Messages posted before the host starts may be lost, so stdin waits for "spawn".
     let spawned = false;
     const pending: NodeScriptHostMessage[] = [];
@@ -328,7 +331,7 @@ export function startNodeJobTo(sink: JobSink, msg: RunnerStartMsg, boardRoot: st
         get pid() { return child.pid; },
         writeStdin: (data) => post({ kind: NODE_SCRIPT_STDIN_KIND, data }),
         endStdin: () => post({ kind: NODE_SCRIPT_END_STDIN_KIND }),
-        kill: () => { child.kill(); },
+        kill: () => { if (!exited) killWhenSpawned(child); },
     };
     const job: Job = {
         proc: jobProcess,

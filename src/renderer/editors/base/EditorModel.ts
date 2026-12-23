@@ -38,8 +38,6 @@ export type RestoreData<S extends EditorStateBase = EditorStateBase> = Partial<S
 };
 
 export interface EditorRestoreOptions {
-    /** Set to `"move"` while restoring a page moved from another window. */
-    purpose?: "move";
     signal?: AbortSignal;
 }
 

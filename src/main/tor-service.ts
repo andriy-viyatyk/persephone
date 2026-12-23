@@ -7,17 +7,15 @@
  * ephemeral Electron session with a SOCKS5h proxy pointing to the local Tor daemon.
  */
 import path from "path";
-import fs from "fs";
 import { app, BrowserWindow, session, Session, type WebContents } from "electron";
 import { TorChannel, TorIpInfo, TorStatus } from "../ipc/tor-ipc";
-import { SidecarProcess } from "./sidecar-process";
+import { SidecarProcess, type SidecarStartResult } from "./sidecar-process";
 import { errMessage } from "../shared/utils";
-import { writeFileAtomicSync } from "../shared/node/durable-file";
 import { applySessionProxy, lookupGeo, PROXY_LOOPBACK_TOO } from "./session-proxy";
 import type { PrivateSessionEnd } from "./browser/private-session";
 import { onWebContentsGone } from "./webcontents-lifetime";
-import { toForwardSlashPath } from "../shared/platform";
 import { resolveTorExecutable } from "./tor-executable";
+import { prepareTorrc } from "./tor-torrc";
 
 const TOR_BOOTSTRAP_TIMEOUT_MS = 90_000;
 const FETCH_IDLE_GRACE_MS = 60_000;
@@ -47,11 +45,9 @@ class TorService {
      */
     private proxiedPartitions = new Set<string>();
     /**
-     * Shared by every partition, and written by both `armPartition` and
-     * `startForPartition`. That is sound only because `tor.socks-port` is a single
-     * global setting feeding a single shared daemon — a caller awaiting a start can
-     * read a value another caller wrote in the meantime, but it is the same value.
-     * Per-partition ports would need a `Map<partition, port>` instead.
+     * The port of the daemon that runs or is starting; only while there is none, the
+     * port that armed pages wait on. A changed `tor.socks-port` setting therefore
+     * applies at the next start. Shared by every partition, like the daemon.
      */
     private socksPort = 9050;
     /** Partitions whose SOCKS proxy was applied: the ones a webview may be attached on. */
@@ -91,7 +87,7 @@ class TorService {
      * for `tor-src://` and `checkIp`, and an armed partition is not one yet.
      */
     async armPartition(socksPort: number, partition: string): Promise<void> {
-        this.socksPort = socksPort;
+        if (!this.sidecar.isRunning && !this.sidecar.pending) this.socksPort = socksPort;
         await this.setProxyForPartition(partition);
     }
 
@@ -102,24 +98,39 @@ class TorService {
     ): Promise<{ success: boolean; error?: string }> {
         this.clearFetchIdleTimer();
         this.activePartitions.add(partition);
-        this.socksPort = socksPort;
         const resolved = resolveTorExecutable(torExePath);
         if (!resolved.executable) return this.settleStart({ success: false, error: resolved.error }, partition);
         this.torExePath = resolved.executable;
 
-        // Tor already running — just configure the new partition
-        if (this.sidecar.isRunning) {
-            await this.setProxyForPartition(partition);
-            return { success: true };
-        }
-
         // Starts Tor, or joins an in-flight start/restart if one is pending —
         // either way the outcome is applied to this caller's partition.
-        const result = await this.sidecar.start(resolved.executable, [
-            "-f",
-            this.ensureTorrc(socksPort),
-        ]);
+        const result = this.sidecar.isRunning
+            ? { success: true }
+            : await (this.sidecar.pending ?? this.spawnDaemon(resolved.executable, socksPort));
         return this.settleStart(result, partition);
+    }
+
+    /**
+     * The one way the daemon is spawned: torrc first, so that Tor listens on `port`. Synchronous up to the
+     * `sidecar` call, which registers the pending start: two callers cannot both spawn.
+     */
+    private async spawnDaemon(executable: string, port: number, restart = false): Promise<SidecarStartResult> {
+        let args: string[];
+        try {
+            args = ["-f", prepareTorrc(path.join(app.getPath("userData"), "tor"), port)];
+        } catch (error: unknown) {
+            return { success: false, error: errMessage(error) };
+        }
+        this.socksPort = port;
+        const result = await (restart ? this.sidecar.restart(executable, args) : this.sidecar.start(executable, args));
+        // A partition of a daemon that died may still point at its port. One that cannot be moved keeps its old SOCKS
+        // port, so it fails closed, and must not fail the start for the others.
+        if (result.success) {
+            await Promise.all([...this.activePartitions].map((p) => this.setProxyForPartition(p).catch((error: unknown) => {
+                this.broadcastLog(`Could not apply the proxy to ${p}: ${errMessage(error)}`);
+            })));
+        }
+        return result;
     }
 
     /**
@@ -175,19 +186,17 @@ class TorService {
         this.bumpLease(senderId, 1);
         if (this.sidecar.isRunning) return { success: true, socksPort: this.socksPort };
         if (this.sidecar.pending) {
-            const runningPort = this.socksPort;
             const result = await this.sidecar.pending;
             if (!result.success) {
                 this.bumpLease(senderId, -1);
                 return { success: false, error: result.error ?? "Tor failed to start." };
             }
-            return { success: true, socksPort: runningPort };
+            return { success: true, socksPort: this.socksPort };
         }
-        this.socksPort = socksPort;
         this.torExePath = resolved.executable;
         let result: { success: boolean; error?: string };
         try {
-            result = await this.sidecar.start(resolved.executable, ["-f", this.ensureTorrc(socksPort)]);
+            result = await this.spawnDaemon(resolved.executable, socksPort);
         } catch (error: unknown) {
             this.bumpLease(senderId, -1);
             return { success: false, error: errMessage(error, "Tor failed to start.") };
@@ -332,24 +341,15 @@ class TorService {
         // directory", so the sidecar's restart waits for the exit first.
         let result: { success: boolean; error?: string };
         try {
-            result = await this.sidecar.restart(this.torExePath, [
-                "-f",
-                this.ensureTorrc(this.socksPort),
-            ]);
+            // A restart keeps the running port.
+            result = await this.spawnDaemon(this.torExePath, this.socksPort, true);
         } catch (err) {
             result = { success: false, error: errMessage(err) };
         }
 
-        if (result.success) {
-            // Re-apply to every partition, not just the caller — they all lost
-            // their proxy with the old process. setProxyForPartition also closes
-            // existing connections, which is what forces sockets off retired
-            // circuits instead of letting keep-alives outlive the restart.
-            await Promise.all(
-                [...this.activePartitions].map((p) => this.setProxyForPartition(p)),
-            );
-            this.broadcastLog("Tor reconnected.");
-        }
+        // The spawn re-applied every proxy, which also closes existing connections: that forces sockets off
+        // retired circuits instead of letting keep-alives outlive the restart.
+        if (result.success) this.broadcastLog("Tor reconnected.");
 
         this.broadcastStatus(result.success ? "connected" : "error", result.error);
         // Every page may have closed while the old process was exiting: its stop found no process.
@@ -404,34 +404,6 @@ class TorService {
             info.error = "Could not determine the exit IP address.";
         }
         return info;
-    }
-
-    // -------------------------------------------------------------------------
-    // torrc generation
-    // -------------------------------------------------------------------------
-
-    private ensureTorrc(socksPort: number): string {
-        const torDir = path.join(app.getPath("userData"), "tor");
-        const torrcPath = path.join(torDir, "torrc");
-        const dataDir = path.join(torDir, "data");
-
-        if (!fs.existsSync(torDir)) {
-            fs.mkdirSync(torDir, { recursive: true });
-        }
-        if (!fs.existsSync(dataDir)) {
-            fs.mkdirSync(dataDir, { recursive: true });
-        }
-
-        // Only generate if not exists — user may have customized it
-        if (!fs.existsSync(torrcPath)) {
-            const content = [
-                `SocksPort ${socksPort}`,
-                `DataDirectory ${toForwardSlashPath(dataDir)}`,
-            ].join("\n");
-            writeFileAtomicSync(torrcPath, content);
-        }
-
-        return torrcPath;
     }
 
     // -------------------------------------------------------------------------

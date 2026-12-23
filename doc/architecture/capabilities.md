@@ -16,7 +16,8 @@ pipeline, but `ILinkData.target` does not name a capability.
 | --- | --- |
 | [`src/main/capability-registry.ts`](../../src/main/capability-registry.ts) | Main-process platform and board provider index, snapshots and revision notifications. |
 | [`src/main/capability-client.ts`](../../src/main/capability-client.ts) | Per-owner list/get/invoke front door, request validation, duplicate-id tracking, cancellation and error mapping. |
-| [`src/main/capability-router.ts`](../../src/main/capability-router.ts) | Caller visibility, resolution, provider binding, reauthorization, limits and dispatch for `call`, `channel` and `open`. |
+| [`src/main/capability-router.ts`](../../src/main/capability-router.ts) | Caller visibility, resolution, provider binding, authorization, error mapping and dispatch for `call`, `channel` and `open`. |
+| [`src/main/capability-invocation.ts`](../../src/main/capability-invocation.ts) | The guard around one call (`CapabilityInvocation`): its abort controller, deadline, handler slot (`HandlerSlots`), ancestry limit, owner, target and quit watches, re-authorization on a registry change and disposal. |
 | [`src/main/board-link-window-router.ts`](../../src/main/board-link-window-router.ts) | Target-window selection for pinned board link-handler opens, including cross-window page reuse and cold-open reservations; `openWindows` owns focus order and reveal. |
 | [`src/main/capability-backend.ts`](../../src/main/capability-backend.ts), [`board-service-backend.ts`](../../src/main/board-service-backend.ts) and [`audio-backend.ts`](../../src/main/audio-backend.ts) | Router backend contract and adapters for board services and audio. |
 | [`src/shared/service-channel.ts`](../../src/shared/service-channel.ts) and [`src/shared/service-channel-node.ts`](../../src/shared/service-channel-node.ts) | The shared windowed-ack channel used by the board shim and typed module-service host. |
@@ -103,8 +104,9 @@ shared by platform IPC and board-host service-channel requests, a board page has
 its frame, and each board service has its own client. The client validates request shape and ids,
 rejects duplicate active ids per owner, tracks cancellation and owner lifetime, and maps failures
 to the shared capability error codes. It then binds the requested provider through
-`CapabilityRouter`; the router rechecks current registration and authorization, applies the shared
-limits and cycle checks, and dispatches to a backend or renderer open handler.
+`CapabilityRouter`; the router rechecks current registration and authorization and dispatches to a
+backend or renderer open handler. Every dispatch runs inside one `CapabilityInvocation`, which holds
+the call's limits, cycle check, deadline, watches and re-authorization.
 
 ```text
 renderer / board / service caller
@@ -164,7 +166,9 @@ Channel methods may opt into page resumption with `resumable: true`. This flag i
 `kind: "channel"`; it makes the capability resume-aware without changing the channel transport.
 For a board-page caller, main derives an opaque owner key scoped to the page, caller board and
 provider registration and passes it to the provider. When the frame disappears without an
-explicit close, a resumable channel detaches and the provider can keep its session. Providers
+explicit close, a resumable channel detaches and the provider can keep its session. A board page's
+call belongs to its board connection, which ends when the frame closes or the window's document is
+replaced (reload), so the router watches no window for it. Providers
 receive owner release when the page closes (or a move loses it), and should release all sessions for
 that owner. Explicit channel close still closes that session. Channels without the flag and calls
 from callers without a board-page owner retain their existing teardown behavior. The shared

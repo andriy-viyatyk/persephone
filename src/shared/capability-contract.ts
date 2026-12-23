@@ -7,7 +7,9 @@ import { CAPABILITY_DEFAULT_TIMEOUT_MS, CAPABILITY_MAX_TIMEOUT_MS, MAX_CAPABILIT
 export interface CapabilityArgument { name: string; type: string; optional?: boolean; description?: string }
 export type CapabilityJson = null | boolean | number | string | CapabilityJson[] | { [key: string]: CapabilityJson };
 export interface CapabilityCallerIdentity { id: string; name: string; kind: "board-page" | "board-service" | "platform" | "agent" }
-export interface CapabilityMethod { kind: "call" | "channel" | "open"; summary: string; args: CapabilityArgument[]; returns?: string; timeoutMs: number; agent: boolean; payloadSchema?: unknown;
+export const CAPABILITY_METHOD_KINDS = ["call", "channel", "open"] as const;
+export type CapabilityMethodKind = typeof CAPABILITY_METHOD_KINDS[number];
+export interface CapabilityMethod { kind: CapabilityMethodKind; summary: string; args: CapabilityArgument[]; returns?: string; timeoutMs: number; agent: boolean; payloadSchema?: unknown;
     /** Channel methods only: the provider keeps its session across a page detach and re-attaches it (see `ownerKey`). */
     resumable?: boolean }
 /** A capability is resume-aware when at least one of its methods is resumable. */
@@ -117,7 +119,7 @@ export function normalizeCapabilityDeclarations(raw: unknown, reportIssue?: (id:
         let error = "";
         for (const [name, value] of Object.entries(entry.methods)) {
             if (!identifier.test(name) || name.length > MAX_CAPABILITY_METHOD_NAME_LENGTH || name === "providers" || name === "$help" || name === "provider" || name === "then" || !record(value)) { error = "Invalid method name or definition."; break; }
-            if (value.kind !== "call" && value.kind !== "channel" && value.kind !== "open" || !boundedString(value.summary, MAX_CAPABILITY_DESCRIPTION_LENGTH, true)) { error = `Invalid method ${name}.`; break; }
+            if (!CAPABILITY_METHOD_KINDS.includes(value.kind as CapabilityMethodKind) || !boundedString(value.summary, MAX_CAPABILITY_DESCRIPTION_LENGTH, true)) { error = `Invalid method ${name}.`; break; }
             if (value.kind !== "open" && (!context || !normalizeBoardServicePath(context.service) || !record(context.permissions) || context.permissions.service !== true)) { error = `Method ${name} requires a service and service permission.`; break; }
             if (value.args !== undefined && (!Array.isArray(value.args) || value.args.length > MAX_CAPABILITY_ARGUMENTS)) { error = `Invalid arguments for ${name}.`; break; }
             const args: CapabilityArgument[] = [];
@@ -129,7 +131,7 @@ export function normalizeCapabilityDeclarations(raw: unknown, reportIssue?: (id:
             }
             if (error) break;
             if (value.kind === "open" && args.length !== 1 || value.returns !== undefined && !boundedString(value.returns, MAX_CAPABILITY_DESCRIPTION_LENGTH) || value.timeoutMs !== undefined && (!Number.isSafeInteger(value.timeoutMs) || (value.timeoutMs as number) <= 0 || (value.timeoutMs as number) > CAPABILITY_MAX_TIMEOUT_MS) || value.agent !== undefined && typeof value.agent !== "boolean" || value.resumable !== undefined && (typeof value.resumable !== "boolean" || value.kind !== "channel")) { error = `Invalid method ${name}.`; break; }
-            methods[name] = { kind: value.kind, summary: value.summary, args, ...(typeof value.returns === "string" ? { returns: value.returns } : {}), timeoutMs: typeof value.timeoutMs === "number" ? value.timeoutMs : CAPABILITY_DEFAULT_TIMEOUT_MS, agent: value.agent !== false, ...(value.resumable === true ? { resumable: true } : {}) };
+            methods[name] = { kind: value.kind as CapabilityMethodKind, summary: value.summary, args, ...(typeof value.returns === "string" ? { returns: value.returns } : {}), timeoutMs: typeof value.timeoutMs === "number" ? value.timeoutMs : CAPABILITY_DEFAULT_TIMEOUT_MS, agent: value.agent !== false, ...(value.resumable === true ? { resumable: true } : {}) };
         }
         if (error) { fail(error); continue; }
         result.push({ id, version: typeof entry.version === "number" ? entry.version : 1, priority: typeof entry.priority === "number" ? entry.priority : 50, ...(typeof entry.title === "string" && entry.title.trim() ? { title: entry.title.trim() } : {}), ...(typeof entry.representation === "string" ? { representation: entry.representation.trim() } : {}), ...(Array.isArray(entry.accepts) ? { accepts: entry.accepts as string[] } : {}), alwaysOpensNewPage: entry.alwaysOpensNewPage === true, methods });

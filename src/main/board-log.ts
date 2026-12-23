@@ -67,21 +67,29 @@ function cappedUtf8Line(line: string): string {
 
 async function appendLine(queue: BoardLogQueue, filePath: string, level: BoardLogLevel, message: string): Promise<void> {
     await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
-    await initializeSize(queue, filePath);
+    try {
+        await initializeSize(queue, filePath);
 
-    const formattedLine = `[${new Date().toISOString()}] [${level}] ${message}\n`;
-    const formattedBytes = Buffer.byteLength(formattedLine, "utf8");
-    if ((queue.cachedSize ?? 0) + formattedBytes > MAX_BOARD_LOG_BYTES) {
-        const previous = await fs.promises.readFile(filePath);
-        const offset = Math.max(0, previous.length - BOARD_LOG_TAIL_BYTES);
-        const newline = previous.indexOf(0x0a, offset);
-        const tail = newline < 0 ? Buffer.alloc(0) : previous.subarray(newline + 1);
-        await fs.promises.writeFile(filePath, tail);
-        queue.cachedSize = (await fs.promises.stat(filePath)).size;
+        const formattedLine = `[${new Date().toISOString()}] [${level}] ${message}\n`;
+        const formattedBytes = Buffer.byteLength(formattedLine, "utf8");
+        if ((queue.cachedSize ?? 0) + formattedBytes > MAX_BOARD_LOG_BYTES) {
+            const previous = await fs.promises.readFile(filePath).catch((error: NodeJS.ErrnoException) => {
+                if (error.code === "ENOENT") return Buffer.alloc(0);
+                throw error;
+            });
+            const offset = Math.max(0, previous.length - BOARD_LOG_TAIL_BYTES);
+            const newline = previous.indexOf(0x0a, offset);
+            const tail = newline < 0 ? Buffer.alloc(0) : previous.subarray(newline + 1);
+            await fs.promises.writeFile(filePath, tail);
+            queue.cachedSize = (await fs.promises.stat(filePath)).size;
+        }
+
+        await fs.promises.appendFile(filePath, formattedLine, "utf8");
+        queue.cachedSize = (queue.cachedSize ?? 0) + formattedBytes;
+    } catch (error) {
+        queue.cachedSize = undefined; // the file is not what was counted
+        throw error;
     }
-
-    await fs.promises.appendFile(filePath, formattedLine, "utf8");
-    queue.cachedSize = (queue.cachedSize ?? 0) + formattedBytes;
 }
 
 export async function append(root: string, level: BoardLogLevel, message: string): Promise<void> {

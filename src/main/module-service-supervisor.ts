@@ -13,7 +13,6 @@ import {
     type ServiceMainMessage,
     type ServiceStopReason,
     STOP_REASON_CODE,
-    STOP_REASON_LEASE_REASON,
     type StartResult,
     type BoardServiceTrustSnapshot,
     type TrustedBoardSnapshotEntry,
@@ -21,9 +20,9 @@ import {
 import { errMessage } from "../shared/utils";
 import { ModuleServiceStorageAdapter } from "./module-service/storage";
 import { openWindows } from "./open-windows";
-import { ServiceError, type ServiceRecord } from "./module-service/record";
+import { ServiceError, serviceEnd, type ServiceEndReason, type ServiceRecord } from "./module-service/record";
 import { RestartBudget, RESTART_BUDGET } from "./module-service/restart-budget";
-import { acknowledgeRendererLease, failLease, transferRendererLease, type LeaseCallbacks } from "./module-service/leases";
+import { acknowledgeRendererLease, transferRendererLease, type LeaseCallbacks } from "./module-service/leases";
 import { issuePrivateMcpEndpoint, revokePrivateMcpEndpointForBoard, revokePrivateMcpEndpointsForBoard } from "./mcp/private-session-endpoints";
 import type { CapabilityCallerIdentity } from "../shared/capability-contract";
 import { PendingRequests } from "../shared/pending-requests";
@@ -75,6 +74,8 @@ class ModuleServiceSupervisor {
         postMessage: (process, message, ports) => process.postMessage(message, ports),
     };
     private disposing = false;
+    /** Every process that has not exited, also while it stops and after its record is gone. */
+    private readonly live = new Set<ModuleServiceProcess>();
     readonly boardSettings = new ServiceBoardSettingsAdapter({
         isAllowed: (record) => this.isBoardSettingsAllowed(record),
         selectRenderer: (excluded) => this.selectBoardSettingsRenderer(excluded),
@@ -85,6 +86,7 @@ class ModuleServiceSupervisor {
         appScriptingAllowed: (record) => this.isAppScriptingAllowed(record),
         issue: issuePrivateMcpEndpoint,
         revoke: revokePrivateMcpEndpointForBoard,
+        revokeAll: revokePrivateMcpEndpointsForBoard,
     });
     private readonly serviceCapabilities = new ServiceCapabilityClientAdapter({
         start: (record, mode) => this.start(record.boardRoot, mode),
@@ -155,7 +157,8 @@ class ModuleServiceSupervisor {
                 getUnavailableCode: () => this.storageUnavailableCode(record),
                 getOutstandingRequestCount: () => record.pendingRequestSlots + record.requests.size,
                 isAvailable: () => this.isStorageAvailable(record),
-                postMessage: (message) => record.current?.postMessage(message),
+                // A stopping service gets no storage answers: they would arrive before its `shutdown` message.
+                postMessage: (message) => { if (!record.stopRequested) record.current?.postMessage(message); },
             });
             this.transition(record, record.state, record.reason);
         }
@@ -292,6 +295,7 @@ class ModuleServiceSupervisor {
         if (!record.current || record.state !== "running") {
             throw new ServiceError(record.reason === "untrusted" ? "untrusted" : "service-exited");
         }
+        record.current.scope.addOnce("requests", (end) => record.requests.failAll(new ServiceError(end.code)));
         const { promise } = record.requests.create(SERVICE_REQUEST_DEADLINE_MS, undefined, { id: requestId });
         try { record.current.postMessage({ kind: "request", requestId, message } satisfies ServiceParentMessage); }
         catch (error) { record.requests.fail(requestId, new ServiceError("service-exited", errMessage(error))); }
@@ -456,25 +460,19 @@ class ModuleServiceSupervisor {
 
     /** Synchronously stops any process left during app quit. */
     forceKillAllSync(): void {
-        for (const record of this.records.values()) {
-            void revokePrivateMcpEndpointsForBoard(record.boardRoot);
-            const process = record.current;
-            this.closeRecordChannels(record, { code: "quit", message: "Persephone is closing." });
-            record.current = undefined;
-            // Killing comes first and stands alone: it is the part that must happen.
+        this.disposing = true;
+        // Killing comes first and stands alone: it is the part that must happen.
+        for (const process of this.live) {
             try {
-                process?.killSync();
+                process.killSync();
             } catch {
                 // Nothing actionable during quit; the OS reaps a child we could not signal.
             }
+        }
+        for (const record of this.records.values()) {
             try {
-                this.rejectRequests(record, "quit");
-                this.boardSettings.settle(record, "quit");
-                this.boardSettings.removeForRecord(record);
-                record.storageAdapter?.settle("quit");
-                for (const lease of [...record.leases.values()]) {
-                    failLease(record, lease, "quit", this.leaseCallbacks, process);
-                }
+                if (record.current) this.endProcess(record, record.current, "quit");
+                this.endWaiting(record, "quit");
                 record.pid = undefined;
                 record.startedAt = undefined;
                 this.transition(record, "stopped", "quit");
@@ -586,13 +584,16 @@ class ModuleServiceSupervisor {
                 capabilities: (currentRecord) => this.trustDirectory.entryFor(currentRecord.boardRoot)?.capabilities,
                 mcpEndpoint: (currentRecord, currentProcess, message) => this.mcpEndpoints.handle(currentRecord, currentProcess, message),
                 boardSettings: (currentRecord, currentProcess, message) => this.boardSettings.handle(currentRecord, currentProcess, message),
-                capabilityClient: (currentRecord, currentProcess, message) => this.serviceCapabilities.handleClient(currentRecord, currentProcess, message),
+                capabilityClient: (currentRecord, currentProcess, message) => {
+                    currentProcess.scope.addOnce("outbound", (end) =>
+                        this.channelBroker.closeConsumerChannels(currentRecord, { code: end.code, message: end.message }));
+                    this.serviceCapabilities.handleClient(currentRecord, currentProcess, message);
+                },
                 capabilityResult: (currentRecord, currentProcess, message) => this.serviceCapabilities.handleResult(currentRecord, currentProcess, message),
                 channelEnded: (currentRecord, channelId) => this.channelBroker.channelEnded(currentRecord, channelId),
                 response: (currentRecord, message) => this.settleServiceResponse(currentRecord, message),
                 rendererAttached: (currentRecord, leaseGeneration, leaseNonce) => acknowledgeRendererLease(currentRecord, leaseGeneration, leaseNonce),
                 ready: (currentProcess) => {
-                    record.cancelAttempt = undefined;
                     record.pid = currentProcess.pid;
                     record.startedAt = Date.now();
                     record.terminalFailure = false;
@@ -600,27 +601,27 @@ class ModuleServiceSupervisor {
                     return { boardRoot: record.boardRoot, pid: record.pid, startedAt: record.startedAt };
                 },
                 unexpectedExit: (currentProcess, code) => this.handleUnexpectedExit(record, currentProcess, code),
+                exited: (currentProcess) => { this.live.delete(currentProcess); },
             }, absoluteEntry);
         } catch (error) {
             throw new ServiceError("spawn-error", errMessage(error));
         }
 
+        this.live.add(serviceProcess);
         record.current = serviceProcess;
         record.pid = serviceProcess.pid;
 
         if (record.stopRequested || this.disposing || !this.isEffectivelyTrusted(record.boardRoot)) {
-            if (record.current === serviceProcess) record.current = undefined;
-            record.pid = undefined;
             serviceProcess.killSync();
+            this.endProcess(record, serviceProcess, "exited");
+            record.pid = undefined;
             throw new ServiceError(this.abortCode(record));
         }
 
-        record.cancelAttempt = (error) => serviceProcess.cancelStart(error);
         try {
             return await serviceProcess.start();
         } catch (error: unknown) {
-            if (record.cancelAttempt) record.cancelAttempt = undefined;
-            if (record.current === serviceProcess) record.current = undefined;
+            this.endProcess(record, serviceProcess, "exited");
             record.pid = undefined;
             record.startedAt = undefined;
             throw error;
@@ -644,18 +645,10 @@ class ModuleServiceSupervisor {
 
     private handleUnexpectedExit(record: ServiceRecord, serviceProcess: ModuleServiceProcess, code: number): void {
         if (record.current !== serviceProcess) return;
-        this.boardSettings.settle(record, "service-exited");
-        this.boardSettings.removeForRecord(record);
-        void revokePrivateMcpEndpointsForBoard(record.boardRoot);
-        record.current = undefined;
-        this.closeRecordChannels(record, { code: "service-exited", message: "The board service exited." });
+        this.endProcess(record, serviceProcess, "exited");
+        this.endWaiting(record, "exited");
         record.pid = undefined;
         record.startedAt = undefined;
-        this.rejectRequests(record, "service-exited");
-        record.storageAdapter?.settle("service-exited");
-        for (const lease of [...record.leases.values()]) {
-            failLease(record, lease, "service-exited", this.leaseCallbacks);
-        }
         const reason = `service-exited:${code}`;
         this.countFailure(record);
         if (record.restartBudget.count() >= RESTART_BUDGET) {
@@ -680,27 +673,10 @@ class ModuleServiceSupervisor {
     private async stopRecord(record: ServiceRecord, reason: ServiceStopReason): Promise<void> {
         if (record.stopPromise) return record.stopPromise;
         record.stopRequested = true;
-        this.boardSettings.settle(record, STOP_REASON_CODE[reason]);
-        this.boardSettings.removeForRecord(record);
-        void revokePrivateMcpEndpointsForBoard(record.boardRoot);
         const process = record.current;
-        this.closeRecordChannels(record, {
-            code: STOP_REASON_CODE[reason],
-            message: reason === "untrusted" ? "Board service trust was revoked."
-                : reason === "quit" ? "Persephone is closing."
-                    : "The board service was stopped.",
-        });
-        record.current = undefined;
+        if (process) this.endProcess(record, process, reason);
         this.transition(record, "stopping", reason);
-        const stopCode = STOP_REASON_CODE[reason];
-        const leaseReason = STOP_REASON_LEASE_REASON[reason];
-        this.rejectRequests(record, stopCode);
-        record.storageAdapter?.settle(stopCode);
-        for (const lease of [...record.leases.values()]) {
-            failLease(record, lease, leaseReason, this.leaseCallbacks, process);
-        }
-        record.cancelAttempt?.(new ServiceError(stopCode));
-        record.cancelAttempt = undefined;
+        this.endWaiting(record, reason);
 
         const stopPromise = (async () => {
             if (process) {
@@ -721,13 +697,17 @@ class ModuleServiceSupervisor {
         }
     }
 
-    private rejectRequests(record: ServiceRecord, code: string): void {
-        this.serviceCapabilities.rejectRecord(record, code);
-        record.requests.failAll(new ServiceError(code));
+    /** The one end of a service process. A second call for the same process does nothing. */
+    private endProcess(record: ServiceRecord, process: ModuleServiceProcess, reason: ServiceEndReason): void {
+        process.end(reason); // Its channels are told while `record.current` is still set.
+        if (record.current === process) record.current = undefined;
     }
 
-    private closeRecordChannels(record: ServiceRecord, reason: { code: string; message: string }): void {
-        this.channelBroker.closeRecordChannels(record, reason);
+    /** Ends what waits for a start and so belongs to no process. A failed start does not call this. */
+    private endWaiting(record: ServiceRecord, reason: ServiceEndReason): void {
+        const { code, message } = serviceEnd(reason);
+        this.serviceCapabilities.rejectQueued(record, code);
+        this.channelBroker.closeWaitingChannels(record, { code, message });
     }
 
     private countFailure(record: ServiceRecord): void {

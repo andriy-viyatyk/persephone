@@ -38,6 +38,10 @@ export class BoardJobRetention {
         return entry ? getJobsBySinkIds(entry.sinkIds) : [];
     }
 
+    public isBusy(ownerId: BoardOwnerId): boolean {
+        return this.busyOwners.has(ownerId);
+    }
+
     /** Setting busy is always allowed; clearing it (which may release the owner) only from the owner's bound host window. */
     public setBoardBusy(senderId: number, ownerId: BoardOwnerId, busy: boolean): void {
         if (busy) {

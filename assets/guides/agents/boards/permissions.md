@@ -79,7 +79,8 @@ these work with `fileSystem: false`. `persephone.fetch()` is remote bridge netwo
 board-manifest.json`, inspect that source call and add only its required flag or level. A permission
 increase shows the **Board permissions changed** dialog when the board next opens or reloads, with
 **Accept** or **Unregister board** (closing it takes the board off its page); pure reductions
-reconcile silently. A board using object-form `permissions` must declare
+reconcile silently. Accept keeps the remembered files and folders the dialog states (their paths are
+in its tooltip); Unregister drops them. A board using object-form `permissions` must declare
 `minBridgeVersion: "1.30.0"` or newer. If it omits that requirement, this host treats the board as
 incompatible and excludes its capability declarations from the registry. The `network` flag gates
 `persephone.fetch()` and HTTP(S) `content.open()` from the frame. The board frame's CSP also

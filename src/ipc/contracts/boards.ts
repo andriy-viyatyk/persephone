@@ -49,6 +49,7 @@ export interface BoardsApi {
     updateBoardHostedPath: (frameSessionId: BoardFrameSessionId, token: string, hostedPath: string | null) => Promise<boolean>;
     disposeBoardPort: (frameSessionId: BoardFrameSessionId) => Promise<void>;
     setBoardBusy: (ownerId: BoardOwnerId, busy: boolean) => Promise<void>;
+    isBoardOwnerBusy: (ownerId: BoardOwnerId) => Promise<boolean>;
     setBoardCallTimeout: (timeoutMs: number) => Promise<void>;
     reapBoardOwner: (ownerId: BoardOwnerId) => Promise<void>;
     registerBoardFrame: (
@@ -69,6 +70,7 @@ export interface BoardsApi {
         trusted: boolean,
         expectedPermissions?: NormalizedBoardPermissions,
         expectedUses?: import("../../shared/board/board-service-declarations").BoardServiceUseDeclaration[],
+        acceptedFileAccess?: import("../board-snapshot-channels").BoardFileAccessGrants,
     ) => Promise<string[]>;
     getBoardSnapshot: () => Promise<import("../board-snapshot-channels").BoardSnapshot>;
     getBoardServiceProviders: (interfaceId: string) => Promise<

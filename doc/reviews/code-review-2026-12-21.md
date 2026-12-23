@@ -84,7 +84,7 @@ fixing**.
 
 ### 2.4 In the uncommitted US-2437 work
 
-Fix before the task closes: PLAT-B12 (a second full-quality consumer is refused during a microphone restart) and PLAT-B13
+All three were fixed before the task closed (commit `19e84ece`): PLAT-B12 (a second full-quality consumer is refused during a microphone restart) and PLAT-B13
 (the microphone may stay on after a release during a restart; plausible). PLAT-B4 (silent capture after a quick stop and
 start) is older, but sits in the same class.
 
@@ -206,7 +206,7 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
   (D5) added. BRW-B1, CORE-B11 with MAIN-B13, EDC-B8 (through EDC-7), MAIN-B20.
 - **0.3 Dialogs: done** in EPIC-253: UI-B1, UI-B3 (Enter on Cancel submits), UI-B4 (empty titles), with UI-B2 added.
 - **0.4 Test runner: done** in [EPIC-254](../epics/EPIC-254.md): AUT-B2, AUT-B3, AUT-B4.
-- **0.5 US-2437:** PLAT-B4, B12 and B13 through PLAT-4 and PLAT-7, before the task closes.
+- **0.5 US-2437: done** in commit `19e84ece`: PLAT-B4, B12 and B13, fixed in `CaptureSourcePool` and `StereoPcmCapture`.
 - **0.6 Quick wins: done** in EPIC-254: SCR-B3, SCR-B7, CORE-B13 (its codec covers CORE-6 except moving `openToolset`),
   BRW-B11, AUT-B1. Added: an emptied CSV in the Grid stays a valid file.
 
@@ -231,8 +231,9 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
   B13). SCR-4 and SCR-5 were not needed for them.
 - **2.4 Dialogs and focus: done** in [EPIC-262](../epics/EPIC-262.md): UI-1, UI-2 and UI-4, with all open UI-B bugs (B5 to B16). The publish
   dialog keeps its own scaffolding. (UI-B1 to B4: done in EPIC-253.)
-- **2.5 App and service lifecycle:** first half **done** in [EPIC-263](../epics/EPIC-263.md): MAIN-1, MAIN-6 and CORE-8, with MAIN-B1, B7, B11, B18, B19,
-  B21, B23, B25, PLAT-B2, PLAT-B14 and CORE-B9, B16, B17, B20, B21. Open: PLAT-1, PLAT-2 and the other MAIN and PLAT bugs.
+- **2.5 App and service lifecycle: done** in [EPIC-263](../epics/EPIC-263.md) (MAIN-1, MAIN-6 and CORE-8, with MAIN-B1, B7, B11, B18, B19, B21, B23,
+  B25, PLAT-B2, PLAT-B14 and CORE-B9, B16, B17, B20, B21) and [EPIC-264](../epics/EPIC-264.md) (PLAT-1 and PLAT-2, with PLAT-B3, B5 to B8, B10,
+  B11, B15 to B19, MAIN-B5, B6, B12, B14 to B17, B24 and CORE-B12). Open from these areas: MAIN-B2 to B4 (item 2.6).
 - **2.6 Working-copy Git:** MAIN-2, EDT-4. Fixes silent failures and non-ASCII names.
 - **2.7 Automation sessions and actions:** AUT-1, AUT-5.
 
@@ -358,24 +359,24 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [MAIN-B2](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Git commands that fail quietly are reported as success |
 | [MAIN-B3](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Renamed files lose their old path in the status list |
 | [MAIN-B4](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | A commit's file list is wrong for non-ASCII names, merges and renames |
-| [MAIN-B5](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | One unreadable file stops the whole file search |
-| [MAIN-B6](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Changing the Tor SOCKS port breaks every Tor page |
+| [MAIN-B5](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-264) | One unreadable file stops the whole file search |
+| [MAIN-B6](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-264) | Changing the Tor SOCKS port breaks every Tor page |
 | [MAIN-B7](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-263) | The 2-second force-close can destroy a window that is still saving |
 | [MAIN-B8](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-257) | The file that lists a window's tabs is written in place |
 | [MAIN-B9](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-257) | `JsonFileStore` treats an unreadable file as empty, then the next save replaces it |
-| [MAIN-B12](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Seeking in an HTTP video leaves upstream connections open |
+| [MAIN-B12](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-264) | Seeking in an HTTP video leaves upstream connections open |
 | [MAIN-B13](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-252) | Video headers are sent to another site after a redirect |
-| [MAIN-B16](code-review-2026-12-21/01-main-services.md) | Medium | Plausible | Clipboard history can store content marked "do not store" |
+| [MAIN-B16](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-264) | Clipboard history can store content marked "do not store" |
 | [MAIN-B19](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-263) | A failed page move loses the page |
 | [MAIN-B20](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-252) | Terminal lookup prefers a program in the current folder |
-| [PLAT-B3](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | Reloading a window leaves its old board frames alive in main |
-| [PLAT-B4](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | A capture source can be stopped under a consumer that just joined it |
-| [PLAT-B5](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | Translation errors lose their code, so the "download the missing model" retry never runs |
-| [PLAT-B6](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | A board service cannot use a capability that has an `open` method |
-| [PLAT-B7](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | One unreadable entry makes `persephone.listFolder()` fail for the whole folder |
-| [PLAT-B8](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | Two calls at first use start two terminal hosts, and the first caller waits 10 s and fails |
+| [PLAT-B3](code-review-2026-12-21/02-board-platform.md) | Medium | Fixed (EPIC-264) | Reloading a window leaves its old board frames alive in main |
+| [PLAT-B4](code-review-2026-12-21/02-board-platform.md) | Medium | Fixed (US-2437) | A capture source can be stopped under a consumer that just joined it |
+| [PLAT-B5](code-review-2026-12-21/02-board-platform.md) | Medium | Fixed (EPIC-264) | Translation errors lose their code, so the "download the missing model" retry never runs |
+| [PLAT-B6](code-review-2026-12-21/02-board-platform.md) | Medium | Fixed (EPIC-264) | A board service cannot use a capability that has an `open` method |
+| [PLAT-B7](code-review-2026-12-21/02-board-platform.md) | Medium | Fixed (EPIC-264) | One unreadable entry makes `persephone.listFolder()` fail for the whole folder |
+| [PLAT-B8](code-review-2026-12-21/02-board-platform.md) | Medium | Fixed (EPIC-264) | Two calls at first use start two terminal hosts, and the first caller waits 10 s and fails |
 | [PLAT-B9](code-review-2026-12-21/02-board-platform.md) | Medium | Fixed (EPIC-259) | A disk error during a board download is an uncaught exception in main |
-| [PLAT-B10](code-review-2026-12-21/02-board-platform.md) | Medium | Plausible | Accepting a permission change drops the board's remembered files and folders |
+| [PLAT-B10](code-review-2026-12-21/02-board-platform.md) | Medium | Fixed (EPIC-264) | Accepting a permission change drops the board's remembered files and folders |
 | [CAT-B3](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | The Release dialog for toolsets and site extensions is shown as a Publish form |
 | [CAT-B4](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | A Git board whose entry left the catalog cannot be uninstalled, deleted or renamed |
 | [CAT-B5](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | One unreadable `refresh.json` disables every repository and makes the hub retry without end |
@@ -388,7 +389,7 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CORE-B8](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | A failed draft write counts as success, and a running one is not awaited |
 | [CORE-B9](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-263) | Slow navigation in a page can replace the wrong editor and drop its edits |
 | [CORE-B10](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | Characters the file's encoding cannot hold are saved as `?` |
-| [CORE-B12](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | A compressed response that is cut off never finishes |
+| [CORE-B12](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-264) | A compressed response that is cut off never finishes |
 | [CORE-B13](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-254) | Git Tree, Mneme, board and toolset links fail for paths outside Latin-1 |
 | [CORE-B14](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-257) | A settings file with a syntax error is replaced by defaults at the next settings change |
 | [CORE-B15](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-257) | The open-tabs file is not written atomically, and an unreadable one is overwritten |
@@ -463,24 +464,24 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [UI-B13](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-262) | Toast messages are dropped without being shown, and their promise never settles |
 | [MAIN-B10](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-257) | A failed save of `openWindows.json` leaves a window that cannot be closed |
 | [MAIN-B11](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | After a cancelled quit, close-to-tray stops working |
-| [MAIN-B14](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | Two videos opened at the same moment break the video server |
-| [MAIN-B15](code-review-2026-12-21/01-main-services.md) | Low | Plausible | A video session expires while its page is still open |
-| [MAIN-B17](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | The clipboard watcher's "no answer" check never fires |
+| [MAIN-B14](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-264) | Two videos opened at the same moment break the video server |
+| [MAIN-B15](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-264) | A video session expires while its page is still open |
+| [MAIN-B17](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-264) | The clipboard watcher's "no answer" check never fires |
 | [MAIN-B18](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | Waiting for a window that never becomes ready has no limit |
 | [MAIN-B21](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | Named-profile launches can fail or open an extra page |
 | [MAIN-B22](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-261) | Script workers can hang their caller and outlive their window |
 | [MAIN-B23](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | A renderer reload leaves commands, Tor leases and searches running |
-| [MAIN-B24](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | Changes to `.asar` files are dropped by path watching |
+| [MAIN-B24](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-264) | Changes to `.asar` files are dropped by path watching |
 | [MAIN-B25](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | A failed update check counts as done |
-| [PLAT-B11](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | Boards trusted long ago show a permission change that does not exist |
-| [PLAT-B12](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | A second full-quality consumer is refused while the microphone restarts (US-2437, uncommitted) |
-| [PLAT-B13](code-review-2026-12-21/02-board-platform.md) | Low | Plausible | The microphone can stay on after its last consumer left during a restart (US-2437, uncommitted) |
+| [PLAT-B11](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (EPIC-264) | Boards trusted long ago show a permission change that does not exist |
+| [PLAT-B12](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (US-2437) | A second full-quality consumer is refused while the microphone restarts (US-2437, uncommitted) |
+| [PLAT-B13](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (US-2437) | The microphone can stay on after its last consumer left during a restart (US-2437, uncommitted) |
 | [PLAT-B14](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (EPIC-263) | `requestRenderer` ignores its timeout and signal until the window is ready |
-| [PLAT-B15](code-review-2026-12-21/02-board-platform.md) | Low | Plausible | A window reload aborts a resumable channel as "cancelled", not "detached" |
-| [PLAT-B16](code-review-2026-12-21/02-board-platform.md) | Low | Plausible | The end of a shell's output can be lost when it exits under backpressure |
-| [PLAT-B17](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | `storage.get()` breaks on names every object has |
-| [PLAT-B18](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | Deleting `ui.log` can stop a board's logging until restart |
-| [PLAT-B19](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | The first watch on a board provider is subscribed twice |
+| [PLAT-B15](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (EPIC-264) | A window reload aborts a resumable channel as "cancelled", not "detached" |
+| [PLAT-B16](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (EPIC-264) | The end of a shell's output can be lost when it exits under backpressure |
+| [PLAT-B17](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (EPIC-264) | `storage.get()` breaks on names every object has |
+| [PLAT-B18](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (EPIC-264) | Deleting `ui.log` can stop a board's logging until restart |
+| [PLAT-B19](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (EPIC-264) | The first watch on a board provider is subscribed twice |
 | [CAT-B11](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | A toolset name conflict blocks all toolset catalog actions, including the one that would solve it |
 | [CAT-B12](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | "Open pull request" does nothing after publishing a toolset or site extension |
 | [CAT-B13](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | An old adoption record blocks publishing the item from another folder |

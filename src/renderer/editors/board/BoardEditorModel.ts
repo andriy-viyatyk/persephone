@@ -1,5 +1,5 @@
 import { EditorId } from "../../../shared/editor-ids";
-import { EditorModel, type EditorRestoreOptions, type EditorStateBase } from "../base/EditorModel";
+import { EditorModel, type EditorStateBase } from "../base/EditorModel";
 import type { IAudibleEditor } from "../base/audible-editor";
 import { OPEN_CONTEXT_TRAIT, type EditorOpenContext } from "../../api/boards/board-open-context";
 import { editorRegistry } from "../base/editorRegistry";
@@ -45,7 +45,7 @@ import type { MenuItem } from "../../uikit/Menu/index";
 import { invalidateBoardIcon } from "../../components/icons/board-icon-cache";
 import { isPlainBoardPage } from "./board-page-source";
 import { createBoardShortcut } from "./board-shortcut";
-import { markBoardBusy } from "../../api/boards/busy-boards";
+import { markBoardBusy, queryBoardOwnerBusy } from "../../api/boards/busy-boards";
 import type { IBoardHostEditor } from "../../api/boards/board-host-editor";
 import type { IState } from "../../core/state/state";
 import { BoardFrameChrome } from "./model/BoardFrameChrome";
@@ -726,16 +726,15 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
      *  project-mode state (had `boardsDir`, no `boardRoot`) is no longer supported —
      *  throw so PagesPersistenceModel's catch drops the editor rather than restoring
      * a broken empty board tab. */
-    async restore(options?: EditorRestoreOptions): Promise<void> {
+    async restore(): Promise<void> {
         const s = this.state.get();
         if (!s.boardRoot) throw new Error("legacy project-mode board editor — dropped on restore");
         if (s.modified) this.state.update((state) => { state.modified = false; });
         this.sourceInbox.restore(s.sourceRestoreBlocked === true);
-        // Busy is transient: processes never survive an app restart
-        // (`will-quit` kills every child), so a persisted flag is always stale.
-        // A cross-window move is the exception: main retains the owner's jobs, so busy moves with it.
-        const keepBusy = s.busy === true && options?.purpose === "move";
-        if (s.busy && !keepBusy) this.state.update((st) => { st.busy = false; });
+        // Main owns the busy fact: it keeps the owner's jobs over a move and a window reload, and holds
+        // no busy owner after an app restart.
+        const busy = await queryBoardOwnerBusy(s.id);
+        if (!!s.busy !== busy) this.state.update((st) => { st.busy = busy; });
         // The tab mute button belongs to a live frame; the board asks for it again after loading.
         if (s.pageMuted !== undefined) this.state.update((st) => { st.pageMuted = undefined; });
         // Same for a materialized content path carried in from a pre-fix persisted blob: the cache
@@ -761,7 +760,7 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         }
         this.pageTitle.refreshCurrent();
         // setBusy(true) would no-op (state already busy), so register the window-level busy root directly.
-        if (keepBusy) markBoardBusy(s.id, this.state.get().boardRoot, true);
+        if (busy) markBoardBusy(s.id, this.state.get().boardRoot, true);
     }
 
     /** Re-validate the single board: clear the selection (→ BoardNotFoundView) when

@@ -103,6 +103,7 @@ export const boardCatalog = {
     serviceUsesExplanation: { message: "This is a standing messaging grant for currently or later trusted providers. Each provider has its own Full-access service grant; this board does not inherit the provider's permissions. Providers must treat messages as untrusted and apply their own approval policy." },
     serviceUsesTerminalExplanation: { message: "This includes terminal@1: the board can open command shells on this computer through Persephone's local terminal, and on remote machines through trusted terminal providers. Commands run with your user account's privileges, so trust it like a program you run yourself." },
     serviceUseChanges: { message: "Service-use changes: {changes}", note: "The placeholder lists interface ids and versions being added or removed from the board's service-use grant." },
+    permissionChangeRememberedKept: { message: { one: "Accepting keeps the {count} file or folder you remembered for this board.", other: "Accepting keeps the {count} files and folders you remembered for this board." }, note: "Shown in the permission-change dialog. {count} is the number of remembered files and folders; the paths are in its tooltip." },
     serviceProviders: { message: "Currently trusted providers", note: "This is an informational provider list; its contents do not control the Full access warning." },
     contentProviders: { message: "Content providers" },
     capabilities: { message: "Capabilities" },

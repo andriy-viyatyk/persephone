@@ -1,5 +1,7 @@
 import { TOneState } from "../../core/state/state";
 import { BoardRoot } from "../../../shared/board/board-root";
+import type { BoardOwnerId } from "../../../shared/board/board-ids";
+import { api } from "../../../ipc/renderer/api";
 
 /**
  * Reactive registry of the boards that are currently BUSY somewhere in this window
@@ -21,6 +23,11 @@ function recompute(): void {
     busyBoardsState.update((s) => {
         s.roots = [...new Set(busyOwners.values())];
     });
+}
+
+/** Main owns the busy fact. A failed question (window closing) is "not busy" and never fails a restore. */
+export function queryBoardOwnerBusy(ownerId: BoardOwnerId): Promise<boolean> {
+    return api.isBoardOwnerBusy(ownerId).catch(() => false);
 }
 
 /** Record / clear an owner's busy flag. `boardRoot` is required only when `busy`. */

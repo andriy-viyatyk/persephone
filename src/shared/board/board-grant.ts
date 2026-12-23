@@ -47,22 +47,42 @@ export class BoardGrantDeniedError extends Error {
 
 const permissionRank: Record<string, number> = { false: 0, board: 1, internet: 1, full: 2 };
 
+const NO_FLAGS: BoardPermissionFlags = {
+    execute: false, service: false, fileSystem: false, openExternal: false, appScripting: false,
+    network: false, clipboardRead: false, camera: false, microphone: false, computerAudio: false,
+    geolocation: false, notifications: false, themes: false,
+};
+
 /** Declared browser sessions of an object-form permission set; empty for a legacy one. */
 function sessionsOf(permissions: NormalizedBoardPermissions): readonly BoardBrowserSessionDeclaration[] {
     return permissions.kind === "flags" ? permissions.browserSessions ?? [] : [];
 }
 
-function permissionJson(input: BoardGrantInput | undefined): string | undefined {
+const compareCodeUnits = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+
+/** Every field of an object, in a fixed order, so that a field this code does not know still counts. */
+function sortedFields(value: object): [string, unknown][] {
+    return Object.entries(value)
+        .filter(([, field]) => field !== undefined)
+        .sort(([left], [right]) => compareCodeUnits(left, right));
+}
+
+/** A set's meaning: what it grants, whatever the order. A missing known flag is the same as a `false` one. */
+function permissionKey(input: BoardGrantInput | undefined): string | undefined {
     if (input === undefined) return undefined;
-    return JSON.stringify(input instanceof BoardGrant ? input.toWire() : input);
+    const permissions = input instanceof BoardGrant ? input.toWire() : input;
+    if (permissions.kind === "legacy") return JSON.stringify(sortedFields(permissions));
+    const { flags, browserSessions, ...rest } = permissions;
+    const granted = sortedFields(flags)
+        .filter(([flag, value]) => value !== false || !Object.prototype.hasOwnProperty.call(NO_FLAGS, flag));
+    const sessions = [...(browserSessions ?? [])]
+        .sort((left, right) => compareCodeUnits(left.id, right.id))
+        .map((session) => sortedFields({ ...session, hosts: [...session.hosts].sort() }));
+    return JSON.stringify([sortedFields(rest), granted, sessions]);
 }
 
 export class BoardGrant {
-    static readonly NONE = new BoardGrant({ kind: "flags", flags: {
-        execute: false, service: false, fileSystem: false, openExternal: false, appScripting: false,
-        network: false, clipboardRead: false, camera: false, microphone: false, computerAudio: false,
-        geolocation: false, notifications: false, themes: false,
-    } });
+    static readonly NONE = new BoardGrant({ kind: "flags", flags: { ...NO_FLAGS } });
 
     private constructor(private readonly permissions: NormalizedBoardPermissions) {}
 
@@ -79,7 +99,7 @@ export class BoardGrant {
     }
 
     static same(a: BoardGrantInput | undefined, b: BoardGrantInput | undefined): boolean {
-        return permissionJson(a) === permissionJson(b);
+        return permissionKey(a) === permissionKey(b);
     }
 
     allows(flag: keyof BoardPermissionFlags): boolean {

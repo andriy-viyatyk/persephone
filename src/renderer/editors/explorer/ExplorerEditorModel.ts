@@ -225,6 +225,7 @@ export class ExplorerEditor extends EditorModel<ExplorerEditorState> {
                 results: [],
                 totalMatches: 0,
                 totalFiles: 0,
+                unreadableCount: 0,
             };
             this.state.update(state => { state.searchState = this.searchState; });
         }

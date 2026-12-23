@@ -292,6 +292,12 @@
     "board.permissionBrowserSessionDetail": "Platí to pre všetky vaše profily prehliadača vrátane tých, v ktorých ste už prihlásení na tieto lokality. Profil vyberá nástenka.",
     "board.permissionCamera": "Používať kameru.",
     "board.permissionChangeMessage": "Tabuľa {boardName} teraz požaduje iné povolenia. Ak ju chcete naďalej používať, prijmite ich alebo zrušte jej registráciu.",
+    "board.permissionChangeRememberedKept": {
+      "one": "Po prijatí zostane zachovaný {count} súbor alebo priečinok, ktorý ste si zapamätali pre túto tabuľu.",
+      "few": "Po prijatí zostanú zachované {count} súbory a priečinky, ktoré ste si zapamätali pre túto tabuľu.",
+      "many": "Po prijatí zostane zachované {count} súboru a priečinka, ktoré ste si zapamätali pre túto tabuľu.",
+      "other": "Po prijatí zostane zachovaných {count} súborov a priečinkov, ktoré ste si zapamätali pre túto tabuľu."
+    },
     "board.permissionChangeTitle": "Povolenia tabule sa zmenili",
     "board.permissionClipboardRead": "Čítať obsah schránky.",
     "board.permissionComputerAudio": "Zachytávať zvuk prehrávaný v počítači.",
@@ -1491,6 +1497,12 @@
     },
     "menus.unableToLoadContent": "Obsah sa nepodarilo načítať",
     "menus.unableToLoadContentPeriod": "Obsah sa nepodarilo načítať.",
+    "menus.unreadableSearchItems": {
+      "one": "{count} súbor alebo priečinok sa nepodarilo prečítať.",
+      "few": "{count} súbory alebo priečinky sa nepodarilo prečítať.",
+      "many": "{count} súboru alebo priečinka sa nepodarilo prečítať.",
+      "other": "{count} súborov alebo priečinkov sa nepodarilo prečítať."
+    },
     "menus.viewMode": "Režim zobrazenia",
     "menus.visibleItemsCount": "Zobrazené položky: {shown} / {total}",
     "mneme.active": "aktívne",
@@ -2744,6 +2756,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3743,6 +3756,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

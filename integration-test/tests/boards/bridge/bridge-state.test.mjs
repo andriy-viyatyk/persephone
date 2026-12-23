@@ -69,6 +69,37 @@ export default [
         }
     }),
 
+    test("storage treats names every object has as ordinary keys", async (ctx) => {
+        const root = fixtureBoard(ctx, BOARD);
+        const names = ["toString", "constructor", "__proto__"];
+        let page;
+        try {
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            const result = await page.editor.evaluate(`async () => {
+                const storage = window.persephone.storage;
+                const missing = [];
+                for (const name of ${JSON.stringify(names)}) {
+                    try { missing.push((await storage.get(name)) === undefined ? "undefined" : "value"); }
+                    catch { missing.push("rejected"); }
+                }
+                await storage.set("__proto__", { a: 1 });
+                const stored = await storage.get("__proto__");
+                const listed = (await storage.keys()).includes("__proto__");
+                const deleted = await storage.delete("__proto__");
+                return { missing, stored, listed, deleted };
+            }`);
+            ctx.expect(result).toEqual({ missing: ["undefined", "undefined", "undefined"], stored: { a: 1 }, listed: true, deleted: true });
+        } finally {
+            if (page?.editor) {
+                try { await page.editor.evaluate(`async () => { for (const name of ${JSON.stringify(names)}) await window.persephone.storage.delete(name); }`); }
+                catch { /* Best-effort key cleanup. */ }
+            }
+            await closeBoardPage(ctx, page?.id);
+            await untrustBoard(ctx, root);
+        }
+    }),
+
     test("board setting reads its manifest default", async (ctx) => {
         const root = fixtureBoard(ctx, BOARD);
         const namespace = await ctx.app.boardVars.namespaceFor(root);

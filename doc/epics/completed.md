@@ -1,3 +1,24 @@
+## EPIC-264 — Services and board platform
+
+Completed 2026-12-23. Second half of roadmap item 2.5 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (PLAT-1, PLAT-2 and 21
+bugs). `ModuleServiceProcess.scope` (on the new `ResourceScope`) holds what belongs to a board service process, and one end releases it whatever
+ended the process. `CapabilityInvocation` is the one guard around a capability call; no check got weaker. A window reload ends its old board frames
+and keeps busy boards and resumable sessions. A permission change keeps the remembered paths that its dialog showed. The clipboard history no
+longer stores content marked "do not store". The Tor port setting takes effect, a search skips and counts what it cannot read, and cut-off
+responses, dropped video requests and the last output of a shell are handled. No bridge change; two new messages in 17 languages.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new and rewritten UI tests were run (user's rule):
+all passed, on the production build too; the full suite has not run on this code. [Epic doc](EPIC-264.md).
+
+- [x] US-2501: one owner for the end of a service process.
+- [x] US-2502: `CapabilityInvocation`, one guard for every capability call.
+- [x] US-2503: a window reload ends its old board frames.
+- [x] US-2504: board files, storage, log, terminal output and provider calls.
+- [x] US-2505: a permission change keeps what the user accepted.
+- [x] US-2506: clipboard history stores only what it was told about.
+- [x] US-2507: video server lifetime and cut-off responses.
+- [x] US-2508: search over unreadable files, `.asar` changes, Tor port.
+- [x] US-2510: board variables with names that every object has (found and fixed in this epic).
+
 ## EPIC-263 — App lifecycle and page moves
 
 Completed 2026-12-23. First half of roadmap item 2.5 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (MAIN-1, MAIN-6, CORE-8).

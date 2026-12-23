@@ -276,8 +276,9 @@ export async function getBoardStorageValue(boardRoot: string, key: string): Prom
     const context = contextForRoot(boardRoot);
     const validKey = validateBoardStorageKey(key);
     return enqueue(context.boardKey, async () => {
-        const value = (await loadStore(context))[validKey];
-        return value === undefined ? undefined : cloneJsonValue(value);
+        const state = await loadStore(context);
+        // Own keys only: "toString" or "__proto__" must not read what every object inherits.
+        return Object.hasOwn(state, validKey) ? cloneJsonValue(state[validKey]) : undefined;
     });
 }
 

@@ -3,6 +3,8 @@ import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boa
 
 const TRANSLATION_BOARD = "translate/fixture-translator";
 const FAILURE_SENTINEL = "Fixture translation failure sentinel";
+const REMOVED_SENTINEL = "Fixture model removed sentinel";
+const NOT_READY_SENTINEL = "Fixture not ready sentinel";
 
 function inPage(pageId, name) {
     return `[data-name="page-slot"][data-page-id="${pageId}"] [data-name="${name}"]`;
@@ -155,6 +157,66 @@ export default [
                 (content) => content === source,
             );
             ctx.expect(sourceContent).toBe(source);
+        } finally {
+            await closeTranslationDialog(ctx);
+            await closePage(ctx, sourcePageId);
+            await untrustBoard(ctx, root);
+        }
+    }, { requires: ["launch"] }),
+
+    test("a model removed after the dialog opened answers not-ready and is offered for download", async (ctx) => {
+        const source = `${REMOVED_SENTINEL}.`;
+        let root;
+        let sourcePageId;
+        let resultPageId;
+        try {
+            root = fixtureBoard(ctx, TRANSLATION_BOARD);
+            await trustFixtureBoard(ctx, root);
+            sourcePageId = await setupMonacoTranslation(ctx, source);
+            await ctx.call("window.screen.click", ['[data-name="translation-start"]'], { dialog: true });
+            const consent = await ctx.waitFor(
+                (active) => active.call("dialogs[1].message", undefined, { dialog: true }).catch(() => ""),
+                (message) => typeof message === "string" && message.includes("Download translation models"),
+                { timeout: 10000 },
+            );
+            ctx.expect(consent).not.toContain("(0 B)");
+            await ctx.call("dialogs[1].click", ["Download"], { dialog: true });
+            resultPageId = await ctx.waitFor(async (active) => {
+                const pages = await active.call("pages.all", undefined, { dialog: true });
+                if (!Array.isArray(pages)) return null;
+                for (const page of pages) {
+                    if (page.id === sourcePageId || page.editor !== "monaco") continue;
+                    const content = await active.callText(`pages[${JSON.stringify(page.id)}].content`, undefined, { dialog: true });
+                    if (content === `Fixture translation: ${source}`) return page.id;
+                }
+                return null;
+            }, (id) => id !== null, { timeout: 15000 });
+        } finally {
+            await closeTranslationDialog(ctx);
+            await closePage(ctx, resultPageId);
+            await closePage(ctx, sourcePageId);
+            await untrustBoard(ctx, root);
+        }
+    }, { requires: ["launch"] }),
+
+    test("a provider that stays not-ready is asked once more, then reports", async (ctx) => {
+        const source = `${NOT_READY_SENTINEL}.`;
+        const expected = "Translation could not be completed: Fixture not ready (attempt 2)";
+        let root;
+        let sourcePageId;
+        try {
+            root = fixtureBoard(ctx, TRANSLATION_BOARD);
+            await trustFixtureBoard(ctx, root);
+            sourcePageId = await setupMonacoTranslation(ctx, source);
+            await ctx.call("window.screen.click", ['[data-name="translation-start"]'], { dialog: true });
+            const alerts = await ctx.waitFor(
+                (active) => active.call("ui.alerts.list", [], { dialog: true }),
+                (list) => Array.isArray(list) && list.some((item) => item.message.includes("Fixture not ready")),
+                { timeout: 10000 },
+            );
+            const failure = alerts.find((item) => item.message.includes("Fixture not ready"));
+            await ctx.call("ui.alerts.close", [failure.key], { dialog: true });
+            ctx.expect(failure.message).toBe(expected);
         } finally {
             await closeTranslationDialog(ctx);
             await closePage(ctx, sourcePageId);

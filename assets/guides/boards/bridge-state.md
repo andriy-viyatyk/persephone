@@ -30,7 +30,7 @@ whether spawned processes survive a board unload.
 
 ## Long-running processes: `setBoardBusy()` / `getBoardBusy()` / `getJobs()`
 
-By default, a board's spawned processes are **killed whenever the board unloads** — the user navigates the page to something else, or chooses **… → Reload board**. A board that starts a dev server, watcher, or any process meant to keep running opts out with the busy flag:
+By default, a board's spawned processes are **killed whenever the board unloads** — the user navigates the page to something else, chooses **… → Reload board**, or the window reloads (for example after a language change). Its file and folder watches end too. A board that starts a dev server, watcher, or any process meant to keep running opts out with the busy flag:
 
 ```js
 // Start a long-running process and name it
@@ -50,8 +50,8 @@ backend.kill();
 persephone.setBoardBusy(false);
 ```
 
-- **`persephone.setBoardBusy(true)`** — declares "my processes must outlive me". While busy, unloading the board (navigating its page elsewhere, or **… → Reload board**) leaves its processes running. They are still killed when the page/tab is closed, when Persephone quits, or after you call `setBoardBusy(false)` and the board next unloads.
-- **`persephone.getBoardBusy()`** → `Promise<boolean>` — the flag itself survives a reload (it lives in the app, not the board's JS). Read it on startup to know whether you should re-enter "running" mode.
+- **`persephone.setBoardBusy(true)`** — declares "my processes must outlive me". While busy, unloading the board (navigating its page elsewhere, **… → Reload board**, or a window reload) leaves its processes running. They are still killed when the page/tab is closed, when Persephone quits, or after you call `setBoardBusy(false)` and the board next unloads.
+- **`persephone.getBoardBusy()`** → `Promise<boolean>` — the flag itself survives a reload of the board or the window (it lives in the app, not the board's JS). Read it on startup to know whether you should re-enter "running" mode.
 - **`persephone.getJobs()`** → `Promise<PersephoneJobInfo[]>` — this board's currently live jobs, including ones spawned by a previous lifetime of the board (the board's own JS state, including any `execute()` handles, does not survive a reload). Each entry has `jobId`, `command`, the optional `name` you gave it, and `kill()` / `write()` / `endStdin()`. Surviving jobs are **control-only** — there is no `stdout`/`stderr`/`exit` streaming for them (their output went to the previous lifetime; anything a process prints while the board is unloaded is dropped). Poll `getJobs()` if you need to notice a job has exited.
 - **Name your long-running jobs** — pass `{ name: "backend" }` to `execute()`. The name is the re-association key `getJobs()` uses after a reload, since a board cannot rely on `localStorage` to remember an old `jobId` (board storage does not persist across app restarts).
 

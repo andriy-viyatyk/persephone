@@ -1,9 +1,12 @@
 import { rm } from "node:fs/promises";
 import { test } from "../../../lib/context.mjs";
+import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { inMain } from "../../helpers/main-script.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
 
 const FOLDER_NAME = "US-2117 terminal fixture folder";
 const MARKER_NAME = "us-2117-terminal-working-directory.txt";
+const SHELLS_BOARD = "terminal-host/shells-board";
 
 function terminalTest(name, run) {
     return test(name, run, { requires: ["launch", "windows"] });
@@ -132,4 +135,26 @@ export default [
             await cleanupTerminalTest(ctx, { originalCommand, originalTarget, wasOpen, selectedId, workDir });
         }
     }),
+
+    test("two first terminal calls share one terminal host", async (ctx) => {
+        const root = fixtureBoard(ctx, SHELLS_BOARD);
+        const hosts = `electron.app.getAppMetrics().filter((entry) => entry.name === "Persephone terminal host")`;
+        let page;
+        try {
+            await inMain(ctx, `${hosts}.forEach((entry) => process.kill(entry.pid)); return true;`);
+            await ctx.waitFor(() => inMain(ctx, `return ${hosts}.length;`), (count) => count === 0);
+            await trustFixtureBoard(ctx, root);
+            page = await openBoardPage(ctx, root);
+            const outcome = await page.editor.evaluate(`async () => {
+                const terminal = await window.persephone.getCapability("terminal", { version: 1 });
+                const results = await Promise.allSettled([terminal.shells(), terminal.shells()]);
+                return results.map((result) => result.status === "fulfilled" ? "answered" : String(result.reason?.message));
+            }`);
+            ctx.expect(outcome).toEqual(["answered", "answered"]);
+            ctx.expect(await inMain(ctx, `return ${hosts}.length;`)).toBe(1);
+        } finally {
+            await closeBoardPage(ctx, page?.id);
+            await untrustBoard(ctx, root);
+        }
+    }, { requires: ["launch"] }),
 ];

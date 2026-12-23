@@ -23,6 +23,7 @@ import { isRedirectStatus, redirectHop, type RedirectHop } from "../../shared/ht
 const https = require("https") as typeof import("https");
 const http = require("http") as typeof import("http");
 const zlib = require("zlib") as typeof import("zlib");
+const { pipeline } = require("stream") as typeof import("stream");
 const dns = require("dns").promises as typeof import("dns/promises");
 const net = require("net") as typeof import("net");
 const { ipcRenderer } = require("electron") as typeof import("electron");
@@ -44,6 +45,18 @@ const insecureHttpsAgent = new https.Agent({
     timeout: 60000,
     rejectUnauthorized: false,
 });
+
+function createDecompressor(contentEncoding: string | undefined): NodeJS.ReadWriteStream | undefined {
+    if (contentEncoding === "gzip") return zlib.createGunzip();
+    if (contentEncoding === "deflate") return zlib.createInflate();
+    if (contentEncoding === "br") return zlib.createBrotliDecompress();
+    if (contentEncoding === "zstd") {
+        // createZstdDecompress was added in Node 23; not yet in @types/node.
+        const z = zlib as typeof zlib & { createZstdDecompress(): NodeJS.ReadWriteStream };
+        return z.createZstdDecompress();
+    }
+    return undefined;
+}
 
 export function nodeFetch(
     url: string,
@@ -252,30 +265,21 @@ function doFetch(
                 responseHeaders.set(k, Array.isArray(v) ? v.join(", ") : v || "");
             }
 
+            // Some status codes have no body
+            const hasBody = method !== "HEAD" &&
+                res.statusCode &&
+                res.statusCode !== 101 &&
+                res.statusCode !== 103 &&
+                res.statusCode !== 204 &&
+                res.statusCode !== 205 &&
+                res.statusCode !== 304;
+
             // Decompression
-            const contentEncoding = res.headers["content-encoding"];
+            const decompressor = hasBody ? createDecompressor(res.headers["content-encoding"]) : undefined;
             let responseStream = res as NodeJS.ReadableStream;
-
-            if (contentEncoding === "gzip") {
-                responseStream = res.pipe(zlib.createGunzip());
-            } else if (contentEncoding === "deflate") {
-                responseStream = res.pipe(zlib.createInflate());
-            } else if (contentEncoding === "br") {
-                responseStream = res.pipe(zlib.createBrotliDecompress());
-            } else if (contentEncoding === "zstd") {
-                // createZstdDecompress was added in Node 23; not yet in @types/node.
-                const z = zlib as typeof zlib & { createZstdDecompress(): NodeJS.ReadWriteStream };
-                responseStream = res.pipe(z.createZstdDecompress());
-            }
-
-            // The response/readable stream owns these callbacks until it ends or is
-            // cancelled; they are request-lifetime resources, not view/model resources.
-            if (responseStream !== res) {
-                responseStream.on("error", (err) => {
-                    console.error("nodeFetch decompression error:", err);
-                    res.destroy();
-                });
-            }
+            // pipeline, not pipe: a source that is cut off must fail the decompressed stream. It also destroys
+            // the response when decompression fails. The body's "error" listener reports the error.
+            if (decompressor) responseStream = pipeline(res, decompressor, () => {});
 
             // Remove content-encoding since we've decompressed
             responseHeaders.delete("content-encoding");
@@ -328,7 +332,6 @@ function doFetch(
                         (responseStream as NodeJS.ReadableStream & { destroy?(): void }).destroy?.();
                     }
                     res.destroy();
-                    responseStream.removeAllListeners();
                 },
             });
             signal?.addEventListener("abort", () => {
@@ -347,15 +350,6 @@ function doFetch(
                     }
                 }
             }, { once: true });
-
-            // Some status codes have no body
-            const hasBody = method !== "HEAD" &&
-                res.statusCode &&
-                res.statusCode !== 101 &&
-                res.statusCode !== 103 &&
-                res.statusCode !== 204 &&
-                res.statusCode !== 205 &&
-                res.statusCode !== 304;
 
             resolve(
                 new Response(hasBody ? readableStream : null, {

@@ -3,7 +3,10 @@ import { MessageChannelMain, type WebContents } from "electron";
 import { frameEvent } from "../ipc/board-bridge/frame-protocol";
 import type { BoardThemePalette } from "../ipc/board-bridge/boot";
 import type { BoardToMain } from "../ipc/board-bridge/port-protocol";
-import { getBoardRootForHost } from "./board-protocol-service";
+import { getBoardRootForHost, releaseBoardRegistrations } from "./board-protocol-service";
+import { boardFrameRegistry } from "./board-host/BoardFrameRegistry";
+import { cancelBoardDialogs } from "./board-dialog-service";
+import { clearCdpTargetState } from "./cdp-service";
 import { BoardBridgeConnection } from "./board-host/BoardBridgeConnection";
 import { BoardBridgeConnections } from "./board-host/BoardBridgeConnections";
 import { BoardJobRetention } from "./board-host/BoardJobRetention";
@@ -30,6 +33,13 @@ const boardConnections = new BoardBridgeConnections({
     dispatchMessage: dispatchBoardMessage,
     disposeSink: (ownerId, frameSessionId) => jobRetention.disposeSink(ownerId, frameSessionId),
     clearBusy: () => jobRetention.clearBusy(),
+    releaseHostDocument: (hostId) => {
+        releaseBoardRegistrations(hostId);
+        for (const key of boardFrameRegistry.unregisterHost(hostId)) {
+            cancelBoardDialogs(key);
+            clearCdpTargetState(key);
+        }
+    },
     releaseHostOwners: (hostId) => boardOwnerLifetime.releaseHost(hostId),
     releaseAllOwners: () => boardOwnerLifetime.releaseAll(),
 });
@@ -50,6 +60,10 @@ export function reapBoardOwner(senderId: number, ownerId: BoardOwnerId): void {
 /** Setting busy is always allowed; clearing it (which may release the owner) only from the bound host window. */
 export function setBoardBusy(senderId: number, ownerId: BoardOwnerId, busy: boolean): void {
     jobRetention.setBoardBusy(senderId, ownerId, busy);
+}
+
+export function isBoardOwnerBusy(ownerId: BoardOwnerId): boolean {
+    return jobRetention.isBusy(ownerId);
 }
 
 export function setBoardCallTimeout(timeoutMs: number): void {

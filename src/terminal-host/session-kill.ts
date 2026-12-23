@@ -17,6 +17,16 @@ function sessionMembers(sessionId: number): number[] {
     return members;
 }
 
+/** False only when no process has this id; any other answer counts as running. */
+export function isProcessAlive(pid: number): boolean {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== "ESRCH";
+    }
+}
+
 export async function killPty(pty: IPty): Promise<void> {
     if (isWindows) { pty.kill(); return; }
     const pid = pty.pid;

@@ -19,7 +19,7 @@
  *   Host → Worker:  { type: "search", request: SearchRequest }
  *   Worker → Host:  { type: "batch", files, filesSearched }
  *   Worker → Host:  { type: "progress", filesSearched }
- *   Worker → Host:  { type: "complete", totalMatches, totalFiles, filesSearched, truncated }
+ *   Worker → Host:  { type: "complete", totalMatches, totalFiles, filesSearched, truncated, unreadableCount }
  *   Worker → Host:  { type: "error", message }
  */
 import fs from "node:fs";
@@ -49,6 +49,7 @@ export type SearchWorkerMessage =
           totalFiles: number;
           filesSearched: number;
           truncated: boolean;
+          unreadableCount: number;
       }
     | { type: "error"; message: string };
 
@@ -122,18 +123,23 @@ function buildExcludeMatcher(
  * Files with null bytes in the first 512 bytes are considered binary.
  */
 function isLikelyTextFile(filePath: string): boolean {
+    const fd = fs.openSync(filePath, "r");
     try {
-        const fd = fs.openSync(filePath, "r");
         const buffer = Buffer.alloc(512);
         const bytesRead = fs.readSync(fd, buffer, 0, 512, 0);
-        fs.closeSync(fd);
         for (let i = 0; i < bytesRead; i++) {
             if (buffer[i] === 0) return false;
         }
         return true;
-    } catch {
-        return false;
+    } finally {
+        fs.closeSync(fd);
     }
+}
+
+/** A file or folder that was deleted while the walk was running. */
+function isGone(error: unknown): boolean {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === "ENOENT" || code === "ENOTDIR";
 }
 
 /**
@@ -218,6 +224,10 @@ function executeSearch(request: SearchRequest, post: (msg: SearchWorkerMessage) 
     let totalFiles = 0;
     let matchedLines = 0;
     let truncated = false;
+    let unreadableCount = 0;
+    const skip = (error: unknown) => {
+        if (!isGone(error)) unreadableCount++;
+    };
 
     // Pending batch — flushed on either bound, so a tree with no matches still ticks the counter.
     let pending: SearchFileResult[] = [];
@@ -248,8 +258,11 @@ function executeSearch(request: SearchRequest, post: (msg: SearchWorkerMessage) 
 
         try {
             entries = fs.readdirSync(currentDir, { withFileTypes: true });
-        } catch {
-            continue; // Skip inaccessible directories
+        } catch (error) {
+            // A root that cannot be listed leaves nothing to search: the search fails.
+            if (currentDir === rootPath) throw error;
+            skip(error);
+            continue;
         }
 
         for (const entry of entries) {
@@ -282,7 +295,12 @@ function executeSearch(request: SearchRequest, post: (msg: SearchWorkerMessage) 
                 if (!hasKnownExtension) {
                     // No known extension — check if it's a text file
                     if (ext) continue; // Has extension but not in the list
-                    if (!isLikelyTextFile(fullPath)) continue;
+                    try {
+                        if (!isLikelyTextFile(fullPath)) continue;
+                    } catch (error) {
+                        skip(error);
+                        continue;
+                    }
                 }
             }
 
@@ -291,12 +309,20 @@ function executeSearch(request: SearchRequest, post: (msg: SearchWorkerMessage) 
                 const stats = fs.statSync(fullPath);
                 if (stats.size > (maxFileSize || defaultMaxFileSize)) continue;
                 if (stats.size === 0) continue;
-            } catch {
+            } catch (error) {
+                skip(error);
                 continue;
             }
 
             // Search file content
-            const found = searchFileContent(fullPath, query, caseSensitive);
+            let found: ReturnType<typeof searchFileContent>;
+            try {
+                found = searchFileContent(fullPath, query, caseSensitive);
+            } catch (error) {
+                skip(error);
+                flushIfDue();
+                continue;
+            }
             filesSearched++;
 
             if (found.matches.length > 0) {
@@ -322,7 +348,7 @@ function executeSearch(request: SearchRequest, post: (msg: SearchWorkerMessage) 
         post({ type: "batch", files: pending, filesSearched });
     }
 
-    post({ type: "complete", totalMatches, totalFiles, filesSearched, truncated });
+    post({ type: "complete", totalMatches, totalFiles, filesSearched, truncated, unreadableCount });
 }
 
 parentPort?.on("message", (msg: SearchHostMessage) => {

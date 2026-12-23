@@ -299,6 +299,12 @@
     "board.permissionBrowserSessionDetail": "Tai taikoma visiems jūsų naršyklės profiliams, įskaitant tuos, kuriuose jau esate prisijungę prie šių svetainių. Profilį pasirenka lenta.",
     "board.permissionCamera": "Naudoti kamerą.",
     "board.permissionChangeMessage": "„{boardName}“ dabar prašo kitokių teisių. Priimkite jas, kad galėtumėte toliau naudoti lentą, arba išregistruokite ją.",
+    "board.permissionChangeRememberedKept": {
+      "one": "Priėmus liks {count} jūsų šiai lentai įsimintas failas ar aplankas.",
+      "few": "Priėmus liks {count} jūsų šiai lentai įsiminti failai ir aplankai.",
+      "many": "Priėmus liks {count} jūsų šiai lentai įsiminto failo ir aplanko.",
+      "other": "Priėmus liks {count} jūsų šiai lentai įsimintų failų ir aplankų."
+    },
     "board.permissionChangeTitle": "Lentos teisės pasikeitė",
     "board.permissionClipboardRead": "Skaityti iškarpinės turinį.",
     "board.permissionComputerAudio": "Įrašyti kompiuteryje grojamą garsą.",
@@ -1509,6 +1515,12 @@
     },
     "menus.unableToLoadContent": "Nepavyko įkelti turinio",
     "menus.unableToLoadContentPeriod": "Nepavyko įkelti turinio.",
+    "menus.unreadableSearchItems": {
+      "one": "Nepavyko perskaityti {count} failo ar aplanko.",
+      "few": "Nepavyko perskaityti {count} failų ar aplankų.",
+      "many": "Nepavyko perskaityti {count} failo ar aplanko.",
+      "other": "Nepavyko perskaityti {count} failų ar aplankų."
+    },
     "menus.viewMode": "Peržiūros režimas",
     "menus.visibleItemsCount": "Rodomi elementai: {shown} / {total}",
     "mneme.active": "aktyvus",
@@ -2751,6 +2763,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3761,6 +3774,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

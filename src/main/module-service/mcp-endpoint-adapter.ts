@@ -8,6 +8,7 @@ export interface McpEndpointAdapterContext {
     appScriptingAllowed(record: ServiceRecord): boolean;
     issue(boardRoot: string): Promise<{ url: string; headers: { Authorization: string }; token: string }>;
     revoke(boardRoot: string, token?: string): Promise<void>;
+    revokeAll(boardRoot: string): Promise<void>;
 }
 
 type McpEndpointRequest = Extract<ServiceMainMessage, { kind: "mcp-endpoint-request" }>;
@@ -16,6 +17,7 @@ export class ServiceMcpEndpointAdapter {
     constructor(private readonly context: McpEndpointAdapterContext) {}
 
     handle(record: ServiceRecord, process: ModuleServiceProcess, message: McpEndpointRequest): void {
+        process.scope.addOnce("mcp-endpoints", () => { void this.context.revokeAll(record.boardRoot); });
         void this.handleRequest(record, process, message);
     }
 

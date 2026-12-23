@@ -20,6 +20,12 @@ import type { BoardRpcSlice } from "./types";
 const MAX_FOLDER_PAGE_SIZE = 1000;
 const MAX_FOLDER_RESULTS = 100000;
 const FOLDER_CURSOR_TTL_MS = 5 * 60 * 1000;
+/** File-system errors that say one entry cannot be looked at or is gone. */
+const ENTRY_UNAVAILABLE_CODES = new Set(["ENOENT", "ENOTDIR", "EPERM", "EACCES", "EBUSY", "ELOOP", "ENAMETOOLONG", "EINVAL", "UNKNOWN"]);
+
+function isEntryUnavailable(error: unknown): boolean {
+    return ENTRY_UNAVAILABLE_CODES.has((error as NodeJS.ErrnoException | undefined)?.code ?? "");
+}
 
 async function getBoardFileAccess(entry: BoardBridgeConnection, requestedPath: unknown): Promise<{ read: boolean; write: boolean }> {
     if (typeof requestedPath !== "string" || requestedPath.trim().length === 0) {
@@ -102,24 +108,36 @@ async function listBoardFolder(entry: BoardBridgeConnection, requestedPath: unkn
         let truncated = false;
         const visit = async (directory: string, depth: number): Promise<void> => {
             if (depth > 32) throw new BoardRpcError("depth-limit", "Folder recursion exceeds the depth limit of 32.");
-            const authorizedDirectory = await boardFileAccess.authorize(entry.root, directory, "list");
+            // A subfolder that cannot be listed stays in the result without its contents.
+            let authorizedDirectory: string;
+            try { authorizedDirectory = await boardFileAccess.authorize(entry.root, directory, "list"); }
+            catch (error: unknown) {
+                if (depth > 0 && isEntryUnavailable(error)) return;
+                throw error;
+            }
             let children;
             try { children = await fs.promises.readdir(authorizedDirectory, { withFileTypes: true }); }
-            catch (error: unknown) { throw new BoardRpcError("io-error", errMessage(error, "Could not read the folder.")); }
+            catch (error: unknown) {
+                if (depth > 0 && isEntryUnavailable(error)) return;
+                throw new BoardRpcError("io-error", errMessage(error, "Could not read the folder."));
+            }
             for (const child of children) {
                 const childPath = path.join(authorizedDirectory, child.name);
-                const lstat = await fs.promises.lstat(childPath);
-                if (lstat.isSymbolicLink()) continue;
                 let canonical: string;
+                let stat: fs.Stats;
                 try {
+                    if ((await fs.promises.lstat(childPath)).isSymbolicLink()) continue;
                     canonical = await boardFileAccess.authorize(
                         entry.root,
                         childPath,
                         child.isDirectory() ? "list" : "read",
                     );
+                    stat = await fs.promises.stat(canonical);
+                } catch (error: unknown) {
+                    if (isEntryUnavailable(error)) continue;
+                    if ((error as NodeJS.ErrnoException)?.syscall) throw error;
+                    throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message);
                 }
-                catch { throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message); }
-                const stat = await fs.promises.stat(canonical);
                 if (stat.isDirectory() || folderMaskMatches(child.name, options.masks)) {
                     if (entries.length >= MAX_FOLDER_RESULTS) { truncated = true; return; }
                     entries.push({
@@ -141,16 +159,21 @@ async function listBoardFolder(entry: BoardBridgeConnection, requestedPath: unkn
         }
         cursor = { root, boardRoot: entry.root, frameSessionId: entry.frameSessionId, entries, offset: 0, expires: Date.now() + FOLDER_CURSOR_TTL_MS, truncated };
     }
-    const end = Math.min(cursor.offset + options.limit, cursor.entries.length);
+    let offset = cursor.offset;
     const pageEntries: BoardFolderEntry[] = [];
-    for (const item of cursor.entries.slice(cursor.offset, end)) {
-        try { await boardFileAccess.authorize(entry.root, item.path, item.isDirectory ? "list" : "read"); pageEntries.push(item); }
-        catch { throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message); }
+    while (offset < cursor.entries.length && pageEntries.length < options.limit) {
+        const item = cursor.entries[offset++];
+        try {
+            await boardFileAccess.authorize(entry.root, item.path, item.isDirectory ? "list" : "read");
+            pageEntries.push(item);
+        } catch (error: unknown) {
+            if (!isEntryUnavailable(error)) throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message);
+        }
     }
     if (!entry.isCurrent()) throw new BoardRpcError("cancelled", "The board frame is closed.");
-    cursor.offset = end;
+    cursor.offset = offset;
     let nextCursor: string | undefined;
-    if (end < cursor.entries.length) { nextCursor = crypto.randomUUID(); entry.folderCursors.set(nextCursor, cursor); }
+    if (offset < cursor.entries.length) { nextCursor = crypto.randomUUID(); entry.folderCursors.set(nextCursor, cursor); }
     return { entries: pageEntries, ...(nextCursor ? { nextCursor } : {}), truncated: cursor.truncated };
 }
 

@@ -165,7 +165,7 @@ class BoardPipeService {
         if (this.wiredWebContents.has(webContents.id)) return;
         this.wiredWebContents.set(webContents.id, webContents);
         const cleanup = () => this.removeWebContents(webContents);
-        onWebContentsGone(webContents, cleanup, { events: ["destroyed", "render-process-gone"] });
+        onWebContentsGone(webContents, cleanup);
     }
 
     private removeWebContents(webContents: WebContents): void {

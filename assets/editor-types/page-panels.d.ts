@@ -83,6 +83,7 @@ export interface ISearchPanel extends IPagePanelNode {
     readonly results: readonly Record<string, unknown>[] | undefined;
     readonly totalMatches: number | undefined;
     readonly totalFiles: number | undefined;
+    readonly unreadableCount: number | undefined;
     openSearchResult(path: string, lineNumber?: number): Promise<void>;
 }
 

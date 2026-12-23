@@ -19,6 +19,7 @@ async function writeSplitOutput() {
 
 persephone.service.onRequest((message) => {
     if (message?.op === "split-output") return writeSplitOutput().then(() => ({ written: true }));
+    if (message?.op === "hang") return new Promise(() => {});
     if (message?.op === "identity") return { pid: process.pid };
     if (message?.op === "environment") return {
         boardData: process.env.PERSEPHONE_BOARD_DATA ?? null,

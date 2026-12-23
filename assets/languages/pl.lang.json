@@ -292,6 +292,12 @@
     "board.permissionBrowserSessionDetail": "Dotyczy to wszystkich Twoich profili przeglądarki, także tych, w których jesteś już zalogowany w tych witrynach. Tablica wybiera używany profil.",
     "board.permissionCamera": "Korzystaj z kamery.",
     "board.permissionChangeMessage": "Tablica {boardName} prosi teraz o inne uprawnienia. Zaakceptuj je, aby nadal korzystać z tablicy, albo ją wyrejestruj.",
+    "board.permissionChangeRememberedKept": {
+      "one": "Zaakceptowanie zachowa {count} plik lub folder zapamiętany przez Ciebie dla tej tablicy.",
+      "few": "Zaakceptowanie zachowa {count} pliki i foldery zapamiętane przez Ciebie dla tej tablicy.",
+      "many": "Zaakceptowanie zachowa {count} plików i folderów zapamiętanych przez Ciebie dla tej tablicy.",
+      "other": "Zaakceptowanie zachowa {count} pliku i folderu zapamiętanego przez Ciebie dla tej tablicy."
+    },
     "board.permissionChangeTitle": "Uprawnienia tablicy uległy zmianie",
     "board.permissionClipboardRead": "Odczytuj zawartość schowka.",
     "board.permissionComputerAudio": "Przechwytywać dźwięk odtwarzany na komputerze.",
@@ -1491,6 +1497,12 @@
     },
     "menus.unableToLoadContent": "Nie można wczytać zawartości",
     "menus.unableToLoadContentPeriod": "Nie można wczytać zawartości.",
+    "menus.unreadableSearchItems": {
+      "one": "{count} plik lub folder nie mógł zostać odczytany.",
+      "few": "{count} pliki lub foldery nie mogły zostać odczytane.",
+      "many": "{count} plików lub folderów nie mogło zostać odczytanych.",
+      "other": "{count} pliku lub folderu nie mogło zostać odczytane."
+    },
     "menus.viewMode": "Tryb wyświetlania",
     "menus.visibleItemsCount": "Widoczne elementy: {shown} / {total}",
     "mneme.active": "aktywne",
@@ -2744,6 +2756,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3743,6 +3756,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

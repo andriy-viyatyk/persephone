@@ -4,7 +4,7 @@
  * snapshot and requests main-owned mutations. Trust is never read from a board
  * manifest, and this registry is not exposed on `app` or any script type.
  */
-import type { BoardSnapshot, BoardSnapshotEntry, DisabledBundledBoard } from "../../../ipc/board-snapshot-channels";
+import type { BoardFileAccessGrants, BoardSnapshot, BoardSnapshotEntry, DisabledBundledBoard } from "../../../ipc/board-snapshot-channels";
 import { api } from "../../../ipc/renderer/api";
 import rendererEvents from "../../../ipc/renderer/renderer-events";
 import { BoardGrant, type BoardPermissionChange } from "../../../shared/board/board-grant";
@@ -48,6 +48,7 @@ export interface BoardPermissionSnapshot {
     uses: BoardServiceUseDeclaration[];
     manifestUses: BoardServiceUseDeclaration[];
     useChanges: Array<{ kind: "added" | "removed"; use: BoardServiceUseDeclaration }>;
+    fileAccess: BoardFileAccessGrants;
 }
 
 interface BoardIndex {
@@ -247,6 +248,7 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
             uses: entry.uses,
             manifestUses: entry.manifestUses,
             useChanges: diffBoardUses(entry.uses, entry.manifestUses),
+            fileAccess: this.fileAccess(root),
         };
     }
 
@@ -267,8 +269,9 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
         });
     }
 
-    async trust(root: string, expectedPermissions?: NormalizedBoardPermissions, expectedUses?: BoardServiceUseDeclaration[]): Promise<void> {
-        await api.setBoardTrust(root, true, expectedPermissions, expectedUses);
+    /** `acceptedFileAccess`: the remembered paths the user was shown; the other stored ones are dropped. */
+    async trust(root: string, expectedPermissions?: NormalizedBoardPermissions, expectedUses?: BoardServiceUseDeclaration[], acceptedFileAccess?: BoardFileAccessGrants): Promise<void> {
+        await api.setBoardTrust(root, true, expectedPermissions, expectedUses, acceptedFileAccess);
         await this.pullAfterMutation();
     }
 

@@ -283,6 +283,11 @@
     "board.permissionBrowserSessionDetail": "Cela concerne tous vos profils de navigateur, y compris ceux déjà connectés à ces sites. Le tableau choisit le profil utilisé.",
     "board.permissionCamera": "Utiliser votre caméra.",
     "board.permissionChangeMessage": "{boardName} demande désormais des autorisations différentes. Acceptez-les pour continuer à utiliser le tableau ou désenregistrez-le.",
+    "board.permissionChangeRememberedKept": {
+      "one": "En acceptant, vous conservez {count} fichier ou dossier mémorisé pour ce tableau.",
+      "many": "En acceptant, vous conservez les {count} fichiers et dossiers mémorisés pour ce tableau.",
+      "other": "En acceptant, vous conservez les {count} fichiers et dossiers mémorisés pour ce tableau."
+    },
     "board.permissionChangeTitle": "Autorisations du tableau modifiées",
     "board.permissionClipboardRead": "Lire le contenu de votre Presse-papiers.",
     "board.permissionComputerAudio": "Capturer le son lu sur votre ordinateur.",
@@ -1442,6 +1447,11 @@
     },
     "menus.unableToLoadContent": "Impossible de charger le contenu",
     "menus.unableToLoadContentPeriod": "Impossible de charger le contenu.",
+    "menus.unreadableSearchItems": {
+      "one": "{count} fichier ou dossier n’a pas pu être lu.",
+      "many": "{count} fichiers ou dossiers n’ont pas pu être lus.",
+      "other": "{count} fichiers ou dossiers n’ont pas pu être lus."
+    },
     "menus.viewMode": "Mode d’affichage",
     "menus.visibleItemsCount": "Éléments affichés : {shown} / {total}",
     "mneme.active": "actif",
@@ -2683,6 +2693,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3682,6 +3693,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

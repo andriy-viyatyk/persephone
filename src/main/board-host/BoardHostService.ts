@@ -24,13 +24,13 @@ export class BoardHostService {
         } catch {
             // Leave empty: the shim falls back to its parent-frame check.
         }
-        const host = registerBoard(boardRoot, theme, tokens, i18n, hostText, hostOrigin);
+        const host = registerBoard(boardRoot, theme, tokens, i18n, hostText, hostOrigin, sender.id);
         boardBridge.ensureHostWired(sender);
         return host;
     }
 
-    public unregisterBoard(host: string): void {
-        unregisterBoard(host);
+    public unregisterBoard(senderId: number, host: string): void {
+        unregisterBoard(host, senderId);
     }
 
     public setTheme(theme: BoardThemePalette): void {
@@ -64,6 +64,10 @@ export class BoardHostService {
 
     public setBoardBusy(senderId: number, ownerId: BoardOwnerId, busy: boolean): void {
         boardBridge.setBoardBusy(senderId, ownerId, busy);
+    }
+
+    public isBoardOwnerBusy(ownerId: BoardOwnerId): boolean {
+        return boardBridge.isBoardOwnerBusy(ownerId);
     }
 
     public setBoardCallTimeout(timeoutMs: number): void {

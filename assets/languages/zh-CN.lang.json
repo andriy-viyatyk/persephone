@@ -265,6 +265,9 @@
     "board.permissionBrowserSessionDetail": "这适用于您的所有浏览器配置文件，包括已登录这些网站的配置文件。由看板选择使用的配置文件。",
     "board.permissionCamera": "使用摄像头。",
     "board.permissionChangeMessage": "{boardName} 现在请求不同的权限。接受这些权限以继续使用面板，或取消注册面板。",
+    "board.permissionChangeRememberedKept": {
+      "other": "接受后，仍会保留为此面板记住的 {count} 个文件和文件夹。"
+    },
     "board.permissionChangeTitle": "面板权限已更改",
     "board.permissionClipboardRead": "读取剪贴板内容。",
     "board.permissionComputerAudio": "捕获计算机上正在播放的音频。",
@@ -1344,6 +1347,9 @@
     },
     "menus.unableToLoadContent": "无法加载内容",
     "menus.unableToLoadContentPeriod": "无法加载内容。",
+    "menus.unreadableSearchItems": {
+      "other": "无法读取 {count} 个文件或文件夹。"
+    },
     "menus.viewMode": "视图模式",
     "menus.visibleItemsCount": "显示项目：{shown}/{total}",
     "mneme.active": "活动",
@@ -2561,6 +2567,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3560,6 +3567,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

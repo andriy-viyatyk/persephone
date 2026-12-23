@@ -60,6 +60,13 @@ export class BoardFrameRegistry {
         return key;
     }
 
+    /** Removes every frame of one host window and returns their keys. */
+    public unregisterHost(hostId: number): BoardFrameKey[] {
+        const hosted = [...this.registrations.values()].filter((registration) => registration.host.id === hostId);
+        for (const { ownerId, tab } of hosted) this.unregister(ownerId, tab);
+        return hosted.map((registration) => registration.key);
+    }
+
     public get(key: BoardFrameKey): BoardFrameRegistration | undefined {
         return this.registrations.get(key);
     }

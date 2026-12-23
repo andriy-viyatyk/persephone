@@ -34,6 +34,15 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
             ? createBoardServiceUsesPermissionList(change.proposedUses.length ? change.proposedUses : change.grantedUses)
             : createBoardServiceUsesPermissionList(state.uses);
 
+        const remembered = change?.remembered;
+        let rememberedElement: HTMLSpanElement | undefined;
+        if (remembered) {
+            const paths = [...remembered.folderGrants, ...remembered.fileGrants];
+            rememberedElement = createTextElement(t("board.permissionChangeRememberedKept", { count: paths.length }));
+            rememberedElement.dataset.name = "board-permission-change-remembered";
+            rememberedElement.title = paths.join("\n");
+        }
+
         const body = change
             ? [
                 createTextElement(t("board.permissionChangeMessage", { boardName: state.boardName })),
@@ -43,6 +52,7 @@ export class TrustBoardDialogView extends VanillaView<DialogViewProps> {
                 createBoardPermissionChangeList(BoardGrant.from(change.granted), change.proposed),
                 ...(serviceUsesPermissionList ? [serviceUsesPermissionList] : []),
                 ...(change.useChanges.length ? [createTextElement(t("board.serviceUseChanges", { changes: change.useChanges.map(({ kind, use }) => `${kind}: ${use.id}@${use.version}`).join(", ") }))] : []),
+                ...(rememberedElement ? [rememberedElement] : []),
             ]
             : [
                 createTextElement(t("board.permissionIntroduction")),

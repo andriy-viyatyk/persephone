@@ -99,7 +99,7 @@ export class BoardContentEditorModel extends BoardEditorModel {
     }
 
     override async restore(options?: EditorRestoreOptions): Promise<void> {
-        await super.restore(options);
+        await super.restore();
         try {
             await this.contentHostSlot.restore(options);
             this.state.update((state) => {

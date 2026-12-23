@@ -281,6 +281,10 @@
     "board.permissionBrowserSessionDetail": "See kehtib kõigi teie brauseriprofiilide kohta, sealhulgas nende kohta, kus olete nendele saitidele juba sisse logitud. Tahvel valib kasutatava profiili.",
     "board.permissionCamera": "Kasutada teie kaamerat.",
     "board.permissionChangeMessage": "{boardName} küsib nüüd teistsuguseid õigusi. Tahvli kasutamise jätkamiseks nõustuge nendega või tühistage tahvli registreering.",
+    "board.permissionChangeRememberedKept": {
+      "one": "Nõustumisel jääb alles {count} selle tahvli jaoks meelde jäetud fail või kaust.",
+      "other": "Nõustumisel jääb alles {count} selle tahvli jaoks meelde jäetud faili ja kausta."
+    },
     "board.permissionChangeTitle": "Tahvli õigused muutusid",
     "board.permissionClipboardRead": "Lugeda lõikelaua sisu.",
     "board.permissionComputerAudio": "Salvestada arvutis esitatavat heli.",
@@ -1411,6 +1415,10 @@
     },
     "menus.unableToLoadContent": "Sisu laadimine nurjus",
     "menus.unableToLoadContentPeriod": "Sisu laadimine nurjus.",
+    "menus.unreadableSearchItems": {
+      "one": "{count} faili või kausta ei õnnestunud lugeda.",
+      "other": "{count} faili või kausta ei õnnestunud lugeda."
+    },
     "menus.viewMode": "Vaaterežiim",
     "menus.visibleItemsCount": "Kuvatavad üksused: {shown}/{total}",
     "mneme.active": "aktiivne",
@@ -2629,6 +2637,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3639,6 +3648,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

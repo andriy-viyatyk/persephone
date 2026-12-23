@@ -148,6 +148,37 @@ export default [
         }
     }),
 
+    test("an .asar file created and deleted in an open folder shows in the Explorer", async (ctx) => {
+        const folder = "us-2508/asar-watch";
+        const archive = ctx.fixture(`${folder}/watched/made.asar`);
+        let pageId;
+        // The test process may run on Electron, whose patched fs refuses an `.asar` file that is not an archive.
+        const removeArchive = () => {
+            const noAsar = process.noAsar;
+            process.noAsar = true;
+            try { rmSync(archive, { force: true }); } finally { process.noAsar = noAsar; }
+        };
+        try {
+            removeArchive();
+            const fixture = await openExplorerFixture(ctx, folder, { "watched/keep.txt": "Keep.\n" });
+            pageId = fixture.pageId;
+            await fixture.pageRoot.panels.explorer.expand(ctx.fixture(`${folder}/watched`));
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("keep.txt"));
+
+            // Plain text under the archive extension, and no other file: nothing else makes the tree relist.
+            writeFileSync(archive, "Not an archive.\n");
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("made.asar"),
+                { timeout: 15000, message: "the tree shows the new .asar file" });
+            removeArchive();
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => !rows.includes("made.asar"),
+                { timeout: 15000, message: "the deleted .asar file leaves the tree" });
+        } finally {
+            await closePages(ctx, [pageId]);
+            removeArchive();
+            rmSync(ctx.fixture(folder), { recursive: true, force: true });
+        }
+    }),
+
     test("ZIP archive opens as a browsable tree and an entry opens with its content", async (ctx) => {
         const folder = "us-2042-watching/archive-browse";
         const folderPath = ctx.fixture(folder);

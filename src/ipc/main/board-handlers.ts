@@ -8,7 +8,7 @@ import type {
     PublishedBoardVersions,
 } from "../api-param-types";
 import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../board-bridge/boot";
-import type { BoardSnapshot } from "../board-snapshot-channels";
+import type { BoardFileAccessGrants, BoardSnapshot } from "../board-snapshot-channels";
 import { errMessage } from "../../shared/utils";
 import { boardHostService } from "../../main/board-host/BoardHostService";
 import * as boardLog from "../../main/board-log";
@@ -60,8 +60,8 @@ export function initBoardHandlers(): void {
         getBoardStorageKey: async (_event, boardRoot: string): Promise<string> => {
             return getBoardStorageKey(boardRoot);
         },
-        unregisterBoard: async (_event, host: string): Promise<void> => {
-            boardHostService.unregisterBoard(host);
+        unregisterBoard: async (event, host: string): Promise<void> => {
+            boardHostService.unregisterBoard(event.sender.id, host);
         },
         updateBoardTheme: async (_event, theme: BoardThemePalette): Promise<void> => {
             boardHostService.setTheme(theme);
@@ -89,6 +89,9 @@ export function initBoardHandlers(): void {
         },
         setBoardBusy: async (event, ownerId: BoardOwnerId, busy: boolean): Promise<void> => {
             boardHostService.setBoardBusy(event.sender.id, ownerId, busy);
+        },
+        isBoardOwnerBusy: async (_event, ownerId: BoardOwnerId): Promise<boolean> => {
+            return boardHostService.isBoardOwnerBusy(ownerId);
         },
         setBoardCallTimeout: async (_event, timeoutMs: number): Promise<void> => {
             boardHostService.setBoardCallTimeout(timeoutMs);
@@ -145,12 +148,14 @@ export function initBoardHandlers(): void {
             trusted: boolean,
             expectedPermissions?: NormalizedBoardPermissions,
             expectedUses?: BoardServiceUseDeclaration[],
+            acceptedFileAccess?: BoardFileAccessGrants,
         ): Promise<string[]> => {
             return boardTrustService.setTrust(
                 boardRoot,
                 trusted,
                 expectedPermissions,
                 expectedUses,
+                acceptedFileAccess,
             );
         },
         getBoardSnapshot: async (): Promise<BoardSnapshot> => {

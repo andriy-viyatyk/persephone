@@ -64,7 +64,7 @@ Each application profile has its own settings, sessions and data: `%APPDATA%\per
 
 Named profiles default to MCP port 7965, Mneme 7800, video streaming 7966 and Tor SOCKS 9052.
 These are configurable per profile; multiple named profiles use the same defaults, so change ports
-when running their services simultaneously. An existing customized Tor configuration is preserved.
+when running their services simultaneously. An existing customized Tor configuration is preserved, except its `SocksPort` line, which follows the setting.
 
 For advanced launches, `--profile-dir <path>` stores a named profile's data in a specific folder
 instead of the platform default profile folder. It requires `--profile <name>` and accepts paths

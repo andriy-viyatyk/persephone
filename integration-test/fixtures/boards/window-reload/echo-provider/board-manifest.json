@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "name": "Window Reload Echo Fixture",
+  "description": "Offline fixture provider with a resumable channel that records what it saw.",
+  "author": "Persephone test fixture",
+  "minBridgeVersion": "1.72.0",
+  "permissions": {
+    "service": true
+  },
+  "service": "scripts/service.mjs",
+  "capabilities": [
+    {
+      "id": "fixture.reload-echo",
+      "version": 1,
+      "title": "Reload Echo",
+      "methods": {
+        "open": { "kind": "channel", "summary": "Open a channel.", "args": [], "resumable": true },
+        "log": { "kind": "call", "summary": "What the service saw.", "args": [], "returns": "{ type: string; code?: string }[]" }
+      }
+    }
+  ]
+}

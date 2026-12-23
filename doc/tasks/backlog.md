@@ -911,6 +911,10 @@ programme closed.
 | Tools tab does not notice a manifest changed on disk | `registeredTools` reads manifests when a toolset is registered or an item changes; a manifest edited, deleted or restored outside Persephone keeps its old state (for example no Publish button) until then. Read again when the tab opens. Seen in EPIC-259. | Low |
 | Renaming an open Explorer root from outside is not noticed | Windows sends no event for the watched folder itself, so the tree shows old rows until a refresh (`path-watch-service`). Seen in EPIC-258 (US-2471). | Low |
 | A damaged archive looks empty | `ArchiveTreeProvider.list` returns `[]` on any error; let it throw as the file and Mneme trees do. Seen in EPIC-258 (US-2471). | Low |
+| Tor pages send requests to a foreign program on the Tor port | A Tor page is put on the configured port before Tor is up and stays there after a failed start, so another program on that port gets its requests. Use a dead proxy until the app's own Tor is ready. Seen in EPIC-264 (US-2508). | Medium |
+| `.asar` files outside path watching | `file-trash.ts`, `app.fs.stat` and `FileTreeProvider.stat` use Electron's patched `fs`: an `.asar` file looks like a folder and stays open, so moving it to the Recycle Bin or renaming it can fail. Seen in EPIC-264 (US-2508). | Low |
+| A nested capability call can outlive the time of its parent | `deadlineAt` sent to the provider is not cut to the parent's remaining time; more than ten `open` calls at once also stack `before-quit` listeners. Seen in EPIC-264 (US-2502). | Low |
+| Plural forms of `menus.truncatedResultSummary` in the Slovak and Lithuanian packs | `many` and `other` look swapped (`many` is the form for fractions there). Seen in EPIC-264. | Low |
 | Rest of EDT-5: one projection function in `TreeProviderViewModel` | EPIC-258 fixed the bug it explains (EDT-B17) with one line. See [09-editors-tools.md](../reviews/code-review-2026-12-21/09-editors-tools.md). | Low |
 
 ---

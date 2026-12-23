@@ -274,6 +274,10 @@
     "board.permissionBrowserSessionDetail": "Dies gilt für alle Ihre Browserprofile, auch für solche, in denen Sie bereits bei diesen Websites angemeldet sind. Das Board wählt das Profil aus.",
     "board.permissionCamera": "Auf Ihre Kamera zugreifen.",
     "board.permissionChangeMessage": "{boardName} fordert jetzt andere Berechtigungen an. Akzeptieren Sie diese, um das Board weiter zu verwenden, oder heben Sie die Registrierung auf.",
+    "board.permissionChangeRememberedKept": {
+      "one": "Beim Akzeptieren bleibt {count} gemerkte Datei bzw. gemerkter Ordner für dieses Board erhalten.",
+      "other": "Beim Akzeptieren bleiben die {count} Dateien und Ordner erhalten, die Sie sich für dieses Board gemerkt haben."
+    },
     "board.permissionChangeTitle": "Boardberechtigungen geändert",
     "board.permissionClipboardRead": "Inhalt der Zwischenablage lesen.",
     "board.permissionComputerAudio": "Auf Ihrem Computer wiedergegebenen Ton aufnehmen.",
@@ -1393,6 +1397,10 @@
     },
     "menus.unableToLoadContent": "Inhalt kann nicht geladen werden",
     "menus.unableToLoadContentPeriod": "Inhalt kann nicht geladen werden.",
+    "menus.unreadableSearchItems": {
+      "one": "{count} Datei oder Ordner konnte nicht gelesen werden.",
+      "other": "{count} Dateien oder Ordner konnten nicht gelesen werden."
+    },
     "menus.viewMode": "Ansichtsmodus",
     "menus.visibleItemsCount": "Angezeigte Elemente: {shown} / {total}",
     "mneme.active": "aktiv",
@@ -2622,6 +2630,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3621,6 +3630,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

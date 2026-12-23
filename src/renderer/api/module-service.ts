@@ -399,45 +399,57 @@ function isAcknowledged(message: ProviderRequest, result: unknown): boolean {
     return parseProviderResult(message, result)?.ok === true;
 }
 
+// A subscribe call sends its intent only while the lease is attached. Otherwise the replay at attach is the one
+// sender, so each lease gets each intent once.
+function isAttached(client: ServiceLeaseClient): boolean {
+    return client.state === "attached" && client.port !== undefined;
+}
+
+function sendWatchIntent(client: ServiceLeaseClient, subscriptionId: string, intent: ProviderWatchIntent): void {
+    void request(client.boardRoot, intent.request).then(
+        (result) => {
+            const current = client.watchIntents.get(subscriptionId);
+            if (current !== intent) {
+                if (isAcknowledged(intent.request, result)) {
+                    void request(client.boardRoot, { ...intent.request, operation: "watchUnsubscribe" })
+                        .catch((): undefined => undefined);
+                }
+                return;
+            }
+            current.acknowledged = isAcknowledged(intent.request, result);
+            if (current.acknowledged) current.onAcknowledged?.();
+        },
+        () => {
+            // Keep the caller-owned intent for a later lease. This attempt has settled.
+        },
+    );
+}
+
+function sendStatusIntent(client: ServiceLeaseClient, subscriptionId: string, intent: ProviderStatusIntent): void {
+    void request(client.boardRoot, intent.request).then(
+        (result) => {
+            const current = client.statusIntents.get(subscriptionId);
+            if (current !== intent) {
+                if (isAcknowledged(intent.request, result)) {
+                    void request(client.boardRoot, { ...intent.request, operation: "statusUnsubscribe" })
+                        .catch((): undefined => undefined);
+                }
+                return;
+            }
+            current.acknowledged = isAcknowledged(intent.request, result);
+        },
+        (): undefined => undefined,
+    );
+}
+
 function replayWatchIntents(client: ServiceLeaseClient): void {
     for (const [subscriptionId, intent] of client.watchIntents) {
         intent.acknowledged = false;
-        void request(client.boardRoot, intent.request).then(
-            (result) => {
-                const current = client.watchIntents.get(subscriptionId);
-                if (current !== intent) {
-                    if (isAcknowledged(intent.request, result)) {
-                        void request(client.boardRoot, {
-                            ...intent.request,
-                            operation: "watchUnsubscribe",
-                        }).catch((): undefined => undefined);
-                    }
-                    return;
-                }
-                current.acknowledged = isAcknowledged(intent.request, result);
-                if (current.acknowledged) current.onAcknowledged?.();
-            },
-            () => {
-                // Keep the caller-owned intent for a later lease. This attempt has settled.
-            },
-        );
+        sendWatchIntent(client, subscriptionId, intent);
     }
     for (const [subscriptionId, intent] of client.statusIntents) {
         intent.acknowledged = false;
-        void request(client.boardRoot, intent.request).then(
-            (result) => {
-                const current = client.statusIntents.get(subscriptionId);
-                if (!current) {
-                    if (isAcknowledged(intent.request, result)) {
-                        void request(client.boardRoot, { ...intent.request, operation: "statusUnsubscribe" })
-                            .catch((): undefined => undefined);
-                    }
-                    return;
-                }
-                current.acknowledged = isAcknowledged(intent.request, result);
-            },
-            (): undefined => undefined,
-        );
+        sendStatusIntent(client, subscriptionId, intent);
     }
 }
 
@@ -459,25 +471,8 @@ function subscribeProvider(
         acknowledged: false,
     };
     client.watchIntents.set(key, intent);
-    void request(boardRoot, requestMessage).then(
-        (result) => {
-            const current = client.watchIntents.get(key);
-            if (current !== intent) {
-                if (isAcknowledged(requestMessage, result)) {
-                    void request(boardRoot, {
-                        ...requestMessage,
-                        operation: "watchUnsubscribe",
-                    }).catch((): undefined => undefined);
-                }
-                return;
-            }
-            current.acknowledged = isAcknowledged(requestMessage, result);
-            if (current.acknowledged) current.onAcknowledged?.();
-        },
-        () => {
-            // A missing service or port is a settled subscribe attempt, not a retained Promise.
-        },
-    );
+    if (isAttached(client)) sendWatchIntent(client, key, intent);
+    else void acquire(boardRoot).catch((): void => undefined);
 
     let disposed = false;
     return () => {
@@ -511,22 +506,7 @@ function subscribeProviderStatus(
     // Status only observes: it must not start a board service on its own (a badge mounts on a
     // restored page before anything reads it). Without a live lease the intent waits and is
     // sent by `replayWatchIntents` once a read attaches one.
-    if (client.state === "attached" && client.port) {
-        void request(boardRoot, requestMessage).then(
-            (result) => {
-                const current = client.statusIntents.get(subscriptionId);
-                if (!current) {
-                    if (isAcknowledged(requestMessage, result)) {
-                        void request(boardRoot, { ...requestMessage, operation: "statusUnsubscribe" })
-                            .catch((): undefined => undefined);
-                    }
-                    return;
-                }
-                current.acknowledged = isAcknowledged(requestMessage, result);
-            },
-            (): undefined => undefined,
-        );
-    }
+    if (isAttached(client)) sendStatusIntent(client, subscriptionId, intent);
     let disposed = false;
     return () => {
         if (disposed) return;

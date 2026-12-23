@@ -13,6 +13,8 @@ export interface BoardBridgeConnectionsOptions {
     dispatchMessage: (connection: BoardBridgeConnection, data: BoardToMain) => void;
     disposeSink: (ownerId: BoardOwnerId, frameSessionId: BoardFrameSessionId) => void;
     clearBusy: () => void;
+    /** What main holds for the host's document itself, beside its connections. */
+    releaseHostDocument: (hostWebContentsId: number) => void;
     releaseHostOwners: (hostWebContentsId: number) => void;
     releaseAllOwners: () => void;
 }
@@ -102,12 +104,17 @@ export class BoardBridgeConnections {
         this.wiredHosts.clear();
     }
 
-    public reapHost(hostWebContentsId: number): void {
+    /** The host's document is gone (reload): its frames end, the page's owners stay. */
+    public reapHostFrames(hostWebContentsId: number): void {
         for (const [frameSessionId, connection] of [...this.connections]) {
             if (connection.hostWebContents.id === hostWebContentsId) this.disposeBoardPort(frameSessionId, "host-gone");
         }
+        this.options.releaseHostDocument(hostWebContentsId);
+    }
+
+    public reapHost(hostWebContentsId: number): void {
+        this.reapHostFrames(hostWebContentsId);
         this.options.releaseHostOwners(hostWebContentsId);
-        this.wiredHosts.delete(hostWebContentsId);
     }
 
     public reportBoardLoadFailure(hostWebContents: WebContents, root: string, detail: string): void {
@@ -134,9 +141,15 @@ export class BoardBridgeConnections {
             if (!root) return;
             this.reportBoardLoadFailure(hostWebContents, root, `${errorCode} ${errorDescription} ${validatedURL}`);
         });
-        onWebContentsGone(hostWebContents, () => this.reapHost(hostWebContents.id), {
-            events: ["destroyed", "render-process-gone"],
-            repeat: true,
-        });
+        const hostId = hostWebContents.id;
+        onWebContentsGone(hostWebContents, (event) => {
+            if (event === "did-navigate") {
+                this.reapHostFrames(hostId);
+                return;
+            }
+            this.reapHost(hostId);
+            // The subscription survives a crash, so only a destroyed host is wired again.
+            if (event === "destroyed") this.wiredHosts.delete(hostId);
+        }, { repeat: true });
     }
 }

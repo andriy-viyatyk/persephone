@@ -137,6 +137,7 @@ export function start(event: IpcMainEvent, request: SearchRequest): void {
                         totalFiles: msg.totalFiles,
                         filesSearched: msg.filesSearched,
                         truncated: msg.truncated,
+                        unreadableCount: msg.unreadableCount,
                     };
                     finish();
                     send(sender, SearchChannel.complete, complete);

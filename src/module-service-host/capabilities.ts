@@ -4,7 +4,7 @@ import type { CapabilityClientInvoke, CapabilityClientOptions, CapabilityClientR
 import type { ServiceHostConfig, ServiceMainMessage, ServiceParentMessage } from "../ipc/module-service-channels";
 import { createCapabilityProxy, type CapabilityProxy } from "../shared/capability-client";
 import { isCapabilityErrorCode } from "../shared/capability-constants";
-import type { CapabilityErrorCode, CapabilityJson } from "../shared/capability-contract";
+import { CAPABILITY_METHOD_KINDS, type CapabilityErrorCode, type CapabilityJson } from "../shared/capability-contract";
 import { errMessage } from "../shared/utils";
 import { isRecord } from "./validation";
 import type { CapabilityHandler } from "./service-api";
@@ -104,7 +104,7 @@ export function createCapabilityHost(dependencies: {
             && typeof value.handlerKey === "string"
             && isRecord(value.methods)
             && Object.values(value.methods).every((method: unknown): boolean => isRecord(method)
-                && (method.kind === "call" || method.kind === "channel"));
+                && CAPABILITY_METHOD_KINDS.some((kind) => kind === method.kind));
     }
 
     function handleResult(requestId: string, result: unknown): boolean {

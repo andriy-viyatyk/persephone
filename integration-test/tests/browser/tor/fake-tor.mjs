@@ -108,7 +108,7 @@ export async function startFakeSocks(handler) {
  * Make the app under test start the fake Tor and use `socksPort`. The torrc is written into the isolated test
  * profile before the app would create its own. `restore()` puts the settings and the torrc back.
  */
-export async function installFakeTor(ctx, socksPort) {
+export async function installFakeTor(ctx, socksPort, torrcText = FAKE_TORRC) {
     const executable = fakeTorExecutable();
     const torrc = path.join(await profileFolder(ctx), "tor", "torrc");
     let previousTorrc;
@@ -116,10 +116,11 @@ export async function installFakeTor(ctx, socksPort) {
     const previousPath = await ctx.app.settings.get("tor.exe-path");
     const previousPort = await ctx.app.settings.get("tor.socks-port");
     await mkdir(path.dirname(torrc), { recursive: true });
-    await writeFile(torrc, FAKE_TORRC);
+    await writeFile(torrc, torrcText);
     await ctx.app.settings.set("tor.exe-path", executable);
     await ctx.app.settings.set("tor.socks-port", socksPort);
     return {
+        torrc,
         async restore() {
             try {
                 await ctx.app.settings.set("tor.exe-path", previousPath);

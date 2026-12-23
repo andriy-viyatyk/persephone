@@ -15,6 +15,7 @@ import { assertCallerUses, type BoundCapability } from "./capability-router";
 import { deliverConsumerPort } from "./channel-delivery";
 import { MainChannelTable } from "./main-channel-table";
 import { getAppRootPath, getAssetPath, getNodeHostEntryPath } from "./utils";
+import { killWhenSpawned } from "./utility-process-kill";
 import { isResumableOpen, registerOwnerRelease, shouldDetach } from "./capability-resume/resumable-open";
 
 /** Notifier id under which the platform terminal registers its owner release (one per page). */
@@ -145,7 +146,8 @@ class TerminalService {
         const generation = this.generation;
         try { child.postMessage({ type: "shutdown", generation } satisfies TerminalHostRequest); } catch { /* Host may have exited. */ }
         await Promise.race([new Promise<void>((resolve) => child.once("exit", () => resolve())), new Promise<void>((resolve) => setTimeout(resolve, 2000))]);
-        if (child.pid !== undefined) child.kill();
+        // The exit listener clears the field, so a child still in it has not exited.
+        if (this.process === child) killWhenSpawned(child);
         this.process = undefined;
         this.ready = undefined;
         this.calls.failAll(codedError("handler-closed", "Terminal service is shutting down."));
@@ -154,7 +156,8 @@ class TerminalService {
 
     private async ensureHost(signal: AbortSignal): Promise<{ process: UtilityProcess; generation: number }> {
         if (signal.aborted) throw signal.reason ?? codedError("cancelled");
-        if (!this.process || this.process.pid === undefined) {
+        // A host is in use from the fork until its exit, which clears the field.
+        if (!this.process) {
             const generation = ++this.generation;
             const child = utilityProcess.fork(getNodeHostEntryPath("terminal-host.mjs", "terminal-host"), [], { stdio: "pipe", serviceName: "Persephone terminal host" });
             this.process = child;
@@ -162,7 +165,7 @@ class TerminalService {
                 const timer = setTimeout(() => {
                     const error = codedError("timeout", "Terminal host did not become ready.");
                     reject(error);
-                    child.kill();
+                    killWhenSpawned(child); // The exit clears this timer, so the child has not exited.
                 }, 10000);
                 child.on("message", (message: unknown) => this.onHostMessage(message, generation, resolve, timer));
                 child.once("exit", (code) => {

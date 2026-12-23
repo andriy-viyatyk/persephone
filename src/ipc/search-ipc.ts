@@ -77,6 +77,8 @@ export interface SearchComplete {
     filesSearched: number;
     /** True when the walk stopped early at `maxSearchResults`. */
     truncated: boolean;
+    /** Files and folders that could not be read. */
+    unreadableCount: number;
 }
 
 // Main → Renderer (on error)

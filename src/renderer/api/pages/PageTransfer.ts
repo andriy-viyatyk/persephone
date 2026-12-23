@@ -151,7 +151,7 @@ export class PageTransfer {
         if (descriptor.pinSide === "right") throw new Error("Right-pinned pages cannot be moved between windows.");
         if (this.model.state.get().pages.some((page) => page.id === descriptor.id)) return { accepted: false };
 
-        const page = await this.model.persistence.restorePage(descriptor, { purpose: "move" });
+        const page = await this.model.persistence.restorePage(descriptor);
         if (!page) return { accepted: false };
         try {
             this.insertMoved(page, data.targetPageId);
@@ -344,7 +344,7 @@ export class PageTransfer {
         if (entry) await withinDisposeWait(entry.disposal);
         let page: PageModel | null = null;
         try {
-            page = await this.model.persistence.restorePage(descriptor, { purpose: "move" });
+            page = await this.model.persistence.restorePage(descriptor);
         } catch (error) {
             console.warn("[page] restore after a failed move:", errMessage(error));
         }

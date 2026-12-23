@@ -281,6 +281,10 @@
     "board.permissionBrowserSessionDetail": "Ez az összes böngészőprofiljára vonatkozik, azokra is, amelyekben már be van jelentkezve ezekre a webhelyekre. A tábla választja ki a profilt.",
     "board.permissionCamera": "Kamera használata.",
     "board.permissionChangeMessage": "A(z) {boardName} most más engedélyeket kér. Fogadd el őket a tábla további használatához, vagy töröld a regisztrációját.",
+    "board.permissionChangeRememberedKept": {
+      "one": "Elfogadás esetén megmarad az ehhez a táblához megjegyzett {count} fájl vagy mappa.",
+      "other": "Elfogadás esetén megmarad az ehhez a táblához megjegyzett {count} fájl és mappa."
+    },
     "board.permissionChangeTitle": "Megváltoztak a tábla engedélyei",
     "board.permissionClipboardRead": "A vágólap tartalmának olvasása.",
     "board.permissionComputerAudio": "A számítógépen lejátszott hang rögzítése.",
@@ -1411,6 +1415,10 @@
     },
     "menus.unableToLoadContent": "Nem sikerült betölteni a tartalmat",
     "menus.unableToLoadContentPeriod": "Nem sikerült betölteni a tartalmat.",
+    "menus.unreadableSearchItems": {
+      "one": "{count} fájlt vagy mappát nem sikerült beolvasni.",
+      "other": "{count} fájlt vagy mappát nem sikerült beolvasni."
+    },
     "menus.viewMode": "Nézet módja",
     "menus.visibleItemsCount": "Megjelenített elemek: {shown}/{total}",
     "mneme.active": "aktív",
@@ -2629,6 +2637,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3639,6 +3648,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

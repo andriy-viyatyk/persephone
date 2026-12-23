@@ -55,12 +55,13 @@ interface BoardDesign {
 }
 const hostToDesign = new Map<string, BoardDesign>();
 
-/** board:// host → live registration count. A board's main and
+/** board:// host → live registration count of each window. A board's main and
  *  secondary frames resolve to the SAME host (`boardHost` is deterministic), so
  *  each frame registers/unregisters it. The host→root/design mappings are dropped only
  *  when the LAST frame unregisters — otherwise a secondary-panel close (or a main reload
- *  while panels exist) would tear out the routing a surviving frame still needs. */
-const hostRefCount = new Map<string, number>();
+ *  while panels exist) would tear out the routing a surviving frame still needs.
+ *  Counted per window because a window that reloads never unregisters its frames. */
+const hostRefCount = new Map<string, Map<number, number>>();
 
 /** CSP for board HTML documents: local origin only; inline scripts/styles allowed
  *  enabled for author convenience and forbidden for remote boards. Set as a response header. */
@@ -374,24 +375,39 @@ export function registerBoard(
     i18n: BoardI18nContext,
     hostText: BoardHostText,
     hostOrigin: string,
+    windowId: number,
 ): string {
     const root = BoardRoot.from(boardRoot);
     const host = boardHost(root);
     hostToRoot.set(host, root.path);
     hostToDesign.set(host, { theme, tokens, i18n, hostText, hostOrigin });
-    hostRefCount.set(host, (hostRefCount.get(host) ?? 0) + 1);
+    const windows = hostRefCount.get(host) ?? new Map<number, number>();
+    windows.set(windowId, (windows.get(windowId) ?? 0) + 1);
+    hostRefCount.set(host, windows);
     return host;
 }
 
 /** Drop a board from the registry on unmount/close. No session teardown — the host
  *  session is shared and long-lived, with storage handled by Electron's session.
  */
-export function unregisterBoard(host: string): void {
-    const n = (hostRefCount.get(host) ?? 0) - 1;
-    if (n > 0) {
-        hostRefCount.set(host, n);
-        return; // another frame still uses this host — keep the mapping
+export function unregisterBoard(host: string, windowId: number): void {
+    const windows = hostRefCount.get(host);
+    if (!windows) return;
+    const n = (windows.get(windowId) ?? 0) - 1;
+    if (n > 0) windows.set(windowId, n);
+    else windows.delete(windowId);
+    dropUnusedHost(host);
+}
+
+/** Drop every registration of a window whose document is gone. */
+export function releaseBoardRegistrations(windowId: number): void {
+    for (const [host, windows] of [...hostRefCount]) {
+        if (windows.delete(windowId)) dropUnusedHost(host);
     }
+}
+
+function dropUnusedHost(host: string): void {
+    if (hostRefCount.get(host)?.size) return; // another frame still uses this host — keep the mapping
     hostRefCount.delete(host);
     hostToRoot.delete(host);
     hostToDesign.delete(host);
@@ -413,7 +429,7 @@ export function getBoardRegistrationSnapshot(): {
         registrations: [...hostToRoot.entries()].map(([host, root]) => ({
             host,
             root,
-            refCount: hostRefCount.get(host) ?? 0,
+            refCount: [...(hostRefCount.get(host)?.values() ?? [])].reduce((sum, count) => sum + count, 0),
         })),
     };
 }

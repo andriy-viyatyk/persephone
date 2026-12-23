@@ -49,6 +49,9 @@ export async function transferRendererLease(
         };
         record.leases.set(target.id, lease);
         listenForLeaseLifecycle(record, lease, callbacks);
+        process.scope.addOnce("leases", (end) => {
+            for (const active of [...record.leases.values()]) failLease(record, active, end.leaseReason, callbacks, process);
+        });
     });
 
     try {

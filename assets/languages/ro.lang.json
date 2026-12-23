@@ -283,6 +283,11 @@
     "board.permissionBrowserSessionDetail": "Acest lucru se aplică tuturor profilurilor dvs. de browser, inclusiv celor în care sunteți deja conectat la aceste site-uri. Panoul alege profilul folosit.",
     "board.permissionCamera": "Utilizarea camerei.",
     "board.permissionChangeMessage": "{boardName} solicită acum permisiuni diferite. Acceptați-le pentru a continua să utilizați panoul sau anulați înregistrarea acestuia.",
+    "board.permissionChangeRememberedKept": {
+      "one": "Prin acceptare se păstrează {count} fișier sau folder pe care l-ați memorat pentru acest panou.",
+      "few": "Prin acceptare se păstrează {count} fișiere și foldere pe care le-ați memorat pentru acest panou.",
+      "other": "Prin acceptare se păstrează {count} de fișiere și foldere pe care le-ați memorat pentru acest panou."
+    },
     "board.permissionChangeTitle": "Permisiunile panoului s-au modificat",
     "board.permissionClipboardRead": "Citirea conținutului clipboardului.",
     "board.permissionComputerAudio": "Capturează sunetul redat pe computer.",
@@ -1442,6 +1447,11 @@
     },
     "menus.unableToLoadContent": "Încărcarea conținutului nu a reușit",
     "menus.unableToLoadContentPeriod": "Încărcarea conținutului nu a reușit.",
+    "menus.unreadableSearchItems": {
+      "one": "{count} fișier sau folder nu a putut fi citit.",
+      "few": "{count} fișiere sau foldere nu au putut fi citite.",
+      "other": "{count} de fișiere sau foldere nu au putut fi citite."
+    },
     "menus.viewMode": "Mod de vizualizare",
     "menus.visibleItemsCount": "Elemente afișate: {shown} / {total}",
     "mneme.active": "activ",
@@ -2683,6 +2693,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3682,6 +3693,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

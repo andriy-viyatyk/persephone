@@ -292,6 +292,12 @@
     "board.permissionBrowserSessionDetail": "Це стосується всіх ваших профілів браузера, зокрема тих, у яких ви вже ввійшли на ці сайти. Дошка вибирає профіль.",
     "board.permissionCamera": "Використовувати камеру.",
     "board.permissionChangeMessage": "Тепер дошка {boardName} запитує інші дозволи. Прийміть їх, щоб і далі користуватися дошкою, або скасуйте її реєстрацію.",
+    "board.permissionChangeRememberedKept": {
+      "one": "Якщо прийняти, для цієї дошки залишиться {count} збережений вами файл або папка.",
+      "few": "Якщо прийняти, для цієї дошки залишаться {count} збережені вами файли й папки.",
+      "many": "Якщо прийняти, для цієї дошки залишиться {count} збережених вами файлів і папок.",
+      "other": "Якщо прийняти, для цієї дошки залишиться {count} збереженого вами файлу й папки."
+    },
     "board.permissionChangeTitle": "Дозволи дошки змінено",
     "board.permissionClipboardRead": "Читати вміст буфера обміну.",
     "board.permissionComputerAudio": "Захоплювати звук, що відтворюється на комп’ютері.",
@@ -1491,6 +1497,12 @@
     },
     "menus.unableToLoadContent": "Не вдалося завантажити вміст",
     "menus.unableToLoadContentPeriod": "Не вдалося завантажити вміст.",
+    "menus.unreadableSearchItems": {
+      "one": "Не вдалося прочитати {count} файл або папку.",
+      "few": "Не вдалося прочитати {count} файли або папки.",
+      "many": "Не вдалося прочитати {count} файлів або папок.",
+      "other": "Не вдалося прочитати {count} файлу або папки."
+    },
     "menus.viewMode": "Режим перегляду",
     "menus.visibleItemsCount": "Показано елементів: {shown} / {total}",
     "mneme.active": "активний",
@@ -2744,6 +2756,7 @@
     "board.permissionBrowserSessionDetail": "129d2fb9",
     "board.permissionCamera": "c0486c30",
     "board.permissionChangeMessage": "74365c1b",
+    "board.permissionChangeRememberedKept": "ddc77b2f",
     "board.permissionChangeTitle": "f6a8ed8b",
     "board.permissionClipboardRead": "ff670bdc",
     "board.permissionComputerAudio": "c2eae1fc",
@@ -3743,6 +3756,7 @@
     "menus.truncatedResultSummary": "f4f8193a",
     "menus.unableToLoadContent": "3ee1df04",
     "menus.unableToLoadContentPeriod": "27924f1e",
+    "menus.unreadableSearchItems": "80dd8ce9",
     "menus.viewMode": "743cde9b",
     "menus.visibleItemsCount": "f912e558",
     "mneme.active": "d975992f",

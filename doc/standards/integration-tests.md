@@ -405,7 +405,7 @@ stand-in for the Tor executable and its SOCKS proxy); the older `tests/editors/b
 assets live under `fixtures/http/browser/<module>/`.
 
 Board platform tests live under `tests/boards/`: `lifecycle/`, `permissions/`, `info/`, `bridge/`,
-`extensions/`, `catalog/`, `published/`, `excalidraw/`, `rest-client/`, and `sessions/`. Shared board setup and
+`extensions/`, `catalog/`, `published/`, `excalidraw/`, `rest-client/`, `sessions/`, and `window-reload/`. Shared board setup and
 trust helpers belong in `tests/helpers/boards.mjs`; the cross-area checkout registration helper is
 `tests/helpers/published-boards.mjs`. Catalog toolset and site-extension steps are in
 `tests/helpers/catalog-items.mjs`; `tests/helpers/deny-access.mjs` makes a write fail on Windows;

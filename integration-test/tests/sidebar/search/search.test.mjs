@@ -79,19 +79,21 @@ export default [
 
     test("a failed search says it failed", async (ctx) => {
         const folder = "us-2471/search-failed";
-        const lockedPath = ctx.fixture(`${folder}/z-locked.txt`);
+        const lockedFolder = ctx.fixture(`${folder}/locked`);
+        const insidePath = ctx.fixture(`${folder}/locked/inside.txt`);
         const query = '[data-type="file-search"] .fs-query-row input';
         let fixture;
         let restore;
         try {
             fixture = await openExplorerFixture(ctx, folder, {
-                "other.txt": "No matching phrase is in this file.\n",
-                "z-locked.txt": "A needle-token in a file that cannot be read.\n",
+                "locked/inside.txt": "A needle-token in a folder that cannot be listed.\n",
             });
             const searchPath = ctx.app.pages[fixture.pageId].panels.search;
-            restore = await denyRead(lockedPath);
-            await fixture.pageRoot.panels.explorer.openSearch();
+            await openTreeContextMenu(ctx, "locked");
+            await chooseTreeMenuItem(ctx, "search-in-folder");
             await ctx.waitFor((activeContext) => activeContext.app.pages[fixture.pageId].panels.search, Boolean);
+            await ctx.waitFor(() => searchPath.searchFolder, (value) => value === lockedFolder);
+            restore = await denyRead(lockedFolder);
             await ctx.app.window.screen.type(query, "needle-token");
 
             const status = () => elementText(ctx, '[data-type="file-search"] .fs-status');
@@ -107,11 +109,41 @@ export default [
             await ctx.app.window.screen.pressKey("Enter", { target: query });
             await ctx.waitFor(
                 () => searchPath.results,
-                (rows) => rows?.some((row) => row.type === "file" && row.filePath === lockedPath),
+                (rows) => rows?.some((row) => row.type === "file" && row.filePath === insidePath),
             );
             await ctx.waitFor(status, (text) => !text.includes("failed"));
         } finally {
             if (restore) await restore();
+            await closeExplorerFixture(ctx, fixture);
+            rmSync(ctx.fixture(folder), { recursive: true, force: true });
+        }
+    }),
+
+    test("a search skips what it cannot read and says how many", async (ctx) => {
+        const folder = "us-2508/search-unreadable";
+        const names = ["a-first.txt", "b-locked.txt", "c-noext", "d-last.txt"];
+        const restores = [];
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, folder,
+                Object.fromEntries(names.map((name) => [name, "A needle-token.\n"])));
+            const searchPath = ctx.app.pages[fixture.pageId].panels.search;
+            for (const name of ["b-locked.txt", "c-noext"]) {
+                restores.push(await denyRead(ctx.fixture(`${folder}/${name}`)));
+            }
+            await fixture.pageRoot.panels.explorer.openSearch();
+            await ctx.waitFor((activeContext) => activeContext.app.pages[fixture.pageId].panels.search, Boolean);
+            await ctx.app.window.screen.type('[data-type="file-search"] .fs-query-row input', "needle-token");
+
+            const status = () => elementText(ctx, '[data-type="file-search"] .fs-status');
+            await ctx.waitFor(status, (text) => text.includes("2 files or folders could not be read."),
+                { timeout: 15000, message: "the status says two items could not be read" });
+            const results = await searchPath.results;
+            ctx.expect(results.filter((row) => row.type === "file").map((row) => row.fileName).sort())
+                .toEqual(["a-first.txt", "d-last.txt"]);
+            ctx.expect(await searchPath.unreadableCount).toBe(2);
+        } finally {
+            for (const restore of restores) await restore();
             await closeExplorerFixture(ctx, fixture);
             rmSync(ctx.fixture(folder), { recursive: true, force: true });
         }

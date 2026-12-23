@@ -16,8 +16,8 @@ export function initMediaHandlers(): void {
         ) => createSession(config, port, event.sender),
         deleteVideoStreamSession: async (_event: IpcMainEvent, sessionId: string) =>
             deleteSession(sessionId),
-        deleteVideoStreamSessionsByPage: async (_event: IpcMainEvent, pageId: string) =>
-            deleteSessionsByPage(pageId),
+        deleteVideoStreamSessionsByPage: async (event: IpcMainEvent, pageId: string) =>
+            deleteSessionsByPage(pageId, event.sender),
         openInVlc: async (_event: IpcMainEvent, url: string, vlcPath?: string) =>
             openInVlc(url, vlcPath),
         capturePageRegion: async (event: IpcMainEvent, rect: CaptureRect) => capturePageRegion(event.sender, rect)
