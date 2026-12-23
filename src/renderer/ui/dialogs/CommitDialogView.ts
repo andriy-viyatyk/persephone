@@ -6,6 +6,7 @@ import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import {
+    branchMissing,
     actionButtonLabelKey,
     type CommitDialogModel,
 } from "../../api/dialogs/CommitDialog";
@@ -15,7 +16,7 @@ import "../../uikit/Textarea/Textarea.css";
 
 function commitButtons(model: CommitDialogModel): DialogFrameButton[] {
     const state = model.state.get();
-    const canCommit = !!state.message?.trim() && !!state.branch?.trim();
+    const canCommit = !!state.message?.trim() && !branchMissing(state);
     const branchChanged = !!state.branch?.trim() && state.branch.trim() !== (state.originalBranch ?? "");
     return (state.buttons ?? ["Commit", "Cancel"]).map((button) => {
         const cancel = button === DialogButton.cancel;
@@ -48,7 +49,7 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
             name: "commit-branch",
             value: state.branch ?? "",
             onChange: model.setBranch,
-            invalid: !state.branch?.trim(),
+            invalid: branchMissing(state),
             placeholder: t("dialogs.commitBranchPlaceholder"),
         });
         const nameInput = new InputView({
@@ -121,7 +122,7 @@ export class CommitDialogView extends VanillaView<DialogViewProps> {
                 name: "commit-branch",
                 value: branch,
                 onChange: this.model.setBranch,
-                invalid: !branch.trim(),
+                invalid: branchMissing({ branch, originalBranch: this.model.state.get().originalBranch }),
                 placeholder: t("dialogs.commitBranchPlaceholder"),
             });
             this.frame.setButtons(commitButtons(this.model));

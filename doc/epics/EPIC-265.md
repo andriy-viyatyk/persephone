@@ -2,8 +2,9 @@
 
 ## Status
 
-**Status:** Active (planned, waiting for the user's go)
+**Status:** Completed
 **Created:** 2026-12-23
+**Completed:** 2026-12-23
 
 ## Overview
 
@@ -25,9 +26,9 @@ and NUL-based readers (MAIN-2), and the three renderer models get one base (EDT-
 
 | Task | Title | Findings | Status |
 |------|-------|----------|--------|
-| [US-2511](../tasks/US-2511-working-copy-git-runner/README.md) | One runner for working-copy Git, and changes that hit only the named files | MAIN-2 (runner, mutations), MAIN-B2 | Planned |
-| [US-2512](../tasks/US-2512-working-copy-git-reads/README.md) | Status, history and commit files from NUL lists | MAIN-2 (readers), MAIN-B3, B4 | Planned |
-| [US-2513](../tasks/US-2513-git-repo-model/README.md) | One base for the three Git models | EDT-4, EDT-B11, B12 | Planned |
+| [US-2511](../tasks/US-2511-working-copy-git-runner/README.md) | One runner for working-copy Git, and changes that hit only the named files | MAIN-2 (runner, mutations), MAIN-B2 | Done |
+| [US-2512](../tasks/US-2512-working-copy-git-reads/README.md) | Status, history and commit files from NUL lists | MAIN-2 (readers), MAIN-B3, B4 | Done |
+| [US-2513](../tasks/US-2513-git-repo-model/README.md) | One base for the three Git models | EDT-4, EDT-B11, B12 | Done |
 
 Order: 2511, 2512, 2513, one after the other (they share `git-ipc.ts` and `api/git.ts`). Tests are written and run on the unfixed code first.
 
@@ -134,3 +135,29 @@ Order: 2511, 2512, 2513, one after the other (they share `git-ipc.ts` and `api/g
 - Epic created. The code of all findings was read at commit `f6a1dcdec`; all are present.
 - Tests: the user's rule for this review run (2026-12-22) replaces "agents never run the UI suite": an agent runs only the tests that a task
   created or rewrote, once before and once after the fix, never an area. Every remote in a test is a local folder.
+- All plans and the whole code diff were reviewed against the source. On the old code all 16 new tests failed for the expected reason; with the change
+  all 16 pass. On the production build 15 of them passed in one run; the last one failed in its setup before it reached the app's Git
+  code (a dropped test connection, fixed in the test helper) and then passed on the dev build only.
+- The real main modules also ran against throwaway repositories: 50 cases for changes, 85 for reads. Old and new catalog functions gave the same
+  results.
+- Live in the dev app: columns unchanged, 400 loaded commits stay after a saved file, the error line comes and goes in history, Changes and Revisions.
+- `/review` removed two leftovers and dropped a late ahead/behind answer after a change of the repository.
+
+## Behavior changes for the user
+
+- A Git command that fails without a message (a hook, nothing to commit) and a pull with conflicts are shown as failures. "Commit & Push" then does
+  not push.
+- Reset, Stage and Unstage touch only the selected names. Reset refuses, and changes nothing, when it would destroy a file that was not selected.
+- Unstage of a renamed file takes back both halves. A rename that exists only in the working tree shows as two rows. Conflicts show as `!` (a new file keeps the green `U`).
+- Reset of a file added with `git add -N` deletes it, and the question says so. Before, it emptied the file.
+- Commit works on a detached HEAD without a branch name. When the branch was switched while the dialog was open, nothing is committed.
+- When Git cannot read the repository, a red line shows its message and the last lists stay.
+- Fetch, pull and push end after 30 minutes.
+
+## Known limits
+
+- When a file and a folder swapped places (`ff` and `ff/x`), unstage of one also takes the other out of the index, because the index cannot hold
+  both. Files on the disk do not change.
+- At the deadline only `git` itself is stopped. Hooks and `ssh` can go on, and `.git/index.lock` can stay.
+- After a failed "Load more" or "Load all" the next good read brings the larger amount.
+- Not tested: Git 2.23 (the oldest supported version), symbolic links on Linux, the deadline, a computer without any Git.

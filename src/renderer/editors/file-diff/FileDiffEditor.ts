@@ -171,7 +171,7 @@ export class FileDiffEditor extends TextHostEditorModel<FileDiffEditorState> {
         ]);
         if (resolution !== this._diffResolution || this._host === null) return;
         const hasStaged = index !== head;
-        const c = log[0];
+        const c = log.commits[0];
         const fallback: RevSel = c
             ? { kind: "commit", hash: c.hash, shortHash: c.shortHash }
             : { kind: "head" };

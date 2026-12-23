@@ -208,13 +208,14 @@ function createGit(
 ): SimpleGit {
     const root = binary.source === "bundled" ? bundledRoot() : undefined;
     const isBundled = !!root;
-    const testGlobalConfig = catalog ? getTestGitConfigGlobal() : undefined;
+    const testGlobalConfig = getTestGitConfigGlobal();
     const allowEnvironment: string[] = [...BASE_ALLOWED_ENV];
     if (testGlobalConfig) allowEnvironment.push("GIT_CONFIG_GLOBAL");
     if (noLazyFetch) allowEnvironment.push("GIT_NO_LAZY_FETCH");
     allowEnvironment.push("GIT_INDEX_FILE");
     if (isBundled) allowEnvironment.push("GIT_EXEC_PATH");
     if (isBundled && isLinux) allowEnvironment.push("GIT_CONFIG_SYSTEM", "GIT_TEMPLATE_DIR", "PREFIX");
+    if (!catalog) allowEnvironment.push("GIT_EDITOR", "GIT_SEQUENCE_EDITOR");
 
     // simple-git 4 rejects a custom binary path containing a space (for example under "Program Files") unless this
     // is set. Persephone chooses the path itself: the system git found on PATH or its own bundled tree.
@@ -225,6 +226,8 @@ function createGit(
         unsafe.allowUnsafeConfigPaths = true;
         unsafe.allowUnsafeTemplateDir = true;
     }
+    if (!catalog) unsafe.allowUnsafeEditor = true;
+    if (testGlobalConfig) unsafe.allowUnsafeConfigPaths = true;
     if (catalog) unsafe.allowUnsafeHooksPath = true;
     // Board checkouts pass --git-dir=<catalog.git> and --work-tree=<board root>, which simple-git refuses unless this
     // is set. Catalog code builds both paths itself (data folder and the install registry), never from user input.
@@ -237,7 +240,7 @@ function createGit(
         unsafe,
         ...(catalog ? { config: ["core.hooksPath=", "core.autocrlf=false"] } : {}),
     });
-    // A fresh object per instance: later `.env(name, value)` calls in git-service.ts add to it.
+    // A fresh object per instance: later `.env(name, value)` calls add to it.
     const environment = root ? bundledEnvironment(root) : childEnvironment(process.env);
     if (testGlobalConfig) environment.GIT_CONFIG_GLOBAL = testGlobalConfig;
     git.env(environment);
@@ -245,7 +248,9 @@ function createGit(
 }
 
 export async function workingCopyGit(dir: string, options?: Partial<SimpleGitOptions>): Promise<SimpleGit> {
-    return createGit(dir, await selectedWorkingCopyBinary(), options);
+    const git = createGit(dir, await selectedWorkingCopyBinary(), options);
+    git.env("GIT_TERMINAL_PROMPT", "0");
+    return git;
 }
 
 export interface CatalogGitOptions {

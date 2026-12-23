@@ -2,6 +2,7 @@ import type { CellContext } from "../../uikit/DataGrid";
 import { FileGridView } from "../../components/file-grid/FileGridView";
 import type { FileGridProps, FileGridItem } from "../../components/file-grid/FileGrid";
 import { gitStatusMarkup } from "../../components/git-tree/git-status-meta";
+import { changePaths, resetDeletes } from "../../components/git-tree/git-change-paths";
 import type { GitChangesState } from "../../components/git-tree/GitChangesModel";
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
@@ -17,6 +18,7 @@ import { showConfirmationDialog } from "../../api/dialogs/ConfirmationDialog";
 import { DialogButton, dialogButton } from "../../api/dialogs/dialog-buttons";
 import { showCommitDialog } from "../../api/dialogs/CommitDialog";
 import type { GitFileChange } from "../../../ipc/git-ipc";
+import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
 import { GitTreeEditorModel } from "./GitTreeEditorModel";
 import "../../uikit/Panel/Panel.css";
@@ -25,13 +27,6 @@ import "../../uikit/Spacer/Spacer.css";
 import "../../uikit/Splitter/Splitter.css";
 import "../../uikit/Button/Button.css";
 import "../../uikit/IconButton/IconButton.css";
-
-/** Expand a selection to git path args - renames need both new + old path. */
-function expandPaths(changes: GitFileChange[]): string[] {
-    return changes.flatMap((change) => change.oldPath
-        ? [change.path, change.oldPath]
-        : [change.path]);
-}
 
 export interface GitChangesViewProps {
     model: GitTreeEditorModel;
@@ -53,6 +48,7 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
     private branch: string | undefined;
     private selUnstaged: GitFileChange[] = [];
     private selStaged: GitFileChange[] = [];
+    private readonly errorLine = createGitReadErrorLine("git-changes-error");
 
     public constructor(props: GitChangesViewProps) {
         super(props, createPanelElement({
@@ -127,7 +123,7 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
 
         this.splitter = this.child(new SplitterView(this.splitterProps(150)));
         this.stagedPanel.append(stagedToolbar, stagedGridHost);
-        this.layoutHost.append(unstagedPanel, this.splitter.root, this.stagedPanel);
+        this.layoutHost.append(this.errorLine.element, unstagedPanel, this.splitter.root, this.stagedPanel);
 
         this.commitButton.mount();
         toolbarSpacer.mount();
@@ -144,6 +140,7 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
                 staged: changes.staged,
                 gitOk: changes.gitOk,
                 branch: changes.branch,
+                error: changes.error,
             }),
             this.applyState,
         );
@@ -167,18 +164,20 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
         this.unstageButton = undefined;
     }
 
-    private snapshot(): Pick<GitChangesState, "unstaged" | "staged" | "gitOk" | "branch"> {
+    private snapshot(): Pick<GitChangesState, "unstaged" | "staged" | "gitOk" | "branch" | "error"> {
         const state = this.model.changes.state.get();
         return {
             unstaged: state.unstaged,
             staged: state.staged,
             gitOk: state.gitOk,
             branch: state.branch,
+            error: state.error,
         };
     }
 
-    private readonly applyState = (state: Pick<GitChangesState, "unstaged" | "staged" | "gitOk" | "branch">): void => {
+    private readonly applyState = (state: Pick<GitChangesState, "unstaged" | "staged" | "gitOk" | "branch" | "error">): void => {
         this.branch = state.branch;
+        this.errorLine.set(state.error);
         this.unstagedGrid?.update(this.gridProps("unstaged", state.unstaged));
         this.stagedGrid?.update(this.gridProps("staged", state.staged));
         this.updateControls(state.staged.length);
@@ -265,7 +264,7 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
 
     private readonly move = (listKind: "unstaged" | "staged", changes: GitFileChange[]): void => {
         if (!changes.length) return;
-        const paths = expandPaths(changes);
+        const paths = changePaths(changes, listKind === "unstaged" ? "stage" : "unstage");
         if (listKind === "unstaged") void this.model.changes.stagePaths(paths);
         else void this.model.changes.unstagePaths(paths);
     };
@@ -273,10 +272,10 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
     private readonly reset = async (changes: GitFileChange[]): Promise<void> => {
         if (!changes.length) return;
         const count = changes.length;
-        const hasUntracked = changes.some((change) => change.status === "?");
+        const deletes = changes.some(resetDeletes);
         const choice = await showConfirmationDialog({
             title: t("git.resetChangesTitle"),
-            message: t(hasUntracked ? "git.resetUntrackedConfirmation" : "git.resetTrackedConfirmation", { count }),
+            message: t(deletes ? "git.resetUntrackedConfirmation" : "git.resetTrackedConfirmation", { count }),
             buttons: [dialogButton(DialogButton.reset), dialogButton(DialogButton.cancel)],
         });
         if (choice === DialogButton.reset) void this.model.changes.resetChanges(changes);
@@ -292,13 +291,11 @@ export class GitChangesView extends VanillaView<GitChangesViewProps> {
             buttons: [DialogButton.commit, DialogButton.commitAndPush, DialogButton.cancel],
             onAction: async (result) => {
                 if (result.button !== DialogButton.commit && result.button !== DialogButton.commitAndPush) return false;
-                const newBranch = result.branch.trim() !== (branch ?? "")
-                    ? result.branch.trim()
-                    : undefined;
                 const committed = await this.model.changes.commit(
                     result.message,
                     { name: result.name, email: result.email },
-                    newBranch,
+                    result.branch,
+                    branch,
                 );
                 if (!committed) return false;
                 if (result.button === DialogButton.commitAndPush) await this.model.branches.push();

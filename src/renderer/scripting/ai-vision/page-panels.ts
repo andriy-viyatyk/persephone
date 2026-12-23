@@ -193,6 +193,7 @@ function panelElements(kind: ReturnType<typeof panelKind>): readonly IAiElementD
         ["git-changes-file", "A changed-file row; one per file.", '[data-name="git-changes-unstaged"], [data-name="git-changes-staged"]', "on each changed-file row"], ["git-commit", "Commit (location only).", undefined, "Git Changes toolbar"],
         ["git-stage", "Stage (location only).", undefined, "on each unstaged file row"], ["git-unstage", "Unstage (location only).", undefined, "on each staged file row"], ["git-changes-splitter", "Splitter between the change lists.", undefined, "between the Git change lists"],
         ["git-branches-tree", "The branch tree.", undefined, "Git Branches body"], ["git-tags-tree", "The tag tree.", undefined, "Git Tags body"],
+        ["git-changes-error", "Read error line.", undefined, "top of the Git Changes body, when a read failed"], ["git-refs-error", "Read error line.", undefined, "top of the Git Branches or Tags body, when a read failed"],
     ] as const;
     const source: readonly (readonly [string, string, string?, string?])[] = kind === "explorer" ? explorer : kind === "search" ? search : kind === "boards" ? boards : kind === "git" ? git : [];
     return source.map(([name, purpose, selector, where]) => ({ name, purpose, ...(selector ? { selector } : {}), ...(where ? { where } : {}) }));

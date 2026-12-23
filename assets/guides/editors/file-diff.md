@@ -77,3 +77,4 @@ After narrowing `page.editor.id` to `file-diff`, the facade exposes `from`, `to`
 Without a Git repository or an available selected Git executable, the editor shows an explanatory
 error and a switch back to Text Editor; its switch option is hidden for unsupported files. Settings
 shows which Git executable is in use and its version. Only the Unstaged To revision is editable.
+If Git cannot read the file's history, the File History sidebar shows Git's message in a red line.

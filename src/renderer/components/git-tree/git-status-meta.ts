@@ -5,7 +5,7 @@ const paletteHex = (name: string) => TAG_COLORS.find((c) => c.name === name)?.he
 const STATUS_META: Record<string, { letter: string; colorName: string }> = {
     M: { letter: "M", colorName: "Orange" }, A: { letter: "A", colorName: "Lime Green" },
     D: { letter: "D", colorName: "Tomato" }, R: { letter: "R", colorName: "Dodger Blue" },
-    C: { letter: "C", colorName: "Lime Green" }, U: { letter: "U", colorName: "Tomato" },
+    C: { letter: "C", colorName: "Lime Green" }, U: { letter: "!", colorName: "Tomato" },
     "?": { letter: "U", colorName: "Lime Green" },
 };
 

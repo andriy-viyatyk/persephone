@@ -66,6 +66,15 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Importing links keeps each link's target editor,** and a cancelled import changes nothing.
 - **Folders and searches say when they fail.** Folder pages and trees show the reason with **Retry** instead of looking empty, a failed file search shows its error, and pasting items into the folder they are already in says so.
 - **Git diff never puts another revision into your file** when a revision loads late or after Undo.
+- **Git Reset touches only the selected files,** also for names with `[ ]`, and refuses when a folder or
+  junction that took a file's place holds something you did not select.
+- **Failed Git commands are reported as failed,** including a commit stopped by a hook and a pull that
+  leaves conflicts.
+- **Git lists are correct.** Merge commits show their files, renamed files and non-English names are listed
+  properly, and a staged rename can be unstaged.
+- **Git Tree keeps the loaded history** when you save a file, and shows a message when a repository cannot
+  be read instead of an empty list.
+- **Commit works on a detached HEAD,** and can be retried after a failed commit on a new branch.
 - **Dragging to copy inside Explorer asks before it overwrites.**
 - **Pasting an item onto itself through another tree no longer deletes it.**
 - **Toolsets and site extensions from catalogs can be released and removed.** The Release dialog takes release notes, a failed update goes back even offline, deleting a folder by hand no longer blocks the catalog, and changing the site extensions folder no longer leaves installs stuck.

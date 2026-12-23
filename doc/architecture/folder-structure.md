@@ -1138,7 +1138,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── page-manager/       # Native app-page and browser internal-tab hosts
 │   │   ├── SplitLayout.ts  # Split-pane ratio, sizing and positioning
 │   │   └── GroupContainer.ts # Group host composed with the shared UIKit SplitterView
-│   └── git-tree/           # GitTreeView.ts native history view and git submodels
+│   └── git-tree/           # GitTreeView.ts native history view; git submodels over GitRepoModel.ts; change paths and read error line
 │
 ├── core/                   # Core Infrastructure
 │   ├── startup-environment.ts # Synchronous profile data-folder and appSettings.json reader
@@ -1348,10 +1348,14 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── tor-src-protocol.ts     # tor-src:// scheme policy setup — fetches through a Tor partition session; guarded by partition shape and live-partition check
 ├── git-binary.ts           # Locate system/bundled Git and create working-copy or catalog simple-git instances
 ├── git/                    # Board-independent Git plumbing (never imports board-catalog or shared/board)
-│   ├── git-runner.ts       # runGit/runGitInDirectory/runGitCatFileBinary, GitTarget, deadlines, error output
+│   ├── git-runner.ts       # runGit/runGitInDirectory/runGitCatFileBinary and runWorkingCopy/acceptExit/withPaths, deadlines, error output
 │   ├── git-output.ts       # NUL list, tree entry and batch-check parsers, empty-tree ids
 │   ├── git-temp-index.ts   # Temporary index path and withTempIndex
-│   └── git-push.ts         # Push refspecs (atomic), rejection classification, retry once when moved
+│   ├── git-push.ts         # Push refspecs (atomic), rejection classification, retry once when moved
+│   ├── working-copy-status.ts    # Working-copy reads: repository, status, refs, upstream, config values
+│   ├── working-copy-log.ts       # Working-copy reads: history, file at a revision, commit message and files
+│   ├── working-copy-mutations.ts # Stage, unstage, discard, commit, switch, create branch, fetch, push, pull
+│   └── working-copy-discard-guard.ts # What "Reset" may destroy, checked before anything changes
 ├── catalog/                # Shared Git catalog snapshots; toolset and site-extension install records, publish and release
 ├── board-catalog/          # Board-specific Git catalog refresh, mapped checkout and publish/release adapter
 │   ├── catalog-service.ts  # Source lifecycle (one source-phase map, one `requireSource` guard), refresh coalescing and last-result/release lookup
@@ -1367,7 +1371,6 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   ├── catalog-scheduler.ts # Startup and daily registered-source refresh
 │   ├── catalog-operation-queue.ts # Per-source and per-installed-root serialization
 │   └── board-checkout.ts   # Mapped-folder install, switch/rollback, status, discard, adoption and ref lists
-├── git-service.ts          # Git access via git-binary.ts — status, stage/unstage/commit, branch/switch, fetch/push/pull, ahead-behind, log/show — main-process only
 ├── download-path-queue.ts  # One Save dialog at a time per page, bounded queue
 ├── download-service.ts     # Browser downloads stage in temp (paused at 32 MB) while an async Save As dialog is open; test instances save under test-mode/test-downloads; completed files receive Mark-of-the-Web from the final redirect URL
 ├── download-capture.ts     # Armed test-page downloads saved under a temporary capture root for run-folder collection

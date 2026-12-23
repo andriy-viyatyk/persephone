@@ -1,3 +1,17 @@
+## EPIC-265 — Working-copy Git
+
+Completed 2026-12-23. Roadmap item 2.6 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (MAIN-2, EDT-4, MAIN-B2 to B4, EDT-B11
+and B12). `runWorkingCopy` (`src/main/git/git-runner.ts`) decides what a Git failure is, so a quiet hook or a pull conflict is no longer reported as
+done. Status, history and commit files are read from NUL lists, and a failed read says so. Paths are literal, and a guard stops Reset from
+destroying files that were not selected (`[ab].txt`, a folder or a junction at a file's place; found in this epic). `GitRepoModel` is the base of the
+three Git models: loaded history stays when a file is saved. No bridge change; two new messages in 17 languages.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new UI tests were run (user's rule): all passed, 15
+of 16 on the production build too; the full suite has not run on this code. [Epic doc](EPIC-265.md).
+
+- [x] US-2511: one runner for working-copy Git, and changes that hit only the named files.
+- [x] US-2512: status, history and commit files from NUL lists.
+- [x] US-2513: one base for the three Git models.
+
 ## EPIC-264 — Services and board platform
 
 Completed 2026-12-23. Second half of roadmap item 2.5 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (PLAT-1, PLAT-2 and 21

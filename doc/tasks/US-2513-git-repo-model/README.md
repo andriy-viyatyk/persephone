@@ -351,34 +351,34 @@ line. No toast is added for reads.
 
 ## Implementation plan
 
-- [ ] New `components/git-tree/GitRepoModel.ts` as above, using `core/utils/latest-request.ts`; export it and
+- [x] New `components/git-tree/GitRepoModel.ts` as above, using `core/utils/latest-request.ts`; export it and
       `GitRepoState` from `index.ts`.
-- [ ] `GitTreeModel.ts`, `GitChangesModel.ts`, `GitBranchesModel.ts`: extend it; delete their `repoRoot`,
+- [x] `GitTreeModel.ts`, `GitChangesModel.ts`, `GitBranchesModel.ts`: extend it; delete their `repoRoot`,
       `configure` (except history's), stale fields, `reload`, `write`; their states extend `GitRepoState`.
-- [ ] `editors/git-tree/GitTreeEditorModel.ts`: two entries, watcher callback, `reloadSurfaces`.
-- [ ] `editors/git-tree/GitChangesView.ts`: `commit` call with both branches (keep US-2512's `changePaths` and
+- [x] `editors/git-tree/GitTreeEditorModel.ts`: two entries, watcher callback, `reloadSurfaces`.
+- [x] `editors/git-tree/GitChangesView.ts`: `commit` call with both branches (keep US-2512's `changePaths` and
       `resetDeletes` use); error line (add `error` to the bound selector).
-- [ ] New `git-read-error-line.ts`, CSS in `GitTree.css`; wire `GitTreeEditorView.ts` (add `error` to
+- [x] New `git-read-error-line.ts`, CSS in `GitTree.css`; wire `GitTreeEditorView.ts` (add `error` to
       `selectGitTreeSurface`, set before the early returns) and `GitRefsView.ts` (add `error` to the selector).
-- [ ] `CommitDiffPanelModel.ts`: state `error?`; `setFiles(files, error)`; `loadCommit(repoRoot, commit, retry)`
+- [x] `CommitDiffPanelModel.ts`: state `error?`; `setFiles(files, error)`; `loadCommit(repoRoot, commit, retry)`
       ignores an equal `filesKey` only when `!(retry && state.error)`. `CommitDiffPanel.ts`: the history
       subscription selects `{ commits, error }` (today `commits`) and passes `retry: true`, so an `unchanged` answer
       that only clears the history error also reads the files again; `onUpdate` passes false; `showDiffPlaceholder` shows the line; re-run on `error` changes
       (add it to the bound selector).
-- [ ] `editors/file-diff/GitDiffRevisionsSecondaryView.ts`: error line bound to `fileTree.state.error`.
-- [ ] `scripting/api-wrapper/GitTreeEditorFacade.ts`: add `git-history-error` to `GIT_TREE_ELEMENTS`.
+- [x] `editors/file-diff/GitDiffRevisionsSecondaryView.ts`: error line bound to `fileTree.state.error`.
+- [x] `scripting/api-wrapper/GitTreeEditorFacade.ts`: add `git-history-error` to `GIT_TREE_ELEMENTS`.
       `scripting/ai-vision/page-panels.ts`: add `git-changes-error`, `git-refs-error` to the git panel element list.
-- [ ] `src/shared/i18n/en/git.ts`: `readFailed: { message: "Git could not read the repository: {error}", note:
+- [x] `src/shared/i18n/en/git.ts`: `readFailed: { message: "Git could not read the repository: {error}", note:
       "{error} is Git's own output." }` and `branchChanged: { message: "The current branch is now {branch}. Check the
       branch in the dialog and commit again.", note: "{branch} is a branch name or the Git term 'detached HEAD'." }`.
-- [ ] Add `git.readFailed` and `git.branchChanged` to all 17 packs in `assets/languages/`; `npm run i18n:check`.
-- [ ] `assets/guides/editors/git-tree.md` (US-2511 also adds to it); `npm run guides:check`.
-- [ ] `doc/architecture/key-files.md`: rows for `GitRepoModel.ts` and `git-read-error-line.ts`.
-- [ ] `npm run typecheck`, `npm run lint`; live smoke test.
+- [x] Add `git.readFailed` and `git.branchChanged` to all 17 packs in `assets/languages/`; `npm run i18n:check`.
+- [x] `assets/guides/editors/git-tree.md` (US-2511 also adds to it); `npm run guides:check`.
+- [x] `doc/architecture/key-files.md`: rows for `GitRepoModel.ts` and `git-read-error-line.ts`.
+- [x] `npm run typecheck`, `npm run lint`; live smoke test. The four tests in `git-models.test.mjs` passed (4/4); the Revisions error line was not checked live.
 
 ## Tests
 
-In `integration-test/tests/tools/git/git-tree.test.mjs` (reuse its helpers). New repositories set local
+In `integration-test/tests/tools/git/git-models.test.mjs` (helpers in `helpers.mjs`). New repositories set local
 `commit.gpgsign=false`, `core.autocrlf=false`, `core.hooksPath=.git/hooks`. 450 commits are written with
 `git fast-import` (about 170 ms), with a tag on commit 100. Write and run them on the unfixed code first.
 No existing test changes; US-2512's detached-commit test (empty field, still detached) must keep passing.
@@ -419,6 +419,8 @@ uses the same helper and is checked in the live smoke test.
   Commit again; it commits on that branch. If the branch was switched elsewhere while the dialog was open and you did not change the branch field, nothing is
   committed."
 - "User-facing label → `elements` name": add "Read error line → `git-history-error`".
+
+**Results (2026-12-23):** on the unfixed code all 4 tests failed for the named reason. With the change all 4 pass.
 
 ## Concerns (resolved)
 
@@ -464,4 +466,4 @@ uses the same helper and is checked in the live smoke test.
 | `src/renderer/scripting/api-wrapper/GitTreeEditorFacade.ts`, `scripting/ai-vision/page-panels.ts` | element names |
 | `src/shared/i18n/en/git.ts`, `assets/languages/*` (17) | `git.readFailed`, `git.branchChanged` |
 | `assets/guides/editors/git-tree.md`, `doc/architecture/key-files.md` | sentences above; two rows |
-| `integration-test/tests/tools/git/git-tree.test.mjs` | 4 tests |
+| `integration-test/tests/tools/git/git-models.test.mjs` | 4 tests |

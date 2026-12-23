@@ -36,6 +36,7 @@ to use Automatic, System git, or Bundled git; the section shows the executable i
 - Pull → `git-tree-pull`
 - Push → `git-tree-push`
 - Refresh → `git-tree-refresh`
+- Read error line → `git-history-error`
 - Commit/Diff → `git-tree-bottom-tab-select`
 - Page navigation and Editor switch → no entry: shell-owned controls
 - Repository rows, commits, refs, and changed-file rows → no entry: repeated Git content
@@ -82,8 +83,17 @@ to use Automatic, System git, or Bundled git; the section shows the executable i
 
 Inspect commits, branches, and tags; switch branches or commits; fetch, pull, and push; and stage,
 unstage, reset, and commit files. The Changes tab separates Unstaged and Staged files and opens a
-selected file in Git Diff. The commit panel shows commit metadata and an inline diff of changed files.
+selected file in Git Diff. A file with a merge conflict shows as `!` in both lists; resolve it before you
+reset it. A rename that is not staged shows as two rows: the old name deleted and the new name added.
+The commit panel shows commit metadata and an inline diff of changed files.
 Multiple repositories can have independent Git panels. Refresh is automatic after repository changes.
+Loaded history, the selected commit and the scroll position stay; the history is read again only when
+branches, tags or HEAD change, or when you press Refresh or run a Git action here.
+
+In the Commit dialog, type another name in the branch field to create that branch and commit on it. On a
+detached HEAD the field is empty; leave it empty to commit without a branch. If a commit fails after the
+new branch was created, press Commit again to commit on that branch. If the branch was switched elsewhere
+while the dialog was open and you did not change the field, nothing is committed.
 
 ## Remembered layout
 
@@ -104,3 +114,7 @@ No Git features appear while Git Integration is disabled or the selected Git exe
 unavailable. Check the Git Integration status in Settings to see which executable Persephone found
 and why a fallback or probe failed. A repository must be open for history and working-tree
 operations; a failed pull or push leaves the repository state for inspection and reports the Git error.
+A Git command that fails, also because of a hook, is reported as failed. A pull that leaves conflicts is
+reported with the conflicting files. When Git cannot read the repository, a red line shows Git's message
+and the last lists stay until a read succeeds. Reset changes only the selected files and refuses when it
+would delete a file you did not select.

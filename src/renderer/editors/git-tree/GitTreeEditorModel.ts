@@ -418,7 +418,7 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
         if (this.repoWatcher && this.watchedRoot === repoRoot) return;
         this.repoWatcher?.dispose();
         this.watchedRoot = repoRoot;
-        this.repoWatcher = new DirectoryWatcher(repoRoot, this.refresh, 500, "git tree");
+        this.repoWatcher = new DirectoryWatcher(repoRoot, this.onRepoChanged, 500, "git tree");
     }
 
     /** Tree body visible ⟺ the Git Tree is the page's main editor. */
@@ -443,39 +443,51 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
 
     /** Reload the commit graph (configure-first, self-healing — sets the root if
      *  a restore left the submodel unconfigured; a no-op when unchanged). */
-    private refreshTree(): void {
+    private refreshTree(fromWatch: boolean): void {
         this.gitTree.configure(this.state.get().repoRoot);
-        void this.gitTree.reload();
+        if (fromWatch) this.gitTree.reloadFromWatch();
+        else void this.gitTree.reload();
     }
-    private refreshChanges(): void {
+    private refreshChanges(fromWatch: boolean): void {
         this.changes.configure(this.state.get().repoRoot);
-        void this.changes.reload();
+        if (fromWatch) this.changes.reloadFromWatch();
+        else void this.changes.reload();
     }
-    private refreshBranches(): void {
+    private refreshBranches(fromWatch = false): void {
         this.branches.configure(this.state.get().repoRoot);
-        void this.branches.reload();
+        if (fromWatch) this.branches.reloadFromWatch();
+        else void this.branches.reload();
     }
 
-    /** Unified refresh: bound to the Git Tree toolbar Refresh and both
-     *  panels' header Refresh, and fired by the auto-refresh watcher.
-     *
+    /** Full refresh: the Git Tree toolbar Refresh, both panels' header Refresh, actions,
+     *  promote-back and the script facade. */
+    refresh = (): void => this.reloadSurfaces(false);
+
+    /** The auto-refresh watcher's entry: waits for running reads and keeps an unmoved history. */
+    private onRepoChanged = (): void => this.reloadSurfaces(true);
+
+    /**
      *  Visibility-aware: reload only the CURRENTLY-VISIBLE surfaces; a
      *  hidden surface is marked stale and reloads lazily when next revealed
      *  (`onPanelExpanded` for a panel, promote-to-main for the tree). This avoids
      *  reloading the commit log + status + refs on every working-tree change when
      *  the user is looking at only one of them. */
-    refresh = (): void => {
-        if (this.isTreeVisible()) { this.refreshTree(); void this.branches.reloadAheadBehind(); }
-        else this.gitTree.markStale();
+    private reloadSurfaces(fromWatch: boolean): void {
+        const refsVisible = this.isRefsVisible();
+        if (this.isTreeVisible()) {
+            this.refreshTree(fromWatch);
+            // The refs read brings the counts itself.
+            if (!refsVisible) void this.branches.reloadAheadBehind();
+        } else this.gitTree.markStale();
         // Always reload the changes (working-tree status) — even while the panel is
         // collapsed — so the panel header's modified-file count ("Git (N)") stays
         // accurate at all times. The refs surface keeps the visibility-aware gating:
         // it shares the merged panel with changes, only one segment shows at a time,
         // and nothing off-screen depends on its data, so reload it only when visible
         // and mark it stale for lazy catch-up otherwise.
-        this.refreshChanges();
-        if (this.isRefsVisible()) this.refreshBranches(); else this.branches.markStale();
-    };
+        this.refreshChanges(fromWatch);
+        if (refsVisible) this.refreshBranches(fromWatch); else this.branches.markStale();
+    }
 
     /** Reveal-time catch-up: when the user expands the merged Git
      *  panel, reload the active segment's submodel if a hidden-refresh left it

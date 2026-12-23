@@ -16,6 +16,11 @@ export interface CommitDialogProps {
     committing?: boolean;
 }
 
+/** A commit needs a branch name, except on a detached HEAD, where an empty name keeps it detached. */
+export function branchMissing(state: Pick<CommitDialogProps, "branch" | "originalBranch">): boolean {
+    return !!state.originalBranch && !state.branch?.trim();
+}
+
 export type CommitAction = (result: CommitResult) => Promise<boolean>;
 
 const defaultCommitDialogProps: CommitDialogProps = {
@@ -61,7 +66,7 @@ export class CommitDialogModel extends TDialogModel<CommitDialogProps, CommitRes
 
     submit = async (button: string, buttonLabel = button) => {
         const state = this.state.get();
-        if (state.committing || !state.message?.trim() || !state.branch?.trim()) return;
+        if (state.committing || !state.message?.trim() || branchMissing(state)) return;
         this.state.update((draft) => { draft.committing = true; });
         const closed = await this.close({
             message: state.message ?? "",

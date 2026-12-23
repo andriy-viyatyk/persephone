@@ -1,5 +1,5 @@
 import type { IAiVisionDescriptor } from "ai-vision";
-import { actionButtonLabelKey, type CommitDialogModel, type CommitDialogProps } from "../../../api/dialogs/CommitDialog";
+import { actionButtonLabelKey, branchMissing, type CommitDialogModel, type CommitDialogProps } from "../../../api/dialogs/CommitDialog";
 import { DialogButton } from "../../../api/dialogs/dialog-buttons";
 import { englishMessage } from "../../../../shared/i18n/t";
 import { cancelDialog, descriptor, dialogState, modelWith, type DialogAdapter, type DialogEntry } from "./shared";
@@ -46,8 +46,7 @@ export class CommitDialogAdapter implements DialogAdapter {
 
     async click(button: string): Promise<unknown> {
         const state = this.state;
-        // An absent branch still throws at the same trim access as before.
-        const branchChanged = !!state.branch!.trim() && state.branch!.trim() !== (state.originalBranch ?? "");
+        const branchChanged = !!state.branch?.trim() && state.branch.trim() !== (state.originalBranch ?? "");
         const underlyingButtons = state.buttons ?? ["Commit", "Cancel"];
         const idMatches = underlyingButtons.filter((candidate) => candidate === button);
         if (idMatches.length > 1) throw new Error(`Dialog button id ${JSON.stringify(button)} is duplicated.`);
@@ -62,7 +61,7 @@ export class CommitDialogAdapter implements DialogAdapter {
             throw new Error(`Dialog button ${JSON.stringify(button)} is unavailable.`);
         }
         if (underlyingButton === "Cancel") return this.cancel();
-        if (state.committing || !state.message?.trim() || !state.branch?.trim()) {
+        if (state.committing || !state.message?.trim() || branchMissing(state)) {
             throw new Error(`Dialog button ${JSON.stringify(button)} is disabled.`);
         }
         await this.model.submit(underlyingButton, agentLabel(underlyingButton, branchChanged));

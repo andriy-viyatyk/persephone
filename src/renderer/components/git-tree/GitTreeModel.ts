@@ -11,9 +11,7 @@
  * Gated by the "git.enabled" setting via the renderer git API — when off, no
  * git activity happens at all.
  */
-import { TComponentState } from "../../core/state/state";
-import { TModel } from "../../core/state/model";
-import { settings } from "../../api/settings";
+import { GitRepoModel, type GitRead, type GitRepoState } from "./GitRepoModel";
 import { git } from "../../api/git";
 import type { DataGridInstance } from "../../uikit/DataGrid";
 import type { GitCommit, GitRef } from "../../../ipc/git-ipc";
@@ -37,15 +35,11 @@ function refMatches(ref: GitRef, refName: string, kind: GitRefNodeKind): boolean
     }
 }
 
-export interface GitTreeState {
+export interface GitTreeState extends GitRepoState {
     commits: GitCommit[];
-    /** First page in flight (initial load / refresh). */
-    loading: boolean;
     /** A "load more" / "load all" fetch is in flight. */
     loadingMore: boolean;
     hasMore: boolean;
-    /** Probe result — `false` → the owner renders the "git unavailable" body. */
-    gitOk: boolean;
 }
 
 const defaultGitTreeState: GitTreeState = {
@@ -56,33 +50,24 @@ const defaultGitTreeState: GitTreeState = {
     gitOk: true,
 };
 
-export class GitTreeModel extends TModel<GitTreeState> {
-    private repoRoot: string | undefined;
+export class GitTreeModel extends GitRepoModel<GitTreeState> {
     private file: string | undefined;
     private readonly pageSize: number;
     private loaded = false;
+    /** How many commits the next read asks for. */
+    private requested: number | "all";
+    /** What the listed commits were read for. */
+    private applied: { amount: number | "all"; refsKey: string } | undefined;
 
     /** Live grid handle, registered by the `<GitTree>` view on mount.
      *  Present only while the grid is rendered (i.e. the Git Tree is the page's
      *  main editor) — undefined otherwise, in which case `revealRef` no-ops. */
     private grid: DataGridInstance<GitCommitRow> | undefined;
 
-    /** Set true by `markStale()` when a repo change happened while the tree was
-     *  not the page's main editor; cleared by the next `reload()`. The owning
-     *  editor reloads on promote-back only when stale (visibility-aware refresh,
-     *  ). */
-    private _stale = false;
-    get stale(): boolean {
-        return this._stale;
-    }
-    /** Mark the commit list possibly out-of-date without fetching (tree not visible). */
-    markStale(): void {
-        this._stale = true;
-    }
-
     constructor(opts?: { pageSize?: number }) {
-        super(new TComponentState<GitTreeState>({ ...defaultGitTreeState }));
+        super(defaultGitTreeState);
         this.pageSize = opts?.pageSize ?? GIT_TREE_PAGE;
+        this.requested = this.pageSize;
     }
 
     /**
@@ -91,93 +76,71 @@ export class GitTreeModel extends TModel<GitTreeState> {
      */
     configure(repoRoot: string | undefined, file?: string): void {
         if (this.repoRoot === repoRoot && this.file === file) return;
-        this.repoRoot = repoRoot;
         this.file = file;
-        this.loaded = false;
-        this._stale = false;
-        this.write((s) => {
-            s.commits = [];
-            s.hasMore = false;
-            s.loading = false;
-            s.loadingMore = false;
-        });
+        this.retarget(repoRoot);
     }
 
-    /** Reload from page 1 (probe + first page). Always re-fetches (used by Refresh). */
-    reload = async (): Promise<void> => {
-        this._stale = false;
-        const gitEnabled = settings.get("git.enabled");
-        if (!gitEnabled || !this.repoRoot) {
-            this.loaded = true;
-            this.write((s) => {
-                s.gitOk = gitEnabled;
-                s.commits = [];
-                s.hasMore = false;
-                s.loading = false;
-            });
-            return;
-        }
-        this.write((s) => { s.loading = true; });
-        const probe = await git.probe();
-        if (!this.isLive) return;
-        if (!probe.installed) {
-            this.loaded = true;
-            this.write((s) => {
-                s.gitOk = false;
-                s.commits = [];
-                s.hasMore = false;
-                s.loading = false;
-            });
-            return;
-        }
-        const list = await git.log(this.repoRoot, { maxCount: this.pageSize, file: this.file, all: !this.file });
-        if (!this.isLive) return;
-        this.loaded = true;
-        this.write((s) => {
-            s.gitOk = true;
-            s.commits = list;
-            s.hasMore = list.length === this.pageSize;
-            s.loading = false;
-        });
-    };
+    protected retarget(repoRoot: string | undefined): void {
+        this.requested = this.pageSize;
+        this.loaded = false;
+        super.retarget(repoRoot);
+    }
 
-    /** Append the next page. */
-    loadMore = async (): Promise<void> => {
-        if (this.state.get().loadingMore || !this.repoRoot) return;
-        this.write((s) => { s.loadingMore = true; });
-        const list = await git.log(this.repoRoot, {
-            maxCount: this.pageSize,
-            skip: this.state.get().commits.length,
-            file: this.file,
-            all: !this.file,
-        });
-        if (!this.isLive) return;
-        this.write((s) => {
-            s.commits = [...s.commits, ...list];
-            s.hasMore = list.length === this.pageSize;
-            s.loadingMore = false;
-        });
-    };
+    protected clear(s: GitTreeState): void {
+        s.commits = [];
+        s.hasMore = false;
+        this.applied = undefined;
+    }
+
+    protected settle(s: GitTreeState): void {
+        s.loadingMore = false;
+    }
 
     /**
-     * Load the entire history (`maxCount: 0` → no `--max-count`). Re-fetches from
-     * HEAD and replaces the list — robust regardless of how much is loaded.
+     * One request for the commits up to `requested`. A watcher read sends the key of the listed
+     * history, so an unmoved repository answers `unchanged` and the list stays the same array.
      */
-    loadAll = async (): Promise<void> => {
-        if (this.state.get().loadingMore || !this.repoRoot) return;
-        this.write((s) => { s.loadingMore = true; });
-        const list = await git.log(this.repoRoot, { maxCount: 0, file: this.file, all: !this.file });
-        if (!this.isLive) return;
-        this.write((s) => {
-            s.commits = list;
-            s.hasMore = false;
-            s.loadingMore = false;
+    protected async load(root: string, fromWatch: boolean): Promise<GitRead<GitTreeState>> {
+        const amount = this.requested;
+        const knownRefsKey = fromWatch && this.applied?.amount === amount ? this.applied.refsKey : undefined;
+        const result = await git.log(root, {
+            maxCount: amount === "all" ? 0 : amount,
+            file: this.file,
+            all: !this.file,
+            knownRefsKey,
         });
+        if (result.error) return { error: result.error };
+        return {
+            apply: (s) => {
+                if (result.unchanged) return;
+                s.commits = result.commits;
+                s.hasMore = amount !== "all" && result.commits.length === amount;
+                this.applied = result.refsKey ? { amount, refsKey: result.refsKey } : undefined;
+            },
+        };
+    }
+
+    /** Load one more page. */
+    loadMore = async (): Promise<void> => {
+        const { loadingMore, hasMore } = this.state.get();
+        // After a failed "Load all" the list still has more to load.
+        if (!this.repoRoot || loadingMore || (this.requested === "all" && !hasMore)) return;
+        this.requested = this.state.get().commits.length + this.pageSize;
+        this.write((s) => { s.loadingMore = true; });
+        await this.reload();
     };
 
-    /** Lazy first load — call on first popover open (File Diff pickers). Idempotent. */
+    /** Load the entire history (`maxCount: 0` → no `--max-count`). */
+    loadAll = async (): Promise<void> => {
+        if (!this.repoRoot || this.state.get().loadingMore) return;
+        this.requested = "all";
+        this.write((s) => { s.loadingMore = true; });
+        await this.reload();
+    };
+
+    /** Lazy first load — call on first popover open (File Diff pickers). Idempotent; a failed one is retried. */
     ensureLoaded = async (): Promise<void> => {
-        if (this.loaded) return;
+        if (this.loaded && !this.state.get().error) return;
         this.loaded = true;
         await this.reload();
     };
@@ -217,14 +180,7 @@ export class GitTreeModel extends TModel<GitTreeState> {
     }
 
     dispose(): void {
-        this.isLive = false;
         this.grid = undefined;
         super.dispose();
-    }
-
-    /** State write guarded against late async writes after dispose. */
-    private write(fn: (s: GitTreeState) => void): void {
-        if (!this.isLive) return;
-        this.state.update(fn);
     }
 }

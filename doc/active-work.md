@@ -8,11 +8,6 @@ Overview of all active and planned epics and tasks.
 
 ## Active
 
-- **EPIC-265** — [Working-copy Git](epics/EPIC-265.md) — plans only; implementation waits for the user
-  - [ ] [US-2511: One runner for working-copy Git](tasks/US-2511-working-copy-git-runner/README.md)
-  - [ ] [US-2512: Working-copy Git reads from NUL lists](tasks/US-2512-working-copy-git-reads/README.md)
-  - [ ] [US-2513: One base for the three Git models](tasks/US-2513-git-repo-model/README.md)
-
 ## Planned
 
 - *(no epic)*

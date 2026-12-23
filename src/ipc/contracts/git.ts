@@ -1,12 +1,12 @@
 import type { TimeoutExemptions } from "../timeout-exemptions";
 import type {
     GitAheadBehind,
-    GitCommit,
+    GitCommitFilesResult,
     GitBinaryPreference,
     GitFetchOptions,
-    GitFileChange,
     GitIdentity,
     GitLogOptions,
+    GitLogResult,
     GitMutationResult,
     GitProbeResult,
     GitPullOptions,
@@ -23,11 +23,11 @@ export interface GitApi {
     gitProbe: () => Promise<GitProbeResult>;
     gitSetBinaryPreference: (preference: GitBinaryPreference) => Promise<void>;
     gitDetectRepo: (dir: string) => Promise<GitRepoInfo | null>;
-    gitLog: (dir: string, opts: GitLogOptions) => Promise<GitCommit[]>;
+    gitLog: (dir: string, opts: GitLogOptions) => Promise<GitLogResult>;
     gitShow: (dir: string, rev: string, path: string) => Promise<string>;
     gitStatus: (dir: string) => Promise<GitStatusResult>;
     gitCommitMessage: (dir: string, hash: string) => Promise<string>;
-    gitCommitFiles: (dir: string, hash: string) => Promise<GitFileChange[]>;
+    gitCommitFiles: (dir: string, hash: string) => Promise<GitCommitFilesResult>;
     gitStage: (dir: string, paths: string[]) => Promise<GitMutationResult>;
     gitUnstage: (dir: string, paths: string[]) => Promise<GitMutationResult>;
     gitDiscard: (dir: string, trackedPaths: string[], untrackedPaths: string[]) => Promise<GitMutationResult>;

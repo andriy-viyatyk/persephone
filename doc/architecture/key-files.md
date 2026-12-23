@@ -808,9 +808,12 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Mneme root/search editor (+ Explorer-like tree sidebar; Pattern B per-folder singleton) | `/src/renderer/editors/mneme-root/MnemeRootEditorModel.ts` |
 | VMP signing (build hook) | `/scripts/vmp-sign.mjs`                           |
 | Packaged Electron fuses (disable RunAsNode, Node environment/inspector overrides; enable cookie encryption and asar integrity) | `/electron-builder.yml` |
-| Git working-copy service (main; status, refs, history, mutations, and never-throw IPC boundary; delegates binary choice and client construction) | `/src/main/git-service.ts` |
+| Git working-copy reads (main; status, refs, ahead/behind, identity, repository detection, and history; NUL-based parsers, none throws; every command goes through `runWorkingCopy`) | `/src/main/git/working-copy-status.ts`, `/src/main/git/working-copy-log.ts` |
+| Git working-copy changes (stage, unstage, discard, commit, switch, create branch, fetch, push, pull; none throws; every command goes through `runWorkingCopy`, path lists through `withPaths`) | `/src/main/git/working-copy-mutations.ts` |
+| What "Reset" may destroy (the check before discard: unselected files under a folder that stands at a file, links and junctions, unmerged paths) | `/src/main/git/working-copy-discard-guard.ts` |
 | Git binary selection and simple-git factories (system/bundled detection, version floor compared with `compareVersions`, bundled environment, working-copy and catalog roles; catalog fetch can disable lazy object fetch) | `/src/main/git-binary.ts` |
 | Main-process Git plumbing, independent of boards (`runGit`/`runGitInDirectory`/`runGitCatFileBinary` over a `GitTarget` with deadlines and `gitErrorOutput`; NUL-list, tree-entry and batch-check parsers; temp-index `withTempIndex`; `pushRefspecs` with atomic/`didLand`, `classifyPushRejection`, `retryOnceWhenMoved`; never imports `board-catalog/` or `shared/board/`) | `/src/main/git/git-runner.ts`, `/src/main/git/git-output.ts`, `/src/main/git/git-temp-index.ts`, `/src/main/git/git-push.ts` |
+| Working-copy Git runner (`runWorkingCopy`: only exit 0 is success, deadline for network commands only; `acceptExit` for a normal "no"; `withPaths` builds every path list) | `/src/main/git/git-runner.ts` |
 | Git object-id check (`isGitObjectId`) | `/src/shared/git-object-id.ts` |
 | Main-process shared Git catalog snapshot engine and manifest batching (policy-injected source keys, branches, kind descriptors and manifest limits; detects remotes without refs, treats a missing catalog file as empty; per-source blob-less clone, safe tag fetch, tree lookup and strict-UTF-8 batched blobs) | `/src/main/catalog/catalog-repository.ts`, `/src/main/catalog/catalog-manifest-batch.ts` |
 | Toolset and site-extension checkout (per-item index, verified install, switch and rollback) | `/src/main/catalog/catalog-checkout.ts`, `/src/main/catalog/catalog-index-store.ts`, `/src/main/catalog/toolset-checkout-policy.ts` |
@@ -821,7 +824,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Catalog publish request and path rules, shared owner of the default exclusions and the never-published secret paths (`isSecretPath`) | `/src/shared/catalog/catalog-publish.ts` |
 | Main-process on-demand catalog loading (per-kind manifest reads and batched release summaries; no scheduled fetch) | `/src/main/catalog/on-demand-catalog-repository.ts`, `/src/main/catalog/on-demand-catalog-service.ts` |
 | Main-process Git board catalog adapter and refresh service (board catalog shape and release validation, board branch refs, versioned source registry with order/name/enabled state and v1 migration, persisted results and source lifecycle) | `/src/main/board-catalog/catalog-service.ts`, `/src/main/board-catalog/source-registry.ts`, `/src/main/board-catalog/catalog-repository.ts`, `/src/main/board-catalog/refresh-flow.ts`, `/src/main/board-catalog/result-store.ts` |
-| Test-owned global Git config routing for local catalog fixtures (valid only for catalog Git in the explicit test profile) | `/src/main/test-mode/git-config.ts`, `/src/main/git-binary.ts`, `/integration-test/run.mjs` |
+| Test-owned global Git config routing for local catalog fixtures (used by catalog and working-copy Git in the explicit test profile) | `/src/main/test-mode/git-config.ts`, `/src/main/git-binary.ts`, `/integration-test/run.mjs` |
 | Main-process mapped board checkout engine (per-root Git index and installed pin; install, switch with rollback, local-change status/discard, ZIP adoption and list queries) | `/src/main/board-catalog/board-checkout.ts` |
 | Main-process private board index store (index location and pin resolution, catalog/board Git targets, omission marking, index refresh and install with backup/restore and pin move) | `/src/main/board-catalog/board-index-store.ts` |
 | Main-process board location (validated catalog board location from a request) | `/src/main/board-catalog/board-location.ts` |
@@ -842,6 +845,9 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Git Tree layout preferences (full-mode column order/widths and bottom-panel height) | `/src/renderer/editors/git-tree/git-tree-preferences.ts` |
 | Git Tree native view       | `/src/renderer/components/git-tree/GitTreeView.ts` |
 | Git ref palette bridge   | `/src/renderer/components/git-tree/git-ref-color.ts` |
+| Base of the three Git models: read gate, overtaken answers, error state, busy flags | `/src/renderer/components/git-tree/GitRepoModel.ts` |
+| Paths touched by stage / unstage / reset, and which resets delete a file | `/src/renderer/components/git-tree/git-change-paths.ts` |
+| Git read error line (one per Git surface) | `/src/renderer/components/git-tree/git-read-error-line.ts` |
 | Git Tree model (load/paginate) | `/src/renderer/components/git-tree/GitTreeModel.ts` |
 | Git changes (status) model + stage/unstage/reset/commit (+ branch, identity) | `/src/renderer/components/git-tree/GitChangesModel.ts` |
 | Git refs (branches/remotes/tags) model + fetch / push / pull / ahead-behind | `/src/renderer/components/git-tree/GitBranchesModel.ts` |

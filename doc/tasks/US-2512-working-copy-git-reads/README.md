@@ -221,17 +221,17 @@ or no line → none); `rev-parse --verify -q <upstream>` (exit 1 → the upstrea
 
 Tests first: write the file in "Tests", run it on the code before this task (after US-2511).
 
-- [ ] 1. `src/ipc/git-ipc.ts`, `src/ipc/contracts/git.ts`: the wire types above. Update the two comments that name
+- [x] 1. `src/ipc/git-ipc.ts`, `src/ipc/contracts/git.ts`: the wire types above. Update the two comments that name
   `git-service.ts`.
-- [ ] 2. `src/main/git/git-output.ts`: `requireNulList(output)`.
-- [ ] 3. New `src/main/git/working-copy-status.ts`: `detectRepo`, `status` (with the parser), `refs`, `aheadBehind`,
+- [x] 2. `src/main/git/git-output.ts`: `requireNulList(output)`.
+- [x] 3. New `src/main/git/working-copy-status.ts`: `detectRepo`, `status` (with the parser), `refs`, `aheadBehind`,
   `remoteUrl`, `getIdentity`. New `src/main/git/working-copy-log.ts`: `log` (with `readRefsKey`, `isUnborn`,
   `parseDecorations`, `parseLog`), `show`, `commitMessage`, `commitFiles`. All use
   `runWorkingCopy(dir, args, { mutating: false })`. A normal "no" is accepted with `acceptExit(1, …)` (or by
   `GitFailure.exitCode`), never by a bare `catch` around a probe. The outer never-throw `catch` stays.
-- [ ] 4. `src/ipc/main/git-handlers.ts`: import the two modules; `gitProbe` calls `probeGitBinary` from `main/git-binary`.
+- [x] 4. `src/ipc/main/git-handlers.ts`: import the two modules; `gitProbe` calls `probeGitBinary` from `main/git-binary`.
   **Delete `src/main/git-service.ts`**. (US-2511 already fixes the comment in `git-binary.ts`.)
-- [ ] 5. `src/renderer/api/git.ts`: `log` returns `GitLogResult`, `commitFiles` returns `GitCommitFilesResult`. A disabled Git
+- [x] 5. `src/renderer/api/git.ts`: `log` returns `GitLogResult`, `commitFiles` returns `GitCommitFilesResult`. A disabled Git
   or missing root gives the empty result without `error`. The IPC `catch` of `status`, `refs`, `log`, `commitFiles` returns the
   empty result with `error: errMessage(e)`. Fix the comment in `createBranch` that names `git-service`.
   Call sites, data only (error lines are US-2513's):
@@ -239,18 +239,18 @@ Tests first: write the file in "Tests", run it on the code before this task (aft
   - `editors/file-diff/FileDiffEditor.ts` `initDiffDefaults`: use `log.commits[0]`. An error needs no handling: no commit gives
     the existing `head` fallback.
   - `editors/git-tree/CommitDiffPanelModel.ts` `loadCommit`: `.then(({ files }) => this.setFiles(files))`.
-- [ ] 6. New `git-change-paths.ts` and its users:
+- [x] 6. New `git-change-paths.ts` and its users:
   - `editors/git-tree/GitChangesView.ts`: remove `expandPaths`; `move` uses
     `changePaths(changes, listKind === "unstaged" ? "stage" : "unstage")`. `reset` picks the question with
     `changes.some(resetDeletes)`: `git.resetUntrackedConfirmation` (it says "deleted"), else `git.resetTrackedConfirmation`.
   - `components/git-tree/GitChangesModel.ts` `resetChanges`: `untracked` = paths of `changes.filter(resetDeletes)`;
     `tracked` = `changePaths(` the other entries `, "reset")`. US-2511's `discard` already handles a `git add -N` path in
     `untrackedPaths` (reset, then clean), so main deletes only what the question called "deleted". No change in main.
-- [ ] 7. Detached HEAD in the commit dialog. `api/dialogs/CommitDialog.ts` `submit`:
+- [x] 7. Detached HEAD in the commit dialog. `api/dialogs/CommitDialog.ts` `submit`:
   `!state.branch?.trim()` → `(!!state.originalBranch && !state.branch?.trim())`. `ui/dialogs/CommitDialogView.ts`: the same rule
-  for `canCommit` and both `invalid:` values. `GitChangesView.doCommit` already treats an empty name on a detached HEAD as "no
+  for `canCommit` and both `invalid:` values. `scripting/ai-vision/dialogs/commit.ts` `click` refuses an empty branch too: the same rule there. `GitChangesView.doCommit` already treats an empty name on a detached HEAD as "no
   new branch". US-2513 then refuses such a commit if HEAD is on a branch by commit time.
-- [ ] 8. Run the new tests again; `npm run typecheck`, `npm run lint`; live smoke test.
+- [x] 8. Run the new tests again; `npm run typecheck`, `npm run lint`; live smoke test.
 - [ ] Docs (by `/document` at epic completion): `doc/architecture/key-files.md` (the `git-service.ts` row: the three working-copy
   modules), `folder-structure.md`, `secondary-views.md` and `state-management.md` (each names `git-service.ts`).
 
@@ -282,6 +282,9 @@ No test here for `error`, `unchanged` and the other normal states: nothing shows
 the error lines and the history refresh. An unknown hash, a shallow clone and "dubious ownership" cannot be reached from the UI;
 check the last by hand if wanted (`GIT_TEST_ASSUME_DIFFERENT_OWNER=1`). Tests are run only for this file, before and after.
 
+**Results (2026-12-23):** on the unfixed code all 6 tests failed for the reason in the table; the parts named as guards passed. With the change all
+6 pass. Test 1 (reset half), 2 (survival half) and 4 (stage, unstage, reset) are guards there.
+
 ## Concerns (all resolved)
 
 - **File diff of a staged rename** opened from the list still compares the new path on both sides (left empty). It does the same
@@ -295,12 +298,12 @@ check the last by hand if wanted (`GIT_TEST_ASSUME_DIFFERENT_OWNER=1`). Tests ar
 
 ## Acceptance criteria
 
-- [ ] Unstage of a rename leaves nothing staged for either path; reset never names an old path and never deletes a conflict entry.
-- [ ] A commit's files are right for root, merge, rename and non-ASCII names.
-- [ ] `status`, `refs`, `log` and `commitFiles` carry `error` on a failure and none in every normal state of the table.
-- [ ] `log` returns `refsKey`, and `unchanged` for an unmoved repository.
-- [ ] Commit works on a detached HEAD.
-- [ ] `src/main/git-service.ts` is gone and nothing imports it; typecheck and lint pass.
+- [x] Unstage of a rename leaves nothing staged for either path; reset never names an old path and never deletes a conflict entry.
+- [x] A commit's files are right for root, merge, rename and non-ASCII names.
+- [x] `status`, `refs`, `log` and `commitFiles` carry `error` on a failure and none in every normal state of the table.
+- [x] `log` returns `refsKey`, and `unchanged` for an unmoved repository.
+- [x] Commit works on a detached HEAD.
+- [x] `src/main/git-service.ts` is gone and nothing imports it; typecheck and lint pass.
 
 ## Files that need no change
 
@@ -325,5 +328,5 @@ check the last by hand if wanted (`GIT_TEST_ASSUME_DIFFERENT_OWNER=1`). Tests ar
 | `src/renderer/components/git-tree/GitTreeModel.ts`, `GitChangesModel.ts` | result shape; reset paths |
 | `src/renderer/editors/git-tree/GitChangesView.ts`, `CommitDiffPanelModel.ts` | paths, question; result shape |
 | `src/renderer/editors/file-diff/FileDiffEditor.ts` | result shape |
-| `src/renderer/api/dialogs/CommitDialog.ts`, `src/renderer/ui/dialogs/CommitDialogView.ts` | empty branch when detached |
+| `src/renderer/api/dialogs/CommitDialog.ts`, `src/renderer/ui/dialogs/CommitDialogView.ts`, `src/renderer/scripting/ai-vision/dialogs/commit.ts` | empty branch when detached |
 | `integration-test/tests/tools/git/git-reads.test.mjs` | new |

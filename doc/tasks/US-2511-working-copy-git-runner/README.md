@@ -48,8 +48,8 @@ All measured with Git 2.55 and simple-git 4.0.2.
 
 ### 1. `src/main/git-binary.ts`, `createGit()`
 
-- [ ] Use the runner-owned global config for working-copy Git too, so the push block of a test instance covers it.
-- [ ] Allow the editor variables for working-copy instances.
+- [x] Use the runner-owned global config for working-copy Git too, so the push block of a test instance covers it.
+- [x] Allow the editor variables for working-copy instances.
 
 ```ts
 // before
@@ -64,12 +64,12 @@ if (!catalog) {
 if (testGlobalConfig) unsafe.allowUnsafeConfigPaths = true;
 ```
 
-- [ ] `workingCopyGit()`: call `git.env("GIT_TERMINAL_PROMPT", "0")` before returning (covers the remaining reads).
-- [ ] Fix the comment that names `git-service.ts`.
+- [x] `workingCopyGit()`: call `git.env("GIT_TERMINAL_PROMPT", "0")` before returning (covers the remaining reads).
+- [x] Fix the comment that names `git-service.ts`.
 
 ### 2. `src/main/git/git-runner.ts` (owner of: what a failure is, environment, deadline, path arguments)
 
-- [ ] `execute()` takes the instance factory instead of calling `catalogGit` itself. Shared: abort controller, deadline,
+- [x] `execute()` takes the instance factory instead of calling `catalogGit` itself. Shared: abort controller, deadline,
   error wrapping. The output handler (cap and error tail) is installed only for a finite cap:
 
 ```ts
@@ -82,7 +82,7 @@ async function execute<T>(open: (abort: AbortSignal) => Promise<SimpleGit>,
 
   `runGit`, `runGitInDirectory` and `runGitCatFileBinary` pass a factory with today's `catalogGit(...)` call
   (`indexFile`, `noLazyFetch`, `abort`, `input`). Their behavior does not change.
-- [ ] Add:
+- [x] Add:
 
 ```ts
 export const GIT_NETWORK_DEADLINE_MS = 30 * 60_000;
@@ -133,9 +133,9 @@ export async function runWorkingCopy(dir: string, args: string[], options: Worki
   - Deadline text: `git <command> did not finish within 30 minutes and was stopped. A file .git/index.lock may be left behind.`
   - No output cap: a long history or a large `git show` must not start to fail. The V8 string limit stays the cap, as
     today (US-2512 reads through this function).
-- [ ] Add `acceptExit(code: number, run: Promise<string>): Promise<string | undefined>`: returns `undefined` for a
+- [x] Add `acceptExit(code: number, run: Promise<string>): Promise<string | undefined>`: returns `undefined` for a
   `GitFailure` with that exit code, rethrows anything else. This is how a normal "no" is accepted.
-- [ ] Add the one path function (also used by US-2512 for `log --follow`):
+- [x] Add the one path function (also used by US-2512 for `log --follow`):
 
 ```ts
 /** `--literal-pathspecs <command> -- <paths>`. Throws for a list or a name that could mean something else. */
@@ -187,10 +187,10 @@ case-insensitive file system a case difference can only cause a refusal, never a
 
 ### 4. `src/main/git/working-copy-mutations.ts` (new)
 
-- [ ] Move `mutation()` here. Export `stage`, `unstage`, `discard`, `commit`, `switchTo`, `createBranch`, `fetch`, `push`,
+- [x] Move `mutation()` here. Export `stage`, `unstage`, `discard`, `commit`, `switchTo`, `createBranch`, `fetch`, `push`,
   `pull`: same signatures and wire types as today, none throws.
-- [ ] Every command goes through `runWorkingCopy`; changes with `{ mutating: true }`, queries with `mutating: false`.
-- [ ] `discard(dir, trackedPaths, untrackedPaths)`:
+- [x] Every command goes through `runWorkingCopy`; changes with `{ mutating: true }`, queries with `mutating: false`.
+- [x] `discard(dir, trackedPaths, untrackedPaths)`:
   1. `checkDiscard`.
   2. `fs.unlink` each of `links` (removes the link only; measured with a junction).
   3. If there are untracked paths: `diff --name-only --diff-filter=A --no-renames -z` (with paths). It lists exactly the
@@ -202,17 +202,17 @@ case-insensitive file system a case difference can only cause a refusal, never a
   file that arrives there by a stale list keeps its index entry, and `clean` never deletes a file that has one
   (measured: modified, staged new, staged empty). An intent-to-add entry whose path is in `HEAD` is reset and the file
   stays.
-- [ ] `stage`: split the paths. `stat(p)` is a directory and `p` has no trailing slash → `add -u`; all others → `add`.
+- [x] `stage`: split the paths. `stat(p)` is a directory and `p` has no trailing slash → `add -u`; all others → `add`.
   Run each group only when it is not empty.
-- [ ] `switchTo`, remote: `rev-parse --verify -q refs/heads/<short>` with `acceptExit(1, …)`; then `switch <short>` or
+- [x] `switchTo`, remote: `rev-parse --verify -q refs/heads/<short>` with `acceptExit(1, …)`; then `switch <short>` or
   `switch -c <short> --track <ref>`.
-- [ ] `push`: remotes from `git remote` (exit 0, maybe empty); branch from `symbolic-ref -q HEAD` with `acceptExit(1, …)`,
+- [x] `push`: remotes from `git remote` (exit 0, maybe empty); branch from `symbolic-ref -q HEAD` with `acceptExit(1, …)`,
   `refs/heads/` stripped; upstream from `for-each-ref --format=%(upstream) refs/heads/<branch>` (exit 0, empty when
   none). Add `-u` only when it is empty. `rejected` is `classifyPushRejection(message) === "moved"`.
-- [ ] `pull`: run the pull, keep its error if any; then `diff --name-only --diff-filter=U -z` + `parseNulList`. Any entry →
+- [x] `pull`: run the pull, keep its error if any; then `diff --name-only --diff-filter=U -z` + `parseNulList`. Any entry →
   `{ ok: false, hadConflicts: true, conflicts, error }` (`error`: the pull's message, or its stdout). A failure of this
   second read keeps the pull's own result.
-- [ ] `commit`: args `["-c", "user.name=…", "-c", "user.email=…", "commit", "-m", message]` (`-c` only when a field is set,
+- [x] `commit`: args `["-c", "user.name=…", "-c", "user.email=…", "commit", "-m", message]` (`-c` only when a field is set,
   as today). Messages starting with "-" pass (measured).
 
 | Action | Today → new command | Accepted exit | Result and what the user sees |
@@ -237,19 +237,19 @@ case-insensitive file system a case difference can only cause a refusal, never a
 
 ### 5. Wiring and renderer
 
-- [ ] `src/main/git-service.ts`: delete the moved functions, `mutation()`, and the unused imports (`SimpleGit` type,
+- [x] `src/main/git-service.ts`: delete the moved functions, `mutation()`, and the unused imports (`SimpleGit` type,
   `errMessage`, mutation types). The reads stay unchanged.
-- [ ] `src/ipc/main/git-handlers.ts`: the nine handlers call `working-copy-mutations`.
-- [ ] `src/renderer/api/git.ts`: a change that did not run is not `ok: true`. Add
+- [x] `src/ipc/main/git-handlers.ts`: the nine handlers call `working-copy-mutations`.
+- [x] `src/renderer/api/git.ts`: a change that did not run is not `ok: true`. Add
   `const NOT_RUN = { ok: false, error: "Git is disabled or no repository is open." }`, use it for stage, unstage,
   discard, commit, switchTo, createBranch, fetch, push, pull when Git is off or there is no root (replaces
   `PUSH_FAIL` / `PULL_FAIL`). `commit` with an empty message returns `{ ok: false, error: "Empty commit message" }`.
   An empty path list stays `ok: true` (nothing was asked).
-- [ ] `src/ipc/git-ipc.ts`: remove `GitPushOptions.setUpstream`.
-- [ ] `src/renderer/components/git-tree/GitBranchesModel.ts`, `push()`: remove the `setUpstream` hint; call
+- [x] `src/ipc/git-ipc.ts`: remove `GitPushOptions.setUpstream`.
+- [x] `src/renderer/components/git-tree/GitBranchesModel.ts`, `push()`: remove the `setUpstream` hint; call
   `git.push(this.repoRoot)`. Fix the doc comments here and in `api/git.ts`. (US-2513 rewrites this model; keep this.)
-- [ ] `doc/architecture/key-files.md`: rows for the two new files.
-- [ ] `assets/guides/editors/git-tree.md`, "Errors and limits": no sentence becomes wrong. Add: "Reset refuses when it would
+- [x] `doc/architecture/key-files.md`: rows for the two new files.
+- [x] `assets/guides/editors/git-tree.md`, "Errors and limits": no sentence becomes wrong. Add: "Reset refuses when it would
   delete a file you did not select. A Git command that fails, also because of a hook, is reported as failed."
 
 No catalog message changes, so no translations. Errors from main stay plain English. Every `r.error ?? "unknown error"`
@@ -276,6 +276,9 @@ Not reachable from the UI: the intent-to-add and stale-list rules of `discard` (
 add -N` reset), the "Git is off" results (the panel is hidden), the 30-minute deadline.
 
 Existing tests do not change. Verify while writing: how the Changes panel is shown and how rows are multi-selected.
+
+**Results (2026-12-23):** on the unfixed code all 6 tests failed for the reason in the table (test 6 was still "rebase in progress" after 20 s).
+With the change all 6 pass.
 
 ## Concerns (resolved)
 

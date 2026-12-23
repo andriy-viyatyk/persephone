@@ -11,24 +11,19 @@
  * Gated by the "git.enabled" setting via the renderer git API — when off, no
  * git activity happens at all.
  */
-import { TComponentState } from "../../core/state/state";
-import { TModel } from "../../core/state/model";
-import { settings } from "../../api/settings";
+import { GitRepoModel, type GitRead, type GitRepoState } from "./GitRepoModel";
 import { git } from "../../api/git";
 import { ui } from "../../api/ui";
 import type { GitFileChange, GitIdentity } from "../../../ipc/git-ipc";
 import { t } from "../../../shared/i18n/t";
+import { changePaths, resetDeletes } from "./git-change-paths";
 
-export interface GitChangesState {
+export interface GitChangesState extends GitRepoState {
     /** Working-tree (unstaged) changes, incl. untracked. */
     unstaged: GitFileChange[];
     /** Index (staged) changes. */
     staged: GitFileChange[];
-    /** A status fetch is in flight. */
-    loading: boolean;
-    /** Probe result — `false` → git unavailable; lists render empty. */
-    gitOk: boolean;
-    /** Current branch name, or undefined when detached / no commits. */
+    /** Current branch, also before the first commit; undefined when detached. */
     branch?: string;
 }
 
@@ -39,93 +34,58 @@ const defaultGitChangesState: GitChangesState = {
     gitOk: true,
 };
 
-export class GitChangesModel extends TModel<GitChangesState> {
+export class GitChangesModel extends GitRepoModel<GitChangesState> {
 
     constructor() {
-        super(new TComponentState<GitChangesState>({ ...defaultGitChangesState }));
+        super(defaultGitChangesState);
     }
 
-    private repoRoot: string | undefined;
-
-    /** Point the model at a repo. Resets the lists when the target changes. */
-    configure(repoRoot: string | undefined): void {
-        if (this.repoRoot === repoRoot) return;
-        this.repoRoot = repoRoot;
-        this.write((s) => {
-            s.unstaged = [];
-            s.staged = [];
-            s.loading = false;
-        });
+    protected clear(s: GitChangesState): void {
+        s.unstaged = [];
+        s.staged = [];
+        s.branch = undefined;
     }
 
-    /** Reload the staged/unstaged lists (probe + status). Always re-fetches. */
-    reload = async (): Promise<void> => {
-        const gitEnabled = settings.get("git.enabled");
-        if (!gitEnabled || !this.repoRoot) {
-            this.write((s) => {
-                s.gitOk = gitEnabled;
-                s.unstaged = [];
-                s.staged = [];
-                s.loading = false;
-            });
-            return;
-        }
-        this.write((s) => { s.loading = true; });
-        const probe = await git.probe();
-        if (!this.isLive) return;
-        if (!probe.installed) {
-            this.write((s) => {
-                s.gitOk = false;
-                s.unstaged = [];
-                s.staged = [];
-                s.loading = false;
-            });
-            return;
-        }
-        const result = await git.status(this.repoRoot);
-        if (!this.isLive) return;
-        this.write((s) => {
-            s.gitOk = true;
-            s.unstaged = result.unstaged;
-            s.staged = result.staged;
-            s.branch = result.branch;
-            s.loading = false;
-        });
-    };
+    protected async load(root: string): Promise<GitRead<GitChangesState>> {
+        const result = await git.status(root);
+        if (result.error) return { error: result.error };
+        return {
+            apply: (s) => {
+                s.unstaged = result.unstaged;
+                s.staged = result.staged;
+                s.branch = result.branch;
+            },
+        };
+    }
 
     /** Stage paths (working tree → index), then reload the lists. The
      *   watcher also fires, but reload immediately for feedback. On
      *  failure, surface a toast and still reload (shows the true, unchanged
-     *  state). `paths` already expanded for renames by the caller (path+oldPath). */
+     *  state). `paths` come from `changePaths`. */
     stagePaths = async (paths: string[]): Promise<void> => {
-        if (!this.repoRoot || !paths.length) return;
-        const r = await git.stage(this.repoRoot, paths);
-        if (!r.ok) void ui.notify(t("menus.failStage", { error: r.error ?? "unknown error" }), "error");
-        await this.reload();
+        const root = this.repoRoot;
+        if (!root || !paths.length) return;
+        await this.mutate(() => git.stage(root, paths), "menus.failStage");
     };
 
     /** Unstage paths (index → working tree), then reload. Symmetric to
      *  `stagePaths`. */
     unstagePaths = async (paths: string[]): Promise<void> => {
-        if (!this.repoRoot || !paths.length) return;
-        const r = await git.unstage(this.repoRoot, paths);
-        if (!r.ok) void ui.notify(t("menus.failUnstage", { error: r.error ?? "unknown error" }), "error");
-        await this.reload();
+        const root = this.repoRoot;
+        if (!root || !paths.length) return;
+        await this.mutate(() => git.unstage(root, paths), "menus.failUnstage");
     };
 
     /** Discard working-tree changes for the given Unstaged files — "Reset"
-     *. Tracked files restore to their staged/HEAD version; untracked
-     *  ('?') files are deleted from disk. DESTRUCTIVE — the caller confirms
-     *  first. Renames expand to path+oldPath. Toasts on failure, then reloads. */
+     *. Tracked files restore to their staged/HEAD version; files that
+     *  `resetDeletes` names are deleted from disk. DESTRUCTIVE — the caller confirms
+     *  first. Toasts on failure, then reloads. */
     resetChanges = async (changes: GitFileChange[]): Promise<void> => {
-        if (!this.repoRoot || !changes.length) return;
-        const untracked = changes.filter((c) => c.status === "?").map((c) => c.path);
-        const tracked = changes
-            .filter((c) => c.status !== "?")
-            .flatMap((c) => (c.oldPath ? [c.path, c.oldPath] : [c.path]));
-        const r = await git.discard(this.repoRoot, tracked, untracked);
-        if (!r.ok) void ui.notify(t("menus.failReset", { error: r.error ?? "unknown error" }), "error");
-        await this.reload();
+        const root = this.repoRoot;
+        if (!root || !changes.length) return;
+        const untracked = changes.filter(resetDeletes).map((c) => c.path);
+        const tracked = changePaths(changes.filter((c) => !resetDeletes(c)), "reset");
+        await this.mutate(() => git.discard(root, tracked, untracked), "menus.failReset");
     };
 
     /** Effective git author identity (config user.name/email) for prepopulating the
@@ -134,33 +94,43 @@ export class GitChangesModel extends TModel<GitChangesState> {
         return this.repoRoot ? git.getIdentity(this.repoRoot) : Promise.resolve({ name: "", email: "" });
     };
 
-    /** Commit the staged index with the dialog's (possibly edited) identity.
-     *  Identity is applied as a per-commit override — no config is written. When
-     *  `newBranch` is given (the dialog's branch name was changed, or HEAD was
-     *  detached), a branch is created + checked out FIRST via `git switch -c`
-     *   — which carries the staged index — so the commit lands on the new
-     *  branch; a create failure (invalid/duplicate name) toasts and aborts the commit
-     *  (returns false → the dialog stays open for a retry). Toasts on failure, then
-     *  reloads. Returns whether it succeeded — the future push step keys off this. */
-    commit = async (message: string, identity?: GitIdentity, newBranch?: string): Promise<boolean> => {
-        if (!this.repoRoot || !message.trim()) return false;
-        if (newBranch) {
-            const cr = await git.createBranch(this.repoRoot, newBranch, undefined, true);
-            if (!cr.ok) {
-                void ui.notify(t("menus.failCreateBranch", { error: cr.error ?? "unknown error" }), "error");
+    /**
+     * Commit the staged index with the dialog's (possibly edited) identity, applied as a per-commit
+     * override. `branch` is the dialog's branch field, `openedBranch` the branch it opened on
+     * (undefined when HEAD was detached).
+     *
+     * When the field differs from the branch checked out now, the named branch is created and checked
+     * out first (`git switch -c` carries the staged index). When the field was not touched and HEAD
+     * moved under the dialog, nothing is committed. A failed create or a moved HEAD returns false, so
+     * the dialog stays open for a retry.
+     */
+    commit = async (
+        message: string,
+        identity: GitIdentity | undefined,
+        branch: string,
+        openedBranch: string | undefined,
+    ): Promise<boolean> => {
+        const root = this.repoRoot;
+        if (!root || !message.trim()) return false;
+        const now = await git.status(root);
+        if (now.error) {
+            this.report({ ok: false, error: now.error }, "menus.failCommit");
+            await this.reload();
+            return false;
+        }
+        const wanted = branch.trim();
+        if (wanted !== (now.branch ?? "")) {
+            if (wanted === (openedBranch ?? "")) {
+                void ui.notify(t("git.branchChanged", { branch: now.branch ?? "detached HEAD" }), "error");
+                await this.reload();
+                return false;
+            }
+            const created = await git.createBranch(root, wanted, undefined, true);
+            if (!this.report(created, "menus.failCreateBranch")) {
                 await this.reload();
                 return false;
             }
         }
-        const r = await git.commit(this.repoRoot, message, identity);
-        if (!r.ok) void ui.notify(t("menus.failCommit", { error: r.error ?? "unknown error" }), "error");
-        await this.reload();
-        return r.ok;
+        return this.mutate(() => git.commit(root, message, identity), "menus.failCommit");
     };
-
-    /** State write guarded against late async writes after dispose. */
-    private write(fn: (s: GitChangesState) => void): void {
-        if (!this.isLive) return;
-        this.state.update(fn);
-    }
 }

@@ -160,4 +160,20 @@
     .git-tree-load-more-sep {
         color: var(--color-text-light);
     }
+
+    /* The one line a surface shows when a repository read failed. */
+    .git-read-error {
+        flex-shrink: 0;
+        min-width: 0;
+        padding: 2px 8px;
+        font-size: 12px;
+        color: var(--color-error-text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .git-read-error[hidden] {
+        display: none;
+    }
 }

@@ -25,6 +25,7 @@ import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 import "../../components/file-list/FileList.css";
 import "../../components/git-tree/GitTree.css";
+import { createGitReadErrorLine } from "../../components/git-tree/git-read-error-line";
 import { t } from "../../../shared/i18n/t";
 
 export type { CommitDiffPanelProps } from "./CommitDiffPanelModel";
@@ -51,6 +52,7 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
     private changeMap = new Map<string, GitFileChange>();
     private appliedDiff: { before: string; after: string } | undefined;
     private appliedSelectedFile: string | undefined;
+    private readonly errorLine = createGitReadErrorLine("git-commit-diff-error");
 
     public constructor(props: CommitDiffPanelProps) {
         super(props, createPanelElement({ name: "commit-diff", direction: "row", flex: 1, overflow: "hidden" }));
@@ -83,13 +85,14 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
             changes: state.changes,
             selectedFile: state.selectedFile,
             diff: state.diff,
+            error: state.error,
         }), this.applyState);
     }
 
     protected onUpdate(props: CommitDiffPanelProps): void {
         this.driver.update(props);
         if (props.gitTree !== this.boundGitTree) this.rebindGitTree(props.gitTree);
-        this.onCommitsChanged(props.gitTree.state.get().commits);
+        this.onCommitsChanged(props.gitTree.state.get().commits, false);
         this.applyState(this.driver.model.state.get());
     }
 
@@ -98,16 +101,17 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
         this.gitTreeStateUnsubscribe?.();
         this.gitTreeStateUnsubscribe = undefined;
         this.boundGitTree = source;
+        // A cleared history error also retries a failed file read: an unmoved repository keeps the same list.
         this.gitTreeStateUnsubscribe = this.ownSubscription(source.state.subscribe(
-            () => this.onCommitsChanged(source.state.get().commits),
-            (state) => state.commits,
+            () => this.onCommitsChanged(source.state.get().commits, true),
+            (state) => ({ commits: state.commits, error: state.error }),
         ));
-        this.onCommitsChanged(source.state.get().commits);
+        this.onCommitsChanged(source.state.get().commits, false);
     }
 
-    private onCommitsChanged(commits: GitCommit[]): void {
+    private onCommitsChanged(commits: GitCommit[], retry: boolean): void {
         const commit = this.currentCommit(commits);
-        this.driver.model.loadCommit(this.props.repoRoot, commit);
+        this.driver.model.loadCommit(this.props.repoRoot, commit, retry);
     }
 
     private readonly applyState = (state: CommitDiffPanelState): void => {
@@ -210,12 +214,14 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
         if (!this.emptyDiffPanel) {
             this.emptyDiffPanel = createPanelElement({ padding: "md", align: "center", justify: "center", flex: 1 });
         }
-        this.emptyDiffPanel.replaceChildren(createTextElement(
-            this.driver.model.state.get().changes.length === 0
-                ? t("git.noFileChangesInCommit")
-                : t("git.selectFileForDiff"),
-            { color: "light" },
-        ));
+        const { changes, error } = this.driver.model.state.get();
+        this.errorLine.set(error);
+        this.emptyDiffPanel.replaceChildren(error
+            ? this.errorLine.element
+            : createTextElement(
+                changes.length === 0 ? t("git.noFileChangesInCommit") : t("git.selectFileForDiff"),
+                { color: "light" },
+            ));
         this.viewPanel.replaceChildren(this.emptyDiffPanel);
     }
 

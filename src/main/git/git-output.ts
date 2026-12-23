@@ -18,6 +18,12 @@ export function parseNulList(output: string): string[] {
     return values;
 }
 
+/** `parseNulList` for output whose every element is terminated: a cut-off list is an error. */
+export function requireNulList(output: string): string[] {
+    if (output && !output.endsWith("\0")) throw new Error("Git returned a truncated list.");
+    return parseNulList(output);
+}
+
 /** One `ls-tree -z` record (the output of a single-path query); undefined when there is none. */
 export function parseTreeEntry(output: string): GitTreeEntry | undefined {
     const record = output.replace(/\0$/, "");

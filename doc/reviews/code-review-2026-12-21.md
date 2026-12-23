@@ -233,8 +233,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
   dialog keeps its own scaffolding. (UI-B1 to B4: done in EPIC-253.)
 - **2.5 App and service lifecycle: done** in [EPIC-263](../epics/EPIC-263.md) (MAIN-1, MAIN-6 and CORE-8, with MAIN-B1, B7, B11, B18, B19, B21, B23,
   B25, PLAT-B2, PLAT-B14 and CORE-B9, B16, B17, B20, B21) and [EPIC-264](../epics/EPIC-264.md) (PLAT-1 and PLAT-2, with PLAT-B3, B5 to B8, B10,
-  B11, B15 to B19, MAIN-B5, B6, B12, B14 to B17, B24 and CORE-B12). Open from these areas: MAIN-B2 to B4 (item 2.6).
-- **2.6 Working-copy Git:** MAIN-2, EDT-4. Fixes silent failures and non-ASCII names.
+  B11, B15 to B19, MAIN-B5, B6, B12, B14 to B17, B24 and CORE-B12).
+- **2.6 Working-copy Git: done** in [EPIC-265](../epics/EPIC-265.md): MAIN-2 and EDT-4, with MAIN-B2 to B4, EDT-B11 and EDT-B12.
 - **2.7 Automation sessions and actions:** AUT-1, AUT-5.
 
 ### 5.4 Phase 3: documents for agents (can run beside Phases 0 to 2)
@@ -356,9 +356,9 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [UI-B1](code-review-2026-12-21/10-uikit-shell.md) | High | Fixed (EPIC-253) | Confirmation dialogs never take keyboard focus |
 | [NAV-B1](code-review-2026-12-21/11-navigability.md) | High | Fixed (EPIC-255) | Text typed while a save is running is marked as saved, then replaced by the disk version |
 | [NAV-B2](code-review-2026-12-21/11-navigability.md) | High | Fixed (EPIC-255) | An external file change can overwrite text typed while the file is being re-read |
-| [MAIN-B2](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Git commands that fail quietly are reported as success |
-| [MAIN-B3](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Renamed files lose their old path in the status list |
-| [MAIN-B4](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | A commit's file list is wrong for non-ASCII names, merges and renames |
+| [MAIN-B2](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-265) | Git commands that fail quietly are reported as success |
+| [MAIN-B3](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-265) | Renamed files lose their old path in the status list |
+| [MAIN-B4](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-265) | A commit's file list is wrong for non-ASCII names, merges and renames |
 | [MAIN-B5](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-264) | One unreadable file stops the whole file search |
 | [MAIN-B6](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-264) | Changing the Tor SOCKS port breaks every Tor page |
 | [MAIN-B7](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-263) | The 2-second force-close can destroy a window that is still saving |
@@ -447,8 +447,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [EDT-B8](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Links dropped on "All" land in the selected category, and imports lose data |
 | [EDT-B9](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | Moving a category by drag skips the confirmation and leaves the old category selected |
 | [EDT-B10](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | In Git Diff, a late revision can overwrite the "Unstaged" side, and typing then saves the old text |
-| [EDT-B11](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | Any file change in the repository throws away loaded Git history |
-| [EDT-B12](code-review-2026-12-21/09-editors-tools.md) | Medium | Confirmed | After a failed commit on a new branch, the dialog cannot commit any more |
+| [EDT-B11](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-265) | Any file change in the repository throws away loaded Git history |
+| [EDT-B12](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-265) | After a failed commit on a new branch, the dialog cannot commit any more |
 | [EDT-B13](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | "Retry" on a folder that failed to refresh does nothing, and one local case never recovers |
 | [EDT-B14](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | A slow folder listing can replace the folder you moved to |
 | [EDT-B15](code-review-2026-12-21/09-editors-tools.md) | Medium | Fixed (EPIC-258) | A failed file search says "No results" |

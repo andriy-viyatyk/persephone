@@ -59,4 +59,6 @@ export const gitCatalog = {
     pushSetUpstream: { message: "Push (set upstream)" },
     pushCommits: { message: { one: "Push {count} commit", other: "Push {count} commits" } },
     pushNothing: { message: "Nothing to push" },
+    readFailed: { message: "Git could not read the repository: {error}", note: "{error} is Git's own output." },
+    branchChanged: { message: "The current branch is now {branch}. Check the branch in the dialog and commit again.", note: "{branch} is a branch name or the Git term 'detached HEAD'." },
 } satisfies Record<string, EnglishCatalogEntry>;

@@ -4,7 +4,7 @@
  * Plain data types crossing the main↔renderer IPC boundary for the git
  * request/response endpoints (`gitProbe`, `gitDetectRepo`). No main-only
  * dependencies live here so both `api-types.ts` (renderer-facing) and
- * `git-service.ts` (main) can import them.
+ * the main working-copy modules (`main/git/`) can import them.
  */
 
 /** Result of the `git --version` availability probe (settings page). */
@@ -34,14 +34,14 @@ export interface GitLogOptions {
     /** Cap on commits returned; the limit keeps each load bounded. Default 500.
      *  `0` (or negative) means no limit — load all commits. */
     maxCount?: number;
-    /** Skip the first N commits — pagination for "load more". */
-    skip?: number;
-    /** Limit history to a single file (repo-relative or absolute), via `--follow`. */
+    /** Limit history to a single file, via `--follow`. Repo-relative, forward slashes. */
     file?: string;
     /** Walk ALL refs (`git log --all`), not just HEAD — so the whole-repo Git Tree
      *  shows every branch's commits (like Git Extensions) even when HEAD is behind
      *  another branch. Omit/false for file-scoped history. */
     all?: boolean;
+    /** Key of the history the caller already holds, for the same request (count, file, all). */
+    knownRefsKey?: string;
 }
 
 /** Kind of a decoration ref, used to color its label. */
@@ -59,9 +59,9 @@ export interface GitFileChange {
     /** Repo-relative path, forward-slashed. */
     path: string;
     /** Single-letter status code: M(odified) A(dded) D(eleted) R(enamed)
-     *  C(opied) U(nmerged) ?(untracked). See `git-service.status()`. */
+     *  C(opied) U(nmerged) ?(untracked). See `main/git/working-copy-status.ts`. */
     status: string;
-    /** Original path for renames/copies (R/C), forward-slashed. */
+    /** Old path of a rename or copy. In a status, set on staged entries only. */
     oldPath?: string;
 }
 
@@ -92,9 +92,10 @@ export interface GitStatusResult {
     staged: GitFileChange[];
     /** Working-tree (unstaged) changes, including untracked ('?'). */
     unstaged: GitFileChange[];
-    /** Current branch name (simple-git status `.current`), or undefined when
-     *  detached / no commits yet. */
+    /** Current branch, also before the first commit; undefined when detached (also during a rebase). */
     branch?: string;
+    /** Git's plain English text when the read failed; the lists are then empty. */
+    error?: string;
 }
 
 /** Repository refs for the Git Tree "Branches & Tags" panel. */
@@ -110,6 +111,26 @@ export interface GitRefs {
     remoteBranches: string[];
     /** Tag names, e.g. "v1.0.0". */
     tags: string[];
+    /** Git's plain English text when the read failed; the lists are then empty. */
+    error?: string;
+}
+
+/** Result of a `git log` query. */
+export interface GitLogResult {
+    commits: GitCommit[];
+    /** Hash of all refs and worktree HEADs, taken before the log. Whole history (`all`) only; absent on error. */
+    refsKey?: string;
+    /** `knownRefsKey` still holds: `commits` is empty and the caller keeps its list. */
+    unchanged?: true;
+    /** Git's plain English text when the read failed; the list is then empty. */
+    error?: string;
+}
+
+/** Files changed by one commit. */
+export interface GitCommitFilesResult {
+    files: GitFileChange[];
+    /** Git's plain English text when the read failed; the list is then empty. */
+    error?: string;
 }
 
 /** Options for `git fetch`. */
@@ -134,8 +155,6 @@ export interface GitPushOptions {
     remote?: string;
     /** Local branch to push. Defaults to the current branch. */
     branch?: string;
-    /** Pass `-u` to set the upstream tracking reference (first push of a new branch). */
-    setUpstream?: boolean;
 }
 
 /** Result of a `git push` operation. Extends `GitMutationResult`
