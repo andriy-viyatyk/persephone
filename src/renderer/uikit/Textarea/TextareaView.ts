@@ -17,7 +17,7 @@ export interface TextareaOwnProps {
     disabled?: boolean;
     /** Read-only — shows content, suppresses editing, NOT dimmed. */
     readOnly?: boolean;
-    /** Single-line mode — Enter is suppressed; newlines in pasted text are stripped. Default: false. */
+    /** Single-line mode — Enter never inserts a line (Ctrl/Cmd+Enter is left to the host); newlines in pasted text are stripped. Default: false. */
     singleLine?: boolean;
     /** Minimum height in px (the control reserves at least this much vertical space). */
     minHeight?: number;
@@ -204,6 +204,7 @@ export class TextareaView extends VanillaView<TextareaProps> {
                 this.listen(this.root, "input", this.handleInput),
                 this.listen(this.root, "paste", this.handlePaste),
                 this.listen(this.root, "keydown", this.handleKeyDown),
+                this.listen(this.root, "beforeinput", this.handleBeforeInput),
             ];
         } else {
             this.detachEditableListeners();
@@ -279,7 +280,14 @@ export class TextareaView extends VanillaView<TextareaProps> {
     private readonly handleKeyDown = (event: KeyboardEvent): void => {
         this.props.onKeyDown?.(event);
         if (event.defaultPrevented) return;
-        if (this.props.singleLine && event.key === "Enter") {
+        if (this.props.singleLine && event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
+            event.preventDefault();
+        }
+    };
+
+    /** Stops the line break of a modified Enter that no host handled. */
+    private readonly handleBeforeInput = (event: InputEvent): void => {
+        if (this.props.singleLine && (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph")) {
             event.preventDefault();
         }
     };

@@ -63,22 +63,25 @@ export async function startRecording(owner: WebContents, region: RecordingRegion
     preparePath(directory());
     // Reserve synchronously so concurrent start requests cannot both pass the owner check.
     byOwner.set(owner.id, id);
+    // Watched from the reservation: the window can reload while the partial file is being opened.
+    const stop = onWebContentsGone(owner, () => { void cancelRecordingsForOwner(owner.id); });
     let handle: fs.promises.FileHandle;
     try {
         handle = await fs.promises.open(partialPath, "wx");
     } catch (error: unknown) {
+        stop();
         if (byOwner.get(owner.id) === id) byOwner.delete(owner.id);
         throw error;
     }
-    if (owner.isDestroyed()) {
+    if (owner.isDestroyed() || byOwner.get(owner.id) !== id) {
+        stop();
         await handle.close();
         await fs.promises.rm(partialPath, { force: true });
         if (byOwner.get(owner.id) === id) byOwner.delete(owner.id);
         throw new Error("The Persephone window is unavailable.");
     }
-    const entry: RecordingEntry = { id, ownerId: owner.id, partialPath, finalPath: undefined, handle, writeChain: Promise.resolve() };
+    const entry: RecordingEntry = { id, ownerId: owner.id, partialPath, finalPath: undefined, handle, writeChain: Promise.resolve(), stopOwnerLifecycle: stop };
     byId.set(id, entry);
-    entry.stopOwnerLifecycle = onWebContentsGone(owner, () => { void cancelRecordingsForOwner(owner.id); }, { events: ["destroyed", "render-process-gone"] });
     armRecordingMediaGrant(owner.id);
     return { recordingId: id, chromeMediaSourceId: browserWindow.getMediaSourceId(), path: partialPath };
 }
@@ -110,10 +113,10 @@ export async function cancelRecording(ownerId: number, recordingId: string): Pro
 
 export async function cancelRecordingsForOwner(ownerId: number): Promise<void> {
     const id = byOwner.get(ownerId);
-    if (id) {
-        const entry = byId.get(id);
-        if (entry) await removePartial(entry);
-        else byOwner.delete(ownerId);
-    }
+    const entry = id ? byId.get(id) : undefined;
+    // removePartial clears the media grant before its first await; clearing it again afterwards
+    // could revoke a grant that a new document of this window has armed in the meantime.
+    if (entry) return removePartial(entry);
+    byOwner.delete(ownerId);
     clearRecordingMediaGrant(ownerId);
 }

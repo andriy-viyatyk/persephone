@@ -55,8 +55,8 @@ fixing**.
 | [EDC-B4](code-review-2026-12-21/08-editors-content.md) | Added or deleted grid rows revert after Compare mode. | Fixed (EPIC-256) |
 | [EDC-B5](code-review-2026-12-21/08-editors-content.md) | CSV with a header: duplicate headers and extra fields are dropped on edit. | Fixed (EPIC-256) |
 | [PLAT-B1](code-review-2026-12-21/02-board-platform.md) | An interrupted write breaks a board's storage: every later read fails. | Fixed (EPIC-257) |
-| [PLAT-B2](code-review-2026-12-21/02-board-platform.md) | A page move that fails half way loses the tab (rare). Also MAIN-B19. | Traced |
-| [MAIN-B1](code-review-2026-12-21/01-main-services.md) | Starting Persephone twice quickly can overwrite the saved window list, so other windows are not restored. | Traced |
+| [PLAT-B2](code-review-2026-12-21/02-board-platform.md) | A page move that fails half way loses the tab (rare). Also MAIN-B19. | Fixed (EPIC-263) |
+| [MAIN-B1](code-review-2026-12-21/01-main-services.md) | Starting Persephone twice quickly can overwrite the saved window list, so other windows are not restored. | Fixed (EPIC-263) |
 
 ### 2.2 Privacy and security
 
@@ -231,7 +231,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
   B13). SCR-4 and SCR-5 were not needed for them.
 - **2.4 Dialogs and focus: done** in [EPIC-262](../epics/EPIC-262.md): UI-1, UI-2 and UI-4, with all open UI-B bugs (B5 to B16). The publish
   dialog keeps its own scaffolding. (UI-B1 to B4: done in EPIC-253.)
-- **2.5 App and service lifecycle:** MAIN-1, PLAT-1, PLAT-2, CORE-8.
+- **2.5 App and service lifecycle:** first half **done** in [EPIC-263](../epics/EPIC-263.md): MAIN-1, MAIN-6 and CORE-8, with MAIN-B1, B7, B11, B18, B19,
+  B21, B23, B25, PLAT-B2, PLAT-B14 and CORE-B9, B16, B17, B20, B21. Open: PLAT-1, PLAT-2 and the other MAIN and PLAT bugs.
 - **2.6 Working-copy Git:** MAIN-2, EDT-4. Fixes silent failures and non-ASCII names.
 - **2.7 Automation sessions and actions:** AUT-1, AUT-5.
 
@@ -325,9 +326,9 @@ Severity and status are the area report's own. §2 says which ones were checked 
 
 | ID | Severity | Status | Bug |
 |---|---|---|---|
-| [MAIN-B1](code-review-2026-12-21/01-main-services.md) | High | Confirmed | A second launch during startup creates a window before the saved windows are loaded |
+| [MAIN-B1](code-review-2026-12-21/01-main-services.md) | High | Fixed (EPIC-263) | A second launch during startup creates a window before the saved windows are loaded |
 | [PLAT-B1](code-review-2026-12-21/02-board-platform.md) | High | Fixed (EPIC-257) | Board storage is written in place, so an interrupted write destroys all of a board's data |
-| [PLAT-B2](code-review-2026-12-21/02-board-platform.md) | High | Confirmed | A page move that fails after the source gave the page up loses the tab |
+| [PLAT-B2](code-review-2026-12-21/02-board-platform.md) | High | Fixed (EPIC-263) | A page move that fails after the source gave the page up loses the tab |
 | [CAT-B1](code-review-2026-12-21/03-catalogs-tools.md) | High | Fixed (EPIC-259) | Removing a toolset that was published in place breaks all toolset catalog functions for good |
 | [CAT-B2](code-review-2026-12-21/03-catalogs-tools.md) | High | Fixed (EPIC-259) | Release always fails for a toolset or site extension that was installed from a catalog |
 | [CORE-B1](code-review-2026-12-21/04-renderer-core.md) | High | Fixed (EPIC-255) | Unsaved edits to a non-UTF-8 file come back as garbage after a restart, tab move or duplicate |
@@ -359,13 +360,13 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [MAIN-B4](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | A commit's file list is wrong for non-ASCII names, merges and renames |
 | [MAIN-B5](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | One unreadable file stops the whole file search |
 | [MAIN-B6](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Changing the Tor SOCKS port breaks every Tor page |
-| [MAIN-B7](code-review-2026-12-21/01-main-services.md) | Medium | Plausible | The 2-second force-close can destroy a window that is still saving |
+| [MAIN-B7](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-263) | The 2-second force-close can destroy a window that is still saving |
 | [MAIN-B8](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-257) | The file that lists a window's tabs is written in place |
 | [MAIN-B9](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-257) | `JsonFileStore` treats an unreadable file as empty, then the next save replaces it |
 | [MAIN-B12](code-review-2026-12-21/01-main-services.md) | Medium | Confirmed | Seeking in an HTTP video leaves upstream connections open |
 | [MAIN-B13](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-252) | Video headers are sent to another site after a redirect |
 | [MAIN-B16](code-review-2026-12-21/01-main-services.md) | Medium | Plausible | Clipboard history can store content marked "do not store" |
-| [MAIN-B19](code-review-2026-12-21/01-main-services.md) | Medium | Plausible | A failed page move loses the page |
+| [MAIN-B19](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-263) | A failed page move loses the page |
 | [MAIN-B20](code-review-2026-12-21/01-main-services.md) | Medium | Fixed (EPIC-252) | Terminal lookup prefers a program in the current folder |
 | [PLAT-B3](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | Reloading a window leaves its old board frames alive in main |
 | [PLAT-B4](code-review-2026-12-21/02-board-platform.md) | Medium | Confirmed | A capture source can be stopped under a consumer that just joined it |
@@ -385,14 +386,14 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CAT-B10](code-review-2026-12-21/03-catalogs-tools.md) | Medium | Fixed (EPIC-259) | Install records can be lost when two writes overlap |
 | [CORE-B7](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | A modified tab whose draft is missing opens empty, and saving it empties the file |
 | [CORE-B8](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | A failed draft write counts as success, and a running one is not awaited |
-| [CORE-B9](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Slow navigation in a page can replace the wrong editor and drop its edits |
+| [CORE-B9](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-263) | Slow navigation in a page can replace the wrong editor and drop its edits |
 | [CORE-B10](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-255) | Characters the file's encoding cannot hold are saved as `?` |
 | [CORE-B12](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | A compressed response that is cut off never finishes |
 | [CORE-B13](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-254) | Git Tree, Mneme, board and toolset links fail for paths outside Latin-1 |
 | [CORE-B14](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-257) | A settings file with a syntax error is replaced by defaults at the next settings change |
 | [CORE-B15](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-257) | The open-tabs file is not written atomically, and an unreadable one is overwritten |
-| [CORE-B16](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | Closing to the tray while tabs are still restoring leaves them loading forever |
-| [CORE-B17](code-review-2026-12-21/04-renderer-core.md) | Medium | Confirmed | After a tab moves to another window, its old model stays alive and can overwrite the draft |
+| [CORE-B16](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-263) | Closing to the tray while tabs are still restoring leaves them loading forever |
+| [CORE-B17](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-263) | After a tab moves to another window, its old model stays alive and can overwrite the draft |
 | [CORE-B18](code-review-2026-12-21/04-renderer-core.md) | Medium | Fixed (EPIC-259) | Cut and paste of an item onto itself through two trees deletes it |
 | [BRW-B2](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-252) | Content opened out of a private page becomes an ordinary page that is saved to disk |
 | [BRW-B3](code-review-2026-12-21/05-browser.md) | Medium | Fixed (EPIC-260) | An Incognito or Tor session outlives its page when the page moves to another window or its window closes |
@@ -461,20 +462,20 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [UI-B11](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-262) | Closed tabs stay in memory |
 | [UI-B13](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-262) | Toast messages are dropped without being shown, and their promise never settles |
 | [MAIN-B10](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-257) | A failed save of `openWindows.json` leaves a window that cannot be closed |
-| [MAIN-B11](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | After a cancelled quit, close-to-tray stops working |
+| [MAIN-B11](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | After a cancelled quit, close-to-tray stops working |
 | [MAIN-B14](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | Two videos opened at the same moment break the video server |
 | [MAIN-B15](code-review-2026-12-21/01-main-services.md) | Low | Plausible | A video session expires while its page is still open |
 | [MAIN-B17](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | The clipboard watcher's "no answer" check never fires |
-| [MAIN-B18](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | Waiting for a window that never becomes ready has no limit |
-| [MAIN-B21](code-review-2026-12-21/01-main-services.md) | Low | Plausible | Named-profile launches can fail or open an extra page |
-| [MAIN-B22](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | Script workers can hang their caller and outlive their window |
-| [MAIN-B23](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | A renderer reload leaves commands, Tor leases and searches running |
+| [MAIN-B18](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | Waiting for a window that never becomes ready has no limit |
+| [MAIN-B21](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | Named-profile launches can fail or open an extra page |
+| [MAIN-B22](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-261) | Script workers can hang their caller and outlive their window |
+| [MAIN-B23](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | A renderer reload leaves commands, Tor leases and searches running |
 | [MAIN-B24](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | Changes to `.asar` files are dropped by path watching |
-| [MAIN-B25](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | A failed update check counts as done |
+| [MAIN-B25](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-263) | A failed update check counts as done |
 | [PLAT-B11](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | Boards trusted long ago show a permission change that does not exist |
 | [PLAT-B12](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | A second full-quality consumer is refused while the microphone restarts (US-2437, uncommitted) |
 | [PLAT-B13](code-review-2026-12-21/02-board-platform.md) | Low | Plausible | The microphone can stay on after its last consumer left during a restart (US-2437, uncommitted) |
-| [PLAT-B14](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | `requestRenderer` ignores its timeout and signal until the window is ready |
+| [PLAT-B14](code-review-2026-12-21/02-board-platform.md) | Low | Fixed (EPIC-263) | `requestRenderer` ignores its timeout and signal until the window is ready |
 | [PLAT-B15](code-review-2026-12-21/02-board-platform.md) | Low | Plausible | A window reload aborts a resumable channel as "cancelled", not "detached" |
 | [PLAT-B16](code-review-2026-12-21/02-board-platform.md) | Low | Plausible | The end of a shell's output can be lost when it exits under backpressure |
 | [PLAT-B17](code-review-2026-12-21/02-board-platform.md) | Low | Confirmed | `storage.get()` breaks on names every object has |
@@ -488,8 +489,8 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [CAT-B16](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | A disk error during a board download is an uncaught exception in main |
 | [CAT-B17](code-review-2026-12-21/03-catalogs-tools.md) | Low | Fixed (EPIC-259) | Items from a disabled repository show a hex key as their source name |
 | [CORE-B19](code-review-2026-12-21/04-renderer-core.md) | Low | Fixed (EPIC-257) | A pending settings or side-menu change is lost when the file reloads first |
-| [CORE-B20](code-review-2026-12-21/04-renderer-core.md) | Low | Confirmed | `app.fs.delete()` and `mkdir()` hide failures; a "moved" file can stay behind |
-| [CORE-B21](code-review-2026-12-21/04-renderer-core.md) | Low | Confirmed | Changing the script library folder twice quickly can leave the old folder active |
+| [CORE-B20](code-review-2026-12-21/04-renderer-core.md) | Low | Fixed (EPIC-263) | `app.fs.delete()` and `mkdir()` hide failures; a "moved" file can stay behind |
+| [CORE-B21](code-review-2026-12-21/04-renderer-core.md) | Low | Fixed (EPIC-263) | Changing the script library folder twice quickly can leave the old folder active |
 | [BRW-B13](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | Clicking a link to a blocked address sends the tab back one page |
 | [BRW-B14](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | A page can renew its free automatic download by reloading itself |
 | [BRW-B15](code-review-2026-12-21/05-browser.md) | Low | Fixed (EPIC-260) | hls.js requests with custom headers are never cancelled |

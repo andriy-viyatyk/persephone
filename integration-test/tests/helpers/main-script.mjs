@@ -1,0 +1,13 @@
+/**
+ * Run a script in the main process of the owned app and return its result.
+ *
+ * Main-process scripts are on by default only in dev builds. A production build needs the setting; it stays on
+ * in the test profile, which the runner resets for every module.
+ */
+export async function inMain(ctx, code) {
+    if (!(await ctx.app.settings.get("main.scripting.enabled"))) await ctx.app.settings.set("main.scripting.enabled", true);
+    const outcome = await ctx.app.main.script.execute(code);
+    ctx.expect({ isError: outcome.isError, error: outcome.isError ? outcome.result : undefined })
+        .toEqual({ isError: false, error: undefined });
+    return outcome.result;
+}

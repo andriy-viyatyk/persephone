@@ -985,8 +985,8 @@ Tor mode routes all webview traffic through the Tor network via a SOCKS5 proxy. 
 **Main owns the life of a private session** (`src/main/browser/private-session.ts`, Tor and Incognito
 alike). `tor:arm`, `tor:start` and `browser-network:apply` open the partition for the calling window;
 `tor:stop` / `browser-network:release` end it, and so does that window being destroyed, crashing or
-reloading. A page moved to another window is released in the source window
-(`EditorModel.releaseMovedOut`, overridden by `BrowserEditor`) and gets a new partition in the target.
+reloading. A page moved to another window is disposed in the source window (with `EditorModel.movedOut` set)
+and gets a new partition in the target.
 An ended partition is refused by a late arm, start or apply.
 
 **An ended session is emptied, never set direct.** The in-memory `Session` outlives the page, so the
@@ -1226,7 +1226,7 @@ The `clearCache` IPC handler runs four operations in parallel:
 
 Skipped for incognito and Tor pages since they use non-persistent partitions (no `persist:` prefix = memory-only).
 
-**Disposal lifecycle:** `page.dispose()` is called from the `onClose` callback in `PagesModel.ts`, which fires when the user closes a tab. The `movePageOut` flow (tab transfer to another window) calls `detachPage()` first, which clears `onClose`, so the page is not disposed; it then calls `releaseMovedOut()` on each editor. `BrowserEditor` disposes itself there, but keeps the profile caches, which the page in the target window is using.
+**Disposal lifecycle:** `page.dispose()` is called from the `onClose` callback in `PagesModel.ts`, which fires when the user closes a tab, and by `PageTransfer` for a page that moved to another window. For a moved page `BrowserEditor` has `movedOut` set, and keeps the profile caches and unsaved downloads, which the page in the target window uses.
 
 ## Link Integration
 

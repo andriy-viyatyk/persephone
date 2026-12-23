@@ -1,4 +1,5 @@
 import { test } from "../../../lib/context.mjs";
+import { lockFile } from "../../helpers/lock-file.mjs";
 
 const password = "US-2031 test password";
 
@@ -320,4 +321,25 @@ export default [
             await ctx.app.fs.removeDir(root, true);
         }
     }),
+
+
+    test("Small faults: a script learns that delete and mkdir failed", async (ctx) => {
+        const root = testFolder(ctx, "small-faults");
+        const held = ctx.fixture("us-2031/small-faults/held.txt");
+        const rejects = (call) => call.then(() => false, () => true);
+        let release;
+        try {
+            await ctx.app.fs.write(held, "held\n");
+            release = await lockFile(held, "Read");
+            ctx.expect(await rejects(ctx.app.fs.delete(held))).toBe(true);
+            ctx.expect(await ctx.app.fs.exists(held)).toBe(true);
+            ctx.expect(await rejects(ctx.app.fs.mkdir(`${held}/sub`))).toBe(true);
+            ctx.expect(await rejects(ctx.app.fs.mkdir(held))).toBe(true);
+            ctx.expect(await rejects(ctx.app.fs.delete(`${root}/missing.txt`))).toBe(false);
+            ctx.expect(await rejects(ctx.app.fs.mkdir(root))).toBe(false);
+        } finally {
+            if (release) await release();
+            await ctx.app.fs.removeDir(root, true);
+        }
+    }, { requires: ["windows"] }),
 ];

@@ -1,10 +1,10 @@
 import { openWindows } from "../../open-windows";
 import type { OpenWindowData } from "../../open-windows";
 import { errMessage } from "../../../shared/utils";
+import { isCoded } from "../../../shared/coded-error";
+import { WINDOW_READY_TIMEOUT_MS } from "../../window-readiness";
 import { normalizeWindowName } from "../../window-names";
 import { markRunnerWindow } from "../../test-mode/runner-windows";
-
-const WINDOW_READY_TIMEOUT = 30_000;
 
 interface TestWindowIdentity { index: number; windowId: number; name?: string; }
 
@@ -20,7 +20,7 @@ export class TestWindowOperations {
         this.created.set(this.key(identity), identity);
         markRunnerWindow(record.window?.window);
         try {
-            await waitForWindow(record, WINDOW_READY_TIMEOUT);
+            await this.waitForWindow(identity.index);
             this.assertLive(identity);
             return identity;
         } catch (error) {
@@ -69,8 +69,7 @@ export class TestWindowOperations {
         if (existing) {
             const identity = this.liveIdentity(existing);
             if (!identity) throw new Error(`Window name "${name}" is reserved by a closed window. Open or rename that window before reusing the name.`);
-            const readyRecord = existing;
-            await waitForWindow(readyRecord, WINDOW_READY_TIMEOUT);
+            await this.waitForWindow(existing.index);
             this.assertLive(identity);
             return { ...identity, name, created: false };
         }
@@ -80,7 +79,7 @@ export class TestWindowOperations {
         markRunnerWindow(record.window?.window);
         try {
             this.windows.setWindowName(identity.index, name);
-            await waitForWindow(record, WINDOW_READY_TIMEOUT);
+            await this.waitForWindow(identity.index);
             this.assertLive(identity);
             this.created.delete(this.key(identity));
             return { ...identity, name, created: true };
@@ -97,6 +96,17 @@ export class TestWindowOperations {
         this.assertLive(identity);
         this.windows.disposeTestWindow(index, windowId);
         this.created.delete(this.key(identity));
+    }
+
+    private async waitForWindow(index: number): Promise<void> {
+        try {
+            await this.windows.waitUntilReady(index, { timeoutMs: WINDOW_READY_TIMEOUT_MS });
+        } catch (error: unknown) {
+            if (!isCoded(error)) throw error;
+            throw new Error(error.code === "timeout"
+                ? "The test window did not become ready before the startup timeout."
+                : "The test window was closed or replaced; the run stopped.", { cause: error });
+        }
     }
 
     private assertLive(identity: TestWindowIdentity): void {
@@ -119,12 +129,4 @@ export class TestWindowOperations {
     }
 
     private key(identity: TestWindowIdentity): string { return `${identity.index}:${identity.windowId}`; }
-}
-
-function waitForWindow(record: OpenWindowData, timeout: number): Promise<void> {
-    if (!record.whenReady) return Promise.reject(new Error("The test window did not expose a readiness signal."));
-    return new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("The test window did not become ready before the startup timeout.")), timeout);
-        record.whenReady?.then(() => { clearTimeout(timer); resolve(); }, (error: unknown) => { clearTimeout(timer); reject(error); });
-    });
 }

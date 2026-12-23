@@ -323,12 +323,13 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   │   ├── RecoveryPlaceholder.ts  # Failed-restore descriptor, retry/close coordination and cache protection
 │   │   ├── StartupPageRestore.ts    # Startup placeholders, renderer-ready gate (acknowledgeWindowReady), retryPage, whenRestored
 │   │   ├── PageRecovery.ts          # Identity-checked recovery-page reconstruction and replacement
+│   │   ├── PageTransfer.ts          # Page move between windows (source and target ends) and Duplicate
 │   │   ├── SecondaryViewsModel.ts  # Reactive sidebar layout state (open, width, activePanel)
 │   │   ├── panel-key.ts            # Composite panel-key helpers (`${editorId}::${panelId}`)
 │   │   ├── PagesModel.ts           # Base: state, subscriptions, composes submodels
 │   │   ├── PagesQueryModel.ts      # Queries: page lookup and normalized file identity
 │   │   ├── PagesNavigationModel.ts # Navigation: show, focus, next/prev
-│   │   ├── PagesLifecycleModel.ts  # Lifecycle: create/open/close, transfer, retry; generic open interceptors
+│   │   ├── PagesLifecycleModel.ts  # Lifecycle: create/open/close, retry; generic open interceptors
 │   │   ├── standalone-pages.ts     # Fixed-ID page registry and custom page builders
 │   │   ├── PageNavigator.ts        # navigatePageTo — named steps, same-file reveal, existing page navigation
 │   │   ├── NavBackStack.ts         # Markdown back-nav stack owned by the page (persisted)
@@ -1231,7 +1232,8 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 │   ├── certificates.ts     # Exact SHA-256 fingerprint allowlist for owned test-instance certificate errors
 │   ├── init-suite.ts       # Copies the offline starter suite without overwriting existing files
 │   └── media-capture.ts    # Fake media switches and optional file-backed audio input for test instances
-├── main-services.ts        # Ordered app-level service startup, phase boundaries, and reverse disposal
+├── main-services.ts        # Ordered app-level service startup, phase boundaries, and the disposer list
+├── app-lifecycle.ts        # Start, quit and disposal state: held launches, quit cancel, one disposal
 ├── keep-screen-awake.ts    # App-wide display-sleep blocker owner and status broadcast
 ├── capability-client.ts    # Per-caller-owner capability list/get/invoke client
 ├── capability-router.ts    # Main capability resolution, authorization, limits and dispatch
@@ -1250,6 +1252,8 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── application-profile.ts  # Profile argument validation and main-process profile identity
 ├── windows-env.ts          # Windows env backfill — reconstructs missing standard folder/system vars (APPDATA, LOCALAPPDATA, ProgramFiles*, …) at startup so child processes get a full env even when the app was launched from a degraded shell; win32-only, backfill-only
 ├── open-window.ts          # Window creation and composition of per-window collaborators
+├── window-readiness.ts     # Whether one window's renderer can take work, and the wait for it
+├── window-close.ts         # Close handshake of one window: phases and limits
 ├── window-platform-policy.ts # Compositor-aware window readiness and bounds persistence policy
 ├── voice-typing-controller.ts # Per-window voice-typing shortcuts, session state and captured-target text insertion
 ├── open-windows.ts         # Multi-window management and broadcasting
@@ -1438,7 +1442,7 @@ transformer factories, `scheme-registry.ts` owns platform/script URL-scheme hook
 ├── tray-service-windows.ts # Windows tray backend (always available)
 ├── tray-service-linux.ts   # Linux tray backend (StatusNotifier host probe)
 ├── drag-model.ts           # Tab drag between windows
-├── page-move.ts            # Generic cross-window page move (hands board owners off through BoardOwnerLifetime)
+├── page-move.ts            # Page move between windows: target first, then give up, accept, settle
 ├── e-store.ts              # Electron store wrapper
 ├── dialog-folder-memory.ts # Last-used folder per native dialog kind (open/save/folder), persisted in electronStore under dialog.lastDir.<kind>; resolveDefaultPath applies the precedence, rememberDirFromPick records a completed pick
 ├── fileIconCache.ts        # File icon caching

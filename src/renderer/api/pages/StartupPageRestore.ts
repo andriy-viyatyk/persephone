@@ -20,7 +20,6 @@ function waitForFirstPaint(): Promise<void> {
 export class StartupPageRestore {
     private readonly placeholders = new Map<string, PageModel>();
     private releaseRequested = false;
-    private closed = false;
     private settledResolve: () => void = () => {};
     private settledPromise: Promise<void> = Promise.resolve();
     private readyResolve: () => void = () => {};
@@ -32,7 +31,7 @@ export class StartupPageRestore {
     }
 
     begin(descriptors: PageDescriptor[]): PageModel[] {
-        if (this.placeholders.size || this.closed) return [];
+        if (this.placeholders.size) return [];
         let resolve: () => void = () => {};
         this.settledPromise = new Promise<void>((done) => { resolve = done; });
         this.settledResolve = resolve;
@@ -54,10 +53,9 @@ export class StartupPageRestore {
         return [...this.placeholders.values()];
     }
 
-    /** Resolves when restore settled and the window was acknowledged; false when the window closed first. */
-    async whenRestored(): Promise<boolean> {
+    /** Resolves when restore settled and the window was acknowledged. */
+    async whenRestored(): Promise<void> {
         await Promise.all([this.settledPromise, this.readyPromise]);
-        return !this.closed;
     }
 
     /** The window-ready handshake: main learns the renderer can take work after the first paint. Not used by a
@@ -76,7 +74,6 @@ export class StartupPageRestore {
     private release(): void {
         this.releaseRequested = true;
         this.markReady();
-        if (this.closed) return;
         for (const [id, page] of this.placeholders) {
             if (page.recovery?.isInvalidated) {
                 this.complete(id);
@@ -148,16 +145,6 @@ export class StartupPageRestore {
         finally {
             if (timeout) clearTimeout(timeout);
             if (abort && signal) signal.removeEventListener("abort", abort);
-        }
-    }
-
-    close(): void {
-        this.closed = true;
-        this.markReady();
-        for (const [id, page] of this.placeholders) {
-            page.restore.cancel();
-            void page.recovery?.cancel();
-            this.complete(id);
         }
     }
 

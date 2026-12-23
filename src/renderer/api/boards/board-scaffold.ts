@@ -51,7 +51,8 @@ async function generateBoardAuthoringGuide(assetsRoot: string, boardRoot: string
         await fs.write(temporaryPath, content);
         await fs.rename(temporaryPath, boardGuidePath);
     } catch (err) {
-        await fs.delete(temporaryPath);
+        // A leftover temp file must not replace the real error.
+        await fs.delete(temporaryPath).catch((): void => undefined);
         console.error("Failed to generate the blank-board CLAUDE.md from assets/guides/agents/boards/index.md.", err);
         throw err;
     }

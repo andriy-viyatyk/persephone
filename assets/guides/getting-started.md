@@ -156,7 +156,7 @@ Text Editor.
 
 ## Checking for Updates
 
-Persephone checks for updates once every 24 hours and notifies you; it never installs updates automatically. **Download** opens the Windows setup `.exe` or Linux `.deb`. **Open release page** is shown when no matching installer asset is available.
+Persephone checks for updates once every 24 hours and notifies you; it never installs updates automatically. A check that fails is tried again. **Download** opens the Windows setup `.exe` or Linux `.deb`. **Open release page** is shown when no matching installer asset is available.
 
 To manually check for updates:
 1. Click the app button (persephone icon) in the top-left corner to open the Menu Bar

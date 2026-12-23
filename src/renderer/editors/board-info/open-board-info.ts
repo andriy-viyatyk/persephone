@@ -34,7 +34,7 @@ export async function transitionPageToBoardInfo(
 ): Promise<void> {
     const old = page.mainEditor;
     const hostTrait = old?.traits.get(CONTENT_HOST_TRAIT);
-    if (old && !hostTrait && !(await old.confirmRelease())) return; // simple/board-view veto
+    if (old && !hostTrait && !(await page.leave.ask(old))) return; // simple/board-view veto
     const model = new BoardInfoEditorModel(
         new TComponentState({
             ...getDefaultBoardInfoEditorState(),

@@ -156,4 +156,20 @@ export default [
             await closeOwnedPages(ctx, [...createdPages, pageId]);
         }
     }),
+
+
+    test("Small faults: a tab context menu is a menu", async (ctx) => {
+        let pageId;
+        try {
+            const page = await openTextPage(ctx, "us-2500/menu-type", "menu.txt", "text\n");
+            pageId = page.id;
+            await openTabMenu(ctx, page.id);
+            ctx.expect(await ctx.call("window.screen.evaluate",
+                [`() => document.querySelector('[data-name="app-popup-menu"]')?.dataset.type`], { dialog: true })).toBe("menu");
+        } finally {
+            await closeTabMenu(ctx);
+            await closeOwnedPages(ctx, [pageId]);
+            await ctx.app.fs.removeDir(ctx.fixture("us-2500/menu-type"), true);
+        }
+    }),
 ];

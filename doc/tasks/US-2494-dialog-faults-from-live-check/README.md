@@ -15,3 +15,5 @@ there before that epic.
 
 Also seen in the code, not checked live: `PopoverView.applyProps` sets `data-type` back to `popover` on every update, so an updated menu loses
 `data-type="menu"`, which `MenuView` uses to recognize a press inside a submenu.
+
+Items 1, 3, 4 and the `data-type` note are done in [US-2500](../US-2500-small-core-and-dialog-faults/README.md). Item 2 (header icons) stays here.

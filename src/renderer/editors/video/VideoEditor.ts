@@ -157,7 +157,8 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
         if (!destination) return;
         await this.submitUrl(destination);
         this.state.update((state) => { state.filePath = destination; });
-        await deleteTemporary(sourcePath);
+        // The copy is saved; the seven-day startup cleanup removes a temporary file left behind.
+        await deleteTemporary(sourcePath).catch((): void => undefined);
     };
 
     discardTemporaryRecording = async (): Promise<void> => {
@@ -268,10 +269,10 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
 
     /** Clean up streaming server sessions when the editor tab is closed. */
     async dispose(): Promise<void> {
-        // Dispose runs when the page is closed or navigated away — not on app quit, window
-        // close or a cross-window tab move — so an unsaved recording is deleted here, while a
-        // restored page keeps its file. Startup cleanup still removes leftovers after 7 days.
-        const unsavedRecording = this.isTemporaryRecording ? this.filePath : undefined;
+        // Dispose runs when the page is closed or navigated away, so an unsaved recording is deleted here;
+        // a page that moved to another window and a restored page keep their file. Startup cleanup still
+        // removes leftovers after 7 days.
+        const unsavedRecording = !this.movedOut && this.isTemporaryRecording ? this.filePath : undefined;
         this.viewPort.clear();
         try {
             await this.streamSession.dispose();

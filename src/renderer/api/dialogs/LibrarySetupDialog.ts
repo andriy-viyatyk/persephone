@@ -8,6 +8,7 @@ import { api } from "../../../ipc/renderer/api";
 import { showDialog } from "./dialogs-state";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
+import { isArchivePath } from "../../core/utils/file-path";
 
 export const librarySetupDialogId = Symbol("librarySetupDialog");
 
@@ -50,7 +51,8 @@ export class LibrarySetupDialogModel extends TDialogModel<LibrarySetupDialogStat
         const trimmed = folderPath.trim();
         if (!trimmed) return; // before runBusy: an empty field must not set the flag
         await this.runBusy("linking", async () => {
-            if (!await fs.exists(trimmed)) await fs.mkdir(trimmed);
+            // Creates the folder or proves that it is one. An archive path keeps the check, so the archive is not rewritten.
+            if (!isArchivePath(trimmed) || !await fs.exists(trimmed)) await fs.mkdir(trimmed);
             if (!this.isLive) return;
             if (copyExamples) await copyExampleScripts(trimmed);
             if (!this.isLive) return;

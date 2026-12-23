@@ -22,6 +22,11 @@
         display: contents;
     }
 
+    /* A dialog waits for the user and is modal itself. */
+    [data-type="progress-overlay"][data-dialog-open] [data-part="blocking"] {
+        display: none;
+    }
+
     [data-type="progress-overlay"] [data-part="header"] {
         position: absolute;
         top: 0;

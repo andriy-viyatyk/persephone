@@ -197,6 +197,8 @@ async function stopMcpHttpServerInternal(): Promise<void> {
             statusChanged();
             resolve();
         });
+        // A client's kept-alive connection must not hold the close, and so the app's exit.
+        httpServer.closeAllConnections();
     });
 }
 

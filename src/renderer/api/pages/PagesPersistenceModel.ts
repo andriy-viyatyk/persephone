@@ -5,7 +5,7 @@ import type {
     WindowState,
 } from "../../../shared/persistence";
 import { openFilesNameTemplate } from "../../../shared/constants";
-import { keepAside } from "../../../shared/node/durable-file";
+import { keepAside, readDataFile } from "../../../shared/node/durable-file";
 import { decodeBuffer } from "../../core/utils/text-encoding";
 import { onDataPath } from "../data-files";
 import { readOrKeepAside, reportDamaged, reportLocked, reportSaveFailed } from "../data-file-report";
@@ -78,13 +78,21 @@ export class PagesPersistenceModel {
         await this.writeState();
     };
 
-    /** Write the window state as it is now. */
-    writeState = async (): Promise<void> => {
-        if (!this.restored || appWindow.isEphemeral) return;
+    /**
+     * Write the window state as it is now. False when the file may not be written: the restore has not
+     * finished, or an unread session could not be kept aside. A window that keeps no state answers true.
+     */
+    writeState = async (): Promise<boolean> => {
+        if (appWindow.isEphemeral) return true;
+        if (!this.restored) return false;
 
         const { pages, leftRight } = this.model.state.get();
-        const pageDescriptors: PageDescriptor[] = pages.map((p) => p.getDescriptor()).filter(isPersistedPage);
-        const written = new Set(pageDescriptors.map((descriptor) => descriptor.id));
+        const pageDescriptors: PageDescriptor[] = this.model.pageTransfer
+            .withDeparting(pages.map((p) => p.getDescriptor()))
+            .filter(isPersistedPage);
+        const written = new Set(pageDescriptors
+            .filter((descriptor) => descriptor.movingTo === undefined)
+            .map((descriptor) => descriptor.id));
         const activePageId = this.model.query.activePage?.id;
         const storedState: WindowState = {
             schemaVersion: 4,
@@ -93,11 +101,19 @@ export class PagesPersistenceModel {
             activePageId: activePageId && written.has(activePageId) ? activePageId : undefined,
         };
 
-        if (this.sessionUnread && !(await this.keepUnreadSession())) return;
+        if (this.sessionUnread && !(await this.keepUnreadSession())) return false;
         await appFs.saveDataFile(
             openFilesNameTemplate,
             JSON.stringify(storedState, null, 4),
         );
+        return true;
+    };
+
+    /** Another window's state, or `undefined` when it cannot be read; that file is never moved aside. */
+    readWindowState = async (windowIndex: number): Promise<Partial<WindowState> | undefined> => {
+        const filePath = await appFs.dataFileName(openFilesNameTemplate.replace("{windowIndex}", String(windowIndex)));
+        const read = await onDataPath(filePath, () => readDataFile(filePath, parseWindowState));
+        return read.status === "ok" ? read.value : undefined;
     };
 
     private keepUnreadSession = async (): Promise<boolean> => {
@@ -138,7 +154,8 @@ export class PagesPersistenceModel {
         if (read.status !== "ok" || !read.value) return;
         const data = read.value;
         if (data.schemaVersion !== 4) return;
-        await this.applyState({ ...data, pages: (data.pages ?? []).filter(isPersistedPage) } as WindowState);
+        const pages = await this.model.pageTransfer.resolveDeparting((data.pages ?? []).filter(isPersistedPage));
+        await this.applyState({ ...data, pages } as WindowState);
     };
 
     createRestoreFailedPage = (

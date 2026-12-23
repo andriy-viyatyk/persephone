@@ -621,3 +621,6 @@ export function shutdownClipboard(): void {
     sidecar.stop();
     markDisabled();
 }
+
+/** Resolves when the history writes queued so far have finished. */
+export const flushClipboardHistory = (): Promise<void> => mutationQueue.drain();

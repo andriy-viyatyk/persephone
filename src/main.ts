@@ -7,6 +7,7 @@ import { parseApplicationProfile } from "./main/application-profile";
 // could miss. No module in its graph reads userData at load time (data paths resolve lazily), so
 // the profile's setPath below still takes effect for everything.
 import { setupMainProcess } from "./main/main-setup";
+import { singleInstanceData } from "./main/launch-inputs";
 import { hasTestControllerArguments, parseInitSuiteArguments, parseTestControllerArguments } from "./main/test-mode/arguments";
 import { startTestController } from "./main/test-mode/controller";
 import { initializeTestSuite } from "./main/test-mode/init-suite";
@@ -28,7 +29,7 @@ function startWithProfile(profile: ReturnType<typeof parseApplicationProfile>): 
         // Separate taskbar group for the profile's normal windows (board windows set their own ids).
         if (isWindows) app.setAppUserModelId(`com.viyatyk.persephone.profile.${name}`);
     }
-    if (!app.requestSingleInstanceLock()) app.quit();
+    if (!app.requestSingleInstanceLock(singleInstanceData())) app.quit();
     else setupMainProcess();
 }
 

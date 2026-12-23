@@ -165,7 +165,7 @@ Channel methods may opt into page resumption with `resumable: true`. This flag i
 For a board-page caller, main derives an opaque owner key scoped to the page, caller board and
 provider registration and passes it to the provider. When the frame disappears without an
 explicit close, a resumable channel detaches and the provider can keep its session. Providers
-receive owner release when the page closes or a move fails, and should release all sessions for
+receive owner release when the page closes (or a move loses it), and should release all sessions for
 that owner. Explicit channel close still closes that session. Channels without the flag and calls
 from callers without a board-page owner retain their existing teardown behavior. The shared
 `BoardOwnerLifetime` (whose release runs the owner's `BoardOwnerScope`) coordinates releases with the page-move hand-off so source-window teardown

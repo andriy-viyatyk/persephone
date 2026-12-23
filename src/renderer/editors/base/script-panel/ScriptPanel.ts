@@ -25,32 +25,46 @@ export const defaultScriptPanelState: ScriptPanelState = {
 export class ScriptPanelModel extends TModel<ScriptPanelState> {
     id: string | undefined;
     name = "script";
-    private skipSave = false;
+    private restoring = false;
+    /** The state changed since it was last written. */
+    private unsaved = false;
     private selectionReader: (() => string) | undefined;
 
     constructor() {
         super(new TComponentState(defaultScriptPanelState));
-        this.own(this.state.subscribe(this.saveStateDebounced));
+        this.own(this.state.subscribe(() => {
+            if (this.restoring) return;
+            this.unsaved = true;
+            this.saveStateDebounced();
+        }));
     }
 
     restore = async (id: string): Promise<void> => {
         this.id = id;
         const data = await editorCache.getFile(id, this.name);
         const restored = parseObject(data) as Partial<ScriptPanelState> | undefined;
-        this.skipSave = true;
         const merged = { ...defaultScriptPanelState, ...restored };
         if (!merged.selectedScript) merged.dirty = true;
+        this.restoring = true;
         this.state.set(merged);
+        this.restoring = false;
     };
 
     private saveState = async (): Promise<void> => {
-        if (this.skipSave) {
-            this.skipSave = false;
-            return;
+        if (!this.unsaved || !this.id) return;
+        this.unsaved = false;
+        try {
+            await editorCache.saveFile(this.id, JSON.stringify(this.state.get()), this.name);
+        } catch (error) {
+            this.unsaved = true;
+            throw error;
         }
-        if (!this.id) return;
-        await editorCache.saveFile(this.id, JSON.stringify(this.state.get()), this.name);
     };
+
+    get pending(): boolean { return this.unsaved && !!this.id; }
+
+    /** Write a change that still waits for its pause. */
+    flush = (): Promise<void> => this.saveState();
 
     private saveStateDebounced = debounce(this.saveState, 300);
 

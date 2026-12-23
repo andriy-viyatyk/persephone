@@ -89,4 +89,41 @@ export default [
             await dismissAlerts(ctx);
         }
     }),
+
+
+    test("Small faults: Link Script Library keeps a folder it cannot use", async (ctx) => {
+        const folder = ctx.fixture("us-2500-library");
+        const previousPath = await ctx.app.settings.get("script-library.path");
+        const known = new Set((await ctx.app.ui.alerts.list()).map((alert) => alert.key));
+        const link = async (path) => {
+            await type(ctx, '[data-name="library-setup-folder"] input', path);
+            await ctx.call("window.screen.click", ['[data-name="library-setup-link"]'], { dialog: true });
+            // An alert, or the dialog gone: the second means the path was accepted.
+            await ctx.waitFor(async () => {
+                const alerts = await ctx.call("ui.alerts.list", [], { dialog: true });
+                const open = await dom(ctx, `() => Boolean(document.querySelector('[data-name="library-setup-dialog"]'))`);
+                const added = alerts.filter((alert) => !known.has(alert.key));
+                added.forEach((alert) => known.add(alert.key));
+                return !open || added.length > 0;
+            }, Boolean, { timeout: 5000 });
+            ctx.expect(await dom(ctx, `() => Boolean(document.querySelector('[data-name="library-setup-dialog"]'))`)).toBe(true);
+            ctx.expect(await ctx.call("settings.get", ["script-library.path"], { dialog: true })).toBe("");
+        };
+        try {
+            await closePendingDialog(ctx);
+            await ctx.app.fs.write(`${folder}/file.txt`, "a file, not a folder\n");
+            await ctx.app.settings.set("script-library.path", "");
+            await ctx.app.window.menuBar.open("script-library");
+            await ctx.app.window.screen.click('[data-name="menu-bar-content"] [data-name="script-library-setup"]');
+            await waitForDialog(ctx, "dialogs[0].buttons", (buttons) => buttons?.includes("Link"), { timeout: 5000 });
+            await ctx.call("window.screen.click", ['[data-name="library-setup-copy-examples"]'], { dialog: true });
+            await link(`${folder}/bad|name`);
+            await link(`${folder}/file.txt`);
+        } finally {
+            await closePendingDialog(ctx);
+            await ctx.app.settings.set("script-library.path", previousPath);
+            await ctx.app.window.menuBar.close();
+            await dismissAlerts(ctx);
+        }
+    }, { requires: ["windows"] }),
 ];

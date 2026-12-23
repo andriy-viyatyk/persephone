@@ -87,27 +87,36 @@ class FileSystem implements IFileSystem {
         }
     }
 
-    private _unlinkFile(filePath: string): boolean {
-        if (!this.fileExistsSync(filePath)) {
-            return true;
-        }
+    /** A missing file is done already; anything else that leaves the item there is an error. */
+    private _unlinkFile(filePath: string): void {
         try {
             nodefs.unlinkSync(filePath);
-            return true;
         } catch (err) {
-            return false;
+            if (this._isAbsent(filePath)) return;
+            throw err;
         }
     }
 
-    private _ensureDir(dirPath: string): boolean {
-        if (!this.fileExistsSync(dirPath)) {
-            try {
-                nodefs.mkdirSync(dirPath, { recursive: true });
-            } catch (err) {
-                return false;
-            }
+    private _isAbsent(filePath: string): boolean {
+        try {
+            nodefs.lstatSync(filePath);
+            return false;
+        } catch (error: unknown) {
+            const code = (error as NodeJS.ErrnoException).code;
+            return code === "ENOENT" || code === "ENOTDIR";
         }
-        return true;
+    }
+
+    private _ensureDir(dirPath: string): void {
+        try {
+            nodefs.mkdirSync(dirPath, { recursive: true });
+        } catch (err) {
+            // Some roots refuse mkdir although they are folders.
+            try {
+                if (nodefs.statSync(dirPath).isDirectory()) return;
+            } catch { /* not there */ }
+            throw err;
+        }
     }
 
     private _listDirFiles(dirPath: string, pattern?: string | RegExp): string[] {

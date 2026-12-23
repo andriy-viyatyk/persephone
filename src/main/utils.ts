@@ -133,14 +133,15 @@ export function launchOperands(argv: string[]): string[] {
     const { remainingArgs: raw } = parseApplicationProfile(stripTestInstanceOptions(argv.slice(1)));
     const operands: string[] = [];
     // Under `electron <appPath>` the first positional argument is the app path. It is not always the first
-    // operand: Chromium moves switches such as `--board=<root>` ahead of it in a second instance's command line.
+    // operand: Chromium moves switches such as `--board=<root>` ahead of it in the command line it hands to a
+    // running instance, which is read only when a second instance sent no original arguments.
     let skipAppPath = process.defaultApp;
     for (let index = 0; index < raw.length; index += 1) {
         if (raw[index] === "--board" && raw[index + 1]) {
             operands.push("--board", raw[index + 1]);
             index += 1;
         } else if (raw[index].startsWith("--board=") && raw[index].length > "--board=".length) {
-            // The attached form survives Chromium's switch reordering in a second instance's command line.
+            // The attached form survives Chromium's switch reordering.
             operands.push("--board", raw[index].slice("--board=".length));
         } else if (!raw[index].startsWith("--")) {
             if (skipAppPath) skipAppPath = false;

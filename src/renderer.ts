@@ -27,9 +27,6 @@ async function bootstrap(): Promise<(container: HTMLElement) => () => void> {
 
     // Deferred one task so the first paint follows `app.startup` and the renderer index import.
     setTimeout(() => { void app.pages.startupRestore.acknowledgeWindowReady(() => api.windowReady()); }, 0);
-    window.addEventListener("beforeunload", () => {
-        app.pages.startupRestore.close();
-    }, { once: true });
     return cont.mount;
 }
 

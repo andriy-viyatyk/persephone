@@ -129,7 +129,8 @@ export class WatchedDataFile<T> {
 
     private async begin(): Promise<void> {
         this.path = await fs.dataFileName(this.options.fileName);
-        await fs.mkdir(fpDirname(this.path));
+        // The save creates the folder too, reports and retries; a throw here would leave nothing watched or loaded.
+        await fs.mkdir(fpDirname(this.path)).catch((): void => undefined);
         this.watcher = new FileWatcher(this.path, () => {
             void this.reload().catch((error: unknown) => {
                 console.warn(`[data-file] ${this.options.fileName}: ${errMessage(error)}`);

@@ -168,11 +168,11 @@ function reapSender(senderId: number): void {
     reapJobsBySinkId(String(senderId));
 }
 
-/** Attach destroyed / crash reaping to a WebContents sink exactly once. */
+/** Attach destroyed / crash / reload reaping to a WebContents sink exactly once. */
 function wireSenderReaping(sender: WebContents): void {
     if (senderReapers.has(sender.id)) return;
     const reap = () => reapSender(sender.id);
-    const stop = onWebContentsGone(sender, reap, { events: ["destroyed", "render-process-gone"], repeat: true });
+    const stop = onWebContentsGone(sender, reap);
     senderReapers.set(sender.id, { wc: sender, stop });
 }
 

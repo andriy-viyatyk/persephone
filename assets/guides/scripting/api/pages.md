@@ -75,7 +75,7 @@ await app.pages.openFileWithDialog();
 
 ### navigatePageTo(pageId, newFilePath, options?) → `Promise<boolean>`
 
-Navigate an existing page to a different file.
+Navigate an existing page to a different file. Resolves `false` when the page does not exist, you cancel, the page is closed, or a newer navigation of the page replaced this one.
 
 Options:
 - `revealLine?: number` — scroll to this line

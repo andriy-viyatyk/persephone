@@ -5,7 +5,7 @@ import { BrowserWindow, nativeImage, type WebContents } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { EventApi } from "../ipc/api-types";
+import type { EventApi, WindowCloseResolution } from "../ipc/api-types";
 import type { EventPayload } from "../ipc/event-types";
 import { sendRendererEvent } from "../ipc/main/renderer-event-sender";
 import { debounce, errMessage } from "../shared/utils";
@@ -15,6 +15,8 @@ import { VoiceTypingController, type VoiceTypingState } from "./voice-typing-con
 import { isWindows } from "../shared/platform";
 import { WindowGeometry } from "./window-geometry";
 import { appRendererWebPreferences, loadRendererDocument } from "./renderer-window";
+import { WindowReadiness } from "./window-readiness";
+import { WindowClose } from "./window-close";
 
 export type BoardHostRootLookup = (host: string) => string | undefined;
 
@@ -27,11 +29,14 @@ export class OpenWindow {
     window: BrowserWindow;
     hostFullscreen: HostFullscreenController;
     customSession = null as Electron.Session | null;
-    canQuit = false;
-    quitTimeout: ReturnType<typeof setTimeout> | null = null;
+    readonly readiness = new WindowReadiness();
+    private readonly closing = new WindowClose({
+        readiness: this.readiness,
+        ask: () => this.send("eBeforeQuit", undefined),
+        destroy: () => this.close(),
+    });
     onClose?: (window: OpenWindow) => void;
     onCloseStart?: () => void;
-    onRendererUnavailable?: (window: OpenWindow) => void;
     private readonly voiceTypingController = new VoiceTypingController((eventName, data) => this.send(eventName, data));
     private readonly boardHostRootLookup?: BoardHostRootLookup;
     private readonly geometry: WindowGeometry;
@@ -91,47 +96,30 @@ export class OpenWindow {
 
         this.geometry.deferShowUntilReady(this.window, bounds);
 
-        this.window.webContents.on("render-process-gone", () => this.onRendererUnavailable?.(this));
+        this.window.webContents.on("render-process-gone", () => {
+            this.readiness.markGone("The window's renderer is gone.");
+            this.closing.rendererGone();
+        });
         // A new document replaces the renderer only when a main-frame navigation commits.
         // `did-start-navigation` also fires for link clicks that `will-navigate` below cancels and
         // routes elsewhere; the renderer survives those and never sends `windowReady` again.
-        this.window.webContents.on("did-navigate", () => this.onRendererUnavailable?.(this));
+        this.window.webContents.on("did-navigate", () => {
+            // Readiness first, so a restarted close handshake waits for the new document.
+            this.readiness.documentReplaced();
+            this.closing.documentReplaced();
+        });
+        // A failed load commits an error page, which emits no `did-navigate`. -3 is an aborted load.
+        this.window.webContents.on("did-fail-load", (_event, code, _description, _url, isMainFrame) => {
+            if (!isMainFrame || code === -3) return;
+            this.readiness.markGone("The window failed to load.");
+            this.closing.rendererGone();
+        });
 
+        // Every close is a request: the window goes through `close()`, which destroys it without this event.
         this.window.on("close", (event) => {
-            if (!this.canQuit) {
-                event.preventDefault();
-                this.onCloseStart?.();
-                this.send("eBeforeQuit", undefined);
-                // If renderer is crashed or unresponsive, force-quit after timeout.
-                //
-                // This deliberately calls close() directly rather than going
-                // through openWindows.setCanQuit, so it does NOT honour the
-                // close-to-tray setting: a hung last window is destroyed, and
-                // the app quits with it. That is the intended failure mode.
-                // Hiding a renderer that never answered would leave a frozen
-                // window behind the tray icon, which looks like a working
-                // background app until the user clicks it. Failing closed is
-                // recoverable; failing into a zombie is not.
-                if (!this.quitTimeout) {
-                    this.quitTimeout = setTimeout(() => {
-                        this.close();
-                    }, 2000);
-                }
-                return;
-            }
-
-            if (this.quitTimeout) {
-                clearTimeout(this.quitTimeout);
-                this.quitTimeout = null;
-            }
-            this.window = null;
-            this.voiceTypingController.clearSessions();
-            // The window closes either way here.
-            try {
-                this.onClose?.(this);
-            } catch (error) {
-                console.warn(`Window ${this.index} close bookkeeping failed: ${errMessage(error)}`);
-            }
+            event.preventDefault();
+            this.onCloseStart?.();
+            this.closing.request();
         });
 
         this.window.on("maximize", () => {
@@ -310,8 +298,23 @@ export class OpenWindow {
         }
     };
 
+    /** The renderer's answer to `eBeforeQuit`. `true`: the window may now be closed or hidden. */
+    answerClose(outcome: WindowCloseResolution["outcome"]): boolean {
+        return this.closing.answer(outcome);
+    }
+
+    /** Load the app again in a window whose renderer is gone. */
+    reloadIfGone(): void {
+        if (!this.window || !this.readiness.isGone) return;
+        this.readiness.documentReplaced();
+        loadRendererDocument(this.window);
+    }
+
     close = () => {
         const win = this.window;
+        if (!win) return;
+        this.closing.end();
+        this.readiness.markGone("The window closed.");
         this.window = null;
         try {
             this.voiceTypingController.clearSession();
@@ -319,7 +322,7 @@ export class OpenWindow {
         } catch (error) {
             console.warn(`Window ${this.index} close bookkeeping failed: ${errMessage(error)}`);
         } finally {
-            win?.destroy();
+            win.destroy();
         }
     };
 

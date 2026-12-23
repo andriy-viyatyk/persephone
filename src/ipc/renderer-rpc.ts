@@ -16,6 +16,9 @@ export const RendererRpcChannel = {
     cancel: "renderer-rpc:cancel",
 } as const;
 
+/** `ownerIds`: the board owners present in the restored page; none for a recovery placeholder. */
+export type MovePageInResult = { accepted: true; ownerIds: string[] } | { accepted: false };
+
 export type RendererRpcReply =
     | { ok: true; result: unknown }
     | { ok: false; error: WireError };
@@ -56,13 +59,18 @@ export interface RendererRpcMethods {
     serviceSettingsSubscribe: { params: { boardRoot: string; subscriptionId: string }; result: null };
     serviceSettingsUnsubscribe: { params: { boardRoot: string; subscriptionId: string }; result: null };
     capabilityOpen: { params: BoundOpenDispatch; result: CapabilityOutcome };
+    /** Cross-window page move, target side, before the source is asked: answered once the window can take a page. */
+    movePagePrepare: { params: Record<string, never>; result: null };
     /**
-     * Cross-window page move, source side: saves the page's state, gives the page up and returns its descriptor as
-     * saved, or null when the page stays (not found, cannot move, or the move was cancelled while saving).
+     * Cross-window page move, source side: saves the page, gives it up (it stays in this window's state file,
+     * marked for `targetWindowIndex`, until `movePageSettle`) and returns its descriptor as saved, or null when
+     * the page stays (not found or cannot move). Fails when the page or the window state cannot be written.
      */
-    movePageOut: { params: { pageId: string }; result: PageDescriptor | null };
-    /** Cross-window page move, target side. Result: ids of the board owners present in the restored page, or null when no page was restored. */
-    movePageIn: { params: { page: PageDescriptor; targetPageId: string | undefined }; result: string[] | null };
+    movePageOut: { params: { pageId: string; targetWindowIndex: number }; result: PageDescriptor | null };
+    /** Cross-window page move, target side: accepted only when the page is in this window's state file. */
+    movePageIn: { params: { page: PageDescriptor; targetPageId: string | undefined }; result: MovePageInResult };
+    /** Cross-window page move, source side: the outcome. `page` is the descriptor `movePageOut` returned. */
+    movePageSettle: { params: { pageId: string; outcome: "moved" | "restore"; page?: PageDescriptor }; result: null };
     browserSessionOpenPage: { params: { url: string; profile: BrowserSessionProfile }; result: null };            // session renderer
     browserSessionDispose: { params: Record<string, never>; result: null };                                      // session renderer
     browserSessionAttachScript: { params: { hosts: string[]; name: string }; result: null };                     // session renderer

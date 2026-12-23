@@ -8,17 +8,18 @@ import { JsonFileStore } from "./json-file-store";
 import { dataFileNotices } from "./data-file-notices";
 import { WindowPages } from "../shared/types";
 import { BoardRoot } from "../shared/board/board-root";
+import { errMessage } from "../shared/utils";
 import { isTestInstance } from "./test-mode/instance-options";
-import { WindowNames, normalizePersistedWindowNames } from "./window-names";
+import { WindowNames, normalizePersistedWindowNames, type WindowNameRecord } from "./window-names";
+import { appLifecycle } from "./app-lifecycle";
 import { trayService } from "./tray-service";
+import { codedError } from "../shared/coded-error";
+import type { WindowReadyWait } from "./window-readiness";
 
 export interface OpenWindowData {
     window?: OpenWindow;
     index: number;
-    whenReady?: Promise<void>;
-    ready?: () => void;
     boardRoot?: string;
-    rendererReady?: boolean;
     name?: string;
 }
 
@@ -43,7 +44,10 @@ const windowsStore = new JsonFileStore<PersistedOpenWindow[]>("openWindows.json"
 
 class OpenWindows {
     windows: OpenWindowData[] = [];
-    doQuit = false;
+    /** Until the saved window list is read, no window is created and the list is not written. */
+    private listRead = false;
+    /** Windows whose pending close was asked for by a quit. */
+    private readonly askedByQuit = new WeakSet<OpenWindow>();
     private nextWindowIndexValue = 0;
     private readonly windowListeners = new Set<(window: BrowserWindow) => void>();
     private readonly focusHistory = new WindowFocusHistory();
@@ -70,32 +74,46 @@ class OpenWindows {
     private refreshTrayForClose = (window: OpenWindow): void => {
         const record = this.findWindowDataByOpenWindow(window);
         if (!record || record.boardRoot) return;
-        const isLastNormalWindow = !this.windows.some((item) => item !== record && !item.boardRoot && item.window);
-        if (isLastNormalWindow) trayService.refreshForClose();
+        if (this.isLastNormalWindow(record)) trayService.refreshForClose();
     };
 
-    /** Tray -> Quit: `doQuit` overrides close-to-tray, then the app quits. */
+    /** No other normal window is open. */
+    private isLastNormalWindow(record: WindowNameRecord): boolean {
+        return !this.windows.some((other) => other !== record && !other.boardRoot && other.window);
+    }
+
+    keepsNameAfterClose = (record: WindowNameRecord): boolean =>
+        appLifecycle.isQuitting || this.isLastNormalWindow(record);
+
+    /** Tray -> Quit: a quit overrides close-to-tray. */
     requestQuit = (): void => {
-        this.doQuit = true;
+        appLifecycle.beginQuit();
         app.quit();
     };
 
     private registerWindowCloseStart(window: OpenWindow): void {
-        window.onCloseStart = () => this.refreshTrayForClose(window);
+        window.onCloseStart = () => {
+            if (appLifecycle.isQuitting) this.askedByQuit.add(window);
+            else this.askedByQuit.delete(window);
+            this.refreshTrayForClose(window);
+        };
     }
 
-    private trackRendererAvailability = (window: OpenWindow): void => {
-        window.onRendererUnavailable = () => {
-            const record = this.findWindowDataByOpenWindow(window);
-            if (record) record.rendererReady = false;
-        };
+    /** Bring up the windows a quit is still waiting for. */
+    revealWindowsAskedByQuit = (): void => {
+        for (const record of this.windows) {
+            if (record.window && this.askedByQuit.has(record.window)) record.window.focus();
+        }
     };
+
+    private requireListRead(): void {
+        if (!this.listRead) throw new Error("The window list has not been read.");
+    }
 
     markRendererReady = (window: BrowserWindow): void => {
         const record = this.findWindowDataByWindow(window);
         if (!record) return;
-        record.rendererReady = true;
-        record.ready?.();
+        record.window?.readiness.markReady();
         dataFileNotices.flush();
     };
 
@@ -108,7 +126,7 @@ class OpenWindows {
     /** Live app windows, most recently focused first; never-focused windows follow in registry order (stable sort). */
     byRecentFocus = (options: QueryOptions): LiveWindowData[] => this.windows
         .filter((item): item is LiveWindowData => !!item.window && !item.window.window.isDestroyed()
-            && (options.includeBoardMode || !item.boardRoot) && (!options.readyOnly || !!item.rendererReady))
+            && (options.includeBoardMode || !item.boardRoot) && (!options.readyOnly || item.window.readiness.isReady))
         .sort((a, b) => this.focusRank(b.window.window.id) - this.focusRank(a.window.window.id));
 
     /** The renderers of `byRecentFocus`, destroyed webContents skipped. */
@@ -119,7 +137,7 @@ class OpenWindows {
     readyWindowFor = (webContents: WebContents): OpenWindowData | undefined => {
         if (webContents.isDestroyed()) return undefined;
         const record = this.findWindowDataByWindow(BrowserWindow.fromWebContents(webContents));
-        return record?.rendererReady && record.window && !record.window.window.isDestroyed() ? record : undefined;
+        return record?.window?.readiness.isReady && !record.window.window.isDestroyed() ? record : undefined;
     };
 
     /** Reveal the app window that owns `webContents` (see `OpenWindow.focus`); one this registry does not own is ignored. */
@@ -137,7 +155,7 @@ class OpenWindows {
 
     getRendererByWindowId(windowId: number): Electron.WebContents | undefined {
         const record = this.windows.find((item) => item.window?.window.id === windowId
-            && item.rendererReady && !item.window.window.isDestroyed());
+            && item.window.readiness.isReady && !item.window.window.isDestroyed());
         return record?.window?.window.webContents;
     }
 
@@ -148,6 +166,7 @@ class OpenWindows {
     };
 
     createWindow = (index?: number, dropPosition?: { x: number; y: number }): OpenWindowData => {
+        this.requireListRead();
         const wIndex = index ?? this.nextWindowIndex();
         this.nextWindowIndexValue = Math.max(this.nextWindowIndexValue, wIndex + 1);
         const newWindow = new OpenWindow(dropPosition, undefined, { boardHostRootLookup: this.boardHostRootLookup });
@@ -162,19 +181,15 @@ class OpenWindows {
         return windowData;
     };
 
-    /** A freshly created OpenWindow becomes the registered window of `data`: callbacks, tracking, notification, ready promise. */
+    /** A freshly created OpenWindow becomes the registered window of `data`: callbacks, tracking, notification. */
     private attachWindow(data: OpenWindowData, win: OpenWindow): void {
         win.index = data.index;
         win.onClose = this.windowOnClose;
         this.registerWindowCloseStart(win);
-        this.trackRendererAvailability(win);
         this.focusHistory.track(win.window);
         data.window = win;
         this.windowNames.applyTitle(data);
         this.notifyWindowCreated(win);
-        data.whenReady = new Promise<void>((resolve) => {
-            data.ready = () => { resolve(); data.ready = undefined; };
-        });
     }
 
     private nextWindowIndex = (): number => {
@@ -210,6 +225,7 @@ class OpenWindows {
         const identity = BoardRoot.from(root);
         const existing = this.windows.find((record) => record.boardRoot && identity.equals(record.boardRoot));
         if (existing?.window) { existing.window.focus(); return existing.window; }
+        this.requireListRead();
         const data: OpenWindowData = { index: this.nextWindowIndex(), boardRoot: root };
         const win = new OpenWindow(undefined, root, { boardHostRootLookup: this.boardHostRootLookup });
         this.windows.push(data);
@@ -217,10 +233,21 @@ class OpenWindows {
         return win;
     };
 
-    /** The normal window, created if none is open, once its renderer can receive events (BUG-8). */
+    /** Resolves when window `index` can take work; rejects when it is closed or gone. */
+    waitUntilReady = async (index: number, wait?: WindowReadyWait): Promise<void> => {
+        const window = this.findWindowDataByIndex(index)?.window;
+        if (!window) throw codedError("window-unavailable", `Window ${index} is closed.`);
+        await window.readiness.wait(wait);
+    };
+
+    /**
+     * The normal window, created if none is open and loaded again if its renderer is gone, once it can
+     * receive events (BUG-8).
+     */
     whenNormalWindowReady = async (): Promise<void> => {
-        const data = this.findWindowDataByOpenWindow(this.ensureNormalWindow());
-        if (data?.whenReady) await data.whenReady;
+        const window = this.ensureNormalWindow();
+        window.reloadIfGone();
+        await this.waitUntilReady(window.index);
     };
 
     updateBoardIdentity = async (browserWindow: BrowserWindow | null | undefined, request: { displayName: string; iconDataUrl: string }): Promise<void> => {
@@ -245,25 +272,14 @@ class OpenWindows {
 
     windowOnClose = (window: OpenWindow) => {
         const record = this.findWindowDataByOpenWindow(window);
-        if (record) record.rendererReady = false;
         if (record?.boardRoot) {
             this.windows = this.windows.filter((item) => item !== record);
             windowStates.deleteState(record.index);
             this.saveState();
             return;
         }
-        let removeWindow = false;
-        if (this.windows.filter((record) => !record.boardRoot).length > 1) {
-            // An unreadable state file keeps its window: its pages are unknown.
-            const state = windowStates.getState(window.index);
-            removeWindow = state.status === "missing" || (state.status === "ok"
-                && !state.value.pages.some((p) => p.modified || p.pinSide === "left" || p.pinSide === "right" || p.pinned));
-        }
-
-        if (removeWindow) {
-            windowStates.deleteState(window.index);
-            this.windows = this.windows.filter((w) => w.window !== window);
-            this.saveState();
+        if (this.hasNothingToKeep(window.index)) {
+            this.forgetWindow(window.index);
         } else {
             this.windows.forEach((w) => {
                 if (w.window === window) {
@@ -271,6 +287,28 @@ class OpenWindows {
                 }
             });
         }
+    };
+
+    /** Another normal window stays, and this one's state holds no page worth keeping. */
+    private hasNothingToKeep(index: number): boolean {
+        if (this.windows.filter((record) => !record.boardRoot).length <= 1) return false;
+        // An unreadable state file keeps its window: its pages are unknown.
+        const state = windowStates.readPages(index);
+        return state.status === "missing" || (state.status === "ok" && !state.value.pages.some((p) =>
+            // A page whose move is not settled may still come back to this window.
+            p.movingTo !== undefined || p.modified || p.pinSide === "left" || p.pinSide === "right" || p.pinned));
+    }
+
+    private forgetWindow(index: number): void {
+        windowStates.deleteState(index);
+        this.windows = this.windows.filter((record) => record.index !== index);
+        this.saveState();
+    }
+
+    /** Forget a window that already closed, when its state no longer holds a page worth keeping. */
+    forgetClosedWindow = (index: number): void => {
+        const record = this.findWindowDataByIndex(index);
+        if (record && !record.window && this.hasNothingToKeep(index)) this.forgetWindow(index);
     };
 
     private findWindowDataByOpenWindow = (openWindow: OpenWindow): OpenWindowData | undefined => this.windows.find((w) => w.window === openWindow);
@@ -294,15 +332,20 @@ class OpenWindows {
         const data = this.findWindowDataByWindow(browserWindow);
         const win = data?.window;
         if (!win) return;
-        // Both keep the window: "prompting" means "still working or waiting for the user", "cancel" is the
-        // user's answer.
-        if (result.outcome === "prompting" || result.outcome === "cancel") {
-            if (win.quitTimeout) clearTimeout(win.quitTimeout);
-            win.quitTimeout = null;
-            return;
-        }
+        const mayClose = win.answerClose(result.outcome);
+        if (result.outcome === "cancel") this.cancelQuit(win);
+        if (!mayClose || result.outcome !== "close") return;
         void this.setCanQuit(browserWindow, data.boardRoot || isTestInstance() ? true : result.canQuit);
     };
+
+    /** The user kept `window`: a quit in progress is over, and a normal window is on screen again. */
+    private cancelQuit(window: OpenWindow): void {
+        this.askedByQuit.delete(window);
+        if (appLifecycle.cancelQuit() && !this.anyVisible()) {
+            this.ensureNormalWindow();
+            this.makeVisible();
+        }
+    }
 
     /**
      * The renderer's reply to `eBeforeQuit`: its state is saved and the window
@@ -316,8 +359,9 @@ class OpenWindows {
      * services up. `true` destroys it, `window-all-closed` fires, and the app
      * quits — which is exactly the wiring the setting is switching between.
      *
-     * Only the LAST window is ever hidden; any other window really closes. And
-     * `doQuit` (set only by tray → Quit) overrides the setting entirely.
+     * Only the LAST window is ever hidden; any other window really closes. A quit
+     * in progress overrides the setting. A window that a cancelled quit asked to
+     * close stays open.
      * The hide/quit decision comes from `trayService` (it waits for a pending tray-host probe).
      */
     setCanQuit = async (
@@ -325,22 +369,18 @@ class OpenWindows {
         canQuit: boolean
     ): Promise<void> => {
         const closeResult = await trayService.resolveLastWindowClose(canQuit);
-        const openWindowData = this.findWindowDataByWindow(browserWindow);
-        const openWindow = openWindowData?.window;
-        if (openWindowData?.boardRoot) { openWindow?.close(); return; }
-        const isLastWindow = !this.windows.some(w => w !== openWindowData && !w.boardRoot && w.window);
-        if (isLastWindow && closeResult === "quit") this.doQuit = true;
-        if (isLastWindow && !this.doQuit) {
-            if (openWindow.quitTimeout) {
-                clearTimeout(openWindow.quitTimeout);
-                openWindow.quitTimeout = null;
-            }
-            openWindow.window.hide();
+        const data = this.findWindowDataByWindow(browserWindow);
+        const openWindow = data?.window;
+        if (!data || !openWindow) return;
+        const keepAfterCancel = this.askedByQuit.has(openWindow) && !appLifecycle.isQuitting;
+        const hide = !data.boardRoot && this.isLastNormalWindow(data)
+            && closeResult !== "quit" && !appLifecycle.isQuitting;
+        if (keepAfterCancel || hide) {
+            this.askedByQuit.delete(openWindow);
+            if (!keepAfterCancel) openWindow.window.hide();
             return;
         }
-        if (openWindow) {
-            openWindow.close();
-        }
+        openWindow.close();
     };
 
     saveWindowNames = (): void => {
@@ -348,6 +388,7 @@ class OpenWindows {
     };
 
     private saveState = (): void => {
+        if (!this.listRead) return;
         windowsStore.saveSync(this.windows.filter((w) => !w.boardRoot).map((w) => ({ index: w.index, ...(w.name ? { name: w.name } : {}) })));
     };
 
@@ -357,10 +398,13 @@ class OpenWindows {
 
     restoreState = (constructNormalWindow = true): void => {
         const windows = this.loadState();
-        if (windows.length === 1 && windows[0].index !== 0) {
-            if (windowStates.changeIndex(windows[0].index, 0)) windows[0].index = 0;
-        }
         this.windows = windows;
+        this.listRead = true;
+        if (windows.length === 1 && windows[0].index !== 0 && windowStates.changeIndex(windows[0].index, 0)) {
+            windows[0].index = 0;
+            // The state file has its new name: the list must say so before anything can fail.
+            this.saveState();
+        }
         this.nextWindowIndexValue = Math.max(0, ...windows.map((window) => window.index + 1));
         if (constructNormalWindow) this.ensureNormalWindow();
     };
@@ -368,7 +412,7 @@ class OpenWindows {
     getWindowPages = (): WindowPages[] => {
         return this.windows.map((w) => {
             // Called often: no retry wait, and nothing is moved.
-            const state = windowStates.getState(w.index, { retry: false });
+            const state = windowStates.readPages(w.index, { retry: false });
             return {
                 pages: state.status === "ok" ? state.value.pages : [],
                 windowIndex: w.index,
@@ -393,10 +437,13 @@ class OpenWindows {
             openWindowData.window.focus();
         }
 
-        if (openWindowData.whenReady) {
-            await openWindowData.whenReady;
-            openWindowData.window?.send("eShowPage", pageId);
+        try {
+            await this.waitUntilReady(windowIndex);
+        } catch (error: unknown) {
+            console.warn(`Page not shown in window ${windowIndex}: ${errMessage(error)}`);
+            return;
         }
+        openWindowData.window?.send("eShowPage", pageId);
     };
 
     hideWindows = (): void => {

@@ -6,7 +6,7 @@ import { isWindows } from "../shared/platform";
 import { profileSocketName } from "../shared/profile-socket";
 import { applicationProfileName } from "./application-profile";
 import { openWindows } from "./open-windows";
-import { dispatchLaunchInputs } from "./launch-dispatch";
+import { dispatchLaunchInputs, receiveLaunch } from "./launch-dispatch";
 import { parseLaunchArguments } from "./utils";
 
 export function getPipePath(profile = applicationProfileName()): string | undefined {
@@ -69,7 +69,7 @@ function handleConnection(socket: net.Socket): void {
                 return;
             }
 
-            handleMessage(line);
+            receiveLaunch(() => handleMessage(line));
         }
     });
 

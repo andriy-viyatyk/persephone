@@ -109,7 +109,6 @@ export async function saveScriptToLibrary(
     const folder = result.selectedOption || options[0];
     const scriptPanelDir = fpJoin(libraryPath, "script-panel", folder);
     const filePath = fpJoin(scriptPanelDir, `${scriptName}.ts`);
-    if (!(await fs.exists(scriptPanelDir))) await fs.mkdir(scriptPanelDir);
 
     if (await fs.exists(filePath)) {
         const { showConfirmationDialog } = await import("../api/dialogs/ConfirmationDialog");
@@ -121,6 +120,7 @@ export async function saveScriptToLibrary(
     }
 
     try {
+        await fs.mkdir(scriptPanelDir);
         await fs.write(filePath, state.content, "utf-8");
         update((next) => {
             next.selectedScript = filePath;

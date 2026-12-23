@@ -6,7 +6,7 @@ import { appWindow, signalReadyToQuit } from "../window";
 import { ui } from "../ui";
 import { guard } from "../../core/utils/guard";
 import { rendererRpc } from "../renderer-rpc";
-import type { RendererRpcMethods } from "../../../ipc/renderer-rpc";
+import type { MovePageInResult, RendererRpcMethods } from "../../../ipc/renderer-rpc";
 import { boardEditorId } from "../../../shared/board/board-editor-id";
 import type { EventPayload } from "../../../ipc/event-types";
 import type { PageDescriptor } from "../../../shared/types";
@@ -24,6 +24,8 @@ export class RendererEventsService {
     private startupEvents: Array<() => Promise<void>> = [];
     private startupEventsReleased = false;
     private startupEventQueue: Promise<void> = Promise.resolve();
+    private closing?: Promise<void>;
+    private closeAnswer: "saving" | "prompting" = "saving";
 
     async init(): Promise<void> {
         // App.initEvents() owns these process-lifetime IPC subscriptions; no view/model
@@ -36,8 +38,10 @@ export class RendererEventsService {
             this.queueStartupEvent(() => this.openLaunchInput({ kind: "diff", ...params })),
         );
         rendererEvents.eShowPage.subscribe((pageId) => this.queueStartupEvent(() => this.handleShowPage(pageId)));
+        rendererRpc.register("movePagePrepare", () => this.runAfterStartup(async (): Promise<null> => null));
         rendererRpc.register("movePageIn", (data) => this.runAfterStartup(() => this.handleMovePageIn(data)));
-        rendererRpc.register("movePageOut", (data, signal) => this.runAfterStartup(() => this.handleMovePageOut(data.pageId, signal)));
+        rendererRpc.register("movePageOut", (data) => this.runAfterStartup(() => this.handleMovePageOut(data)));
+        rendererRpc.register("movePageSettle", (data) => this.runAfterStartup(() => this.handleMovePageSettle(data)));
 
         // URL opening
         rendererEvents.eOpenUrl.subscribe((event) => this.queueStartupEvent(() => this.handleOpenUrl(event)));
@@ -110,8 +114,8 @@ export class RendererEventsService {
         await guard(t("api.failedToShowPage"), () => pages.navigation.showPage(pageId));
     };
 
-    private handleMovePageIn = async (data: RendererRpcMethods["movePageIn"]["params"]): Promise<string[] | null> =>
-        (await guard(t("api.failedToMovePage"), () => pages.lifecycle.movePageIn(data))) ?? null;
+    private handleMovePageIn = async (data: RendererRpcMethods["movePageIn"]["params"]): Promise<MovePageInResult> =>
+        (await guard(t("api.failedToMovePage"), () => pages.pageTransfer.accept(data))) ?? { accepted: false };
 
     /** Runs after the startup queue drains, so a move into a fresh window waits for its own restore. */
     private runAfterStartup<T>(operation: () => Promise<T>): Promise<T> {
@@ -123,8 +127,20 @@ export class RendererEventsService {
         });
     }
 
-    private handleMovePageOut = async (pageId: string, signal: AbortSignal): Promise<PageDescriptor | null> =>
-        (await guard(t("api.failedToMovePage"), () => pages.lifecycle.movePageOut(pageId, signal))) ?? null;
+    /** A failure reaches main, which then tells this window to restore the page. */
+    private handleMovePageOut = async (data: RendererRpcMethods["movePageOut"]["params"]): Promise<PageDescriptor | null> => {
+        try {
+            return await pages.pageTransfer.giveUp(data.pageId, data.targetWindowIndex);
+        } catch (error: unknown) {
+            void ui.notify(`${t("api.failedToMovePage")} ${errMessage(error)}`, "error");
+            throw error;
+        }
+    };
+
+    private handleMovePageSettle = async (data: RendererRpcMethods["movePageSettle"]["params"]): Promise<null> => {
+        await pages.pageTransfer.settle(data);
+        return null;
+    };
 
     private handleOpenUrl = async (event: EventPayload<"eOpenUrl">) => {
         await guard(t("api.failedToOpenUrl"), () =>
@@ -154,13 +170,28 @@ export class RendererEventsService {
         );
     };
 
-    private handleBeforeQuit = async () => {
-        pages.startupRestore.close();
+    private reportClose = (answer: "saving" | "prompting"): void => {
+        this.closeAnswer = answer;
+        appWindow.resolveWindowClose(answer);
+    };
+
+    /** Main asks again while the user is asked: repeat where we are, never save twice. */
+    private handleBeforeQuit = (): void => {
+        if (this.closing) {
+            appWindow.resolveWindowClose(this.closeAnswer);
+            return;
+        }
+        // Before anything that can take time: main takes a silent renderer for a hung one.
+        this.reportClose("saving");
+        this.closing = this.runClose().finally(() => { this.closing = undefined; });
+    };
+
+    private runClose = async (): Promise<void> => {
+        const saveState = () => saveWindowStateForShutdown(() => this.reportClose("saving"));
         if (appWindow.isBoardMode) {
             const nonRightPages = pages.state.get().pages.filter((page) => page.pinSide !== "right");
-            // A save prompt waits for the user; without this, main's 2-second unresponsive-renderer
-            // timer destroys the window while the dialog is still open.
-            if (nonRightPages.some((page) => page.needsReleaseConfirmationFor("board-window-quit"))) appWindow.resolveWindowClose("prompting");
+            // A save prompt waits for the user: main waits without a limit.
+            if (nonRightPages.some((page) => page.needsReleaseConfirmationFor("board-window-quit"))) this.reportClose("prompting");
             for (const page of nonRightPages) {
                 if (!(await page.confirmRelease("board-window-quit"))) {
                     appWindow.resolveWindowClose("cancel");
@@ -168,7 +199,7 @@ export class RendererEventsService {
                 }
             }
             try {
-                await saveWindowStateForShutdown();
+                await saveState();
             } catch (err) {
                 console.error("Failed to prepare board window close:", errMessage(err));
             }
@@ -176,7 +207,7 @@ export class RendererEventsService {
             return;
         }
         try {
-            await saveWindowStateForShutdown();
+            await saveState();
         } catch (err) {
             console.error("Failed to save pages on quit:", errMessage(err));
         }
@@ -184,7 +215,6 @@ export class RendererEventsService {
     };
 
     private handleReloadForLanguage = async () => {
-        pages.startupRestore.close();
         try {
             await saveWindowStateForShutdown();
             window.location.reload();

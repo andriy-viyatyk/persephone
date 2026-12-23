@@ -67,6 +67,8 @@ export interface PageDescriptor {
     modified: boolean;
     /** Set on a page opened out of a private page. Such a descriptor is never written to the window-state file. */
     sessionOnly?: "user" | "agent";
+    /** Index of the window this page is being moved to; see `window-state.ts`. */
+    movingTo?: number;
     mainEditorId: string | null;
     editors: EditorDescriptor[];
     sidebar?: {

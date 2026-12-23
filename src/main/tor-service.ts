@@ -489,7 +489,7 @@ class TorService {
                 this.fetchLeaseSenders.delete(senderId);
                 this.releaseAllFetch(senderId);
             };
-            onWebContentsGone(sender, releaseSender, { events: ["destroyed", "render-process-gone"] });
+            onWebContentsGone(sender, releaseSender);
         }
         return this.acquireFetch(senderId, torExePath, socksPort);
     }

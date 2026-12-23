@@ -33,7 +33,10 @@ import { initNetworkLogger } from "./network-logger";
 import { initSessionRequestHooks } from "./session-request-hooks";
 import { startTestModeLog, disposeTestModeLog } from "./test-mode/TestModeLog";
 import { moduleServiceSupervisor } from "./module-service-supervisor";
-import { shutdownClipboard } from "./clipboard-service";
+import { flushClipboardHistory, shutdownClipboard } from "./clipboard-service";
+import { appLifecycle, type Disposer } from "./app-lifecycle";
+import { flushBoardStorage } from "./board-storage";
+import { JsonFileStore } from "./json-file-store";
 import { shutdownMneme } from "./mneme-service";
 import { shutdownPathWatchService } from "./path-watch-service";
 import { getPrivateMcpClientCount, shutdownPrivateMcpEndpoint } from "./mcp/private-session-endpoints";
@@ -55,7 +58,6 @@ import { startPipeServer, stopPipeServer } from "./pipe-server";
 import { stopVideoStreamServer } from "./video-stream-server";
 import { torService } from "./tor-service";
 import { versionService } from "./version-service";
-import { applicationProfileName } from "./application-profile";
 import { publishedBoardsService } from "./published-boards-service";
 import { errMessage } from "../shared/utils";
 import { removeStaleDataTemporaries } from "./data-temporaries";
@@ -87,6 +89,8 @@ interface MainServiceRow {
     readonly service: MainService;
     readonly startPhase?: MainServicePhase;
     readonly disposalPhase?: MainServiceDisposalPhase;
+    /** The app cannot run without it: a failed start ends the app. */
+    readonly required?: true;
 }
 
 function withStartDependencies<TDependencies>(
@@ -186,6 +190,7 @@ const mainServiceTable: readonly MainServiceRow[] = [
     },
     {
         name: "permission policy",
+        required: true,
         service: withStartDependencies((dependencies: PermissionPolicyStartDependencies) => initPermissionPolicy(dependencies), {
             promptHandler: createBrowserPermissionPromptHandler(),
             audioWindowTargetResolver: () => audioService.windowContents,
@@ -199,6 +204,7 @@ const mainServiceTable: readonly MainServiceRow[] = [
     },
     {
         name: "board trust consumers",
+        required: true,
         service: { start: subscribeBoardTrustConsumers },
         startPhase: "setup-after-certificate-before-ipc",
     },
@@ -231,6 +237,7 @@ const mainServiceTable: readonly MainServiceRow[] = [
     },
     {
         name: "privileged protocol schemes",
+        required: true,
         service: {
             start: () => {
                 protocol.registerSchemesAsPrivileged([
@@ -267,11 +274,13 @@ const mainServiceTable: readonly MainServiceRow[] = [
     },
     {
         name: "browser service",
+        required: true,
         service: withStartDependencies(startBrowserComposition, browserCompositionDependencies),
         startPhase: "setup-after-ipc",
     },
     {
         name: "browser network service",
+        required: true,
         service: { start: initializeBrowserNetworkService },
         startPhase: "setup-after-ipc",
     },
@@ -298,6 +307,7 @@ const mainServiceTable: readonly MainServiceRow[] = [
     },
     {
         name: "ready protocol handlers",
+        required: true,
         service: {
             start: () => {
                 registerAppAssetProtocol(appPartition);
@@ -343,6 +353,7 @@ const mainServiceTable: readonly MainServiceRow[] = [
     },
     {
         name: "window restoration",
+        required: true,
         service: {
             start: dispatchStartupLaunch,
         },
@@ -373,13 +384,18 @@ const mainServiceTable: readonly MainServiceRow[] = [
         service: {
             start: () => {
                 setTimeout(() => {
-                    if (!applicationProfileName()) versionService.checkForUpdates();
                     void publishedBoardsService.getPublishedBoards();
                     void boardDownloadService.cleanDownloadsFolder();
                 }, 5000);
             },
         },
         startPhase: "ready",
+    },
+    {
+        name: "update checks",
+        service: { start: () => versionService.startUpdateChecks(), dispose: () => versionService.stopUpdateChecks() },
+        startPhase: "ready",
+        disposalPhase: "quit",
     },
     {
         name: "board catalog refresh scheduler",
@@ -439,27 +455,45 @@ for (const row of mainServiceTable) {
     }
 }
 
+/** Starts one row. A required row's failure is thrown; any other is logged and the start goes on. */
+function startRow(row: MainServiceRow): Promise<void> | undefined {
+    if (appLifecycle.isDisposing) return undefined;
+    const failed = (error: unknown): void => {
+        console.error(`Main service "${row.name}" failed to start: ${errMessage(error)}`);
+        if (row.required) throw new Error(`${row.name}: ${errMessage(error)}`, { cause: error });
+    };
+    try {
+        const result = row.service.start?.();
+        return result ? Promise.resolve(result).catch(failed) : undefined;
+    } catch (error) {
+        failed(error);
+        return undefined;
+    }
+}
+
 export function startMainServices(phase: MainServicePhase): Promise<void> {
     let pending: Promise<void> | undefined;
     for (const row of mainServiceTable) {
         if (row.startPhase !== phase || !row.service.start) continue;
-        if (pending) {
-            pending = pending.then(async (): Promise<void> => {
-                await row.service.start?.();
-            });
-            continue;
-        }
-        const result = row.service.start();
-        if (result && typeof result.then === "function") pending = Promise.resolve(result);
+        pending = pending ? pending.then(() => startRow(row)) : startRow(row);
     }
     return pending ?? Promise.resolve();
 }
 
-export function disposeMainServices(phase: MainServiceDisposalPhase): void {
-    const rows = phase === "before-gate" ? mainServiceTable : [...mainServiceTable].reverse();
-    for (const row of rows) {
-        if (row.disposalPhase !== phase || !row.service.dispose) continue;
-        const result = row.service.dispose();
-        if (result && typeof result.then === "function") void result;
-    }
+/** Everything to release on exit, in the order it is started. */
+export function mainDisposers(): Disposer[] {
+    const rows = (phase: MainServiceDisposalPhase): Disposer[] => mainServiceTable
+        .filter((row) => row.disposalPhase === phase && row.service.dispose)
+        .map((row) => ({ name: row.name, dispose: () => row.service.dispose?.() }));
+    return [
+        ...rows("before-gate"),
+        { name: "module services", dispose: () => moduleServiceSupervisor.disposeAll() },
+        { name: "board storage", dispose: flushBoardStorage },
+        ...rows("quit").reverse(),
+    ];
+}
+
+/** Writes that are not finished when the call that started them returns, a disposer's included. */
+export function drainMainWrites(): Promise<unknown> {
+    return Promise.all([JsonFileStore.drainSaves(), flushClipboardHistory()]);
 }

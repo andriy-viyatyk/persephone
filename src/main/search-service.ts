@@ -7,7 +7,7 @@
  * event loop freezes the window message pump and makes cancellation unreachable.
  *
  * One worker per sender (window). Cancelling — whether from the panel, a changed query, a new
- * search, or the window closing — is `worker.terminate()`, which stops the walk immediately
+ * search, or the window closing or reloading — is `worker.terminate()`, which stops the walk immediately
  * instead of waiting for a flag the blocked worker would never read.
  */
 import fs from "node:fs";
@@ -25,11 +25,12 @@ import {
 } from "../ipc/search-ipc";
 import type { SearchWorkerMessage } from "./search-worker";
 import type { IpcMainEvent } from "electron";
+import { onWebContentsGone } from "./webcontents-lifetime";
 
 /** Active search per sender (webContents id → its worker). */
 const activeSearches = new Map<number, { worker: Worker; searchId: string }>();
 
-/** Senders that already have a "destroyed" listener, so we don't stack them. */
+/** Senders that already have a lifetime subscription, so we don't stack them. */
 const watchedSenders = new WeakSet<WebContents>();
 
 /**
@@ -87,10 +88,10 @@ export function start(event: IpcMainEvent, request: SearchRequest): void {
         // Only one search per window — replace whatever was running.
         terminateSearch(senderId);
 
-        // A window that goes away mid-search must not leave its worker walking.
+        // A window that is closed or reloaded mid-search must not leave its worker walking.
         if (!watchedSenders.has(sender)) {
             watchedSenders.add(sender);
-            sender.once("destroyed", () => terminateSearch(senderId));
+            onWebContentsGone(sender, () => terminateSearch(senderId), { repeat: true });
         }
 
         const source = getWorkerSource();

@@ -83,6 +83,15 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **MCP Inspector keeps servers apart and stays connected.** Saved servers with the same command and
   other arguments are separate, arguments can be quoted, a warning no longer ends the connection, and long
   lists are complete. An agent whose MCP session expired now starts a new one.
+- **Starting and quitting keep your windows.** Starting the app twice in quick succession no longer loses the other windows, a cancelled quit leaves the app usable, and quit no longer hangs on a failing part.
+- **A failed tab move keeps the tab.** If another window can't take it, the tab stays or comes back with its text; moving the only tab keeps its window until the new one has it.
+- **Closing a window is safer.** One that is still saving, or finishing a recording, is given time, and closing to the tray while tabs load no longer leaves them unloaded.
+- **The last navigation wins.** Two quick opens in one tab show the later one, and text typed while a file loads is asked about before it is replaced.
+- **Reloading a window ends what its scripts started,** such as running commands.
+- **A second launch reads `--profile` in any position.**
+- **A failed update check is tried again,** and a running app checks daily.
+- **File errors are reported.** `app.fs.delete` and `app.fs.mkdir` now fail when they can't do the job, and **Link Script Library** says when it can't use a folder.
+- **More dialog fixes.** The file-already-exists question can be answered with the mouse during a transfer, and `Ctrl+Enter` saves from the title field of Edit Link.
 
 ---
 

@@ -279,6 +279,8 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
 
     ownsDuplicateCache(): boolean { return true; }
 
+    override get hasPendingDraft(): boolean { return this.annotationStore.pending; }
+
     applyRestoreData(data: RestoreData<ImageEditorState>): void {
         super.applyRestoreData(data);
         if (data.filePath) {
@@ -352,6 +354,10 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
 
     override confirmReleaseFor(reason: "normal" | "board-window-quit"): Promise<boolean> {
         return reason === "board-window-quit" ? Promise.resolve(true) : this.confirmRelease();
+    }
+
+    override unsavedStamp(): unknown {
+        return this.annotations.state.get().marks;
     }
 
     override needsReleaseConfirmation(reason: "normal" | "board-window-quit" = "normal"): boolean {

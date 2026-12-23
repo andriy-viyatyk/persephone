@@ -23,6 +23,7 @@ import {
     waitForExplorerEntry,
 } from "../../helpers/sidebar-helpers.mjs";
 import { closePendingDialog, shellPagePath } from "../../helpers/shell-helpers.mjs";
+import { lockFile } from "../../helpers/lock-file.mjs";
 
 // US-2447. Items named `persephone-ui-test-bin-*` skip the test trash folder and meet the real Recycle Bin.
 const BIN_PREFIX = "persephone-ui-test-bin-";
@@ -666,4 +667,33 @@ export default [
             await closeExplorerFixture(ctx, fixture);
         }
     }),
+
+
+    test("Small faults: a cut file that cannot be deleted is reported", async (ctx) => {
+        const folder = "us-2500/cut-locked";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        let fixture;
+        let release;
+        try {
+            fixture = await openExplorerFixture(ctx, folder, { "locked.txt": "held text", "destination/.keep": "" });
+            await dismissAlerts(ctx);
+            release = await lockFile(filePath("locked.txt"), "Read");
+            await openTreeContextMenu(ctx, "locked.txt");
+            await chooseTreeMenuItem(ctx, "cut");
+            await openTreeContextMenu(ctx, "destination");
+            await chooseTreeMenuItem(ctx, "paste");
+
+            await ctx.waitFor(() => ctx.app.ui.alerts.list(),
+                (alerts) => alerts.some((alert) => alert.message.includes("locked.txt")),
+                { timeout: 10000, message: "a message names the file that stayed" });
+            ctx.expect(await nodeFs.readFile(filePath("destination/locked.txt"), "utf8")).toBe("held text");
+            ctx.expect(await nodeFs.readFile(filePath("locked.txt"), "utf8")).toBe("held text");
+        } finally {
+            if (release) await release();
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
+        }
+    }, { requires: ["desktop", "windows"] }),
 ];

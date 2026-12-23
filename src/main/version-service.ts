@@ -5,6 +5,9 @@ import { ReleaseInfo, RuntimeVersions, UpdateCheckResult } from "../ipc/api-para
 import { compareVersions } from "../shared/version-utils";
 import { supportedPlatform } from "../shared/platform";
 import { selectUpdateAssetUrl } from "../shared/update-asset-policy";
+import { errMessage } from "../shared/utils";
+import { applicationProfileName } from "./application-profile";
+import { getUpdateCheckSource } from "./test-mode/update-check";
 
 // `parseVersion` / `compareVersions` now live in the shared module so the renderer
 // (published-boards catalog) can use the same compare without pulling this module's
@@ -13,15 +16,27 @@ export { compareVersions } from "../shared/version-utils";
 
 const GITHUB_API_URL = "https://api.github.com/repos/andriy-viyatyk/persephone/releases/latest";
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const FIRST_CHECK_DELAY_MS = 5000;
+/** How often a running app looks whether a check is due; also the retry pace after a failure. */
+const CHECK_LOOK_INTERVAL_MS = 60 * 60 * 1000;
 
 const STORE_KEYS = {
     lastCheckTime: "version-check-lastTime",
     lastNotifiedVersion: "version-check-lastNotified",
 };
 
-async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
+/** `answered` is false when the release source gave no usable answer, so the check does not count. */
+type LatestRelease =
+    | { answered: false }
+    | { answered: true; release: ReleaseInfo | null };
+
+async function fetchLatestRelease(): Promise<LatestRelease> {
+    const source = getUpdateCheckSource();
+    const url = source.mode === "app" ? GITHUB_API_URL : source.url;
+    if (!url) return { answered: false };
+
     try {
-        const response = await net.fetch(GITHUB_API_URL, {
+        const response = await net.fetch(url, {
             headers: {
                 "Accept": "application/vnd.github.v3+json",
                 "User-Agent": "persephone",
@@ -29,16 +44,19 @@ async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
         });
 
         if (!response.ok) {
-            return null;
+            return { answered: false };
         }
 
         const data = await response.json();
 
         if (data.prerelease) {
-            return null;
+            return { answered: true, release: null };
+        }
+        if (typeof data.tag_name !== "string") {
+            return { answered: false };
         }
 
-        return {
+        const release: ReleaseInfo = {
             tagName: data.tag_name,
             version: data.tag_name.replace(/^v/, ""),
             htmlUrl: data.html_url,
@@ -46,8 +64,9 @@ async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
             publishedAt: data.published_at,
             body: data.body || "",
         };
+        return { answered: true, release };
     } catch {
-        return null;
+        return { answered: false };
     }
 }
 
@@ -67,17 +86,22 @@ export async function checkForUpdates(force = false): Promise<UpdateCheckResult>
 
     if (!force) {
         const lastCheckTime = electronStore.get<number>(STORE_KEYS.lastCheckTime, 0);
-        const now = Date.now();
+        const elapsed = Date.now() - lastCheckTime;
 
-        if (now - lastCheckTime < CHECK_INTERVAL_MS) {
+        // A negative value means the clock was set back; that must not stop the checks.
+        if (elapsed >= 0 && elapsed < CHECK_INTERVAL_MS) {
             return result;
         }
     }
 
-    const releaseInfo = await fetchLatestRelease();
+    const latest = await fetchLatestRelease();
 
+    if (!latest.answered) {
+        return result;
+    }
     electronStore.set(STORE_KEYS.lastCheckTime, Date.now());
 
+    const releaseInfo = latest.release;
     if (!releaseInfo) {
         return result;
     }
@@ -100,6 +124,36 @@ export async function checkForUpdates(force = false): Promise<UpdateCheckResult>
     return result;
 }
 
+let firstCheck: ReturnType<typeof setTimeout> | undefined;
+let repeatedCheck: ReturnType<typeof setInterval> | undefined;
+
+/** A named profile does not check, so that one machine announces a version once. */
+function updateChecksEnabled(): boolean {
+    const source = getUpdateCheckSource();
+    return source.mode === "app" ? !applicationProfileName() : Boolean(source.url);
+}
+
+function runScheduledCheck(): void {
+    checkForUpdates().catch((error: unknown) => {
+        console.warn(`Update check failed: ${errMessage(error)}`);
+    });
+}
+
+export function startUpdateChecks(): void {
+    if (firstCheck || !updateChecksEnabled()) return;
+    firstCheck = setTimeout(() => {
+        runScheduledCheck();
+        repeatedCheck = setInterval(runScheduledCheck, CHECK_LOOK_INTERVAL_MS);
+    }, FIRST_CHECK_DELAY_MS);
+}
+
+export function stopUpdateChecks(): void {
+    clearTimeout(firstCheck);
+    clearInterval(repeatedCheck);
+    firstCheck = undefined;
+    repeatedCheck = undefined;
+}
+
 export function getAppVersion(): string {
     return app.getVersion();
 }
@@ -114,6 +168,8 @@ export function getRuntimeVersions(): RuntimeVersions {
 
 export const versionService = {
     checkForUpdates,
+    startUpdateChecks,
+    stopUpdateChecks,
     getAppVersion,
     getRuntimeVersions,
     compareVersions,

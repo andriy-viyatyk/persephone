@@ -1,5 +1,6 @@
 import { TModel } from "../core/state/model";
 import { TGlobalState } from "../core/state/state";
+import { LatestRequest } from "../core/utils/latest-request";
 import { settings } from "./settings";
 import { scriptLibrary } from "../scripting/ScriptLibrary";
 
@@ -43,6 +44,8 @@ const defaultState: LibraryServiceState = {
 class LibraryService extends TModel<LibraryServiceState> {
     private initialized = false;
     private watcher: (() => void) | undefined;
+    /** Only the newest read of the library writes the state and the watcher. */
+    private readonly loads = new LatestRequest();
 
     constructor() {
         super(new TGlobalState(defaultState));
@@ -52,7 +55,10 @@ class LibraryService extends TModel<LibraryServiceState> {
                 this.activate();
             }
         }));
-        this.own(() => this.stopWatching());
+        this.own(() => {
+            this.loads.cancel();
+            this.stopWatching();
+        });
     }
 
     /** Call before using any service state. Idempotent — only initializes once. */
@@ -84,6 +90,7 @@ class LibraryService extends TModel<LibraryServiceState> {
     private activate(): void {
         const libraryPath = settings.get("script-library.path");
         if (!libraryPath) {
+            this.loads.cancel();
             this.state.update((s) => {
                 s.scriptPanelIndex = {};
                 s.allFiles = [];
@@ -91,23 +98,14 @@ class LibraryService extends TModel<LibraryServiceState> {
             return;
         }
 
-        this.activateAsync(libraryPath);
-    }
-
-    private async activateAsync(libraryPath: string): Promise<void> {
-        if (!await fs.exists(libraryPath)) {
-            this.state.update((s) => {
-                s.scriptPanelIndex = {};
-                s.allFiles = [];
-            });
-            return;
-        }
-
-        await this.scan(libraryPath);
-        this.startWatching(libraryPath);
+        void this.loads.run(() => this.readLibrary(libraryPath), (library) => {
+            this.applyLibrary(library);
+            if (library.exists) this.startWatching(libraryPath);
+        });
     }
 
     private deactivate(): void {
+        this.loads.cancel();
         this.stopWatching();
         this.state.update((s) => {
             s.scriptPanelIndex = {};
@@ -115,9 +113,14 @@ class LibraryService extends TModel<LibraryServiceState> {
         });
     }
 
-    private async scan(libraryPath: string): Promise<void> {
+    private async readLibrary(libraryPath: string): Promise<LibraryServiceState & { exists: boolean }> {
+        if (!await fs.exists(libraryPath)) return { exists: false, scriptPanelIndex: {}, allFiles: [] };
         const scriptPanelIndex = await this.scanScriptPanel(libraryPath);
         const allFiles = await this.scanAllFiles(libraryPath);
+        return { exists: true, scriptPanelIndex, allFiles };
+    }
+
+    private applyLibrary({ scriptPanelIndex, allFiles }: LibraryServiceState): void {
         this.state.update((s) => {
             s.scriptPanelIndex = scriptPanelIndex;
             s.allFiles = allFiles;
@@ -228,8 +231,13 @@ class LibraryService extends TModel<LibraryServiceState> {
     }
 
     private async refreshAfterChange(libraryPath: string): Promise<void> {
-        await this.scan(libraryPath);
-        scriptLibrary.invalidateLibraryCache();
+        let applied = false;
+        await this.loads.run(() => this.readLibrary(libraryPath), (library) => {
+            this.applyLibrary(library);
+            scriptLibrary.invalidateLibraryCache();
+            applied = true;
+        });
+        if (!applied) return;
 
         // Mark autoload scripts as needing reload (user-controlled via header button)
         const { autoloadService } = await import("./autoload-service");

@@ -218,7 +218,10 @@ export async function shutdownPrivateMcpEndpoint(): Promise<void> {
     server = undefined;
     endpointUrl = undefined;
     broadcast();
-    if (current) await new Promise<void>((resolve) => current.close((): void => { resolve(); }));
+    if (current) await new Promise<void>((resolve) => {
+        current.close((): void => { resolve(); });
+        current.closeAllConnections();
+    });
 }
 
 export function getPrivateMcpClientCount(): number { return host.size; }

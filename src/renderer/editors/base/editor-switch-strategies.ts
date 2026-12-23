@@ -61,7 +61,7 @@ export async function rebuildEditorOverFile(
     candidate: EditorCandidate,
     sourceLink?: ILinkData,
 ): Promise<void> {
-    const released = await oldEditor.confirmRelease();
+    const released = await page.leave.ask(oldEditor);
     if (!released) return;
     const built = await guard(`Failed to open ${fpBasename(filePath)}`, () =>
         createEditorFromFile(filePath, undefined, candidate.id));

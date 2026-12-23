@@ -327,4 +327,25 @@ export default [
             await cleanUp(ctx, page);
         }
     }),
+
+
+    test("Small faults: Ctrl+Enter saves from the title field", async (ctx) => {
+        let page;
+        const title = '[data-name="edit-link-title"]';
+        try {
+            page = await openCollection(ctx, "title-enter", [link("a", "Alpha")]);
+            await rightClick(ctx, linkRow("Alpha"));
+            await chooseMenuItem(ctx, "link-edit");
+            await waitForElement(ctx, { selector: title, find: `document.querySelector('${title}')`, label: "title" });
+            await ctx.call("window.screen.type", [title, "Renamed"], { dialog: true });
+            await pressKey(ctx, "Control+Enter");
+            await ctx.waitFor((active) => evaluate(active, `() => !document.querySelector('${title}')`), Boolean,
+                { timeout: 5000, message: "The dialog stayed open after Ctrl+Enter" });
+            const [saved] = (await saveAndRead(ctx, page)).links;
+            ctx.expect(saved.title).toBe("Renamed");
+        } finally {
+            await closePendingDialog(ctx);
+            await cleanUp(ctx, page);
+        }
+    }),
 ];

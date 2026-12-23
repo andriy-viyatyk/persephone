@@ -6,6 +6,7 @@ import { openWindows } from "../../main/open-windows";
 import { trayService } from "../../main/tray-service";
 import { openBoardWindowRequest, openNewWindow } from "../../main/launch-dispatch";
 import { dragModel } from "../../main/drag-model";
+import { isPageMoveActive } from "../../main/page-move";
 import { capabilityRegistry } from "../../main/capability-registry";
 import { createBoardShortcut } from "../../main/board-shortcut";
 import { getDisplays, getFullScreen, moveToDisplay, setFullScreen } from "../../main/window-display-service";
@@ -52,6 +53,7 @@ export function initWindowHandlers(): void {
             openWindows.getWindowIndex(BrowserWindow.fromWebContents(event.sender)),
         openNewWindow: async (_event: IpcMainEvent, filePath?: string) => openNewWindow(filePath),
         getWindowPages: async () => openWindows.getWindowPages(),
+        isPageMoveActive: async (_event: IpcMainEvent, pageId: string) => isPageMoveActive(pageId),
         showWindowPage: async (_event: IpcMainEvent, windowIndex: number, pageId: string) =>
             openWindows.showWindowPage(windowIndex, pageId),
         addDragEvent: async (event: IpcMainEvent, request: TabDragRequest) => {

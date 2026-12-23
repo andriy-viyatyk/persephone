@@ -1,5 +1,6 @@
 import { BrowserWindow } from "electron";
 import { openWindows } from "../../open-windows";
+import { WINDOW_READY_TIMEOUT_MS } from "../../window-readiness";
 import { windowStates } from "../../window-states";
 import type { WindowState } from "../../../shared/types";
 import { IAiChild, IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
@@ -102,7 +103,7 @@ export class WindowNode implements IAiVisible {
 
     /** The saved state, or `undefined` when it cannot be read now. Called often: no retry wait. */
     private get state(): WindowState | undefined {
-        const read = windowStates.getState(this.index, { retry: false });
+        const read = windowStates.readPages(this.index, { retry: false });
         return read.status === "ok" ? read.value : undefined;
     }
 
@@ -144,7 +145,7 @@ export class WindowNode implements IAiVisible {
         }
         if (data.boardRoot) openWindows.openBoardWindow(data.boardRoot);
         else openWindows.createWindow(this.index);
-        if (data.whenReady) await data.whenReady;
+        await openWindows.waitUntilReady(this.index, { timeoutMs: WINDOW_READY_TIMEOUT_MS });
         return { windowIndex: this.index, status: "open" };
     }
 

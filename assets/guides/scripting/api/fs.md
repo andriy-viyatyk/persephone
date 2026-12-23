@@ -134,7 +134,7 @@ if (await app.fs.exists("C:/data/config.json")) {
 
 ### delete(filePath) → `Promise<void>`
 
-Delete a file. No-op if the file doesn't exist.
+Delete a file. No-op if the file doesn't exist; rejects when it is still there afterwards (in use, access denied, or a folder).
 
 ### rename(oldPath, newPath) → `Promise<void>`
 
@@ -233,7 +233,7 @@ await app.fs.removeDir("C:/data/old-exports", true);
 
 ### mkdir(dirPath) → `Promise<void>`
 
-Create a directory. Parent directories are created automatically if they do not exist. No-op if the directory already exists.
+Create a directory. Parent directories are created automatically if they do not exist. No-op if the directory already exists; rejects when it cannot be created (also when a file has that name).
 
 ```javascript
 await app.fs.mkdir("C:/data/exports/monthly");

@@ -55,7 +55,68 @@ async function waitForSavedSession(ctx, matches) {
     ctx.expect(typeof savedText).toBe("string");
 }
 
+function isProcessAlive(pid) {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Starts a long-running program through `app.proc` of the current document and returns its pid. */
+async function startCommand(ctx, name) {
+    const scriptPath = ctx.fixture(`reload-commands/${name}.js`);
+    const pidPath = ctx.fixture(`reload-commands/${name}.pid`);
+    if (await ctx.app.fs.exists(pidPath)) await ctx.app.fs.delete(pidPath);
+    await ctx.app.fs.write(scriptPath, [
+        `require("fs").writeFileSync(${JSON.stringify(pidPath)}, String(process.pid));`,
+        "setTimeout(() => process.exit(0), 120000);",
+    ].join("\n"));
+    const started = await ctx.app.script.execute(`app.proc.execute(${JSON.stringify(`node "${scriptPath}"`)}); return true;`);
+    ctx.expect(started.isError).toBe(false);
+    await ctx.waitFor((activeContext) => activeContext.app.fs.exists(pidPath), Boolean);
+    const text = await ctx.waitFor((activeContext) => activeContext.callText("fs.read", [pidPath]), (value) => Number(value) > 0);
+    return Number(text);
+}
+
+/** A request that reaches the window while it reloads is never answered, so the wait outlasts one request. */
+async function waitForReload(ctx) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const options = { retryErrors: true, timeout: 90000 };
+    await ctx.waitFor(
+        (activeContext) => activeContext.app.window.screen.evaluate("() => window.__reloadMarker ?? 0"),
+        (marker) => marker === 0,
+        options,
+    );
+    await ctx.waitFor((activeContext) => activeContext.app.pages.all, (pages) => pages.length > 0, options);
+}
+
+async function reloadByLanguage(ctx, code) {
+    await ctx.app.window.screen.evaluate("() => { window.__reloadMarker = 1; }");
+    await ctx.app.languages.apply(code);
+    await waitForReload(ctx);
+}
+
 export default [
+    test("a command of a reloaded window ends", async (ctx) => {
+        const original = await ctx.app.languages.current;
+        const target = original.code.toLowerCase() === "uk" ? "en" : "uk";
+        const pids = [];
+        try {
+            pids.push(await startCommand(ctx, "before-reload"));
+            ctx.expect(isProcessAlive(pids[0])).toBe(true);
+            await reloadByLanguage(ctx, target);
+            await ctx.waitFor(() => isProcessAlive(pids[0]), (alive) => alive === false);
+
+            pids.push(await startCommand(ctx, "after-reload"));
+            ctx.expect(isProcessAlive(pids[1])).toBe(true);
+        } finally {
+            for (const pid of pids) if (isProcessAlive(pid)) process.kill(pid);
+            if ((await ctx.app.settings.get("language")) !== original.requested) await reloadByLanguage(ctx, original.requested);
+        }
+    }, { requires: ["launch"] }),
+
     test("a named normal window keeps its name after an app restart", async (ctx) => {
         const name = "us2189-restart-window";
         try {

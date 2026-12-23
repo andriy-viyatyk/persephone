@@ -38,23 +38,16 @@ import type { ChannelDelivery } from "./channel-delivery";
 import { ModuleServiceProcess } from "./module-service/process";
 import { onWebContentsGone } from "./webcontents-lifetime";
 
-type WebContentsWaitOutcome = "resolve" | "reject";
-
-/** Waits for `arm`'s settle callback, the renderer going away, or an abort. Cleanup lives here once. */
+/** Waits for `arm`'s settle callback, the renderer going away (which resolves), or an abort. */
 function waitOnWebContents(
     contents: WebContents,
     signal: AbortSignal | undefined,
-    onGone: WebContentsWaitOutcome,
     arm: (settle: (error?: unknown) => void) => () => void,
 ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
         let settled = false;
         let disarm = (): void => {};
-        const disposeGone = onWebContentsGone(
-            contents,
-            () => finish(onGone === "reject" ? new ServiceError("window-unavailable", "The renderer became unavailable.") : undefined),
-            { events: ["destroyed", "render-process-gone"] },
-        );
+        const disposeGone = onWebContentsGone(contents, () => finish(), { events: ["destroyed", "render-process-gone"] });
         const finish = (error?: unknown): void => {
             if (settled) return;
             settled = true;
@@ -70,14 +63,6 @@ function waitOnWebContents(
         // `arm` may settle synchronously, before `disarm` was assigned.
         if (settled) disarm();
         if (signal?.aborted) onAbort();
-    });
-}
-
-async function waitForBoardSettingsReady(ready: Promise<unknown>, contents: WebContents, signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted) throw signal.reason ?? new ServiceError("window-unavailable");
-    await waitOnWebContents(contents, signal, "reject", (settle) => {
-        ready.then(() => settle(), (error: unknown) => settle(error));
-        return () => {};
     });
 }
 
@@ -332,14 +317,20 @@ class ModuleServiceSupervisor {
 
     private async selectBoardSettingsRenderer(excluded?: WebContents, signal?: AbortSignal): Promise<WebContents | undefined> {
         const data = openWindows.windows.find((entry) => entry.window && !entry.window.window.isDestroyed()
-            && !entry.window.window.webContents.isDestroyed() && entry.window.window.webContents !== excluded);
+            && !entry.window.window.webContents.isDestroyed() && entry.window.window.webContents !== excluded
+            && !entry.window.readiness.isGone);
         if (!data?.window) return undefined;
         if (signal?.aborted) throw signal.reason ?? new ServiceError("window-unavailable");
         const contents = data.window.window.webContents;
-        if (data.whenReady) await waitForBoardSettingsReady(data.whenReady, contents, signal);
+        try {
+            await openWindows.waitUntilReady(data.index, { signal });
+        } catch (error: unknown) {
+            if (signal?.aborted) throw error;
+            throw new ServiceError("window-unavailable", "The renderer became unavailable.");
+        }
         if (data.window.window.isDestroyed() || data.window.window.webContents.isDestroyed()) return undefined;
         if (contents.isLoadingMainFrame()) {
-            await waitOnWebContents(contents, signal, "resolve", (settle) => {
+            await waitOnWebContents(contents, signal, (settle) => {
                 const onLoaded = (): void => settle();
                 contents.once("did-finish-load", onLoaded);
                 contents.once("did-fail-load", onLoaded);

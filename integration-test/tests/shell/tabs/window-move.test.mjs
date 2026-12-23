@@ -1,30 +1,8 @@
 import { test } from "../../../lib/context.mjs";
 import { closeOwnedPages, openTextPage } from "../../helpers/shell-helpers.mjs";
+import { dragData, dropOnTab, endDragOverSource, startDrag } from "../../helpers/tab-drag.mjs";
 
 const folder = "us-2492-window-move";
-const tabSelector = (id) => JSON.stringify(`[data-name="page-tab"][data-page-id="${id}"]`);
-
-const startDrag = (id) => `
-    const tab = document.querySelector(${tabSelector(id)});
-    const dataTransfer = new DataTransfer();
-    tab.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer }));
-    window.__us2492 = { tab, dataTransfer };
-    return dataTransfer.getData("application/persephone-tab");`;
-
-const endDragOverSource = `
-    const { tab, dataTransfer } = window.__us2492;
-    tab.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer,
-        clientX: window.innerWidth / 2, clientY: window.innerHeight / 2 }));
-    delete window.__us2492;
-    return true;`;
-
-const dropOnTab = (targetId, data) => `
-    const dataTransfer = new DataTransfer();
-    dataTransfer.setData("application/persephone-tab", ${JSON.stringify(data)});
-    document.querySelector(${tabSelector(targetId)})
-        .dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
-    return true;`;
-
 export default test("a tab dropped on a window that overlaps its own moves once; forged drag data moves nothing", async (ctx) => {
     const owned = new Set();
     let second;
@@ -46,7 +24,7 @@ export default test("a tab dropped on a window that overlaps its own moves once;
         } while (Date.now() < until);
 
         const data = await ctx.script(startDrag(moved.id));
-        await inSecond("script.execute", [dropOnTab(target, typeof data === "string" ? data : JSON.stringify(data))]);
+        await inSecond("script.execute", [dropOnTab(target, dragData(data))]);
         await ctx.script(endDragOverSource);
 
         const arrived = await ctx.waitFor(() => inSecond("pages.all"), (pages) => pages.some((page) => page.id === moved.id));

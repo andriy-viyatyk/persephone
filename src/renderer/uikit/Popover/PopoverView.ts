@@ -179,10 +179,11 @@ class PopoverFloatingView extends VanillaView<PopoverViewProps> {
             onResize: _onResize,
             contentView: _contentView,
             onFloatingRoot: _onFloatingRoot,
+            "data-type": dataType,
             ..._rest
         } = props;
 
-        this.root.dataset.type = "popover";
+        this.root.dataset.type = dataType ?? "popover";
         if (name === undefined) delete this.root.dataset.name;
         else this.root.dataset.name = name;
 

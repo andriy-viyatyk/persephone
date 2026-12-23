@@ -11,7 +11,7 @@ export interface WindowNameOwner {
     allWindowData(): WindowNameRecord[];
     findWindowDataByIndex(index: number): WindowNameRecord | undefined;
     saveWindowNames(): void;
-    doQuit: boolean;
+    keepsNameAfterClose(record: WindowNameRecord): boolean;
 }
 
 export function normalizeWindowName(value: unknown): string {
@@ -83,7 +83,7 @@ export class WindowNames {
             this.baseTitles.delete(record.index);
             this.titleListeners.delete(record.index);
             this.closedListeners.delete(record.index);
-            if (this.owner.doQuit) return;
+            if (this.owner.keepsNameAfterClose(record)) return;
             const current = this.owner.findWindowDataByIndex(record.index);
             if (current === record && current.name) {
                 current.name = undefined;

@@ -48,7 +48,7 @@ const PAGES_MEMBERS: readonly IAiMember[] = [
         help: "A modified page raises an unsaved-changes dialog, and the call returns dialog attention while it is open. Answer it with dialogs[i].click(button) or dialogs[i].cancel().",
     },
     { name: "openFileWithDialog", kind: "method", signature: "openFileWithDialog()", summary: "Show the OS open-file dialog to the user." },
-    { name: "navigatePageTo", kind: "method", signature: "navigatePageTo(pageId, newFilePath, options?: { revealLine, highlightText, forceTextEditor })", summary: "Point an existing page, editorless ones included, at another file." },
+    { name: "navigatePageTo", kind: "method", signature: "navigatePageTo(pageId, newFilePath, options?: { revealLine, highlightText, forceTextEditor })", summary: "Point an existing page, editorless ones included, at another file. false when cancelled, closed or replaced by a newer navigation." },
     { name: "addEmptyPage", kind: "method", signature: "addEmptyPage()", summary: "New empty text page; returns its page summary." },
     {
         name: "addEditorPage", kind: "method", signature: "addEditorPage(editor, language, title, content?) -> page summary",

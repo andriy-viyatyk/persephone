@@ -478,4 +478,34 @@ export default [
             ctx.expect(await ctx.app.pages[id].panels.explorer.providerType).toBe("test/tree");
         });
     }, { requires: ["launch"] }),
+
+
+    test("Small faults: the name conflict question is answered with the mouse", async (ctx) => {
+        await withTempFolder(ctx, async (folder) => {
+        mkdirSync(`${folder}/destination`);
+        writeFileSync(`${folder}/destination/Readme.md`, "keep this original\n");
+        let localId;
+        await withBoard(ctx, async (_root, board) => {
+            try {
+                const source = await openTree(ctx, board);
+                localId = await openLocalTree(ctx, folder);
+                await activatePage(ctx, source);
+                await copyFromMenu(ctx, source, "Readme.md");
+                await activatePage(ctx, localId);
+                await openTreeContextMenu(ctx, localId, "destination");
+                await chooseTreeMenuItem(ctx, "paste");
+                await confirmTransfer(ctx, "Copy");
+                await waitForConflict(ctx);
+                await ctx.waitFor(() => ctx.call("window.screen.evaluate",
+                    [`() => document.querySelector('[data-type="progress-overlay"]')?.dataset.mode`], { dialog: true }),
+                    (mode) => mode === "progress");
+                await ctx.call("window.screen.click", ['[data-name="tree-transfer-overwrite"]'], { dialog: true });
+                await closeResultDialog(ctx);
+                ctx.expect(readFileSync(`${folder}/destination/Readme.md`, "utf8")).toBe("Uppercase sibling.\n");
+            } finally {
+                if (localId) await ctx.app.pages.closePage(localId).catch(() => undefined);
+            }
+        });
+        });
+    }, { requires: ["launch"] }),
 ];

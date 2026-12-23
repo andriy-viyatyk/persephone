@@ -2,7 +2,8 @@ import { BrowserWindow } from "electron";
 import type { WebContents } from "electron";
 import { RendererRpcChannel, type RendererRpcMethod, type RendererRpcMethods, type RendererRpcReply } from "../ipc/renderer-rpc";
 import { PendingRequests } from "../shared/pending-requests";
-import { codedError } from "../shared/coded-error";
+import { codedError, isCoded } from "../shared/coded-error";
+import { abortable } from "../shared/abortable";
 import { fromWireError } from "../shared/wire-error";
 import { errMessage } from "../shared/utils";
 import { DEFAULT_BRIDGE_TIMEOUT_MS } from "../shared/automation-timeouts";
@@ -57,20 +58,32 @@ function sendCancel(webContents: WebContents, id: string): void {
 function trackWebContents(webContents: WebContents): void {
     const id = webContents.id;
     if (webContentsDisposers.has(id)) return;
-    const dispose = onWebContentsGone(webContents, () => {
+    // A reply can only come from the document that got the request.
+    const dispose = onWebContentsGone(webContents, (event) => {
         webContentsDisposers.get(id)?.();
         webContentsDisposers.delete(id);
         pendingRequests.failWhere(
             (meta) => meta.webContentsId === id,
-            codedError("window-unavailable", "The renderer window closed before it replied."),
+            codedError("window-unavailable", event === "did-navigate"
+                ? "The renderer window reloaded before it replied."
+                : "The renderer window closed before it replied."),
         );
-    }, { events: ["destroyed", "render-process-gone"] });
+    }, { events: ["destroyed", "render-process-gone", "did-navigate"] });
     webContentsDisposers.set(id, dispose);
 }
 
 export function hasRecentRendererRequest(windowMs = 5000): boolean {
     const now = Date.now();
     return pendingRequests.some((meta) => meta.method !== "capabilityOpen" && now - meta.startedAt <= windowMs);
+}
+
+async function waitForWindow(index: number, timeoutMs: number | undefined, signal?: AbortSignal): Promise<void> {
+    try {
+        await openWindows.waitUntilReady(index, { signal, timeoutMs });
+    } catch (error: unknown) {
+        if (signal?.aborted || !isCoded(error) || error.code !== "timeout") throw error;
+        throw codedError("timeout", RENDERER_REQUEST_TIMEOUT_MESSAGE);
+    }
 }
 
 /**
@@ -105,14 +118,21 @@ export async function requestRenderer<M extends RendererRpcMethod>(
     if (windowData && !windowData.window) {
         throw codedError("window-unavailable", `Window ${windowIndex} is closed. Use windows[${windowIndex}].open() to reopen it first.`);
     }
-    if (extraReady) await extraReady;
-    else if (windowData?.whenReady) await windowData.whenReady;
+    // The wait for a starting renderer counts against the timeout and obeys the signal.
+    const limit = timeoutMs ?? REQUEST_TIMEOUT_MS;
+    const startedAt = Date.now();
+    if (extraReady) await (signal ? abortable(extraReady, signal) : extraReady);
+    else if (windowData) await waitForWindow(windowData.index, limit || undefined, signal);
     if (signal?.aborted) throw signal.reason ?? codedError("cancelled");
 
     const webContents = extraReady ? targetWebContents : windowData?.window?.window.webContents;
     if (!webContents) throw codedError("window-unavailable", "No renderer window available");
+    if (targetWebContents && webContents !== targetWebContents) {
+        throw codedError("window-unavailable", "The Board host renderer is unavailable.");
+    }
     trackWebContents(webContents);
-    const { id, promise } = pendingRequests.create(timeoutMs ?? REQUEST_TIMEOUT_MS, signal, {
+    const remaining = limit ? Math.max(1, limit - (Date.now() - startedAt)) : RENDERER_REQUEST_NO_TIMEOUT;
+    const { id, promise } = pendingRequests.create(remaining, signal, {
         meta: { startedAt: Date.now(), method, webContentsId: webContents.id },
     });
     void promise.catch((): void => undefined);

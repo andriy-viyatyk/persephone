@@ -106,6 +106,12 @@ fixtures do not need committed binaries. Owned module launches receive
 instance and accepts only an `http://127.0.0.1` base. Attach does not pass the variable to its
 already-running app.
 
+The `/update-release/latest` route is a fake latest-release source for the update check. It answers
+404 until `/update-release/control?mode=ok` (`mode=fail` restores it; each call resets the request
+count that `/update-release/stats` returns). Owned module launches receive
+`PERSEPHONE_TEST_UPDATE_URL` pointing at it; the product reads it only in a test instance and
+accepts only an `http://127.0.0.1` URL. A test instance without it makes no update request.
+
 Attach requires the wrapper's live retained-app record and a running named-profile pipe. It does
 not reset or restart the app. Fixture files are refreshed over the existing work directory. The
 product controller reads MCP settings from `--profile-dir`, connects, then verifies that

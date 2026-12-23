@@ -293,6 +293,23 @@ written; the doc carries the research notes.
   `WindowScreen` while it loads. When `ScriptContext` loaded `AppWrapper` before `api/pages`, dev worked and the packaged app did not start.
   The order is back, with a comment; break the cycle, and start the built app once at the end of each epic. (EPIC-261)
 
+### Follow-ups from EPIC-263 (app lifecycle and page moves)
+
+- [ ] **An editor switch can overwrite a navigation that finished during it:** `rebuildEditorOverFile` and `folderFactoryStrategy`
+  (`editors/base/editor-switch-strategies.ts`) and the category strategy call `page.setMainEditor` after an `await` without checking that the main
+  editor is still the one they started from. `transferHostInto` has that check.
+- [ ] **"Don't Save" of a board without a text document acts at once:** it clears `modified` and tells the board to drop its page drafts, also
+  when the navigation that asked is then dropped. Text and image documents keep the draft until they are really left.
+- [ ] **About shows "up to date" when a manual update check fails:** `checkForUpdates` never sets `UpdateCheckResult.error`.
+- [ ] **A quit that is then cancelled already ended some work:** `capability-router.ts` aborts open capability calls at `before-quit`, and
+  `app.quit()` closes the hidden audio window and browser-session windows. The audio window comes back by itself. Not verified by running.
+- [ ] **A failed read of the script library is an unhandled rejection** (`library-service.ts` `activate`), as before.
+- [ ] **A notification hides a running progress overlay for two seconds**, so the window is not blocked then (`ProgressOverlayView`).
+- [ ] **Link Script Library accepts a relative path** and creates it under the app's working folder.
+- [ ] **`assets/guides/scripting/api/ui.md` shows `addScreenLock` and `createProgress` as synchronous**; both return a promise.
+- [ ] **A quit forgets windows without modified or pinned pages** (all but the last one to close), as closing them one by one does. Decide whether
+  a quit should keep all windows.
+
 ### Test runner follow-ups from US-2327
 
 - ai-vision resolver: give `No item ... in ...` a `no-item` code so the test runner can drop `isNoItemError`'s text

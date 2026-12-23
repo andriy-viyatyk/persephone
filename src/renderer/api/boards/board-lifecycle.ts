@@ -325,7 +325,7 @@ class BoardLifecycle {
 async function releaseBoardFromPage(page: PageModel): Promise<boolean> {
     const editor = page.mainEditor;
     if (!editor) return true;
-    if (editor.modified && !(await editor.confirmRelease())) return false;
+    if (editor.modified && !(await page.leave.ask(editor))) return false;
     page.detach(editor);
     await editor.dispose();
     return true;

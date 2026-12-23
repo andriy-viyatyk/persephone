@@ -238,7 +238,7 @@ descriptors rather than restored sidebar state.
   activation order.
 - **Navigation:** `await page.setMainEditor(newEditor)` — full lifecycle swap (beforeNavigateAway, dispose old, notify secondaries)
 - **Reopen:** `PagesLifecycleModel.openFile()` shows an existing page and invokes its main editor's optional `onReopen(pipe?)` hook with the newly resolved pipe. The hook returns `true` to take ownership; otherwise the lifecycle disposes the pipe. Editors can use this to retry a failed source without replacing the page.
-- **Duplicate:** `duplicatePage()` flushes the source page before copying its descriptor, then assigns fresh page/editor identities. For editors with a content host, the host state uses the fresh editor id and its cache files are copied under that id so the duplicate restores independently. A draft that cannot be written stops Duplicate, and Move to another window, with a message.
+- **Duplicate:** `PageTransfer.duplicate()` flushes the source page before copying its descriptor, then assigns fresh page/editor identities. For editors with a content host, the host state uses the fresh editor id and its cache files are copied under that id so the duplicate restores independently. A draft that cannot be written stops Duplicate, and Move to another window, with a message. A copy or build that fails removes the copied cache files.
 - **Closed:** `page.close()` → checks unsaved → `onClose()` → `detachPage` → `removePage` → `page.dispose()`
 
 An editorless page that has contributed panels is closed automatically when its composed panel set
@@ -256,7 +256,7 @@ sidebar-only page invariant; an editorless page that never had a panel is not cl
 6. → `removePage(page)` — removes from `pages[]` and `ordered[]`
 7. → `page.dispose()` — disposes secondary views, tree providers, navigator model, then main editor (content pipes, cache files)
 
-For multi-window transfer, `movePageOut()` calls `detachPage()` WITHOUT calling `dispose()`. Cache files survive for the target window. It then calls `EditorModel.releaseMovedOut()` on each editor, so an editor can release what stays behind in the source window.
+For multi-window transfer the source disposes the page as well, with its cache ids protected and every editor marked `movedOut` (see [Multi-Window Page Transfer](#7-multi-window-page-transfer)).
 
 Plain board pages participate in this same release gate. The board frame reports `modified` state
 and registers an asynchronous save callback; close, navigation, editor switch, and explicit board
@@ -401,7 +401,7 @@ The pages system uses category-based decomposition. `PagesModel` owns shared sta
 graph TD
     Base["PagesModel<br/>(Base State + Core)"]
 
-    Base --> LC["PagesLifecycleModel<br/>create, open, close, navigate, transfer"]
+    Base --> LC["PagesLifecycleModel<br/>create, open, close, navigate"]
     Base --> Nav["PagesNavigationModel<br/>show, showNext, showPrev"]
     Base --> Lay["PagesLayoutModel<br/>move, pin, group, ungroup"]
     Base --> Persist["PagesPersistenceModel<br/>save, restore"]
@@ -438,7 +438,7 @@ graph TD
 | Submodel | File | Responsibility |
 |----------|------|----------------|
 | Base | [`PagesModel.ts`](../../src/renderer/api/pages/PagesModel.ts) | Shared state (`pages[]`, `ordered[]`, `groupings`), subscription ownership, core helpers, and the shared page-array mutation primitives |
-| Lifecycle | [`PagesLifecycleModel.ts`](../../src/renderer/api/pages/PagesLifecycleModel.ts) | create and open pages, close pages, navigate, transfer and duplicate pages; invokes generic open interceptors |
+| Lifecycle | [`PagesLifecycleModel.ts`](../../src/renderer/api/pages/PagesLifecycleModel.ts) | create and open pages, close pages, navigate; invokes generic open interceptors |
 | Navigation | [`PagesNavigationModel.ts`](../../src/renderer/api/pages/PagesNavigationModel.ts) | show, showNext, showPrev |
 | Layout | [`PagesLayoutModel.ts`](../../src/renderer/api/pages/PagesLayoutModel.ts) | moveTab, pin by side/unpin, group/ungroup |
 | Persistence | [`PagesPersistenceModel.ts`](../../src/renderer/api/pages/PagesPersistenceModel.ts) | save/restore window state to disk; pages with a session-only editor (incognito/Tor browser) are never written and are dropped on restore |
@@ -501,9 +501,9 @@ These public method names remain on `PageCollectionWrapper`; its backing model c
 
 ### Internal (not in .d.ts, private implementation)
 
-- `movePageIn()` / `movePageOut()` — multi-window drag-drop (IPC-driven)
+- `pageTransfer` (`PageTransfer`) — both ends of a move between windows (`giveUp`, `accept`, `settle`, `resolveDeparting`) and `duplicate`
 - `attachPage(page)` — subscribes to page state changes for auto-save, sets `onClose` callback that runs the dispose chain (`detachPage` → `removePage` → `dispose`)
-- `detachPage(page)` — unsubscribes and clears `onClose` WITHOUT disposing. Used by `movePageOut()` (multi-window transfer) and `navigatePageTo()` to preserve page resources
+- `detachPage(page)` — unsubscribes and clears `onClose` WITHOUT disposing. Used by `PageTransfer` (multi-window transfer) and `navigatePageTo()`
 - `insertPage(page, options?)`, `replacePage(old, recovered)`, and `removePage(page, options?)` — the only page-collection primitives for inserting, recovering/replacing, and removing entries from `pages[]` and `ordered[]`
 - `fixGrouping()` — invariant repair
 - `checkEmptyPage()` — auto-create empty page when last one closes
@@ -537,30 +537,24 @@ When a tab is dragged to another window:
 
 1. **Tab drag** — the source announces the drag to main at `dragstart` (`api.addDragEvent`, kind `start`, with a random `dragId` and the page descriptor). The drag data carries only the source window index and `dragId` ([`page-tab-transfer.ts`](../../src/renderer/api/pages/page-tab-transfer.ts)); `canMoveToWindow()` decides which tabs write it. The target window sends `drop`, the source sends `end` (with a drop position only for a detach to a new window). **Open in New Window** sends `detach`.
 2. **Main process** — `DragModel` keeps the one drag record, takes every window index from the IPC sender and uses the record once (by a drop or by a detach), then calls `movePageToWindow()` in [`page-move.ts`](../../src/main/page-move.ts).
-3. **Source window** — main sends the `movePageOut` renderer request and waits for its reply:
-   - `movePageOut(pageId, signal)` calls `page.saveState()` to flush every editor's cache (unsaved text, image annotations, sidebar) to disk
-   - Calls `handOver()` on each content host, so the source window stops watching the source and writing the draft
-   - Returns null and keeps the page when it cannot move (`canBeginDetach` false, which includes session-only pages) or main's move deadline passed during the save; main then fails the move
-   - Calls `detachPage()` — unsubscribes but does NOT dispose. **Cache files survive.**
-   - Calls `removePage()` — removes from arrays (or closes the window when it was the last page; the close round-trip lets the reply reach main first)
-   - Calls `releaseMovedOut()` on each editor. The base does nothing, and an override must not delete anything the target reads. Only `BrowserEditor` overrides it: it disposes itself, because its sessions and guests belong to this window
-   - Replies with the page's descriptor as saved
-4. **Target window** — only after the source replied, main sends the `movePageIn` renderer request with that `PageDescriptor` (main awaits `whenReady` first):
-   - `movePageIn(data)` creates a new PageModel with the **same page ID** from the descriptor
-   - Creates an EditorModel from `desc.editor`, calls `applyRestoreData()` and `restore()`
-   - If `desc.hasSidebar`, restores sidebar from cache (keyed by page ID) including secondary views
+3. **Target first** — main finds or creates the target window and asks it `movePagePrepare`, answered once the window is ready and its startup queue ran (30 s for both). Until then the source is not asked, so a window that fails, closes or is still restoring changes nothing.
+4. **Source gives the page up** (`movePageOut`, `PageTransfer.giveUp`): it takes the text a view still holds, saves the page until nothing is pending, and writes its state file with the page marked `movingTo: <target index>`. A draft or state file that cannot be written keeps the page. With no `await` after the last check, the page leaves the tab strip and is disposed with its cache ids protected and every editor marked `movedOut`; the descriptor is returned. The source keeps it as *departing*, and it stays in the state file.
+5. **Target accepts** (`movePageIn`, `PageTransfer.accept`): it restores the page with the **same page ID**, inserts it and writes its state file. Only then is it `accepted`; otherwise it discards its copy. A restore failure gives a recovery placeholder, which counts as accepted.
+6. **Source is told** (`movePageSettle`, `PageTransfer.settle`): *moved* — forget the entry, release the protection, and close a window the move emptied; *restore* — build the page again at its old position (a recovery placeholder when that fails), then forget the entry.
 
-**Why it works:** The source saves before the target restores, so the target reads complete cache files, and it restores from the descriptor the source returned after saving rather than the one taken at drag start. The descriptor sent with `start` or `detach` includes a full `PageDescriptor` with `id`, `pinSide`, `modified`, `hasSidebar`, and serialized editor state. Right-pinned pages are excluded from cross-window transfer. Cache files are keyed by page ID. The source window preserves them (no `dispose()`), and the target window reads them using the same ID. Sidebar state (tree expansion, search, secondary view descriptors) is fully reconstructed from cache. The page ID is preserved across the transfer.
+An answer from the target that does not arrive (crash, reload, close) is replaced by its state file: the page moved if the file lists it in an unmarked entry. No step has a deadline after the source gave the page up, because a late answer would leave two owners.
 
-**Critical dependency:** The target window must have called `api.windowReady()` before the main process sends `movePageIn`. The main process holds a `whenReady` promise per window and awaits it before forwarding events.
+**When the source cannot be told:** after a move, main removes the entry from the file of a window that has no renderer and forgets the window if nothing in it is worth keeping. After a failure, nothing is done when the source file still lists the page; a page in no file (a private browser page) goes to another normal window, except during a quit.
 
-Main marks every board editor owner in the page descriptor as in transit before sending `movePageOut`.
-The source still disposes its editor models, but owner-scoped jobs and resumable capability sessions are
-not released by that source teardown. After `movePageIn()` reports which owners it restored, main binds
-those owners to the target window; owners that were not restored are released. A 30-second deadline
-releases owners if the target never confirms. Later target close releases the transferred owners as usual.
+**Restore of a departing entry** (`shared/window-state.ts`): an entry with `movingTo` is *departed*, and not restored, shown or counted (also by main's window list and close rule), when the target's state file lists its id in an entry that is not itself marked. While main still moves the page (`api.isPageMoveActive`) the source holds it instead. So after a kill at any point the page appears in exactly one window. A window that closes with an unsettled departing entry is kept.
 
-**Implementation:** [`/src/main/page-move.ts`](../../src/main/page-move.ts) (main process), [`/src/main/drag-model.ts`](../../src/main/drag-model.ts) (drag record), [`PagesLifecycleModel.ts`](../../src/renderer/api/pages/PagesLifecycleModel.ts) (renderer), [`PageTabView.ts`](../../src/renderer/ui/tabs/PageTabView.ts) (drag handlers)
+**Dispose of a moved page:** `dispose()` runs as for a closed page. Cache files are protected by id; an editor that would delete or end something else the target uses checks `movedOut` (an unsaved recording, a browser profile's caches and downloads).
+
+Main marks every board editor owner in the page descriptor as in transit before the source is asked. The source still disposes its editor models, but owner-scoped jobs and resumable capability sessions are not released by that teardown. After the target accepted, main binds the owners it restored to that window and releases the rest; when the page stays, `rollBack` returns every owner to the source. Closing the target later releases them as usual.
+
+**Unchanged by a move:** pinned-left tabs travel, right-pinned pages, locked board pages and session-only pages do not move, private browser pages move but are never written to disk. A grouped page leaves its group; a restored one is grouped again.
+
+**Implementation:** [`page-move.ts`](../../src/main/page-move.ts) (main), [`drag-model.ts`](../../src/main/drag-model.ts) (drag record), [`PageTransfer.ts`](../../src/renderer/api/pages/PageTransfer.ts) (renderer), [`PageTabView.ts`](../../src/renderer/ui/tabs/PageTabView.ts) (drag handlers)
 
 ## 8. Standalone Pages
 
@@ -649,15 +643,23 @@ In `navigatePageTo()` ([`PageNavigator.ts`](../../src/renderer/api/pages/PageNav
 
 ```
 1. page = findPage(pageId)                    // PageModel stays in arrays
-2. survivesNavigation? skip confirmRelease    // else check for unsaved changes
+2. survivesNavigation? skip the question      // else ask about unsaved changes (PageLeave)
 3. reuse a surviving navigation-singleton?    // short-circuit (see below)
 4. reuse an editor already open for this file? // short-circuit (see below)
 5. ... create newEditor (with sourceLink) ...
-6. await page.setMainEditor(newEditor)        // full lifecycle swap (see below)
+6. ask again if the document changed, then page.setMainEditor(newEditor)   // full lifecycle swap (see below)
 7. resubscribeEditor(page)                    // re-subscribe for persistence
 8. auto-select preview editor (if textFile)
 9. onShow / onFocus / saveState
 ```
+
+**Overlapping navigations.** The navigation requested last wins. [`PageLeave`](../../src/renderer/api/pages/PageLeave.ts)
+(`page.leave`) gives each navigation a ticket with an `AbortSignal` at the moment it is requested, before the interceptors
+and, for Back and Forward, before the source checks. A newer ticket, or `removePage` (close, move to another window),
+aborts it: the older navigation disposes what it built, reports nothing, adds no history entry and resolves `false`.
+After the build the save question is asked again when the main editor is another one or has edits newer than the answer
+(`EditorModel.unsavedStamp()`), and there is no `await` between that check and `setMainEditor`. A page has one open
+question per document: every single-editor question on a page goes through `page.leave.ask()`.
 
 **Step 2 — save-prompt gate.** `confirmRelease()` prompts to save unsaved changes, but it fires *before* the page knows whether the old editor will actually be released. An editor that demotes to a sidebar panel instead of being disposed (see Step 6) is not losing anything, so prompting would be spurious. The optional `survivesNavigation(sourceLink)` hook lets the old editor declare it will stay on the page; when it returns `true`, the prompt is skipped. The base implementation returns `false` (prompt as before). `LinkEditor` returns `true` when the editor is modified (a dirty collection survives *any* navigation so unsaved work is never lost) or when the incoming `sourceLink.sourceId` identifies one of its own panel clicks — the same `modified || own-source` predicate that drives its `beforeNavigateAway` / `onMainEditorChanged` panel-survival decision, keeping the gate and the survival outcome consistent. The save prompt still fires on a genuine close, which routes through `confirmRelease()` on a separate path.
 
@@ -784,10 +786,11 @@ sequenceDiagram
     U->>W: close
     W->>W: event.preventDefault()
     W->>R: eBeforeQuit
-    Note over W: 2s watchdog armed
+    Note over W: 2 s to answer
+    R->>OW: saving (before each step, 40 s each)
     R->>R: save all page state
-    R->>OW: setCanQuit(canQuit)
-    alt last window AND not tray-Quit AND !canQuit
+    R->>OW: close (canQuit)
+    alt last window AND no quit in progress AND !canQuit
         OW->>W: hide() — app stays resident
     else
         OW->>W: destroy() → window-all-closed → app.quit()
@@ -795,45 +798,62 @@ sequenceDiagram
 ```
 
 **The close is always prevented first.** `OpenWindow`'s `close` handler calls
-`event.preventDefault()` and sends `eBeforeQuit`; the window is only ever really
+`event.preventDefault()` and starts the handshake in `window-close.ts`; the window is only ever really
 disposed of through `OpenWindow.close()` → `win.destroy()`, which bypasses the
 `close` event entirely.
 
 **Hiding is what keeps the app alive.** A hidden `BrowserWindow` still counts as
 open, so `window-all-closed` does not fire and `app.quit()` is never reached —
 which is the whole mechanism behind close-to-tray. Destroying the last window
-instead lets `window-all-closed` run. On quit, `main-setup.ts` runs the explicitly
-named pre-gate cleanup and module-service quit gate, then disposes the app-level
-main services through the reverse-ordered table in `main-services.ts`. The
-`window.close-to-tray` setting is simply a choice between those two paths.
+instead lets `window-all-closed` run. The `window.close-to-tray` setting is simply a
+choice between those two paths.
+
+**A quit can be cancelled.** `before-quit` starts the quit state (`app-lifecycle.ts`). A "cancel"
+answer from any window ends it: a normal window is put on screen, close-to-tray works again,
+windows that the quit asked and that answer later stay open, and held launches run. Until then a
+second launch focuses the windows the quit is waiting for.
 
 **What "save all page state" means** (`save-window-state.ts`). Every page is asked to save; one
 failure does not stop the others, and the window state is written anyway before the error reaches the
-caller. A save longer than 1 s tells main to stop the 2 s watchdog; after 30 s the renderer gives up
-waiting. A quit still completes after a failed save (the draft store has reported it); a language
+caller. The window recording is ended first; a recording or a page save longer than 30 s is given up.
+The renderer runs one close at a time. A quit still completes after a failed save (the draft store has reported it); a language
 reload does not happen. During normal use `PagesPersistenceModel.saveState` writes text drafts before
 a state file that says `modified`.
 `flushDataFiles` runs last, also for windows with no pages to save, so pending settings and other data writes finish.
 A session file that was locked at start is kept aside before the first write.
+A window can be saved while its tabs are still restoring: a placeholder writes its retained descriptor,
+so a window that stays open after the save (tray, cancel, failed language reload) keeps restoring.
 
 **Policy rides on the reply, because main cannot read settings.** The main process
 never loads `appSettings.json` — settings live in the renderer. Rather than mirror
 the value over a second IPC channel and keep it in sync per window, the renderer
-resolves it at the moment it answers and sends the decision in `setCanQuit`'s
-boolean. Nothing to synchronize, and no startup race: whichever window is closing
+resolves it at the moment it answers and sends the decision in the `canQuit`
+boolean of its "close" answer. Nothing to synchronize, and no startup race: whichever window is closing
 has the current value by definition.
 
 **Three guards decide the outcome**, all in `OpenWindows.setCanQuit`:
 
 | Guard | Effect |
 |---|---|
-| `doQuit` | Set only by tray → Quit; overrides everything so Quit always exits |
-| `isLastWindow` | Non-last windows always really close; only the last one can hide |
+| Quit state | Set by any quit (`appLifecycle.isQuitting`); overrides close-to-tray until the quit is cancelled |
+| Last normal window | Non-last and board windows always really close; only the last one can hide |
 | `canQuit` | The renderer-resolved `window.close-to-tray` setting |
 
-**An unresponsive renderer force-closes.** If no reply arrives within 2 s the
-watchdog calls `OpenWindow.close()` directly, skipping all three guards — so a hung
-last window is destroyed and the app quits regardless of the setting. This is
+**The handshake** (`WindowClose`, one per window):
+
+| Phase | Entered by | Limit |
+|---|---|---|
+| starting | a close request before the window is ready | asked when ready, or after 30 s |
+| asked | `eBeforeQuit` sent | 2 s, then destroyed |
+| saving | a "saving" answer | 40 s until the next answer, then destroyed |
+| prompting | a "prompting" answer (the user is asked) | none; another close request asks again |
+| idle | a "cancel" or "close" answer | none; answers are ignored |
+
+A window whose renderer is gone or whose document failed to load is destroyed, in any phase but idle
+and on a close request. A new document in the window (reload) is asked again.
+
+**An unresponsive renderer force-closes.** A limit calls `OpenWindow.close()` directly, skipping all
+three guards — so a hung last window is destroyed and the app quits regardless of the setting. This is
 deliberate: hiding a renderer that never answered would leave a frozen window behind
 the tray icon, looking like a working background app until the user clicks it.
 
@@ -853,6 +873,9 @@ Its locked board page cannot be closed or moved out of the window.
 
 **Implementation:** [`/src/main/open-window.ts`](../../src/main/open-window.ts),
 [`/src/main/open-windows.ts`](../../src/main/open-windows.ts),
+[`/src/main/window-close.ts`](../../src/main/window-close.ts),
+[`/src/main/window-readiness.ts`](../../src/main/window-readiness.ts),
+[`/src/main/app-lifecycle.ts`](../../src/main/app-lifecycle.ts),
 [`/src/main/tray-service.ts`](../../src/main/tray-service.ts),
 [`/src/main/window-states.ts`](../../src/main/window-states.ts),
 [`/src/renderer/api/window.ts`](../../src/renderer/api/window.ts) (`signalReadyToQuit`)

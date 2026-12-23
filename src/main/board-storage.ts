@@ -266,7 +266,7 @@ function enqueue<T>(boardKey: string, operation: () => Promise<T>): Promise<T> {
     return queues.run(boardKey, operation);
 }
 
-/** Resolves when the storage operations in flight have finished; the quit gate waits for it. */
+/** Resolves when the storage operations in flight have finished; disposal on exit waits for it. */
 export function flushBoardStorage(): Promise<void> {
     return queues.drain();
 }

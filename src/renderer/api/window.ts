@@ -115,7 +115,7 @@ export class Window implements IWindow {
         api.closeWindow();
     }
 
-    resolveWindowClose(outcome: "prompting" | "cancel" | "close"): void {
+    resolveWindowClose(outcome: "saving" | "prompting" | "cancel" | "close"): void {
         void api.resolveWindowClose(outcome === "close" ? { outcome, canQuit: !settings.get("window.close-to-tray") } : { outcome });
     }
 

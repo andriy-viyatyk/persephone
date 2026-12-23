@@ -2,6 +2,7 @@ import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import type { StoredLinkData } from "../../../shared/link-data";
 import type { PageHistoryEntry, PageHistorySnapshot, PersistedPageSourceLink } from "../../../shared/persistence";
 import type { HistoryMove } from "./PageNavigator";
+import type { NavigationTicket } from "./PageLeave";
 import type { PageModel } from "./PageModel";
 import { fs as appFs } from "../fs";
 import { ui } from "../ui";
@@ -42,6 +43,7 @@ export class PageHistory {
         pipe: Awaited<ReturnType<typeof pipeFromPersistedSource>>;
         folderPath?: string;
         historyMove: HistoryMove;
+        ticket: NavigationTicket;
     }) => Promise<boolean>;
 
     constructor(
@@ -134,6 +136,8 @@ export class PageHistory {
         const entry = entries.at(-1);
         if (!entry) return false;
         this.busy = true;
+        // Back and Forward take their place in the navigation order when pressed, before the source checks.
+        const ticket = this.page.leave.begin();
         let pipe: Awaited<ReturnType<typeof pipeFromPersistedSource>> | undefined;
         try {
             if (!isVirtualPath(entry.filePath) && !(await appFs.exists(entry.filePath))) {
@@ -154,6 +158,7 @@ export class PageHistory {
                 pipe,
                 folderPath: folderLink?.anchorFolder,
                 historyMove: move,
+                ticket,
             });
             // A taken interceptor owns the pipe; a navigator commit transfers it or disposes it.
             if (!moved) pipe.dispose();
@@ -167,6 +172,7 @@ export class PageHistory {
             throw error;
         } finally {
             pipe?.dispose();
+            ticket.end();
             this.busy = false;
         }
     }

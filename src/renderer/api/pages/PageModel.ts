@@ -29,6 +29,7 @@ import { uiPreferences } from "../ui-preferences";
 import { t } from "../../../shared/i18n/t";
 import { ui } from "../ui";
 import { PageRestore } from "./PageRestore";
+import { PageLeave } from "./PageLeave";
 import { RecoveryPlaceholder } from "./RecoveryPlaceholder";
 import { canCloseNormal, canSetPinSide } from "./page-tab-state";
 
@@ -98,6 +99,7 @@ export class PageModel implements IPageHost {
     readonly state = new TOneState<IPageState>({ ...defaultPageState });
 
     readonly restore = new PageRestore();
+    readonly leave = new PageLeave();
 
     /**
      * All editors attached to this page. Order matches sidebar panel order.
@@ -792,13 +794,13 @@ export class PageModel implements IPageHost {
         for (const editor of this.editors) {
             if (editor.id === this._mainEditorId) continue;
             if (!editor.modified) continue;
-            const released = await editor.confirmReleaseFor(reason);
+            const released = await this.leave.ask(editor, reason);
             if (!released) return false;
         }
         // Main editor last — closing it commits to closing the page tab.
         const main = this.mainEditor;
         if (main && main.modified) {
-            const released = await main.confirmReleaseFor(reason);
+            const released = await this.leave.ask(main, reason);
             if (!released) return false;
         }
         return true;
@@ -808,7 +810,7 @@ export class PageModel implements IPageHost {
 
     /**
      * Build the page's serialized descriptor. Consumed by PagesPersistenceModel.saveState,
-     * PageTab.getDragData, and PagesLifecycleModel.duplicatePage.
+     * PageTab.getDragData, and PageTransfer.
      */
     getDescriptor(): PageDescriptor {
         if (this.recovery) return this.recovery.descriptor;

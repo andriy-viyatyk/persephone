@@ -21,6 +21,9 @@ export interface JsonFileStoreOptions<T> {
     notice: DataFileNoticeKey | null;
 }
 
+/** Saves that have been asked for and have not finished, over all stores. */
+const pendingSaves = new Set<Promise<void>>();
+
 /**
  * Persists one JSON file in the data folder. A store must use only one write mode:
  * sync stores must never call save(), and async stores must never call saveSync().
@@ -44,8 +47,13 @@ export class JsonFileStore<T> {
         return this.readSync(true);
     }
 
+    /** Resolves when no asynchronous save of any store is pending. */
+    static async drainSaves(): Promise<void> {
+        while (pendingSaves.size) await Promise.all([...pendingSaves]);
+    }
+
     save(value: T): Promise<void> {
-        return this.queue.run(async () => {
+        const result = this.queue.run(async () => {
             try {
                 if (!this.seen) await this.read();
                 if (this.unread) this.claim(await keepAside(this.filePath()));
@@ -54,6 +62,10 @@ export class JsonFileStore<T> {
                 this.handleSaveError(error);
             }
         });
+        const settled = result.then((): void => undefined, (): void => undefined);
+        pendingSaves.add(settled);
+        void settled.then(() => { pendingSaves.delete(settled); });
+        return result;
     }
 
     saveSync(value: T): void {

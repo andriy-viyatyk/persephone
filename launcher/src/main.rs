@@ -152,6 +152,9 @@ fn main() {
                 }
             };
             profile_dir = Some(absolute);
+        } else if arg.len() > "--board=".len() && arg.starts_with("--board=") {
+            raw_args.push("--board".to_string());
+            raw_args.push(arg["--board=".len()..].to_string());
         } else { raw_args.push(arg.clone()); }
         index += 1;
     }
@@ -159,10 +162,12 @@ fn main() {
         spawn_electron(&args);
         return;
     }
+    // Only attached values: Chromium moves switches ahead of values in the command line a running
+    // instance receives, which would separate an option from its value.
     let spawn = |operands: &[String]| {
         let mut args = operands.to_vec();
-        if let Some(name) = &profile { args.push("--profile".to_string()); args.push(name.clone()); }
-        if let Some(dir) = &profile_dir { args.push("--profile-dir".to_string()); args.push(dir.clone()); }
+        if let Some(name) = &profile { args.push(format!("--profile={name}")); }
+        if let Some(dir) = &profile_dir { args.push(format!("--profile-dir={dir}")); }
         spawn_electron(&args);
     };
 
@@ -199,10 +204,19 @@ fn main() {
     allow_foreground();
     if try_send_via_pipe(&pipe_path, &message).is_err() {
         // Cold start: resolve operands against the caller's directory, keeping the keywords.
-        let resolved: Vec<String> = raw_args.iter().enumerate().map(|(i, arg)| {
+        let mut resolved = Vec::new();
+        let mut i = 0;
+        while i < raw_args.len() {
+            let arg = &raw_args[i];
+            if arg == "--board" && i + 1 < raw_args.len() {
+                resolved.push(format!("--board={}", resolve_arg(&raw_args[i + 1])));
+                i += 2;
+                continue;
+            }
             let keyword = arg == "--board" || (i == 0 && arg.eq_ignore_ascii_case("diff"));
-            if keyword { arg.clone() } else { resolve_arg(arg) }
-        }).collect();
+            resolved.push(if keyword { arg.clone() } else { resolve_arg(arg) });
+            i += 1;
+        }
         spawn(&resolved);
     }
 }

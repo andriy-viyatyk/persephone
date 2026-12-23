@@ -18,6 +18,7 @@ import { api } from "../../../ipc/renderer/api";
 import { invalidatePagePipe } from "../../content/pipe-resource-server";
 import { FRESH_EMPTY_TRAIT } from "../../editors/base/editor-traits";
 import { PageRecovery } from "./PageRecovery";
+import { PageTransfer } from "./PageTransfer";
 import { StartupPageRestore } from "./StartupPageRestore";
 import type { SessionPrivacyRequest } from "./page-session-privacy";
 
@@ -49,6 +50,7 @@ export class PagesModel extends TModel<OpenFilesState> {
     readonly navigation: PagesNavigationModel;
     readonly persistence: PagesPersistenceModel;
     readonly pageRecovery: PageRecovery;
+    readonly pageTransfer: PageTransfer;
     readonly startupRestore: StartupPageRestore;
     readonly layout: PagesLayoutModel;
     readonly lifecycle: PagesLifecycleModel;
@@ -66,6 +68,7 @@ export class PagesModel extends TModel<OpenFilesState> {
         this.query = new PagesQueryModel(this);
         this.persistence = new PagesPersistenceModel(this);
         this.pageRecovery = new PageRecovery(this);
+        this.pageTransfer = new PageTransfer(this);
         this.startupRestore = new StartupPageRestore(this);
         this.disposables.add(this.persistence.saveStateDebounced.cancel);
         this.layout = new PagesLayoutModel(this);
@@ -147,6 +150,8 @@ export class PagesModel extends TModel<OpenFilesState> {
         page: PageModel,
         options?: { save?: "immediate" | "debounced"; ensureActivePage?: boolean },
     ) => {
+        // A navigation still loading must attach nothing to a page that left the window.
+        page.leave.cancel();
         const isActivePage = this.query.activePage === page;
         // Identify the leftId of the pair (if any) before removal.
         const state = this.state.get();

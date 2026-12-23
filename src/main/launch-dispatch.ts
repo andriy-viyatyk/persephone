@@ -1,8 +1,14 @@
 import type { LaunchInput } from "../shared/launch-input";
 import { errMessage } from "../shared/utils";
 import { openWindows } from "./open-windows";
+import { appLifecycle } from "./app-lifecycle";
 import { parseLaunchInputs, takeBoardStartupInputs, takeStartupInputsForMain } from "./launch-inputs";
 import { resolveBoardRoot } from "./utils";
+
+/** A launch from outside (second instance, pipe): held until the app has started and while it quits. */
+export function receiveLaunch(run: () => void): void {
+    if (!appLifecycle.launch(run)) openWindows.revealWindowsAskedByQuit();
+}
 
 /** Second instance: a launch with no inputs just reveals the app. */
 export function handleSecondInstance(commandLine: string[], workingDirectory: string): void {
@@ -39,16 +45,29 @@ export async function openBoardWindowRequest(boardRoot: string): Promise<void> {
 export async function openNewWindow(filePath?: string): Promise<number> {
     const created = openWindows.createWindow();
     if (!filePath) return created.index;
-    await created.whenReady;
+    await openWindows.waitUntilReady(created.index);
     created.window?.send("eOpenFile", filePath);
     created.window?.focus();
     return created.index;
 }
 
+/** Inputs whose window was lost; the next launch delivers them. */
+const undelivered: LaunchInput[] = [];
+
 async function openNormalInputs(inputs: LaunchInput[]): Promise<void> {
-    const normalInputs = inputs.filter((input) => input.kind !== "board");
+    const normalInputs = [...undelivered.splice(0), ...inputs.filter((input) => input.kind !== "board")];
     if (!normalInputs.length) return;
-    await openWindows.whenNormalWindowReady();
+    try {
+        await openWindows.whenNormalWindowReady();
+    } catch {
+        // The window was closed or lost its renderer while starting: one more try.
+        try {
+            await openWindows.whenNormalWindowReady();
+        } catch (error: unknown) {
+            undelivered.push(...normalInputs);
+            throw error;
+        }
+    }
     normalInputs.forEach(openNormalInput);
 }
 

@@ -2,6 +2,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
+import { inMain } from "../../helpers/main-script.mjs";
 import { isWindows } from "../../../../src/shared/platform.ts";
 import { profileSocketName } from "../../../../src/shared/profile-socket.ts";
 import { cutInsideCharacters, writeSplit } from "../../helpers/split-write.mjs";
@@ -44,6 +45,43 @@ export default [
             const page = openedPage ?? (await ctx.app.pages.all).find((entry) => entry.title === "file.txt");
             if (page) await ctx.app.pages.closePage(page.id);
         }
+    }, { requires: ["launch"] }),
+
+    test("a second launch opens only the file it names", async (ctx) => {
+        const filePath = ctx.fixture("second-launch-only/only.txt");
+        await ctx.app.fs.write(filePath, "The only page of this launch.\n");
+        const before = new Set((await ctx.app.pages.all).map((page) => page.id));
+        const added = (pages) => pages.filter((page) => !before.has(page.id));
+
+        try {
+            ctx.expect(await ctx.launchSecondInstance([filePath])).toBe(0);
+            const pages = await ctx.waitFor(
+                (activeContext) => activeContext.app.pages.all,
+                (currentPages) => added(currentPages).some((page) => page.title === "only.txt"),
+            );
+            ctx.expect(added(pages).map((page) => page.title).join(", ")).toBe("only.txt");
+        } finally {
+            for (const page of added(await ctx.app.pages.all)) await ctx.app.pages.closePage(page.id);
+        }
+    }, { requires: ["launch"] }),
+
+    test("a second launch that cannot be parsed reveals the app", async (ctx) => {
+        const pageIds = (await ctx.app.pages.all).map((page) => page.id).join(",");
+        // The harness cannot send an invalid profile option: the second process stops at its own parse.
+        const emitted = await inMain(ctx, `
+            const target = electron.BrowserWindow.getAllWindows().find((w) => w.isVisible());
+            target.minimize();
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            const minimized = target.isMinimized();
+            electron.app.emit("second-instance", {}, [process.execPath, "--profile", "bad name!"], process.cwd());
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            const result = { minimized, stillMinimized: target.isMinimized() };
+            if (result.stillMinimized) target.restore();
+            return result;
+        `);
+        ctx.expect(emitted.minimized).toBe(true);
+        ctx.expect(emitted.stillMinimized).toBe(false);
+        ctx.expect((await ctx.app.pages.all).map((page) => page.id).join(",")).toBe(pageIds);
     }, { requires: ["launch"] }),
 
     test("second launch without arguments keeps one responsive window", async (ctx) => {

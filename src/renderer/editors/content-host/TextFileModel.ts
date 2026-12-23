@@ -177,7 +177,6 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
             return this.skipSave || !modified ? undefined : { text: content, password };
         },
     });
-    private handedOver = false;
     readonly source = new SourceSync(this);
 
     io = new TextFileIOModel(this);
@@ -347,22 +346,13 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
         });
     }
 
-    /** The page moved to another window, which owns its cache files now: stop watching and writing. Deletes nothing. */
-    handOver(): void {
-        this.handedOver = true;
-        // A "was not saved" toast can still be open here: its click must not write this window's old text.
-        this.source.dispose();
-        this.io.stopWatch();
-        void this.drafts.dispose();
-    }
-
     async dispose(): Promise<void> {
         this.source.dispose();
         const draftStopped = this.drafts.dispose(); // synchronously stops new writes
         this.io.dispose();
         this.script.dispose();
         await draftStopped;
-        if (!this.handedOver) await editorCache.deleteFiles(this.state.get().id);
+        await editorCache.deleteFiles(this.state.get().id);
         // Drain the model's DisposableStore after existing teardown.
         await super.dispose();
     }

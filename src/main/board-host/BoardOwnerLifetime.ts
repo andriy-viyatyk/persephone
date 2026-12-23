@@ -1,4 +1,3 @@
-import { codedError } from "../../shared/coded-error";
 import { BoardOwnerScope } from "./BoardOwnerScope";
 import type { BoardOwnerId } from "../../shared/board/board-ids";
 import type { PageDescriptor } from "../../shared/persistence";
@@ -12,9 +11,6 @@ export function boardOwnerIds(page: PageDescriptor): BoardOwnerId[] {
     return page.editors.filter((editor) => isBoardEditorId(editor.editorId)).map((editor) => editor.id);
 }
 
-// Maximum time for a page move, including target window readiness.
-const BOARD_OWNER_MOVE_TIMEOUT_MS = 30_000;
-
 interface OwnerRecord {
     /** The webContents that hosts the owner (its source window while in transit). */
     hostWcId: number | undefined;
@@ -24,23 +20,17 @@ interface OwnerRecord {
     deferredReap: boolean;
 }
 
-/** One cross-window move of a page's board owners. Obtained from `BoardOwnerLifetime.beginTransfer`. */
+/**
+ * One cross-window move of a page's board owners. Obtained from `BoardOwnerLifetime.beginTransfer`.
+ * It has no deadline: every path of the move ends it with `confirm`, `rollBack` or `fail`.
+ */
 export class BoardOwnerTransfer {
-    private timer: ReturnType<typeof setTimeout> | undefined;
-    private readonly controller = new AbortController();
     private finished = false;
 
     public constructor(
         private readonly lifetime: BoardOwnerLifetime,
         public readonly ownerIds: readonly BoardOwnerId[],
-    ) {
-        this.timer = setTimeout(() => this.expire(), BOARD_OWNER_MOVE_TIMEOUT_MS);
-    }
-
-    /** Aborts when the deadline passes; pass it to the target request. */
-    public get signal(): AbortSignal {
-        return this.controller.signal;
-    }
+    ) {}
 
     /** The target reported which owners it restored: those rebind to it, the rest are released. */
     public confirm(targetWcId: number, restoredOwnerIds: readonly BoardOwnerId[]): void {
@@ -48,27 +38,25 @@ export class BoardOwnerTransfer {
         this.lifetime.completeTransfer(this, targetWcId, new Set(restoredOwnerIds));
     }
 
-    /** The move failed (null result, request error or unavailable target): every owner is released. */
-    public fail(): void {
+    /** The page stays in its source: every owner stays with it and what the target asked for is dropped. */
+    public rollBack(sourceWcId: number): void {
         if (!this.finish()) return;
-        this.lifetime.completeTransfer(this, undefined, new Set());
+        this.lifetime.rollBackTransfer(this, sourceWcId);
     }
 
-    private expire(): void {
+    /** The page is lost to both windows: every owner is released. */
+    public fail(): void {
         if (!this.finish()) return;
-        this.controller.abort(codedError("timeout", "The page move timed out."));
         this.lifetime.completeTransfer(this, undefined, new Set());
     }
 
     private finish(): boolean {
         if (this.finished) return false;
         this.finished = true;
-        if (this.timer) clearTimeout(this.timer);
-        this.timer = undefined;
         return true;
     }
 
-    /** Stops the deadline without completing; used when the lifetime force-releases everything at quit. */
+    /** Ends the transfer without completing; used when the lifetime force-releases everything at quit. */
     public cancel(): void {
         this.finish();
     }
@@ -118,7 +106,7 @@ export class BoardOwnerLifetime {
     }
 
     /**
-     * Marks the owners as moving and starts the move deadline. Returns null when any owner is
+     * Marks the owners as moving. Returns null when any owner is
      * already moving. Call before the source is told to give the page up.
      */
     public beginTransfer(ownerIds: readonly BoardOwnerId[], sourceWcId: number | undefined): BoardOwnerTransfer | null {
@@ -151,6 +139,18 @@ export class BoardOwnerLifetime {
                 continue;
             }
             for (const apply of deferred) apply();
+        }
+    }
+
+    /** Returns the owners to their source; called by the transfer handle. */
+    public rollBackTransfer(transfer: BoardOwnerTransfer, sourceWcId: number): void {
+        for (const ownerId of transfer.ownerIds) {
+            const record = this.owners.get(ownerId);
+            if (!record || record.transfer !== transfer) continue;
+            record.transfer = undefined;
+            record.hostWcId = sourceWcId;
+            record.deferred = [];
+            record.deferredReap = false;
         }
     }
 

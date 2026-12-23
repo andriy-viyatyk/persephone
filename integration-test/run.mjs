@@ -551,9 +551,11 @@ async function runProduct(executable, args, onChild, owned, testAudioCaptureFile
         ...process.env,
         PERSEPHONE_TEST_TRUSTED_CERTIFICATES: fixtureCertificateFingerprint(),
         ...(owned ? { PERSEPHONE_TEST_BOARDS_CATALOG_URL: `${HTTP_FIXTURE_URL}/boards-catalog` } : {}),
+        ...(owned ? { PERSEPHONE_TEST_UPDATE_URL: `${HTTP_FIXTURE_URL}/update-release/latest` } : {}),
         ...(owned && testAudioCaptureFile ? { PERSEPHONE_TEST_AUDIO_CAPTURE_FILE: testAudioCaptureFile } : {}),
     };
     if (!owned) delete env.PERSEPHONE_TEST_AUDIO_CAPTURE_FILE;
+    if (!owned) delete env.PERSEPHONE_TEST_UPDATE_URL;
     if (owned && testGitConfigFile) env[TEST_GIT_CONFIG_GLOBAL_ENV] = testGitConfigFile;
     else delete env[TEST_GIT_CONFIG_GLOBAL_ENV];
     const child = spawn(executable, args, { cwd: REPOSITORY_ROOT, stdio: "inherit", windowsHide: true, env });

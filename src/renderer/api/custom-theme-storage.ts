@@ -31,11 +31,16 @@ function reportWarnings(filename: string, warnings: string[]): void {
     warnings.forEach((warning) => console.warn(`[Custom themes] ${filename}: ${warning}`));
 }
 
+/** Reading and startup go on without the folder; saving a theme still reports the failure. */
+function warnNoFolder(error: unknown): void {
+    console.warn("[Custom themes] No themes folder", error);
+}
+
 /** Load and validate every custom theme file. Invalid files are isolated and skipped. */
 export async function loadAll(): Promise<SavedCustomTheme[]> {
     await fs.wait();
     if (!themesDirectory) themesDirectory = fs.resolveDataPath("themes");
-    await fs.mkdir(themesDirectory);
+    await fs.mkdir(themesDirectory).catch(warnNoFolder);
     const loaded = await customThemeCatalog.load(async () => {
         const entries = await fs.listDirWithTypes(themesDirectory);
         const files: Array<{ filename: string; content: string }> = [];
@@ -149,7 +154,7 @@ export async function initCustomThemeStorage(): Promise<void> {
             await fs.wait();
             await settings.wait();
             themesDirectory = fs.resolveDataPath("themes");
-            await fs.mkdir(themesDirectory);
+            await fs.mkdir(themesDirectory).catch(warnNoFolder);
             await reloadRegistry();
             directoryWatcher = new DirectoryWatcher(themesDirectory, () => {
                 void reloadRegistry().catch((error: unknown) => {

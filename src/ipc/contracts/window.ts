@@ -38,6 +38,8 @@ export interface WindowApi {
     getWindowPages: () => Promise<WindowPages[]>;
     showWindowPage: (windowIndex: number, pageId: string) => Promise<void>;
     addDragEvent: (request: TabDragRequest) => Promise<void>;
+    /** Main is still moving this page between windows; `movePageSettle` will tell the source the outcome. */
+    isPageMoveActive: (pageId: string) => Promise<boolean>;
     resetZoom: () => Promise<void>;
 }
 
@@ -59,12 +61,14 @@ export interface CreateBoardShortcutRequest {
 }
 
 export type WindowCloseResolution =
+    | { outcome: "saving" }
     | { outcome: "prompting" }
     | { outcome: "cancel" }
     | { outcome: "close"; canQuit: boolean };
 
 
 export const windowTimeoutExemptions = {
+    openNewWindow: "Waits for the new window's renderer.",
     showWindowPage: "Opening a window waits for renderer startup without a fixed bound.",
     createBoardShortcut: "Icon decoding and filesystem verification are not request-bounded.",
     moveToDisplay: "Coordinated OS transitions can exceed the default deadline.",

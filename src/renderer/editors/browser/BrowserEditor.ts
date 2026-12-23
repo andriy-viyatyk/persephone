@@ -203,7 +203,7 @@ export class BrowserEditor extends EditorModel<
         this.pageClipboard = new BrowserClipboardRecorder(this);
         this.own(() => this.tabReleased.dispose());
         this.own(() => this.testRun.dispose());
-        this.own(() => downloads.discardUnsaved(this.id));
+        this.own(() => { if (!this.movedOut) downloads.discardUnsaved(this.id); });
         this.webview.init();
         this.keyDownSub = globalKeyDown.subscribe((event) => this.handleBrowserShortcut(event, "global"));
         this.own(this.keyDownSub);
@@ -221,14 +221,6 @@ export class BrowserEditor extends EditorModel<
     showNetworkInfoDialog = async (): Promise<void> => this.network.showInfoDialog();
     retryProfileNetwork = async (): Promise<void> => { try { await this.network.armProxy(); } catch { /* `route` carries the error-panel reason. */ } };
     releaseTab = (internalTabId: string): void => this.tabReleased.send(internalTabId);
-
-    /** Set when the page moved to another window: its profile stays in use there. */
-    private movedOut = false;
-
-    override async releaseMovedOut(): Promise<void> {
-        this.movedOut = true;
-        await this.dispose();
-    }
 
     async dispose(): Promise<void> {
         for (const tab of this.state.get().tabs) this.tabReleased.send(tab.id);

@@ -1,10 +1,8 @@
 import { EditorId } from "../../../shared/editor-ids";
-import { isBoardEditorId } from "../../../shared/board/board-editor-id";
 import type { PagesModel } from "./PagesModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
-import { EditorView, PageDescriptor } from "../../../shared/types";
+import { EditorView } from "../../../shared/types";
 import { t } from "../../../shared/i18n/t";
-import { errMessage } from "../../../shared/utils";
 import { cleanForStorage } from "../../../shared/link-data";
 import type { ILinkData } from "../../../shared/link-data";
 import { newTextFileModel } from "../../editors/content-host/TextFileModel";
@@ -23,7 +21,7 @@ import { applyOpenHints, prepareOpenedEditor, registerOpenSession } from "./open
 import type { PageOpenRequest } from "./open-request";
 import { isOwnContent, isSessionOnlyPage, resolveSessionPrivacy } from "./page-session-privacy";
 import type { SessionPrivacy, SessionPrivacyRequest } from "./page-session-privacy";
-import { canBeginDetach, canBulkClose, canDuplicateModel } from "./page-tab-state";
+import { canBulkClose } from "./page-tab-state";
 
 import type { ILink } from "../../api/types/io.tree";
 import { buildLinkEditorContent } from "../../editors/link-editor/link-open";
@@ -511,15 +509,12 @@ export class PagesLifecycleModel {
     // ── Navigation within a page ─────────────────────────────────────
 
     /** Delegates to the named-steps implementation in ./PageNavigator.ts. */
-    navigatePageTo = async (
+    navigatePageTo = (
         pageId: string,
         newFilePath: string,
         options?: NavigatePageToOptions,
-    ): Promise<boolean> => {
-        const intercepted = await this.interceptNavigatePageTo({ pageId, newFilePath, options });
-        if (intercepted.kind === "take") return true;
-        return navigatePageTo(this.model, pageId, newFilePath, intercepted.options ?? options);
-    }
+    ): Promise<boolean> => navigatePageTo(this.model, pageId, newFilePath, options,
+        (current) => this.interceptNavigatePageTo({ pageId, newFilePath, options: current }));
 
     // ── Closing ──────────────────────────────────────────────────────
 
@@ -545,158 +540,15 @@ export class PagesLifecycleModel {
 
     // ── Multi-window operations ──────────────────────────────────────
 
-    /**
-     * Restores a page moved from another window. Returns the ids of the board owners present in the
-     * restored page, or null when no page was restored (or only a recovery placeholder was).
-     */
-    movePageIn = async (data?: {
-        page: PageDescriptor;
-        targetPageId: string | undefined;
-    }): Promise<string[] | null> => {
-        if (!data?.page) return null;
-        if (data.page.pinSide === "right") {
-            throw new Error("Right-pinned pages cannot be moved between windows.");
-        }
-
-        const page = await this.model.persistence.restorePage(data.page, { purpose: "move" });
-        if (!page) return null;
-
-        let targetIndex = data.targetPageId
-            ? this.model.state.get().pages.findIndex((p) => p.id === data.targetPageId)
-            : -1;
-        if (targetIndex >= 0 && this.model.state.get().pages[targetIndex]?.isLockedBoardPage) targetIndex++;
-
-        if (targetIndex === -1) {
-            this.addPage(page.mainEditor, page, undefined, { sessionOnly: false });
-            this.model.closeFirstPageIfEmpty();
-        } else {
-            this.model.attachPage(page);
-            const insertionIndex = Math.min(
-                targetIndex,
-                this.model.query.getFirstRightPinnedIndex(),
-            );
-            this.model.insertPage(page, { at: insertionIndex });
-            this.model.layout.fixGrouping();
-            this.model.persistence.saveStateDebounced();
-        }
-        if (page.recovery) return null;
-        return page.editors.filter((editor) => isBoardEditorId(editor.editorId)).map((editor) => editor.id);
-    };
-
-    /**
-     * Gives a page up to another window. Saves its state first and returns the descriptor as saved, which the
-     * target restores from; returns null and keeps the page when it cannot move or `signal` aborted during the save.
-     */
-    movePageOut = async (pageId: string, signal?: AbortSignal): Promise<PageDescriptor | null> => {
-        const page = this.model.query.findPage(pageId);
-        // Recovery descriptors own cache protection in this renderer. Until the
-        // destination acknowledges ownership, transferring one could expose its
-        // cache to source-window cleanup.
-        if (!page || !canBeginDetach(page)) return null;
-        if (this.model.popoverPageId === page.id) this.model.closePopover();
-        if (this.model.query.isRightPinned(page.id)) {
-            throw new Error("Right-pinned pages cannot be moved between windows.");
-        }
-
-        await page.saveState();
-        // Main stopped waiting (the move deadline passed): keep the page rather than lose it.
-        if (signal?.aborted) return null;
-        const descriptor = page.getDescriptor();
-        const closeWindow = this.model.state.get().pages.length === 1;
-        // The target owns the drafts from here; both branches leave the source models alive.
-        for (const editor of page.editors) editor.contentHost?.handOver();
-
-        // Both branches: the last window may only be hidden to the tray, so this renderer lives on.
-        const releaseMoved = (): void => {
-            for (const editor of [...page.editors]) {
-                void editor.releaseMovedOut().catch((error: unknown) => {
-                    console.warn("[page] move release:", errMessage(error));
-                });
-            }
-        };
-
-        if (closeWindow) {
-            this.model.removePage(page, { save: "debounced", ensureActivePage: false });
-            releaseMoved();
-            api.closeWindow();
-        } else {
-            this.model.detachPage(page);
-            this.model.removePage(page);
-            releaseMoved();
-            // Keep-alive editors (busy Board) never transfer their
-            // processes to the target window: the page is re-created there from
-            // its descriptor, so the source-side model would otherwise leak —
-            // and with it the jobs main keeps alive for it. Dispose them here
-            // (reaps the jobs); a cross-window move thus KILLS a busy board's
-            // processes — the documented limitation. (The closeWindow branch
-            // needs no equivalent: the dying webContents triggers main's
-            // reapHost backstop.)
-            for (const editor of [...page.editors]) {
-                if (editor.keepAliveOnNavigation()) void editor.dispose();
-            }
-            this.model.checkEmptyPage();
-        }
-        return descriptor;
-    };
-
     // ── Duplication ──────────────────────────────────────────────────
 
-    /**
-     * Build a fresh-id descriptor before routing through `restorePage` for
-     * symmetric construction.
-     */
-    duplicatePage = async (pageId: string) => {
-        const page = this.model.query.findPage(pageId);
-        if (page && this.model.query.isRightPinned(page.id)) {
-            throw new Error("Right-pinned pages cannot be duplicated.");
-        }
-        if (!canDuplicateModel(page)) return;
-
-        // Flush unsaved content to the cache first: the copy restores from its own copy of it.
-        await page.saveState();
-        const sourceDesc = page.getDescriptor();
-        // Fresh ids: page + each editor. Re-point mainEditorId to the new editor id. A text host
-        // carries the editor id too (adoption copies it back onto the editor, and the cache is keyed
-        // by it), so it gets the same fresh id and its own copy of the cache files.
-        const editorsWithFreshIds = await Promise.all(sourceDesc.editors.map(async (e) => {
-            const id = crypto.randomUUID();
-            const sourceEditor = page.editors.find((editor) => editor.id === e.id);
-            if (sourceEditor?.ownsDuplicateCache()) await editorCache.copyFiles(e.id, id);
-            if (!e.host) return { ...e, id };
-            return { ...e, id, host: { ...e.host, state: { ...e.host.state, id } } };
-        }));
-        const oldMainIndex = sourceDesc.editors.findIndex(
-            (e) => e.id === sourceDesc.mainEditorId,
-        );
-        const newMainEditorId = oldMainIndex >= 0
-            ? editorsWithFreshIds[oldMainIndex].id
-            : null;
-
-        const desc: PageDescriptor = {
-            id: crypto.randomUUID(),
-            pinned: false,
-            pinSide: undefined,
-            modified: sourceDesc.modified,
-            mainEditorId: newMainEditorId,
-            editors: editorsWithFreshIds,
-            sidebar: undefined,
-        };
-
-        const newPage = await this.model.persistence.restorePage(desc, {
-            seedSecondaryViewsWidth: true,
-        });
-        if (newPage) {
-            this.model.attachPage(newPage);
-            this.model.insertPage(newPage);
-            this.model.layout.groupTabs(pageId, newPage.id, false);
-        }
-    };
+    duplicatePage = (pageId: string): Promise<void> => this.model.pageTransfer.duplicate(pageId);
 
     // ── URL handling ─────────────────────────────────────────────────
 
     openPathInNewWindow = (filePath: string) => {
         if (!filePath) return;
-        api.openNewWindow(filePath);
+        void guard(t("api.failedToOpenFile"), () => api.openNewWindow(filePath));
     };
 
     // ── Grouped text helper ──────────────────────────────────────────

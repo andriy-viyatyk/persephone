@@ -301,4 +301,37 @@ export default [
             await closePages(ctx, openedPageIds);
         }
     }),
+
+
+    test("Small faults: the script library shows the folder set last", async (ctx) => {
+        const root = ctx.fixture("us-2500/library");
+        const script = (library) => ctx.fixture(`us-2500/library/${library}/script-panel/all/${library}.js`);
+        const first = ctx.fixture("us-2500/library/first");
+        const deep = ctx.fixture("us-2500/library/deep");
+        const small = ctx.fixture("us-2500/library/small");
+        const source = ctx.fixture("us-2500/library/source.txt");
+        const previousLibraryPath = await ctx.script("app.settings.get(\"script-library.path\")");
+        const openedPageIds = [];
+        try {
+            for (const library of ["first", "deep", "small"]) await ctx.app.fs.write(script(library), "return page.content;\n");
+            // A scan walks every folder, so this one ends long after the small one.
+            await ctx.app.fs.write(`${deep}/${"d/".repeat(30)}leaf.js`, "");
+            await ctx.app.fs.write(source, "source\n");
+            await ctx.script(`app.settings.set("script-library.path", ${JSON.stringify(first)});`);
+            const page = await ctx.app.pages.openFile(source);
+            openedPageIds.push(page.id);
+            await ctx.app.pages.showPage(page.id);
+            await ctx.app.pages[page.id].editor.toggleScriptPanel();
+            const scripts = () => ctx.app.pages[page.id].editor.scriptAvailableScripts;
+            await ctx.waitFor(scripts, (value) => Array.isArray(value) && value.includes(script("first")));
+
+            await ctx.script(`app.settings.set("script-library.path", ${JSON.stringify(deep)}); app.settings.set("script-library.path", ${JSON.stringify(small)});`);
+            await ctx.waitFor(scripts, (value) => value.includes(script("deep")) || value.includes(script("small")));
+            ctx.expect(await scripts()).toEqual([script("small")]);
+        } finally {
+            await ctx.script(`app.settings.set("script-library.path", ${JSON.stringify(previousLibraryPath)});`).catch(() => {});
+            await closePages(ctx, openedPageIds);
+            await ctx.app.fs.removeDir(root, true).catch(() => {});
+        }
+    }),
 ];

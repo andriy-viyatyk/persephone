@@ -1,9 +1,9 @@
 // Main-process data files (US-2465): damaged and locked files inside the isolated test profile only.
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../helpers/boards.mjs";
+import { lockFile } from "../../helpers/lock-file.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
 
 const BOARD = "bridge/bridge-board";
@@ -38,31 +38,6 @@ async function settle(ctx, read, done, timeout = 8000) {
 const alertMessages = async (ctx) => (await ctx.app.ui.alerts.list()).map((alert) => alert.message);
 
 const isTrusted = (boards, root) => boards.some((board) => samePath(board.root, root) && board.trusted);
-
-/**
- * Open `file` with no sharing from another process, as a virus scanner or a backup tool can.
- * Resolves with the release function.
- */
-async function lockFile(file) {
-    const script = `$f=[IO.File]::Open('${file.replaceAll("'", "''")}','Open','Read','None'); 'locked'; [Console]::In.ReadLine(); $f.Close()`;
-    const child = spawn("powershell.exe", ["-NoProfile", "-Command", script], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-    const exited = new Promise((resolve) => child.once("exit", resolve));
-    let output = "";
-    let errors = "";
-    child.stderr.on("data", (chunk) => { errors += chunk; });
-    await new Promise((resolve, reject) => {
-        child.once("error", reject);
-        child.once("exit", (code) => reject(new Error(`The lock process exited with ${code}: ${errors}`)));
-        child.stdout.on("data", (chunk) => {
-            output += chunk;
-            if (output.includes("locked")) resolve();
-        });
-    });
-    return async () => {
-        child.stdin.end();
-        await exited;
-    };
-}
 
 /** The `store.json` of the board at `root`, found through the `board.json` beside it. */
 function boardStorePath(data, root) {

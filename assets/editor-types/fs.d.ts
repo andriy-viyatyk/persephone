@@ -160,7 +160,8 @@ export interface IFileSystem {
     exists(filePath: string): Promise<boolean>;
 
     /**
-     * Delete a file. No-op if file doesn't exist.
+     * Delete a file. No-op if the file doesn't exist; rejects when it is still there
+     * afterwards (in use, access denied, or a folder).
      * @param filePath Absolute path to file.
      */
     delete(filePath: string): Promise<void>;
@@ -198,7 +199,8 @@ export interface IFileSystem {
     listDir(dirPath: string, pattern?: string | RegExp): Promise<string[]>;
 
     /**
-     * Create a directory (and parent directories if needed). No-op if already exists.
+     * Create a directory (and parent directories if needed). No-op if the folder already exists;
+     * rejects when it cannot be created (also when a file has that name).
      * @param dirPath Absolute path to directory.
      */
     mkdir(dirPath: string): Promise<void>;

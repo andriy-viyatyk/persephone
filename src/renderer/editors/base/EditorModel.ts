@@ -200,10 +200,15 @@ export abstract class EditorModel<
         return false;
     }
 
-    /** The page moved to another window, which rebuilt it from its descriptor with the same editor ids. Override to
-     *  release what stays behind in this window. Must not delete anything the other window reads. Base: nothing
-     *  (several editors' `dispose()` deletes cache files the target needs). */
-    async releaseMovedOut(): Promise<void> {}
+    /** The page lives on in another window, built from this editor's descriptor with the same ids: `dispose()`
+     *  must not delete or end what that window uses. Files in the cache folder are protected by id. */
+    movedOut = false;
+
+    /** True while a change of this editor is not on disk yet. */
+    get hasPendingDraft(): boolean {
+        const host = this.contentHost;
+        return !!host && (host.drafts.pending || host.script.pending);
+    }
 
     /** Called when `activePanel` changes to one this editor owns. */
     onPanelExpanded(_panelId: string): void {
@@ -381,6 +386,11 @@ export abstract class EditorModel<
 
     needsReleaseConfirmation(_reason: EditorReleaseReason = "normal"): boolean {
         return this.modified;
+    }
+
+    /** A value that changes with every new unsaved edit; `modified` alone stays true after "Don't save". */
+    unsavedStamp(): unknown {
+        return this.contentHost?.state.get().content;
     }
 
     /** Subclasses MUST call `super.dispose()` so the component queue drops

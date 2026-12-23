@@ -154,6 +154,8 @@ export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port = HTTP_
     });
     const refusedPort = refusedPortReservation.address().port;
     await new Promise((resolve, reject) => refusedPortReservation.close((error) => error ? reject(error) : resolve()));
+    // Fake latest-release source for the update check; it fails unless a test switches it to "ok".
+    const updateRelease = { mode: "fail", requests: 0 };
     const handle = async (request, response) => {
         const rawPath = String(request.url ?? "").split(/[?#]/, 1)[0];
         if (/%2f|%5c/i.test(rawPath)) return send(response, 400, "text/plain; charset=utf-8", "Encoded path separators are not allowed\n", request.method === "HEAD");
@@ -189,6 +191,27 @@ export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port = HTTP_
             response.statusCode = 302;
             response.setHeader("Location", `http://127.0.0.1:${refusedPort}/`);
             return response.end();
+        }
+        if (pathname === "/update-release/control") {
+            const mode = url.searchParams.get("mode");
+            if (mode !== "fail" && mode !== "ok") return send(response, 400, "text/plain; charset=utf-8", "Invalid mode; expected fail or ok\n");
+            updateRelease.mode = mode;
+            updateRelease.requests = 0;
+            return send(response, 200, "application/json; charset=utf-8", JSON.stringify({ mode }));
+        }
+        if (pathname === "/update-release/stats") {
+            return send(response, 200, "application/json; charset=utf-8", JSON.stringify({ requests: updateRelease.requests }));
+        }
+        if (pathname === "/update-release/latest") {
+            updateRelease.requests += 1;
+            if (updateRelease.mode === "fail") return send(response, 404, "text/plain; charset=utf-8", "Not Found\n");
+            return send(response, 200, "application/json; charset=utf-8", JSON.stringify({
+                tag_name: "v999.0.0",
+                html_url: `http://127.0.0.1:${port}/update-release/notes`,
+                published_at: "2026-01-01T00:00:00Z",
+                body: "",
+                assets: [],
+            }));
         }
         if (pathname.startsWith("/boards-catalog/")) {
             if (request.method !== "GET" && request.method !== "HEAD") return send(response, 405, "text/plain; charset=utf-8", "Method Not Allowed\n");

@@ -1,6 +1,8 @@
 import { EditorId } from "../../../shared/editor-ids";
 import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
+import type { NavigationTicket } from "./PageLeave";
+import type { OpenInterceptorOutcome } from "./PagesLifecycleModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import type { ILinkData } from "../../../shared/link-data";
 import type { IContentPipe } from "../types/io.pipe";
@@ -26,19 +28,23 @@ import {
 // PageNavigator — navigate an existing page to a new file.
 //
 // The single entry point `navigatePageTo` runs these named steps in order:
-//   1. confirmLeaveCurrentEditor  — "save changes?" unless the editor survives
-//   2. reuseNavigationTarget      — per-page singleton promotion (Git Tree)
-//   3. reuseEditorForFile         — same-file editor lingering as a panel
-//   4. buildEditor                — fresh build (preview editor vs explicit host target) with fallbacks
-//   5. prepareOpenedEditor        — source link and title on the content owner
-//   6. attach + post-attach       — diff revisions, fragment, reveal/highlight
-//   7. finishNavigation           — show/focus-unless-sidebar/save (shared exit)
+//   1. leaveThen                  — "save changes?" unless the editor survives; asked before and after a build
+//   2. reusableEditor             — per-page singleton (Git Tree) or same-file editor lingering as a panel
+//   3. buildEditor                — fresh build (preview editor vs explicit host target) with fallbacks
+//   4. prepareOpenedEditor        — source link and title on the content owner
+//   5. attach + post-attach       — diff revisions, fragment, reveal/highlight
+//   6. finishNavigation           — show/focus-unless-sidebar/save (shared exit)
+//
+// The navigation requested last wins (`PageLeave`): an older one drops what it built and resolves `false`.
+// Between the last question and `setMainEditor` there is no `await`.
 // ============================================================================
 
 export interface NavigatePageToOptions extends Omit<PageOpenRequest, "sourceLink"> {
     sourceLink?: ILinkData;
     pipe?: IContentPipe;
     historyMove?: HistoryMove;
+    /** Set by a caller that took the navigation's place in the order before its own waits. */
+    ticket?: NavigationTicket;
 }
 
 export interface HistoryMove {
@@ -60,79 +66,60 @@ function sameFileIdentity(first: string, second: string): boolean {
     return fileIdentity(first) === fileIdentity(second);
 }
 
-/** Skip the "save changes?" prompt when the current main editor will survive
- *  this navigation (demote to a sidebar panel) rather than be released —
- *  nothing is being discarded. A Link editor navigating to one of its own
- *  links, or any modified Link editor, stays on the page. The prompt
- *  still fires on a genuine close (separate path).
- *  The survives check reads the page's editor. `confirmRelease` delegates to
- *  its content host when needed, so the editor lifecycle owns the save prompt. */
-async function confirmLeaveCurrentEditor(
+/**
+ * Asks until the main editor, as it is now, may be left, then runs `attach` in the same turn: `attach`
+ * must call `setMainEditor` before its first `await`. `false` when the user cancels or the navigation
+ * is no longer wanted.
+ *
+ * No question when the main editor survives this navigation (demotes to a sidebar panel): nothing is
+ * discarded. A genuine close asks on its own path.
+ */
+async function leaveThen(
     page: PageModel,
-    options?: NavigatePageToOptions,
+    wanted: () => boolean,
+    sourceLink: ILinkData | undefined,
+    attach: () => Promise<void>,
 ): Promise<boolean> {
-    const oldEditor = page.mainEditor;
-    const survives =
-        page.mainEditor?.survivesNavigation(options?.sourceLink) ?? false;
-    if (oldEditor && !survives) {
-        const released = await oldEditor.confirmRelease();
-        if (!released) return false;
+    for (;;) {
+        if (!wanted()) return false;
+        const editor = page.mainEditor;
+        if (!editor || editor.survivesNavigation(sourceLink) || page.leave.covers(editor)) break;
+        if (!(await page.leave.confirmLeave(editor))) return false;
     }
+    await attach();
     return true;
 }
 
-/**: a Pattern B editor that survives navigation (Git Tree) is a
- *  per-page singleton. If the page already holds an instance representing
- *  this target, promote it back to main and refresh — never build a
- *  duplicate. Duplicates would accumulate as redundant surviving secondary
- *  panels (the panel "x" would then need one click per stale instance). */
-async function reuseNavigationTarget(
-    model: PagesModel,
+/**
+ * An editor already on the page that this navigation brings back instead of building one.
+ *
+ * A Pattern B editor that survives navigation (Git Tree) is a per-page singleton: a second instance
+ * would accumulate as a redundant surviving secondary panel.
+ *
+ * Else an editor that represents the same file: a modified editor that survived an earlier navigation
+ * (e.g. a Link editor with unsaved edits) lingers as a sidebar panel, and re-selecting its file must
+ * restore that instance with its edits. An explicit content-host target must still match its type, so
+ * "open in a different view" of an already-open file is never hijacked.
+ */
+function reusableEditor(
     page: PageModel,
     newFilePath: string,
-    options?: NavigatePageToOptions,
-): Promise<boolean> {
+    options: NavigatePageToOptions | undefined,
+): EditorModel | undefined {
     const navTarget = options?.target;
-    if (!navTarget) return false;
-    const existing = page.editors.find(
-        (e) => e.matchesNavigationTarget?.(navTarget, newFilePath),
-    );
-    if (!existing) return false;
-    options?.pipe?.dispose();
-    if (page.mainEditor !== existing) {
-        await page.setMainEditor(existing);
-    }
-    existing.onNavigationReuse?.();
-    return true;
-}
-
-/** Reuse an editor already on this page that represents the same file,
- *  rather than building a duplicate. A modified editor that survived an
- *  earlier navigation (e.g. a Link editor with unsaved edits) lingers as
- *  a sidebar panel; re-selecting its file in the Explorer should restore
- *  that very instance — with its edits and panels — instead of spawning a
- *  second one alongside it. An explicit content-host target must still
- *  match the existing editor's type, so "open in a different view" of an
- *  already-open file is never hijacked. */
-async function reuseEditorForFile(
-    model: PagesModel,
-    page: PageModel,
-    newFilePath: string,
-    options?: NavigatePageToOptions,
-): Promise<boolean> {
-    const navTarget = options?.target;
+    const singleton = navTarget
+        ? page.editors.find((e) => e.matchesNavigationTarget?.(navTarget, newFilePath))
+        : undefined;
+    if (singleton) return singleton;
     const existingForFile = page.findEditorByFilePath(newFilePath);
     if (
         !existingForFile ||
         existingForFile === page.mainEditor ||
         (navTarget && existingForFile.editorId !== navTarget)
     ) {
-        return false;
+        return undefined;
     }
-    options?.pipe?.dispose();
-    await page.setMainEditor(existingForFile);
-    existingForFile.onNavigationReuse?.();
-    return true;
+    return existingForFile;
 }
 
 /** Build the new editor, falling back to an empty text page on a missing
@@ -141,10 +128,14 @@ async function buildEditor(
     newFilePath: string,
     options: NavigatePageToOptions | undefined,
     sessionOnly: boolean,
+    signal: AbortSignal,
 ): Promise<EditorModel> {
     /** Before the first write of a restore. */
     const keep = (editor: { readonly id: string }): void => { if (sessionOnly) editorCache.keepInMemory(editor.id); };
-    if (!isVirtualPath(newFilePath) && !(await appFs.exists(newFilePath))) {
+    const found = isVirtualPath(newFilePath) || await appFs.exists(newFilePath);
+    // A dropped navigation reports nothing: `navigatePageTo` turns this into `false`.
+    signal.throwIfAborted();
+    if (!found) {
         if (options?.historyMove) throw new Error("History source no longer exists.");
         ui.notify(t("api.fileNotFound", { name: fpBasename(newFilePath) }), "error");
         const host = newTextFileModel("");
@@ -166,6 +157,7 @@ async function buildEditor(
             keep(editor);
             return editor;
         } catch (err) {
+            signal.throwIfAborted();
             if (!options.historyMove) ui.notify(t("api.failedToOpenFolder", { error: errMessage(err) }), "error");
             throw err;
         }
@@ -182,8 +174,11 @@ async function buildEditor(
             },
         );
         keep(editor);
-        return await restoreOpenedEditor(editor);
+        // Not restored: the caller drops it.
+        if (signal.aborted) return editor;
+        return await restoreOpenedEditor(editor, { signal });
     } catch (err) {
+        signal.throwIfAborted();
         if (options?.historyMove) throw err;
         ui.notify(
             t("api.failedToOpenNamedFileWithError", { name: fpBasename(newFilePath), error: errMessage(err) }),
@@ -202,11 +197,44 @@ export async function navigatePageTo(
     pageId: string,
     newFilePath: string,
     options?: NavigatePageToOptions,
+    intercept?: (options?: NavigatePageToOptions) => Promise<OpenInterceptorOutcome<NavigatePageToOptions>>,
 ): Promise<boolean> {
     const page = model.query.findPage(pageId);
-    if (!page || page.isInert) return false;
+    // Before the first await: the order of requests is the order of navigations.
+    const own = options?.ticket ? undefined : page?.leave.begin();
+    const ticket = options?.ticket ?? own;
+    try {
+        // Back or Forward overtaken by a newer navigation during its source checks: nothing to route.
+        if (ticket?.signal.aborted) return false;
+        if (intercept) {
+            const outcome = await intercept(options);
+            if (outcome.kind === "take") return true;
+            options = outcome.options ?? options;
+        }
+        if (!page || !ticket) return false;
+        const wanted = () => !ticket.signal.aborted && model.query.findPage(pageId) === page && !page.isInert;
+        try {
+            return await runNavigation(model, page, newFilePath, options, ticket.signal, wanted);
+        } catch (error) {
+            if (!wanted()) return false;
+            throw error;
+        }
+    } finally {
+        own?.end();
+    }
+}
+
+async function runNavigation(
+    model: PagesModel,
+    page: PageModel,
+    newFilePath: string,
+    options: NavigatePageToOptions | undefined,
+    signal: AbortSignal,
+    wanted: () => boolean,
+): Promise<boolean> {
+    if (!wanted()) return false;
     await page.restore.ready;
-    const leavingEntry = page.history.capture(page.mainEditor);
+    if (!wanted()) return false;
     const request: PageOpenRequest = {
         ...options,
         filePath: newFilePath,
@@ -221,6 +249,7 @@ export async function navigatePageTo(
         && sameFileIdentity(currentFilePath, newFilePath)) {
         if (page.mainEditor?.editorId !== EditorId.monaco) {
             await page.switchMainEditor(EditorId.monaco);
+            if (!wanted()) return false;
         }
         const textHost = page.mainEditor?.contentHost;
         if (!textHost) return false;
@@ -230,30 +259,44 @@ export async function navigatePageTo(
         return true;
     }
 
-    if (!(await confirmLeaveCurrentEditor(page, options))) return false;
-    if (options?.sessionOnly) page.markSessionOnly(options.sessionOnly);
+    /** Right before `setMainEditor`: what the page shows now is what history keeps. */
+    const leave = (): PageHistoryEntry | undefined => {
+        if (options?.sessionOnly) page.markSessionOnly(options.sessionOnly);
+        return page.history.capture(page.mainEditor);
+    };
 
-    if (await reuseNavigationTarget(model, page, newFilePath, options)) {
+    let reused = false;
+    const reuse = async (): Promise<void> => {
+        const existing = reusableEditor(page, newFilePath, options);
+        if (!existing) return;
+        reused = true;
+        const leavingEntry = leave();
+        options?.pipe?.dispose();
+        if (page.mainEditor !== existing) await page.setMainEditor(existing);
+        existing.onNavigationReuse?.();
         const editor = page.mainEditor;
         if (editor) applyOpenHints(page, editor, request, { exit: "reuse" });
         commitHistory(page, leavingEntry, options, newFilePath);
         finishNavigation(model, page);
-        return true;
-    }
-    if (await reuseEditorForFile(model, page, newFilePath, options)) {
-        const editor = page.mainEditor;
-        if (editor) applyOpenHints(page, editor, request, { exit: "reuse" });
-        commitHistory(page, leavingEntry, options, newFilePath);
-        finishNavigation(model, page);
-        return true;
-    }
+    };
+    if (!(await leaveThen(page, wanted, options?.sourceLink, reuse))) return false;
+    if (reused) return true;
 
-    const editor = await buildEditor(newFilePath, options, !!page.sessionPrivacy);
-    try {
+    const sessionOnly = !!(page.sessionPrivacy || options?.sessionOnly);
+    const editor = await buildEditor(newFilePath, options, sessionOnly, signal);
+    let leavingEntry: PageHistoryEntry | undefined;
+    const attach = async (): Promise<void> => {
+        leavingEntry = leave();
         prepareOpenedEditor(editor, request);
         await page.setMainEditor(editor);
         registerOpenSession(editor, request);
         applyOpenHints(page, editor, request, { exit: "fresh", newPage: false });
+    };
+    try {
+        if (!(await leaveThen(page, wanted, options?.sourceLink, attach))) {
+            await discard(editor);
+            return false;
+        }
     } catch (error) {
         if (!page.editors.includes(editor)) {
             await editor.dispose();
@@ -266,6 +309,15 @@ export async function navigatePageTo(
 
     finishNavigation(model, page);
     return true;
+}
+
+/** An editor built for a navigation that was dropped or cancelled. Its `options.pipe` stays with the caller. */
+async function discard(editor: EditorModel): Promise<void> {
+    try {
+        await editor.dispose();
+    } catch (error) {
+        console.warn("[page-navigate] dropped editor cleanup:", error);
+    }
 }
 
 function commitHistory(

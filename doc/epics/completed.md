@@ -1,3 +1,20 @@
+## EPIC-263 — App lifecycle and page moves
+
+Completed 2026-12-23. First half of roadmap item 2.5 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (MAIN-1, MAIN-6, CORE-8).
+`AppLifecycle` (`src/main/app-lifecycle.ts`) owns start, quit and the one disposal run: a launch before the window list is read is held, a cancelled
+quit leaves a working app, each disposer runs once and is awaited. `WindowReadiness` and `WindowClose` own the wait for a window and its close
+handshake, so no wait is endless and a window that still saves is not destroyed. `PageTransfer` and `page-move.ts` move a page between windows with
+exactly one owner at every moment, also over a crash. `PageLeave` lets the newest navigation of a page win. No bridge change, no new messages.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the new and rewritten UI tests were run (user's rule):
+all passed; the full suite has not run on this code. [Epic doc](EPIC-263.md).
+
+- [x] US-2495: `AppLifecycle`: startup gate, quit state, one disposal.
+- [x] US-2496: waiting for a window, and closing one that still saves.
+- [x] US-2497: `PageTransfer`: a page move that finishes or changes nothing.
+- [x] US-2498: the newest navigation of a page wins.
+- [x] US-2499: reload, named-profile launch and update check.
+- [x] US-2500: file errors, library folder, and three dialog faults.
+
 ## EPIC-262 — Dialogs and focus
 
 Completed 2026-12-23. Roadmap item 2.4 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (UI-1, UI-2, UI-4 and every open UI-B

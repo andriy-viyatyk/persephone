@@ -269,7 +269,14 @@ export class TextFileIOModel {
         const ext = fpExtname(filePath || "").toLowerCase();
         try {
             await this.model.source.load(pipe, async () => {
-                const fileContent = await pipe.readText(options);
+                let fileContent: string;
+                try {
+                    fileContent = await pipe.readText(options);
+                } catch (error) {
+                    // A cancelled read is not a source error.
+                    if (options?.signal?.aborted) return undefined;
+                    throw error;
+                }
                 return options?.signal?.aborted ? undefined : fileContent || "";
             }, (text, keepContent) => {
                 this.model.state.update((s) => {
@@ -313,6 +320,7 @@ export class TextFileIOModel {
     /** Write the draft now; rejects when it cannot be written. */
     async saveState(): Promise<void> {
         await this.model.drafts.flush();
+        await this.model.script.flush();
     }
 
     dispose() {

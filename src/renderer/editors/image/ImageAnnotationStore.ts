@@ -22,6 +22,8 @@ export class ImageAnnotationStore {
         });
     }
 
+    get pending(): boolean { return this.drafts.pending; }
+
     async read(): Promise<string | undefined> { return (await this.drafts.read())?.text; }
 
     schedule(width: number, height: number): void {
