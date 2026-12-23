@@ -91,7 +91,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "acorn": "^8.17.0",
     "ai-vision": "^2.0.0",
-    "av-grid": "2.16.0",
+    "av-grid": "2.16.1",
     "cheerio": "^1.2.0",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",
