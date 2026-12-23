@@ -1,10 +1,10 @@
 import { AUDIO_SETTINGS_UPDATE, AUDIO_SETTINGS_GET, AUDIO_STATUS, AUDIO_STATUS_GET, AUDIO_RETRY, AUDIO_SETTINGS_DEVICES, AUDIO_DEVICES_REPLY, CONTROL_CHANNEL, ARM_CHANNEL, CLEAR_CHANNEL, type AudioDevicesReply } from "../audio-channels";
-import { getAudioCaptureCount as getAudioCaptureCountSnapshot } from "../../main/audio-capture-state";
+import { getAudioCaptureCount as getAudioCaptureCountSnapshot } from "../../main/media/audio-capture-state";
 import type { AudioApi } from "../contracts/audio";
 import { bindDomain } from "./endpoint-registry";
-import { audioService } from "../../main/audio-service";
-import { anyPolicy, requireNormalWindow, requireWindowOf } from "../../main/ipc-sender-policies";
-import { guardedIpcHandle, guardedIpcOn } from "../../main/ipc-sender-guard";
+import { audioService } from "../../main/media/audio-service";
+import { anyPolicy, requireNormalWindow, requireWindowOf } from "../../main/ipc/ipc-sender-policies";
+import { guardedIpcHandle, guardedIpcOn } from "../../main/ipc/ipc-sender-guard";
 import { codedError } from "../../shared/coded-error";
 
 export function initAudioHandlers(): void {

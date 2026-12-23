@@ -1,4 +1,4 @@
-import { JsonFileStore } from "../json-file-store";
+import { JsonFileStore } from "../storage/json-file-store";
 import type { CatalogBoardResult, CatalogRefreshResult, CatalogRefreshState } from "../../shared/board/catalog-result";
 import { assertCatalogSourceKey, parseCatalogSource } from "../../shared/board/catalog-source";
 import { classifyCatalogError, isCatalogErrorCode, redactCatalogErrorDetail, type CatalogErrorCode } from "../../shared/board/catalog-error";

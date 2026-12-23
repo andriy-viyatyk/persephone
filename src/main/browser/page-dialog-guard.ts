@@ -1,8 +1,8 @@
 import { BrowserWindow, dialog, WebContents, WebFrameMain } from "electron";
 import { t } from "../../shared/i18n/t";
 import { originLabel } from "../../shared/origin-label";
-import { automationAnswersPageDialog } from "../cdp-service";
-import { withNativeDialog } from "../native-dialog-tracker";
+import { automationAnswersPageDialog } from "../cdp/cdp-service";
+import { withNativeDialog } from "../windows/native-dialog-tracker";
 
 /**
  * Electron answers a page's `alert()`/`confirm()`/`prompt()` in its own JavaScript through this internal

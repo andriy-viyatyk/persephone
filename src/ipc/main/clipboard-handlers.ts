@@ -8,13 +8,13 @@ import {
     restartClipboard as restartClipboardService,
     setClipboardEnabled as setClipboardEnabledService,
     setClipboardHealthMonitoring as setClipboardHealthMonitoringService,
-} from "../../main/clipboard-service";
-import { readClipboardText, writeClipboardHtml, writeClipboardPng, writeClipboardText } from "../../main/system-clipboard";
+} from "../../main/clipboard/clipboard-service";
+import { readClipboardText, writeClipboardHtml, writeClipboardPng, writeClipboardText } from "../../main/clipboard/system-clipboard";
 import type { ClipboardApi } from "../contracts/clipboard";
 import { bindDomain } from "./endpoint-registry";
-import { startScreenSnip } from "../../main/snip-service";
-import { readClipboardFiles, writeClipboardFiles } from "../../main/clip-service";
-import { startOsFileDrag } from "../../main/os-drag-service";
+import { startScreenSnip } from "../../main/processes/snip-service";
+import { readClipboardFiles, writeClipboardFiles } from "../../main/clipboard/clip-service";
+import { startOsFileDrag } from "../../main/os/os-drag-service";
 import { getPlatformFeature } from "../../shared/platform-features";
 import type { ClipboardFileList } from "../clipboard-ipc";
 

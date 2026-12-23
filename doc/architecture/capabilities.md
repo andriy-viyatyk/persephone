@@ -14,12 +14,12 @@ pipeline, but `ILinkData.target` does not name a capability.
 
 | Owner | Responsibility |
 | --- | --- |
-| [`src/main/capability-registry.ts`](../../src/main/capability-registry.ts) | Main-process platform and board provider index, snapshots and revision notifications. |
-| [`src/main/capability-client.ts`](../../src/main/capability-client.ts) | Per-owner list/get/invoke front door, request validation, duplicate-id tracking, cancellation and error mapping. |
-| [`src/main/capability-router.ts`](../../src/main/capability-router.ts) | Caller visibility, resolution, provider binding, authorization, error mapping and dispatch for `call`, `channel` and `open`. |
-| [`src/main/capability-invocation.ts`](../../src/main/capability-invocation.ts) | The guard around one call (`CapabilityInvocation`): its abort controller, deadline, handler slot (`HandlerSlots`), ancestry limit, owner, target and quit watches, re-authorization on a registry change and disposal. |
-| [`src/main/board-link-window-router.ts`](../../src/main/board-link-window-router.ts) | Target-window selection for pinned board link-handler opens, including cross-window page reuse and cold-open reservations; `openWindows` owns focus order and reveal. |
-| [`src/main/capability-backend.ts`](../../src/main/capability-backend.ts), [`board-service-backend.ts`](../../src/main/board-service-backend.ts) and [`audio-backend.ts`](../../src/main/audio-backend.ts) | Router backend contract and adapters for board services and audio. |
+| [`src/main/capability/capability-registry.ts`](../../src/main/capability/capability-registry.ts) | Main-process platform and board provider index, snapshots and revision notifications. |
+| [`src/main/capability/capability-client.ts`](../../src/main/capability/capability-client.ts) | Per-owner list/get/invoke front door, request validation, duplicate-id tracking, cancellation and error mapping. |
+| [`src/main/capability/capability-router.ts`](../../src/main/capability/capability-router.ts) | Caller visibility, resolution, provider binding, authorization, error mapping and dispatch for `call`, `channel` and `open`. |
+| [`src/main/capability/capability-invocation.ts`](../../src/main/capability/capability-invocation.ts) | The guard around one call (`CapabilityInvocation`): its abort controller, deadline, handler slot (`HandlerSlots`), ancestry limit, owner, target and quit watches, re-authorization on a registry change and disposal. |
+| [`src/main/board/board-link-window-router.ts`](../../src/main/board/board-link-window-router.ts) | Target-window selection for pinned board link-handler opens, including cross-window page reuse and cold-open reservations; `openWindows` owns focus order and reveal. |
+| [`src/main/capability/capability-backend.ts`](../../src/main/capability/capability-backend.ts), [`board-service-backend.ts`](../../src/main/board/board-service-backend.ts) and [`audio-backend.ts`](../../src/main/media/audio-backend.ts) | Router backend contract and adapters for board services and audio. |
 | [`src/shared/service-channel.ts`](../../src/shared/service-channel.ts) and [`src/shared/service-channel-node.ts`](../../src/shared/service-channel-node.ts) | The shared windowed-ack channel used by the board shim and typed module-service host. |
 | [`src/shared/capability-contract.ts`](../../src/shared/capability-contract.ts) and [`capability-limits.ts`](../../src/shared/capability-limits.ts) | Declaration normalization, legacy projection, shared method types and limits. |
 | [`src/shared/capability-client.ts`](../../src/shared/capability-client.ts) | Builds named-method proxies for clients. |
@@ -30,13 +30,13 @@ pipeline, but `ILinkData.target` does not name a capability.
 | [`src/renderer/api/capabilities/capability-index.ts`](../../src/renderer/api/capabilities/capability-index.ts) | Renderer mirror of the main capability index. |
 | [`src/renderer/api/capability-error.ts`](../../src/renderer/api/capability-error.ts) | Renderer capability error normalization and user-facing error type. |
 | [`src/renderer/scripting/ai-vision/namespaces/capabilities.ts`](../../src/renderer/scripting/ai-vision/namespaces/capabilities.ts) | Agent discovery tree and named method calls. |
-| [`src/ipc/renderer-rpc.ts`](../../src/ipc/renderer-rpc.ts), [`src/main/renderer-rpc.ts`](../../src/main/renderer-rpc.ts) and [`src/renderer/api/renderer-rpc.ts`](../../src/renderer/api/renderer-rpc.ts) | Typed main-to-renderer RPC, including capability-open cancellation and caller-owned no-timeout requests. |
+| [`src/ipc/renderer-rpc.ts`](../../src/ipc/renderer-rpc.ts), [`src/main/ipc/renderer-rpc.ts`](../../src/main/ipc/renderer-rpc.ts) and [`src/renderer/api/renderer-rpc.ts`](../../src/renderer/api/renderer-rpc.ts) | Typed main-to-renderer RPC, including capability-open cancellation and caller-owned no-timeout requests. |
 | [`src/ipc/capability-bus-channels.ts`](../../src/ipc/capability-bus-channels.ts) | Shared capability request, outcome and intent types used at IPC and board-frame boundaries. |
-| [`src/main/audio-service.ts`](../../src/main/audio-service.ts) and [`src/renderer/audio/audio-window.ts`](../../src/renderer/audio/audio-window.ts) | Main-owned `audio@1` channel lifecycle and the isolated hidden renderer that owns shared capture/playback resources. |
+| [`src/main/media/audio-service.ts`](../../src/main/media/audio-service.ts) and [`src/renderer/audio/audio-window.ts`](../../src/renderer/audio/audio-window.ts) | Main-owned `audio@1` channel lifecycle and the isolated hidden renderer that owns shared capture/playback resources. |
 | [`src/main/board-host/BoardOwnerLifetime.ts`](../../src/main/board-host/BoardOwnerLifetime.ts), [`src/main/capability-resume/PageChannelOwners.ts`](../../src/main/capability-resume/PageChannelOwners.ts) and [`src/main/capability-resume/resumable-open.ts`](../../src/main/capability-resume/resumable-open.ts) | Page owner lifetime across frame disposal and page moves; opaque per-provider resume keys and owner-release notifications, and the one resumable-open / detach / owner-release rule. |
-| [`src/main/terminal-service.ts`](../../src/main/terminal-service.ts) and [`src/terminal-host/session-registry.ts`](../../src/terminal-host/session-registry.ts) | Platform terminal channel/session lifecycle, page-owned session lookup, attach and owner release. |
-| [`src/main/main-channel-table.ts`](../../src/main/main-channel-table.ts) | The live channel records of one main-owned backend (audio, terminal): per-caller and per-service quota reservations, one finish with close listeners, the owner-gone watch, and the re-authorization loop on registry changes. A table without a quota (audio `muteApp` channels) is a second instance. The "caller declared this use" check is `assertCallerUses` in `capability-router.ts`. |
-| [`src/main/media-grants.ts`](../../src/main/media-grants.ts) and [`src/main/one-shot-frame-grant.ts`](../../src/main/one-shot-frame-grant.ts) | Per-kind one-shot grants for recording, Voice Typing, Transcript, and hidden audio-window capture, with optional frame and target binding. |
+| [`src/main/terminal/terminal-service.ts`](../../src/main/terminal/terminal-service.ts) and [`src/terminal-host/session-registry.ts`](../../src/terminal-host/session-registry.ts) | Platform terminal channel/session lifecycle, page-owned session lookup, attach and owner release. |
+| [`src/main/ipc/main-channel-table.ts`](../../src/main/ipc/main-channel-table.ts) | The live channel records of one main-owned backend (audio, terminal): per-caller and per-service quota reservations, one finish with close listeners, the owner-gone watch, and the re-authorization loop on registry changes. A table without a quota (audio `muteApp` channels) is a second instance. The "caller declared this use" check is `assertCallerUses` in `capability-router.ts`. |
+| [`src/main/media/media-grants.ts`](../../src/main/media/media-grants.ts) and [`src/main/media/one-shot-frame-grant.ts`](../../src/main/media/one-shot-frame-grant.ts) | Per-kind one-shot grants for recording, Voice Typing, Transcript, and hidden audio-window capture, with optional frame and target binding. |
 
 Board pages and board services use the bridge `persephone.capabilities` client. They resolve a
 provider through `getCapability(id, options?)`, then call named methods on its proxy. Board pages
@@ -69,7 +69,7 @@ from the shipped manifests and use manifest grants.
 
 ## Snapshot eligibility, trust and resolution
 
-[`src/main/board-trust-service.ts`](../../src/main/board-trust-service.ts) builds authoritative
+[`src/main/board/board-trust-service.ts`](../../src/main/board/board-trust-service.ts) builds authoritative
 board snapshots from trusted roots and enabled bundled boards. A trusted board contributes
 declarations only while its grant and bridge compatibility remain valid; a disabled bundled board
 is absent. Bundled-board grants and `uses` come from the shipped manifest, while installed-board
@@ -162,33 +162,33 @@ A board page calls a method that another board's service answers. Files are unde
 | 4 | `ipc/board-bridge/port-protocol.ts` | `BoardPortMethods` (`capabilityInvoke`) | the contract |
 | 5 | `main/board-host/BoardBridgeConnection.ts` | port listener, `capabilities` | the frame's `CapabilityClient` and identity |
 | 6 | `main/board-host/rpc/dispatch.ts`, `table.ts`, `capabilities.ts` | `handleBoardMessage`, `capabilityHandlers` | live-frame gate and handler |
-| 7 | `main/capability-client.ts` | `CapabilityClient.invoke` | validation, duplicate ids, cancel, bind |
-| 8 | `main/capability-router.ts` | `invoke`, `invokeCall` | authorization, JSON check |
-| 9 | `main/capability-invocation.ts` | `CapabilityInvocation` | deadline, handler slot, cycle, watches, re-authorization |
-| 10 | `main/capability-registry.ts` | `capabilityRegistry` | registrations and board lookup |
-| 11 | `main/capability-backend-registry.ts` | `getBackend` | backend by kind |
-| 12 | `main/board-service-backend.ts` | `BoardServiceBackend.call` | wire context and message |
-| 13 | `main/module-service-supervisor.ts` | `callCapability` | service record |
+| 7 | `main/capability/capability-client.ts` | `CapabilityClient.invoke` | validation, duplicate ids, cancel, bind |
+| 8 | `main/capability/capability-router.ts` | `invoke`, `invokeCall` | authorization, JSON check |
+| 9 | `main/capability/capability-invocation.ts` | `CapabilityInvocation` | deadline, handler slot, cycle, watches, re-authorization |
+| 10 | `main/capability/capability-registry.ts` | `capabilityRegistry` | registrations and board lookup |
+| 11 | `main/capability/capability-backend-registry.ts` | `getBackend` | backend by kind |
+| 12 | `main/board/board-service-backend.ts` | `BoardServiceBackend.call` | wire context and message |
+| 13 | `main/module-service/module-service-supervisor.ts` | `callCapability` | service record |
 | 14 | `main/module-service/capability-client-adapter.ts` | `ServiceCapabilityClientAdapter` (`call`, `handleResult`) | starts the service, matches the reply |
 | 15 | `main/module-service/process.ts` | `ModuleServiceProcess` | posts to and receives from the process |
 | 16 | `module-service-host/index.ts` | parent message switch | routes to the host |
 | 17 | `module-service-host/capabilities.ts` | `createCapabilityHost`, `runCall` | runs the handler |
 
-`main/board-bridge.ts` wires 5 and 6 when the port is made. Types: `shared/capability-contract.ts`,
-`ipc/capability-bus-channels.ts`, `ipc/module-service-channels.ts`, `main/capability-backend.ts`. Other callers
+`main/board/board-bridge.ts` wires 5 and 6 when the port is made. Types: `shared/capability-contract.ts`,
+`ipc/capability-bus-channels.ts`, `ipc/module-service-channels.ts`, `main/capability/capability-backend.ts`. Other callers
 enter at step 7: a window through `ipc/main/capability-handlers.ts` (`capabilityClientForWindow`), a service
 through `capability-client-adapter.ts` (`handleClient`).
 
-**A `channel` method adds:** `main/channel-delivery.ts`, `main/module-service/channel-broker.ts`,
+**A `channel` method adds:** `main/ipc/channel-delivery.ts`, `main/module-service/channel-broker.ts`,
 `ipc/renderer/api.ts` (`onBoardServiceChannel`), `renderer/editors/board/frame/BoardFrameSession.ts` (forwards the
 port), `board-shim/service-api.ts` (`waitForServiceChannel`), `board-shim/service-port-inbox.ts`,
 `shared/service-channel.ts`, and `main/capability-resume/` when the method is resumable.
 
-**An `open` method replaces steps 11-17 with:** `ipc/renderer-rpc.ts`, `main/renderer-rpc.ts`,
+**An `open` method replaces steps 11-17 with:** `ipc/renderer-rpc.ts`, `main/ipc/renderer-rpc.ts`,
 `renderer/api/renderer-rpc.ts`, `renderer/api/capabilities/open-dispatch-server.ts`, then either
 `builtin-open-handlers.ts` with `platform-payload-validators.ts`, or `BoardCapabilityDispatcher.ts`,
 `board-capability-frame-adapter.ts`, `editors/board/frame/board-frame-composition.ts`, `BoardFrameEndpoint.ts` and
-the shim's `capabilities.intent` handler. `main/board-link-window-router.ts` picks the window for link handlers.
+the shim's `capabilities.intent` handler. `main/board/board-link-window-router.ts` picks the window for link handlers.
 
 ## Method routing
 
@@ -236,8 +236,8 @@ does not release a page that the target has restored.
 | 4 | `shared/board/board-service-declarations.ts`: whether a board may name the id in `uses` or provide it | **silent**: the manifest entry is rejected as invalid at run time |
 | 5 | `main/<name>-service.ts`: own registration check and `assertCallerUses`, `call`, channel open (`MainChannelTable`, `deliverConsumerPort`, `capability-resume/resumable-open.ts`) | **silent**: a missing check is not reported |
 | 6 | `main/<name>-backend.ts`: implements `CapabilityBackend` | compile error where it is registered |
-| 7 | `main/capability-backend-registry.ts`: dependency and `registerBackend` | **silent** without `registerBackend`: a call gets `no-handler`, a channel `rejected` |
-| 8 | `main/main-services.ts`: service row (start, dispose) and the backend in the "capability routing" row | the backend is a compile error if the dependency field exists; the service row is **silent** |
+| 7 | `main/capability/capability-backend-registry.ts`: dependency and `registerBackend` | **silent** without `registerBackend`: a call gets `no-handler`, a channel `rejected` |
+| 8 | `main/app/main-services.ts`: service row (start, dispose) and the backend in the "capability routing" row | the backend is a compile error if the dependency field exists; the service row is **silent** |
 | 9 | `renderer/api/boards/board-permission-copy.ts`: trust dialog text | **silent** |
 | 10 | `board-shim/capability-api.ts`: client adapter, when the proxy result differs from the channel | **silent** |
 | 11 | A hidden window or a utility host (`audio.html` input, `terminal-host` entry): build entry in `scripts/dev.mjs` and `scripts/build-prod.mjs`, resource and file exclusion in `electron-builder.yml` | **silent** until the packaged app |

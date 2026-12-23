@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { app } from "electron";
 import { isTestInstance } from "./instance-options";
-import { preparePath } from "../utils";
+import { preparePath } from "../core/utils";
 
 /** Folder under the profile's user data where a test instance saves browser downloads. */
 export const TEST_DOWNLOAD_FOLDER = "test-downloads";

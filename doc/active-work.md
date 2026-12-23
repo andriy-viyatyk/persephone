@@ -11,7 +11,7 @@ Overview of all active and planned epics and tasks.
 - **EPIC-268** — [Folder moves](epics/EPIC-268.md)
   - [ ] [US-2527: Subfolders in `editors/browser/`](tasks/US-2527-browser-editor-folders/README.md)
   - [ ] [US-2528: Subfolders in `renderer/api/`](tasks/US-2528-renderer-api-folders/README.md)
-  - [ ] US-2529: Group the root of `src/main/`
+  - [ ] [US-2529: Group the root of `src/main/`](tasks/US-2529-main-process-folders/README.md)
   - [ ] US-2530: Neutral catalog code in neutral places
 
 ## Planned

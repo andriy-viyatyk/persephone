@@ -1,11 +1,11 @@
 import { IpcMainEvent } from "electron";
 import { CaptureRect } from "../api-types";
 import { VideoStreamSessionConfig } from "../api-param-types";
-import { capturePageRegion } from "../../main/page-capture";
+import { capturePageRegion } from "../../main/media/page-capture";
 import type { MediaApi } from "../contracts/media";
 import { bindDomain } from "./endpoint-registry";
-import { createSession, deleteSession, deleteSessionsByPage } from "../../main/video-stream-server";
-import { openInVlc } from "../../main/vlc-launcher";
+import { createSession, deleteSession, deleteSessionsByPage } from "../../main/media/video-stream-server";
+import { openInVlc } from "../../main/os/vlc-launcher";
 
 export function initMediaHandlers(): void {
     bindDomain<MediaApi>({

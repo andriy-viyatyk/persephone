@@ -4,10 +4,10 @@ import type {
     CapabilityClientOptions,
     CapabilityInvokeContext,
 } from "../capability-bus-channels";
-import { capabilityRegistry } from "../../main/capability-registry";
-import { capabilityRouter } from "../../main/capability-router";
-import { capabilityClientForWindow, capabilityResult } from "../../main/capability-client";
-import { requireAppWindow } from "../../main/ipc-sender-policies";
+import { capabilityRegistry } from "../../main/capability/capability-registry";
+import { capabilityRouter } from "../../main/capability/capability-router";
+import { capabilityClientForWindow, capabilityResult } from "../../main/capability/capability-client";
+import { requireAppWindow } from "../../main/ipc/ipc-sender-policies";
 import type { CapabilitiesApi } from "../contracts/capabilities";
 import { bindDomain } from "./endpoint-registry";
 export function initCapabilityHandlers(): void {

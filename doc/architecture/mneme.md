@@ -7,7 +7,7 @@ files on disk are the source of truth; the SQLite index is a derived, rebuildabl
 - **Separate process, not in the Electron bundle.** Built in CI via `cargo build --release` and shipped beside
   `persephone.exe`; not wired into `npm start` / `npm run dist`. Persephone manages it as a Tor-style sidecar — an
   optional feature (off by default) that the renderer auto-launches and stops based on a settings toggle. Both it
-  and the Tor daemon share one lifecycle implementation, `src/main/sidecar-process.ts` (spawn → stdout-readiness
+  and the Tor daemon share one lifecycle implementation, `src/main/processes/sidecar-process.ts` (spawn → stdout-readiness
   sentinel → stop, with start dedupe and a stale-child guard); their services keep only domain concerns.
 - **One transport: Streamable HTTP on loopback.** One running instance serves Persephone and external agents (e.g.
   Claude Code) at the same time. Persephone consumes it through a single shared MCP client (`mnemeConnection`,

@@ -6,7 +6,7 @@
  * from the standard request/response Endpoint pattern because search produces multiple
  * response messages per request.
  *
- * The walk itself runs in a worker thread (`main/search-worker.ts`), so results are
+ * The walk itself runs in a worker thread (`main/processes/search-worker.ts`), so results are
  * coalesced into batches rather than sent per file — see `searchFlushIntervalMs`.
  */
 

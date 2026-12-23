@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { CatalogInstallRecord } from "../../shared/catalog/catalog-install";
 import { resolvedPathCompareKey } from "../../shared/path-containment";
-import { getDataFolder, isPathInside } from "../utils";
+import { getDataFolder, isPathInside } from "../core/utils";
 import type { MappedCatalogCheckout } from "./catalog-checkout";
 import { catalogIndexLocation, isNotFound } from "./catalog-index-store";
 import { catalogRepositoryDirectory } from "./catalog-repository";

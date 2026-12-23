@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { applicationProfileDirectory } from "../application-profile";
+import { applicationProfileDirectory } from "../app/application-profile";
 import { isTestInstance } from "./instance-options";
 
 export const TEST_GIT_CONFIG_GLOBAL_ENV = "PERSEPHONE_TEST_GIT_CONFIG_GLOBAL";

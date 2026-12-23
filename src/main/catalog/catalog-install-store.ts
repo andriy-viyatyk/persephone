@@ -10,9 +10,9 @@ import { isGitObjectId } from "../../shared/git-object-id";
 import { resolvedPathCompareKey } from "../../shared/path-containment";
 import { SerialQueue } from "../../shared/serial-queue";
 import { errMessage } from "../../shared/utils";
-import { JsonFileStore } from "../json-file-store";
-import { LockedList } from "../locked-list";
-import { openWindows } from "../open-windows";
+import { JsonFileStore } from "../storage/json-file-store";
+import { LockedList } from "../storage/locked-list";
+import { openWindows } from "../windows/open-windows";
 
 const FILES: Record<OnDemandCatalogKind, string> = {
     toolset: "installedToolsets.json",

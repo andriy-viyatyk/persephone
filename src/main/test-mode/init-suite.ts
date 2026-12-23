@@ -4,7 +4,7 @@ import { constants as fsConstants, mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { errMessage } from "../../shared/utils";
-import { getAssetPath } from "../utils";
+import { getAssetPath } from "../core/utils";
 
 async function listFiles(directory: string, root = directory): Promise<string[]> {
     const entries = await fs.readdir(directory, { withFileTypes: true });

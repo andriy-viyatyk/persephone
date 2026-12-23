@@ -4,11 +4,11 @@ import type { BoardWatchOptions } from "../../../ipc/board-bridge/port-protocol"
 import { pathsAreCaseInsensitive } from "../../../shared/platform";
 import type { PathWatchBatch, PathWatchOwner } from "../../../ipc/api-types";
 import { BoardRpcError } from "./errors";
-import { boardTrustService } from "../../board-trust-service";
-import { boardFileAccess } from "../../board-file-access";
-import { pathWatchService } from "../../path-watch-service";
+import { boardTrustService } from "../../board/board-trust-service";
+import { boardFileAccess } from "../../board/board-file-access";
+import { pathWatchService } from "../../os/path-watch-service";
 import { BoardRoot } from "../../../shared/board/board-root";
-import { isPathInside } from "../../utils";
+import { isPathInside } from "../../core/utils";
 import { boardName } from "./context";
 import { frameEvent } from "../../../ipc/board-bridge/frame-protocol";
 import type { BoardBridgeConnection, BoardWatchRecord } from "../BoardBridgeConnection";

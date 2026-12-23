@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { app as electronApp } from "electron";
-import { getAssetPath } from "../utils";
+import { getAssetPath } from "../core/utils";
 import { featureUnavailableReason } from "../../shared/platform-features";
 
 const clipboardHistoryUnavailableReason = featureUnavailableReason("clipboard.history");

@@ -8,9 +8,9 @@ Main-process side of boards: protocol, frames, ports, module service, node-scrip
 | Board-service settings IPC channel and request/reply types | `/src/ipc/board-service-settings-channels.ts` |
 | Module-service protocol types: parent messages, leases, board channels, trust snapshots, statuses, caps and `treeStatLinkKind` | `/src/ipc/module-service-channels.ts` |
 | Node-script host parent-port protocol (shared marker, stdin message kinds, and message type) | `/src/ipc/node-script-host-protocol.ts` |
-| Board main-side port composition root (creates the port pair and composes connection, retention and RPC domains) | `/src/main/board-bridge.ts` |
-| Board dialog request coordinator (renderer-owned queue and pending dialog settlement) | `/src/main/board-dialog-service.ts`, `/src/renderer/ui/dialogs/board-dialog-controller.ts` |
-| Board file access: permission-scoped reads and writes, persisted and session grants, the shared containment rule | `/src/main/board-file-access.ts` |
+| Board main-side port composition root (creates the port pair and composes connection, retention and RPC domains) | `/src/main/board/board-bridge.ts` |
+| Board dialog request coordinator (renderer-owned queue and pending dialog settlement) | `/src/main/board/board-dialog-service.ts`, `/src/renderer/ui/dialogs/board-dialog-controller.ts` |
+| Board file access: permission-scoped reads and writes, persisted and session grants, the shared containment rule | `/src/main/board/board-file-access.ts` |
 | Main board port connections: one per port, owns watches, capability client, cursors and watchdog; `BoardConnectionScope` cleanup | `/src/main/board-host/BoardBridgeConnection.ts`, `/src/main/board-host/BoardBridgeConnections.ts` |
 | Board-owned browser-session authorization, lifecycle, window host, and hidden-navigation policy | `/src/main/board-host/BoardBrowserSessions.ts`, `/src/main/browser-session/BrowserSessionService.ts`, `/src/main/browser-session/BrowserSessionWindow.ts`, `/src/main/browser-session/BrowserSessionNavigationLock.ts` |
 | Board-frame identity registry in main: sender, host, session, tab and page; lookups for dialogs, CDP and pipes (`findByFrameSession`) | `/src/main/board-host/BoardFrameRegistry.ts` |
@@ -22,19 +22,19 @@ Main-process side of boards: protocol, frames, ports, module service, node-scrip
 | Board tree refresh RPC (authorizes in the caller renderer, then refreshes matching trees in normal app windows) | `/src/main/board-host/rpc/refresh-tree.ts`, `/src/renderer/editors/explorer/explorer-tree-refresh.ts` |
 | Board RPC domains and dispatch (typed handler table assembled from app, file, watch, service, session, terminal, capability and storage parts; permission and live-frame checks) | `/src/main/board-host/rpc/table.ts`, `/src/main/board-host/rpc/` |
 | Board terminal RPC (execute-or-service grant, live-frame and grant rechecks, renderer terminal-setting lookup and launch validation) | `/src/main/board-host/rpc/terminal.ts`, `/src/main/board-host/rpc/dispatch.ts` |
-| Board link-handler target-window selection (reuse focused board pages across windows; reserve a caller window for concurrent cold opens) | `/src/main/board-link-window-router.ts` |
-| Board log writer for `ui.log`: one path resolver and serialized writer, size-capped | `/src/main/board-log.ts` |
-| Main-owned board manifest reader (shared-schema normalization, exact-root input, mtime-keyed cache) | `/src/main/board-manifest-reader.ts` |
-| Board-pipe range reader (main; resolves ranges, validates replies, and reads bounded continuation chunks for protocol and video-stream responses) | `/src/main/board-pipe-range-reader.ts` |
-| Board-pipe service (main; page and exclusive resource ownership, renderer request/reply correlation, destruction cleanup, and pending-read settlement) | `/src/main/board-pipe-service.ts` |
-| Board process environment funnel (profile-scoped `PERSEPHONE_BOARD_DATA` path for services and board-launched processes) | `/src/main/board-process-environment.ts` |
-| `board://` protocol: serves board files with CSP, injects theme variables, boot context and the bridge shim; UTF-8 text responses | `/src/main/board-protocol-service.ts` |
-| Board root digest derivation for storage keys | `/src/main/board-root-hashes.ts` |
-| Board shortcuts (`createBoardShortcut`): launch arguments as a Windows `.lnk` or a verified Linux `.desktop` launcher | `/src/main/board-shortcut.ts`, `/src/main/board-shortcut-windows.ts`, `/src/main/board-shortcut-linux.ts`, `/src/renderer/editors/board/linux-board-shortcut-options.ts` |
-| Board snapshot broadcast and typed wire contract | `/src/main/board-snapshot-broadcaster.ts`, `/src/ipc/board-snapshot-channels.ts` |
-| Per-board JSON storage owner (root-hash folder, `store.json`, `board.json` sidecar, JSON validation/limits, lazy cache and per-board mutation queue shared by frames and services) | `/src/main/board-storage.ts` |
-| Board-window and shortcut identity (root hash, stable ICO path, launcher selection for packaged/dev builds, and quoted launch-root normalization) | `/src/main/board-window-identity.ts` |
-| Module-service supervisor facade (coordinates trusted service lifecycle, requests, channels, status publication, and teardown) | `/src/main/module-service-supervisor.ts`, `/src/main/module-service/` |
+| Board link-handler target-window selection (reuse focused board pages across windows; reserve a caller window for concurrent cold opens) | `/src/main/board/board-link-window-router.ts` |
+| Board log writer for `ui.log`: one path resolver and serialized writer, size-capped | `/src/main/board/board-log.ts` |
+| Main-owned board manifest reader (shared-schema normalization, exact-root input, mtime-keyed cache) | `/src/main/board/board-manifest-reader.ts` |
+| Board-pipe range reader (main; resolves ranges, validates replies, and reads bounded continuation chunks for protocol and video-stream responses) | `/src/main/board/board-pipe-range-reader.ts` |
+| Board-pipe service (main; page and exclusive resource ownership, renderer request/reply correlation, destruction cleanup, and pending-read settlement) | `/src/main/board/board-pipe-service.ts` |
+| Board process environment funnel (profile-scoped `PERSEPHONE_BOARD_DATA` path for services and board-launched processes) | `/src/main/board/board-process-environment.ts` |
+| `board://` protocol: serves board files with CSP, injects theme variables, boot context and the bridge shim; UTF-8 text responses | `/src/main/board/board-protocol-service.ts` |
+| Board root digest derivation for storage keys | `/src/main/board/board-root-hashes.ts` |
+| Board shortcuts (`createBoardShortcut`): launch arguments as a Windows `.lnk` or a verified Linux `.desktop` launcher | `/src/main/board/board-shortcut.ts`, `/src/main/board/board-shortcut-windows.ts`, `/src/main/board/board-shortcut-linux.ts`, `/src/renderer/editors/board/linux-board-shortcut-options.ts` |
+| Board snapshot broadcast and typed wire contract | `/src/main/board/board-snapshot-broadcaster.ts`, `/src/ipc/board-snapshot-channels.ts` |
+| Per-board JSON storage owner (root-hash folder, `store.json`, `board.json` sidecar, JSON validation/limits, lazy cache and per-board mutation queue shared by frames and services) | `/src/main/board/board-storage.ts` |
+| Board-window and shortcut identity (root hash, stable ICO path, launcher selection for packaged/dev builds, and quoted launch-root normalization) | `/src/main/board/board-window-identity.ts` |
+| Module-service supervisor facade (coordinates trusted service lifecycle, requests, channels, status publication, and teardown) | `/src/main/module-service/module-service-supervisor.ts`, `/src/main/module-service/` |
 | Module-service adapters (board settings, MCP endpoints, and capability clients) | `/src/main/module-service/board-settings-adapter.ts`, `/src/main/module-service/mcp-endpoint-adapter.ts`, `/src/main/module-service/capability-client-adapter.ts` |
 | Module-service channel broker (direct and capability channel delivery and cleanup) | `/src/main/module-service/channel-broker.ts` |
 | Module-service process environment allowlists by platform | `/src/main/module-service/process-environment.ts`, `/src/main/module-service/process-environment-linux.ts`, `/src/main/module-service/process-environment-windows.ts` |

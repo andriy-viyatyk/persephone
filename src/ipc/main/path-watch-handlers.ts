@@ -9,9 +9,9 @@ import type {
     PathWatchUnsubscribeRequest,
 } from "../contracts/path-watch";
 import { browserSessions } from "../../main/browser-session/BrowserSessionService";
-import { openWindows } from "../../main/open-windows";
-import { pathWatchService, type PathWatchSubscribeResult } from "../../main/path-watch-service";
-import { onWebContentsGone } from "../../main/webcontents-lifetime";
+import { openWindows } from "../../main/windows/open-windows";
+import { pathWatchService, type PathWatchSubscribeResult } from "../../main/os/path-watch-service";
+import { onWebContentsGone } from "../../main/ipc/webcontents-lifetime";
 import { bindDomain } from "./endpoint-registry";
 
 interface ClientSubscription {

@@ -1,6 +1,6 @@
 import { RunnerChannel, type RunnerJobMsg, type RunnerKillMsg, type RunnerStartMsg, type RunnerStdinMsg } from "../runner-channels";
-import * as commandRunner from "../../main/command-runner";
-import { guardedIpcOn } from "../../main/ipc-sender-guard";
+import * as commandRunner from "../../main/processes/command-runner";
+import { guardedIpcOn } from "../../main/ipc/ipc-sender-guard";
 
 export function initCommandRunnerHandlers(): void {
     guardedIpcOn(RunnerChannel.start, (event, message: RunnerStartMsg) => commandRunner.start(event, message));

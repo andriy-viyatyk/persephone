@@ -1,5 +1,5 @@
 import { WebContents } from "electron";
-import { ResourceScope } from "../resource-scope";
+import { ResourceScope } from "../core/resource-scope";
 import { ChildSessions } from "./cdp-child-sessions";
 
 export type CdpEventHandler = (method: string, params: unknown, sessionId: string | undefined) => void;

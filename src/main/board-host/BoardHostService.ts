@@ -2,11 +2,11 @@ import type { WebContents } from "electron";
 import { BOARD_CDP_TAB } from "../../ipc/api-types";
 import type { BoardFrameSessionId, BoardFrameTab, BoardOwnerId, PageId } from "../../shared/board/board-ids";
 import type { BoardHostText, BoardI18nContext, BoardThemePalette } from "../../ipc/board-bridge/boot";
-import * as boardBridge from "../board-bridge";
-import { cancelBoardDialogs } from "../board-dialog-service";
-import { registerBoard, unregisterBoard, updateAllBoardThemes } from "../board-protocol-service";
+import * as boardBridge from "../board/board-bridge";
+import { cancelBoardDialogs } from "../board/board-dialog-service";
+import { registerBoard, unregisterBoard, updateAllBoardThemes } from "../board/board-protocol-service";
 import { boardFrameRegistry } from "./BoardFrameRegistry";
-import { clearBoardFrameCdpState } from "../cdp-service";
+import { clearBoardFrameCdpState } from "../cdp/cdp-service";
 
 /** Coordinates main-process board host lifecycle across its owning services. */
 export class BoardHostService {

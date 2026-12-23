@@ -24,12 +24,12 @@ Related: [folder-structure.md](folder-structure.md) for the folders, [overview.m
 | [trees-links](key-files/trees-links.md) | Explorer tree, its context menu items, folder pages, file lists, drag and drop, link editor, archive | `components/tree-provider`, `content/tree-providers` |
 | [git](key-files/git.md) | Git panel, tree, diff, working-copy actions, Git binary and plumbing | every Git file |
 | [browser-editor](key-files/browser-editor.md) | Browser tab UI, navigation, profiles, bookmarks, translation, guest preload | `editors/browser`, `preload-webview` |
-| [browser-main](key-files/browser-main.md) | Guests, popups, site permissions, downloads, Tor, proxies and video in main | `main/browser`, `main/download-*`, `main/tor-*` |
+| [browser-main](key-files/browser-main.md) | Guests, popups, site permissions, downloads, Tor, proxies and video in main | `main/browser`, `main/permissions`, `main/downloads`, `main/network` |
 | [automation-mcp](key-files/automation-mcp.md) | Locators, clicks, snapshots, CDP, the MCP server and `call` rules | `renderer/automation`, `main/cdp`, `main/mcp` |
 | [scripting](key-files/scripting.md) | Script execution, `page` and `app` wrappers, editor facades, `call` nodes, type definitions | `renderer/scripting`, `api/types` |
 | [boards-editor](key-files/boards-editor.md) | The board page: frame, toolbar, content host, secondary panels, bundled boards | `editors/board`, `assets/boards` |
 | [boards-api](key-files/boards-api.md) | Board registry, open and register, settings, variables, capability pages, user tools, manifest rules | `api/boards`, `shared/board` |
-| [boards-host](key-files/boards-host.md) | What does main do for a board? `board://`, frames, ports, module service, node and terminal hosts | `main/board-*`, `terminal-host` |
+| [boards-host](key-files/boards-host.md) | What does main do for a board? `board://`, frames, ports, module service, node and terminal hosts | `main/board*`, `main/module-service`, `terminal-host` |
 | [boards-bridge](key-files/boards-bridge.md) | What is `window.persephone`? Board shim, bridge messages, bridge version | `board-shim`, `ipc/board-bridge` |
 | [boards-trust](key-files/boards-trust.md) | Where is the permission check of a board? Trust records, permissions, identity | board trust files |
 | [catalogs](key-files/catalogs.md) | List, install, update, publish and release boards, tools and site extensions | catalog folders, `editors/tools-hub` |

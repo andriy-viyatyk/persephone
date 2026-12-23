@@ -15,7 +15,7 @@ import { catalogRepositoryDirectory } from "../catalog/catalog-repository";
 import { boardCatalogService } from "./catalog-service";
 import { catalogOperationQueue } from "./catalog-operation-queue";
 import { catalogCheckoutService } from "../catalog/catalog-checkout";
-import { getAppVersion } from "../version-service";
+import { getAppVersion } from "../app/version-service";
 import { parseNulList, parseTreeEntry } from "../git/git-output";
 import { GIT_FETCH_DEADLINE_MS, runGit } from "../git/git-runner";
 import { boardIndexLocation, boardIndexTarget, catalogGitTarget, installIndex, markBoardIndexOmissions, refreshIndex } from "./board-index-store";

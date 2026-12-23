@@ -38,15 +38,15 @@ guide](../../assets/guides/agents/boards/bridge.md).
   `BoardFrameRegistry` indexes mounted frame identity; each `BoardBridgeConnection` owns the state and teardown for
   one port; `BoardBridgeConnections` owns the live connection index; `BoardJobRetention` owns busy-owner jobs and
   sink reaping; `BoardOwnerLifetime` owns page-scoped board owners and the confirmed hand-off during cross-window
-  moves; the generic `src/main/page-move.ts` drives that hand-off. Resources register their own disposal with a
+  moves; the generic `src/main/windows/page-move.ts` drives that hand-off. Resources register their own disposal with a
   scope: watches, service channels, browser sessions and TypeScript projects on the connection scope
   (`BoardConnectionScope`, per frame), jobs and page-channel owners on the owner scope (`BoardOwnerScope`, per board
   editor; both extend `BoardScope`). A window reload ends the old document's frames (their connection scopes,
   `board://` registrations and pipes) but keeps the page's owners, so a busy board keeps its jobs and one that is
   not busy loses them; a crash or a closed window releases the owners too. Ids come from
-  `src/shared/board/board-ids.ts`, and `BoardFrameRegistry` owns the frame key. `src/main/board-bridge.ts` composes
+  `src/shared/board/board-ids.ts`, and `BoardFrameRegistry` owns the frame key. `src/main/board/board-bridge.ts` composes
   these collaborators and the RPC domains. Native open/save/folder dialog implementations live in
-  `src/main/native-dialogs.ts`, below the IPC and board-host layers that call them.
+  `src/main/windows/native-dialogs.ts`, below the IPC and board-host layers that call them.
 - The board↔host-renderer frame channel is a separate private protocol: `req`/`res`/`evt` envelopes with
   per-direction method maps. The shim-side `HostFrameChannel` and renderer-side `BoardFrameEndpoint` reuse
   `PendingRequests` and the shared wire error. `BoardFrameSession` owns frame liveness and retirement;

@@ -10,9 +10,9 @@ import { BrowserUnloadGuard } from "./unload-guard";
 import { UserActivation } from "./user-activation";
 import { browserGuests } from "./BrowserGuestRegistry";
 import { browserPopups } from "./BrowserPopupRegistry";
-import { settlePermissionRequestsForWebContents } from "../permission-policy-service";
-import { clearNetworkLog } from "../network-logger";
-import { clearCdpTargetState } from "../cdp-service";
+import { settlePermissionRequestsForWebContents } from "../permissions/permission-policy-service";
+import { clearNetworkLog } from "../network/network-logger";
+import { clearCdpTargetState } from "../cdp/cdp-service";
 
 type AnyEventHandler = (...args: unknown[]) => void;
 interface EventTarget {

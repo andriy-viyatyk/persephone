@@ -1,5 +1,5 @@
 import type { IpcMainEvent } from "electron";
-import { downloadService } from "../../main/download-service";
+import { downloadService } from "../../main/downloads/download-service";
 import type { DownloadsApi } from "../contracts/downloads";
 import { bindDomain } from "./endpoint-registry";
 

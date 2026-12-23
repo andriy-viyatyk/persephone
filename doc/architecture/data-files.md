@@ -15,7 +15,7 @@ To add a data file, pick the owner:
 | Renderer, plain text or cache | `fs.saveDataFile`, `fs.saveCacheMiscFile`, `editorCache` |
 | Anything else | `durable-file.ts` |
 
-In main, `JsonFileStore` (`src/main/json-file-store.ts`) also serializes writes. Its `notice` option names the
+In main, `JsonFileStore` (`src/main/storage/json-file-store.ts`) also serializes writes. Its `notice` option names the
 message for a kept file (`null` for a cache). `load` returns `ok`, `missing`, `invalid` (already moved away) or
 `locked`; a save keeps a file that was not read aside first, or fails. A list that must not turn into an empty one
 (board trust, site-extension trust, installed catalog items) wraps the store in `LockedList`, which refuses changes
@@ -38,7 +38,7 @@ downloads are `JsonFileStore` files. The Git board catalog source registry and e
 are also validated JSON files under `data/board-sources/`; the catalog service keeps its partial `catalog.git` clone
 beside the refresh result.
 
-**electron-store** (`src/main/e-store.ts`, one shared `config.json` in `userData`) holds only machine-local,
+**electron-store** (`src/main/storage/e-store.ts`, one shared `config.json` in `userData`) holds only machine-local,
 loss-tolerant scalars and caches that nothing validates, migrates or reasons about for security: window geometry
 (owned by `window-geometry.ts`, keys `windowState` and `boardWindowState.<key>`), update-check timestamps
 (`version-service.ts`), the published-boards catalog cache and its timestamp (`published-boards-service.ts`), and

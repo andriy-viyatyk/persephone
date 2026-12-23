@@ -301,7 +301,7 @@ const nodefs = require("fs");
 - `core/startup-environment.ts` — reads `appSettings.json` synchronously once before `app.fs` is initialized
 - `theme/custom-theme-catalog.ts` — `loadSync()` reads custom theme files before first paint and before `app.fs` is initialized
 - `i18n/startup.ts` — reads built-in and user language-pack directories synchronously before UI startup; settings are read only by `startup-environment.ts`
-- `src/main/path-watch-service.ts` — the sole owner of `fs.watch()`; renderer consumers subscribe through `src/renderer/api/path-watch.ts`
+- `src/main/os/path-watch-service.ts` — the sole owner of `fs.watch()`; renderer consumers subscribe through `src/renderer/api/path-watch.ts`
 - Other files that use `require("fs")` for low-level operations not covered by `app.fs` (e.g., `fs.createReadStream`)
 
 When in doubt: if `app.fs` or `file-path` can do the job, use them.
@@ -434,7 +434,7 @@ rather than testing `instanceof Error` first: errors that cross the main↔rende
 a real message, and `String()` would render them as `"[object Object]"`.
 
 One place it cannot be used: code inside a template literal that is *itself* worker source
-(`main/worker-host.ts`'s `WORKER_CODE`). That string has no access to host imports.
+(`main/processes/worker-host.ts`'s `WORKER_CODE`). That string has no access to host imports.
 
 ### Decode Streamed Text Once
 
@@ -563,8 +563,8 @@ worker.on("message", (msg) => { /* relay to the renderer */ });
 worker.terminate();
 ```
 
-Two existing hosts follow this shape: `main/worker-host.ts` (script `app.runAsync`) and
-`main/search-service.ts` (file-content search). Both also show the packaging constraint — a
+Two existing hosts follow this shape: `main/processes/worker-host.ts` (script `app.runAsync`) and
+`main/processes/search-service.ts` (file-content search). Both also show the packaging constraint — a
 worker bundle is loaded as **source** via `fs.readFileSync` + `{ eval: true }` rather than
 `new Worker(path)`, because a worker bootstraps its own Node environment whose module loader
 cannot be relied on to read an entry inside the packaged asar. Under `eval`, every surviving
@@ -574,8 +574,8 @@ must not import `electron`.
 ### Main-process service lifecycles
 
 Main-process services with app-level startup or shutdown work are declared in the ordered table in
-`src/main/main-services.ts`. Keep Electron application event listeners and direct composition-root
-operations in `src/main/main-setup.ts`; run setup and ready rows at their existing phase boundaries.
+`src/main/app/main-services.ts`. Keep Electron application event listeners and direct composition-root
+operations in `src/main/app/main-setup.ts`; run setup and ready rows at their existing phase boundaries.
 The table order owns startup order, and ordinary quit disposal follows the reverse table order.
 Use separate setup phases where a direct composition-root operation, such as certificate selection,
 must stay between table starts.

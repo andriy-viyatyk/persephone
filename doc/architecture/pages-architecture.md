@@ -11,7 +11,7 @@ page lifecycle, action taxonomy, and internal submodel structure.
 ## 1. Window Bootstrap Lifecycle
 
 Main starts in `src/main.ts`: it parses and applies the optional profile, acquires the single-instance
-lock, and calls `setupMainProcess()` from `src/main/main-setup.ts`. The renderer loads locale and
+lock, and calls `setupMainProcess()` from `src/main/app/main-setup.ts`. The renderer loads locale and
 Monaco NLS first, then synchronously installs the saved theme before loading the app, IPC API, and
 settings. It starts one renderer-index import and passes its promise to `app.startup()`, whose
 bootstrap phase waits for that import together with `app.init()` and `app.initSetup()` before any
@@ -39,10 +39,10 @@ ships explicitly; other locales leave Monaco's widgets in English. Tab titles of
 `editors/tab-title-registry.ts` and exposed as `EditorModel.displayTitle`; stored and API titles stay English.
 
 **Main process.** `setupMainProcess()` sets permission and protocol policy, initializes main-owned trust state,
-registers services and IPC handlers, and creates windows when Electron is ready. `src/main/main-services.ts` orders
+registers services and IPC handlers, and creates windows when Electron is ready. `src/main/app/main-services.ts` orders
 the service starts at the setup boundaries around certificate selection and IPC registration, then after CDM
 readiness. A failed start of a row marked `required` shows the error and ends the app; any other failure is logged.
-`src/main/app-lifecycle.ts` owns start, quit and disposal: a second launch or pipe message waits until the app has
+`src/main/app/app-lifecycle.ts` owns start, quit and disposal: a second launch or pipe message waits until the app has
 started and while a quit is in progress, and everything is disposed once, on `will-quit`. The disposers (listed in
 `main-services.ts`) all start, each isolated from the others' failures, then pending saves are awaited, within one
 time limit. `OpenWindows` creates no window and writes no window list before it has read the saved one.
@@ -574,7 +574,7 @@ During user actions:              throw, let caller handle
 When a tab is dragged to another window:
 
 1. **Tab drag** — the source announces the drag to main at `dragstart` (`api.addDragEvent`, kind `start`, with a random `dragId` and the page descriptor). The drag data carries only the source window index and `dragId` ([`page-tab-transfer.ts`](../../src/renderer/api/pages/page-tab-transfer.ts)); `canMoveToWindow()` decides which tabs write it. The target window sends `drop`, the source sends `end` (with a drop position only for a detach to a new window). **Open in New Window** sends `detach`.
-2. **Main process** — `DragModel` keeps the one drag record, takes every window index from the IPC sender and uses the record once (by a drop or by a detach), then calls `movePageToWindow()` in [`page-move.ts`](../../src/main/page-move.ts).
+2. **Main process** — `DragModel` keeps the one drag record, takes every window index from the IPC sender and uses the record once (by a drop or by a detach), then calls `movePageToWindow()` in [`page-move.ts`](../../src/main/windows/page-move.ts).
 3. **Target first** — main finds or creates the target window and asks it `movePagePrepare`, answered once the window is ready and its startup queue ran (30 s for both). Until then the source is not asked, so a window that fails, closes or is still restoring changes nothing.
 4. **Source gives the page up** (`movePageOut`, `PageTransfer.giveUp`): it takes the text a view still holds, saves the page until nothing is pending, and writes its state file with the page marked `movingTo: <target index>`. A draft or state file that cannot be written keeps the page. With no `await` after the last check, the page leaves the tab strip and is disposed with its cache ids protected and every editor marked `movedOut`; the descriptor is returned. The source keeps it as *departing*, and it stays in the state file.
 5. **Target accepts** (`movePageIn`, `PageTransfer.accept`): it restores the page with the **same page ID**, inserts it and writes its state file. Only then is it `accepted`; otherwise it discards its copy. A restore failure gives a recovery placeholder, which counts as accepted.
@@ -592,7 +592,7 @@ Main marks every board editor owner in the page descriptor as in transit before 
 
 **Unchanged by a move:** pinned-left tabs travel, right-pinned pages, locked board pages and session-only pages do not move, private browser pages move but are never written to disk. A grouped page leaves its group; a restored one is grouped again.
 
-**Implementation:** [`page-move.ts`](../../src/main/page-move.ts) (main), [`drag-model.ts`](../../src/main/drag-model.ts) (drag record), [`PageTransfer.ts`](../../src/renderer/api/pages/PageTransfer.ts) (renderer), [`PageTabView.ts`](../../src/renderer/ui/tabs/PageTabView.ts) (drag handlers)
+**Implementation:** [`page-move.ts`](../../src/main/windows/page-move.ts) (main), [`drag-model.ts`](../../src/main/windows/drag-model.ts) (drag record), [`PageTransfer.ts`](../../src/renderer/api/pages/PageTransfer.ts) (renderer), [`PageTabView.ts`](../../src/renderer/ui/tabs/PageTabView.ts) (drag handlers)
 
 ## 8. Standalone Pages
 
@@ -909,11 +909,11 @@ windows only. A board window is excluded from default external-open routing, whi
 explicit window-index targeting and tab transfers continue to use the combined live-window lookup.
 Its locked board page cannot be closed or moved out of the window.
 
-**Implementation:** [`/src/main/open-window.ts`](../../src/main/open-window.ts),
-[`/src/main/open-windows.ts`](../../src/main/open-windows.ts),
-[`/src/main/window-close.ts`](../../src/main/window-close.ts),
-[`/src/main/window-readiness.ts`](../../src/main/window-readiness.ts),
-[`/src/main/app-lifecycle.ts`](../../src/main/app-lifecycle.ts),
-[`/src/main/tray-service.ts`](../../src/main/tray-service.ts),
-[`/src/main/window-states.ts`](../../src/main/window-states.ts),
+**Implementation:** [`/src/main/windows/open-window.ts`](../../src/main/windows/open-window.ts),
+[`/src/main/windows/open-windows.ts`](../../src/main/windows/open-windows.ts),
+[`/src/main/windows/window-close.ts`](../../src/main/windows/window-close.ts),
+[`/src/main/windows/window-readiness.ts`](../../src/main/windows/window-readiness.ts),
+[`/src/main/app/app-lifecycle.ts`](../../src/main/app/app-lifecycle.ts),
+[`/src/main/windows/tray-service.ts`](../../src/main/windows/tray-service.ts),
+[`/src/main/windows/window-states.ts`](../../src/main/windows/window-states.ts),
 [`/src/renderer/api/window/window.ts`](../../src/renderer/api/window/window.ts) (`signalReadyToQuit`)

@@ -374,7 +374,7 @@ private partitions leave nothing behind). An allowed URL then goes through
 the prompt is what a page cannot click for the user.
 
 What actually keeps `app-asset:` out of reach of web content is that **the protocol handler is
-never registered on a browser page's session.** `registerAssetProtocol` (`src/main/main-setup.ts`)
+never registered on a browser page's session.** `registerAssetProtocol` (`src/main/app/main-setup.ts`)
 installs it on the app partition and the file-access partition only, while browser pages run in
 `persist:browser-*`, incognito, or Tor partitions — where the scheme simply has no handler and
 every request fails. Boards are the deliberate exception: their frames live in the app session,
@@ -529,16 +529,16 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/scripting/ai-vision/browser-automation-members.ts` | Renderer | Shared automation descriptor used by browser, board, and app-window hosts |
 | `src/renderer/scripting/ai-vision/namespaces/window-screen.ts` | Renderer | `window.screen` descriptor, help, summary, and active-private-page restriction |
 | `src/renderer/automation/types.ts` | Renderer | Narrow automation, synthetic-input, navigation, and tab target interfaces |
-| `src/main/browser-service.ts` | Main | Browser service composition and IPC-facing methods |
-| `src/main/site-extension-request-service.ts` | Main | Validated compiled request-rule snapshot and per-session blocking listener |
+| `src/main/browser/browser-service.ts` | Main | Browser service composition and IPC-facing methods |
+| `src/main/site-extensions/site-extension-request-service.ts` | Main | Validated compiled request-rule snapshot and per-session blocking listener |
 | `src/main/browser/browser-partition-policy.ts` | Main | Persistent browser-profile partition eligibility for saved request rules |
 | `src/main/browser/session-partitions.ts` | Main | Remembers which partition each browser session has (`sessionFor`, `partitionOf`) |
 | `src/main/browser/BrowserGuest.ts`, `BrowserGuestRegistry.ts` | Main | Per-registration guest listeners, state, disposal, and lookup |
 | `src/main/browser/popup-gate.ts`, `user-activation.ts`, `unload-guard.ts`, `page-dialog-guard.ts`, `download-request-limiter.ts`, `browser-page-guard-service.ts` | Main | Page guards: gesture-gated tabs/popups (popup windows included) and the per-tab Allow grant, async `beforeunload` confirm, one JS dialog at a time, automatic-download limit |
 | `src/main/browser/popup-policy.ts` | Main | Popup window size clamp, origin title, nested-popup admission |
-| `src/main/browser-dom-snapshot.ts` | Main | DOM and loaded-resource collection, including iframe content |
-| `src/main/host-fullscreen-controller.ts` | Main | Per-window host fullscreen intent and registered-guest coordination |
-| `src/main/cdp-service.ts` | Main | CDP service composition and app, board, and browser target routing |
+| `src/main/browser/browser-dom-snapshot.ts` | Main | DOM and loaded-resource collection, including iframe content |
+| `src/main/windows/host-fullscreen-controller.ts` | Main | Per-window host fullscreen intent and registered-guest coordination |
+| `src/main/cdp/cdp-service.ts` | Main | CDP service composition and app, board, and browser target routing |
 | `src/main/cdp/cdp-child-sessions.ts` | Main | Attached frame sessions of one debugger attach |
 | `src/main/cdp/cdp-page-test-features.ts` | Main | Init scripts, routes, storage state and downloads for browser pages; once-per-attach restore |
 | `src/main/cdp/cdp-lifecycle.ts` | Main | Debugger attach/detach lifecycle: attach hooks, transient state cleanup, `cdpAttach` / `cdpDetach` |
@@ -547,11 +547,11 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/main/cdp/cdp-init-scripts.ts` | Main | Per-target document-start script registrations and cleanup |
 | `src/main/cdp/cdp-storage-state.ts` | Main | Cookie storage-state capture and application through CDP |
 | `src/main/cdp/cdp-request-routes.ts` | Main | Page-scoped Fetch interception for declarative route actions and routed request metadata |
-| `src/main/download-capture.ts` | Main | Captures armed test-page downloads outside the normal Save dialog flow |
-| `src/main/network-logger.ts` | Main | Which log a request goes to and who may read it (`networkLogs.forHost` / `forAgent`); the test-log outcome stream |
-| `src/main/PageNetworkLog.ts` | Main | One page's log: circular buffer, pending requests, key and privacy (fixed when the log is created) |
-| `src/main/session-request-hooks.ts` | Main | The one `webRequest` listener set of a session: calls the Windows sign-in step and the network log |
-| `src/main/network-logger.ts` `recordRoutedRequest()` | Main | Records metadata for requests fulfilled or aborted before `session.webRequest` sees them |
+| `src/main/downloads/download-capture.ts` | Main | Captures armed test-page downloads outside the normal Save dialog flow |
+| `src/main/network/network-logger.ts` | Main | Which log a request goes to and who may read it (`networkLogs.forHost` / `forAgent`); the test-log outcome stream |
+| `src/main/network/PageNetworkLog.ts` | Main | One page's log: circular buffer, pending requests, key and privacy (fixed when the log is created) |
+| `src/main/network/session-request-hooks.ts` | Main | The one `webRequest` listener set of a session: calls the Windows sign-in step and the network log |
+| `src/main/network/network-logger.ts` `recordRoutedRequest()` | Main | Records metadata for requests fulfilled or aborted before `session.webRequest` sees them |
 | `src/renderer/editors/browser/test-run/BrowserTestPowerAdoption.ts`, `agent-access.ts` | Renderer | Ephemeral `ctx.usePage()` adoption (with `BrowserTestAdoptionConsent.ts`, the once-per-run user consent) and shared test-power access predicate |
 | `src/renderer/editors/browser/test-run/BrowserStorageState.ts` | Renderer | Storage-state capture/apply workflow (records its seeding script in the test run) |
 | `src/renderer/editors/browser/BrowserAgentGate.ts` | Renderer | `model.agentGate`: the only browser-editor caller of the access predicates and refusal texts (`requireAccess`, `requireAgentCallerAccess`, `requireTestPower`, `require(tier, agentCaller)`) |
@@ -565,12 +565,12 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/test-run/browser-clock-script.ts` | Page | Per-page fake-time state and document-start timer patching |
 | `src/test-host/storage-state-redaction.ts` | Test host | Secret scrubbing for logs and reports (`StorageStateRedactor`); sensitive-member classification lives in `src/shared/ai-vision-call-policy.ts` |
 | `src/test-host/captured-downloads.ts` | Test host | Copies captured files into run output and attaches report metadata |
-| `src/main/tor-service.ts` | Main | Tor process lifecycle: spawn/kill tor.exe, restart, per-partition SOCKS5 proxy (armed before the daemon starts so the partition fails closed), torrc generation, exit-IP lookup |
-| `src/main/tor-src-protocol.ts`, `src/main/routed-fetch-protocol.ts` | Main | Tor partition policy plus the shared simple routed-fetch implementation |
-| `src/main/session-proxy.ts` | Main | Shared session proxy primitives (apply one proxy with no fallback and the caller's bypass rule, set direct, geo lookup) used by Tor and profile networks |
+| `src/main/network/tor-service.ts` | Main | Tor process lifecycle: spawn/kill tor.exe, restart, per-partition SOCKS5 proxy (armed before the daemon starts so the partition fails closed), torrc generation, exit-IP lookup |
+| `src/main/network/tor-src-protocol.ts`, `src/main/network/routed-fetch-protocol.ts` | Main | Tor partition policy plus the shared simple routed-fetch implementation |
+| `src/main/network/session-proxy.ts` | Main | Shared session proxy primitives (apply one proxy with no fallback and the caller's bypass rule, set direct, geo lookup) used by Tor and profile networks |
 | `src/main/browser/private-session.ts` | Main | Registry of open Tor and Incognito sessions: which window holds one, when it ends, how it is emptied; the one definition of a private page session |
-| `src/main/client-certificate-policy.ts` | Main | TLS client-certificate selection: none for Tor, proxied and in-memory browser sessions |
-| `src/main/browser-network-service.ts`, `src/main/routed-fetch-protocol.ts` | Main | Profile/Incognito proxy state and route policy, shared simple routed-fetch implementation, WebRTC policy for routed sessions (guests and popups), egress check, `session-src` hand-off |
+| `src/main/network/client-certificate-policy.ts` | Main | TLS client-certificate selection: none for Tor, proxied and in-memory browser sessions |
+| `src/main/network/browser-network-service.ts`, `src/main/network/routed-fetch-protocol.ts` | Main | Profile/Incognito proxy state and route policy, shared simple routed-fetch implementation, WebRTC policy for routed sessions (guests and popups), egress check, `session-src` hand-off |
 | `src/ipc/browser-network-ipc.ts` | Shared | `BrowserNetwork` type, endpoint validation, `browser-network:*` channels |
 | `src/renderer/editors/browser/BrowserProfileNetworkModel.ts` | Renderer | Per-page profile network: apply before mount, follow settings edits, image route for app-drawn resources |
 | `src/renderer/editors/link-editor/routed-src.ts` | Renderer | `ImageRoute` + `resolveRoutedSrc` — rewrites remote `src` values to `tor-src://` or `profile-src://` for a routed page |
@@ -721,7 +721,7 @@ The main preload (`src/preload.ts`) exposes the path to the webview preload:
 
 ## User-Agent
 
-Browser pages present Chrome's own User-Agent: `toChromeUserAgent()` (`src/main/browser-service.ts`)
+Browser pages present Chrome's own User-Agent: `toChromeUserAgent()` (`src/main/browser/browser-service.ts`)
 removes the `persephone/x` and `Electron/x` tokens and reduces the version to
 `Chrome/<major>.0.0.0`, as Chrome's User-Agent reduction does. It is applied in two places, and both
 are required:
@@ -978,7 +978,7 @@ Incognito pages show an `IncognitoIcon` inside the URL bar's left edge, using th
 Tor mode routes all webview traffic through the Tor network via a SOCKS5 proxy. Like incognito, Tor partitions are ephemeral (no `persist:` prefix). The Tor process is managed lazily — started on first Tor page open, stopped when the last Tor page closes. Script `app.fetch()` and board `persephone.fetch()` calls can also acquire fetch leases: Tor starts on demand and remains available while a routed response body is consumed, then has a 60-second idle grace period before stopping.
 
 **Architecture:**
-- `src/main/tor-service.ts` — manages `tor.exe` child process lifecycle, generates minimal torrc, sets the `socks5://` proxy per partition through the shared `session-proxy.ts` helper, and tracks page and fetch leases
+- `src/main/network/tor-service.ts` — manages `tor.exe` child process lifecycle, generates minimal torrc, sets the `socks5://` proxy per partition through the shared `session-proxy.ts` helper, and tracks page and fetch leases
 - `src/ipc/tor-ipc.ts` — IPC channels for partition lifecycle and status, plus fetch lease acquire/release
 - `src/renderer/editors/browser/views/TorStatusOverlay.ts` — native overlay shown during connection with live log, spinner, and reconnect button
 - `src/renderer/api/dialogs/TorInfoDialog.ts` — connection info dialog (exit IP, location, Reconnect)
@@ -1110,7 +1110,7 @@ The consequences handled explicitly:
   first navigation, which works because the proxy is applied before the page mounts. The session,
   not the contents type, decides.
 - **TLS client certificates.** Electron sends the first matching certificate when nobody answers
-  `select-client-certificate`. `src/main/client-certificate-policy.ts` answers with no certificate
+  `select-client-certificate`. `src/main/network/client-certificate-policy.ts` answers with no certificate
   for Tor, proxied and any in-memory session other than the app window's (Incognito, Tor, their
   popups); persistent direct sessions keep Electron's choice, which certificate sign-in relies on
   (an origin-named picker is a recorded follow-up, US-2142).
@@ -1120,7 +1120,7 @@ The route resolver lives in `link-editor/`, not `browser/`, to keep the dependen
 
 #### `tor-src://` scheme
 
-`src/main/tor-src-protocol.ts` configures the handler from `src/main/routed-fetch-protocol.ts` on
+`src/main/network/tor-src-protocol.ts` configures the handler from `src/main/network/routed-fetch-protocol.ts` on
 the app window's session. The shared handler fetches an arbitrary `http(s)` URL through the
 resolved Tor partition's session, so the SOCKS proxy applies. Three guards
 are load-bearing and required together:
@@ -1173,7 +1173,7 @@ instead of a direct connection: `BrowserProfile.network`, `browser-default-netwo
 `{ kind: "proxy", protocol, host, port }`), with no credentials.
 
 At the Chromium level a proxied page is the same as a Tor page: its session gets exactly one proxy
-through `applySessionProxy` (`src/main/session-proxy.ts`) — `mode: "fixed_servers"`, empty bypass
+through `applySessionProxy` (`src/main/network/session-proxy.ts`) — `mode: "fixed_servers"`, empty bypass
 rules (Tor passes `<-loopback>` instead), no `direct://` fallback, then `closeAllConnections()` — so an unreachable proxy fails with
 `ERR_PROXY_CONNECTION_FAILED` / `ERR_SOCKS_CONNECTION_FAILED` rather than browsing direct. Chromium's
 implicit loopback/link-local bypass is kept: routing `localhost` into a remote proxy would only
@@ -1575,7 +1575,7 @@ in another process sends `Page.frameNavigated` and no Closed event.
   free download. A blocked download is cancelled before any claim or Save dialog, and the first one of
   a document shows a warning notification (`main.downloadsBlocked`, through the generic `eBoardNotify`
   route).
-- **One Save dialog at a time per page** — `SavePathQueue` (`src/main/download-path-queue.ts`) runs a
+- **One Save dialog at a time per page** — `SavePathQueue` (`src/main/downloads/download-path-queue.ts`) runs a
   page's Save dialogs one after another, keyed by the initiating `webContents`; a page with 3 downloads
   already queued (the open dialog included) loses further ones.
 - **Temp-file cap** — a download still waiting for its path pauses once its temp `.part` file reaches

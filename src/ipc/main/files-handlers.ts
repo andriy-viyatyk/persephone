@@ -1,10 +1,10 @@
 import { app, BrowserWindow, shell, IpcMainEvent } from "electron";
 import { CommonFolder, OpenFileDialogParams, SaveFileDialogParams } from "../api-param-types";
-import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "../../main/native-dialogs";
-import { fileIconCache } from "../../main/fileIconCache";
-import { getStartupInputs } from "../../main/launch-inputs";
-import { openPath as openBoardAwarePath } from "../../main/board-aware-open-path";
-import { trashPath } from "../../main/file-trash";
+import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "../../main/windows/native-dialogs";
+import { fileIconCache } from "../../main/os/fileIconCache";
+import { getStartupInputs } from "../../main/app/launch-inputs";
+import { openPath as openBoardAwarePath } from "../../main/board/board-aware-open-path";
+import { trashPath } from "../../main/os/file-trash";
 import type { FilesApi } from "../contracts/files";
 import { bindDomain } from "./endpoint-registry";
 

@@ -4,7 +4,7 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 
 | Purpose | Files |
 |---|---|
-| CDP service for browser, board-frame and app-window targets; a command lost to a frame reload retries once (not delivered `Input.*`) | `/src/main/cdp-service.ts` |
+| CDP service for browser, board-frame and app-window targets; a command lost to a frame reload retries once (not delivered `Input.*`) | `/src/main/cdp/cdp-service.ts` |
 | Attached frame sessions of one debugger attach: the only `Target.attachToTarget` caller and frame-ownership walk, session end, commands that reject when their session ends | `/src/main/cdp/cdp-child-sessions.ts` |
 | CDP document-start init-script registration and per-target cleanup | `/src/main/cdp/cdp-init-scripts.ts` |
 | CDP debugger attach/detach lifecycle (attach hooks, `cdpAttach` / `cdpDetach`) | `/src/main/cdp/cdp-lifecycle.ts` |
@@ -16,8 +16,8 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | CDP navigation and response waits, including cancellation when a board frame is replaced | `/src/main/cdp/cdp-waits.ts` |
 | Per-WebContents CDP debugger lifecycle, domain state, and event dispatch | `/src/main/cdp/CdpTarget.ts` |
 | URL-pattern rules for waits and routes (`compileWirePattern`) | `/src/main/cdp/url-pattern.ts` |
-| Main channel delivery: typed consumer port delivery and delivery owner selection | `/src/main/channel-delivery.ts` |
-| MCP HTTP listener policy and lifecycle | `/src/main/mcp-http-server.ts` |
+| Main channel delivery: typed consumer port delivery and delivery owner selection | `/src/main/ipc/channel-delivery.ts` |
+| MCP HTTP listener policy and lifecycle | `/src/main/mcp/mcp-http-server.ts` |
 | MCP server definition — instructions, guides, tools | `/src/main/mcp/` |
 | MCP agent-tip session registry and request-scoped browser observations | `/src/main/mcp/agent-tips.ts`, `/src/renderer/scripting/ai-vision/agent-tip-collector.ts` |
 | Main-process AiVision roots and service descriptors, including read-only path-watch diagnostics, per-process runtime metrics, and the settings-gated main script node | `/src/main/mcp/ai-vision/` |
@@ -31,8 +31,8 @@ Browser-like automation, CDP, the MCP server and shared `call` rules. Design: [M
 | MCP tool definitions (the `call` tool — the whole manifest — as data) | `/src/main/mcp/tools/` |
 | Building the `call` `_meta` and merging native with renderer attention (`mergeAttention`, `fillWindowIndex`, `buildCallMeta`) | `/src/main/mcp/tools/call-result-meta.ts` |
 | MCP `call` routing and result formatting: renderer forwarding, hint dedupe, timeouts, pending results, image blocks, `_meta` | `/src/main/mcp/tools/call-tools.ts` |
-| Per-profile instance endpoint (Windows named pipe or Linux Unix-domain socket) | `/src/main/pipe-server.ts` |
-| Main-to-renderer RPC request lifecycle (readiness, pending requests, cancellation, timeout selection, renderer lifetime) | `/src/main/renderer-rpc.ts` |
+| Per-profile instance endpoint (Windows named pipe or Linux Unix-domain socket) | `/src/main/app/pipe-server.ts` |
+| Main-to-renderer RPC request lifecycle (readiness, pending requests, cancellation, timeout selection, renderer lifetime) | `/src/main/ipc/renderer-rpc.ts` |
 | Singleton Log View lookup shared by `pages.logView` and the script `ui` global | `/src/renderer/api/mcp/log-view-access.ts` |
 | Renderer MCP `call` RPC handler and request history/log (redacts through the shared sensitive-member classifier) | `/src/renderer/api/mcp/mcp-call-rpc.ts`, `/src/renderer/api/mcp/request-log.ts` |
 | Log View dialog specs and validation shared by pages.logView.push and script UI | `/src/renderer/api/mcp/ui-push-validation.ts` |

@@ -1,8 +1,8 @@
 import { session, type Session, type WebContents } from "electron";
 import { errMessage } from "../../shared/utils";
-import { appPartition } from "../constants";
-import { torService } from "../tor-service";
-import { onWebContentsGone } from "../webcontents-lifetime";
+import { appPartition } from "../core/constants";
+import { torService } from "../network/tor-service";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 
 /**
  * Main owns the life of a private session (a Tor or an Incognito partition): which one is open, for which window,

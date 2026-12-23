@@ -1,8 +1,8 @@
 import { BrowserWindow, dialog, WebContents } from "electron";
 import type { BrowserNavigationIntent } from "../../ipc/browser-ipc";
 import { t } from "../../shared/i18n/t";
-import { withNativeDialog } from "../native-dialog-tracker";
-import { hasRecentRendererRequest } from "../renderer-rpc";
+import { withNativeDialog } from "../windows/native-dialog-tracker";
+import { hasRecentRendererRequest } from "../ipc/renderer-rpc";
 
 /** How long a recorded navigation request is taken to be what a `beforeunload` cancelled. */
 const INTENT_FRESH_MS = 3000;

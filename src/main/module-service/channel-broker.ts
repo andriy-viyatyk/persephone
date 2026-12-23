@@ -5,7 +5,7 @@ import { ServiceError, type ServiceRecord } from "./record";
 import { errMessage } from "../../shared/utils";
 import { isServiceChannelClose, serviceChannelCloseFrame, type ServiceChannel } from "../../shared/service-channel";
 import { openElectronServiceChannel } from "../../shared/service-channel-node";
-import { deliverConsumerPort, type ChannelDelivery } from "../channel-delivery";
+import { deliverConsumerPort, type ChannelDelivery } from "../ipc/channel-delivery";
 import { shouldDetach } from "../capability-resume/resumable-open";
 import { consumerCloseForProvider, consumerGoneForProvider } from "./relay-ends";
 import type { ModuleServiceProcess } from "./process";

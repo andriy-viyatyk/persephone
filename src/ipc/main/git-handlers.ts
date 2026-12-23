@@ -4,7 +4,7 @@ import { bindDomain } from "./endpoint-registry";
 import * as gitStatusReads from "../../main/git/working-copy-status";
 import * as gitLogReads from "../../main/git/working-copy-log";
 import * as gitMutations from "../../main/git/working-copy-mutations";
-import { probeGitBinary, setGitBinaryPreference } from "../../main/git-binary";
+import { probeGitBinary, setGitBinaryPreference } from "../../main/git/git-binary";
 
 
 

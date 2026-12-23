@@ -1,7 +1,7 @@
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { SimpleGit } from "simple-git";
-import { catalogGit, workingCopyGit } from "../git-binary";
+import { catalogGit, workingCopyGit } from "./git-binary";
 import { errMessage } from "../../shared/utils";
 
 export interface GitTarget {

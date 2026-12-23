@@ -135,7 +135,7 @@ The debugging surfaces, in the order to check them:
 
 - **`ui.log`** is the board's black box: ordinary boards keep it in the board folder; bundled
   boards keep it at `<userData>/board-logs/<id>/ui.log`. All entries, including
-  service stdout/stderr, are written through the main-process `src/main/board-log.ts`. Each
+  service stdout/stderr, are written through the main-process `src/main/board/board-log.ts`. Each
   main-frame load appends a `----- board loaded -----` separator, preserving history across reloads.
   The log is bounded at 256 KiB and trims toward its last ~128 KiB on overflow. It contains load
   failures, CSP violations, uncaught errors, unhandled rejections, and every `console.error`/

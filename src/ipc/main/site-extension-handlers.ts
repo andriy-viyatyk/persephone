@@ -1,6 +1,6 @@
-import { fetchSiteExtensionText, cancelSiteExtensionFetches } from "../../main/site-extension-fetch-service";
-import { siteExtensionTrustService } from "../../main/site-extension-trust-service";
-import { siteExtensionRequestService } from "../../main/site-extension-request-service";
+import { fetchSiteExtensionText, cancelSiteExtensionFetches } from "../../main/site-extensions/site-extension-fetch-service";
+import { siteExtensionTrustService } from "../../main/site-extensions/site-extension-trust-service";
+import { siteExtensionRequestService } from "../../main/site-extensions/site-extension-request-service";
 import type { SiteExtensionsApi } from "../contracts/site-extensions";
 import { bindDomain } from "./endpoint-registry";
 

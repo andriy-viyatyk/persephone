@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { errMessage } from "../../shared/utils";
 import { boardOwnerLifetime, type BoardOwnerLifetime } from "../board-host/BoardOwnerLifetime";
-import type { CapabilityRegistration } from "../capability-registry";
+import type { CapabilityRegistration } from "../capability/capability-registry";
 import type { ResumeOwner } from "./ResumeOwner";
 import type { BoardOwnerId } from "../../shared/board/board-ids";
 

@@ -1,6 +1,6 @@
 import type { WebContents } from "electron";
 import { browserGuests } from "../browser/BrowserGuestRegistry";
-import { unseenMode } from "../unseen-mode";
+import { unseenMode } from "../windows/unseen-mode";
 import { isNeutralSessionUrl, isUrlWithinSessionHosts } from "../../shared/browser-session/session-hosts";
 
 export interface BrowserSessionNavigationLockHooks {

@@ -11,7 +11,7 @@ import type {
     BrowserStorageCookiesRequest,
 } from "../../ipc/browser-ipc";
 import { browserGuests } from "../browser/BrowserGuestRegistry";
-import { downloadCapture } from "../download-capture";
+import { downloadCapture } from "../downloads/download-capture";
 import type { BoardFrameRegistration } from "../board-host/BoardFrameRegistry";
 import type { CdpFeatureTarget, CdpTarget } from "./CdpTarget";
 import * as cdpInitScripts from "./cdp-init-scripts";

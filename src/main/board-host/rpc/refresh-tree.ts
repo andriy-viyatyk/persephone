@@ -1,7 +1,7 @@
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 import type { BoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
-import { openWindows } from "../../open-windows";
-import { requestRenderer } from "../../renderer-rpc";
+import { openWindows } from "../../windows/open-windows";
+import { requestRenderer } from "../../ipc/renderer-rpc";
 
 /** Ask the caller renderer first for authorization, then refresh every other live, renderer-ready window. */
 export async function refreshBoardTrees(

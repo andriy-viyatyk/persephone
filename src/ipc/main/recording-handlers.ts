@@ -2,7 +2,7 @@ import { IpcMainEvent } from "electron";
 import { RecordingFinalizeRequest, RecordingRegion, RecordingSessionChunk } from "../api-param-types";
 import type { RecordingApi } from "../contracts/recording";
 import { bindDomain } from "./endpoint-registry";
-import { appendRecordingChunk, cancelRecording, finalizeRecording, startRecording } from "../../main/recording-service";
+import { appendRecordingChunk, cancelRecording, finalizeRecording, startRecording } from "../../main/media/recording-service";
 
 export function initRecordingHandlers(): void {
     bindDomain<RecordingApi>({

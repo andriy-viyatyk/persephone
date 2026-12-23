@@ -6,9 +6,9 @@ import type { UserActivation } from "./user-activation";
 import type { BrowserPopupGate } from "./popup-gate";
 import { guardPopupUnload } from "./unload-guard";
 import type { BrowserContentsAttachment } from "./BrowserGuestRegistry";
-import { clearCdpTargetState } from "../cdp-service";
-import { clearNetworkLog } from "../network-logger";
-import { onWebContentsGone } from "../webcontents-lifetime";
+import { clearCdpTargetState } from "../cdp/cdp-service";
+import { clearNetworkLog } from "../network/network-logger";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 
 // Keep agent close requests bounded while allowing ordinary beforeunload handlers to run.
 const POPUP_CLOSE_TIMEOUT_MS = 3000;

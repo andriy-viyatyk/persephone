@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { isGitObjectId } from "../../shared/git-object-id";
 import { assertNotSecretPath, isGitMetadataPath, type CatalogPublishFile } from "../../shared/catalog/catalog-publish";
-import { isPathInside } from "../utils";
+import { isPathInside } from "../core/utils";
 import { parseNulList, parseTreeEntry } from "../git/git-output";
 import { runGit } from "../git/git-runner";
 import { withTempIndex } from "../git/git-temp-index";

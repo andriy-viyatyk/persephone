@@ -1,7 +1,7 @@
 import { ipcMain, type IpcMainEvent } from "electron";
 import { ENDPOINT_REPLY_CHANNEL, type Api, type EndpointReply } from "../api-types";
 import { toWireError, wireError } from "../../shared/wire-error";
-import { guardIpcSender, IPC_AUTHORIZATION_ERROR, type SenderPolicy } from "../../main/ipc-sender-guard";
+import { guardIpcSender, IPC_AUTHORIZATION_ERROR, type SenderPolicy } from "../../main/ipc/ipc-sender-guard";
 
 export interface EndpointBindOptions {
     policy?: SenderPolicy;

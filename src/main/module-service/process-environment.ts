@@ -1,6 +1,6 @@
 import { getActiveLocale } from "../../shared/i18n/active-locale";
 import { isLinux } from "../../shared/platform";
-import { boardProcessEnvironment } from "../board-process-environment";
+import { boardProcessEnvironment } from "../board/board-process-environment";
 import { linuxServiceEnvironmentKeys } from "./process-environment-linux";
 import { windowsServiceEnvironmentKeys } from "./process-environment-windows";
 

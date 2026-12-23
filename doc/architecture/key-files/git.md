@@ -6,7 +6,7 @@ Git in main and the renderer: binary, plumbing, panel, tree, diff and working-co
 |---|---|
 | Fetch, SHA-256 verify, and extract the pinned dugite-native Git bundle into the local cache | `/scripts/fetch-git.mjs` |
 | Git IPC types | `/src/ipc/git-ipc.ts` |
-| Git binary selection and simple-git factories: system or bundled, version floor, environment, working-copy and catalog roles | `/src/main/git-binary.ts` |
+| Git binary selection and simple-git factories: system or bundled, version floor, environment, working-copy and catalog roles | `/src/main/git/git-binary.ts` |
 | Generic main Git plumbing (`runGit`, `withTempIndex`, `pushRefspecs`, output parsers); no board or catalog rules | `/src/main/git/git-output.ts`, `/src/main/git/git-temp-index.ts`, `/src/main/git/git-push.ts` |
 | Working-copy Git runner (`runWorkingCopy`: only exit 0 is success, deadline for network commands only; `acceptExit` for a normal "no"; `withPaths` builds every path list) | `/src/main/git/git-runner.ts` |
 | What "Reset" may destroy (the check before discard: unselected files under a folder that stands at a file, links and junctions, unmerged paths) | `/src/main/git/working-copy-discard-guard.ts` |

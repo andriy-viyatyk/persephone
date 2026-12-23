@@ -4,9 +4,9 @@ Site extensions: store, trust, injection, fetch broker and agent actions. [All a
 
 | Purpose | Files |
 |---|---|
-| Site-extension fetch broker: cookieless HTTPS on the page's own session, grant checks, redirect, timeout and size limits | `/src/main/site-extension-fetch-service.ts` |
-| Site-extension request enforcement (validated immutable host matcher snapshot and one synchronous webRequest listener per persistent browser session) | `/src/main/site-extension-request-service.ts` |
-| Site-extension trust grants in main: bound to folder, injection and fetch hosts and request rules; atomic writes, window broadcasts | `/src/main/site-extension-trust-service.ts` |
+| Site-extension fetch broker: cookieless HTTPS on the page's own session, grant checks, redirect, timeout and size limits | `/src/main/site-extensions/site-extension-fetch-service.ts` |
+| Site-extension request enforcement (validated immutable host matcher snapshot and one synchronous webRequest listener per persistent browser session) | `/src/main/site-extensions/site-extension-request-service.ts` |
+| Site-extension trust grants in main: bound to folder, injection and fetch hosts and request rules; atomic writes, window broadcasts | `/src/main/site-extensions/site-extension-trust-service.ts` |
 | Site-extension management helpers (extension-folder containment check, confirmation, directory removal, and trust revocation) | `/src/renderer/api/site-extensions/site-extension-management.ts` |
 | Site-extension request-rule publisher (startup readiness, serialized renderer snapshot pushes, and settings/trust refresh triggers) | `/src/renderer/api/site-extensions/site-extension-request-rules.ts` |
 | Site-extension trust mirror (renderer snapshot, injection/fetch host-set and ordered request-rule comparison, folder binding, enable/revoke/trust operations) | `/src/renderer/api/site-extensions/site-extension-trust.ts` |

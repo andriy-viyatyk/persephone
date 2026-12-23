@@ -1,4 +1,4 @@
-import { ResourceScope } from "../resource-scope";
+import { ResourceScope } from "../core/resource-scope";
 
 /**
  * Resource lifetimes in main for a board. Every resource registers its own disposal with the scope that owns it; no teardown list

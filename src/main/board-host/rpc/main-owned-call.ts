@@ -3,7 +3,7 @@ import type { BoardCallRequest } from "../../../ipc/board-bridge/port-protocol";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { UNBOUNDED_CALL_MAX_LENGTH } from "../../../shared/ai-vision-call-limits";
 import { boardRootMembers, findMainOwnedRoot } from "../../../shared/ai-vision-main-roots";
-import { boardTrustService } from "../../board-trust-service";
+import { boardTrustService } from "../../board/board-trust-service";
 import { createMainGuidesNode } from "../../mcp/ai-vision/main-root";
 import type { GuidesNode } from "../../mcp/ai-vision/guides";
 import { BoardRpcError } from "./errors";

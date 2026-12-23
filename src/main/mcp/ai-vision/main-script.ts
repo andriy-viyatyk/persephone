@@ -2,18 +2,18 @@ import * as electron from "electron";
 import { shapeResult } from "ai-vision";
 import { errMessage } from "../../../shared/utils";
 import { compileScriptBody } from "../../../shared/script-compiler";
-import { boardDownloadService } from "../../board-download-service";
-import { getBoardRegistrationSnapshot } from "../../board-protocol-service";
-import { networkLogs } from "../../network-logger";
-import { downloadService } from "../../download-service";
-import { openWindows } from "../../open-windows";
-import { publishedBoardsService } from "../../published-boards-service";
+import { boardDownloadService } from "../../board/board-download-service";
+import { getBoardRegistrationSnapshot } from "../../board/board-protocol-service";
+import { networkLogs } from "../../network/network-logger";
+import { downloadService } from "../../downloads/download-service";
+import { openWindows } from "../../windows/open-windows";
+import { publishedBoardsService } from "../../board/published-boards-service";
 import { boardCatalogService } from "../../board-catalog/catalog-service";
 import { boardCheckoutService } from "../../board-catalog/board-checkout";
 import { boardPublishService } from "../../board-catalog/board-publish";
 import { boardReleaseService } from "../../board-catalog/board-release";
-import { torService } from "../../tor-service";
-import { capabilityRouter } from "../../capability-router";
+import { torService } from "../../network/tor-service";
+import { capabilityRouter } from "../../capability/capability-router";
 
 export const MAIN_SCRIPT_TIMEOUT_MS = 10_000;
 

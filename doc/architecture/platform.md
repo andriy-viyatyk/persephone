@@ -59,7 +59,7 @@ If the Linux runtime directory is unset, the socket server does not start and pr
 Linux, startup probes an existing socket before reclaiming a stale socket path, and shutdown removes the socket
 owned by that process. Linux launches hand off through Electron's single-instance lock and `second-instance` event;
 the Rust named-pipe launcher remains Windows-only. Every pipe message, the `second-instance` handler and the startup
-launch row go through `src/main/launch-dispatch.ts`; a `BOARD <path>` message is parsed by `parseLaunchArguments`
+launch row go through `src/main/app/launch-dispatch.ts`; a `BOARD <path>` message is parsed by `parseLaunchArguments`
 like any other launch input. The launcher passes options in `--name=value` form, and a second instance hands its
 original command line over in the lock data, because Chromium reorders the one it forwards. One `resolveBoardRoot`
 rule (a folder with a board manifest) decides board paths, so the pipe cannot open a window for any other path.

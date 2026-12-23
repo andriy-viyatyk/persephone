@@ -7,7 +7,7 @@ import { hasTrackedCatalogChanges } from "../../shared/catalog/catalog-checkout"
 import { CATALOG_FOLDER_EXISTS } from "../../shared/catalog/catalog-install";
 import type { OnDemandCatalogKind } from "../../shared/catalog/catalog-result";
 import { codedError } from "../../shared/coded-error";
-import { isPathInside } from "../utils";
+import { isPathInside } from "../core/utils";
 import { errMessage } from "../../shared/utils";
 import { parseBatchCheck, parseNulList, type GitObjectCheck } from "../git/git-output";
 import { runGit, type GitTarget } from "../git/git-runner";

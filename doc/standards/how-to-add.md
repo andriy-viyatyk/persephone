@@ -56,7 +56,7 @@ Example: `setKeepScreenAwake`
 5. Call `api.name()` from the renderer. The proxy and the preload types need no edit.
 6. The default deadline is 30 s. A call with no bound goes into `xxxTimeoutExemptions`. **SILENT: fails only on a slow run.**
 7. New domain: spread its exemption object in `ipc/renderer/api.ts`. **SILENT, same as above.**
-8. Every app window may call it. Restrict with a sender `policy` in `bindDomain` (`main/ipc-sender-policies.ts`). **SILENT.**
+8. Every app window may call it. Restrict with a sender `policy` in `bindDomain` (`main/ipc/ipc-sender-policies.ts`). **SILENT.**
 
 ## An event from main
 
@@ -66,7 +66,7 @@ Example: `eKeepScreenAwakeChanged`
 2. New domain: add `XxxEvents` to `EventApi` in `ipc/api-types.ts`. Missing: compile at the send.
 3. Send from main. `openWindows.send` reaches **every** window. **SILENT: one toast per window.**
 4. One window: `openWindows.findByWindow(...)?.send` (`ipc/main/renderer-events.ts`).
-5. Private data goes only to the window that owns it (`notify` in `main/download-service.ts`). **SILENT.**
+5. Private data goes only to the window that owns it (`notify` in `main/downloads/download-service.ts`). **SILENT.**
 6. Subscribe with `rendererEvents.eName.subscribe` in an owner that is started (`app-startup.ts`). **SILENT.**
 7. Read the current state once after you subscribe (`KeepScreenAwakeModel.init`). **SILENT: stale until the next event.**
 
@@ -103,7 +103,7 @@ Example: `computerAudio`
 
 1. `shared/board/board-permissions.ts`: field of `BoardPermissionFlags` and its normalization. Missing defaults elsewhere (`NO_FLAGS` in `board-grant.ts`, the text in `renderer/api/boards/board-permission-copy.ts`): compile.
 2. `shared/board/board-grant.ts` `allows`: decide what a legacy board gets. **SILENT: a legacy board gets every flag that is not excluded there.**
-3. `main/board-trust-store.ts`: a stored record without the flag means `false`. **SILENT: a strict check drops the user's existing trust records.**
+3. `main/board/board-trust-store.ts`: a stored record without the flag means `false`. **SILENT: a strict check drops the user's existing trust records.**
 4. Enforce it where the work is done: `permission` of the bridge handler (type in `ipc/board-bridge/port-protocol.ts`, check in `main/board-host/rpc/dispatch.ts`) or `boardTrustService.allows`. **SILENT.**
 5. `renderer/api/boards/board-manifest-io.ts`: `false` in the manifest of a new board. **SILENT.**
 6. `assets/guides/boards/trust-and-permissions.md`, `assets/guides/agents/boards/permissions.md`. **SILENT.**
@@ -114,7 +114,7 @@ Example: `sessions` of `terminal@1`. A new provider: [Add a main-owned provider]
 
 1. `shared/platform-capabilities.ts`: method row (`kind`, `summary`, `args`, `timeoutMs`, `agent`). A missing field: compile.
 2. `timeoutMs` is the wait limit; `agent: false` hides the method from agents. Wrong value: **SILENT.**
-3. The service (`main/terminal-service.ts`): dispatch in `call` or `openChannel`, after `authorize`. **SILENT until called.**
+3. The service (`main/terminal/terminal-service.ts`): dispatch in `call` or `openChannel`, after `authorize`. **SILENT until called.**
 4. `board-shim/capability-api.ts`: the board convenience method, if any. **SILENT.**
 5. `shared/board-bridge-version.ts`: bump and history line. **SILENT.**
 

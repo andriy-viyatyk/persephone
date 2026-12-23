@@ -13,10 +13,10 @@ import type {
     BrowserSessionState,
 } from "../../shared/browser-session/browser-session-types";
 import type { BrowserSessionPageMethod, RendererRpcMethods } from "../../ipc/renderer-rpc";
-import { openWindows } from "../open-windows";
-import { WINDOW_READY_TIMEOUT_MS } from "../window-readiness";
-import { RENDERER_REQUEST_NO_TIMEOUT, requestRenderer } from "../renderer-rpc";
-import { onWebContentsGone } from "../webcontents-lifetime";
+import { openWindows } from "../windows/open-windows";
+import { WINDOW_READY_TIMEOUT_MS } from "../windows/window-readiness";
+import { RENDERER_REQUEST_NO_TIMEOUT, requestRenderer } from "../ipc/renderer-rpc";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 import { BrowserSessionNavigationLock } from "./BrowserSessionNavigationLock";
 import { BrowserSessionWindow } from "./BrowserSessionWindow";
 

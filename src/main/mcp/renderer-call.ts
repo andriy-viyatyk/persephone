@@ -1,6 +1,6 @@
 import { isCoded } from "../../shared/coded-error";
 import { errMessage } from "../../shared/utils";
-import { requestRenderer } from "../renderer-rpc";
+import { requestRenderer } from "../ipc/renderer-rpc";
 import type { McpCallParams } from "../../ipc/renderer-rpc";
 import type { McpResponse } from "./types";
 

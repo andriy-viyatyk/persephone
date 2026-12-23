@@ -203,7 +203,7 @@ await build({
         emptyOutDir: false,
         minify: false,
         rollupOptions: {
-            input: { "search-worker": "src/main/search-worker.ts" },
+            input: { "search-worker": "src/main/processes/search-worker.ts" },
             output: {
                 format: "cjs",
                 entryFileNames: "[name].js",

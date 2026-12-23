@@ -2,8 +2,8 @@ import { frameResponse, readFrameEnvelope } from "../../../ipc/board-bridge/fram
 import type { BoardRpcMethod, BoardPortParams } from "../../../ipc/board-bridge/port-protocol";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { toWireError } from "../../../shared/wire-error";
-import { boardTrustService } from "../../board-trust-service";
-import { boardFileAccess } from "../../board-file-access";
+import { boardTrustService } from "../../board/board-trust-service";
+import { boardFileAccess } from "../../board/board-file-access";
 import { BoardRpcError, asBoardRpcError } from "./errors";
 import type { BoardRpcHandlerTable } from "./types";
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";

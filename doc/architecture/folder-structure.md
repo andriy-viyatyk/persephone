@@ -52,17 +52,33 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 
 | Folder | Holds |
 |---|---|
+| `main/app/` | Startup, service wiring, launch arguments, single instance, updates, app protocols |
+| `main/board/` | `board://`, board files, pipes, storage, trust, shortcuts, bundled and published boards |
 | `main/board-catalog/` | Board catalog, checkout and publish policy |
 | `main/board-host/` | Board frames, ports, scopes; `rpc/` handles board calls |
-| `main/browser/` | Guests, popups, page guards, private sessions |
+| `main/browser/` | Browser service, guests, popups, page guards, private sessions |
 | `main/browser-session/` | Board-owned browser sessions and their windows |
+| `main/capability/` | Capability registry, router, client, invocations |
 | `main/capability-resume/` | Capability work resumed across windows |
 | `main/catalog/` | Shared Git catalog, publish and release services |
-| `main/cdp/` | Chrome DevTools Protocol features |
-| `main/git/` | Generic Git plumbing; no board rules |
-| `main/mcp/` | MCP server; `tools/` and `ai-vision/` |
-| `main/module-service/` | Module service processes |
+| `main/cdp/` | Chrome DevTools Protocol service and features |
+| `main/clipboard/` | System clipboard, file clipboard, clipboard history |
+| `main/core/` | Bottom layer: paths, constants, small helpers |
+| `main/downloads/` | Downloads |
+| `main/git/` | Git binary and generic Git plumbing; no board rules |
+| `main/ipc/` | Sender guard, renderer RPC, main service channels (endpoint handlers are in `ipc/main/`) |
+| `main/mcp/` | MCP HTTP server; `tools/` and `ai-vision/` |
+| `main/media/` | Audio, recording, video stream server, media grants, mute |
+| `main/module-service/` | Module service supervisor and processes |
+| `main/network/` | Tor, proxies, routed protocols, request hooks, network log |
+| `main/os/` | Operating system integration: external programs, file watch, trash, drag, sign-in, default browser |
+| `main/permissions/` | Site permissions and file system access of web pages |
+| `main/processes/` | Commands, workers, search, Mneme and snip sidecars |
+| `main/site-extensions/` | Site extension runtime, requests and trust |
+| `main/storage/` | Durable JSON stores and data-file rules |
+| `main/terminal/` | Terminal service and external terminal launchers |
 | `main/test-mode/` | Behavior of owned test instances |
+| `main/windows/` | Windows and their state, tray, native dialogs, desktop session, voice typing shortcuts |
 
 ### `src/ipc/`, `src/shared/`
 
@@ -139,6 +155,7 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | New Object Model interface | `/api/[name].ts` + `/api/types/[name].d.ts` |
 | New composed API (multiple files) | `/api/[name]/` subfolder |
 | New internal service | `/api/internal/` |
+| New main-process service | `/src/main/<subsystem>/`; no file at the root of `src/main/` |
 | New reusable UIKit primitive | `/uikit/<ComponentName>/` |
 | New persephone-coupled component | `/components/<existing-keep-folder>/` (`icons/`, `page-manager/`, `file-search/`, `file-list/`, `file-grid/`, `tree-provider/`, `git-tree/`) |
 | New utility | `/core/utils/` |

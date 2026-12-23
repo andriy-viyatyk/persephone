@@ -1,6 +1,6 @@
 import { webContents as electronWebContents, type WebContents } from "electron";
-import type { SenderPolicy } from "../ipc-sender-guard";
-import type { NetworkLogPage } from "../network-logger";
+import type { SenderPolicy } from "../ipc/ipc-sender-guard";
+import type { NetworkLogPage } from "../network/network-logger";
 import { browserGuests } from "./BrowserGuestRegistry";
 import { browserPopups } from "./BrowserPopupRegistry";
 import { isPrivatePageSession } from "./private-session";

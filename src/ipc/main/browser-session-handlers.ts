@@ -1,6 +1,6 @@
 import type { BrowserSessionsApi } from "../contracts/browser-sessions";
 import { browserSessions } from "../../main/browser-session/BrowserSessionService";
-import { requireAppWindow, requireBrowserSessionWindow } from "../../main/ipc-sender-policies";
+import { requireAppWindow, requireBrowserSessionWindow } from "../../main/ipc/ipc-sender-policies";
 import { codedError } from "../../shared/coded-error";
 import { bindDomain } from "./endpoint-registry";
 

@@ -1,4 +1,4 @@
-import { getJobsBySinkIds, reapJobsBySinkId } from "../command-runner";
+import { getJobsBySinkIds, reapJobsBySinkId } from "../processes/command-runner";
 import type { BoardOwnerLifetime } from "./BoardOwnerLifetime";
 import type { BoardFrameSessionId, BoardOwnerId } from "../../shared/board/board-ids";
 

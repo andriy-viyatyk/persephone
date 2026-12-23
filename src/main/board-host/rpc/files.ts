@@ -7,9 +7,9 @@ import type { BoardFileEncoding, BoardFolderEntry, BoardFolderPage, BoardFolderL
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { errMessage } from "../../../shared/utils";
-import { boardTrustService } from "../../board-trust-service";
-import { boardFileAccess } from "../../board-file-access";
-import { trashPath, trashRefusalText } from "../../file-trash";
+import { boardTrustService } from "../../board/board-trust-service";
+import { boardFileAccess } from "../../board/board-file-access";
+import { trashPath, trashRefusalText } from "../../os/file-trash";
 import { t } from "../../../shared/i18n/t";
 import { BoardRpcError, asBoardRpcError, fileAccessError } from "./errors";
 import { ownerWindow, boardName } from "./context";

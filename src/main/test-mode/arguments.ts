@@ -1,6 +1,6 @@
 import path from "node:path";
 import { DEFAULT_TEST_TIMEOUT_MS, isTestInstanceOption, type TestRunOptions } from "../../ipc/test-host-protocol";
-import { normalizeWindowName } from "../window-names";
+import { normalizeWindowName } from "../windows/window-names";
 import { errMessage } from "../../shared/utils";
 import { isAutomaticRequirement } from "../../shared/test-requirements";
 

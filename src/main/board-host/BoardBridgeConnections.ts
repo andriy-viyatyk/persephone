@@ -3,8 +3,8 @@ import type { BoardNotifyMsg, BoardToMain } from "../../ipc/board-bridge/port-pr
 import { sendRendererEvent } from "../../ipc/main/renderer-event-sender";
 import { appCallTimeoutRangeMessage, isValidAppCallTimeout } from "../../shared/ai-vision-timeout";
 import { BoardRoot } from "../../shared/board/board-root";
-import { onWebContentsGone } from "../webcontents-lifetime";
-import * as boardLog from "../board-log";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
+import * as boardLog from "../board/board-log";
 import { BoardBridgeConnection, type BoardWatchRecord } from "./BoardBridgeConnection";
 import type { BoardFrameSessionId, BoardOwnerId } from "../../shared/board/board-ids";
 

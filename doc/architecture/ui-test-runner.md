@@ -38,7 +38,7 @@ call policy follow one number. `persephone-test --init <folder>` copies the offl
 `--desktop` places the windows of an owned run on another Windows virtual desktop. The test-facing behaviour is in
 [Virtual desktop](../standards/integration-tests.md#virtual-desktop).
 
-`virtualDesktopManager` (`src/main/virtual-desktop-manager.ts`) calls `CoCreateInstance`, `RegGetValueW` and the
+`virtualDesktopManager` (`src/main/windows/virtual-desktop-manager.ts`) calls `CoCreateInstance`, `RegGetValueW` and the
 `IVirtualDesktopManager` COM vtable through `koffi`. Its methods are `IsWindowOnCurrentVirtualDesktop`,
 `GetWindowDesktopId` and `MoveWindowToDesktop`, at vtable slots 3-5 after the three `IUnknown` entries. HWND and
 `HKEY_CURRENT_USER` are passed as `intptr_t` integers (a BigInt for a 64-bit HWND); `koffi.as()` does not turn an

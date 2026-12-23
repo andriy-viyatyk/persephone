@@ -3,9 +3,9 @@ import { codedError } from "../../shared/coded-error";
 import { BROWSER_SESSION_ARG } from "../../shared/browser-session/session-window-arguments";
 import { browserGuests } from "../browser/BrowserGuestRegistry";
 import { browserPopups } from "../browser/BrowserPopupRegistry";
-import { appRendererWebPreferences, loadRendererDocument } from "../renderer-window";
-import { requestRenderer, registerRendererRpcTarget } from "../renderer-rpc";
-import { getAssetPath } from "../utils";
+import { appRendererWebPreferences, loadRendererDocument } from "../windows/renderer-window";
+import { requestRenderer, registerRendererRpcTarget } from "../ipc/renderer-rpc";
+import { getAssetPath } from "../core/utils";
 
 // Tuning constants for the session window.
 const WINDOW_WIDTH = 1100;

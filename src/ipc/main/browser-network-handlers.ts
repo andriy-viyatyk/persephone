@@ -1,6 +1,6 @@
 import { BrowserNetworkChannel } from "../browser-network-ipc";
-import { browserNetworkService } from "../../main/browser-network-service";
-import { guardedIpcHandle } from "../../main/ipc-sender-guard";
+import { browserNetworkService } from "../../main/network/browser-network-service";
+import { guardedIpcHandle } from "../../main/ipc/ipc-sender-guard";
 import { endPrivateSession, openPrivateSession } from "../../main/browser/private-session";
 import type { BrowserNetwork } from "../browser-network-ipc";
 

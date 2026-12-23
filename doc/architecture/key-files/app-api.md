@@ -12,7 +12,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Renderer singletons of autoload, downloads, editors, recent files and browser sessions | `/src/renderer/api/autoload-service.ts`, `/src/renderer/api/downloads.ts`, `/src/renderer/api/editors.ts`, `/src/renderer/api/recent.ts`, `/src/renderer/api/browser-sessions.ts` |
 | Certificate capability payload validation and DER-to-PEM conversion | `/src/renderer/api/certificate-view.ts` |
 | Clipboard history state, monitoring lifecycle, typed IPC operations, and request-generation guards | `/src/renderer/api/clipboard-history.ts` |
-| Renderer clipboard helpers (text, HTML + plain text, and PNG via main-process IPC; native writes in `system-clipboard.ts`) | `/src/renderer/api/clipboard.ts`, `/src/ipc/main/clipboard-handlers.ts`, `/src/ipc/main/media-handlers.ts`, `/src/main/system-clipboard.ts` |
+| Renderer clipboard helpers (text, HTML + plain text, and PNG via main-process IPC; native writes in `system-clipboard.ts`) | `/src/renderer/api/clipboard.ts`, `/src/ipc/main/clipboard-handlers.ts`, `/src/ipc/main/media-handlers.ts`, `/src/main/clipboard/system-clipboard.ts` |
 | Renderer core bootstrap (guard reporter and app-backed `OsFile` / `ILink` trait registrations) | `/src/renderer/api/core-bootstrap.ts` |
 | Creatable-items registry (`CreatableItem` list shared by the Editors tree and `+` new-page popover) | `/src/renderer/api/creatable-items.ts` |
 | Saved custom theme persistence and change watching (validated theme files, serialized writes, and cross-window reload) | `/src/renderer/api/theme/custom-theme-storage.ts` |

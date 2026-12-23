@@ -1,12 +1,12 @@
 import type { IpcMainEvent } from "electron";
-import { openWindows } from "../../main/open-windows";
+import { openWindows } from "../../main/windows/open-windows";
 import {
     clearTranscriptLoopbackGrant,
     clearVoiceTypingMediaGrant,
     armTranscriptLoopbackGrant,
     armVoiceTypingMediaGrant,
-} from "../../main/media-grants";
-import { requireAppWindow } from "../../main/ipc-sender-policies";
+} from "../../main/media/media-grants";
+import { requireAppWindow } from "../../main/ipc/ipc-sender-policies";
 import { getPlatformFeature } from "../../shared/platform-features";
 import type { VoiceTypingApi } from "../contracts/voice-typing";
 import { bindDomain } from "./endpoint-registry";

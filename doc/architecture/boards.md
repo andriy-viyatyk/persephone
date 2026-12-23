@@ -112,14 +112,14 @@ installed resources.
 - `BoardRoot` (`src/shared/board/board-root.ts`) validates absolute roots and owns their comparison keys.
   `BoardGrant` (`board-grant.ts`) owns permission projection and comparison. Do not parse manifests, compare roots
   or check permissions elsewhere.
-- `src/main/board-manifest-reader.ts` is main's only normalized, mtime-checked manifest reader.
+- `src/main/board/board-manifest-reader.ts` is main's only normalized, mtime-checked manifest reader.
 
 ## Reload and failure reporting
 
 **Reload & failure reporting:** Boards do not auto-reload; the manual **Reload board** action in the toolbar's **…**
 menu and `pages[i].editor.reload()` remount the iframe to pick up edited files. Each main-frame load appends a
 `----- board loaded -----` separator to `ui.log`; earlier service output and diagnostics remain available across
-reloads. All board-log writes are serialized by the main-process writer in `src/main/board-log.ts`, and the file is
+reloads. All board-log writes are serialized by the main-process writer in `src/main/board/board-log.ts`, and the file is
 bounded at 256 KiB by trimming toward its last ~128 KiB on overflow. Ordinary boards keep `ui.log` under their board
 root; bundled boards use `<userData>/board-logs/<id>/ui.log` (on Windows,
 `%APPDATA%\persephone\board-logs\<id>\ui.log`). Load failures funnel into that log and a toast; the main process

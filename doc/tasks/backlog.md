@@ -253,8 +253,8 @@ written; the doc carries the research notes.
 ### Follow-ups from EPIC-252 (privacy and security fixes)
 
 - [ ] **Redirects fail in `session.fetch(…, { redirect: "manual" })` (functional bug).** In Electron 44 the call rejects
-  with "Redirect was cancelled" on any redirect. So `src/main/session-src-protocol.ts` (except its pinned board path)
-  answers 502, and `src/main/site-extension-fetch-service.ts` cannot follow the redirects its guide promises. Use
+  with "Redirect was cancelled" on any redirect. So `src/main/network/session-src-protocol.ts` (except its pinned board path)
+  answers 502, and `src/main/site-extensions/site-extension-fetch-service.ts` cannot follow the redirects its guide promises. Use
   `net.request` with a `redirect` listener, with `redirectHop` from `src/shared/http-redirect.ts` where caller headers
   are carried. (US-2439)
 - [ ] **HLS video sends cURL headers to every host a playlist names.** `NodeFetchHlsLoader` adds the caller's headers,
@@ -264,7 +264,7 @@ written; the doc carries the research notes.
   extension's text result, and a board's `openContent`. Give the page a content origin. A `.mmd` file opened from a URL
   has the same gap: Mermaid's image shape loads any address in the app window. (US-2441)
 - [ ] **`shellNotify` writes a file named `$null` into the current folder:** `cmd` reads its `2>$null` as a redirect
-  (`src/main/browser-registration-windows.ts`). (US-2442)
+  (`src/main/os/browser-registration-windows.ts`). (US-2442)
 
 ### Follow-ups from US-2482 (popups and small browser bugs)
 
@@ -338,7 +338,7 @@ Size S each.
 
 - **Forced `:hover` survives a snapshot.** `hover()` forces the state with `CSS.forcePseudoState`; a later `snapshot()` calls
   `DOM.getDocument` again, and then `CSS.disable` (`clearForcedHover` in `src/renderer/automation/hover-pseudo-state.ts`) no longer clears it.
-- **A board command can reach another tab of the same board** right after a remount: `resolveBoardSession` (`src/main/cdp-service.ts`) falls
+- **A board command can reach another tab of the same board** right after a remount: `resolveBoardSession` (`src/main/cdp/cdp-service.ts`) falls
   back to the first frame of that board while its own frame has no `?v=` address yet.
 - **`BoardEditorModel.dispose` unregisters the main frame without its `frameSessionId`**, so it can remove the registration of a newer frame
   with the same key.
@@ -367,7 +367,7 @@ window (the owner's `host` from `pageOwnerOf`) or cancel the download's dialog w
 
 ### "The default normal window" is spelled in two places (found in EPIC-245)
 
-`requestRenderer` (`src/main/renderer-rpc.ts`) sends to the first normal window record when no target is given, and the
+`requestRenderer` (`src/main/ipc/renderer-rpc.ts`) sends to the first normal window record when no target is given, and the
 `call` tool (`src/main/mcp/tools/call-tools.ts`) re-derives the same `allWindowData().find(!boardRoot && window)` to key
 its event cursor; the two must stay in step. `selectBoardSettingsRenderer` (`module-service-supervisor.ts`) picks yet
 another "first live window" in registry order. EPIC-245 gave `openWindows` named queries (`byRecentFocus`,
@@ -395,7 +395,7 @@ action, compare. What it left open:
   `frameSessionMaps` in `src/renderer/automation/ref.ts` never deletes an entry; main-side board
   frame and host registries are cleaned only by an explicit unregister
   (`src/main/board-host/BoardFrameRegistry.ts`, `board-protocol-service.ts`);
-  `boardFileAccess.picks` grows per pick (`src/main/board-file-access.ts`).
+  `boardFileAccess.picks` grows per pick (`src/main/board/board-file-access.ts`).
 - **Not measured:** Log View and MCP Inspector history (no entry cap), a persistent browser
   profile's in-memory footprint, unseen mode while on, a Tor browsing run.
 - **Recording:** `recording.start()` never resolves if `cancel()` runs while it waits for the

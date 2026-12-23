@@ -42,7 +42,7 @@ terminal host), a hidden audio window, and sidecar binaries (Tor, Mneme, the cli
 
 Rules that every change must keep:
 
-- Every `ipcMain` registration authorizes its sender through `src/main/ipc-sender-guard.ts`; direct unguarded
+- Every `ipcMain` registration authorizes its sender through `src/main/ipc/ipc-sender-guard.ts`; direct unguarded
   registrations are not allowed. See [Main-process security](main-process-security.md).
 - A Persephone data file is never written with `fs.writeFile`. See [Data files](data-files.md).
 - A platform branch lives in a platform backend, and availability is read from the feature table. See
@@ -167,7 +167,7 @@ documentation. Service descriptors and the `ai-vision` description of the tree:
 ## Bootstrap Sequence
 
 Each window boots through `src/renderer.ts`, after main (`src/main.ts`, `setupMainProcess()` in
-`src/main/main-setup.ts`) has created it:
+`src/main/app/main-setup.ts`) has created it:
 
 1. Locale and Monaco's messages load, then the saved theme is installed, before anything that can load Monaco.
 2. `app.startup()` runs the phases of `src/renderer/api/app-startup.ts`: `bootstrap`, `services`, `before-pages`

@@ -28,7 +28,7 @@ export interface IWindowMoveResult {
  * A `defaultPath` carrying a directory is an explicit choice and beats the remembered folder;
  * a bare file name in it is only a suggested name. `location` is a weak preference used until
  * the user has picked a folder for that dialog kind, after which the memory wins. See
- * `main/dialog-folder-memory.ts`.
+ * `main/windows/dialog-folder-memory.ts`.
  */
 export interface OpenFileDialogParams {
     title?: string;

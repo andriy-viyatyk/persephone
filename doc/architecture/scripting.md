@@ -1203,7 +1203,7 @@ binding. Page-authored nodes are labelled with a `page:` kind prefix and an orig
 confined to `.app` rather than the page or application overview.
 
 For participating browser pages, the CDP service installs the AiVision binding only for the
-access-gated browser probe. `/src/main/cdp-service.ts` filters `Runtime.bindingCalled` to the
+access-gated browser probe. `/src/main/cdp/cdp-service.ts` filters `Runtime.bindingCalled` to the
 AiVision binding before the signal enters the existing browser event route. The binding makes a
 page's `refresh()` visible; lazy version revalidation remains the correctness check before each
 remote request.
@@ -1718,7 +1718,7 @@ app.runAsync(fn, data, proxy)
 The renderer cannot use Node.js `worker_threads` directly (Electron V8 limitation). Instead:
 
 1. **WorkerRunner** (`/src/renderer/scripting/worker/WorkerRunner.ts`) — Renderer side. Sends IPC to main, handles proxy call/set messages, wraps `proxyObj` in `Proxy.revocable()` for safe cleanup.
-2. **worker-host** (`/src/main/worker-host.ts`) — Main process. Receives IPC, spawns `worker_threads.Worker` with inline code (eval mode), forwards proxy messages between worker and renderer.
+2. **worker-host** (`/src/main/processes/worker-host.ts`) — Main process. Receives IPC, spawns `worker_threads.Worker` with inline code (eval mode), forwards proxy messages between worker and renderer.
 3. **Inline worker code** — Embedded as a string in `worker-host.ts`. Includes Sucrase helpers (`_optionalChain`, `_nullishCoalesce`, etc.) so transpiled functions work correctly, a recursive `Proxy` factory for the proxy parameter, and a message handler.
 4. **IPC channels** — Defined in `/src/ipc/worker-channels.ts`. Protocol: `start`, `result`, `error`, `proxyCall`, `proxySet`, `proxyResult`.
 

@@ -7,12 +7,12 @@ import type { OpenFileDialogParams, OpenFolderDialogParams, SaveFileDialogParams
 import { BoardGrantDeniedError } from "../../../shared/board/board-grant";
 import { isValidBoardTreePath } from "../../../shared/board/board-tree-path";
 import { isBoardOpenTreeRequest, isBoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
-import { boardFileAccess } from "../../board-file-access";
-import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "../../native-dialogs";
+import { boardFileAccess } from "../../board/board-file-access";
+import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "../../windows/native-dialogs";
 import { errMessage } from "../../../shared/utils";
 import { isPositiveIntegerTimeout, resolveBoardCallTimeout } from "../../../shared/ai-vision-timeout";
 import { boardThemeMethodOf } from "../../../shared/board/board-call-route";
-import { comparePathKey } from "../../utils";
+import { comparePathKey } from "../../core/utils";
 import { BoardRpcError, fileAccessError } from "./errors";
 import { ownerWindow, hostRequest } from "./context";
 import { toBytes } from "./file-bytes";

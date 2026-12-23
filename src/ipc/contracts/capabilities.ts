@@ -22,7 +22,7 @@ export interface CapabilitiesApi {
     ) => Promise<CapabilityClientResult<CapabilityJson>>;
     capabilityCancel: (requestId: string) => Promise<void>;
     getCapabilityIndex: () => Promise<
-        ReturnType<typeof import("../../main/capability-registry").capabilityRegistry.snapshot>
+        ReturnType<typeof import("../../main/capability/capability-registry").capabilityRegistry.snapshot>
     >;
     setCapabilityPreferences: (preferences: Record<string, string>) => Promise<void>;
     connectCapabilityChannel: (request: CapabilityClientInvoke) => Promise<CapabilityClientResult<string>>;
@@ -30,7 +30,7 @@ export interface CapabilitiesApi {
 
 export interface CapabilitiesEvents {
     eCapabilityIndexSnapshot: EventObject<
-        ReturnType<typeof import("../../main/capability-registry").capabilityRegistry.snapshot>
+        ReturnType<typeof import("../../main/capability/capability-registry").capabilityRegistry.snapshot>
     >;
     eCapabilityIndexChanged: EventObject<number>;
 }

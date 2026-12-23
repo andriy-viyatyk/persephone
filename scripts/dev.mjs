@@ -8,7 +8,7 @@ import "./check-capability-contract.mjs";
  *   1. Start a Vite dev server for the renderer (HMR).
  *   2. Build main / preload / preload-webview / board-shim / search-worker in watch mode,
  *      injecting the dev-server URL so the main process loads the renderer
- *      over http:// (see src/main/open-window.ts).
+ *      over http:// (see src/main/windows/open-window.ts).
  *   3. Launch Electron; restart it whenever a main/preload bundle changes.
  *      Renderer edits are picked up by Vite HMR — no Electron restart.
  *
@@ -134,7 +134,7 @@ function searchWorkerConfig() {
             sourcemap: true,
             watch: {},
             rollupOptions: {
-                input: { "search-worker": "src/main/search-worker.ts" },
+                input: { "search-worker": "src/main/processes/search-worker.ts" },
                 output: {
                     format: "cjs",
                     entryFileNames: "[name].js",

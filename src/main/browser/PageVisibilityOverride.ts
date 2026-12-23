@@ -1,6 +1,6 @@
 import { app, BrowserWindow, webContents, type WebContents, type WebFrameMain } from "electron";
 import { BrowserChannel } from "../../ipc/browser-ipc";
-import { guardedGuestIpcOn } from "../ipc-sender-guard";
+import { guardedGuestIpcOn } from "../ipc/ipc-sender-guard";
 import { browserGuests } from "./BrowserGuestRegistry";
 import { isBrowserGuestContents, requireBrowserGuestPage } from "./page-owner";
 

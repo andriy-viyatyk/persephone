@@ -1,9 +1,9 @@
 // Timing rules for browser, board and window automation, in one place. The ceilings come from the `call` bridge
-// (src/main/renderer-rpc.ts, src/shared/ai-vision-call-policy.ts classifyCall): change a limit here and every
+// (src/main/ipc/renderer-rpc.ts, src/shared/ai-vision-call-policy.ts classifyCall): change a limit here and every
 // clamp, default and call-policy row follows. Bridge numbers of other contracts (events, boards, script runs,
 // remote `.app` calls, capability-limits.ts) are separate and live with their owners.
 
-/** main's renderer RPC deadline when a call names none (src/main/renderer-rpc.ts). */
+/** main's renderer RPC deadline when a call names none (src/main/ipc/renderer-rpc.ts). */
 export const DEFAULT_BRIDGE_TIMEOUT_MS = 30_000;
 /** Time the bridge allows beyond a requested wait so the renderer's own timeout error arrives before the bridge's "Request timeout". */
 export const AUTOMATION_BRIDGE_ALLOWANCE_MS = 5_000;

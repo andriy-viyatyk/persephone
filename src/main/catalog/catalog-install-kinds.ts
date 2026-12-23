@@ -2,8 +2,8 @@ import path from "node:path";
 import { CATALOG_TARGET_CHANGED } from "../../shared/catalog/catalog-install";
 import type { OnDemandCatalogKind } from "../../shared/catalog/catalog-result";
 import { codedError } from "../../shared/coded-error";
-import { siteExtensionTrustService } from "../site-extension-trust-service";
-import { getDataFolder } from "../utils";
+import { siteExtensionTrustService } from "../site-extensions/site-extension-trust-service";
+import { getDataFolder } from "../core/utils";
 import type { MappedCatalogCheckout } from "./catalog-checkout";
 import { assertToolsetCheckoutTreesSafe } from "./toolset-checkout-policy";
 

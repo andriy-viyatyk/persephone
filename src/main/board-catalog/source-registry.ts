@@ -9,7 +9,7 @@ import {
     type CatalogSource,
     type CatalogSourceRecord,
 } from "../../shared/board/catalog-source";
-import { JsonFileStore } from "../json-file-store";
+import { JsonFileStore } from "../storage/json-file-store";
 
 export type RegisteredCatalogSource = CatalogSourceRecord;
 

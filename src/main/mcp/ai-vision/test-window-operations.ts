@@ -1,9 +1,9 @@
-import { openWindows } from "../../open-windows";
-import type { OpenWindowData } from "../../open-windows";
+import { openWindows } from "../../windows/open-windows";
+import type { OpenWindowData } from "../../windows/open-windows";
 import { errMessage } from "../../../shared/utils";
 import { isCoded } from "../../../shared/coded-error";
-import { WINDOW_READY_TIMEOUT_MS } from "../../window-readiness";
-import { normalizeWindowName } from "../../window-names";
+import { WINDOW_READY_TIMEOUT_MS } from "../../windows/window-readiness";
+import { normalizeWindowName } from "../../windows/window-names";
 import { markRunnerWindow } from "../../test-mode/runner-windows";
 
 interface TestWindowIdentity { index: number; windowId: number; name?: string; }

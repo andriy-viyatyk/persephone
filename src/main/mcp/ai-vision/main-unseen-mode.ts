@@ -1,5 +1,5 @@
 import type { IAiMember, IAiVisible, IAiVisionDescriptor } from "ai-vision";
-import { unseenMode } from "../../unseen-mode";
+import { unseenMode } from "../../windows/unseen-mode";
 
 const UNSEEN_MODE_MEMBERS: readonly IAiMember[] = [
     { name: "enabled", kind: "property", summary: "Whether unseen mode is on." },

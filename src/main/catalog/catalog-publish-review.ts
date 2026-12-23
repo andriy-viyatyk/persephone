@@ -8,7 +8,7 @@ import {
 import { errMessage } from "../../shared/utils";
 import { parseNulList } from "../git/git-output";
 import { runGit, runGitInDirectory } from "../git/git-runner";
-import { isPathInside } from "../utils";
+import { isPathInside } from "../core/utils";
 
 export interface CatalogReviewLocation { repo: string; sourceKey: string; index: string; root: { path: string }; }
 /** Reviews untracked files and safely expands selected directories for a catalog folder. */

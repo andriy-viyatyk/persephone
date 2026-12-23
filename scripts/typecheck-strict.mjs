@@ -16,7 +16,7 @@ const strictDirectories = [
 ].map((directory) => path.resolve(root, directory));
 const strictFiles = [
     "src/board-shim.ts", "src/preload-webview.ts",
-    "src/main/network-logger.ts", "src/main/PageNetworkLog.ts", "src/main/session-request-hooks.ts",
+    "src/main/network/network-logger.ts", "src/main/network/PageNetworkLog.ts", "src/main/network/session-request-hooks.ts",
 ]
     .map((file) => path.resolve(root, file));
 const canonical = (filePath) => ts.sys.useCaseSensitiveFileNames ? filePath : filePath.toLowerCase();

@@ -2,18 +2,18 @@ import { BrowserWindow, type IpcMainEvent } from "electron";
 import type { CreateBoardShortcutRequest, WindowApi, WindowCloseResolution } from "../contracts/window";
 import type { WindowDisplayTarget } from "../api-param-types";
 import type { TabDragRequest } from "../../shared/types";
-import { openWindows } from "../../main/open-windows";
-import { trayService } from "../../main/tray-service";
-import { openBoardWindowRequest, openNewWindow } from "../../main/launch-dispatch";
-import { dragModel } from "../../main/drag-model";
-import { isPageMoveActive } from "../../main/page-move";
-import { capabilityRegistry } from "../../main/capability-registry";
-import { createBoardShortcut } from "../../main/board-shortcut";
-import { getDisplays, getFullScreen, moveToDisplay, setFullScreen } from "../../main/window-display-service";
-import { zoom, resetZoom } from "../../main/window-zoom-service";
-import { requireAppWindow } from "../../main/ipc-sender-policies";
+import { openWindows } from "../../main/windows/open-windows";
+import { trayService } from "../../main/windows/tray-service";
+import { openBoardWindowRequest, openNewWindow } from "../../main/app/launch-dispatch";
+import { dragModel } from "../../main/windows/drag-model";
+import { isPageMoveActive } from "../../main/windows/page-move";
+import { capabilityRegistry } from "../../main/capability/capability-registry";
+import { createBoardShortcut } from "../../main/board/board-shortcut";
+import { getDisplays, getFullScreen, moveToDisplay, setFullScreen } from "../../main/windows/window-display-service";
+import { zoom, resetZoom } from "../../main/windows/window-zoom-service";
+import { requireAppWindow } from "../../main/ipc/ipc-sender-policies";
 import { bindDomain } from "./endpoint-registry";
-import { keepScreenAwake } from "../../main/keep-screen-awake";
+import { keepScreenAwake } from "../../main/windows/keep-screen-awake";
 
 
 export function initWindowHandlers(): void {

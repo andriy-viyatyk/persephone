@@ -16,7 +16,7 @@ restart budget, the ready/probe handshake deadline, and teardown on untrust and 
 environment includes the resolved main-process UI locale as `PERSEPHONE_LOCALE`, set at spawn and updated in each
 running host in place through the `locale-changed` parent control message when that effective locale changes. The
 host consumes this control message by updating `process.env.PERSEPHONE_LOCALE`; it is not sent to service callbacks
-and does not restart the service. The shared `src/main/board-process-environment.ts` funnel also adds
+and does not restart the service. The shared `src/main/board/board-process-environment.ts` funnel also adds
 `PERSEPHONE_BOARD_DATA` to board service and board-launched process environments. The default Windows profile uses
 `%LOCALAPPDATA%\Persephone\board-data\<id>`; Linux, named profiles, and test instances use
 `<userData>/board-data/<id>`. The host does not create the folder, and named profiles do not migrate existing data

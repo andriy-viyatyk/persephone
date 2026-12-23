@@ -1,7 +1,7 @@
 # Main-process security boundaries
 
 Every `ipcMain` event or invoke registration must authorize its sender through the shared
-`src/main/ipc-sender-guard.ts` guard. Use `guardedIpcOn` / `guardedIpcHandle`, or the typed `bindEndpoint` /
+`src/main/ipc/ipc-sender-guard.ts` guard. Use `guardedIpcOn` / `guardedIpcHandle`, or the typed `bindEndpoint` /
 `bindDomain` registrar (which calls the same guard); direct unguarded registrations are not allowed. IPC request
 signatures and event payloads are split by domain under `src/ipc/contracts/` and composed into `Api` / `EventApi` in
 `src/ipc/api-types.ts`. The renderer client in `src/ipc/renderer/api.ts` creates typed requests from those contract

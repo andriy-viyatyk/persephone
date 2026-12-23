@@ -1,8 +1,8 @@
 import { BrowserChannel, type BrowserNavigationIntentRequest, type BrowserRegisterRequest, type BrowserSetZoomRequest, type BrowserSitePermissionRegistrationRequest, type SetBrowserSitePermissionRequest } from "../browser-ipc";
-import { browserService } from "../../main/browser-service";
+import { browserService } from "../../main/browser/browser-service";
 import { browserPopupService } from "../../main/browser/browser-popup-service";
 import { browserPageGuardService } from "../../main/browser/browser-page-guard-service";
-import { guardedIpcHandle, guardedIpcOn } from "../../main/ipc-sender-guard";
+import { guardedIpcHandle, guardedIpcOn } from "../../main/ipc/ipc-sender-guard";
 
 export function initBrowserHandlers(): void {
     guardedIpcHandle(BrowserChannel.fullscreen, (event, request: { key: string; selector?: string }) => browserService.enterFullscreen(event, request));

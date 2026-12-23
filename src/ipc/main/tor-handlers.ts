@@ -1,8 +1,8 @@
 import type { IpcMainInvokeEvent } from "electron";
 import { TorChannel } from "../tor-ipc";
 import { endPrivateSession, openPrivateSession } from "../../main/browser/private-session";
-import { torService } from "../../main/tor-service";
-import { guardedIpcHandle, guardedIpcOn } from "../../main/ipc-sender-guard";
+import { torService } from "../../main/network/tor-service";
+import { guardedIpcHandle, guardedIpcOn } from "../../main/ipc/ipc-sender-guard";
 
 const ENDED = "This private session has ended.";
 

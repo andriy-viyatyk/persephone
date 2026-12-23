@@ -14,7 +14,7 @@ How external agents reach Persephone. How `call` paths resolve against the objec
 - `main/mcp/` does not import the server. `mcp-http-server.ts` passes its state (`McpServerStatus`) and the server
   factory down, so `main.mcp` and the private endpoints get them at start.
 - Main-to-renderer requests use the typed RPC in `src/ipc/renderer-rpc.ts`, implemented by
-  `src/main/renderer-rpc.ts` and `src/renderer/api/renderer-rpc.ts`. Its method map covers MCP `call`, board-host
+  `src/main/ipc/renderer-rpc.ts` and `src/renderer/api/renderer-rpc.ts`. Its method map covers MCP `call`, board-host
   operations and capability `open`; the RPC owns readiness (the wait for a starting window counts into the request
   timeout; a request fails when its document is replaced), pending-request correlation, cancellation, timeout
   selection, and wire-error handling. Capability `open` uses the router's deadline and therefore selects the

@@ -1,0 +1,443 @@
+import { PLATFORM_AUDIO_CAPABILITY_ID } from "../../shared/capability-constants";
+import { OPEN_CHANNEL, CLOSE_CHANNEL } from "../../ipc/audio-channels";
+import { globalMuteService } from "./global-mute-service";
+import { BrowserWindow, MessageChannelMain, type MessagePortMain, type WebContents } from "electron";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { AUDIO_DEVICES_REQUEST, AUDIO_SETTINGS_UPDATE, AUDIO_STATUS, AUDIO_RETRY, type AudioDevice, type AudioDevicesReply, type AudioDevicesRequest } from "../../ipc/audio-channels";
+import { openWindows } from "../windows/open-windows";
+import { MAX_SERVICE_CHANNELS_PER_BOARD } from "../../shared/capability-limits";
+import { BoardGrant } from "../../shared/board/board-grant";
+import { errMessage } from "../../shared/utils";
+import { codedError } from "../../shared/coded-error";
+import { abortable } from "../../shared/abortable";
+import { featureUnavailableReason } from "../../shared/platform-features";
+import { openElectronServiceChannel } from "../../shared/service-channel-node";
+import { PendingRequests } from "../../shared/pending-requests";
+import { appPartition } from "../core/constants";
+import { capabilityRegistry } from "../capability/capability-registry";
+import { assertCallerUses, type BoundCapability, type MainCapabilityInvocationContext } from "../capability/capability-router";
+import { MainChannelTable } from "../ipc/main-channel-table";
+import { armAudioMicrophoneGrant, armAudioLoopbackGrant, clearAudioCaptureGrants } from "./media-grants";
+import { setAudioCaptureCount } from "./audio-capture-state";
+import { deliverConsumerPort, deliveryOwner, type ChannelDelivery } from "../ipc/channel-delivery";
+
+// Vite replaces this identifier in development and production builds.
+declare const AUDIO_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
+
+interface ChannelRecord {
+    id: string;
+    bound: BoundCapability;
+    source?: "microphone" | "computer";
+    method: "capture" | "play";
+    controller: AbortController;
+    readyResolve: () => void;
+    readyReject: (error: unknown) => void;
+    ready: Promise<void>;
+    readyTimer: ReturnType<typeof setTimeout>;
+    ports: MessagePortMain[];
+}
+
+interface MuteRecord { id: string; port: MessagePortMain; release: () => void }
+
+class AudioService {
+    private window: BrowserWindow | undefined;
+    private generation = 0;
+    private epoch = 0;
+    private readyPromise: Promise<void> | undefined;
+    private readyResolve: (() => void) | undefined;
+    private startupReject: ((error: unknown) => void) | undefined;
+    private readonly channels = new MainChannelTable<ChannelRecord>({
+        quota: { perCaller: MAX_SERVICE_CHANNELS_PER_BOARD, countPending: false, busyMessage: "The audio consumer has reached its channel limit." },
+        authorization: {
+            check: (record) => this.authorize(record.bound, record.source),
+            onDenied: (record, error) => this.finishChannel(record, "permission-denied", errMessage(error, "Audio permission was revoked."), true),
+        },
+    });
+    private readonly muteChannels = new MainChannelTable<MuteRecord>();
+    private readonly deviceRequests = new PendingRequests<AudioDevice[], { generation: number }, string>({
+        nextId: () => crypto.randomUUID(),
+        abortError: (reason) => reason ?? codedError("cancelled"),
+    });
+    private pendingOpens = 0;
+    private initialized = false;
+    private microphoneSettings: unknown;
+    private readonly microphoneStatus = new Map<string, unknown>();
+
+    get windowContents(): WebContents | undefined {
+        return this.window && !this.window.isDestroyed() ? this.window.webContents : undefined;
+    }
+
+    initialize(): void {
+        if (this.initialized) return;
+        this.initialized = true;
+        this.channels.start();
+    }
+
+    updateSettings(snapshot: unknown): void {
+        this.microphoneSettings = snapshot;
+        if (this.window && !this.window.isDestroyed()) this.window.webContents.send(AUDIO_SETTINGS_UPDATE, snapshot);
+    }
+
+    getSettings(): unknown {
+        return this.microphoneSettings;
+    }
+
+    updateStatus(status: unknown): void {
+        if (!status || typeof status !== "object" || !("mode" in status) || typeof status.mode !== "string") return;
+        this.microphoneStatus.set(status.mode.startsWith("reference-") ? "reference" : "cleaning", status);
+        openWindows.liveRenderers({ includeBoardMode: false, readyOnly: false }).forEach((webContents) => webContents.send(AUDIO_STATUS, status));
+    }
+
+    getStatus(): unknown[] {
+        return [...this.microphoneStatus.values()];
+    }
+
+    retry(): void {
+        if (this.window && !this.window.isDestroyed()) this.window.webContents.send(AUDIO_RETRY);
+        openWindows.liveRenderers({ includeBoardMode: false, readyOnly: false }).forEach((webContents) => webContents.send(AUDIO_RETRY));
+    }
+
+    async getDevices(): Promise<AudioDevice[]> {
+        this.pendingOpens++;
+        try {
+            const signal = AbortSignal.timeout(10000);
+            const opened = await this.ensureWindow(signal);
+            const created = this.deviceRequests.create(undefined, signal, { meta: { generation: opened.generation } });
+            try { opened.window.webContents.send(AUDIO_DEVICES_REQUEST, { requestId: created.id, epoch: this.epoch } satisfies AudioDevicesRequest); }
+            catch (error) { this.deviceRequests.fail(created.id, error); throw error; }
+            return await created.promise;
+        } finally {
+            this.pendingOpens--;
+            this.destroyIdleWindow();
+        }
+    }
+
+    acceptDevicesReply(reply: AudioDevicesReply): void {
+        const window = this.window;
+        if (!window || window.isDestroyed() || !reply || typeof reply.requestId !== "string" || reply.epoch !== this.epoch) return;
+        const accepted = (meta: { generation: number }) => meta.generation === this.generation;
+        if ("error" in reply) this.deviceRequests.fail(reply.requestId, codedError("rejected", reply.error.message), accepted);
+        else this.deviceRequests.settle(reply.requestId, reply.devices, accepted);
+    }
+
+    handleControlMessage(message: { type?: unknown; channelId?: unknown; epoch?: unknown; code?: unknown; message?: unknown; count?: unknown }): void {
+        const window = this.window;
+        if (!window || window.isDestroyed()) return;
+        if (message?.type === "ready" && message.epoch === this.epoch) {
+            this.readyResolve?.();
+            this.readyResolve = undefined;
+            return;
+        }
+        if (message?.type === "channel-ready" && typeof message.channelId === "string") {
+            const record = this.channels.get(message.channelId);
+            if (!record) return;
+            clearTimeout(record.readyTimer);
+            record.readyResolve();
+            return;
+        }
+        if (message?.type === "channel-closed" && typeof message.channelId === "string") {
+            const record = this.channels.get(message.channelId);
+            if (record) this.finishChannel(record, typeof message.code === "string" ? message.code : "channel-closed",
+                typeof message.message === "string" ? message.message : "Audio channel closed.", false);
+        }
+        if (message?.type === "capture-count" && Number.isSafeInteger(message.count) && (message.count as number) >= 0) setAudioCaptureCount(message.count as number);
+    }
+
+    async armCapture(source: unknown): Promise<void> {
+        const window = this.window;
+        if (source !== "microphone" && source !== "computer") throw codedError("permission-denied");
+        if (!window) throw codedError("permission-denied");
+        if (source === "computer") armAudioLoopbackGrant(window.webContents);
+        else armAudioMicrophoneGrant(window.webContents);
+    }
+
+    clearCapture(): void {
+        const window = this.window;
+        if (!window) throw codedError("permission-denied");
+        clearAudioCaptureGrants(window.webContents);
+    }
+
+    async callDevices(bound: BoundCapability, method: string, args: unknown[], invocation: MainCapabilityInvocationContext, reauthorize: () => void): Promise<AudioDevice[]> {
+        if (method !== "devices") throw codedError("no-handler");
+        if (args.length !== 0) throw codedError("rejected", "devices takes no arguments.");
+        const authorize = (): void => { reauthorize(); this.authorize(bound, "microphone"); };
+        authorize();
+        if (invocation.signal.aborted) throw invocation.signal.reason ?? codedError("cancelled");
+        this.pendingOpens++;
+        const unsubscribe = capabilityRegistry.onChange(() => {
+            try { authorize(); } catch (error) { invocation.controller.abort(error); }
+        });
+        let requestId: string | undefined;
+        try {
+            const opened = await this.ensureWindow(invocation.signal);
+            if (invocation.signal.aborted) throw invocation.signal.reason ?? codedError("cancelled");
+            if (opened.generation !== this.generation || opened.window.isDestroyed()) throw codedError("handler-closed");
+            authorize();
+            const created = this.deviceRequests.create(undefined, invocation.signal, { meta: { generation: opened.generation } });
+            requestId = created.id;
+            const message: AudioDevicesRequest = { requestId, epoch: this.epoch };
+            try { opened.window.webContents.send(AUDIO_DEVICES_REQUEST, message); }
+            catch (error) { this.deviceRequests.fail(requestId, error); throw error; }
+            const devices = await created.promise;
+            authorize();
+            return devices;
+        } finally {
+            unsubscribe();
+            this.pendingOpens--;
+            this.destroyIdleWindow();
+        }
+    }
+
+    async openCapabilityChannel(
+        bound: BoundCapability,
+        method: string,
+        argument: Record<string, unknown>,
+        invocation: MainCapabilityInvocationContext,
+        delivery: ChannelDelivery | undefined,
+        reauthorize: () => void,
+    ): Promise<{ channelId: string; onClose: (listener: () => void) => () => void }> {
+        if (method === "muteApp") return this.openMuteChannel(bound, argument, invocation, delivery, reauthorize);
+        if (method !== "capture" && method !== "play") throw codedError("no-handler", "Audio channel is unavailable.");
+        if (!delivery) throw codedError("no-handler", "A capability channel consumer is required.");
+        const request = method === "capture" ? this.validateCapture(argument) : this.validatePlayback(argument);
+        const captureSource = method === "capture" ? (request as ReturnType<AudioService["validateCapture"]>).source : undefined;
+        this.authorize(bound, captureSource);
+        reauthorize();
+        if (invocation.signal.aborted) throw codedError("cancelled");
+        const callerKey = "provider" in bound.caller ? `${bound.caller.kind}:${bound.caller.provider}` : bound.caller.kind;
+        const reservation = this.channels.reserve({ key: callerKey, owner: deliveryOwner(delivery) });
+        this.pendingOpens++;
+        let openedWindow: { window: BrowserWindow; generation: number };
+        try {
+            openedWindow = await this.ensureWindow(invocation.signal);
+            if (invocation.signal.aborted || openedWindow.window.isDestroyed() || openedWindow.generation !== this.generation) throw codedError("cancelled");
+            this.authorize(bound, captureSource);
+            reauthorize();
+        } catch (error) {
+            reservation.release();
+            this.pendingOpens--;
+            this.destroyIdleWindow();
+            throw error;
+        }
+        const { window } = openedWindow;
+
+        const channelId = crypto.randomUUID();
+        const { port1: consumerPort, port2: audioPort } = new MessageChannelMain();
+        let readyResolve: () => void = () => undefined;
+        let readyReject: (error: unknown) => void = () => undefined;
+        const ready = new Promise<void>((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
+        const record: ChannelRecord = {
+            id: channelId, bound, source: captureSource, method, controller: invocation.controller,
+            readyResolve, readyReject, ready, readyTimer: setTimeout(() => readyReject(codedError("handler-closed", "The audio window did not accept the channel.")), 12000),
+            ports: [consumerPort, audioPort],
+        };
+        const channel = this.channels.add(record, {
+            reservation, signal: invocation.signal, delivery,
+            onAbort: () => this.finishChannel(record, "cancelled", "Audio capture was cancelled.", true),
+            onOwnerGone: () => this.finishChannel(record, "cancelled", "Audio capture was cancelled.", true),
+        });
+        this.pendingOpens--;
+        try {
+            reauthorize();
+            deliverConsumerPort(delivery, channelId, consumerPort);
+            window.webContents.postMessage(OPEN_CHANNEL, { channelId, kind: method, open: request, epoch: this.epoch }, [audioPort]);
+            await abortable(ready, invocation.signal);
+            reauthorize();
+            return { channelId, onClose: channel.onClose };
+        } catch (error) {
+            this.finishChannel(record, (error as { code?: string })?.code ?? "handler-closed", errMessage(error, "Audio channel failed to start."), true);
+            throw error;
+        } finally {
+            clearTimeout(record.readyTimer);
+            record.ports = [];
+        }
+    }
+
+    private async openMuteChannel(
+        bound: BoundCapability,
+        argument: Record<string, unknown>,
+        invocation: MainCapabilityInvocationContext,
+        delivery: ChannelDelivery | undefined,
+        reauthorize: () => void,
+    ): Promise<{ channelId: string; onClose: (listener: () => void) => () => void }> {
+        if (Object.keys(argument).length || !delivery) throw codedError("rejected", "muteApp takes no arguments.");
+        this.authorize(bound);
+        reauthorize();
+        if (invocation.signal.aborted) throw codedError("cancelled");
+        const channelId = crypto.randomUUID();
+        const { port1: consumer, port2: port } = new MessageChannelMain();
+        const record: MuteRecord = { id: channelId, port, release: () => undefined };
+        const finish = (): void => this.finishMute(record);
+        const channel = openElectronServiceChannel(port, "capability", finish);
+        channel.onMessage((value) => {
+            if ((value as { type?: unknown } | null)?.type !== "release") return;
+            record.release();
+            try { channel.send({ type: "released" }); } catch { /* Disconnected. */ }
+            channel.close();
+        });
+        const board = "provider" in bound.caller ? capabilityRegistry.board(bound.caller.provider) : undefined;
+        const label = (board?.boardName?.trim() || (board ? path.basename(board.boardRoot) : "Persephone")).slice(0, 100);
+        const handle = this.muteChannels.add(record, { signal: invocation.signal, onAbort: finish });
+        record.release = globalMuteService.acquire(label, () => {
+            channel.close({ code: "overridden", message: "Mute was released." });
+        });
+        try {
+            reauthorize();
+            if (invocation.signal.aborted) throw codedError("cancelled");
+            deliverConsumerPort(delivery, channelId, consumer);
+            if (invocation.signal.aborted) throw codedError("cancelled");
+            return { channelId, onClose: handle.onClose };
+        } catch (error) { finish(); try { consumer.close(); } catch { /* Transferred. */ } throw error; }
+    }
+
+    private finishMute(record: MuteRecord): void {
+        this.muteChannels.finish(record, () => {
+            record.release();
+            try { record.port.close(); } catch { /* Already closed. */ }
+        });
+    }
+
+    private validateCapture(argument: Record<string, unknown>): { source: "microphone" | "computer"; quality?: "speech" | "full"; deviceId?: string; echoCancel?: boolean; processing?: "default" | "raw"; cancelComputerAudio?: boolean } {
+        const keys = Object.keys(argument);
+        if (keys.some((key) => !["source", "quality", "deviceId", "echoCancel", "processing", "cancelComputerAudio"].includes(key))) throw codedError("rejected", "Invalid audio capture options.");
+        if (argument.source !== "microphone" && argument.source !== "computer") throw codedError("rejected", "Audio source must be microphone or computer.");
+        if (argument.quality !== undefined && argument.quality !== "speech" && argument.quality !== "full") throw codedError("rejected", "Audio quality must be speech or full.");
+        if (argument.deviceId !== undefined && (typeof argument.deviceId !== "string" || !argument.deviceId.trim())) throw codedError("rejected", "Invalid audio device id.");
+        if (argument.echoCancel !== undefined && typeof argument.echoCancel !== "boolean") throw codedError("rejected", "echoCancel must be a boolean.");
+        if ("cancelComputerAudio" in argument && typeof argument.cancelComputerAudio !== "boolean") throw codedError("rejected", "cancelComputerAudio must be a boolean.");
+        if (argument.processing !== undefined && argument.processing !== "default" && argument.processing !== "raw") throw codedError("rejected", "Invalid microphone processing mode.");
+        if (argument.processing === "raw" && argument.echoCancel === true) throw codedError("rejected", "Raw capture cannot enable echo cancellation.");
+        if (argument.processing === "raw" && "cancelComputerAudio" in argument) throw codedError("rejected", "Raw capture cannot request computer audio cancellation.");
+        if (argument.quality === "full" && keys.some((key) => !["source", "quality", ...(argument.source === "microphone" ? ["deviceId"] : [])].includes(key))) throw codedError("rejected", "Full capture accepts only source, quality and microphone deviceId.");
+        if (argument.source === "computer" && (argument.deviceId !== undefined || argument.echoCancel !== undefined || argument.processing !== undefined || "cancelComputerAudio" in argument)) throw codedError("rejected", "Computer capture does not accept microphone options.");
+        const captureReason = featureUnavailableReason("audio.computerCapture");
+        if (argument.source === "computer" && captureReason !== undefined) throw codedError("no-handler", captureReason);
+        const cancellationReason = featureUnavailableReason("audio.computerCancellation");
+        if (argument.cancelComputerAudio === true && cancellationReason !== undefined) {
+            throw codedError("no-handler", cancellationReason);
+        }
+        return { source: argument.source as "microphone" | "computer",
+            ...(argument.quality !== undefined ? { quality: argument.quality as "speech" | "full" } : {}),
+            ...(argument.deviceId !== undefined ? { deviceId: argument.deviceId as string } : {}),
+            ...(argument.echoCancel !== undefined ? { echoCancel: argument.echoCancel as boolean } : {}),
+            ...(argument.cancelComputerAudio !== undefined ? { cancelComputerAudio: argument.cancelComputerAudio as boolean } : {}),
+            ...(argument.processing !== undefined ? { processing: argument.processing as "default" | "raw" } : {}) };
+    }
+
+    private validatePlayback(argument: Record<string, unknown>): { sampleRate: number } {
+        if (Object.keys(argument).some((key) => key !== "sampleRate") || !Number.isFinite(argument.sampleRate)
+            || !Number.isInteger(argument.sampleRate) || (argument.sampleRate as number) < 8000 || (argument.sampleRate as number) > 192000) {
+            throw codedError("rejected", "Playback sampleRate must be an integer from 8000 through 192000 Hz.");
+        }
+        return { sampleRate: argument.sampleRate as number };
+    }
+
+    private authorize(bound: BoundCapability, source?: "microphone" | "computer"): void {
+        if (bound.registration.id !== PLATFORM_AUDIO_CAPABILITY_ID || bound.registration.version !== 1 || bound.registration.origin !== "platform") throw codedError("permission-denied");
+        if (bound.caller.kind === "agent") throw codedError("permission-denied");
+        if (bound.caller.kind === "platform") return;
+        const board = assertCallerUses(bound, "The board is not trusted for audio.");
+        if (!board) throw codedError("permission-denied");
+        if (source === "microphone" && !BoardGrant.from(board.permissions).allows("microphone")) throw codedError("permission-denied", "Microphone permission is required.");
+        if (source === "computer" && !BoardGrant.from(board.permissions).allows("computerAudio")) throw codedError("permission-denied", "Computer audio permission is required.");
+    }
+
+    private async ensureWindow(signal: AbortSignal): Promise<{ window: BrowserWindow; generation: number }> {
+        if (this.window && !this.window.isDestroyed() && this.readyPromise) {
+            await abortable(this.readyPromise, signal);
+            return { window: this.window, generation: this.generation };
+        }
+        const generation = ++this.generation;
+        const epoch = ++this.epoch;
+        const window = new BrowserWindow({
+            show: false, width: 1, height: 1,
+            webPreferences: { partition: appPartition, nodeIntegration: true, contextIsolation: false, sandbox: false, webviewTag: false, spellcheck: false, backgroundThrottling: false },
+        });
+        this.window = window;
+        this.readyPromise = new Promise<void>((resolve, reject) => { this.readyResolve = resolve; this.startupReject = reject; });
+        window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+        window.webContents.on("will-attach-webview", (event) => event.preventDefault());
+        const url = typeof AUDIO_WINDOW_VITE_DEV_SERVER_URL === "string"
+            ? new URL(AUDIO_WINDOW_VITE_DEV_SERVER_URL)
+            : pathToFileURL(path.join(__dirname, "../renderer/main_window/audio.html"));
+        url.searchParams.set("epoch", String(epoch));
+        const target = url.href;
+        window.webContents.on("will-navigate", (event, nextUrl) => { if (nextUrl !== target) event.preventDefault(); });
+        window.webContents.on("will-redirect", (event, nextUrl) => { if (nextUrl !== target) event.preventDefault(); });
+        window.webContents.once("render-process-gone", () => this.failWindow(generation, codedError("crashed", "The audio window crashed.")));
+        window.once("closed", () => this.failWindow(generation, codedError("handler-closed", "The audio window closed.")));
+        void window.loadURL(target).catch((error: unknown) => this.failWindow(generation, error));
+        let startupTimer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<never>((_resolve, reject) => {
+            startupTimer = setTimeout(() => {
+                const error = codedError("timeout", "The audio window did not become ready.");
+                this.failWindow(generation, error);
+                reject(error);
+            }, 12000);
+        });
+        try {
+            await abortable(Promise.race([this.readyPromise, timeout]), signal);
+        } finally { if (startupTimer) clearTimeout(startupTimer); }
+        if (generation !== this.generation || window.isDestroyed()) throw codedError("cancelled");
+        return { window, generation };
+    }
+
+    private failWindow(generation: number, error: unknown): void {
+        if (generation !== this.generation) return;
+        this.deviceRequests.failAll(error);
+        this.startupReject?.(error);
+        this.startupReject = undefined;
+        for (const record of this.channels.records()) this.finishChannel(record, "crashed", errMessage(error, "Audio window failed."), false);
+        if (this.window && !this.window.isDestroyed()) this.window.destroy();
+        this.window = undefined;
+        this.readyPromise = undefined;
+        setAudioCaptureCount(0);
+        clearAudioCaptureGrants();
+    }
+
+    private finishChannel(record: ChannelRecord, code: string, message: string, notifyWindow: boolean): void {
+        const finished = this.channels.finish(record, () => {
+            clearTimeout(record.readyTimer);
+            if (notifyWindow && this.window && !this.window.isDestroyed()) {
+                try { this.window.webContents.send(CLOSE_CHANNEL, { channelId: record.id, code, message }); }
+                catch { /* The window may be closing; its port will close with it. */ }
+            }
+            for (const port of record.ports) { try { port.close(); } catch { /* port may already be transferred */ } }
+        });
+        if (!finished) return;
+        record.readyReject(codedError(code, message));
+        this.destroyIdleWindow();
+    }
+
+    private destroyIdleWindow(): void {
+        if (this.channels.size || this.pendingOpens || !this.window || this.window.isDestroyed()) return;
+        const window = this.window;
+        this.window = undefined;
+        this.readyPromise = undefined;
+        this.readyResolve = undefined;
+        this.startupReject = undefined;
+        this.generation++;
+        clearAudioCaptureGrants(window.webContents);
+        window.destroy();
+        setAudioCaptureCount(0);
+    }
+
+    dispose(): void {
+        for (const record of this.muteChannels.records()) this.finishMute(record);
+        this.deviceRequests.failAll(codedError("handler-closed", "Audio service is shutting down."));
+        for (const record of this.channels.records()) this.finishChannel(record, "handler-closed", "Audio service is shutting down.", true);
+        this.startupReject?.(codedError("handler-closed", "Audio service is shutting down."));
+        this.generation++;
+        const window = this.window;
+        this.window = undefined;
+        this.readyPromise = undefined;
+        this.readyResolve = undefined;
+        this.startupReject = undefined;
+        if (window && !window.isDestroyed()) window.destroy();
+        setAudioCaptureCount(0);
+        clearAudioCaptureGrants();
+    }
+}
+
+export const audioService = new AudioService();

@@ -14,7 +14,7 @@ import { SerialQueue } from "../../shared/serial-queue";
 import { errMessage } from "../../shared/utils";
 import { boardCatalogService } from "../board-catalog/catalog-service";
 import { runGit } from "../git/git-runner";
-import { siteExtensionTrustService } from "../site-extension-trust-service";
+import { siteExtensionTrustService } from "../site-extensions/site-extension-trust-service";
 import { catalogCheckoutService, type CatalogResolvedRelease, type MappedCatalogCheckout } from "./catalog-checkout";
 import { isNotFound, refreshCatalogIndex, resolveCatalogIndexPin } from "./catalog-index-store";
 import { catalogInstallKinds } from "./catalog-install-kinds";

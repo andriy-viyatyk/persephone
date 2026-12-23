@@ -1,8 +1,8 @@
 import type { CapabilityClientResult } from "../../ipc/capability-bus-channels";
 import { MAX_OUTSTANDING_REQUESTS_PER_SERVICE, type ServiceMainMessage, type ServiceParentMessage, type StartResult } from "../../ipc/module-service-channels";
 import type { CapabilityJson } from "../../shared/capability-contract";
-import type { CapabilityCaller } from "../capability-router";
-import { CapabilityClient } from "../capability-client";
+import type { CapabilityCaller } from "../capability/capability-router";
+import { CapabilityClient } from "../capability/capability-client";
 import { ServiceError, type ServiceRecord } from "./record";
 import type { ModuleServiceProcess } from "./process";
 

@@ -5,10 +5,10 @@ import { RunnerChannel, RunnerKillMsg, RunnerStartMsg, RunnerStdinMsg } from "..
 import { frameEvent } from "../../../ipc/board-bridge/frame-protocol";
 import { sendRendererEvent } from "../../../ipc/main/renderer-event-sender";
 import { BoardGrant } from "../../../shared/board/board-grant";
-import { boardTrustService } from "../../board-trust-service";
-import { endJobStdin, killJob, startJobTo, startNodeJobTo, writeJobStdin, type JobSink } from "../../command-runner";
+import { boardTrustService } from "../../board/board-trust-service";
+import { endJobStdin, killJob, startJobTo, startNodeJobTo, writeJobStdin, type JobSink } from "../../processes/command-runner";
 import { errMessage } from "../../../shared/utils";
-import * as boardLog from "../../board-log";
+import * as boardLog from "../../board/board-log";
 import { ownerWindow } from "./context";
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 

@@ -7,7 +7,7 @@ import {
 } from "../../ipc/module-service-channels";
 import { errMessage } from "../../shared/utils";
 import { ServiceError, type RendererLease, type ServiceRecord } from "./record";
-import { onWebContentsGone } from "../webcontents-lifetime";
+import { onWebContentsGone } from "../ipc/webcontents-lifetime";
 import type { ModuleServiceProcess } from "./process";
 
 export interface LeaseCallbacks {

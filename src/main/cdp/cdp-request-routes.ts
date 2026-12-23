@@ -3,7 +3,7 @@ import type { WebContents } from "electron";
 import { isRecord } from "../../shared/utils";
 import type { BrowserRouteAbortReason, BrowserRouteAction, BrowserRouteRequest, BrowserRouteRemovalRequest, BrowserRouteResponse } from "../../ipc/browser-ipc";
 import type { CdpTarget } from "./CdpTarget";
-import { recordRoutedRequest } from "../network-logger";
+import { recordRoutedRequest } from "../network/network-logger";
 import { KeyedSerialQueue } from "../../shared/serial-queue";
 import { compileWirePattern, type CompiledWirePattern, type WirePatternOptions } from "./url-pattern";
 

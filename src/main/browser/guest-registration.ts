@@ -2,8 +2,8 @@ import { BrowserWindow, type WebContents } from "electron";
 import { browserGuestKey } from "../../ipc/browser-ipc";
 import { PAGE_ZOOM_DEFAULT } from "../../shared/browser-zoom";
 import { GUEST_IDENTITY_KEY, parseGuestIdentity, type BrowserGuestIdentity } from "../../shared/browser-guest-identity";
-import { isAppWindowContents } from "../ipc-sender-guard";
-import { openWindows } from "../open-windows";
+import { isAppWindowContents } from "../ipc/ipc-sender-guard";
+import { openWindows } from "../windows/open-windows";
 import { BrowserGuest, type BrowserGuestHostHooks } from "./BrowserGuest";
 import { browserGuests } from "./BrowserGuestRegistry";
 

@@ -1,7 +1,7 @@
 import { BrowserChannel, type BrowserInitScriptRemovalRequest, type BrowserInitScriptRequest, type BrowserInitScriptTargetRequest, type BrowserKeyboardInputEvent, type PageDialogPolicy, type BrowserResponsePattern, type BrowserResponseWaitOptions, type BrowserStorageCookiesRequest, type BrowserSetStorageCookiesRequest, type BrowserDownloadWaitRequest, type BrowserRouteRequest, type BrowserRouteRemovalRequest } from "../browser-ipc";
-import { cdpService, resolveTarget } from "../../main/cdp-service";
-import { sendElectronKeyboardInput } from "../../main/cdp-key-input";
-import { guardedIpcHandle } from "../../main/ipc-sender-guard";
+import { cdpService, resolveTarget } from "../../main/cdp/cdp-service";
+import { sendElectronKeyboardInput } from "../../main/cdp/cdp-key-input";
+import { guardedIpcHandle } from "../../main/ipc/ipc-sender-guard";
 
 export function initCdpHandlers(): void {
     guardedIpcHandle(BrowserChannel.getPageEvents, (event, key: string) => cdpService.getPageEvents(event, key));

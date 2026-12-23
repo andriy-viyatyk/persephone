@@ -8,11 +8,11 @@ import {
 } from "../../ipc/module-service-channels";
 import { errMessage } from "../../shared/utils";
 import { ServiceError, serviceEnd, type ServiceEnd, type ServiceEndReason, type ServiceRecord, killUtilityProcessSync } from "./record";
-import { ResourceScope } from "../resource-scope";
-import { killWhenSpawned } from "../utility-process-kill";
+import { ResourceScope } from "../core/resource-scope";
+import { killWhenSpawned } from "../processes/utility-process-kill";
 import type { Cleanup } from "../../shared/disposable-store";
-import { getNodeHostEntryPath, isPathInside } from "../utils";
-import * as boardLog from "../board-log";
+import { getNodeHostEntryPath, isPathInside } from "../core/utils";
+import * as boardLog from "../board/board-log";
 import { buildServiceEnvironment } from "./process-environment";
 
 function delay(milliseconds: number): Promise<void> {

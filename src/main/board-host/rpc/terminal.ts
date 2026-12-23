@@ -1,8 +1,8 @@
 import type { BoardOpenTerminalRequest } from "../../../ipc/board-bridge/port-protocol";
 import { BoardGrant } from "../../../shared/board/board-grant";
 import { codedError } from "../../../shared/coded-error";
-import { boardTrustService } from "../../board-trust-service";
-import { openTerminalAt, validateTerminalRequest } from "../../terminal-launcher";
+import { boardTrustService } from "../../board/board-trust-service";
+import { openTerminalAt, validateTerminalRequest } from "../../terminal/terminal-launcher";
 import type { BoardBridgeConnection } from "../BoardBridgeConnection";
 import { hostRequest } from "./context";
 import { BoardRpcError, asBoardRpcError } from "./errors";

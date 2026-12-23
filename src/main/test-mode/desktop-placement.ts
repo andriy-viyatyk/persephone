@@ -1,5 +1,5 @@
 import { app, BrowserWindow } from "electron";
-import { virtualDesktopManager, type ResolvedVirtualDesktop } from "../virtual-desktop-manager";
+import { virtualDesktopManager, type ResolvedVirtualDesktop } from "../windows/virtual-desktop-manager";
 import { errMessage } from "../../shared/utils";
 import { getPlatformFeature } from "../../shared/platform-features";
 

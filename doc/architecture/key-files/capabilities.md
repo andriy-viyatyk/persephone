@@ -7,12 +7,12 @@ The capability bus: contract, registry, routing, clients and permission checks. 
 | Unified capability architecture (registry, router, clients, agent surface and legacy projections) | `/doc/architecture/capabilities.md` |
 | Board capability and fetch APIs: `persephone.intent.*`, capability clients, fetch streams, typed errors | `/src/board-shim/capability-api.ts`, `/src/board-shim/fetch-api.ts` |
 | Shared capability IPC request, outcome and board intent types | `/src/ipc/capability-bus-channels.ts` |
-| Capability backend interface and board-service/audio adapters | `/src/main/capability-backend.ts`, `/src/main/board-service-backend.ts`, `/src/main/audio-backend.ts` |
-| Per-owner main capability invocation client (request validation, duplicate ids, cancellation, lifetime and errors) | `/src/main/capability-client.ts` |
-| Main capability router (resolution, authorization and method dispatch) and the guard around one call (limits, deadline, watches) | `/src/main/capability-invocation.ts` |
-| Main capability registry (platform and eligible board provider index) | `/src/main/capability-registry.ts` |
+| Capability backend interface and board-service/audio adapters | `/src/main/capability/capability-backend.ts`, `/src/main/board/board-service-backend.ts`, `/src/main/media/audio-backend.ts` |
+| Per-owner main capability invocation client (request validation, duplicate ids, cancellation, lifetime and errors) | `/src/main/capability/capability-client.ts` |
+| Main capability router (resolution, authorization and method dispatch) and the guard around one call (limits, deadline, watches) | `/src/main/capability/capability-invocation.ts` |
+| Main capability registry (platform and eligible board provider index) | `/src/main/capability/capability-registry.ts` |
 | Platform terminal resume routing and owner release | `/src/main/capability-resume/resumable-open.ts`, `/src/main/capability-resume/PageChannelOwners.ts` |
-| Main capability authorization, resolution and routing | `/src/main/capability-router.ts` |
+| Main capability authorization, resolution and routing | `/src/main/capability/capability-router.ts` |
 | Board capability frame adapter (intent dispatch, capability list/invoke, outcome shaping and error conversion) | `/src/renderer/api/capabilities/board-capability-frame-adapter.ts` |
 | Board open-intent dispatch (caller-window page reuse/open, FIFO routes, frame readiness, cancellation and result assembly) | `/src/renderer/api/capabilities/BoardCapabilityDispatcher.ts` |
 | Lazy built-in capability open-handler table | `/src/renderer/api/capabilities/builtin-open-handlers.ts` |

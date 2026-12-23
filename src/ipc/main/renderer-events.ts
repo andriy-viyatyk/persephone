@@ -1,7 +1,7 @@
 import { BrowserWindow } from "electron";
-import { openWindows } from "../../main/open-windows";
+import { openWindows } from "../../main/windows/open-windows";
 import { RendererEvent } from "../api-types";
-import { guardedIpcOn } from "../../main/ipc-sender-guard";
+import { guardedIpcOn } from "../../main/ipc/ipc-sender-guard";
 
 export const initRendererEvents = () => {
     guardedIpcOn(RendererEvent.fileDropped, (event, filePath: string) => {

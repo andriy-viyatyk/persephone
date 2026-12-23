@@ -1,6 +1,6 @@
 import type { WebContents } from "electron";
 import { getNavigationScheme } from "../../shared/browser-navigation-policy";
-import { globalMuteService } from "../global-mute-service";
+import { globalMuteService } from "../media/global-mute-service";
 import { guardPageDialogs } from "./page-dialog-guard";
 
 interface NavigationEventTarget {

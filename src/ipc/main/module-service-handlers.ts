@@ -2,8 +2,8 @@ import type { IpcMainEvent } from "electron";
 import { errMessage } from "../../shared/utils";
 import type { HostServiceChannelRequest, ModuleServicesApi } from "../contracts/module-services";
 import { bindDomain } from "./endpoint-registry";
-import { requireAppWindow } from "../../main/ipc-sender-policies";
-import { moduleServiceSupervisor } from "../../main/module-service-supervisor";
+import { requireAppWindow } from "../../main/ipc/ipc-sender-policies";
+import { moduleServiceSupervisor } from "../../main/module-service/module-service-supervisor";
 
 
 export function initModuleServiceHandlers(): void {
