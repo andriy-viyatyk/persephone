@@ -1,6 +1,7 @@
 import type { IAiVisionDescriptor } from "ai-vision";
-import { actionButtonLabel, type CommitDialogModel, type CommitDialogProps } from "../../../api/dialogs/CommitDialog";
+import { actionButtonLabelKey, type CommitDialogModel, type CommitDialogProps } from "../../../api/dialogs/CommitDialog";
 import { DialogButton } from "../../../api/dialogs/dialog-buttons";
+import { englishMessage } from "../../../../shared/i18n/t";
 import { cancelDialog, descriptor, dialogState, modelWith, type DialogAdapter, type DialogEntry } from "./shared";
 
 const MEMBERS = [
@@ -15,6 +16,11 @@ const MEMBERS = [
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Dismiss without answering." },
 ] as const;
 const AI_VISION = descriptor("CommitDialog", "A Git commit dialog.", MEMBERS);
+
+function agentLabel(button: string, branchChanged: boolean): string {
+    const key = actionButtonLabelKey(button, branchChanged);
+    return key ? englishMessage(key) : button;
+}
 
 export class CommitDialogAdapter implements DialogAdapter {
     constructor(public readonly entry: DialogEntry) {}
@@ -31,7 +37,7 @@ export class CommitDialogAdapter implements DialogAdapter {
         const state = this.state;
         const branchChanged = !!state.branch?.trim() && state.branch.trim() !== (state.originalBranch ?? "");
         return (state.buttons ?? ["Commit", "Cancel"]).map((button) =>
-            button === DialogButton.cancel ? button : actionButtonLabel(button, branchChanged),
+            button === DialogButton.cancel ? button : agentLabel(button, branchChanged),
         );
     }
     get buttonIds(): readonly string[] { return this.state.buttons ?? ["Commit", "Cancel"]; }
@@ -46,7 +52,7 @@ export class CommitDialogAdapter implements DialogAdapter {
         const idMatches = underlyingButtons.filter((candidate) => candidate === button);
         if (idMatches.length > 1) throw new Error(`Dialog button id ${JSON.stringify(button)} is duplicated.`);
         const labelMatches = underlyingButtons.filter((candidate) =>
-            (candidate === DialogButton.cancel ? candidate : actionButtonLabel(candidate, branchChanged)) === button,
+            (candidate === DialogButton.cancel ? candidate : agentLabel(candidate, branchChanged)) === button,
         );
         const underlyingButton = idMatches[0] ?? (labelMatches.length === 1 ? labelMatches[0] : undefined);
         if (labelMatches.length > 1 && idMatches.length === 0) {
@@ -59,7 +65,7 @@ export class CommitDialogAdapter implements DialogAdapter {
         if (state.committing || !state.message?.trim() || !state.branch?.trim()) {
             throw new Error(`Dialog button ${JSON.stringify(button)} is disabled.`);
         }
-        await this.model.submit(underlyingButton, actionButtonLabel(underlyingButton, branchChanged));
+        await this.model.submit(underlyingButton, agentLabel(underlyingButton, branchChanged));
         return undefined;
     }
 

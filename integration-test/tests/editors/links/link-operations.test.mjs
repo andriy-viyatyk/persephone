@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { dialogText } from "../../helpers/sidebar-helpers.mjs";
+import { closePendingDialog } from "../../helpers/shell-helpers.mjs";
 import {
     activate, answerDialog, center, chooseMenuItem, cleanUp, clickElement, drag, dropOn, evaluate, expandTreeRow,
     focusTree, isModified, linkRow, linkTitles, markToasts, newToastText, openLinksPage, pressKey, readCollection,
@@ -276,6 +277,54 @@ export default [
             }).toEqual({ viewerTarget: "monaco", viewerCategory: "Work", filedCategory: "Work" });
         } finally {
             await cleanUp(ctx, source, target);
+        }
+    }),
+
+    test("Link operations: A tag typed just before Save is saved", async (ctx) => {
+        let page;
+        const button = { selector: '[data-name="edit-link-save"]', find: `document.querySelector('[data-name="edit-link-save"]')`, label: "Save" };
+        const input = '[data-name="edit-link-tags"] input';
+        const type = (text) => ctx.call("window.screen.type", [input, text], { dialog: true });
+        const closed = () => ctx.waitFor((active) => evaluate(active, `() => !${button.find}`), Boolean);
+        try {
+            page = await openCollection(ctx, "typed-tag", [link("a", "Alpha")]);
+            await rightClick(ctx, linkRow("Alpha"));
+            await chooseMenuItem(ctx, "link-edit");
+            await waitForElement(ctx, button);
+            await type("by-mouse");
+            await clickElement(ctx, button);
+            await closed();
+
+            await rightClick(ctx, linkRow("Alpha"));
+            await chooseMenuItem(ctx, "link-edit");
+            await waitForElement(ctx, button);
+            await type("by-keys");
+            await pressKey(ctx, "Escape"); // closes the suggestion list only
+            await pressKey(ctx, "Control+Enter");
+            await closed();
+
+            const [saved] = (await saveAndRead(ctx, page)).links;
+            ctx.expect(saved.tags).toEqual(["by-mouse", "by-keys"]);
+        } finally {
+            await cleanUp(ctx, page);
+        }
+    }),
+
+    test("Link operations: Tab closes the target list of the link dialog", async (ctx) => {
+        let page;
+        const state = `() => document.querySelector('[data-name="edit-link-target"]')?.dataset.state`;
+        try {
+            page = await openCollection(ctx, "tab-closes", [link("a", "Alpha")]);
+            await rightClick(ctx, linkRow("Alpha"));
+            await chooseMenuItem(ctx, "link-edit");
+            await ctx.call("window.screen.click", ['[data-name="edit-link-target"] input'], { dialog: true });
+            await ctx.waitFor((active) => evaluate(active, state), (value) => value === "open");
+            await pressKey(ctx, "Tab");
+            await ctx.waitFor((active) => evaluate(active, state), (value) => value === "closed",
+                { message: "The list stayed open after Tab" });
+        } finally {
+            await closePendingDialog(ctx);
+            await cleanUp(ctx, page);
         }
     }),
 ];

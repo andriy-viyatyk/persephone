@@ -37,7 +37,6 @@ export interface CommitResult {
 }
 
 export class CommitDialogModel extends TDialogModel<CommitDialogProps, CommitResult | undefined> {
-    private viewDisposed = false;
     onAction?: CommitAction;
 
     handleKeyDown = (event: KeyboardEvent) => {
@@ -55,7 +54,7 @@ export class CommitDialogModel extends TDialogModel<CommitDialogProps, CommitRes
     setBranch = (value: string) => this.state.update((state) => { state.branch = value; });
 
     canClose = async (result?: CommitResult): Promise<boolean> => {
-        if (this.viewDisposed) return false;
+        if (!this.isLive) return false;
         if (!result || !this.onAction) return true;
         return this.onAction(result);
     };
@@ -72,23 +71,23 @@ export class CommitDialogModel extends TDialogModel<CommitDialogProps, CommitRes
             button,
             buttonLabel,
         });
-        if (this.viewDisposed) return;
+        if (!this.isLive) return;
         if (!closed) this.state.update((draft) => { draft.committing = false; });
     };
-
-    disposeView = () => {
-        this.viewDisposed = true;
-    };
 }
 
-export function actionButtonLabel(button: string, branchChanged: boolean): string {
-    if (!branchChanged) return button;
-    if (button === DialogButton.commit) return "Create Branch & Commit";
-    if (button === DialogButton.commitAndPush) return "& Push";
-    return button;
+/** The message of an action button that creates a branch first; otherwise the button keeps its own label. */
+export function actionButtonLabelKey(button: string, branchChanged: boolean):
+    "dialogs.commitCreateBranch" | "dialogs.commitPush" | undefined {
+    if (!branchChanged) return undefined;
+    if (button === DialogButton.commit) return "dialogs.commitCreateBranch";
+    if (button === DialogButton.commitAndPush) return "dialogs.commitPush";
+    return undefined;
 }
 
-export function showCommitDialog(props: CommitDialogProps & { onAction?: CommitAction }) {
+export function showCommitDialog(
+    props: CommitDialogProps & { onAction?: CommitAction },
+): Promise<CommitResult | undefined> {
     const { onAction, ...rest } = props;
     const modelState = {
         ...defaultCommitDialogProps,
@@ -101,5 +100,5 @@ export function showCommitDialog(props: CommitDialogProps & { onAction?: CommitA
     return showDialog({
         viewId: commitDialogId,
         model,
-    }) as Promise<CommitResult | undefined>;
+    });
 }

@@ -99,12 +99,13 @@ export class ModelViewSlotHost<D extends IDialogViewData, K> extends VanillaView
         for (const slot of slots) {
             try {
                 slot.nativeView.dispose();
-                slot.root.remove();
             } catch (error) {
                 if (!hasError) {
                     hasError = true;
                     firstError = error;
                 }
+            } finally {
+                slot.root.remove();
             }
         }
         if (hasError) throw firstError;

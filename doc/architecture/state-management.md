@@ -284,10 +284,16 @@ For dialog/modal patterns with async result.
 
 ```typescript
 class MyDialog extends TDialogModel<State, Result> {
-    // close(result) resolves the result promise
+    // close(result) ends the dialog
     // canClose(result) — optional guard before closing
 }
 ```
+
+`showDialog` and `showPopper` (`api/dialogs/dialogs-state.ts`) settle a model once: the first close wins, the view is
+removed, `model.dispose()` runs and then the result promise resolves (also when a view throws while it goes).
+`showDialog` reads the result type from the model. After an `await`, a model checks `isLive`; listeners it holds are
+registered with `own()`. `runBusy(flag, work, onError)` is the busy and retry block: the flag stays set on success and
+is cleared on a failure, and the message to the user stays with the caller.
 
 ### ComponentQueue
 

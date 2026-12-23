@@ -55,7 +55,7 @@ export class TextDialogModel extends TDialogModel<TextDialogProps, TextDialogRes
     };
 }
 
-export function showTextDialog(props: TextDialogProps) {
+export function showTextDialog(props: TextDialogProps): Promise<TextDialogResult | undefined> {
     const modelState = {
         ...defaultTextDialogProps,
         ...props,
@@ -66,5 +66,5 @@ export function showTextDialog(props: TextDialogProps) {
     return showDialog({
         viewId: textDialogId,
         model,
-    }) as Promise<TextDialogResult | undefined>;
+    });
 }

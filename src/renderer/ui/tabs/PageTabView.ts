@@ -2,14 +2,12 @@ import { EditorId } from "../../../shared/editor-ids";
 import { t } from "../../../shared/i18n/t";
 import { guard } from "../../core/utils/guard";
 import { api } from "../../../ipc/renderer/api";
-import type { PageDragData } from "../../../shared/types";
-import { parseObject } from "../../core/utils/parse-utils";
 import { decodeCategoryLink } from "../../content/tree-providers/tree-provider-link";
 import { ContextMenuEvent } from "../../api/events/events";
 import { pages } from "../../api/pages";
-import { canDrag, tabIsActive, tabIsGrouped, tabMenuAvailability, tabPopoverIsOpen, tabSoundInputs } from "../../api/pages/page-tab-state";
+import { canDrag, canMoveToWindow, tabIsActive, tabIsGrouped, tabMenuAvailability, tabPopoverIsOpen, tabSoundInputs } from "../../api/pages/page-tab-state";
+import { foreignTabDragId, writeTabTransfer } from "../../api/pages/page-tab-transfer";
 import { browserSessionsStore } from "../../api/browser-sessions/session-store";
-import { appWindow } from "../../api/window";
 import { settings } from "../../api/settings";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
 import { displayPageTitle } from "../../editors/tab-title-registry";
@@ -123,12 +121,12 @@ export class PageTabView extends VanillaView<PageTabProps> {
     private soundButton: IconButtonView | undefined;
     private readonly sessionsButton: PageTabSessionsButton;
     private languageMenu: MenuHandle | undefined;
-    private focusedBeforeLanguageMenu: HTMLElement | null = null;
     private titleTooltip: TooltipAttachment | undefined;
     private pinnedTooltip: TooltipAttachment | undefined;
     private editorUnsubscribe: () => void = () => undefined;
     private workingUnsubscribe: () => void = () => undefined;
     private workingEditor: EditorModel | null = null;
+    private tabDragId: string | undefined;
     /** The page whose state the tab is bound to. A restored or recovered page replaces the
      *  PageModel under the same id, so update() must rebind when the model object changes. */
     private boundModel: PageTabProps["model"] | undefined;
@@ -545,9 +543,6 @@ export class PageTabView extends VanillaView<PageTabProps> {
         const pageId = this.props.model.id;
         pages.navigation.showPage(pageId);
         if (!wasActive) return;
-        this.focusedBeforeLanguageMenu = document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
         const anchor = event.currentTarget as Element;
         const options = {
             items: this.getLanguageMenuItems(),
@@ -555,8 +550,6 @@ export class PageTabView extends VanillaView<PageTabProps> {
             offset: [-4, 4] as [number, number],
             onClose: () => {
                 this.languageMenu = undefined;
-                this.focusedBeforeLanguageMenu?.focus();
-                this.focusedBeforeLanguageMenu = null;
             },
         };
         if (this.languageMenu) this.languageMenu.update(options);
@@ -571,8 +564,6 @@ export class PageTabView extends VanillaView<PageTabProps> {
             offset: [-4, 4],
             onClose: () => {
                 this.languageMenu = undefined;
-                this.focusedBeforeLanguageMenu?.focus();
-                this.focusedBeforeLanguageMenu = null;
             },
         });
     }
@@ -666,7 +657,7 @@ export class PageTabView extends VanillaView<PageTabProps> {
                 label: t("shell.openInNewWindow"),
                 id: "page-tab-open-in-new-window",
                 disabled: availability.detachDisabled,
-                onClick: () => api.addDragEvent(this.getDragData()),
+                onClick: () => api.addDragEvent({ kind: "detach", page: page.getDescriptor() }),
             });
         }
         if (availability.duplicate) menuItems.push({
@@ -684,14 +675,6 @@ export class PageTabView extends VanillaView<PageTabProps> {
         ctxEvent.items.push(...menuItems);
     }
 
-    private getDragData(drop = false): PageDragData {
-        return {
-            sourceWindowIndex: drop ? undefined : appWindow.windowIndex,
-            targetWindowIndex: drop ? appWindow.windowIndex : undefined,
-            page: this.props.model.getDescriptor(),
-        };
-    }
-
     private handleDragStart(event: DragEvent): void {
         const page = this.props.model;
         if (!canDrag(page)) {
@@ -699,36 +682,37 @@ export class PageTabView extends VanillaView<PageTabProps> {
             return;
         }
         setTraitDragData(event.dataTransfer!, TraitTypeId.PageTab, { key: page.id });
-        // A session-only page reorders in this window (trait data above) but cannot go to another one.
-        if (page.pinSide !== "right" && !page.isInert && !page.sessionPrivacy) event.dataTransfer!.setData("application/persephone-tab", JSON.stringify(this.getDragData()));
+        // A session-only or pinned page reorders in this window (trait data above) but cannot go to another one.
+        if (canMoveToWindow(page)) {
+            this.tabDragId = writeTabTransfer(event.dataTransfer!);
+            void api.addDragEvent({ kind: "start", dragId: this.tabDragId, page: page.getDescriptor() });
+        }
     }
 
     private handleDragEnd(event: DragEvent): void {
-        if (this.props.model.isLockedBoardPage || this.props.model.isInert || this.props.model.pinSide === "right" || this.props.model.pinned || this.props.model.sessionPrivacy) return;
+        const dragId = this.tabDragId;
+        if (!dragId) return;
+        this.tabDragId = undefined;
         const droppedOutside = event.clientX < 0
             || event.clientX > window.innerWidth
             || event.clientY < 0
             || event.clientY > window.innerHeight;
-        if (droppedOutside) {
-            const dropData = this.getDragData();
-            dropData.dropPosition = { x: event.screenX, y: event.screenY };
-            api.addDragEvent(dropData);
-        }
+        // "move": a window took the drag (or refused it on a right-pinned tab); no new window then.
+        const detach = droppedOutside && event.dataTransfer?.dropEffect === "none";
+        void api.addDragEvent({
+            kind: "end",
+            dragId,
+            dropPosition: detach ? { x: event.screenX, y: event.screenY } : undefined,
+        });
     }
 
     private handleDrop(event: DragEvent): void {
         this.dragEnterCount = 0;
         this.root.removeAttribute("data-drag-over");
         const targetId = this.props.model.id;
-        const dataStr = event.dataTransfer?.getData("application/persephone-tab");
-        const tabData = parseObject(dataStr) as { sourceWindowIndex?: number } | undefined;
-        if (this.props.mode === "right" && tabData?.sourceWindowIndex !== undefined) {
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-        }
-        if (tabData?.sourceWindowIndex !== undefined && tabData.sourceWindowIndex !== appWindow.windowIndex) {
-            api.addDragEvent(this.getDragData(true));
+        const dragId = foreignTabDragId(event.dataTransfer);
+        if (dragId) {
+            if (this.props.mode !== "right") void api.addDragEvent({ kind: "drop", dragId, targetPageId: targetId });
             event.preventDefault();
             event.stopPropagation();
             return;

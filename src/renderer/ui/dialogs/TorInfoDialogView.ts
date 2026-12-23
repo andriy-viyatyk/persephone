@@ -1,6 +1,4 @@
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
+import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { SpinnerView } from "../../uikit/Spinner/SpinnerView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
@@ -10,8 +8,6 @@ import { GlobeIcon } from "../../theme/icons";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
 import type { TorInfoDialogModel } from "../../api/dialogs/TorInfoDialog";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Button/Button.css";
-import "../../uikit/Dialog/Dialog.css";
 import "../../uikit/Spinner/Spinner.css";
 
 function formatLocation(info: { city?: string; region?: string; country?: string }): string {
@@ -19,12 +15,20 @@ function formatLocation(info: { city?: string; region?: string; country?: string
     return parts.length ? parts.join(", ") : t("dialogs.torUnknownValue");
 }
 
+function torButtons(model: TorInfoDialogModel): DialogFrameButton[] {
+    const state = model.state.get();
+    return [
+        { id: "close", cancel: true, label: t("dialogs.torClose"),
+          onClick: () => { void model.close(undefined); } },
+        { id: "reconnect", variant: "primary", label: t("dialogs.torReconnect"),
+          disabled: state.loading || state.reconnecting, hidden: state.mode !== "tor",
+          onClick: () => { void model.reconnect(); } },
+    ];
+}
+
 export class TorInfoDialogView extends VanillaView<DialogViewProps> {
     private readonly model: TorInfoDialogModel;
-    private readonly dialogView: DialogView;
-    private readonly contentView: DialogContentView;
-    private readonly spinnerView: SpinnerView;
-    private readonly closeButton: ButtonView;
+    private readonly frame: DialogFrameView;
     private readonly busyPanel: HTMLDivElement;
     private readonly busyText: HTMLSpanElement;
     private readonly infoPanel: HTMLDivElement;
@@ -39,7 +43,6 @@ export class TorInfoDialogView extends VanillaView<DialogViewProps> {
     private readonly warningElement: HTMLSpanElement;
     private readonly noteElement: HTMLSpanElement;
     private readonly geoElement: HTMLSpanElement;
-    private readonly reconnectButton: ButtonView;
 
     public constructor(props: DialogViewProps) {
         const model = props.model as TorInfoDialogModel;
@@ -129,46 +132,22 @@ export class TorInfoDialogView extends VanillaView<DialogViewProps> {
             { direction: "column", gap: "md", paddingX: "xxl", paddingY: "xl" },
             [busyPanel, infoPanel, errorElement, warningElement, noteElement, geoElement, explanationElement],
         );
-        const reconnectButton = new ButtonView({
-            variant: "primary",
-            disabled: true,
-            hidden: !isTor,
-            onClick: () => { void model.reconnect(); },
-            children: t("dialogs.torReconnect"),
-        });
-        const closeButton = new ButtonView({
-            onClick: () => { void model.close(undefined); },
-            children: t("dialogs.torClose"),
-        });
-        const buttonsPanel = createPanelElement(
-            { direction: "row", justify: "end", gap: "sm", padding: "md" },
-            [closeButton.root, reconnectButton.root],
-        );
-        const contentChildren = document.createDocumentFragment();
-        contentChildren.append(bodyPanel, buttonsPanel);
-        const icon = isTor ? TorIcon.createElement() : GlobeIcon.createElement();
-        const contentView = new DialogContentView({
+        const frame = new DialogFrameView({
+            name: "tor-info-dialog",
             title: isTor ? t("dialogs.torTitle") : t("dialogs.proxyTitle"),
-            icon,
-            onClose: () => { void model.close(undefined); },
+            icon: isTor ? TorIcon.createElement() : GlobeIcon.createElement(),
             minWidth: 460,
             maxWidth: 620,
-            children: contentChildren,
-        });
-        const dialogView = new DialogView({
-            name: "tor-info-dialog",
-            onEscape: () => { void model.close(undefined); },
-            children: contentView.root,
+            body: bodyPanel,
+            views: [spinnerView],
+            buttons: torButtons(model),
+            onCancel: () => { void model.close(undefined); },
         });
 
-        super(props, dialogView.root);
+        super(props, frame.root);
         this.model = model;
         this.isTor = isTor;
-        this.dialogView = this.child(dialogView);
-        this.contentView = this.child(contentView);
-        this.spinnerView = this.child(spinnerView);
-        this.reconnectButton = this.child(reconnectButton);
-        this.closeButton = this.child(closeButton);
+        this.frame = this.child(frame);
         this.busyPanel = busyPanel;
         this.busyText = busyText;
         this.infoPanel = infoPanel;
@@ -181,15 +160,10 @@ export class TorInfoDialogView extends VanillaView<DialogViewProps> {
         this.warningElement = warningElement;
         this.noteElement = noteElement;
         this.geoElement = geoElement;
-        this.own(model.disposeView);
     }
 
     protected onMount(): void {
-        this.spinnerView.mount();
-        this.closeButton.mount();
-        this.reconnectButton.mount();
-        this.contentView.mount();
-        this.dialogView.mount();
+        this.frame.mount();
         this.bind(this.model.state, (state) => JSON.stringify(state), () => this.syncState());
         this.syncState();
     }
@@ -231,12 +205,6 @@ export class TorInfoDialogView extends VanillaView<DialogViewProps> {
         this.geoElement.textContent = info?.geoSource
             ? t("dialogs.torGeoSource", { source: info.geoSource, route: this.isTor ? t("dialogs.torRoute") : t("dialogs.proxyRoute") })
             : "";
-        this.reconnectButton.update({
-            variant: "primary",
-            disabled: busy,
-            hidden: !this.isTor,
-            onClick: () => { void this.model.reconnect(); },
-            children: t("dialogs.torReconnect"),
-        });
+        this.frame.setButtons(torButtons(this.model));
     }
 }

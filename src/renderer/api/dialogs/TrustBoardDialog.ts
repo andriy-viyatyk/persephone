@@ -42,7 +42,7 @@ function openTrustBoardDialog(
     return showDialog({
         viewId: trustBoardDialogId,
         model,
-    }) as Promise<TrustBoardDialogResult | undefined>;
+    });
 }
 
 /** "Trust this board?" for a board that is not trusted yet. */

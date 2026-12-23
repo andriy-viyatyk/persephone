@@ -10,7 +10,7 @@ export interface OpenUrlDialogState {
 
 export type OpenUrlDialogResult = { type: "url"; value: string } | { type: "file" } | undefined;
 
-class OpenUrlDialogModel extends TDialogModel<OpenUrlDialogState, OpenUrlDialogResult> {
+export class OpenUrlDialogModel extends TDialogModel<OpenUrlDialogState, OpenUrlDialogResult> {
     handleKeyDown = (e: KeyboardEvent) => {
         // Ctrl+Enter to submit (Enter alone creates newlines in Textarea)
         if (e.key === "Enter" && e.ctrlKey) {
@@ -40,5 +40,5 @@ export function showOpenUrlDialog(): Promise<OpenUrlDialogResult> {
     return showDialog({
         viewId: openUrlDialogId,
         model,
-    }) as Promise<OpenUrlDialogResult>;
+    });
 }

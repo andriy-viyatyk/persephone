@@ -1,7 +1,8 @@
 import { Subscription } from "../../core/state/events";
 import { TGlobalState } from "../../core/state/state";
 import { isFocusInSidebar } from "../../core/utils/focus-utils";
-import type { IDialogViewData, IPopperViewData } from "./dialog-types";
+import type { TDialogModel } from "../../core/state/model";
+import type { IDialogViewData, IPopperViewData, TPopperModel } from "./dialog-types";
 
 export const dialogsState = new TGlobalState<IDialogViewData[]>([]);
 
@@ -15,33 +16,54 @@ export function isModalOpen(): boolean { return dialogsState.get().length > 0; }
 /** The one rule for editor autofocus: not while the sidebar or a modal owns the keyboard. */
 export function isPageAutoFocusBlocked(): boolean { return isModalOpen() || isFocusInSidebar(); }
 
-export async function showDialog<R>(data: IDialogViewData): Promise<R> {
-    data.internalId = crypto.randomUUID();
-    data.model.result = new Promise<R>(resolve => {
-        data.model.onClose = res => {
-            dialogsState.set(oldState => oldState.filter(item => item !== data));
-            onDialogClosed.send(undefined);
-            resolve(res as R);
-        };
-        dialogsState.set(oldState => [...oldState, data]);
-    });
+// The state type `any` is load-bearing: model classes are invariant in it (see `IDialogViewData`).
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/** `R` is read from the model. A dialog can always be dismissed, so the result may be `undefined`. */
+type DialogRequest<R> = Omit<IDialogViewData, "model"> & { model: TDialogModel<any, R> };
+type PopperRequest<R> = Omit<IPopperViewData, "model"> & { model: TPopperModel<any, R> };
 
-    return data.model.result as Promise<R>;
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** The one end of a dialog or popper: the first close wins, the view goes, the model is disposed, the promise settles. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function settleOnClose<R>(model: TDialogModel<any, R>, remove: () => void): Promise<R | undefined> {
+    return new Promise((resolve) => {
+        let settled = false;
+        model.onClose = (value) => {
+            if (settled) return;
+            settled = true;
+            try {
+                remove();
+            } finally {
+                try {
+                    model.dispose();
+                } finally {
+                    resolve(value);
+                }
+            }
+        };
+    });
 }
 
-export async function showPopper<R>(data: IPopperViewData): Promise<R> {
-    data.model.result = new Promise<R>((resolve) => {
-        data.model.onClose = (res) => {
-            const poppers = popperState.get();
-            if (poppers.includes(data)) {
-                popperState.set(poppers.filter((popper) => popper !== data));
-            }
-            resolve(res);
-        };
-        popperState.set((state) => [...state, data]);
+export async function showDialog<R>(data: DialogRequest<R>): Promise<R | undefined> {
+    data.internalId = crypto.randomUUID();
+    const result = settleOnClose(data.model, () => {
+        dialogsState.set((items) => items.filter((item) => item !== data));
+        onDialogClosed.send(undefined);
     });
+    data.model.result = result;
+    dialogsState.set((items) => [...items, data]);
+    return result;
+}
 
-    return data.model.result;
+export async function showPopper<R>(data: PopperRequest<R>): Promise<R | undefined> {
+    const result = settleOnClose(data.model, () => {
+        const poppers = popperState.get();
+        if (poppers.includes(data)) popperState.set(poppers.filter((popper) => popper !== data));
+    });
+    data.model.result = result;
+    popperState.set((items) => [...items, data]);
+    return result;
 }
 
 export const closePopper = (viewId: symbol) => {

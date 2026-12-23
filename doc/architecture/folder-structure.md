@@ -260,7 +260,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── menu-bar.ts         # MenuBarModel — reactive Menu Bar openness, folder selection, and legacy opener bridge
 │   ├── ui.ts               # IUserInterface implementation
 │   ├── dialogs/            # Dialog and app-popup models, state, types, and public show helpers
-│   │   ├── dialogs-state.ts # Dialog/popper state and close lifecycle events; isModalOpen
+│   │   ├── dialogs-state.ts # Dialog/popper state, the one end of a dialog, close events; isModalOpen
 │   │   ├── dialog-types.ts  # Shared dialog/popper data and model contracts
 │   │   ├── dialog-view-registry.ts # View ID to native dialog/popover constructor registry
 │   │   ├── showPopupMenu.ts # App popup-menu model/state and callback activation
@@ -1079,7 +1079,7 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │   ├── Popover/            # Portal-based floating element with required native contentView (replaces Popper)
 │   ├── Tooltip/            # Hover tooltip
 │   ├── HelpIcon/           # Focusable question-mark help with tooltip and accessible description
-│   ├── Dialog/             # Modal dialog
+│   ├── Dialog/             # Modal dialog; DialogFrameView.ts is the frame the app dialogs are built on
 │   ├── Notification/       # Alert / toast notification state, views, and AlertsBar
 │   ├── Progress/           # Progress overlay + screen lock
 │   ├── DataGrid/            # av-grid boundary: RenderGrid, MeasuredRowGrid, and data-grid mounting
@@ -1096,7 +1096,8 @@ editors, and UIKit are framework-free `VanillaView` classes. Native global style
 │       ├── dom-props.ts    # Native attributes/events, typed prop splitting, DOM-attribute helpers, and listener cleanup
 │       ├── list-filter.ts  # Shared list-label matching and parallel item/source filtering
 │       ├── list-navigation.ts # Shared list keyboard movement with explicit clamp/wrap options
-│       ├── focus-restore.ts # Marks synchronous focus restoration so focusin consumers can ignore it
+│       ├── focus-restore.ts # Owner of overlay focus: captureFocus/release for dialogs and menus, and the restore flag focusin consumers read
+│       ├── dropdown-focus.ts # Tells a dropdown that focus left its field and list
 │       ├── drop-target-tracker.ts # Nested drag-target counts and scheduled hover lifecycle
 │       └── slots.ts        # Neutral icon and slot-content types/resolution
 │

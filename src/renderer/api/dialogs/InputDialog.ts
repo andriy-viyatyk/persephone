@@ -1,6 +1,5 @@
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
-import { isDialogSubmitKey } from "../../uikit/Dialog/dialog-keys";
 import { alertsBarModel } from "../../uikit/Notification/AlertsBar";
 import { errMessage } from "../../../shared/utils";
 import { showDialog } from "./dialogs-state";
@@ -45,18 +44,8 @@ export interface InputResult {
     selectedOption?: string;
 }
 
-class InputDialogModel extends TDialogModel<InputDialogProps, InputResult | undefined> {
-    private closed = false;
+export class InputDialogModel extends TDialogModel<InputDialogProps, InputResult | undefined> {
     private running = false;
-
-    constructor(state: TComponentState<InputDialogProps>) {
-        super(state);
-        const close = this.close;
-        this.close = (result) => {
-            this.closed = true;
-            return close(result);
-        };
-    }
 
     /** The single way a button answers. False: the dialog stays open, or was closed meanwhile. */
     press = async (buttonId: string): Promise<boolean> => {
@@ -80,10 +69,10 @@ class InputDialogModel extends TDialogModel<InputDialogProps, InputResult | unde
             s.error = undefined;
         });
         try {
-            await submit.run(value, () => !this.closed);
-            return this.closed ? false : await this.close(result);
+            await submit.run(value, () => this.isLive);
+            return !this.isLive ? false : await this.close(result);
         } catch (error: unknown) {
-            if (this.closed) void alertsBarModel.addAlert(errMessage(error), "warning");
+            if (!this.isLive) void alertsBarModel.addAlert(errMessage(error), "warning");
             else this.state.update((s) => { s.error = errMessage(error); });
             return false;
         } finally {
@@ -92,17 +81,11 @@ class InputDialogModel extends TDialogModel<InputDialogProps, InputResult | unde
         }
     };
 
-    handleKeyDown = (e: KeyboardEvent) => {
-        if (isDialogSubmitKey(e)) {
-            e.preventDefault();
-            const state = this.state.get();
-            if (!state.buttons || state.buttons.length === 0 || (!state.allowEmpty && !state.value?.trim())) {
-                return;
-            }
-            const buttons = (state.buttons ?? []).map(normalizeDialogButton);
-            const defBt = state.defaultButton || buttons[0]?.id || DialogButton.ok;
-            void this.press(defBt);
-        }
+    /** Enter in the input. */
+    submitDefault = (): void => {
+        const state = this.state.get();
+        if (!state.buttons?.length || (!state.allowEmpty && !state.value?.trim())) return;
+        void this.press(state.defaultButton || normalizeDialogButton(state.buttons[0]).id);
     };
 
     setValue = (value: string) => {
@@ -120,7 +103,7 @@ class InputDialogModel extends TDialogModel<InputDialogProps, InputResult | unde
     };
 }
 
-export function showInputDialog(props: InputDialogProps) {
+export function showInputDialog(props: InputDialogProps): Promise<InputResult | undefined> {
     const modelState = {
         ...defaultInputDialogProps,
         ...props,
@@ -131,5 +114,5 @@ export function showInputDialog(props: InputDialogProps) {
     return showDialog({
         viewId: inputDialogId,
         model,
-    }) as Promise<InputResult | undefined>;
+    });
 }

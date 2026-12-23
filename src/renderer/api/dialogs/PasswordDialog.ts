@@ -23,7 +23,7 @@ const defaultPasswordDialogProps: PasswordDialogState = {
     error: "",
 };
 
-class PasswordDialogModel extends TDialogModel<PasswordDialogState, string> {
+export class PasswordDialogModel extends TDialogModel<PasswordDialogState, string> {
     setPassword = (password: string) => {
         this.state.update((state) => { state.password = password; state.error = ""; });
     };
@@ -48,10 +48,9 @@ class PasswordDialogModel extends TDialogModel<PasswordDialogState, string> {
         }
         void this.close(password);
     };
-
 }
 
-export function showPasswordDialog(props?: Partial<PasswordDialogProps>) {
+export function showPasswordDialog(props?: Partial<PasswordDialogProps>): Promise<string | undefined> {
     const modelState = {
         ...defaultPasswordDialogProps,
         ...props,
@@ -61,5 +60,5 @@ export function showPasswordDialog(props?: Partial<PasswordDialogProps>) {
     return showDialog({
         viewId: passwordDialogId,
         model,
-    }) as Promise<string | undefined>;
+    });
 }

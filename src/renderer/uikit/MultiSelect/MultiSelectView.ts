@@ -3,6 +3,7 @@ import { applyRestProps, clearRestListeners, createRestPropsState, cssLength, se
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import { nextElementId } from "../shared/element-id";
 import { VanillaView } from "../shared/vanilla-view";
+import { focusLeftDropdown } from "../shared/dropdown-focus";
 import { IconButtonView } from "../IconButton/IconButtonView";
 import { InputView } from "../Input/InputView";
 import { MultiListBoxView } from "../MultiListBox/MultiListBoxView";
@@ -85,7 +86,11 @@ export class MultiSelectView<T = IListBoxItem> extends VanillaView<MultiSelectVi
         return this.driver.model;
     }
 
+    /** The open list's root in the overlay layer, or null while closed. */
+    private listRoot: HTMLDivElement | null = null;
+
     protected onMount(): void {
+        this.listen(document, "focusin", this.handleDocumentFocusIn, { capture: true });
         // Built before the input, because its root is the input's `endSlot`.
         this.chevron = this.child(new IconButtonView(this.chevronProps()));
         this.chevron.mount();
@@ -114,6 +119,15 @@ export class MultiSelectView<T = IListBoxItem> extends VanillaView<MultiSelectVi
             () => this.syncChildren(),
         );
     }
+
+    private readonly handleDocumentFocusIn = (event: FocusEvent): void => {
+        if (!this.model.state.get().open) return;
+        if (focusLeftDropdown(event, this.root, this.listRoot)) this.model.onPopoverClose();
+    };
+
+    private readonly setListRoot = (root: HTMLDivElement | null): void => {
+        this.listRoot = root;
+    };
 
     protected onUpdate(props: MultiSelectViewProps<T>): void {
         this.driver.update(this.modelProps(props));
@@ -257,6 +271,7 @@ export class MultiSelectView<T = IListBoxItem> extends VanillaView<MultiSelectVi
             scroll: false,
             outsideClickIgnoreSelector:
                 `[data-type="multiselect"][data-id="${this.model.multiSelectId}"]`,
+            onFloatingRoot: this.setListRoot,
             contentView: (host) => {
                 // `PopoverFloatingView.onMount` never appends what the factory returns — it only
                 // claims and mounts it. Omit this append and the dropdown renders empty.

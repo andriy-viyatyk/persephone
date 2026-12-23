@@ -29,6 +29,11 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **The Grid keeps every CSV column.** A CSV opened directly in the Grid shows and saves all its columns. In Edit Columns, swapping or shifting keys keeps the values, and adding a column works.
 - **A failed download save loses nothing.** The old file and the finished download are both kept, and **Save again…** lets you retry while Persephone is running.
 - **Dialogs work from the keyboard.** A dialog takes focus when it opens, confirmations start on **Cancel** or **No** (unsaved changes on **Save**), Enter on **Cancel** cancels, app shortcuts wait until the dialog closes, and dialogs that had empty titles now show them. Scripts can choose the focused button with `defaultButton` in `app.ui.confirm`, and retry or drop a failed download with `app.downloads.saveAgain` and `discardDownload`.
+- **Focus returns after menus and dialogs,** to where you were typing, and Escape keeps working in a dialog after an action in it fails.
+- **A tab drops onto another window where the windows overlap,** and board and browser-session windows with many tabs show both scroll buttons.
+- **Dropdowns and popups close when expected.** Tab closes a dropdown list, and a second click on the tab's sessions button, the pipe status or the File Diff revision picker closes its popup.
+- **A typed tag or category is saved with the link,** also when you press **Save** or `Ctrl+Enter` right after typing it.
+- **Small interface fixes.** Tooltips work after you drag a file out of Explorer, list rows keep their icons, and a new notification shows even behind three errors.
 - **Ctrl+wheel zooms SVG and Mermaid previews without zooming the app.**
 - **The window close button's × is easy to see on hover.** It is now white on red in every theme, like Windows' own title bar; it used to be gray and faded into the red.
 - **Moving a tab to another window keeps its latest changes.** Unsaved text or image annotations made just before the move could be missing in the new window.

@@ -9,6 +9,7 @@ import type { GitTreeModel } from "../../components/git-tree/GitTreeModel";
 import type { RevSel } from "./FileDiffEditor";
 import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Button/Button.css";
+import { nextElementId } from "../../uikit/shared/element-id";
 
 export interface RevisionPickerViewProps {
     /** Which diff side this picker controls. `from` (left) omits the "Unstaged" option. */
@@ -74,6 +75,7 @@ export class RevisionPickerView extends VanillaView<RevisionPickerViewProps> {
     public constructor(props: RevisionPickerViewProps) {
         super(props, createContentsElement());
         const button = this.child(new ButtonView(this.buttonProps(props)));
+        button.root.dataset.id = nextElementId("file-diff-picker");
         const popover = this.child(new PopoverView(this.popoverProps(props, button.root)));
         this.button = button;
         this.popover = popover;
@@ -133,6 +135,7 @@ export class RevisionPickerView extends VanillaView<RevisionPickerViewProps> {
             name: `file-diff-picker-${props.side}-popover`,
             open: this.open,
             elementRef: anchor,
+            outsideClickIgnoreSelector: `[data-id="${anchor.dataset.id}"]`,
             onClose: this.close,
             placement: "bottom-start",
             contentView: (host) => {

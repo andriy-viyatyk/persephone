@@ -39,12 +39,13 @@ sets `display` needs a same-layer `<root-selector>[hidden] { display: none; }` c
 `DialogView` owns the shared Escape boundary. Its `onKeyDown` callback runs first for every key;
 when it calls `preventDefault()`, the dialog does not invoke `onEscape`. Otherwise an Escape key
 prevents the browser default and invokes `onEscape`, while other keys only reach `onKeyDown`.
-Dialog-specific Enter behavior may remain on the input, and dialogs embedding Monaco may keep
+A dialog on `DialogFrameView` passes `onSubmit` for Enter; dialogs embedding Monaco may keep
 their own keyboard boundary when the generic contract would interfere with editor handling.
 
-When a transient surface restores the element that was focused before it opened, call
-`restoreFocus()` from [`uikit/shared/focus-restore.ts`](../../src/renderer/uikit/shared/focus-restore.ts)
-instead of calling `element.focus()` directly. This marks the synchronous `focusin` event as
+Dialogs and menus give focus back themselves through `captureFocus()` in
+[`uikit/shared/focus-restore.ts`](../../src/renderer/uikit/shared/focus-restore.ts); callers keep no copy. A new
+surface that takes the focus uses `captureFocus()`; any other restore calls `restoreFocus()` instead of
+`element.focus()`. This marks the synchronous `focusin` event as
 programmatic so focus-based consumers such as tooltips do not treat teardown as a new user action.
 
 Native attribute props are compatibility surfaces, not permission to forward every browser

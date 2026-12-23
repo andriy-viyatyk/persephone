@@ -242,7 +242,8 @@ export class PageTabsView extends VanillaView<object> {
         this.showScrollButtons = next;
         if (next) {
             this.root.insertBefore(this.scrollLeftButton.root, this.wrapper);
-            this.root.insertBefore(this.scrollRightButton.root, this.addButton.root);
+            // Not before the add button: board and session windows do not attach it.
+            this.wrapper.after(this.scrollRightButton.root);
         } else {
             this.scrollLeftButton.root.remove();
             this.scrollRightButton.root.remove();

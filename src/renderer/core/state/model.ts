@@ -68,6 +68,8 @@ export interface IDialogModel<T = unknown, R = unknown> extends IModel<T> {
     onClose?: (result: R | undefined) => void;
 }
 
+type BooleanKey<T> = { [K in keyof T]-?: T[K] extends boolean ? K : never }[keyof T];
+
 export class TDialogModel<T = unknown, R = unknown>
     extends TModel<T>
     implements IDialogModel<T, R>
@@ -92,6 +94,26 @@ export class TDialogModel<T = unknown, R = unknown>
     result: Promise<R | undefined> = Promise.resolve(undefined);
     canClose?: (r?: R) => boolean | Promise<boolean> = undefined;
     onClose?: (result: R | undefined) => void = undefined;
+
+    /**
+     * Run `work` with `state[flag]` set; a second call while it is set does nothing. The flag stays set on success
+     * (`work` closes the dialog). On a failure it is cleared and `onError` tells the user, unless the dialog is gone.
+     */
+    protected async runBusy(flag: BooleanKey<T>, work: () => Promise<void>, onError: (error: unknown) => void): Promise<void> {
+        if (this.state.get()[flag]) return;
+        this.setFlag(flag, true);
+        try {
+            await work();
+        } catch (error) {
+            if (!this.isLive) return;
+            onError(error);
+            this.setFlag(flag, false);
+        }
+    }
+
+    private setFlag(flag: keyof T, value: boolean): void {
+        this.state.update((draft) => { (draft as Record<keyof T, unknown>)[flag] = value; });
+    }
 }
 
 export class TComponentModel<T, P> extends TModel<T> {

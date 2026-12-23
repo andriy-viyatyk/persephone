@@ -181,7 +181,7 @@ export interface IAlert {
     readonly message: string;
     /** Time when the alert was created, as milliseconds since Unix epoch. */
     readonly createdAt: number;
-    /** Whether this alert is among the first three alerts currently rendered. */
+    /** Whether this alert is drawn: the first three, plus a newest non-error toast behind them. */
     readonly visible: boolean;
 }
 
@@ -242,7 +242,8 @@ export interface IUserInterface {
 
     /**
      * Show a toast notification.
-     * Resolves with `"clicked"` if the user clicks the notification, or `undefined` if dismissed.
+     * Resolves with `"clicked"` if the user clicks the notification, or `undefined` if dismissed,
+     * or if a newer toast pushed it out of the full bar.
      * Can be used fire-and-forget (ignore the returned promise) or awaited for interaction.
      *
      * @example

@@ -130,4 +130,18 @@ export default [
             await evaluate("async () => { await window.__session.close(); }");
         });
     }, OPTIONS),
+
+    test("a second click on the tab's sessions button closes its popover", async (ctx) => {
+        await withSessionBoard(ctx, async (_server, evaluate) => {
+            await evaluate(openSession, { url: `${DECLARED}/page` });
+            const button = '[data-name="tab-sessions"]';
+            const open = () => ctx.app.window.screen.evaluate(
+                "() => Boolean(document.querySelector('[data-name=\"tab-sessions-popover\"]'))");
+            await ctx.app.window.screen.click(button);
+            await ctx.waitFor(open, Boolean);
+            await ctx.app.window.screen.click(button);
+            await ctx.waitFor(open, (shown) => !shown);
+            await evaluate("async () => { await window.__session.close(); }");
+        });
+    }, OPTIONS),
 ];

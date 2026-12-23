@@ -1,5 +1,4 @@
 import { TComponentModel } from "../../core/state/model";
-import type { Cleanup } from "../../../shared/disposable-store";
 import { exceedsMaxDepth, getPathSuggestions, PathSuggestion } from "./suggestions";
 import { nextActiveIndex } from "../shared/list-navigation";
 import type { PathInputProps } from "./PathInputProps";
@@ -48,7 +47,6 @@ export class PathInputModel extends TComponentModel<PathInputState, PathInputPro
 
     suggestions: PathSuggestion[] = [];
     private suggestionsDeps: [string, string[], string | undefined, number | undefined] | undefined;
-    private blurTimer: Cleanup | undefined;
 
     private suggestionsChanged = (props: PathInputProps): boolean => {
         const nextDeps: [string, string[], string | undefined, number | undefined] = [
@@ -135,27 +133,22 @@ export class PathInputModel extends TComponentModel<PathInputState, PathInputPro
     };
 
     onInputBlur = () => {
-        // 150ms grace so suggestion-row mouse clicks (and the Tab fall-through)
-        // get a chance to set selectionMade before the commit fires.
-        this.blurTimer?.();
-        this.blurTimer = this.schedule.timeout(150, () => {
-            this.blurTimer = undefined;
-            if (this.selectionMade || this.escapeCancelled) {
-                this.selectionMade = false;
-                this.escapeCancelled = false;
-                return;
-            }
-            if (!this.inputRef?.contains(document.activeElement)) {
-                this.state.update((s) => {
-                    s.open = false;
-                });
-                this.props.onBlur?.(this.props.value);
-            }
+        // Commit at once: a press on Save blurs the field and clicks before any timer could run.
+        // The window losing focus also fires `blur`, but the field stays the active element.
+        if (this.inputRef === document.activeElement) return;
+        if (this.selectionMade || this.escapeCancelled) {
+            this.selectionMade = false;
+            this.escapeCancelled = false;
+            return;
+        }
+        this.state.update((s) => {
+            s.open = false;
         });
+        this.props.onBlur?.(this.props.value);
     };
 
-    onRowMouseDown = (e: MouseEvent) => {
-        // Prevent the input from losing focus when a row is clicked.
+    onListMouseDown = (e: MouseEvent) => {
+        // A press on the list keeps the focus in the input.
         e.preventDefault();
     };
 
@@ -177,6 +170,18 @@ export class PathInputModel extends TComponentModel<PathInputState, PathInputPro
         const { open, activeIndex } = this.state.get();
         const { disabled, readOnly, value } = this.props;
         const sep = this.props.separator ?? "/";
+
+        // Ctrl+Enter submits the host form: commit the typed text first and let the event bubble.
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && (!open || activeIndex == null)) {
+            if (!disabled && !readOnly && value !== "") {
+                this.selectionMade = true;
+                this.state.update((s) => {
+                    s.open = false;
+                });
+                this.props.onBlur?.(value);
+            }
+            return;
+        }
 
         if (!open) {
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -256,8 +261,6 @@ export class PathInputModel extends TComponentModel<PathInputState, PathInputPro
     }
 
     dispose = (): void => {
-        this.blurTimer?.();
-        this.blurTimer = undefined;
         this.rowRefs.clear();
         this.inputRef = null;
     }

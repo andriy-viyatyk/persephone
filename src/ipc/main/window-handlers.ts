@@ -1,7 +1,7 @@
 import { BrowserWindow, type IpcMainEvent } from "electron";
 import type { CreateBoardShortcutRequest, WindowApi, WindowCloseResolution } from "../contracts/window";
 import type { WindowDisplayTarget } from "../api-param-types";
-import type { PageDragData } from "../../shared/types";
+import type { TabDragRequest } from "../../shared/types";
 import { openWindows } from "../../main/open-windows";
 import { trayService } from "../../main/tray-service";
 import { openBoardWindowRequest, openNewWindow } from "../../main/launch-dispatch";
@@ -54,7 +54,11 @@ export function initWindowHandlers(): void {
         getWindowPages: async () => openWindows.getWindowPages(),
         showWindowPage: async (_event: IpcMainEvent, windowIndex: number, pageId: string) =>
             openWindows.showWindowPage(windowIndex, pageId),
-        addDragEvent: async (_event: IpcMainEvent, dragData: PageDragData) => dragModel.addDragEvent(dragData)
+        addDragEvent: async (event: IpcMainEvent, request: TabDragRequest) => {
+            // -1: a browser-session window or a closing one. Ignored without an error (the renderer does not wait).
+            const senderIndex = openWindows.getWindowIndex(BrowserWindow.fromWebContents(event.sender));
+            if (senderIndex >= 0) dragModel.handle(senderIndex, request);
+        }
     }, {
         windowReady: { policy: requireAppWindow, deny: () => new Error("permission-denied") },
     });

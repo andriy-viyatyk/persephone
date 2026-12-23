@@ -151,4 +151,56 @@ export default [
         ctx.expect(element("header-snip-button").visible).toBe(true);
         ctx.expect(element("mcp-indicator").visible).toBe(true);
     }),
+
+    test("Recent Files rows keep their icons while the list is filtered", async (ctx) => {
+        const folder = ctx.fixture("us-2493/icons");
+        const names = ["a", "b", "c", "d"].map((letter) => `us2493-icon-${letter}.txt`);
+        const screen = ctx.app.window.screen;
+        const filter = async (text, rows) => {
+            // The opening menu moves the focus itself, and an empty search box closes when it loses the
+            // focus: until the text is in, Ctrl+F is repeated.
+            await ctx.waitFor(async (active) => {
+                const typed = await active.app.window.screen.evaluate(`() => {
+                    const input = document.querySelector('[data-name="file-list-search-input"] input');
+                    if (!input) {
+                        document.querySelector('[data-type="file-list"]')?.focus();
+                        return false;
+                    }
+                    input.value = ${JSON.stringify(text)};
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                    return true;
+                }`);
+                if (!typed) await screen.pressKey("Control+f");
+                return typed;
+            }, Boolean, { message: "The Recent Files search box did not open" });
+            const icons = await ctx.waitFor((active) => active.app.window.screen.evaluate(`() =>
+                [...document.querySelectorAll('[data-name="file-list"] [data-type="list-item"]')]
+                    .filter((row) => row.checkVisibility({ checkVisibilityCSS: true }))
+                    .map((row) => row.querySelector('[data-part="icon"]').childElementCount)`),
+                (value) => value.length === rows);
+            ctx.expect(icons).toEqual(Array(rows).fill(1));
+        };
+        try {
+            await ctx.app.fs.mkdir(folder);
+            for (const name of names) {
+                await ctx.app.fs.write(`${folder}/${name}`, "x\n");
+                const page = await ctx.app.pages.openFile(`${folder}/${name}`);
+                await ctx.app.pages.closePage(page.id);
+            }
+            // The list reads the recent files once, when it opens; the adds are queued behind the opens.
+            await ctx.waitFor(
+                (active) => active.script('return String(app.recent.files.filter((file) => file.includes("us2493-icon")).length);'),
+                (count) => count === "4", { message: "The four files did not reach Recent Files" });
+            await ctx.app.window.menuBar.open("recent-files");
+            await ctx.waitFor((active) => active.app.window.screen.evaluate(
+                "() => Boolean(document.querySelector('[data-name=\\\"file-list\\\"]'))"), Boolean);
+            await filter("us2493-icon", 4);
+            for (const name of names) {
+                await filter(name, 1);
+                await filter("us2493-icon", 4);
+            }
+        } finally {
+            await ctx.app.window.menuBar.close();
+        }
+    }),
 ];

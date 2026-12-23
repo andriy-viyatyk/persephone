@@ -142,6 +142,11 @@ export function attachTooltip(
     const position = (): void => {
         const root = floatingRoot;
         if (!root || disposed || !open) return;
+        // Closed through the hide timer: `position` also runs inside `autoUpdate`'s own setup.
+        if (!trigger.isConnected) {
+            scheduleHide();
+            return;
+        }
 
         const generation = ++positionGeneration;
         const placement = options.placement ?? DEFAULT_PLACEMENT;
@@ -171,7 +176,8 @@ export function attachTooltip(
         showTimer = window.setTimeout(() => {
             showTimer = undefined;
             // Re-check at fire time — an overlay may have opened during the show delay.
-            if (disposed || options.disabled || isEmptyContent(options.content) || isSuppressed(trigger)) return;
+            if (disposed || !trigger.isConnected || options.disabled
+                || isEmptyContent(options.content) || isSuppressed(trigger)) return;
 
             open = true;
             const claimed = tooltipRegistry.open(id, trigger, close);
@@ -224,7 +230,8 @@ export function attachTooltip(
         if (open && overlayRegistry.isSuppressed(trigger)) close();
     };
     const onTooltipRegistryChange = (): void => {
-        if (open && tooltipRegistry.isDragging()) close();
+        // `close()` also cancels a pending show, when nothing is open yet.
+        if (tooltipRegistry.isDragging()) close();
     };
 
     trigger.addEventListener("mouseenter", onMouseEnter);

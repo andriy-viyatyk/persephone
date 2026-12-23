@@ -131,7 +131,7 @@ export default [
 
             await press(ctx, "Escape");
             await waitForNoDialog(ctx);
-            // No live-focus check here: this menu leaves the focus on the body even when no dialog follows (UI-B9).
+            // No live-focus check here: the right-click on a tab already leaves focus on the body.
         } finally {
             await closePendingDialog(ctx);
             for (const pageId of pageIds) await closeShellPage(ctx, pageId);

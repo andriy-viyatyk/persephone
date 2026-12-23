@@ -24,21 +24,19 @@ export interface TorInfoDialogState {
 }
 
 export class TorInfoDialogModel extends TDialogModel<TorInfoDialogState, void> {
-    private viewDisposed = false;
-
     postCreate = () => {
         void this.load();
     };
 
     private load = async (): Promise<string> => {
-        if (this.viewDisposed) return "";
+        if (!this.isLive) return "";
         this.state.update((state) => { state.loading = true; });
         const { mode, partition } = this.state.get();
         const info: TorIpInfo = mode === "tor"
             ? await ipcRenderer.invoke(TorChannel.checkIp, partition)
             // A proxy has no Tor verdict; `isTor: null` keeps one state shape for the view.
             : { isTor: null, ...await ipcRenderer.invoke(BrowserNetworkChannel.checkIp, partition) };
-        if (this.viewDisposed) return "";
+        if (!this.isLive) return "";
         this.state.update((state) => {
             state.info = info;
             state.loading = false;
@@ -48,7 +46,7 @@ export class TorInfoDialogModel extends TDialogModel<TorInfoDialogState, void> {
 
     reconnect = async () => {
         const state = this.state.get();
-        if (this.viewDisposed || state.mode !== "tor" || state.reconnecting || state.loading) return;
+        if (!this.isLive || state.mode !== "tor" || state.reconnecting || state.loading) return;
 
         const previousIp = state.info?.ip ?? "";
         this.state.update((draft) => {
@@ -60,7 +58,7 @@ export class TorInfoDialogModel extends TDialogModel<TorInfoDialogState, void> {
             TorChannel.restart,
             state.partition,
         );
-        if (this.viewDisposed) return;
+        if (!this.isLive) return;
 
         if (!result.success) {
             this.state.update((draft) => {
@@ -71,7 +69,7 @@ export class TorInfoDialogModel extends TDialogModel<TorInfoDialogState, void> {
         }
 
         const newIp = await this.load();
-        if (this.viewDisposed) return;
+        if (!this.isLive) return;
         this.state.update((draft) => {
             draft.reconnecting = false;
             if (!newIp) {
@@ -82,10 +80,6 @@ export class TorInfoDialogModel extends TDialogModel<TorInfoDialogState, void> {
                 draft.note = "tor-new-exit-node";
             }
         });
-    };
-
-    disposeView = () => {
-        this.viewDisposed = true;
     };
 }
 
@@ -98,7 +92,7 @@ export function showBrowserNetworkInfoDialog(partition: string, proxyLabel: stri
     return openInfoDialog("proxy", partition, proxyLabel);
 }
 
-function openInfoDialog(mode: TorInfoDialogState["mode"], partition: string, proxyLabel: string) {
+function openInfoDialog(mode: TorInfoDialogState["mode"], partition: string, proxyLabel: string): Promise<void> {
     const model = new TorInfoDialogModel(
         new TComponentState<TorInfoDialogState>({
             mode,
@@ -115,5 +109,5 @@ function openInfoDialog(mode: TorInfoDialogState["mode"], partition: string, pro
         model,
     });
     model.postCreate?.();
-    return result as Promise<void>;
+    return result;
 }

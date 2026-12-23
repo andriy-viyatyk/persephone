@@ -108,6 +108,11 @@ export function canBeginDetach(page: PageModel): boolean {
     return !page.isLockedBoardPage && !page.isInert && !page.sessionPrivacy;
 }
 
+/** A tab drag may carry this page to another window. */
+export function canMoveToWindow(page: PageModel): boolean {
+    return canBeginDetach(page) && page.pinSide === undefined;
+}
+
 export function canDuplicateModel(page?: PageModel): page is PageModel {
     return Boolean(page?.mainEditor) && !page?.isInert && !page?.sessionPrivacy;
 }

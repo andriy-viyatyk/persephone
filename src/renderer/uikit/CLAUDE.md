@@ -236,11 +236,13 @@ Applies to: **all components that render a blocking modal overlay.**
 
 When the modal opens:
 - Move focus to the first focusable element inside, skipping the header (the close button). `DialogView` does this
-  after paint; pass `initialFocus` to name another element, or return the dialog root to focus no button
+  after paint; pass `initialFocus` to name another element, or return the dialog root to focus no button. A dialog built on `DialogFrameView` does not take the first focusable
+  element: it focuses the button marked `cancel`, or no button; name another with `initialFocus`
 - Enter submits only from a single-line text input: test keys with `isDialogSubmitKey`
-  (`uikit/Dialog/dialog-keys.ts`); buttons handle Enter themselves
+  (`uikit/Dialog/dialog-keys.ts`); `DialogFrameView` does this when the dialog passes `onSubmit`; buttons handle Enter
+  themselves
 - Tab / Shift+Tab cycle only within the modal
-- On close, return focus to the element that was focused before the modal opened
+- On close, return focus to the element that was focused before the modal opened (`DialogView` does this through `captureFocus`; do not add a copy)
 
 Does **not** apply to non-modal side panels or popovers that do not block background interaction.
 
@@ -399,7 +401,9 @@ Import `VanillaView`, `KeyedList`, and `SubtreeSwap` directly from their files u
 - `dispose()` is idempotent and disposes owned children first, then registered resources in FIFO
   order, then `onDispose()`. It attempts the complete cleanup snapshot and rethrows the first
   error afterward. Registration order is load-bearing. It makes the view inert but does not remove
-  `root`; the adapter or structural helper that attached the root owns detachment.
+  `root`; the adapter or structural helper that attached the root owns detachment. A `VanillaView`
+  claimed with `child()` leaves its parent's list when it is disposed; use `releaseChild()` when the
+  root must be detached as well, and for an owned view that is not a `VanillaView`.
 - `bind()` is legal from `onMount()` onward. It applies once immediately, then subscribes, and
   returns an idempotent release handle. A binding to a fixed state source may rely on final view
   disposal; when the source can be replaced, retain the handle and release it before binding the

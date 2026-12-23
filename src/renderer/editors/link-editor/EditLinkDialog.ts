@@ -134,5 +134,5 @@ export function showEditLinkDialog(options: ShowEditLinkDialogOptions = {}): Pro
     return showDialog({
         viewId: editLinkDialogId,
         model,
-    }) as Promise<EditLinkResult>;
+    });
 }

@@ -146,7 +146,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | File copy and move operations for local tree providers (`isAlreadyInFolder` is the "already there" rule) | `/src/renderer/api/copy-files.ts` |
 | Renderer file and directory watchers | `/src/renderer/api/file-watcher.ts` |
 | State primitives         | `/src/renderer/core/state/`                        |
-| Vanilla view lifecycle and ownership (`VanillaView`, `IOwnedView`, `IMountableView`, guarded `bind`/`listen` with early-release handles, owner-bound scheduling, `ownSubscription`, FIFO cleanup, and single-owner claims) | `/src/renderer/uikit/shared/vanilla-view.ts` |
+| Vanilla view lifecycle and ownership (`VanillaView`, `IOwnedView`, `IMountableView`, guarded `bind`/`listen` with early-release handles, owner-bound scheduling, `ownSubscription`, FIFO cleanup, single-owner claims, and a disposed child leaving its owner) | `/src/renderer/uikit/shared/vanilla-view.ts` |
 | Keyed DOM reconciliation (duplicate-safe keyed records, cursor-based minimal moves, reusable `clear`, and inert `dispose`) | `/src/renderer/uikit/shared/keyed-list.ts` |
 | Conditional subtree ownership (stable `PropertyKey` keys, replacement-before-disposal, and root detachment) | `/src/renderer/uikit/shared/subtree-swap.ts` |
 | Shared repaint input diffing (separate row, global, and local prop keys by identity) | `/src/renderer/uikit/shared/repaint-tracker.ts` |
@@ -157,10 +157,11 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Shared DOM id allocation for generated component elements | `/src/renderer/uikit/shared/element-id.ts` |
 | Native slot-content bridge (`SlotContent`; host ownership and superseded cleanup) | `/src/renderer/uikit/shared/fill-slot.ts` |
 | Native attributes/events and DOM-prop helpers (`applyRestProps`, targeted `setRestProp`, `setOrRemoveAttr`, `toggleAttr`, `cssLength`; `splitProps` plus `CompleteKeys` checks component-owned prop key tuples) | `/src/renderer/uikit/shared/dom-props.ts` |
+| Dropdown focus rule (`focusLeftDropdown`: focus left both the field and its floating list, so the dropdown closes) | `/src/renderer/uikit/shared/dropdown-focus.ts` |
 | Shared list filtering (`matchLabel` and parallel item/source filtering) | `/src/renderer/uikit/shared/list-filter.ts` |
 | Shared list keyboard navigation (clamp/wrap choice, page movement, enabled-row scan, and empty-active-row rules) | `/src/renderer/uikit/shared/list-navigation.ts` |
-| Transient-surface focus restoration (`restoreFocus` marks synchronous programmatic focus and `isRestoringFocus` lets `focusin` consumers distinguish it from user focus) | `/src/renderer/uikit/shared/focus-restore.ts` |
-| Component model lifecycle (initial prop pump, explicit `mount`/`update`/`dispose`, model-owned cleanup, and derive-on-write fields) | `/src/renderer/core/state/model.ts` |
+| Overlay focus owner (`captureFocus` / `release` keeps the stack of open dialogs and menus; `restoreFocus` marks programmatic focus for `isRestoringFocus`) | `/src/renderer/uikit/shared/focus-restore.ts` |
+| Component and dialog model lifecycle (initial prop pump, explicit `mount`/`update`/`dispose`, model-owned cleanup, derive-on-write fields, `TDialogModel.runBusy`) | `/src/renderer/core/state/model.ts` |
 | Component command mailbox | `/src/renderer/core/state/ComponentQueue.ts`      |
 | "Latest request wins" helper for async loads (`LatestRequest`) | `/src/renderer/core/utils/latest-request.ts` |
 | State dispatch boundary (module-global depth, FIFO `afterDispatch()` queue, and error-isolated drain) | `/src/renderer/core/state/dispatch.ts` |
@@ -359,11 +360,12 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Native left and right tab strips plus shared tab view (keyed DOM reuse, zone-specific drag/reorder behavior, popover toggle, and activation scroll projection) | `/src/renderer/ui/tabs/PageTabsView.ts`, `/src/renderer/ui/tabs/RightPageTabsView.ts`, `/src/renderer/ui/tabs/PageTabView.ts` |
 | Editor-specific localized page-tab title formatters | `/src/renderer/editors/tab-title-registry.ts`, `/src/renderer/editors/*/*-tab-title.ts` |
 | Page-tab shared contract (tab props, sizing constants, and menu/drag support helpers) | `/src/renderer/ui/tabs/PageTab.ts` |
-| Dialog/popper state and synchronous close events (`isModalOpen` / `isPageAutoFocusBlocked`: app shortcuts and editor autofocus stand down behind a modal) | `/src/renderer/api/dialogs/dialogs-state.ts` |
+| Dialog/popper state and the one end of a dialog or popper (first close wins, `model.dispose()`, then the promise settles); `isModalOpen` / `isPageAutoFocusBlocked` | `/src/renderer/api/dialogs/dialogs-state.ts` |
 | Dialog/popper data and model contracts | `/src/renderer/api/dialogs/dialog-types.ts` |
 | Dialog/popper view registry | `/src/renderer/api/dialogs/dialog-view-registry.ts` |
 | Confirmation and input dialog models (`initialConfirmationButton` picks the focused button, the one that changes nothing unless `defaultButton` names another; InputDialog `submit` runs work before closing and keeps the dialog open with the error) | `/src/renderer/api/dialogs/ConfirmationDialog.ts`, `/src/renderer/api/dialogs/InputDialog.ts` |
 | Dialog Enter rule (`isDialogSubmitKey`: Enter submits only from a single-line text input) | `/src/renderer/uikit/Dialog/dialog-keys.ts` |
+| Dialog frame (title, body, footer buttons, first focus on the cancel button or none, Escape, X, Enter) | `/src/renderer/uikit/Dialog/DialogFrameView.ts` |
 | Shared keyed dialog/popper slot lifecycle | `/src/renderer/ui/dialogs/ModelViewSlotHost.ts` |
 | Native dialog/popper hosts and shell-time registration | `/src/renderer/ui/dialogs/DialogsView.ts`, `/src/renderer/ui/dialogs/poppers/PoppersView.ts`, `/src/renderer/ui/dialogs/register-dialog-views.ts` |
 | Application popup-menu model/state and callback activation | `/src/renderer/api/dialogs/showPopupMenu.ts` |
@@ -946,7 +948,7 @@ Related maps: [folder-structure.md](folder-structure.md) for the directory tree,
 | Board resource scopes in main (`BoardScope` base with the scope table; `BoardConnectionScope` per frame, `BoardOwnerScope` per board editor; log-and-continue cleanup, `add`/`addOnce`) | `/src/main/board-host/BoardScope.ts`, `/src/main/board-host/BoardConnectionScope.ts`, `/src/main/board-host/BoardOwnerScope.ts` |
 | Board process-job retention (busy-owner retention, per-port sink disposal, whole-owner and host reaping) | `/src/main/board-host/BoardJobRetention.ts` |
 | Board page owner lifetime and cross-window hand-off (owner release runs the owner scope, transit deadline and restored-owner confirmation) | `/src/main/board-host/BoardOwnerLifetime.ts` (also `boardOwnerIds`) |
-| Generic cross-window page move (any page kind; calls `BoardOwnerLifetime.beginTransfer` for board owners) | `/src/main/page-move.ts`, `/src/main/drag-model.ts` |
+| Generic cross-window page move (any page kind; calls `BoardOwnerLifetime.beginTransfer` for board owners) | `/src/main/page-move.ts`, `/src/main/drag-model.ts`, `/src/renderer/api/pages/page-tab-transfer.ts` |
 | Board id vocabulary and frame key (`BoardOwnerId`, `BoardFrameSessionId`, `PageId`, `BoardFrameTab`, `BoardFrameKey`; `boardFrameKey`, `boardTabOfView`, `boardSecondaryPanelId` are the only constructors; no key is parsed) | `/src/shared/board/board-ids.ts` |
 | Board var request parsing (`parseBoardVarRequest` for service settings requests; per-method renderer request policy in `RENDERER_REQUEST_POLICY`) | `/src/shared/board/board-var-request.ts`, `/src/main/module-service/board-settings-adapter.ts` |
 | Plain board page predicate (`isPlainBoardPage`) and browser-session tab options (`sessionBrowserOptions`) | `/src/renderer/editors/board/board-page-source.ts`, `/src/renderer/api/browser-sessions/session-browser-options.ts` |

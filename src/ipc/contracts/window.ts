@@ -1,5 +1,5 @@
 import type { TimeoutExemptions } from "../timeout-exemptions";
-import type { PageDragData, WindowPages } from "../../shared/types";
+import type { TabDragRequest, WindowPages } from "../../shared/types";
 import type { IWindowDisplay, IWindowMoveResult, WindowDisplayTarget } from "../api-param-types";
 import type { EventObject } from "./event-object";
 
@@ -37,7 +37,7 @@ export interface WindowApi {
     openNewWindow: (filePath?: string) => Promise<number>;
     getWindowPages: () => Promise<WindowPages[]>;
     showWindowPage: (windowIndex: number, pageId: string) => Promise<void>;
-    addDragEvent: (event: PageDragData) => Promise<void>;
+    addDragEvent: (request: TabDragRequest) => Promise<void>;
     resetZoom: () => Promise<void>;
 }
 

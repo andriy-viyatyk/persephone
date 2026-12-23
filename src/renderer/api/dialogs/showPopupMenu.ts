@@ -4,7 +4,6 @@ import type { MenuItem } from "../../uikit/Menu";
 import { CopyIcon, CursorIcon, EmptyIcon } from "../../theme/icons";
 import { TComponentState } from "../../core/state/state";
 import { toClipboard } from "../clipboard";
-import { restoreFocus } from "../../uikit/shared/focus-restore";
 import { api } from "../../../ipc/renderer/api";
 import { t } from "../../../shared/i18n/t";
 
@@ -187,9 +186,6 @@ export const showAppPopupMenu = async (
     // (e.g. right-click inside a webview goes through IPC, not DOM).
     closePopper(showAppPopupMenuId);
 
-    // Save focused element to restore after menu closes
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-
     const state = new TComponentState(defaultAppPopupMenuState);
     state.update((s) => {
         s.x = x;
@@ -208,7 +204,4 @@ export const showAppPopupMenu = async (
         viewId: showAppPopupMenuId,
         model,
     });
-
-    // Restore focus after menu closes
-    if (previouslyFocused) restoreFocus(previouslyFocused);
 };

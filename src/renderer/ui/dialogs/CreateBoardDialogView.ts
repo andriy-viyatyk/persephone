@@ -1,41 +1,32 @@
-import { TDialogModel } from "../../core/state/model";
-import { focusAfterPaint } from "../../core/utils/scheduling";
+import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
 import { InputView } from "../../uikit/Input/InputView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { fpJoin } from "../../core/utils/file-path";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import type { CreateBoardDialogState, CreateBoardResult } from "../../api/dialogs/CreateBoardDialog";
+import type { CreateBoardDialogModel } from "../../api/dialogs/CreateBoardDialog";
 import { t } from "../../../shared/i18n/t";
-import "../../uikit/Button/Button.css";
-import "../../uikit/Dialog/Dialog.css";
 
-type CreateBoardDialogModel = TDialogModel<CreateBoardDialogState, CreateBoardResult> & {
-    handleKeyDown(event: KeyboardEvent): void;
-    setFolder(value: string): void;
-    setName(value: string): void;
-    browse(): Promise<void>;
-    submit(): Promise<void>;
-    disposeView(): void;
-};
+function createBoardButtons(model: CreateBoardDialogModel): DialogFrameButton[] {
+    const state = model.state.get();
+    return [
+        { id: "cancel", name: "create-board-cancel", cancel: true, label: t("dialogs.buttonCancel"),
+          onClick: () => { void model.close(undefined); } },
+        { id: "create", name: "create-board-submit", variant: "primary", label: t("dialogs.buttonCreate"),
+          disabled: !state.folder.trim() || !state.name.trim() || state.creating,
+          onClick: () => { void model.submit(); } },
+    ];
+}
 
 export class CreateBoardDialogView extends VanillaView<DialogViewProps> {
     private readonly model: CreateBoardDialogModel;
-    private readonly dialogView: DialogView;
-    private readonly contentView: DialogContentView;
+    private readonly frame: DialogFrameView;
     private readonly folderInput: InputView;
     private readonly nameInput: InputView;
-    private readonly browseButton: ButtonView;
-    private readonly cancelButton: ButtonView;
-    private readonly createButton: ButtonView;
     private readonly statusElement: HTMLSpanElement;
     private readonly statusPanel: HTMLDivElement;
-    private folderElement: HTMLInputElement | undefined;
-    private nameElement: HTMLInputElement | undefined;
 
     public constructor(props: DialogViewProps) {
         const model = props.model as CreateBoardDialogModel;
@@ -85,63 +76,31 @@ export class CreateBoardDialogView extends VanillaView<DialogViewProps> {
             statusPanel.append(statusElement);
         }
 
-        const cancelButton = new ButtonView({
-            name: "create-board-cancel",
-            onClick: () => { void model.close(undefined); },
-            children: t("dialogs.buttonCancel"),
-        });
-        const createButton = new ButtonView({
-            name: "create-board-submit",
-            variant: "primary",
-            disabled: !state.folder.trim() || !state.name.trim() || state.creating,
-            onClick: () => { void model.submit(); },
-            children: t("dialogs.buttonCreate"),
-        });
-        const buttonsPanel = createPanelElement(
-            { direction: "row", justify: "end", gap: "sm", padding: "md" },
-            [cancelButton.root, createButton.root],
-        );
-        const contentChildren = document.createDocumentFragment();
-        contentChildren.append(statusPanel, buttonsPanel);
-        const contentView = new DialogContentView({
+        const frame = new DialogFrameView({
+            name: "create-board-dialog",
             title: state.title ?? t("dialogs.createBoardTitle"),
             icon: "board",
-            onClose: () => { void model.close(undefined); },
             width: 520,
-            children: contentChildren,
-        });
-        const dialogView = new DialogView({
-            name: "create-board-dialog",
-            autoFocus: false,
-            onKeyDown: (event) => model.handleKeyDown(event),
-            onEscape: () => { void model.close(undefined); },
-            children: contentView.root,
+            body: statusPanel,
+            views: [folderInput, nameInput, browseButton],
+            buttons: createBoardButtons(model),
+            onCancel: () => { void model.close(undefined); },
+            onSubmit: () => { void model.submit(); },
+            initialFocus: () => (model.state.get().folder.trim() ? nameInput : folderInput)
+                .root.querySelector<HTMLInputElement>("input"),
         });
 
-        super(props, dialogView.root);
+        super(props, frame.root);
         this.model = model;
-        this.dialogView = this.child(dialogView);
-        this.contentView = this.child(contentView);
-        this.folderInput = this.child(folderInput);
-        this.nameInput = this.child(nameInput);
-        this.browseButton = this.child(browseButton);
-        this.cancelButton = this.child(cancelButton);
-        this.createButton = this.child(createButton);
+        this.frame = this.child(frame);
+        this.folderInput = folderInput; // owned by the frame
+        this.nameInput = nameInput; // owned by the frame
         this.statusElement = statusElement;
         this.statusPanel = statusPanel;
-        this.own(model.disposeView);
     }
 
     protected onMount(): void {
-        this.folderInput.mount();
-        this.nameInput.mount();
-        this.browseButton.mount();
-        this.cancelButton.mount();
-        this.createButton.mount();
-        this.contentView.mount();
-        this.dialogView.mount();
-        this.folderElement = this.folderInput.root.querySelector<HTMLInputElement>("input") ?? undefined;
-        this.nameElement = this.nameInput.root.querySelector<HTMLInputElement>("input") ?? undefined;
+        this.frame.mount();
         this.bind(this.model.state, (state) => state.folder, (folder) => {
             this.folderInput.update({
                 name: "create-board-folder",
@@ -151,7 +110,7 @@ export class CreateBoardDialogView extends VanillaView<DialogViewProps> {
                 onChange: this.model.setFolder,
             });
             this.syncStatus();
-            this.syncCreateButton();
+            this.frame.setButtons(createBoardButtons(this.model));
         });
         this.bind(this.model.state, (state) => state.name, (name) => {
             this.nameInput.update({
@@ -162,13 +121,11 @@ export class CreateBoardDialogView extends VanillaView<DialogViewProps> {
                 onChange: this.model.setName,
             });
             this.syncStatus();
-            this.syncCreateButton();
+            this.frame.setButtons(createBoardButtons(this.model));
         });
         this.bind(this.model.state, (state) => state.creating, () => {
-            this.syncCreateButton();
+            this.frame.setButtons(createBoardButtons(this.model));
         });
-        const hasFolder = !!this.model.state.get().folder.trim();
-        this.own(focusAfterPaint(hasFolder ? this.nameElement : this.folderElement));
     }
 
     private syncStatus(): void {
@@ -180,16 +137,5 @@ export class CreateBoardDialogView extends VanillaView<DialogViewProps> {
         } else {
             this.statusElement.remove();
         }
-    }
-
-    private syncCreateButton(): void {
-        const state = this.model.state.get();
-        this.createButton.update({
-            name: "create-board-submit",
-            variant: "primary",
-            disabled: !state.folder.trim() || !state.name.trim() || state.creating,
-            onClick: () => { void this.model.submit(); },
-                children: t("dialogs.buttonCreate"),
-        });
     }
 }

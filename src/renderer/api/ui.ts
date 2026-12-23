@@ -15,7 +15,7 @@ import type {
 } from "./types/ui";
 import type { IAiHighlightApi } from "ai-vision/dom";
 import { installHighlightOverlay } from "ai-vision/dom";
-import { alertsBarModel, maxAlerts } from "../uikit/Notification/AlertsBar";
+import { alertsBarModel, visibleAlerts } from "../uikit/Notification/AlertsBar";
 import type { AlertData } from "../uikit/Notification/AlertItem";
 import { showConfirmationDialog } from "./dialogs/ConfirmationDialog";
 import { showInputDialog } from "./dialogs/InputDialog";
@@ -23,12 +23,14 @@ import { showPasswordDialog } from "./dialogs/PasswordDialog";
 import { showTextDialog } from "./dialogs/TextDialog";
 
 export function listAlerts(): IAlert[] {
-    return alertsBarModel.state.get().alerts.map((alert, index) => ({
+    const all = alertsBarModel.state.get().alerts;
+    const shown = visibleAlerts(all);
+    return all.map((alert) => ({
         key: alert.key,
         type: alert.type,
         message: alert.message,
         createdAt: alert.createdAt,
-        visible: index < maxAlerts,
+        visible: shown.includes(alert),
     }));
 }
 

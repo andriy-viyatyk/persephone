@@ -19,7 +19,6 @@ interface DialogDemoProps {
     minWidth?: number;
     maxWidth?: number;
     height?: number;
-    autoFocus?: boolean;
 }
 
 interface DialogBodyProps {
@@ -137,7 +136,6 @@ class DialogBranchView extends VanillaView<DialogBranchProps> {
         const content = new DialogContentView(contentProps);
         const dialog = new DialogView({
             position: this.props.position ?? "center",
-            autoFocus: this.props.autoFocus ?? true,
             onBackdropClick: this.props.onClose,
             onKeyDown: this.props.onKeyDown,
             children: content.root,
@@ -172,7 +170,6 @@ class DialogBranchView extends VanillaView<DialogBranchProps> {
         });
         this.dialogView?.update({
             position: props.position ?? "center",
-            autoFocus: props.autoFocus ?? true,
             onBackdropClick: props.onClose,
             onKeyDown: props.onKeyDown,
             children: this.contentView?.root,
@@ -348,6 +345,5 @@ export const dialogStory: Story<DialogDemoProps> = {
         { name: "minWidth", type: "number", default: 360, min: 0, max: 1200, step: 20, label: "Min width" },
         { name: "maxWidth", type: "number", default: 600, min: 0, max: 1200, step: 20, label: "Max width" },
         { name: "height", type: "number", default: 0, min: 0, max: 800, step: 20, label: "Height (0 = auto)" },
-        { name: "autoFocus", type: "boolean", default: true, label: "Auto-focus on open" },
     ],
 };

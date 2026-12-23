@@ -203,7 +203,11 @@ Remove one highlight by its `id`, or all highlights when omitted. Returns the nu
 
 ### notify(message, type?) → `Promise<string | undefined>`
 
-Show a toast notification. Returns `"clicked"` if the user clicks it, or `undefined` if dismissed.
+Show a toast notification. Returns `"clicked"` if the user clicks it, or `undefined` if dismissed,
+or if a newer toast pushed it out of the full bar.
+
+The bar draws three toasts. Error and persistent toasts are never pushed out; behind three of them a
+new info, success or warning toast is drawn fourth.
 
 Type: `"info"` (default) · `"success"` · `"warning"` · `"error"`
 
@@ -228,10 +232,11 @@ succeeded.
 
 ### list() → `IAlert[]`
 
-Returns every alert still held by the notification bar in insertion order. The first three alerts
-in the returned list have `visible: true`; later returned alerts are held but are not currently
-rendered. The bar may evict older non-error alerts when it is full. Each entry has `key`, `type`,
-`message`, `createdAt` (milliseconds since the Unix epoch), and `visible`.
+Returns every alert still held by the notification bar in insertion order. `visible: true` marks the
+drawn toasts: the first three, plus a newest non-error toast behind them; other returned alerts are
+held but not drawn. When the bar is full, an older info, success or warning toast that is not
+persistent is pushed out, and its `notify()` promise resolves `undefined`. Each entry has `key`,
+`type`, `message`, `createdAt` (milliseconds since the Unix epoch), and `visible`.
 
 ### count(type?) → `number`
 

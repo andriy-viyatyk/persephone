@@ -3,6 +3,7 @@ import { applyRestProps, clearRestListeners, createRestPropsState, cssLength, se
 import { createComponentModelDriver, type ComponentModelDriver } from "../../core/state/model";
 import { nextElementId } from "../shared/element-id";
 import { VanillaView } from "../shared/vanilla-view";
+import { focusLeftDropdown } from "../shared/dropdown-focus";
 import { uikitText } from "../shared/uikit-text";
 import { IconButtonView } from "../IconButton/IconButtonView";
 import { InputView } from "../Input/InputView";
@@ -94,7 +95,11 @@ export class SelectView<T = IListBoxItem> extends VanillaView<SelectViewProps<T>
         return this.driver.model;
     }
 
+    /** The open list's root in the overlay layer, or null while closed. */
+    private listRoot: HTMLDivElement | null = null;
+
     protected onMount(): void {
+        this.listen(document, "focusin", this.handleDocumentFocusIn, { capture: true });
         // Built before the input, because its root is the input's `endSlot`. `IconButtonView.mount`
         // installs listeners and a tooltip attachment; it measures nothing, so mounting it while
         // detached is safe.
@@ -132,6 +137,15 @@ export class SelectView<T = IListBoxItem> extends VanillaView<SelectViewProps<T>
             () => this.syncChildren(),
         );
     }
+
+    private readonly handleDocumentFocusIn = (event: FocusEvent): void => {
+        if (!this.model.state.get().open) return;
+        if (focusLeftDropdown(event, this.root, this.listRoot)) this.model.onPopoverClose();
+    };
+
+    private readonly setListRoot = (root: HTMLDivElement | null): void => {
+        this.listRoot = root;
+    };
 
     protected onUpdate(props: SelectViewProps<T>): void {
         this.driver.update(this.modelProps(props));
@@ -270,6 +284,7 @@ export class SelectView<T = IListBoxItem> extends VanillaView<SelectViewProps<T>
             onResize: this.model.onPopoverResize,
             outsideClickIgnoreSelector:
                 `[data-type="select"][data-id="${this.model.selectId}"]`,
+            onFloatingRoot: this.setListRoot,
             contentView: (host) => {
                 // `ListBoxView`'s constructor builds its own detached root and
                 // `PopoverFloatingView.onMount` never appends what the factory returns — it only

@@ -292,8 +292,11 @@ export class HeaderQuickSettingsPopoverView extends VanillaView<HeaderQuickSetti
     protected onUpdate(props: HeaderQuickSettingsPopoverProps): void {
         const closing = this.previousOpen && !props.open;
         this.previousOpen = props.open;
+        const active = document.activeElement;
+        const ownsFocus = !active || active === document.body
+            || Boolean(active.closest('[data-name="header-quick-settings"]'));
         this.popover.update(this.popoverProps(props));
-        if (closing) restoreFocus(props.anchor);
+        if (closing && ownsFocus) restoreFocus(props.anchor);
     }
 
     private popoverProps(props: HeaderQuickSettingsPopoverProps): PopoverViewProps {

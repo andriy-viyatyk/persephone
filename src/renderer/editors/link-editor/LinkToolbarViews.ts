@@ -8,7 +8,6 @@ import type { InputProps } from "../../uikit/Input/InputView";
 import { openMenu, type MenuHandle, type MenuItem } from "../../uikit/Menu";
 import type { IconName } from "../../theme/icon-registry";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import { restoreFocus } from "../../uikit/shared/focus-restore";
 import { LinkEditor, type LinkEditorState } from "./LinkEditor";
 import type { LinkViewMode } from "./linkTypes";
 import { t } from "../../../shared/i18n/t";
@@ -146,7 +145,6 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private clearButton: IconButtonView | undefined;
     private stateSubscription: (() => void) | undefined;
     private menu: MenuHandle | undefined;
-    private previousFocus: Element | null = null;
 
     public constructor(props: { model: LinkEditor }) {
         super(props, createContentsElement());
@@ -277,7 +275,6 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
     private readonly openViewModeMenu = (event: MouseEvent): void => {
         if (!(event.currentTarget instanceof Element)) return;
         this.closeMenu();
-        this.previousFocus = document.activeElement;
         this.menu = openMenu(event.currentTarget, {
             items: this.viewModeMenuItems(this.model.getViewMode()),
             placement: "bottom-start",
@@ -288,14 +285,11 @@ export class LinkActionView extends VanillaView<{ model: LinkEditor }> {
 
     private readonly handleMenuClose = (): void => {
         this.menu = undefined;
-        if (this.previousFocus instanceof HTMLElement) restoreFocus(this.previousFocus);
-        this.previousFocus = null;
     };
 
     private closeMenu(): void {
         this.menu?.dispose();
         this.menu = undefined;
-        this.previousFocus = null;
     }
 }
 

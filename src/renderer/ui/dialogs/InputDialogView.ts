@@ -1,44 +1,33 @@
-import { TDialogModel } from "../../core/state/model";
-import { focusAfterPaint } from "../../core/utils/scheduling";
-import { ButtonView, type ButtonViewProps } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
+import { DialogFrameView, type DialogFrameButton } from "../../uikit/Dialog/DialogFrameView";
 import { InputView } from "../../uikit/Input/InputView";
 import { RadioGroupView } from "../../uikit/RadioGroup/RadioGroupView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
-import { KeyedList } from "../../uikit/shared/keyed-list";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import type { InputDialogProps, InputResult } from "../../api/dialogs/InputDialog";
-import "../../uikit/Button/Button.css";
-import "../../uikit/Dialog/Dialog.css";
+import type { InputDialogModel } from "../../api/dialogs/InputDialog";
 import "../../uikit/RadioGroup/RadioGroup.css";
 import { dialogButtonLabel, type DialogButtonDefinition } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 
-type InputDialogModel = TDialogModel<InputDialogProps, InputResult | undefined> & {
-    handleKeyDown(event: KeyboardEvent): void;
-    setValue(value: string): void;
-    setSelectedOption(option: string): void;
-    press(button: string): Promise<boolean>;
-};
-
-type DialogButtonViewItem = { index: number; button: DialogButtonDefinition };
+function frameButtons(model: InputDialogModel): DialogFrameButton[] {
+    const state = model.state.get();
+    return ((state.buttons ?? []) as DialogButtonDefinition[]).map((button) => ({
+        id: button.id,
+        label: dialogButtonLabel(button),
+        disabled: Boolean(state.busy) && state.submit?.button === button.id,
+        onClick: () => { void model.press(button.id); },
+    }));
+}
 
 export class InputDialogView extends VanillaView<DialogViewProps> {
     private readonly model: InputDialogModel;
-    private readonly dialogView: DialogView;
-    private readonly contentView: DialogContentView;
+    private readonly frame: DialogFrameView;
     private readonly inputView: InputView;
-    private inputElement: HTMLInputElement | undefined;
     private readonly messageElement: HTMLSpanElement;
-    private readonly buttonsPanel: HTMLDivElement;
     private readonly inputPanel: HTMLDivElement;
     private errorElement: HTMLSpanElement | undefined;
     private readonly radioGroupView: RadioGroupView | undefined;
-    private readonly buttonList: KeyedList<DialogButtonViewItem, number, HTMLButtonElement>;
-    private readonly buttonViews = new Map<HTMLButtonElement, ButtonView>();
 
     public constructor(props: DialogViewProps) {
         const model = props.model as InputDialogModel;
@@ -71,65 +60,32 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
             );
         }
 
-        const buttonsPanel = createPanelElement(
-            { direction: "row", justify: "end", gap: "sm", padding: "md" },
-            [],
-        );
-        const contentChildren = document.createDocumentFragment();
-        contentChildren.append(inputPanel);
-        if (radioPanel) contentChildren.append(radioPanel);
-        contentChildren.append(buttonsPanel);
-        const contentView = new DialogContentView({
+        const frame = new DialogFrameView({
+            name: "input-dialog",
             title: state.title ?? t("dialogs.inputTitle"),
             icon: "confirm",
-            onClose: () => { void model.close(undefined); },
             minWidth: 340,
             maxWidth: 800,
-            children: contentChildren,
-        });
-        const dialogView = new DialogView({
-            name: "input-dialog",
-            autoFocus: false,
-            onKeyDown: (event) => model.handleKeyDown(event),
-            onEscape: () => { void model.close(undefined); },
-            children: contentView.root,
+            body: radioPanel ? [inputPanel, radioPanel] : inputPanel,
+            views: radioGroupView ? [inputView, radioGroupView] : [inputView],
+            buttons: frameButtons(model),
+            onCancel: () => { void model.close(undefined); },
+            onSubmit: model.submitDefault,
+            initialFocus: () => inputView.root.querySelector<HTMLInputElement>("input"),
+            selectInitial: () => model.state.get().selectAll,
         });
 
-        super(props, dialogView.root);
+        super(props, frame.root);
         this.model = model;
-        this.dialogView = this.child(dialogView);
-        this.contentView = this.child(contentView);
-        this.inputView = this.child(inputView);
+        this.frame = this.child(frame);
+        this.inputView = inputView; // owned by the frame
         this.messageElement = messageElement;
-        this.buttonsPanel = buttonsPanel;
         this.inputPanel = inputPanel;
-        this.radioGroupView = radioGroupView ? this.child(radioGroupView) : undefined;
-        this.buttonList = new KeyedList(this.buttonsPanel, {
-            keyOf: (button) => button.index,
-            create: (button) => {
-                const view = new ButtonView(this.buttonProps(button.index, button.button));
-                view.mount();
-                this.buttonViews.set(view.root as HTMLButtonElement, view);
-                return view.root as HTMLButtonElement;
-            },
-            update: (element, button) => {
-                this.buttonViews.get(element)?.update(this.buttonProps(button.index, button.button));
-            },
-            remove: (element) => {
-                this.buttonViews.get(element)?.dispose();
-                this.buttonViews.delete(element);
-            },
-        });
+        this.radioGroupView = radioGroupView; // owned by the frame
     }
 
     protected onMount(): void {
-        this.inputView.mount();
-        this.inputElement = this.inputView.root.querySelector<HTMLInputElement>("input") ?? undefined;
-        this.radioGroupView?.mount();
-        this.contentView.mount();
-        this.own(() => this.buttonList.dispose());
-        this.syncButtons((this.model.state.get().buttons ?? []) as DialogButtonDefinition[]);
-        this.dialogView.mount();
+        this.frame.mount();
         this.bind(this.model.state, (state) => state.message, (message) => {
             this.messageElement.textContent = message;
         });
@@ -137,12 +93,12 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
         this.bind(this.model.state, (state) => state.error ?? "", (error) => this.syncError(error));
         this.bind(this.model.state, (state) => state.busy ?? false, (busy) => {
             this.syncInput();
-            this.syncButtons((this.model.state.get().buttons ?? []) as DialogButtonDefinition[]);
+            this.frame.setButtons(frameButtons(this.model));
             // The pressed button is now disabled and would lose the focus; Escape must keep working meanwhile.
-            if (busy) this.inputElement?.focus();
+            if (busy) this.inputView.root.querySelector<HTMLInputElement>("input")?.focus();
         });
-        this.bind(this.model.state, (state) => state.buttons ?? [], (buttons) => {
-            this.syncButtons(buttons as DialogButtonDefinition[]);
+        this.bind(this.model.state, (state) => state.buttons, () => {
+            this.frame.setButtons(frameButtons(this.model));
         });
         if (this.radioGroupView) {
             this.bind(this.model.state, (state) => state.selectedOption ?? "", (value) => {
@@ -157,9 +113,6 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
                 });
             });
         }
-        this.own(focusAfterPaint(this.inputElement, {
-            select: () => this.model.state.get().selectAll,
-        }));
     }
 
     private syncInput(): void {
@@ -184,18 +137,5 @@ export class InputDialogView extends VanillaView<DialogViewProps> {
             this.inputPanel.append(this.errorElement);
         }
         this.errorElement.textContent = error;
-    }
-
-    private syncButtons(buttons: DialogButtonDefinition[]): void {
-        this.buttonList.update(buttons.map((button, index) => ({ button, index })));
-    }
-
-    private buttonProps(index: number, button: DialogButtonDefinition): ButtonViewProps {
-        const state = this.model.state.get();
-        return {
-            disabled: Boolean(state.busy) && state.submit?.button === button.id,
-            onClick: () => { void this.model.press(button.id); },
-            children: dialogButtonLabel(button),
-        };
     }
 }

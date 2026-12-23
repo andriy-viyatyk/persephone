@@ -115,6 +115,8 @@ repeats nothing. A confirmation starts on **Cancel** or **No**, **Unsaved Change
 **Save**, and a question with other button labels starts on no button. App shortcuts and the mouse
 back/forward buttons do nothing while a dialog is open; F12 and zoom still work.
 
+When a dialog or menu closes, the keyboard goes back to where it was before, unless you have moved it somewhere else.
+
 ## Application dialogs
 
 The script-facing UI operations `ui.confirm`, `ui.input`, `ui.password`, and `ui.textDialog` open

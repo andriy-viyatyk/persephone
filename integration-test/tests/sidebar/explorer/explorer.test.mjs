@@ -642,4 +642,28 @@ export default [
             await closeExplorerFixture(ctx, fixture);
         }
     }),
+
+    test("a cancelled file row drag leaves tooltips working", async (ctx) => {
+        const fixture = await openExplorerFixture(ctx, "us-2493/tooltips", { "drag.txt": "x\n" });
+        const screen = ctx.app.window.screen;
+        try {
+            await explorerRowRefs(ctx, ["drag.txt"]);
+            await screen.evaluate(`() => {
+                const view = document.querySelector('[data-type="tree-provider-view"]');
+                const row = [...view.querySelectorAll('[role="treeitem"]')]
+                    .find((item) => item.textContent.trim().endsWith("drag.txt"));
+                view.addEventListener("dragstart", (event) => event.preventDefault(), { capture: true, once: true });
+                row.dispatchEvent(new DragEvent("dragstart",
+                    { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
+            }`);
+            await screen.hover('[data-name="explorer-collapse-all"]');
+            await ctx.waitFor(
+                (active) => active.app.window.screen.evaluate("() => Boolean(document.querySelector('[data-type=\"tooltip\"]'))"),
+                Boolean, { message: "No tooltip after a cancelled drag" });
+        } finally {
+            // Releases the flag on unfixed code, so later tests keep their tooltips.
+            await screen.evaluate("() => document.dispatchEvent(new DragEvent('dragend'))");
+            await closeExplorerFixture(ctx, fixture);
+        }
+    }),
 ];

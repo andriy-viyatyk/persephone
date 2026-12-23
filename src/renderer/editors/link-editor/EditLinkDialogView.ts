@@ -1,6 +1,4 @@
-import { ButtonView } from "../../uikit/Button/ButtonView";
-import { DialogContentView } from "../../uikit/Dialog/DialogContentView";
-import { DialogView } from "../../uikit/Dialog/DialogView";
+import { DialogFrameView } from "../../uikit/Dialog/DialogFrameView";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { InputView } from "../../uikit/Input/InputView";
 import { PathInputView } from "../../uikit/PathInput/PathInputView";
@@ -21,8 +19,6 @@ import { resolveRoutedSrc } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
 import type { EditLinkDialogModel } from "./EditLinkDialog";
 import type { DialogViewProps } from "../../api/dialogs/dialog-view-registry";
-import "../../uikit/Button/Button.css";
-import "../../uikit/Dialog/Dialog.css";
 import "../../uikit/Input/Input.css";
 import "../../uikit/PathInput/PathInput.css";
 import "../../uikit/Select/Select.css";
@@ -246,7 +242,6 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
             value: state.linkTitle,
             onChange: this.model.setTitle,
             placeholder: t("links.linkTitlePlaceholder"),
-            autoFocus: true,
             size: "sm",
         }));
         const hrefView = this.mountChild(new InputView({
@@ -313,41 +308,25 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
         this.own(() => this.previewSwap.dispose());
         this.own(() => this.discoveredImagesSwap.dispose());
 
-        const cancelButton = this.mountChild(new ButtonView({
-            name: "edit-link-cancel",
-            onClick: () => { void this.model.close(undefined); },
-            children: t("common.cancel"),
-        }));
-        const saveButton = this.mountChild(new ButtonView({
-            name: "edit-link-save",
-            variant: "primary",
-            onClick: this.model.save,
-            children: t("dialogs.buttonSave"),
-        }));
-        const footer = createPanelElement(
-            { direction: "row", justify: "end", gap: "sm", padding: "md" },
-            [cancelButton.root, saveButton.root],
-        );
-        const contentChildren = document.createDocumentFragment();
-        contentChildren.append(bodyPanel, footer);
-        const contentView = this.child(new DialogContentView({
+        const frame = this.child(new DialogFrameView({
+            name: "edit-link-dialog",
             title: state.dialogTitle,
             icon: "rename",
-            onClose: () => { void this.model.close(undefined); },
             minWidth: 500,
             maxWidth: 700,
-            children: contentChildren,
+            body: bodyPanel,
+            buttons: [
+                { id: "cancel", name: "edit-link-cancel", cancel: true, label: t("common.cancel"),
+                  onClick: () => { void this.model.close(undefined); } },
+                { id: "save", name: "edit-link-save", variant: "primary", label: t("dialogs.buttonSave"),
+                  onClick: this.model.save },
+            ],
+            onCancel: () => { void this.model.close(undefined); },
+            onKeyDown: this.model.handleKeyDown,
+            initialFocus: () => titleView.root,
         }));
-        const dialogView = this.child(new DialogView({
-            name: "edit-link-dialog",
-            onKeyDown: (event) => this.model.handleKeyDown(event),
-            onEscape: () => { void this.model.close(undefined); },
-            autoFocus: false,
-            children: contentView.root,
-        }));
-        this.root.append(dialogView.root);
-        contentView.mount();
-        dialogView.mount();
+        this.root.append(frame.root);
+        frame.mount();
 
         this.bind(this.model.state, (value) => value, (nextState) => this.syncState(nextState));
     }
@@ -380,7 +359,6 @@ export class EditLinkDialogView extends VanillaView<DialogViewProps> {
             value: state.linkTitle,
             onChange: this.model.setTitle,
             placeholder: t("links.linkTitlePlaceholder"),
-            autoFocus: true,
             size: "sm",
         });
         this.hrefView.update({

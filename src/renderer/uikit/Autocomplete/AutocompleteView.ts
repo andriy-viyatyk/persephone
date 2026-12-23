@@ -4,6 +4,7 @@ import { createComponentModelDriver, type ComponentModelDriver } from "../../cor
 import { nextElementId } from "../shared/element-id";
 import { fillSlot, type SlotContent } from "../shared/fill-slot";
 import { VanillaView } from "../shared/vanilla-view";
+import { focusLeftDropdown } from "../shared/dropdown-focus";
 import { InputView } from "../Input/InputView";
 import { ListBoxView } from "../ListBox/ListBoxView";
 import { PopoverView, type PopoverViewProps } from "../Popover/PopoverView";
@@ -192,7 +193,11 @@ export class AutocompleteView extends VanillaView<AutocompleteViewProps> {
         return this.driver.model;
     }
 
+    /** The open list's root in the overlay layer, or null while closed. */
+    private listRoot: HTMLDivElement | null = null;
+
     protected onMount(): void {
+        this.listen(document, "focusin", this.handleDocumentFocusIn, { capture: true });
         this.input = this.child(new InputView(this.inputProps()));
         this.root.append(this.input.root);
         this.input.mount();
@@ -216,6 +221,15 @@ export class AutocompleteView extends VanillaView<AutocompleteViewProps> {
             () => this.syncChildren(),
         );
     }
+
+    private readonly handleDocumentFocusIn = (event: FocusEvent): void => {
+        if (!this.model.state.get().open) return;
+        if (focusLeftDropdown(event, this.root, this.listRoot)) this.model.onPopoverClose();
+    };
+
+    private readonly setListRoot = (root: HTMLDivElement | null): void => {
+        this.listRoot = root;
+    };
 
     protected onUpdate(props: AutocompleteViewProps): void {
         this.driver.update(this.modelProps(props));
@@ -316,6 +330,7 @@ export class AutocompleteView extends VanillaView<AutocompleteViewProps> {
             scroll: false,
             outsideClickIgnoreSelector:
                 `[data-type="autocomplete"][data-id="${this.model.autocompleteId}"]`,
+            onFloatingRoot: this.setListRoot,
             contentView: (host) => {
                 // No `host.append` here: the content view adopts the host as its root, which is how
                 // its two children stay direct children of the popover.

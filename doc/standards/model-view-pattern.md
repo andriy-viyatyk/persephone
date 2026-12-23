@@ -280,7 +280,9 @@ error is rethrown after the full cleanup snapshot. If `onMount()` throws, the ba
 registered children/resources, marks the view inert, skips `onDispose()` for the half-built view,
 and rethrows the original mount error; a failed instance cannot be retried. The base makes the
 view inert but does not detach its root; the adapter or structural helper that attached the root
-owns detachment.
+owns detachment. A `VanillaView` claimed with `child()` leaves its parent's list when it is
+disposed; use `releaseChild()` when the root must be detached as well, and for an owned view that is
+not a `VanillaView`.
 
 Both `VanillaView` and `TModel` own a `DisposableStore`. A helper that belongs to an owner may use a
 dedicated `owner.disposables.child()` store so its cleanup occupies one stable slot in the parent's

@@ -30,7 +30,7 @@ const defaultConfirmationDialogProps: ConfirmationDialogProps = {
     buttons: [dialogButton(DialogButton.yes), dialogButton(DialogButton.cancel)],
 };
 
-export function showConfirmationDialog(props: ConfirmationDialogProps) {
+export function showConfirmationDialog(props: ConfirmationDialogProps): Promise<string | undefined> {
     const modelState = {
         ...defaultConfirmationDialogProps,
         ...props,
@@ -42,5 +42,5 @@ export function showConfirmationDialog(props: ConfirmationDialogProps) {
     return showDialog({
         viewId: confirmationDialogId,
         model,
-    }) as Promise<string>;
+    });
 }

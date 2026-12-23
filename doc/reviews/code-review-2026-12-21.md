@@ -229,7 +229,8 @@ Small direct fixes. They do not wait for the refactoring that later removes the 
   B13 to B18. BRW-B8 does not exist on the pinned Electron.
 - **2.3 Script runs: done** in [EPIC-261](../epics/EPIC-261.md): SCR-1, SCR-2 and SCR-3, with all open SCR-B bugs (B1, B2, B4 to B6, B8 to
   B13). SCR-4 and SCR-5 were not needed for them.
-- **2.4 Dialogs and focus:** UI-1, UI-2, UI-4.
+- **2.4 Dialogs and focus: done** in [EPIC-262](../epics/EPIC-262.md): UI-1, UI-2 and UI-4, with all open UI-B bugs (B5 to B16). The publish
+  dialog keeps its own scaffolding. (UI-B1 to B4: done in EPIC-253.)
 - **2.5 App and service lifecycle:** MAIN-1, PLAT-1, PLAT-2, CORE-8.
 - **2.6 Working-copy Git:** MAIN-2, EDT-4. Fixes silent failures and non-ASCII names.
 - **2.7 Automation sessions and actions:** AUT-1, AUT-5.
@@ -453,12 +454,12 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [UI-B2](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Global shortcuts work behind an open modal dialog |
 | [UI-B3](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Enter on Cancel submits the dialog |
 | [UI-B4](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-253) | Four dialogs show an empty title |
-| [UI-B5](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | Dragging a file out of the Explorer tree switches off all tooltips |
-| [UI-B6](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | A tab dropped on an overlapping window does nothing |
-| [UI-B7](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | A tag typed just before Save is lost |
-| [UI-B8](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | Tab leaves a dropdown open |
-| [UI-B11](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | Closed tabs stay in memory |
-| [UI-B13](code-review-2026-12-21/10-uikit-shell.md) | Medium | Confirmed | Toast messages are dropped without being shown, and their promise never settles |
+| [UI-B5](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-262) | Dragging a file out of the Explorer tree switches off all tooltips |
+| [UI-B6](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-262) | A tab dropped on an overlapping window does nothing |
+| [UI-B7](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-262) | A tag typed just before Save is lost |
+| [UI-B8](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-262) | Tab leaves a dropdown open |
+| [UI-B11](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-262) | Closed tabs stay in memory |
+| [UI-B13](code-review-2026-12-21/10-uikit-shell.md) | Medium | Fixed (EPIC-262) | Toast messages are dropped without being shown, and their promise never settles |
 | [MAIN-B10](code-review-2026-12-21/01-main-services.md) | Low | Fixed (EPIC-257) | A failed save of `openWindows.json` leaves a window that cannot be closed |
 | [MAIN-B11](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | After a cancelled quit, close-to-tray stops working |
 | [MAIN-B14](code-review-2026-12-21/01-main-services.md) | Low | Confirmed | Two videos opened at the same moment break the video server |
@@ -507,12 +508,12 @@ Severity and status are the area report's own. §2 says which ones were checked 
 | [EDT-B20](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | `persephone.var.show()` fails when the variables file is open in another editor |
 | [EDT-B21](code-review-2026-12-21/09-editors-tools.md) | Low | Confirmed | Failures in Browser Profiles settings are silent |
 | [EDT-B22](code-review-2026-12-21/09-editors-tools.md) | Low | Fixed (EPIC-258) | Folder View `refresh()` does not refresh the page |
-| [UI-B9](code-review-2026-12-21/10-uikit-shell.md) | Low | Confirmed | After a context-menu dialog closes, keyboard focus is lost |
-| [UI-B10](code-review-2026-12-21/10-uikit-shell.md) | Low | Confirmed | Closing one of two dialogs takes focus from the other |
-| [UI-B12](code-review-2026-12-21/10-uikit-shell.md) | Low | Confirmed | File icons can go blank in virtual lists |
-| [UI-B14](code-review-2026-12-21/10-uikit-shell.md) | Low | Confirmed | The scroll-right button is missing in board windows with many tabs |
-| [UI-B15](code-review-2026-12-21/10-uikit-shell.md) | Low | Confirmed | The sessions button of a tab cannot close its popover |
-| [UI-B16](code-review-2026-12-21/10-uikit-shell.md) | Low | Plausible | A tooltip can open at the window corner after its control is gone |
+| [UI-B9](code-review-2026-12-21/10-uikit-shell.md) | Low | Fixed (EPIC-262) | After a context-menu dialog closes, keyboard focus is lost |
+| [UI-B10](code-review-2026-12-21/10-uikit-shell.md) | Low | Fixed (EPIC-262) | Closing one of two dialogs takes focus from the other |
+| [UI-B12](code-review-2026-12-21/10-uikit-shell.md) | Low | Fixed (EPIC-262) | File icons can go blank in virtual lists |
+| [UI-B14](code-review-2026-12-21/10-uikit-shell.md) | Low | Fixed (EPIC-262) | The scroll-right button is missing in board windows with many tabs |
+| [UI-B15](code-review-2026-12-21/10-uikit-shell.md) | Low | Fixed (EPIC-262) | The sessions button of a tab cannot close its popover |
+| [UI-B16](code-review-2026-12-21/10-uikit-shell.md) | Low | Fixed (EPIC-262) | A tooltip can open at the window corner after its control is gone |
 
 ## Appendix B: all refactorings
 

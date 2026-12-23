@@ -535,8 +535,8 @@ During user actions:              throw, let caller handle
 
 When a tab is dragged to another window:
 
-1. **Tab drag** — `PageTab.handleDragEnd()` detects the drop landed outside the window bounds. Sends `PageDragData` to the main process via `api.addDragEvent()`.
-2. **Main process** — `DragModel` collects drag events (debounced 100ms) from source and target windows, then calls `movePageToWindow()` in [`open-windows.ts`](../../src/main/open-windows.ts).
+1. **Tab drag** — the source announces the drag to main at `dragstart` (`api.addDragEvent`, kind `start`, with a random `dragId` and the page descriptor). The drag data carries only the source window index and `dragId` ([`page-tab-transfer.ts`](../../src/renderer/api/pages/page-tab-transfer.ts)); `canMoveToWindow()` decides which tabs write it. The target window sends `drop`, the source sends `end` (with a drop position only for a detach to a new window). **Open in New Window** sends `detach`.
+2. **Main process** — `DragModel` keeps the one drag record, takes every window index from the IPC sender and uses the record once (by a drop or by a detach), then calls `movePageToWindow()` in [`page-move.ts`](../../src/main/page-move.ts).
 3. **Source window** — main sends the `movePageOut` renderer request and waits for its reply:
    - `movePageOut(pageId, signal)` calls `page.saveState()` to flush every editor's cache (unsaved text, image annotations, sidebar) to disk
    - Calls `handOver()` on each content host, so the source window stops watching the source and writing the draft
@@ -550,7 +550,7 @@ When a tab is dragged to another window:
    - Creates an EditorModel from `desc.editor`, calls `applyRestoreData()` and `restore()`
    - If `desc.hasSidebar`, restores sidebar from cache (keyed by page ID) including secondary views
 
-**Why it works:** The source saves before the target restores, so the target reads complete cache files, and it restores from the descriptor the source returned after saving rather than the one taken at drag start. The `PageDragData` sent by `PageTab.getDragData()` includes a full `PageDescriptor` with `id`, `pinSide`, `modified`, `hasSidebar`, and serialized editor state. Right-pinned pages are excluded from cross-window transfer. Cache files are keyed by page ID. The source window preserves them (no `dispose()`), and the target window reads them using the same ID. Sidebar state (tree expansion, search, secondary view descriptors) is fully reconstructed from cache. The page ID is preserved across the transfer.
+**Why it works:** The source saves before the target restores, so the target reads complete cache files, and it restores from the descriptor the source returned after saving rather than the one taken at drag start. The descriptor sent with `start` or `detach` includes a full `PageDescriptor` with `id`, `pinSide`, `modified`, `hasSidebar`, and serialized editor state. Right-pinned pages are excluded from cross-window transfer. Cache files are keyed by page ID. The source window preserves them (no `dispose()`), and the target window reads them using the same ID. Sidebar state (tree expansion, search, secondary view descriptors) is fully reconstructed from cache. The page ID is preserved across the transfer.
 
 **Critical dependency:** The target window must have called `api.windowReady()` before the main process sends `movePageIn`. The main process holds a `whenReady` promise per window and awaits it before forwarding events.
 
@@ -560,7 +560,7 @@ not released by that source teardown. After `movePageIn()` reports which owners 
 those owners to the target window; owners that were not restored are released. A 30-second deadline
 releases owners if the target never confirms. Later target close releases the transferred owners as usual.
 
-**Implementation:** [`/src/main/page-move.ts`](../../src/main/page-move.ts) (main process), [`/src/main/drag-model.ts`](../../src/main/drag-model.ts) (debouncing), [`PagesLifecycleModel.ts`](../../src/renderer/api/pages/PagesLifecycleModel.ts) (renderer), [`PageTabView.ts`](../../src/renderer/ui/tabs/PageTabView.ts) (drag handlers)
+**Implementation:** [`/src/main/page-move.ts`](../../src/main/page-move.ts) (main process), [`/src/main/drag-model.ts`](../../src/main/drag-model.ts) (drag record), [`PagesLifecycleModel.ts`](../../src/renderer/api/pages/PagesLifecycleModel.ts) (renderer), [`PageTabView.ts`](../../src/renderer/ui/tabs/PageTabView.ts) (drag handlers)
 
 ## 8. Standalone Pages
 

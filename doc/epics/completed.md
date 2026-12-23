@@ -1,3 +1,20 @@
+## EPIC-262 — Dialogs and focus
+
+Completed 2026-12-23. Roadmap item 2.4 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (UI-1, UI-2, UI-4 and every open UI-B
+bug). A disposed `VanillaView` leaves its parent's list by itself, so closed tabs leave the memory. `captureFocus` (`uikit/shared/focus-restore.ts`)
+is the one owner of overlay focus: dialogs and menus capture and release, callers keep no copy. `DialogFrameView` owns the scaffolding, footer,
+first focus, Escape and Enter of 17 dialogs and never picks an affirmative button by itself; the publish dialog keeps its own. `showDialog` settles
+a dialog once and disposes its model. A tab drag between windows is one record in main, named by a random id. No bridge change, no new messages.
+Planned and implemented by Sonnet 5.6; plans and the code diff reviewed by Opus 5.6. Only the 21 new UI tests and a few tests of the rewritten
+dialogs were run (user's rule): all passed; the full suite has not run on this code. [Epic doc](EPIC-262.md).
+
+- [x] US-2488: a disposed child leaves its parent by itself.
+- [x] US-2489: one owner for overlay focus.
+- [x] US-2490: `DialogFrameView`, the dialog lifecycle, and the question dialogs.
+- [x] US-2491: the form and editor dialogs on the frame.
+- [x] US-2492: tab strip: overlapping windows, scroll button, sessions button.
+- [x] US-2493: tooltips, tags, dropdowns, row icons, toasts.
+
 ## EPIC-261 — Script runs
 
 Completed 2026-12-23. Roadmap item 2.3 of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) (SCR-1, SCR-2, SCR-3 and every open

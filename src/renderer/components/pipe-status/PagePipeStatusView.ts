@@ -11,6 +11,7 @@ import "../../uikit/ProgressBar/ProgressBar.css";
 import "../../uikit/Spinner/Spinner.css";
 import "./PagePipeStatusView.css";
 import { t } from "../../../shared/i18n/t";
+import { nextElementId } from "../../uikit/shared/element-id";
 
 export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
     private readonly driver: ComponentModelDriver<PagePipeStatusState, PagePipeStatusProps, PagePipeStatusModel>;
@@ -31,6 +32,7 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
         this.trigger.type = "button";
         this.trigger.dataset.type = "page-pipe-status-trigger";
         this.trigger.dataset.name = "page-pipe-status";
+        this.trigger.dataset.id = nextElementId("pipe-status");
         this.trigger.setAttribute("aria-haspopup", "dialog");
         this.label.dataset.part = "label";
         this.content.dataset.part = "content";
@@ -102,6 +104,7 @@ export class PagePipeStatusView extends VanillaView<PagePipeStatusProps> {
             "data-type": "page-pipe-status-popover",
             "data-page-id": this.props.page.id,
             elementRef: this.trigger,
+            outsideClickIgnoreSelector: `[data-id="${this.trigger.dataset.id}"]`,
             placement: "top-end",
             offset: [0, 4],
             onClose: () => {

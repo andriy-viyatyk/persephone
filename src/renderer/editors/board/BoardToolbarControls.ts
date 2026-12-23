@@ -456,7 +456,6 @@ class ToolbarControlRecord {
 
     private readonly menuClosed = (): void => {
         this.menu = undefined;
-        this.focusTarget()?.focus({ preventScroll: true });
     };
 }
 

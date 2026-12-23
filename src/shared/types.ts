@@ -37,12 +37,12 @@ export interface WindowPages {
     windowIndex: number;
 }
 
-export interface PageDragData {
-    sourceWindowIndex?: number;
-    targetWindowIndex?: number;
-    page?: PageDescriptor;
-    dropPosition?: { x: number; y: number };
-}
+/** Tab transfer between windows. Main takes every window index from the IPC sender. */
+export type TabDragRequest =
+    | { kind: "start"; dragId: string; page: PageDescriptor }
+    | { kind: "drop"; dragId: string; targetPageId?: string }
+    | { kind: "end"; dragId: string; dropPosition?: { x: number; y: number } }
+    | { kind: "detach"; page: PageDescriptor };
 
 export interface FileStats {
     size: number;

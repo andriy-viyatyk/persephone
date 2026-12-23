@@ -10,7 +10,7 @@ import {
     type CompleteKeys,
 } from "../shared/dom-props";
 import { overlayRegistry } from "../shared/overlayRegistry";
-import { restoreFocus } from "../shared/focus-restore";
+import { captureFocus, type FocusHandle } from "../shared/focus-restore";
 import { afterPaint } from "../../core/utils/scheduling";
 import { VanillaView } from "../shared/vanilla-view";
 
@@ -36,13 +36,9 @@ export interface DialogOwnProps {
     /** Click on the backdrop (outside the dialog body). */
     onBackdropClick?: () => void;
     /**
-     * Focus the dialog after it has painted, unless something inside it already has focus or another
-     * dialog covers it. Default: true.
-     */
-    autoFocus?: boolean;
-    /**
-     * Element that gets the first focus. Default: the first focusable child outside the header.
-     * Return the dialog root to focus no button.
+     * Element that gets the first focus, given after paint unless something inside the dialog already has focus or
+     * another surface covers it. Default: the first focusable child outside the header. Return the dialog root to
+     * focus no button.
      */
     initialFocus?: () => HTMLElement | null | undefined;
     children?: SlotContent;
@@ -85,35 +81,31 @@ function getNativeChildren(children: SlotContent): Node | undefined {
     return fragment;
 }
 
-const DIALOG_OWN_KEYS = ["onEscape", "onKeyDown", "onClick", "name", "position", "onBackdropClick", "autoFocus", "initialFocus", "children"] as const satisfies readonly (keyof DialogOwnProps)[];
+const DIALOG_OWN_KEYS = ["onEscape", "onKeyDown", "onClick", "name", "position", "onBackdropClick", "initialFocus", "children"] as const satisfies readonly (keyof DialogOwnProps)[];
 const checkedOwnKeys: CompleteKeys<DialogOwnProps, typeof DIALOG_OWN_KEYS> = DIALOG_OWN_KEYS;
 const DIALOG_LEGACY_KEYS = [] as const satisfies readonly (keyof DialogProps)[];
-
-/** Mounted dialogs, bottom to top: mount order equals paint order. */
-const openDialogs: DialogView[] = [];
-
-
 
 export class DialogView extends VanillaView<DialogProps> {
     private readonly restPropsState: RestPropsState = createRestPropsState();
     private childrenHost: HTMLSpanElement | undefined;
     private childrenCleanup: (() => void) | undefined;
-    private previousFocus: HTMLElement | null = null;
+    private focusHandle: FocusHandle | undefined;
 
     public constructor(props: DialogProps) {
         super(props, document.createElement("div"));
         this.root.classList.add("dialog-shell");
     }
 
-    /** True when another dialog is mounted above this one; it must not take the focus. */
+    /** True when a surface opened after this dialog is open; the dialog must not take the focus. */
     public get isCovered(): boolean {
-        const index = openDialogs.indexOf(this);
-        return index >= 0 && index < openDialogs.length - 1;
+        return this.focusHandle?.isCovered ?? false;
     }
 
     protected onMount(): void {
-        this.previousFocus =
-            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        // First: before the children can move focus, and first among the disposers so the content is still there.
+        const focusHandle = captureFocus({ root: this.root, focusFirst: () => this.focusInitial() });
+        this.focusHandle = focusHandle;
+        this.own(() => focusHandle.release());
 
         this.applyProps(this.props);
         applyRestProps(this.root, this.getRestProps(this.props), this.restPropsState);
@@ -145,7 +137,6 @@ export class DialogView extends VanillaView<DialogProps> {
         this.own(() => this.childrenCleanup?.());
         this.own(() => clearRestListeners(this.root, this.restPropsState));
 
-        openDialogs.push(this);
         this.listen(this.root, "keydown", this.onRepeatedActivation, { capture: true });
         this.own(afterPaint(this.settleFocus));
     }
@@ -159,29 +150,11 @@ export class DialogView extends VanillaView<DialogProps> {
         }
     }
 
-    protected onDispose(): void {
-        const previous = this.previousFocus;
-        this.previousFocus = null;
-        const index = openDialogs.indexOf(this);
-        if (index >= 0) openDialogs.splice(index, 1);
-        if (index >= 0 && index < openDialogs.length) {
-            // A covered dialog closed: hand its restore target up, leave focus where it is.
-            for (const above of openDialogs.slice(index)) {
-                if (above.previousFocus && this.root.contains(above.previousFocus)) above.previousFocus = previous;
-            }
-            return;
-        }
-        const top = openDialogs[openDialogs.length - 1];
-        if (previous && document.contains(previous) && (!top || top.root.contains(previous))) restoreFocus(previous);
-        else if (top) top.focusInitial();
-    }
-
     private applyProps(props: DialogProps): void {
         const {
             name,
             position = "center",
             onBackdropClick: _onBackdropClick,
-            autoFocus: _autoFocus,
             initialFocus: _initialFocus,
             children: _children,
             onEscape: _onEscape,
@@ -205,12 +178,9 @@ export class DialogView extends VanillaView<DialogProps> {
     }
 
     private readonly settleFocus = (): void => {
-        const active = document.activeElement;
-        // A menu item that opened this dialog leaves a removed element as "previous"; take what the menu restored.
-        if (!this.previousFocus?.isConnected && active instanceof HTMLElement && active !== document.body
-            && !active.closest('[data-type="dialog"]')) this.previousFocus = active;
-        if (this.props.autoFocus === false || this.isCovered) return;
-        if (active && this.root.contains(active)) return; // a field already has it (user or the view itself)
+        this.focusHandle?.settle(); // before any focus of our own
+        if (this.isCovered) return;
+        if (this.root.contains(document.activeElement)) return; // a field already has it (user or the view itself)
         this.focusInitial();
     };
 

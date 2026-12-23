@@ -73,7 +73,6 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
     private primaryIsButton = false;
     private caretView: IconButtonView | undefined;
     private menuHandle: MenuHandle | undefined;
-    private focusedBeforeMenu: HTMLElement | null = null;
 
     public constructor(props: SplitButtonProps) {
         super(props, document.createElement("div"));
@@ -121,7 +120,6 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
     protected onDispose(): void {
         this.menuHandle?.dispose();
         this.menuHandle = undefined;
-        this.focusedBeforeMenu = null;
         clearRestListeners(this.root, this.restPropsState);
     }
 
@@ -196,17 +194,12 @@ export class SplitButtonView extends VanillaView<SplitButtonProps> {
             return;
         }
 
-        this.focusedBeforeMenu = document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
         if (!this.caretView) return;
         this.menuHandle = openMenu(this.caretView.root, this.menuOptions(this.props));
     };
 
     private readonly onMenuClose = (): void => {
         this.menuHandle = undefined;
-        this.focusedBeforeMenu?.focus();
-        this.focusedBeforeMenu = null;
     };
 
     private applyRootProps(props: SplitButtonProps): void {

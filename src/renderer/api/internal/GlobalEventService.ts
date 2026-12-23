@@ -1,12 +1,11 @@
 import { showAppPopupMenu } from "../../api/dialogs/showPopupMenu";
-import { parseObject } from "../../core/utils/parse-utils";
 import { api } from "../../../ipc/renderer/api";
 import { ui } from "../ui";
 import { scriptRunner } from "../../scripting/ScriptRunner";
 import { fs } from "../fs";
-import { appWindow } from "../window";
 import { RendererEvent } from "../../../ipc/api-types";
 import { pages } from "../pages";
+import { foreignTabDragId } from "../pages/page-tab-transfer";
 import {
     getClipboardImageFile,
     getClipboardRichHtml,
@@ -115,15 +114,8 @@ export class GlobalEventService {
     };
 
     private handleDrop = (e: DragEvent) => {
-        const dataStr = e.dataTransfer?.getData("application/persephone-tab");
-        const data = parseObject(dataStr) as { sourceWindowIndex?: number } | undefined;
-        if (
-            data &&
-            data.sourceWindowIndex !== undefined &&
-            data.sourceWindowIndex !== appWindow.windowIndex
-        ) {
-            api.addDragEvent({ targetWindowIndex: appWindow.windowIndex });
-        }
+        const dragId = foreignTabDragId(e.dataTransfer);
+        if (dragId) api.addDragEvent({ kind: "drop", dragId });
     };
 
     /**

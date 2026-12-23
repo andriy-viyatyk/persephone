@@ -55,6 +55,10 @@ export abstract class VanillaView<P> implements IOwnedView {
     private readonly disposers = new DisposableStore();
     private readonly scheduler = new OwnerScheduler(this.disposers, () => this.assertActive());
     private readonly children: IOwnedView[] = [];
+    /** The view that claimed this one with `child()`; cleared on dispose. */
+    private owner: VanillaView<unknown> | undefined;
+    /** Children that left `children` by disposing themselves; `releaseChild()` still detaches their root. */
+    private departedChildren: WeakSet<IOwnedView> | undefined;
 
     protected constructor(props: P, root: HTMLElement = document.createElement("div")) {
         this.props = props;
@@ -104,9 +108,9 @@ export abstract class VanillaView<P> implements IOwnedView {
     }
 
     /**
-     * Dispose children first, then this view's resources, and finally its hook.
-     * Every cleanup is attempted. If more than one cleanup throws, the first
-     * error is rethrown after the complete snapshot has run.
+     * Leave the parent that claimed this view with `child()`, then dispose children first, this
+     * view's resources, and finally its hook. Every cleanup is attempted. If more than one cleanup
+     * throws, the first error is rethrown after the complete snapshot has run.
      *
      * The view releases behavior and owned resources but deliberately does not detach root. The
      * container that attached it, or a structural helper such as SubtreeSwap, owns that DOM
@@ -118,6 +122,7 @@ export abstract class VanillaView<P> implements IOwnedView {
         }
 
         this.disposed = true;
+        this.leaveOwner();
 
         const children = this.children.slice();
         this.children.length = 0;
@@ -230,25 +235,29 @@ export abstract class VanillaView<P> implements IOwnedView {
         return this.ownReleasable(() => target.removeEventListener(type as string, guardedListener, options));
     }
 
-    /** Register one explicitly-owned child and return it for fluent setup. */
+    /**
+     * Register one explicitly-owned child and return it for fluent setup. A `VanillaView` child
+     * leaves this list by itself when it is disposed. Any other owned view stays registered until
+     * `releaseChild()` or until this view is disposed.
+     */
     protected child<T extends IOwnedView>(view: T): T {
         this.assertActive();
         claimViewOwnership(view);
         this.children.push(view);
+        if (view instanceof VanillaView) view.owner = this;
         return view;
     }
 
     /**
-     * Retire a registered child by disposing it, detaching its root, and
-     * unregistering it from this parent's ownership list. `dispose()`
-     * deliberately does not detach a root, so retirement is the parent's job;
-     * leaving a disposed child registered would retain it until the parent
-     * itself is disposed. The method is idempotent and ignores unregistered
-     * children. The root and ownership entry are released even when disposal
-     * throws.
+     * Retire a child: dispose it, detach its root, and unregister it. Use it when the root must
+     * leave the DOM, because `dispose()` deliberately does not detach a root; it is also the only
+     * way to unregister an owned view that is not a `VanillaView`. A child of this view that
+     * already disposed itself still gets its root detached, once. Anything else is ignored. The
+     * root and ownership entry are released even when disposal throws.
      */
     protected releaseChild(child: IOwnedView): void {
         if (this.children.indexOf(child) === -1) {
+            if (this.departedChildren?.delete(child)) child.root.remove();
             return;
         }
 
@@ -258,6 +267,7 @@ export abstract class VanillaView<P> implements IOwnedView {
             child.root.remove();
             const index = this.children.indexOf(child);
             if (index !== -1) this.children.splice(index, 1);
+            this.departedChildren?.delete(child);
         }
     }
 
@@ -308,6 +318,17 @@ export abstract class VanillaView<P> implements IOwnedView {
 
     /** Subclasses may release non-registered state in the final cleanup phase. */
     protected onDispose(): void {}
+
+    /** A parent that is being disposed has already emptied its list, so nothing is recorded then. */
+    private leaveOwner(): void {
+        const owner = this.owner;
+        if (!owner) return;
+        this.owner = undefined;
+        const index = owner.children.indexOf(this);
+        if (index === -1) return;
+        owner.children.splice(index, 1);
+        (owner.departedChildren ??= new WeakSet()).add(this);
+    }
 
     private assertActive(): void {
         if (this.disposed) {

@@ -125,4 +125,22 @@ export default [
             await staysFor(content, (text) => ctx.expect(text).toBe(WORKING));
         });
     }, { requires: ["git"] }),
+
+    test("a second activation of a revision button closes its picker", async (ctx) => {
+        await withDiffPage(ctx, "picker-toggle", async () => {
+            const button = '[data-name="file-diff-picker-to"]';
+            const open = () => ctx.app.window.screen.evaluate(
+                "() => Boolean(document.querySelector('[data-name=\"file-diff-picker-to-popover\"]'))");
+
+            await ctx.app.window.screen.click(button);
+            await ctx.waitFor(open, Boolean);
+            await ctx.app.window.screen.click(button);
+            await ctx.waitFor(open, (shown) => !shown);
+
+            await ctx.app.window.screen.pressKey("Enter", { target: button, focus: "focus" });
+            await ctx.waitFor(open, Boolean);
+            await ctx.app.window.screen.pressKey("Enter", { target: button, focus: "focus" });
+            await ctx.waitFor(open, (shown) => !shown);
+        });
+    }, { requires: ["git"] }),
 ];

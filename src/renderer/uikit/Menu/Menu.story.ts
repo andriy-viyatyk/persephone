@@ -65,7 +65,6 @@ class MenuDemoView extends VanillaView<MenuDemoProps> {
     private menuSwap: SubtreeSwap<"open"> | undefined;
     private triggerView: ButtonView | undefined;
     private variantText: HTMLSpanElement | undefined;
-    private previousFocus: Element | null = null;
 
     public constructor(props: MenuDemoProps) {
         super(props, createPanelElement({ direction: "column", gap: "md", padding: "lg", align: "start" }));
@@ -86,7 +85,7 @@ class MenuDemoView extends VanillaView<MenuDemoProps> {
             trigger.root,
         );
         trigger.mount();
-        this.own(() => this.disposeMenu(false));
+        this.own(() => this.disposeMenu());
     }
 
     protected onUpdate(props: MenuDemoProps): void {
@@ -96,12 +95,11 @@ class MenuDemoView extends VanillaView<MenuDemoProps> {
 
     private readonly toggleMenu = (): void => {
         if (this.menuView) {
-            this.disposeMenu(true);
+            this.disposeMenu();
             return;
         }
         const trigger = this.triggerView?.root;
         if (!trigger) return;
-        this.previousFocus = document.activeElement;
         let created: MenuView | undefined;
         this.menuSwap?.set("open", () => {
             created = new MenuView(this.menuProps(this.props));
@@ -126,19 +124,11 @@ class MenuDemoView extends VanillaView<MenuDemoProps> {
     private readonly handleMenuClose = (): void => {
         this.menuView = undefined;
         this.menuSwap?.clear();
-        this.restoreFocus();
     };
 
-    private disposeMenu(restoreFocus: boolean): void {
+    private disposeMenu(): void {
         this.menuView = undefined;
         this.menuSwap?.clear();
-        if (restoreFocus) this.restoreFocus();
-        else this.previousFocus = null;
-    }
-
-    private restoreFocus(): void {
-        if (this.previousFocus instanceof HTMLElement) this.previousFocus.focus();
-        this.previousFocus = null;
     }
 
     private menuProps(props: MenuDemoProps) {

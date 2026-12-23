@@ -19,10 +19,10 @@ export interface RegisterToolsetDialogProps {
     tools: { name: string; description: string }[];
 }
 
-export function showRegisterToolsetDialog(props: RegisterToolsetDialogProps): Promise<boolean> {
+export async function showRegisterToolsetDialog(props: RegisterToolsetDialogProps): Promise<boolean> {
     const model = new TDialogModel<RegisterToolsetDialogProps, boolean>(new TComponentState(props));
-    return showDialog({
+    return (await showDialog({
         viewId: registerToolsetDialogId,
         model,
-    }) as Promise<boolean>;
+    })) === true;
 }

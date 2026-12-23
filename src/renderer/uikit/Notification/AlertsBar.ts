@@ -6,7 +6,16 @@ import { VanillaView } from "../shared/vanilla-view";
 import { AlertItemView, type AlertItemViewProps } from "./AlertItemView";
 import type { AlertData } from "./AlertItem";
 
-export const maxAlerts = 3;
+const maxAlerts = 3;
+
+/** The alerts the bar draws: the first `maxAlerts`, plus a newest info, success or warning toast behind them. */
+export function visibleAlerts(alerts: AlertData[]): AlertData[] {
+    const shown = alerts.slice(0, maxAlerts);
+    const newest = alerts[alerts.length - 1];
+    if (newest && !shown.includes(newest) && newest.type !== "error" && !newest.persistent) shown.push(newest);
+    return shown;
+}
+
 let alertId = 0;
 const getAlertId = () => {
     alertId = alertId > 1000000 ? 0 : ++alertId;
@@ -51,18 +60,14 @@ class AlertsBarModel extends TModel<AlertsBarState> {
                 resolve(value);
             };
 
+            // Make room first. Only an older info, success or warning toast leaves, through its
+            // own close, so its promise settles. With none, `visibleAlerts` draws the new one fourth.
+            const { alerts } = this.state.get();
+            if (alerts.length >= maxAlerts) {
+                alerts.find((a) => a.type !== "error" && !a.persistent)?.onClose();
+            }
             this.state.update((s) => {
-                let newAlerts = [...s.alerts, alertData];
-                if (newAlerts.length > maxAlerts) {
-                    const notError = newAlerts.find(
-                        (a, idx) =>
-                            a.type !== 'error' && !a.persistent && idx < newAlerts.length,
-                    );
-                    if (notError) {
-                        newAlerts = newAlerts.filter((a) => a !== notError);
-                    }
-                }
-                s.alerts = newAlerts;
+                s.alerts = [...s.alerts, alertData];
             });
 
             if (type === 'error') {
@@ -74,12 +79,11 @@ class AlertsBarModel extends TModel<AlertsBarState> {
 
     alertTop = (alert: AlertData) => {
         const { alerts, height } = this.state.get();
+        const shown = visibleAlerts(alerts);
+        const index = shown.indexOf(alert);
         let res = 42;
-        if (alert !== alerts[0]) {
-            const alertIndex = alerts.indexOf(alert);
-            for (let i = 0; i < alertIndex; i++) {
-                res += (height[alerts[i].key] ?? 40) + 8;
-            }
+        for (let i = 0; i < index; i++) {
+            res += (height[shown[i].key] ?? 40) + 8;
         }
         return res;
     };
@@ -157,7 +161,7 @@ export class AlertsBarView extends VanillaView<AlertsBarViewProps> {
     }
 
     private updateAlerts(alerts: AlertData[]): void {
-        this.visibleAlerts = alerts.slice(0, maxAlerts);
+        this.visibleAlerts = visibleAlerts(alerts);
         this.alertList.update(this.visibleAlerts);
         this.queueMeasurement();
     }

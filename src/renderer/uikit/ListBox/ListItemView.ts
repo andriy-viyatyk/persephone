@@ -210,7 +210,8 @@ export class ListItemView extends VanillaView<ListItemProps> {
     /** An icon *name* becomes a DOM `svg`. */
     private setIcon(icon: IconRef | undefined, iconElement: Node | undefined): void {
         if (iconElement !== undefined) {
-            if (this.appliedIconElement === iconElement) return;
+            // Pooled rows share cached nodes: another row may have taken this one.
+            if (this.appliedIconElement === iconElement && iconElement.parentNode === this.iconHost) return;
             this.appliedIconElement = iconElement;
             this.iconCleanup = fillSlot(this.iconHost, iconElement);
             return;
@@ -251,7 +252,8 @@ export class ListItemView extends VanillaView<ListItemProps> {
         checkbox: boolean,
     ): void {
         if (trailingElement !== undefined) {
-            if (this.appliedTrailingElement === trailingElement) return;
+            if (this.appliedTrailingElement === trailingElement
+                && trailingElement.parentNode === this.trailingHost) return;
             this.appliedTrailingElement = trailingElement;
             this.trailingCleanup = fillSlot(this.trailingHost, trailingElement);
             return;

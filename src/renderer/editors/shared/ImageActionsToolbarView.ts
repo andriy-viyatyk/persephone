@@ -2,7 +2,6 @@ import { createContentsElement } from "../../uikit/shared/create-contents-elemen
 import { IconButtonView, type IconButtonProps } from "../../uikit/IconButton/IconButtonView";
 import { openMenu, type MenuHandle, type MenuAttachOptions } from "../../uikit/Menu/attach-menu";
 import type { MenuItem } from "../../uikit/Menu/types";
-import { restoreFocus } from "../../uikit/shared/focus-restore";
 import { DrawIcon } from "../../theme/language-icons";
 import { createIconComponentElement } from "../../theme/icons";
 import { t } from "../../../shared/i18n/t";
@@ -45,7 +44,6 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
     private readonly menus = new Map<string, MenuState>();
     private pendingTimers = new Set<ReturnType<typeof setTimeout>>();
     private model: ImageActionsToolbarViewProps["model"];
-    private focusedBeforeMenu: HTMLElement | null = null;
 
     public constructor(props: ImageActionsToolbarViewProps, root: HTMLElement = createContentsElement()) {
         super(props, root);
@@ -66,7 +64,6 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             this.menus.clear();
             this.pendingTimers.forEach(clearTimeout);
             this.pendingTimers.clear();
-            this.focusedBeforeMenu = null;
         });
     }
 
@@ -81,7 +78,6 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
                     if (item.buttonName === "image-save" && !this.modelStateUrl) {
                         void guard("Failed to close image save menu", () => menu.handle?.dispose());
                         menu.handle = undefined;
-                        this.focusedBeforeMenu = null;
                     } else {
                         menu.handle?.update(this.menuOptions(menu));
                     }
@@ -170,7 +166,6 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             if (!(event.currentTarget instanceof Element)) return;
             const menu = this.menus.get(buttonName);
             if (!menu) return;
-            this.focusedBeforeMenu = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             if (menu.handle) menu.handle.update(this.menuOptions(menu));
             else menu.handle = openMenu(event.currentTarget, this.menuOptions(menu));
         };
@@ -182,11 +177,7 @@ export class ImageActionsToolbarView extends VanillaView<ImageActionsToolbarView
             items: menu.item.entries.map((entry) => entry.kind === "entry" ? entry.item : this.menuActionItem(entry.action, menu.item.menuName)),
             placement: "bottom-start",
             offset: [-4, 4],
-            onClose: () => {
-                menu.handle = undefined;
-                if (this.focusedBeforeMenu) restoreFocus(this.focusedBeforeMenu);
-                this.focusedBeforeMenu = null;
-            },
+            onClose: () => { menu.handle = undefined; },
         };
     }
 

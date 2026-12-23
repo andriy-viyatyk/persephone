@@ -1,6 +1,5 @@
 import { TDialogModel } from "../../core/state/model";
 import { TComponentState } from "../../core/state/state";
-import { isDialogSubmitKey } from "../../uikit/Dialog/dialog-keys";
 import { fs } from "../../api/fs";
 import { ui } from "../../api/ui";
 import { createBoardFromTemplate } from "../../api/boards/board-scaffold";
@@ -37,17 +36,7 @@ export interface CreateBoardDialogState {
     creating: boolean;
 }
 
-class CreateBoardDialogModel extends TDialogModel<CreateBoardDialogState, CreateBoardResult> {
-    private viewDisposed = false;
-
-    handleKeyDown = (event: KeyboardEvent) => {
-        // Single-line inputs → plain Enter submits.
-        if (isDialogSubmitKey(event)) {
-            event.preventDefault();
-            void this.submit();
-        }
-    };
-
+export class CreateBoardDialogModel extends TDialogModel<CreateBoardDialogState, CreateBoardResult> {
     setFolder = (value: string) => this.state.update((state) => { state.folder = value; });
     setName = (value: string) => this.state.update((state) => { state.name = value; });
 
@@ -57,7 +46,7 @@ class CreateBoardDialogModel extends TDialogModel<CreateBoardDialogState, Create
             title: t("dialogs.createBoardChooseLocation"),
             defaultPath: state.folder.trim() || undefined,
         });
-        if (this.viewDisposed) return;
+        if (!this.isLive) return;
         if (picked && picked[0]) this.setFolder(picked[0]);
     };
 
@@ -65,24 +54,14 @@ class CreateBoardDialogModel extends TDialogModel<CreateBoardDialogState, Create
      *  fix the folder/name and retry. Guards double-submit via `creating`. */
     submit = async () => {
         const state = this.state.get();
-        if (state.creating) return;
         const folder = state.folder.trim();
         const name = state.name.trim();
-        if (!folder || !name) return;
-        this.state.update((draft) => { draft.creating = true; });
-        try {
+        if (!folder || !name) return; // before runBusy: an empty field must not set the flag
+        await this.runBusy("creating", async () => {
             const root = await createBoardFromTemplate(name, folder, state.template);
-            if (this.viewDisposed) return;
+            if (!this.isLive) return;
             await this.close(root);
-        } catch (error) {
-            if (this.viewDisposed) return;
-            ui.notify(t("dialogs.createBoardError", { error: errMessage(error) }), "error");
-            this.state.update((draft) => { draft.creating = false; });
-        }
-    };
-
-    disposeView = () => {
-        this.viewDisposed = true;
+        }, (error) => ui.notify(t("dialogs.createBoardError", { error: errMessage(error) }), "error"));
     };
 }
 
@@ -99,5 +78,5 @@ export function showCreateBoardDialog(props?: CreateBoardDialogProps): Promise<C
     return showDialog({
         viewId: createBoardDialogId,
         model,
-    }) as Promise<CreateBoardResult>;
+    });
 }

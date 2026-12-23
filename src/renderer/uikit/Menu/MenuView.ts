@@ -1,4 +1,5 @@
 import { toggleAttr } from "../shared/dom-props";
+import { captureFocus } from "../shared/focus-restore";
 import { createComponentModelDriver } from "../../core/state/model";
 import { CheckIcon, ChevronRightIcon } from "../../theme/icons";
 import { InputView } from "../Input/InputView";
@@ -83,6 +84,9 @@ class MenuContentView extends VanillaView<MenuModel> {
         this.submenuSwap = new SubtreeSwap(this.root);
         this.own(() => this.submenuSwap?.dispose());
         this.own(() => this.keyedList?.dispose());
+        // After the submenu's disposer: a submenu releases before its parent, so focus walks down to the start.
+        const focus = captureFocus({ root: this.root });
+        this.own(() => focus.release());
         this.model.setListRef(this.listRoot);
         this.syncStructure();
         this.bind(

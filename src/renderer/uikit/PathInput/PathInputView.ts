@@ -25,7 +25,6 @@ export type PathInputViewProps = PathInputProps;
 interface RowMeta {
     item: PathSuggestion;
     index: number;
-    mouseDownRelease: () => void;
     clickRelease: () => void;
     mouseEnterRelease: () => void;
 }
@@ -60,6 +59,9 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
         this.suggestionList.update(this.props.suggestions);
         this.updateActiveRows(this.props.activeIndex);
         this.own(() => this.disposeSuggestionList());
+        // The popover shell: its padding and scrollbar are not covered by any row.
+        const shell = this.root.parentElement;
+        if (shell) this.listen(shell, "mousedown", this.onListMouseDown);
     }
 
     protected onUpdate(props: PathSuggestionContentProps): void {
@@ -79,10 +81,9 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
         row.setAttribute("role", "option");
         row.dataset.part = "suggestion-row";
         this.rowElements.add(row);
-        const mouseDownRelease = this.listen(row, "mousedown", this.onRowMouseDown);
         const clickRelease = this.listen(row, "click", this.onRowClick);
         const mouseEnterRelease = this.listen(row, "mouseenter", this.onRowMouseEnter);
-        this.rowMeta.set(row, { item, index, mouseDownRelease, clickRelease, mouseEnterRelease });
+        this.rowMeta.set(row, { item, index, clickRelease, mouseEnterRelease });
         return row;
     }
 
@@ -101,7 +102,6 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
 
     private removeRow(row: HTMLDivElement): void {
         const meta = this.rowMeta.get(row);
-        meta?.mouseDownRelease();
         meta?.clickRelease();
         meta?.mouseEnterRelease();
         this.rowMeta.delete(row);
@@ -109,8 +109,8 @@ class PathSuggestionContentView extends VanillaView<PathSuggestionContentProps> 
         this.props.model.setRowRef(this.rowPath(row), null);
     }
 
-    private readonly onRowMouseDown = (event: MouseEvent): void => {
-        this.props.model.onRowMouseDown(event);
+    private readonly onListMouseDown = (event: MouseEvent): void => {
+        this.props.model.onListMouseDown(event);
     };
 
     private readonly onRowClick = (event: MouseEvent): void => {

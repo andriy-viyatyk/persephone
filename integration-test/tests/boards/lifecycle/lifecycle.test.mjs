@@ -357,4 +357,30 @@ document.getElementById("run").addEventListener("click", async () => {
             await cleanupBoard(ctx, root, null, dir);
         }
     }, { requires: ["windows"] }),
+
+    test("a board window with an overflowing tab strip shows both scroll buttons", async (ctx) => {
+        const dir = await prepareWork(ctx, "board-window-scroll");
+        let root;
+        let windowIndex;
+        try {
+            root = await ctx.app.boards.createBoard("Blank", dir);
+            const before = await ctx.call("windows.count");
+            await ctx.app.boards.openBoardWindow(root);
+            const count = await ctx.waitFor("windows.count", (value) => value > before, { timeout: 15000 });
+            windowIndex = count - 1;
+            const inWindow = (path, args = []) => ctx.call(`windows[${windowIndex}].${path}`, args);
+            const overflows = () => inWindow("window.screen.evaluate", ["() => { const w = document.querySelector('[data-name=\"page-tabs-wrapper\"]'); return w.scrollWidth > w.clientWidth; }"]);
+            for (let added = 0; added < 60 && !(await overflows()); added++) await inWindow("pages.addEmptyPage");
+            ctx.expect(await overflows()).toBe(true);
+            await ctx.waitFor(() => inWindow("window.screen.evaluate", [
+                "() => document.querySelector('[data-name=\"page-tabs-scroll-right\"]')?.previousElementSibling?.getAttribute('data-name') ?? ''",
+            ]), (name) => name === "page-tabs-wrapper");
+        } finally {
+            if (windowIndex !== undefined) {
+                try { await ctx.call(`windows[${windowIndex}].window.close`); } catch { /* already closed */ }
+            }
+            await untrustBoard(ctx, root);
+            await removeWork(ctx, dir);
+        }
+    }),
 ];
