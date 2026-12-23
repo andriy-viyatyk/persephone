@@ -71,6 +71,14 @@
         flex-shrink: 0;
     }
 
+    /* Icons come in different sizes; next to the title they are all this big. */
+    .dialog-content-shell [data-part="header"] > [data-part="icon"] > svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        margin-left: var(--space-xs, 2px);
+    }
+
     .dialog-content-shell [data-part="title"] {
         display: flex;
         align-items: center;

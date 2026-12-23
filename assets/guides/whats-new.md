@@ -92,6 +92,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **A failed update check is tried again,** and a running app checks daily.
 - **File errors are reported.** `app.fs.delete` and `app.fs.mkdir` now fail when they can't do the job, and **Link Script Library** says when it can't use a folder.
 - **More dialog fixes.** The file-already-exists question can be answered with the mouse during a transfer, and `Ctrl+Enter` saves from the title field of Edit Link.
+- **Dialogs show a small icon beside the title,** such as a padlock on the password dialog.
 - **Reloading a window also ends what boards left running.** Commands and watches of a board that is not busy end with the reload (for example after a language change); a busy board stays busy.
 - **Accepting a board's permission change keeps your remembered files and folders.** The dialog says how many.
 - **A search says what it could not read,** and one unreadable file or folder no longer stops it.

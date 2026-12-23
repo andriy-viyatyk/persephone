@@ -307,8 +307,6 @@ written; the doc carries the research notes.
 - [ ] **A notification hides a running progress overlay for two seconds**, so the window is not blocked then (`ProgressOverlayView`).
 - [ ] **Link Script Library accepts a relative path** and creates it under the app's working folder.
 - [ ] **`assets/guides/scripting/api/ui.md` shows `addScreenLock` and `createProgress` as synchronous**; both return a promise.
-- [ ] **A quit forgets windows without modified or pinned pages** (all but the last one to close), as closing them one by one does. Decide whether
-  a quit should keep all windows.
 
 ### Test runner follow-ups from US-2327
 
@@ -916,6 +914,9 @@ programme closed.
 | A nested capability call can outlive the time of its parent | `deadlineAt` sent to the provider is not cut to the parent's remaining time; more than ten `open` calls at once also stack `before-quit` listeners. Seen in EPIC-264 (US-2502). | Low |
 | Plural forms of `menus.truncatedResultSummary` in the Slovak and Lithuanian packs | `many` and `other` look swapped (`many` is the form for fractions there). Seen in EPIC-264. | Low |
 | Rest of EDT-5: one projection function in `TreeProviderViewModel` | EPIC-258 fixed the bug it explains (EDT-B17) with one line. See [09-editors-tools.md](../reviews/code-review-2026-12-21/09-editors-tools.md). | Low |
+| Push goes to `origin` when the branch follows another remote | `push()` takes `origin` whenever it exists, while ahead/behind counts against the upstream. Some users want exactly that (pull from one remote, push to a fork), so it needs a decision. Seen in EPIC-265. | Low |
+| Stage, unstage or reset of very many files fails on Windows | The paths are command-line arguments, so about 1,500 files end with `ENAMETOOLONG`. The failure is shown and nothing is changed. Send them in groups or through `--pathspec-from-file`. Seen in EPIC-265. | Medium |
+| Reset of a submodule or nested repository does nothing | `git checkout` and `git clean` leave both alone and end without an error, so the row stays and nothing says why. Seen in EPIC-265. | Low |
 
 ---
 

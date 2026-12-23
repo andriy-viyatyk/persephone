@@ -169,3 +169,4 @@ not the one that was confirmed, or got edits since, the question is asked again.
 - Not tested: a second launch before the window list is read (checked by hand), a failing start row, a throwing window construction, a failed state
   write in the source, a failed Duplicate, the Tor lease and the search worker on reload, the hourly repeat of the update check, a move with a real
   mouse.
+- User decision 2026-12-23: a quit keeps only the last window and the windows with modified or pinned pages, as before.

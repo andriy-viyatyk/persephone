@@ -187,19 +187,12 @@ export class DialogContentView extends VanillaView<DialogContentProps> {
         header.dataset.part = "header";
         const titleBox = document.createElement("span");
         titleBox.dataset.part = "title";
-        const iconHost = document.createElement("span");
-        iconHost.dataset.part = "icon";
-        iconHost.style.display = "contents";
-        const headerButtonsHost = document.createElement("span");
-        headerButtonsHost.dataset.part = "header-buttons";
-        headerButtonsHost.style.display = "contents";
 
+        // The icon and the header buttons get their place when a dialog has them: syncIcon, syncHeaderButtons.
         header.append(titleBox);
         this.root.insertBefore(header, this.bodyHost ?? null);
         this.header = header;
         this.titleBox = titleBox;
-        this.iconHost = iconHost;
-        this.headerButtonsHost = headerButtonsHost;
     }
 
     private syncIcon(icon: IconRef | undefined): void {

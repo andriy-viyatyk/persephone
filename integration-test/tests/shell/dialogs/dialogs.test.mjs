@@ -14,6 +14,12 @@ export default [
             ctx.expect(await ctx.callText("dialogs[0].title", undefined, { dialog: true })).toBe("US-2036 Confirm");
             ctx.expect(await ctx.callText("dialogs[0].message", undefined, { dialog: true })).toBe("US-2036 confirmation");
             ctx.expect(await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].buttons", undefined, { dialog: true })).toEqual(["Proceed", "Cancel"]);
+            const header = await ctx.call("window.screen.evaluate", [`() => {
+                const icon = document.querySelector('.dialog-content-shell [data-part="header"] > [data-part="icon"]');
+                const picture = icon?.firstElementChild?.getBoundingClientRect();
+                return { beforeTitle: icon?.nextElementSibling?.dataset.part === "title", visible: !!picture && picture.width > 0 && picture.height > 0 };
+            }`], { dialog: true });
+            ctx.expect(header).toEqual({ beforeTitle: true, visible: true });
             await /* ctx.call remains because the app stand-in cannot pass call options such as { dialog: true }. */ ctx.call("dialogs[0].click", ["Proceed"], { dialog: true });
             ctx.expect(await ctx.waitFor(`pages[${JSON.stringify(pageId)}].content`, (value) => value === "Proceed")).toBe("Proceed");
 

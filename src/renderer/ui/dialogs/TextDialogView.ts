@@ -38,7 +38,6 @@ export class TextDialogView extends VanillaView<DialogViewProps> {
         const frame = new DialogFrameView({
             name: "text-dialog",
             title: state.title || "",
-            icon: "confirm",
             width: state.width || 600,
             height: state.height || 400,
             body: createPanelElement({ flex: true, overflow: "hidden" }, [editorHost]),
