@@ -9,9 +9,7 @@ import { subscribeBoardIconChanges } from "../../components/icons/board-icon-cac
 import { createBoardGlyphElement } from "../../components/icons/board-glyph-element";
 import { buildRootsTree, type RootsTreeNode } from "../../components/roots-tree-build";
 import { fpBasename } from "../../core/utils/file-path";
-import { boardDisplayText, boardMetadataKeys, ensureBoardDisplayText, onBoardDisplayTextChanged } from "../../api/boards/board-display-text";
-import { readBoardManifest } from "../../api/boards/board-manifest-io";
-import { type NormalizedBoardManifest } from "../../../shared/board/board-manifest-schema";
+import { boardIdentity } from "./board-identity";
 import { t } from "../../../shared/i18n/t";
 import color from "../../theme/color";
 
@@ -94,8 +92,6 @@ export class BoardsTreeView extends VanillaView<BoardsTreeViewProps> {
     private tree: TreeView<RootsTreeNode<"board">> | undefined;
     private selectedNode: RootsTreeNode<"board"> | null = null;
     private activeIndex: number | null = null;
-    private readonly warmedRoots = new Set<string>();
-    private readonly manifests = new Map<string, NormalizedBoardManifest>();
 
     public constructor(props: BoardsTreeViewProps) {
         super(props, document.createElement("div"));
@@ -111,9 +107,8 @@ export class BoardsTreeView extends VanillaView<BoardsTreeViewProps> {
             }
             this.tree?.refreshRows();
         }));
-        this.own(onBoardDisplayTextChanged((_root, reason) => {
-            if (reason === "invalidate") this.warmedRoots.clear();
-            this.tree?.update(this.treeProps());
+        this.own(boardIdentity.onChanged((event) => {
+            if (event.kind === "text") this.tree?.update(this.treeProps());
         }));
 
         const tree = this.child(new TreeView<RootsTreeNode<"board">>(this.treeProps()));
@@ -158,16 +153,11 @@ export class BoardsTreeView extends VanillaView<BoardsTreeViewProps> {
     }
 
     private projectNodes(): RootsTreeNode<"board">[] {
-        for (const root of this.props.boards) this.warmBoard(root);
         const nodes = buildRootsTree(
             this.props.boards.map(root => ({
                 root,
-                label: boardDisplayText(
-                    root,
-                    this.manifests.get(root),
-                    boardMetadataKeys.name,
-                    fpBasename(root),
-                ),
+                // An untrusted board does not choose what the list calls it.
+                label: this.props.isBoardTrusted?.(root) === false ? fpBasename(root) : boardIdentity.name(root),
             })),
             this.props.baseRoot,
             { leafKind: "board", leafIdPrefix: "board:" },
@@ -186,15 +176,5 @@ export class BoardsTreeView extends VanillaView<BoardsTreeViewProps> {
         };
         addUntrustedLabels(nodes);
         return nodes;
-    }
-
-    private warmBoard(root: string): void {
-        if (this.warmedRoots.has(root)) return;
-        this.warmedRoots.add(root);
-        void readBoardManifest(root).then((manifest) => {
-            if (!manifest) return;
-            this.manifests.set(root, manifest);
-            return ensureBoardDisplayText(root, manifest);
-        }).catch(() => {});
     }
 }

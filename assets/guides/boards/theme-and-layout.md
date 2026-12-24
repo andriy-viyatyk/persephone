@@ -53,6 +53,7 @@ To render **Persephone-style chrome** (title bars, sidebar panels, grid headers)
 // At init — load-time snapshot (goes stale after a theme switch):
 const palette = persephone.theme.vars;    // { "--p-bg": "#...", ... }
 const isDark = persephone.theme.isDark;
+const metrics = persephone.getTokens();   // spacing, gap, radius, size and font variables; same in every theme
 
 // Live — always the current theme:
 const live = persephone.getTheme().vars;

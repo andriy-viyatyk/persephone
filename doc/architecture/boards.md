@@ -40,9 +40,10 @@ installed resources.
   permission can use the `persephone.fetch()` bridge, which routes requests through the app's Node HTTP client. For
   `network: "internet"`, each redirect hop is DNS-resolved and rejected if any answer is a private address; direct
   connections pin DNS lookup to those checked addresses, while requests using a configured Browser/Tor route keep
-  that route. `network: "full"` permits private destinations. Requests to the app's MCP endpoint also require
-  `appScripting`. Distinct `board://<host>` origins give per-board `localStorage`/IndexedDB/cookie isolation without
-  separate session partitions. Per-board origin isolation replaces process-level isolation; the bridge remains
+  that route. A proxy that the board names is a destination too: its address passes the same check on every hop, and the
+  connection goes to a checked address. `network: "full"` permits private destinations. Requests to the app's MCP
+  endpoint, under any spelling of its address, also require `appScripting`. Distinct `board://<host>` origins give
+  per-board `localStorage`/IndexedDB/cookie isolation without separate session partitions. Per-board origin isolation replaces process-level isolation; the bridge remains
   bounded by the user-granted manifest permissions described below.
 
 ## Trust
@@ -181,6 +182,10 @@ bundled board replaces a trusted installation across the active registry and ser
 grants, and installed record remain intact; persisted page roots and category pins resolve through the registry's
 replacement map, so disabling the bundled board makes the trusted installation eligible again.
 
+A board page that cannot show its board (not found, not trusted, disabled, content error) shows the reason under the
+page toolbar, with its editor switch. A disabled bundled board offers **Enable** there, and its Board properties has
+Disable or Enable in place of Unregister.
+
 ## Discovery and switching
 
 **Discovery & switching:** Boards are listed wherever a boards tree is rendered — a shared, fully-expanded tree
@@ -208,8 +213,10 @@ remains reachable through … → Board properties and the tab's Copy Board Path
 board's text is shown. A board may also declare its own controls into that toolbar —
 `persephone.toolbar.set()`/`update()` push a descriptor array from a fixed catalog (button, toggle, menu, select,
 segmented, input, breadcrumb) and each interaction is delivered back as an action event; Persephone renders and
-themes them, caps them at eight. Breadcrumbs share the flexible text slot, hiding but retaining its text until
-removed. Segmented controls are a joined row of selectable options. Each control is registered under
+themes them, caps them at eight. The item in `BoardFrameChrome` holds a
+control's value: the view writes a user change into it (a text box on each keystroke) and only the message to the board
+waits. A `set()`, or a patch that names `value`, wins and cancels that message. Breadcrumbs share the flexible
+text slot, hiding but retaining its text until removed. Segmented controls are a joined row of selectable options. Each control is registered under
 `board-toolbar-control-<id>` so an agent can address them. Both the controls and the text are transient: a reload
 retires them until the board declares them again. Opening a file whose mask a not-yet-installed catalog board claims
 adds a `"+"` segment to the editor switch (`Text | +`) that leads to the Board Info install screen. The "Tools &

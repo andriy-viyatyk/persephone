@@ -210,8 +210,8 @@ export class BoardFrameSession {
         }
     }
 
-    log(level: BoardLogLevel, message: string): void {
-        if (!this.isMain) return;
+    log(level: BoardLogLevel, message: string, options?: { anyFrame?: boolean }): void {
+        if (!this.isMain && !options?.anyFrame) return;
         void api.appendBoardLog(this.boardRoot, level, message).catch(() => { });
     }
 
@@ -349,7 +349,6 @@ export class BoardFrameSession {
         const pageId = this.model.page?.id;
         const pipeUrlEnabled = this.model.pipeUrlEnabled;
         if (pageId) void api.registerBoardPipePage(pageId, host, this.boardRoot, this.model.pipeUrlEnabled);
-        const initialIntent = pageId && this.isMain ? boardCapabilityDispatcher.takeInitialIntent(pageId) : undefined;
         const init: BoardPortInitMsg = {
             __persephoneInit: true, busy: !!this.model.state.get().busy, pageId, pipeUrlEnabled, filePath, sourceUrl,
             sourceContext: this.model.initialSourceContext(), pageVisible: this.options.pageVisible(),
@@ -357,7 +356,6 @@ export class BoardFrameSession {
             ...(this.model.sourceInbox.isInitialPrivateSession() ? { initialSourcePrivateSession: true } : {}),
             folderPath: this.model.folderPath, contentHost: !!this.model.contentHost,
             materialize: !!filePath && !isPlainLocalPath(filePath) && !this.model.isStreamHost,
-            ...(initialIntent ? { intent: initialIntent } : {}),
         };
         const contentWindow = frame.contentWindow;
         if (!contentWindow) return;
@@ -369,13 +367,22 @@ export class BoardFrameSession {
             );
             if (!this.alive || this.pendingPort !== port || !frame.contentWindow) return;
             init.pageVisible = this.options.pageVisible();
+            // The document can move (Save As, rename) during the wait.
+            init.filePath = this.model.currentFilePath();
+            init.sourceUrl = this.model.sourceInbox.currentSourceUrl();
+            init.materialize = !!init.filePath && !isPlainLocalPath(init.filePath) && !this.model.isStreamHost;
             init.voiceTypingAutoStopSilenceMs = settings.get("voice-typing.auto-stop-silence-ms") as number;
+            // Taken in the same turn as the post: a frame that reloads during the wait must not consume it.
+            const intent = pageId && this.isMain ? boardCapabilityDispatcher.takeInitialIntent(pageId) : undefined;
+            if (intent) init.intent = intent;
             contentWindow.postMessage(init, `board://${host}`, [port]);
             this.pendingPort = null;
             this.deliveredListeners.dispatchSync((cb) => cb(this.frameGeneration, frame), reportListenerError);
         } catch (error: unknown) {
-            boardCapabilityDispatcher.failFrame(pageId ?? "", this.frameGeneration,
-                new CapabilityError("crashed", errMessage(error, "The board handshake failed.")));
+            if (this.isMain && pageId) {
+                boardCapabilityDispatcher.failFrame(pageId, this.frameGeneration,
+                    new CapabilityError("crashed", errMessage(error, "The board handshake failed.")));
+            }
             this.closePendingPort();
         }
     }

@@ -203,6 +203,7 @@ rememberFolder: { handle: async (entry, requestedPath) => {
         });
         if (response.response !== 0) return false;
         await boardFileAccess.remember(entry.root, "folder", plan.path);
+        if (plan.spelled) await boardFileAccess.remember(entry.root, "folder", plan.spelled);
         return true;
     } },
 rememberFile: { handle: async (entry, requestedPath) => {
@@ -220,6 +221,7 @@ rememberFile: { handle: async (entry, requestedPath) => {
         });
         if (response.response !== 0) return false;
         await boardFileAccess.remember(entry.root, "file", plan.path);
+        if (plan.spelled) await boardFileAccess.remember(entry.root, "file", plan.spelled);
         return true;
     } },
 getFileAccess: { handle: (entry, requestedPath) => getBoardFileAccess(entry, requestedPath) },

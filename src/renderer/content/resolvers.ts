@@ -14,8 +14,21 @@ import {
     virtualPipeDescriptor,
     isRemoteSource,
 } from "./link-utils";
-import { resolveSourceSession } from "../api/pages/page-source-session";
+import { isOwnContent, resolveSourceSession } from "../api/pages/page-source-session";
 import { t } from "../../shared/i18n/t";
+import { editorRegistry } from "../editors/base/editorRegistry";
+import { mayTakeRoutedContent } from "../api/boards/routed-content";
+import { parseBoardEditorId } from "../../shared/board/board-editor-id";
+import type { ILinkData } from "../../shared/link-data";
+
+/** The editor a file opens in. Content of a routed page gets a built-in editor instead of an installed board. */
+function defaultEditorOf(data: ILinkData): string | undefined {
+    const path = effectivePathOf(data.url!);
+    const editorId = editorCatalog.resolveFile(data.url!, path);
+    const boardRoot = editorId ? parseBoardEditorId(editorId) : null;
+    const routed = !!resolveSourceSession(data.sourceSession, isOwnContent(data.url), app.pages.query.focusedPage)?.route;
+    return boardRoot !== null && routed && !mayTakeRoutedContent(boardRoot) ? editorRegistry.resolveId(path) : editorId;
+}
 
 /** Register the Layer 2 file fallback and the registry-backed scheme dispatcher. */
 export function registerResolvers(): void {
@@ -60,9 +73,7 @@ export function registerResolvers(): void {
             return;
         }
 
-        data.target = data.target
-            || editorCatalog.resolveFile(data.url!, effectivePathOf(data.url!))
-            || EditorId.monaco;
+        data.target = data.target || defaultEditorOf(data) || EditorId.monaco;
         data.pipeDescriptor = pipeDescriptor;
         data.pipe = createPipeFromDescriptor(pipeDescriptor);
         await handoff(data, () => app.events.openContent.sendAsync(data));

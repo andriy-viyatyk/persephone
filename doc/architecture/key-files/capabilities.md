@@ -14,7 +14,7 @@ The capability bus: contract, registry, routing, clients and permission checks. 
 | Platform terminal resume routing and owner release | `/src/main/capability-resume/resumable-open.ts`, `/src/main/capability-resume/PageChannelOwners.ts` |
 | Main capability authorization, resolution and routing | `/src/main/capability/capability-router.ts` |
 | Board capability frame adapter (intent dispatch, capability list/invoke, outcome shaping and error conversion) | `/src/renderer/api/capabilities/board-capability-frame-adapter.ts` |
-| Board open-intent dispatch (caller-window page reuse/open, FIFO routes, frame readiness, cancellation and result assembly) | `/src/renderer/api/capabilities/BoardCapabilityDispatcher.ts` |
+| Board open-intent dispatch: page look-up per request, per-page FIFO, frame readiness, cancellation, one settle path | `/src/renderer/api/capabilities/BoardCapabilityDispatcher.ts` |
 | Lazy built-in capability open-handler table | `/src/renderer/api/capabilities/builtin-open-handlers.ts` |
 | App capabilities script client and legacy result projection | `/src/renderer/api/capabilities/CapabilitiesClient.ts` |
 | Renderer capability index mirror | `/src/renderer/api/capabilities/capability-index.ts` |

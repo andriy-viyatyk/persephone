@@ -6,6 +6,20 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.89.0` keeps what a board says while it loads (`setStatusText`, `page.setMuted`, `setWorking`), makes a value that cannot be copied fail its own call only, lets `openRawLink()` take any `data:image/` URL with `{ editor: "image-view" }` (otherwise a base64 PNG only), and offers no Cut or Copy for password fields in the built-in context menu. A toolbar, status bar or save-handler call made early is also kept. Only a board that relies on non-PNG data images declares `minBridgeVersion: "1.89.0"`.
+
+Bridge `1.88.0` makes `persephone.content.open()` read the schemes of the board's own content provider (the provider's `stat` must give `size`), and checks the proxy of `persephone.fetch()` against the board's `network` and `appScripting` permissions. Only a board that relies on `content.open()` of its own scheme declares `minBridgeVersion: "1.88.0"`.
+
+Bridge `1.87.0` makes a `persephone.host.setContent()` of one view of a content board reach its other views (`onContentChange`), makes `persephone.host.onFlush()` work in sidebar views, and combines a write built on an older text with the newer text by lines. On the same lines the later write wins, except that the answer to a flush (what `onFlush` returns or writes at once) loses to the newer text; the board log gets a warning. Only a board that relies on `onFlush` in a sidebar view or on its views seeing each other declares `minBridgeVersion: "1.87.0"`.
+
+Bridge `1.86.0` makes `persephone.getFilePath()` and `persephone.getSourceUrl()` answer the current file after Save As or a rename; read the value again, do not keep it. A board without file access may read the new path. Its watch of the hosted document ends (`ended: "revoked"`) when the document moves; a path that was only the hosted document can no longer be read. No `minBridgeVersion` is needed.
+
+Bridge `1.85.0` refuses a path or `file:` URL that names another computer (`\\host\share`, `//host/share`, `file://host/`) with `permission-denied`, without contacting that computer, unless the board may use that place: its own folder, what the user picked, remembered or opened it with, or full file access. `openRawLink()` also accepts the hosted document itself; `setWorkingFolder()`, `source.navigate()` and dialog start folders accept its share. All four accept any computer when the board has `service` or `execute`. See [files and app access](files-and-app-access.md). No `minBridgeVersion` is needed.
+
+Bridge `1.84.0` makes a capability request (and so a link) reach only a tab that shows the board now. A request still waiting when the tab changes goes to another tab of the board or a new one; a running one ends with `handler-closed`. A waiting request can arrive with the startup message (`persephone.intent.get()`), and `discardPage` keeps a page that has further requests waiting. No `minBridgeVersion` is needed.
+
+Bridge `1.83.0` keeps what the user typed or chose in a host toolbar control when the board updates the toolbar without naming that control's `value`. A `set()`, or an `update()` patch that names `value`, wins and drops a waiting input message. No `minBridgeVersion` is needed.
+
 Bridge `1.82.0` adds the `expected` option to `persephone.writeFile()` (utf8 only): the file is replaced atomically only while it still holds that text (`null`: while it does not exist), else the call rejects with code `conflict`. Older versions ignore the option and overwrite, so a board that relies on it declares `minBridgeVersion: "1.82.0"`. See [files and app access](files-and-app-access.md).
 
 Bridge `1.81.0` adds `persephone.host.onFlush(callback)` for content-host boards: before Persephone saves, reloads, switches, closes or moves the document, it asks the board for text that still waits. Declare `minBridgeVersion: "1.81.0"`, or call `persephone.host.onFlush?.(…)` in a board that also runs in older versions. See **Delayed writes** in [lifecycle and UI](lifecycle-and-ui.md).

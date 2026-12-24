@@ -83,7 +83,7 @@ request; `persephone.intent.resolve(value)` and `persephone.intent.reject(reason
 current request. Prefer the request-bound `request.resolve` and `request.reject` methods in
 callbacks. Pass `{ discardPage: true }` as the second argument to `request.resolve(value, options)`
 when a failed request should discard the page it opened. The handler value remains opaque, and the
-option has no effect on a reused page. **`resolve`/`reject` is mandatory.** If a handler never
+option has no effect on a reused page or while other requests wait for the page. **`resolve`/`reject` is mandatory.** If a handler never
 settles, its caller
 waits until the deadline. The platform sends cancel after that deadline, but cannot stop the
 handler's work.
@@ -112,7 +112,11 @@ result is `{ pageId, result }`; `pageId` is optional when a handler resolves wit
 caller can receive these ten typed rejection codes:
 
 Requests to one handler page are delivered serially in FIFO order, with one active intent context
-in the frame. Additional requests wait for the active request to settle or be cancelled. Main
+in the frame. Additional requests wait for the active request to settle or be cancelled.
+A request reaches only a tab that shows the board now (bridge 1.84.0). When the tab changes to
+something else, a waiting request goes to another tab of the board or a new one, and the running one
+ends with `handler-closed`. When the tab is left empty, all end with `handler-closed`. A waiting request
+can arrive with the startup message, so read `persephone.intent.get()` at load. Main
 enforces the 32-active-invocation per-handler cap; `busy` keeps its error code, with a concise
 message. Timeouts are owned by the main capability router, which sends a best-effort cancel to the
 renderer and board frame. The code is stable even when the error message is shorter.

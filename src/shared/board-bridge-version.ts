@@ -17,4 +17,21 @@
 // 1.80.0 makes persephone.content.open() follow the board's network permission and the page's session for HTTP(S), and its file access for Mneme documents; window.persephone is unchanged.
 // 1.81.0 adds persephone.host.onFlush(callback): before the host saves, reloads, switches, closes or moves a content board's document, it asks the board for text that still waits.
 // 1.82.0 adds the expected option to persephone.writeFile(): the file is replaced atomically only while it still holds that text (null: while it does not exist), else it fails with code conflict.
-export const BOARD_BRIDGE_VERSION = "1.82.0";
+// 1.83.0 keeps what the user typed or chose in a toolbar control when the board updates it without naming value; a set() or an update()
+// that names value wins and drops a waiting input message; window.persephone is unchanged.
+// 1.84.0 makes a capability request (and so a link) reach only a tab that shows the board now: a request still waiting when the tab
+// changes goes to another tab of the board or a new one, a running one ends with handler-closed; a waiting request can arrive with the startup
+// message (persephone.intent.get()); discardPage keeps a page that has further requests waiting; window.persephone is unchanged.
+// 1.85.0 refuses a path or file: URL that names another computer with permission-denied, without contacting it, unless the board may use it;
+// window.persephone is unchanged.
+// 1.86.0 makes persephone.getFilePath() and getSourceUrl() answer the current file after Save As or a rename, and ends a watch of the
+// hosted document when the document moves to another path; window.persephone is unchanged.
+// 1.87.0 makes a host.setContent() of one view of a content board reach the other views, makes host.onFlush() work in sidebar views, and
+// combines a write built on an older text with the newer one by lines; window.persephone is unchanged.
+// 1.88.0 makes persephone.content.open() read the schemes of the board's own
+// content provider, and checks the proxy of persephone.fetch() against the board's network and appScripting permissions; window.persephone is
+// unchanged.
+// 1.89.0 keeps what a board says while it loads (status text, tab mute button, working state); a value that cannot be copied fails its
+// own call only; openRawLink() takes any data:image/ URL with editor "image-view"; password fields offer no Cut or Copy in the built-in
+// menu; window.persephone is unchanged.
+export const BOARD_BRIDGE_VERSION = "1.89.0";

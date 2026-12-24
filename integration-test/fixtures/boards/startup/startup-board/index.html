@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Startup Messages Fixture</title></head>
+<body>
+<input id="secret" type="password" value="made-up-value">
+<a id="link" href="https://example.invalid/">link</a>
+<script>
+const p = window.persephone;
+p.setStatusText("early status");
+p.setStatusText("startup status");
+p.page.setMuted(false);
+p.setWorking(true);
+p.onSaveRequest(() => true);
+// A subresource holds the frame's load back, so the host handles the messages above before the load, as with any board with a file to load.
+const late = new Image();
+late.src = "pixel.svg";
+document.body.append(late);
+window.barrier = false;
+// A request waits in the same queue: its answer proves that the host has handled what was sent before it.
+p.pageState.get("barrier").then(() => { window.barrier = true; });
+</script>
+</body>
+</html>

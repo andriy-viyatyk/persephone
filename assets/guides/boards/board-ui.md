@@ -107,6 +107,8 @@ persephone.toolbar.onAction(({ id, type, value }) => {
 });
 ```
 
+What you type or choose in a control stays when the board updates the toolbar, unless the board sets that value itself.
+
 Text inputs include a clear button while they have a value; clicking it clears the field and
 immediately sends an empty string to the board.
 
@@ -141,7 +143,7 @@ Right-clicking inside a board's content works exactly like right-clicking anywhe
 |---------------------|------------|
 | A link | **Open Link**, **Copy Link** |
 | An image | **Open Image in New Tab**, **Copy Image**, **Save Image As…** |
-| A text field, text area, or editable region | **Cut** / **Copy** / **Paste**, depending on whether there's a selection and whether the field is read-only |
+| A text field, text area, or editable region | **Cut** / **Copy** / **Paste**, depending on whether there's a selection and whether the field is read-only (no Cut or Copy in a password field) |
 | Selected text (not in an editable field) | **Copy** |
 
 **Open Image in New Tab** opens the image in Persephone's Image Viewer as its own tab, the same way opening an image file normally does. **Save Image As…** shows the native Save dialog and writes the file to disk.

@@ -6,6 +6,7 @@ import type { IPageState } from "./PageModel";
 import type { IDocumentPages } from "./document-pages";
 import type { PageHistorySnapshot } from "../../../shared/persistence";
 import type { SourceSession } from "../../../shared/source-session";
+import type { SwitchCaller } from "../../editors/base/editor-switch";
 
 /**
  * The editor↔owner contract that `EditorModel.page` is typed as. `PageModel`
@@ -68,6 +69,6 @@ export interface IPageHost {
     //    were trimmed — they are only ever called via the concrete `pages` model,
     //    never through `editor.page`. ──
     mainEditor: EditorModel | null;
-    switchMainEditor?(newEditorId: string): Promise<void>;
+    switchMainEditor?(newEditorId: string, by?: SwitchCaller): Promise<void>;
     promoteToMain?(editor: EditorModel): Promise<void>;
 }

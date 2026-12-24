@@ -300,7 +300,7 @@ export class SwitchWidgetView extends VanillaView<SwitchWidgetViewProps> {
     private readonly onSwitch = (newEditorId: string): void => {
         const page = this.model.page;
         if (!page) return;
-        void guard("Failed to switch editor", () => page.switchMainEditor(newEditorId));
+        void guard("Failed to switch editor", () => page.switchMainEditor(newEditorId, "user"));
     };
 }
 

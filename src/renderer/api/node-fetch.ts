@@ -16,7 +16,9 @@ import type { IFetchOptions } from "./types/app";
 import { TorChannel } from "../../ipc/tor-ipc";
 import { settings } from "./settings/settings";
 import { agentFor, parseProxy, type ProxyRoute } from "./proxy-tunnel";
-import { assertBoardNetworkAllowed, pinnedLookup } from "../../shared/board-network-guard";
+import {
+    assertBoardNetworkAllowed, assertBoardProxyAllowed, pinnedLookup, type BoardNetworkAddress,
+} from "../../shared/board-network-guard";
 import type { BoardNetworkPolicy } from "../../shared/board/board-grant";
 import { isRedirectStatus, redirectHop, type RedirectHop } from "../../shared/http-redirect";
 
@@ -177,14 +179,19 @@ function doFetch(
         const urlObj = new URL(url);
         const isHttps = urlObj.protocol === "https:";
 
-        const prepare = async (): Promise<{ addresses?: { address: string; family: number }[] }> => {
-            if (!boardPolicy) return {};
+        const prepare = async (): Promise<{ addresses?: BoardNetworkAddress[]; route?: ProxyRoute }> => {
+            if (!boardPolicy) return { route };
+            const dependencies = { lookup: dns.lookup, isIP: net.isIP };
+            let checked = route;
+            // Persephone's own Tor is not the board's choice. A named proxy is checked before anything else is asked.
+            if (route && !("viaTor" in route)) {
+                checked = { ...route, ...await assertBoardProxyAllowed(route.host, route.port, boardPolicy, dependencies) };
+            }
             // A Tor exit cannot reach the local network; a proxy the board named can, so its names are checked here.
             const addresses = await assertBoardNetworkAllowed(
-                urlObj, boardPolicy, { lookup: dns.lookup, isIP: net.isIP },
-                { resolveNames: !(route && "viaTor" in route) },
+                urlObj, boardPolicy, dependencies, { resolveNames: !(route && "viaTor" in route) },
             );
-            return route ? {} : { addresses };
+            return { route: checked, ...(route ? {} : { addresses }) };
         };
 
         void prepare().then((pinned) => {
@@ -194,8 +201,8 @@ function doFetch(
             return;
         }
         const isPinnedBoardRequest = Boolean(boardPolicy && !route && pinned.addresses);
-        const agent = route
-            ? agentFor(route, isHttps, rejectUnauthorized)
+        const agent = pinned.route
+            ? agentFor(pinned.route, isHttps, rejectUnauthorized)
             : isPinnedBoardRequest
                 ? isHttps
                     ? new https.Agent({ keepAlive: false, rejectUnauthorized })

@@ -46,6 +46,6 @@ export class BoardEditsFlush {
     };
 
     private log(reason: string): void {
-        this.session.log("warn", `The board did not hand over its last edits: ${reason}`);
+        this.session.log("warn", `The board did not hand over its last edits: ${reason}`, { anyFrame: true });
     }
 }

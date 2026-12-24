@@ -81,6 +81,8 @@ export interface BoardsApi {
     grantBoardSourceReads: (boardRoot: string, sourcePaths: string[], contextPaths?: string[]) => Promise<void>;
     getBoardMcpEndpoint: () => Promise<string>;
     authorizeBoardFilePath: (boardRoot: string, requestedPath: string, intent?: "read" | "write") => Promise<string>;
+    /** Whether a board may use a start folder or a document link, which may name another computer. Text check in main. */
+    boardMayContact: (boardRoot: string, spelling: string, hostedPath?: string) => Promise<boolean>;
     bindBoardSessionSource: (handle: string, boardRoot: string) => Promise<string>;
     setDisabledBundledBoards: (ids: string[]) => Promise<void>;
     installGitBoard: (request: GitBoardRequest & { ref: BoardCheckoutRef }) => Promise<{ commit: string; treeHash: string; version: string; path: string }>;
@@ -147,6 +149,7 @@ export interface BoardPortTransferMetadata {
 
 export const boardTimeoutExemptions = {
     authorizeBoardFilePath: "Canonicalization, stats, and path checks are not request-bounded.",
+    boardMayContact: "Resolving the board's own folder is not request-bounded.",
     getBoardVersions: "Remote catalog fetch has no request-level bound.",
     setBoardTrust: "Trust queue, persistence, rebuild, and notification are not request-bounded.",
     moveBoardTrust: "Trust queue, persistence, rebuild, and notification are not request-bounded.",

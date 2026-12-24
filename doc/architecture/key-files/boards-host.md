@@ -10,7 +10,7 @@ Main-process side of boards: protocol, frames, ports, module service, node-scrip
 | Node-script host parent-port protocol (shared marker, stdin message kinds, and message type) | `/src/ipc/node-script-host-protocol.ts` |
 | Board main-side port composition root (creates the port pair and composes connection, retention and RPC domains) | `/src/main/board/board-bridge.ts` |
 | Board dialog request coordinator (renderer-owned queue and pending dialog settlement) | `/src/main/board/board-dialog-service.ts`, `/src/renderer/ui/dialogs/board-dialog-controller.ts` |
-| Board file access: permission-scoped reads and writes, persisted and session grants, the shared containment rule | `/src/main/board/board-file-access.ts` |
+| Board file access: permission-scoped reads and writes, persisted and session grants, containment rule, `mayContact` gate for other computers | `/src/main/board/board-file-access.ts` |
 | Main board port connections: one per port, owns watches, capability client, cursors and watchdog; `BoardConnectionScope` cleanup | `/src/main/board-host/BoardBridgeConnection.ts`, `/src/main/board-host/BoardBridgeConnections.ts` |
 | Board-owned browser-session authorization, lifecycle, window host, and hidden-navigation policy | `/src/main/board-host/BoardBrowserSessions.ts`, `/src/main/browser-session/BrowserSessionService.ts`, `/src/main/browser-session/BrowserSessionWindow.ts`, `/src/main/browser-session/BrowserSessionNavigationLock.ts` |
 | Board-frame identity registry in main: sender, host, session, tab and page; lookups for dialogs, CDP and pipes (`findByFrameSession`) | `/src/main/board-host/BoardFrameRegistry.ts` |

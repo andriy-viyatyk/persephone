@@ -22,7 +22,7 @@ defaults (page bg/text, monospace font, themed scrollbars, themed focus ring, an
 Persephone-style native checkboxes). Colors (`--p-bg`, `--p-panel`,
 `--p-border`, `--p-text`, `--p-accent`, `--p-error`, `--p-success`, `--p-warning`, …) update
 live; metrics (`--p-space-*`, `--p-gap-*`, `--p-radius-*`, `--p-size-*`, `--p-font-*`) are
-constants. To match **Persephone's own chrome** (title bar / sidebar / grid header) use
+constants (`persephone.getTokens()`, or `persephone.tokens`, is their map). To match **Persephone's own chrome** (title bar / sidebar / grid header) use
 `--p-bg-dark` (darker than `--p-panel`), plus `--p-hover` (list/button hover) and
 `--p-tree-selection` (selected row). For JS-colored components (charts/diagrams) read the live palette via
 `persephone.getTheme()` / `persephone.onThemeChange(cb)` and re-apply on each fire — never cache
@@ -58,7 +58,8 @@ persephone.onThemeChange((theme) => {
 A board is **offline-first**. Its CSP (`connect-src 'self'`) blocks remote resources such as CDN
 scripts, stylesheets, fonts, and cross-host browser `fetch()`. For intentional remote HTTP requests,
 boards need `network: "internet"` or `network: "full"` to use `persephone.fetch(url, init)`, optionally with `{ tor: true }` or
-`{ proxy: "host:port" }`. It sends only the headers you provide, is not subject to browser CORS,
+`{ proxy: "host:port" }` (the proxy address is checked by `network` and `appScripting` like a target;
+bridge 1.88.0). It sends only the headers you provide, is not subject to browser CORS,
 and returns a standard `Response`. Download each library into the board folder and reference it
 with a **relative** path:
 
@@ -176,7 +177,7 @@ the manifest's `loadOrder`.
   apply the changes with **… → Reload board** in the in-board toolbar — or, when driving the board
   as an agent, `pages[pageId].editor.reload()`. A dirty board prompts before reload; Save failure
   rejects without remounting, while Cancel returns `{ refreshed: false, cancelled: true, pageId,
-  frameReady, renderState }`. <!-- board-template:exclude -->MCP calls can return a pending attention result while the dialog is
+  frameReady, renderState }`. A bundled board that is turned off has `renderState: "disabled"`. <!-- board-template:exclude -->MCP calls can return a pending attention result while the dialog is
   open, so answer it in a concurrent call and inspect page/frame state afterward.<!-- /board-template:exclude --> Once approved,
   the path returns after the new main frame is ready, so an iterate loop is race-free: edit files →
   `reload()` → `snapshot()`.

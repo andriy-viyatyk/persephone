@@ -19,7 +19,7 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 +---------------------------------------------------------------------+
 | [Install location] [Browse]                                         |  install mode
 | [catalog tiles: Download / Cancel / Retry / Register]               |  install-mode catalog body
-| [Open] [Uninstall / Unregister]                                      |  properties-mode action row
+| [Open] [Uninstall / Unregister / Disable / Enable]                   |  properties-mode action row
 | [metadata]                                                          |  properties details
 | [ZIP versions: Retry / Update or Install]                            |  ZIP fallback version list
 | [Git status and Versions / Branches / Commits tabs]                  |  Git source and release/branch/commit lists
@@ -39,6 +39,7 @@ Boards let you build fully custom HTML-page applications that can live anywhere 
 - Open board → `board-info-open`
 - Uninstall → `board-info-uninstall`
 - Unregister → `board-info-unregister`
+- Disable / Enable a bundled board → `board-info-disable`, `board-info-enable`
 - Retry published versions → `board-info-versions-retry`
 - Update or Install version → `board-info-version-install`
 - Git Versions / Branches / Commits → `board-info-source-versions`, `board-info-source-branches`, `board-info-source-commits` (Git source tab row)
@@ -82,8 +83,9 @@ included in the offline installation. Right-click it in the Built-in list and ch
 remove its file association and its image/diagram handoff capabilities. If no replacement board is
 installed, those actions show **No image editor is registered** or **No diagram editor is
 registered**. A disabled bundled board stays in the Built-in list, greyed out and no longer
-creatable. Any page that already has it open shows the untrusted screen while it is disabled.
-Right-click it and choose **Enable** to bring it back. The change takes effect immediately, with no
+creatable. A page that already has it open says that the board is disabled and offers **Enable**.
+You can also right-click it and choose **Enable**, or use **Disable** / **Enable** in its Board
+properties, which show **Bundled with Persephone**. The change takes effect immediately, with no
 restart.
 
 The three parts:

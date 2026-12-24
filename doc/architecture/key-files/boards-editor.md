@@ -25,8 +25,10 @@ The board editor and its frames, the tool editors and the bundled boards. Design
 | Board-window identity owner (document title and existing window identity IPC lifecycle) | `/src/renderer/editors/board/board-window-identity.ts` |
 | Content-host board model: a `TextFileModel` host that switches with built-in editors without reload and owns save and dirty state | `/src/renderer/editors/board/BoardContentEditorModel.ts` |
 | Board editor model: lifecycle, trust, page state, file and folder sources, keep-alive and dirty state | `/src/renderer/editors/board/BoardEditorModel.ts` |
-| Board editor view: four-way branch host, status bar below the iframe and `ScriptPanelView` for a content host | `/src/renderer/editors/board/BoardEditorView.ts` |
+| Board editor view: the board or a placeholder under the page toolbar, status bar below the iframe and `ScriptPanelView` for a content host | `/src/renderer/editors/board/BoardEditorView.ts` |
 | Board-not-found placeholder (stale trusted/pinned path) | `/src/renderer/editors/board/BoardNotFoundView.ts` |
+| Disabled bundled board placeholder (Enable button) | `/src/renderer/editors/board/DisabledBoardView.ts` |
+| Failed board start: toast and board log line (`reportBoardStartFailure`) | `/src/renderer/editors/board/report-board-start-failure.ts` |
 | Board secondary-view panel: native provider for `board-secondary:*` with a `BoardWebview` frame, trust-gated | `/src/renderer/editors/board/BoardSecondaryView.ts` |
 | Explorer-sibling "Boards" panel (cached discovery of direct `.boards` children merged with trusted roots under the Explorer root; watches live changes and projects permitted state) | `/src/renderer/editors/board/BoardsPanelDiscovery.ts`, `/src/renderer/api/boards/board-panel-discovery.ts` |
 | Boards panel editor, Explorer-root binding, and board/toolset operations | `/src/renderer/editors/board/BoardsPanelEditorModel.ts`, `/src/renderer/editors/board/BoardsSecondaryView.ts` |
@@ -35,7 +37,7 @@ The board editor and its frames, the tool editors and the bundled boards. Design
 | Reusable boards tree (folder-compacted; single-root + multi-root; board-click / trailing-action / context-menu slots) | `/src/renderer/editors/board/BoardsTreeView.ts` |
 | Board automation adapter: each board frame is a tab (`tabs`, `switchTab`) and CDP targets the frame | `/src/renderer/editors/board/BoardTargetModel.ts` |
 | In-board toolbar (File Explorer root fallback from declared working folder through claim, file folder, and board root; existing sidebar toggle; page history and board controls) | `/src/renderer/editors/board/BoardToolbar.ts` |
-| Board-declared toolbar control view (the seven control types, focus/caret/scroll-preserving reconciliation and live element declarations) | `/src/renderer/editors/board/BoardToolbarControls.ts` |
+| Board-declared toolbar control view: renders the model's items (the values), sends user changes, keeps focus, caret and scroll; element declarations | `/src/renderer/editors/board/BoardToolbarControls.ts` |
 | Board host frame view (native locked-down cross-origin iframe; constructs its session and composition) | `/src/renderer/editors/board/BoardWebview.ts` |
 | Remote board AiVision frame messages (shape publication and host-initiated request/reply) | `/src/renderer/editors/board/frame/ai-vision-bridge.ts` |
 | Board frame composition and feature lifecycle (installs endpoint handlers and connects the session, router and model collaborators) | `/src/renderer/editors/board/frame/board-frame-composition.ts` |
@@ -47,8 +49,10 @@ The board editor and its frames, the tool editors and the bundled boards. Design
 | Board settings frame routing: per-board reads and change pushes of `persephone.settings` | `/src/renderer/editors/board/frame/settings-and-vars-bridge.ts` |
 | Board editor factory `createBoardEditor` and `boardModule`, for plain, file, folder and restore construction | `/src/renderer/editors/board/index.ts` |
 | Board AiVision registration lifecycle: register or refresh, shape token, incarnation check, view element aggregation | `/src/renderer/editors/board/model/BoardAiVisionChannel.ts` |
+| Which file a board page shows: current path and address, readable local copy, own pipe, move notice | `/src/renderer/editors/board/model/BoardContentFile.ts` |
+| Writes of several frames to one content-host document: merge by lines (`mergeLines`), sending changes to the other frames, cycle stop | `/src/renderer/editors/board/model/BoardContentFrames.ts`, `/src/renderer/core/utils/merge-lines.ts` |
 | Board pipe page lifecycle and resource resolution (stream-host no-cache policy, `content.open()` resources, live/restored pipe selection, URL eligibility) | `/src/renderer/editors/board/model/BoardContentResources.ts` |
-| Board toolbar and status chrome: text slots, mute, save handler, dirty state, generation cleanup | `/src/renderer/editors/board/model/BoardFrameChrome.ts`, `/src/renderer/editors/board/chrome/board-chrome-protocol.ts` |
+| Board toolbar and status chrome: control items and their values, text slots, mute, save handler, dirty state, generation cleanup | `/src/renderer/editors/board/model/BoardFrameChrome.ts`, `/src/renderer/editors/board/chrome/board-chrome-protocol.ts` |
 | Board frame registry (per-tab frames, loaded tabs, active tab id, frame-load waiters, and declared-secondary-view lookup) | `/src/renderer/editors/board/model/BoardFrameRegistry.ts` |
 | Board page-state and content-resource owners | `/src/renderer/editors/board/model/BoardPageStateStore.ts` |
 | Board source grant inbox (queued source handoff, scoped grants and private-session rules) | `/src/renderer/editors/board/model/BoardSourceInbox.ts` |

@@ -78,6 +78,10 @@ export interface IBoardInfoProperties {
     readonly proposedPermissionLines?: readonly string[];
     readonly permissionChanges?: readonly { readonly flag: string; readonly kind: "added" | "removed" | "level"; readonly from?: boolean | string; readonly to?: boolean | string }[];
     readonly permissionChangePending?: boolean;
+    /** Present for a board bundled with Persephone. */
+    readonly isBundled?: boolean;
+    /** Present for a bundled board: true when the user turned it off. */
+    readonly isDisabled?: boolean;
     readonly standalone?: boolean;
     readonly singleInstance?: boolean;
     readonly singleInstanceMasks?: readonly string[];

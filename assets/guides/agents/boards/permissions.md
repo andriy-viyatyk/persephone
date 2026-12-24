@@ -53,17 +53,17 @@ The flag's runtime gate and denial result depend on the API being called:
 | `execute` | Starting board program and script runs. | The runner refuses the start and reports `permission-denied`. |
 | `service` | Starting a board service and using its service interface. | The service stays stopped or unavailable with reason `permission-denied`; interface calls reject with that code. |
 | `execute` or `service` | `persephone.openTerminal()`; either grant allows the launch request. | The bridge call rejects with `permission-denied`. |
-| `fileSystem` | Host file APIs and file dialogs beyond the hosted document and board assets. | A denied host file operation rejects with `permission-denied`. Bridge 1.80.0: `content.open()` of a Mneme document needs `"full"`, unless the page was opened with it (`"board"` also covers items in the list it was opened with). |
+| `fileSystem` | Host file APIs and file dialogs beyond the hosted document and board assets. | A denied host file operation rejects with `permission-denied`. Bridge 1.80.0: `content.open()` of a Mneme document needs `"full"`, unless the page was opened with it (`"board"` also covers items in the list it was opened with). A path on another computer is refused without contacting it unless the board may use that place; see `guides.agents.boards["files-and-app-access"]`. |
 | `openExternal` | Opening OS paths or launching links in another application. | A denied OS open rejects with `permission-denied`; HTTP(S) links may instead fall back to an internal Browser tab under the configured policy. |
 | `appScripting` | Board `persephone.call()` and service-side app scripting. | The bridge call rejects with `permission-denied`; a service-side endpoint may be unavailable. |
-| `network` | Frame host-mediated remote requests through `persephone.fetch()` and HTTP(S) `content.open()`. | The request rejects with `permission-denied`. Bridge 1.80.0: `"internet"` also holds for `content.open()` redirects and for sources read through a Tor or Incognito page's session (a refusal there reads as `HTTP 502` or `403`). It does not sandbox a service or a process started with `execute`/`executeNode`. |
+| `network` | Frame host-mediated remote requests through `persephone.fetch()` and HTTP(S) `content.open()`. | The request rejects with `permission-denied`. Bridge 1.80.0: `"internet"` also holds for `content.open()` redirects and for sources read through a Tor or Incognito page's session (a refusal there reads as `HTTP 502` or `403`). The proxy named in `persephone.fetch()` is checked like a target address, on every redirect (bridge 1.88.0). It does not sandbox a service or a process started with `execute`/`executeNode`. |
 | `clipboardRead` | Chromium clipboard-read permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |
 | `camera` | Chromium camera permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |
 | `microphone` | Chromium microphone permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |
 | `computerAudio` | Board use of the platform computer-audio capture capability. | The capability request rejects with `permission-denied`. |
 | `geolocation` | Chromium geolocation permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |
 | `notifications` | Chromium desktop-notification permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |
-| `themes` | Board theme RPC methods. | The theme request rejects with `permission-denied`. |
+| `themes` | Board theme RPC methods. `Ctrl+Alt+]` / `Ctrl+Alt+[` pressed in a board switch the app theme with or without it. | The theme request rejects with `permission-denied`. |
 | `browserSessions` | `persephone.browserSession.open()` for a declared session id. | The call rejects with `permission-denied` (no sessions granted) or `not-declared` (id not granted). |
 
 The bridge error is `permission-denied: "<flag>" is not enabled in board-manifest.json` where

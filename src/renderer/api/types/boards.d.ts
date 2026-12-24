@@ -217,6 +217,7 @@ export interface IBoards {
     /**
      * Unregister (untrust) a board and remove its pin. **No dialog** — untrusting only
      * reduces privilege. The board stops rendering/running. Idempotent.
+     * Throws for a bundled board.
      *
      * @param boardRoot - Absolute path of the board's root folder.
      */

@@ -7,6 +7,8 @@ import type {
 import { TOneState } from "../../../core/state/state";
 import type { BoardFrameSessionId } from "../../../../shared/board/board-ids";
 import {
+    atStart,
+    inBoardMenu,
     mergePatch,
     mergeStatusBarPatch,
     type BoardChromeWarning,
@@ -29,9 +31,14 @@ export interface BoardChromeCatalog<T> {
     readonly warning: BoardChromeWarning;
 }
 
+export interface BoardToolbarCatalog extends BoardChromeCatalog<BoardToolbarControlDescriptor> {
+    /** Per control id: a stamp that changes each time the BOARD names the value (`set()`, or a patch with `value`). */
+    readonly declared: ReadonlyMap<string, number>;
+}
+
 export interface BoardChromeState {
     readonly owner: BoardChromeOwner | undefined;
-    readonly toolbar: BoardChromeCatalog<BoardToolbarControlDescriptor> | undefined;
+    readonly toolbar: BoardToolbarCatalog | undefined;
     readonly status: BoardChromeCatalog<BoardStatusBarItem> | undefined;
     readonly toolbarText: string | undefined;
     readonly statusText: string | undefined;
@@ -62,21 +69,13 @@ function sameOwner(left: BoardChromeOwner | undefined, right: BoardChromeOwner):
     return left?.token === right.token && left.generation === right.generation;
 }
 
-function inBoardMenu(descriptor: BoardToolbarControlDescriptor): boolean {
-    return descriptor.type === "menu" && descriptor.placement === "board-menu";
-}
-
-function atStart(descriptor: BoardToolbarControlDescriptor): boolean {
-    return (descriptor.type === "button" || descriptor.type === "menu")
-        && descriptor.placement === "start";
-}
-
 export class BoardFrameChrome {
     readonly state = new TOneState<BoardChromeState>(EMPTY_STATE);
     private readonly boardThemePreviewGenerations = new Map<string, number>();
     private muteToggle: (() => void) | undefined;
     private mutePresent = false;
     private saveHandler: BoardSaveHandler | undefined;
+    private declaration = 0;
 
     constructor(private readonly options: BoardFrameChromeOptions) {}
 
@@ -86,7 +85,8 @@ export class BoardFrameChrome {
         warning: BoardChromeWarning,
     ): void {
         const state = this.claim(owner);
-        this.publish({ ...state, toolbar: { items: [...controls], warning } });
+        const declared = new Map(controls.map((control) => [control.id, ++this.declaration] as const));
+        this.publish({ ...state, toolbar: { items: [...controls], warning, declared } });
     }
 
     updateToolbar(
@@ -103,6 +103,7 @@ export class BoardFrameChrome {
         }
         if (!sameOwner(state.owner, owner)) return;
         const items = [...(state.toolbar?.items ?? [])];
+        const declared = new Map(state.toolbar?.declared);
         for (const patch of patches) {
             const index = items.findIndex((control) => control.id === patch.id);
             if (index < 0) {
@@ -110,9 +111,30 @@ export class BoardFrameChrome {
                 continue;
             }
             const next = mergePatch(items[index], patch, warning);
-            if (next) items[index] = next;
+            if (!next) continue;
+            items[index] = next;
+            if (patch.value !== undefined) declared.set(patch.id, ++this.declaration);
         }
-        this.publish({ ...state, toolbar: { items, warning } });
+        this.publish({ ...state, toolbar: { items, warning, declared } });
+    }
+
+    /**
+     * A user change of a control. The item is the value; `declared` does not change. Returns `false` when the write
+     * is not accepted, and the board is then told nothing.
+     */
+    setControlValue(owner: BoardChromeOwner, id: string, value: boolean | string): boolean {
+        const state = this.state.get();
+        if (!sameOwner(state.owner, owner) || !state.toolbar) return false;
+        const index = state.toolbar.items.findIndex((control) => control.id === id);
+        const item = state.toolbar.items[index];
+        if (!item || item.type === "button" || item.type === "menu"
+            || typeof value !== (item.type === "toggle" ? "boolean" : "string")) return false;
+        if (item.value === value) return true;
+        // Only the changed item gets a new identity; the view skips the others.
+        const items = [...state.toolbar.items];
+        items[index] = { ...item, value } as BoardToolbarControlDescriptor;
+        this.publish({ ...state, toolbar: { ...state.toolbar, items } });
+        return true;
     }
 
     setStatusBar(

@@ -89,7 +89,7 @@ already-active request. `persephone.intent.resolve(value)` and `persephone.inten
 settle the current request. Prefer the request-bound `request.resolve` and `request.reject`
 methods in callbacks. Use `request.resolve(value, { discardPage: true })` when a failed request
 should discard the page it opened. The value remains opaque, and the option is ignored when
-Persephone reused an existing page. **Settlement is mandatory:** a handler that never
+Persephone reused an existing page or other requests wait for it. If the tab changes to something other than the board, the running request ends with `handler-closed`, and waiting ones go to another tab of the board. **Settlement is mandatory:** a handler that never
 calls either method leaves its caller waiting until the deadline. The platform then sends a
 best-effort cancel, but cannot stop the handler's work.
 

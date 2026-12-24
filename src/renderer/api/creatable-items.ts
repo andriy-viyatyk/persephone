@@ -249,7 +249,7 @@ export function getCreatableItems(
 /** Resolve an app-owned creatable label at the point where UI text is rendered. */
 export function getCreatableItemLabel(item: CreatableItem): string {
     if (item.boardRoot) {
-        return boardDisplayText(item.boardRoot, undefined, boardMetadataKeys.name, item.label);
+        return boardDisplayText(item.boardRoot, boardMetadataKeys.name, item.label);
     }
     return item.labelKey ? t(item.labelKey, item.labelParams as never) : item.label;
 }

@@ -3,8 +3,8 @@
 > **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
 > [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
-> [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md) and 1.5 in
-> [EPIC-278](../epics/EPIC-278.md).
+> [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md), 1.5 in
+> [EPIC-278](../epics/EPIC-278.md) and 1.6 in [EPIC-279](../epics/EPIC-279.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -127,9 +127,9 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   items of the two reports about trees, links, file search and Git.
 - **1.5 Private pages and guests: done** in [EPIC-278](../epics/EPIC-278.md): BRW2-1 to BRW2-3 with BRW2-B4, B5 and B7 to B9, SCR2-4 with SCR2-B4, decision D5, and
   the deleted profiles that EPIC-271 left. Also CORE2-5, the rules half of BRW2-4, and the privacy part of SCR2-B7 (a script whose page closes).
-- **1.6 Board editor:** BED-2, BED-3 and PLAT2-2, with the open BED bugs and PLAT2-B3. Also three findings of EPIC-271: a board without permissions
-  can make Windows contact another computer by a UNC path (`board-file-access.ts` calls `realpath` before the scope check);
-  `content.open()` of a board's own content-provider scheme always fails; `persephone.fetch({ proxy })` does not check the proxy's own address.
+- **1.6 Board editor: done** in [EPIC-279](../epics/EPIC-279.md): BED-2, BED-3 and PLAT2-2, with BED-B2 to B5, B8 to B13 and PLAT2-B3. Also BRD-B21 (the
+  other side of BED-B5), the path half of EDC-8, the three findings of EPIC-271 (a UNC path, the board's own content provider, the proxy that a board names), an
+  installed board on a page with a route, and the small items of the area. BED-B7 could not be reproduced.
 - **1.7 Terminal, capture, file watching:** PLAT2-1, MAIN2-1, MAIN2-2, with the open PLAT2 and MAIN2 bugs and BRD-B16 to B20.
 - **1.8 REST Client and Excalidraw:** the rest of BRD-2, BRD-3, BRD-4, with BRD-B6 to B8 and B10 to B15. Also what EPIC-272 left: the import of a `cmd`
   command loses backslashes in the body (part of B11, both parsers); the bash format does not refuse a URL or header name that curl reads as an
@@ -221,7 +221,7 @@ in the order of section 5.
 | [MAIN2-B7](code-review-2026-12-24/01-main-services.md) | Medium | PLAUSIBLE | older | A network folder that goes away is not watched again, or slows the window |
 | [PLAT2-B1](code-review-2026-12-24/02-board-platform.md) | Medium | CONFIRMED | older | Heavy output while a terminal re-attaches ends the shell |
 | [PLAT2-B2](code-review-2026-12-24/02-board-platform.md) | Medium | PLAUSIBLE | older | A flooding detached terminal can crash the terminal host, and with it every terminal |
-| [PLAT2-B3](code-review-2026-12-24/02-board-platform.md) | Medium | CONFIRMED | older | Links of a board go to a tab that no longer shows the board |
+| [PLAT2-B3](code-review-2026-12-24/02-board-platform.md) | Medium | Fixed (EPIC-279) | older | Links of a board go to a tab that no longer shows the board |
 | [CAT2-B1](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | One failed refresh blocks Push and Release of every board of that repository, with a wrong message |
 | [CAT2-B2](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | The Release review of a toolset or extension offers tracked files, but unticking one has no effect |
 | [CAT2-B3](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | A killed install or update leaves a lock file, and the item can then never be installed again |
@@ -306,12 +306,12 @@ in the order of section 5.
 | [BRD-B15](code-review-2026-12-24/13-bundled-boards.md) | Medium | PLAUSIBLE | older | Scenes from outside skip Excalidraw's repair step |
 | [BRD-B16](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Shell integration takes the exit code away from the user |
 | [BRD-B17](code-review-2026-12-24/13-bundled-boards.md) | Medium | PLAUSIBLE | older | Windows PowerShell with the default policy cannot load the integration script |
-| [BED-B2](code-review-2026-12-24/14-board-editor.md) | Medium | CONFIRMED | older | Updating one toolbar control resets what the user typed or chose in all others |
-| [BED-B3](code-review-2026-12-24/14-board-editor.md) | Medium | CONFIRMED | older | Status text, tab mute button and working state are lost when a board sets them while it loads |
-| [BED-B4](code-review-2026-12-24/14-board-editor.md) | Medium | CONFIRMED | older | A content board keeps the old file path after Save As or a rename |
-| [BED-B5](code-review-2026-12-24/14-board-editor.md) | Medium | CONFIRMED | older | "Open Image in New Tab" fails for JPEG, WebP, GIF and SVG images in a board |
+| [BED-B2](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-279) | older | Updating one toolbar control resets what the user typed or chose in all others |
+| [BED-B3](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-279) | older | Status text, tab mute button and working state are lost when a board sets them while it loads |
+| [BED-B4](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-279) | older | A content board keeps the old file path after Save As or a rename |
+| [BED-B5](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-279) | older | "Open Image in New Tab" fails for JPEG, WebP, GIF and SVG images in a board |
 | [BED-B6](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-271) | older | A board without any permission can read the user's Mneme documents |
-| [BED-B7](code-review-2026-12-24/14-board-editor.md) | Medium | PLAUSIBLE | older | A catalog event at startup can make boards restore as the wrong editor |
+| [BED-B7](code-review-2026-12-24/14-board-editor.md) | Medium | Not reproduced (EPIC-279) | older | A catalog event at startup can make boards restore as the wrong editor |
 | [MAIN2-B8](code-review-2026-12-24/01-main-services.md) | Low | CONFIRMED | older | A window whose renderer crashed stays blank after "Show" or a plain start |
 | [MAIN2-B9](code-review-2026-12-24/01-main-services.md) | Low | CONFIRMED | older | Setting the default browser never tells Windows and leaves a file named `$null` |
 | [MAIN2-B10](code-review-2026-12-24/01-main-services.md) | Low | PLAUSIBLE | older | A write to a clipboard watcher that just died can raise an error box in main |
@@ -370,21 +370,21 @@ in the order of section 5.
 | [BRD-B18](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | OSC 8 links in the terminal ask, then do not open |
 | [BRD-B19](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | The exit message can appear before the last output |
 | [BRD-B20](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | An agent cannot `run` in a resumed terminal |
-| [BRD-B21](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | "Open in Image Viewer" works only for PNG |
+| [BRD-B21](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-279) | older | "Open in Image Viewer" works only for PNG |
 | [BRD-B22](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-272) | older | The Requests panel can delete the saved responses |
-| [BED-B8](code-review-2026-12-24/14-board-editor.md) | Low | CONFIRMED | older | A board page that cannot show its board has no way out, and a disabled bundled board shows a dead "Trust board" button |
-| [BED-B9](code-review-2026-12-24/14-board-editor.md) | Low | CONFIRMED | older | Board properties call a bundled board "Not trusted" and offer an Unregister that does nothing |
-| [BED-B10](code-review-2026-12-24/14-board-editor.md) | Low | CONFIRMED | older | One argument that cannot be copied, passed at startup, breaks the whole bridge of a board |
-| [BED-B11](code-review-2026-12-24/14-board-editor.md) | Low | CONFIRMED | older | Two frames of a content board do not see each other's edits |
-| [BED-B12](code-review-2026-12-24/14-board-editor.md) | Low | CONFIRMED | older | The built-in right-click menu dies when a board redraws its body |
-| [BED-B13](code-review-2026-12-24/14-board-editor.md) | Low | PLAUSIBLE | older | Catalog screenshots show their placeholder at the wrong time |
+| [BED-B8](code-review-2026-12-24/14-board-editor.md) | Low | Fixed (EPIC-279) | older | A board page that cannot show its board has no way out, and a disabled bundled board shows a dead "Trust board" button |
+| [BED-B9](code-review-2026-12-24/14-board-editor.md) | Low | Fixed (EPIC-279) | older | Board properties call a bundled board "Not trusted" and offer an Unregister that does nothing |
+| [BED-B10](code-review-2026-12-24/14-board-editor.md) | Low | Fixed (EPIC-279) | older | One argument that cannot be copied, passed at startup, breaks the whole bridge of a board |
+| [BED-B11](code-review-2026-12-24/14-board-editor.md) | Low | Fixed (EPIC-279) | older | Two frames of a content board do not see each other's edits |
+| [BED-B12](code-review-2026-12-24/14-board-editor.md) | Low | Fixed (EPIC-279) | older | The built-in right-click menu dies when a board redraws its body |
+| [BED-B13](code-review-2026-12-24/14-board-editor.md) | Low | Fixed (EPIC-279) | older | Catalog screenshots show their placeholder at the wrong time |
 
 ## Appendix B: all refactorings
 
 | ID | Priority | Effort | Refactoring |
 |---|---|---|---|
 | [PLAT2-1](code-review-2026-12-24/02-board-platform.md) | P1 | S | One place that decides whether the pty may run |
-| [PLAT2-2](code-review-2026-12-24/02-board-platform.md) | P1 | S | The page of a link handler is looked up, not remembered |
+| [PLAT2-2](code-review-2026-12-24/02-board-platform.md) | P1 | S | The page of a link handler is looked up, not remembered - **done (EPIC-279)** |
 | [CAT2-2](code-review-2026-12-24/03-catalogs-tools.md) | P1 | M | The list of registered toolsets moves to main |
 | [CAT2-4](code-review-2026-12-24/03-catalogs-tools.md) | P1 | S | A catalog checkout step that prepares, then applies |
 | [CORE2-1](code-review-2026-12-24/04-renderer-core.md) | P1 | S | One place that changes the source of a text document - **done (EPIC-270)** |
@@ -434,8 +434,8 @@ in the order of section 5.
 | [BRD-4](code-review-2026-12-24/13-bundled-boards.md) | P2 | S-M | One cURL and fetch parser |
 | [BRD-5](code-review-2026-12-24/13-bundled-boards.md) | P2 | S | Make the blank template follow its own guide |
 | [BED-1](code-review-2026-12-24/14-board-editor.md) | P2 | M | Frame features register their own handlers |
-| [BED-2](code-review-2026-12-24/14-board-editor.md) | P2 | S | One source of truth for a board page's document path |
-| [BED-3](code-review-2026-12-24/14-board-editor.md) | P2 | S | The toolbar's current values live in `BoardFrameChrome` |
+| [BED-2](code-review-2026-12-24/14-board-editor.md) | P2 | S | One source of truth for a board page's document path - **done (EPIC-279)** |
+| [BED-3](code-review-2026-12-24/14-board-editor.md) | P2 | S | The toolbar's current values live in `BoardFrameChrome` - **done (EPIC-279)** |
 | [MAIN2-3](code-review-2026-12-24/01-main-services.md) | P3 | S | Say what the disposal phases mean now |
 | [CAT2-5](code-review-2026-12-24/03-catalogs-tools.md) | P3 | S | Simplify the board search tab |
 | [CORE2-4](code-review-2026-12-24/04-renderer-core.md) | P3 | S | Decoding says whether it was exact - **done (EPIC-270, EPIC-275)** |
@@ -449,4 +449,4 @@ in the order of section 5.
 | [NAV2-8](code-review-2026-12-24/11-navigability.md) | P3 | S | Tab titles as rows, not files |
 | [NAT-6](code-review-2026-12-24/12-native-crates.md) | P3 | S | The snip tool's name hides most of what it does |
 | [BRD-6](code-review-2026-12-24/13-bundled-boards.md) | P3 | S | Check the copied board styles |
-| [BED-4](code-review-2026-12-24/14-board-editor.md) | P3 | M | Board Info as sections |
+| [BED-4](code-review-2026-12-24/14-board-editor.md) | P3 | M | Board Info as sections - in the backlog |

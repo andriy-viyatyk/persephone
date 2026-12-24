@@ -345,10 +345,12 @@ the caller through the typed renderer RPC. The renderer validates platform-owned
 required and either invokes a lazily constructed built-in editor handler or passes a transient
 `IntentEnvelope` to [`BoardCapabilityDispatcher`](../../src/renderer/api/capabilities/BoardCapabilityDispatcher.ts).
 The dispatcher opens a board in the caller's window or reuses a page for the same board root. A
-declaration with `alwaysOpensNewPage` always creates a fresh page. Routes to a page are reserved in
-FIFO order; only the head is sent, after the initial host handshake and frame readiness. The
-active request context is removed before the next one starts, so the frame handles one intent at a
-time. A request is never routed to a handler page in a different window.
+declaration with `alwaysOpensNewPage` always creates a fresh page. Which page shows the board is looked up for each
+request; requests wait by board root only while a page for it is opening. Each page has a FIFO queue; only the head is
+sent, to a ready frame of the same board root, or in that frame's init message. The frame handles one intent at a time,
+and every request ends in one method. When the tab stops showing the board, the running request ends with
+`handler-closed` and the waiting ones are placed again (another tab of the board or a new one). A closed or emptied tab
+rejects all of them. A request is never routed to a handler page in a different window.
 
 The intent lifecycle, including `requestId`, `resolve(value, { discardPage? })`, `reject(reason)`,
 frame validation and cancellation, is routed by the board frame composition and
@@ -358,7 +360,7 @@ intent adapter in
 and the public frame API in [`board-shim.ts`](../../src/board-shim.ts). A page opened for the first
 request receives its intent in the initial board-port message; a reused page receives the intent over the host-frame
 message channel. `discardPage` is separate from the opaque result and discards only a page created
-for that request. A late or duplicate settlement cannot settle a later request.
+for that request, unless other requests wait for that page. A late or duplicate settlement cannot settle a later request.
 
 ```text
 board / app / agent caller

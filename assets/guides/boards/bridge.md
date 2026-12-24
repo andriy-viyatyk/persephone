@@ -168,6 +168,7 @@ reloading or closing one window does not interrupt the others. Use the bridge ra
 `store.json` yourself:
 
 ```js
+// delete(key) resolves true when the key existed; keys() resolves the sorted keys.
 await persephone.storage.set("last-result", { ok: true });
 const reply = await persephone.service.request({ op: "refresh" });
 const sameValue = await persephone.storage.get("last-result");

@@ -193,7 +193,11 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
                     const ext = fpExtname(
                         filePath || this.pipe.provider.sourceUrl || ".png",
                     ).toLowerCase();
-                    const mimeType = extToMime(ext);
+                    // A data URL has no file extension: it names its own type (an SVG typed as PNG does not render).
+                    const dataType = this.pipe.provider.type === "data"
+                        ? /^data:(image\/[^;,]+)/i.exec(this.pipe.provider.sourceUrl)?.[1].toLowerCase()
+                        : undefined;
+                    const mimeType = dataType ?? extToMime(ext);
                     const blob = new Blob([new Uint8Array(buffer)], {
                         type: mimeType,
                     });

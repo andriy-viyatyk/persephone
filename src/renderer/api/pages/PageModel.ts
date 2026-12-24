@@ -1,6 +1,7 @@
 import { InternalEditorIds } from "../../editors/base/editor-ids";
 import { TOneState } from "../../core/state/state";
 import { afterDispatch } from "../../core/state/dispatch";
+import type { SwitchCaller } from "../../editors/base/editor-switch";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import {
     explorerRootForPanels, pageDisplayTitle, autoInitExplorer,
@@ -506,10 +507,10 @@ export class PageModel implements IPageHost {
     /** Switch-widget transition ("open this file in editor X"). Implementation
      *  lives in editors/base/editor-switch.ts; the dynamic import is the editor
      *  code-splitting boundary that keeps switching machinery out of the page model. */
-    async switchMainEditor(newEditorId: string): Promise<void> {
+    async switchMainEditor(newEditorId: string, by?: SwitchCaller): Promise<void> {
         if (this.isInert) return;
         const { switchMainEditor } = await import("../../editors/base/editor-switch");
-        return switchMainEditor(this, newEditorId);
+        return switchMainEditor(this, newEditorId, by);
     }
 
     /**

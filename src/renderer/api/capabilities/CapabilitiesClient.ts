@@ -31,7 +31,7 @@ import { capabilityIndex } from "./capability-index";
 import { boardCapabilityDispatcher } from "./BoardCapabilityDispatcher";
 import { pages } from "../pages";
 import { inheritedSourceSession, type SourceSessionRequest } from "../pages/page-source-session";
-import { boardRegistry } from "../boards/board-registry";
+import { mayTakeRoutedContent } from "../boards/routed-content";
 import { t } from "../../../shared/i18n/t";
 import { contentViewRepresentation } from "./platform-payload-validators";
 
@@ -234,7 +234,7 @@ export class CapabilitiesClient implements ICapabilities {
         const allowed = (entry: { provider: string; origin: "board" | "platform" }): boolean => {
             if (entry.origin === "platform") return true;
             const root = this.index.boardRootOf(entry.provider, id);
-            return !!root && boardRegistry.isBundled(root);
+            return !!root && mayTakeRoutedContent(root);
         };
         if (allowed(selected)) return selected;
         const others = unwrapClientResult(await api.capabilityProviders(id)).filter(allowed)

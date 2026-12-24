@@ -51,7 +51,7 @@ DNS before Persephone sees anything: the return is lost and that tab is left on 
 page. Persephone closes the tab the return created and leaves the tab the user was reading alone.
 
 - `persephone.openBoard(folder)` → `Promise<void>` (bridge 1.48.0) — open a board folder this caller is authorized to list. Relative paths resolve against the caller board root. The target uses the normal trust and permission-change dialogs; this call does not grant trust. Requires list-equivalent `fileSystem` access and `minBridgeVersion: "1.48.0"` in the caller manifest.
-- `persephone.openRawLink(href, options?)` — open a file/URL through Persephone's page pipeline. Main accepts absolute paths (`path.isAbsolute` under Windows, including `/docs/x.md` and `\docs\x.md`), `file:`, `http:`, `https:`, `mailto:`, `data:image/png;base64,` and schemes claimed by the calling board's accepted content-provider declaration; relative paths and other unclaimed schemes are rejected.
+- `persephone.openRawLink(href, options?)` — open a file/URL through Persephone's page pipeline. Main accepts absolute paths (`path.isAbsolute` under Windows, including `/docs/x.md` and `\docs\x.md`), `file:`, `http:`, `https:`, `mailto:`, `data:image/png;base64,` (with `{ editor: "image-view" }`, any `data:image/` URL; bridge 1.89.0) and schemes claimed by the calling board's accepted content-provider declaration; relative paths and other unclaimed schemes are rejected. A path on another computer needs the board to be allowed that place; see <!-- board-template:exclude -->[files and app access](files-and-app-access.md)<!-- /board-template:exclude -->`guides.agents.boards["files-and-app-access"]`.
   Bridge **1.46.0+** returns a `Promise<void>`; feature-detect with
   `if (persephone.version >= "1.46.0")` before using the new options in older supported apps.
   Pass `{ editor }` to request an editor (e.g. `"md-view"`), `{ revealLine, highlightText }` to
@@ -107,7 +107,8 @@ page. Persephone closes the tab the return created and leaves the tab the user w
   other page, so `persephone.call` keeps its scoping to the page hosting this board.
 - `persephone.content.open(link, options?)` → `Promise<{ url, size, contentType }>` — resolve a
   supported link to bytes without opening a Persephone page. Built-in file paths, `file:` URLs,
-  archive-entry paths, HTTP/HTTPS URLs, `data:` URLs, and registered board schemes are supported;
+  archive-entry paths, HTTP/HTTPS URLs, `data:` URLs, and the schemes of the board's own content
+  provider are supported (bridge 1.88.0; needs `service`, and the provider's `stat` must give `size`);
   unsupported or unresolvable links reject. The returned URL is origin-local to the calling board:
   `board://<host>/__pipe/resource/<opaque-id>`. It is intended for in-frame consumers such as
   `fetch`, `<img>`, `<video>`, and pdf.js, supports byte ranges, and is revoked when the calling

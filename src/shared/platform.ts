@@ -29,6 +29,25 @@ export const environmentNamesAreCaseInsensitive = isWindows;
 /** A fully qualified path needs a drive or a share: `\\dir` and `C:dir` depend on the current drive or folder. */
 export const pathsNeedDrive = isWindows;
 
+/** Two separators of any mix (UNC, `\\?\UNC`, `\\.\`), or the NT prefix `\??\`. */
+const REMOTE_PATH_START = /^(?:[\\/]{2}|[\\/]\?\?[\\/])/;
+
+/**
+ * Whether a spelling of a path or `file:` URL names another computer (Windows only; `localhost` counts). Text only: nothing is
+ * looked up. A `file:` URL that cannot be parsed counts, so the caller refuses it.
+ */
+export function namesAnotherComputer(value: string, windows: boolean = isWindows): boolean {
+    if (!windows) return false;
+    const text = value.trim();
+    if (!/^file:/i.test(text)) return REMOTE_PATH_START.test(text);
+    let parsed: URL;
+    try { parsed = new URL(text); } catch { return true; }
+    if (parsed.host) return true;
+    let pathname = parsed.pathname;
+    try { pathname = decodeURIComponent(pathname); } catch { pathname = pathname.replace(/%5c/gi, "\\").replace(/%2f/gi, "/"); }
+    return REMOTE_PATH_START.test(pathname);
+}
+
 /** A drive-letter path on Windows (also a mapped drive), a rooted path elsewhere; never UNC, a device path or a URL. */
 export function isAbsoluteLocalPath(nativePath: string): boolean {
     if (isWindows) return /^[A-Za-z]:[\\/]/.test(nativePath);

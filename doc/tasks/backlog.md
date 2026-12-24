@@ -338,8 +338,6 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
 
 - [ ] **Protected media can still be used from an `about:blank` popup of a Tor or Incognito page,** and from a document that a site's service worker
   builds itself: neither has response headers. Chromium has no switch per session; candidate for an Electron report. (US-2589)
-- [ ] **A user can switch a routed page to an installed board editor.** The board gets the text and may load remote content directly. Ask first, or do not
-  offer such boards on a page with a route. (US-2586)
 - [ ] **Changing the language reloads every window** and ends its private pages and their downloads without the question that a close asks
   (`handleReloadForLanguage`; use `confirmSessionLoss`). (US-2588)
 - [ ] **A normal download that is running is lost at quit without a question.** Only private pages ask now. (US-2588)
@@ -350,6 +348,24 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
   `unregister` does.
 - [ ] **The permission policy still holds the app window, boards and web pages in one file** (rest of BRW2-4). The rules of web pages have their own
   table now (`web-permission-rules.ts`), and the file passes the null checks.
+
+### Follow-ups from EPIC-279 (board editor)
+
+- [ ] **A board without `themes` can still cycle the app theme** by sending `theme.cycle` (no gate in `board-host-router.ts`). Harmless. The
+  shim shares the board's realm, so the host cannot tell the user's key from the board's; a gate would break the shortcut inside boards. A real
+  fix catches the key in main for the frame. (US-2600)
+- [ ] **BED-4: Board Info as sections.** `BoardPropsInfo` holds the normalized manifest plus trust, install, source and service facts; the view
+  is a list of section functions. Effort M; do it when Board Info next gains a field.
+- [ ] **EDC-8, shared state half:** a board's shared state still lives in `BoardEditorModel`. It is small and works.
+- [ ] **Tools & Editors lists name a board by its folder** (`boardIdentity.displayName(root)` in `EditorsTreeView`, `EditorCategoriesView`,
+  `EditorCategoriesPopoverView`) while tabs and the Boards panel use the manifest name. (US-2600)
+- [ ] **An unreadable `.boards` folder leaves the Boards panel blank,** without a message. (US-2426)
+- [ ] **A link or junction inside an allowed local folder that points to a share is followed before the check:** `realpath` contacts the share and
+  the canonical check of `board-file-access.ts` refuses it afterwards. A board cannot create such a link without `execute`. A check of every path
+  part (`lstat`) costs more than the look-up itself (about 87 s on a 100,000 entry listing). (US-2596)
+- [ ] **Disabling a bundled board while it runs takes its permissions before its page is replaced:** Excalidraw can show "library cannot be read",
+  and text that still waits in the frame (up to half a second) is lost. (US-2598)
+- [ ] **An untrusted stream-host board keeps the simple form after Trust** until it is opened again. (US-2598)
 
 ### Follow-ups from EPIC-277 (trees, links and Git views)
 
@@ -383,7 +399,8 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
 
 - [ ] **Showing a local Markdown document or a link tile can contact another computer:** an image with the address `file://host/...` (or a UNC path)
   is loaded by Chromium's own `<img>`, without a click. Documents from the web are already cleaned. A rule must keep the own images of a
-  document that lies on a share. (US-2568)
+  document that lies on a share. (US-2568) The same holds for a page that a board makes with `openContent`: it has no path, counts as local and
+  loads `file://host/...` images when it is rendered. (US-2596)
 - [ ] **Relative links in a document opened as `\\localhost\share\...` do not work:** Node's `pathToFileURL` drops the name `localhost`. (US-2568)
 - [ ] **Saving an entry of an EPUB or ODF file compresses its `mimetype` entry,** which the formats want stored (JSZip recompresses every entry). Keep
   the compression of the untouched entries. (US-2565)
@@ -1001,7 +1018,6 @@ programme closed.
 | A column added from the grid menu is not written | No write is queued until a cell changes, so the new column is lost on a switch. Seen in EPIC-256 (US-2463). | Low |
 | A huge number typed into an ordinary number column is rounded | Also a kept number pasted into another number column. Only columns that already hold such numbers keep the text. Seen in EPIC-256 (US-2463). | Low |
 | Edit Columns: a second key change does not reach the caption | Renaming a key twice in one popover leaves the first new key as the caption. Seen in EPIC-256 (US-2463). | Low |
-| A board can write an older text over a reload | A content-host board that debounces `persephone.host.setContent` can send text built before a reload or an external change, and Persephone writes it over the newer text (`content-host-bridge.ts` `setContent`). Give `host.content` a version that `content.set` sends back, and drop a write made for an older one (bump `BOARD_BRIDGE_VERSION`). EPIC-255 / EPIC-256 follow-up. | Medium |
 | Log view writes an old entry over a newer changed line | `JsonlLogDocument.appendIncremental` parses only appended lines, so when a script or the Text side of Compare changes an existing line, a later dialog answer or entry update writes the old in-memory entry over it (`LogViewEditor.flushDirty`, `updateEntryInContent`). Seen in EPIC-256 (US-2464). | Low |
 | Delete a link category | The Collections tree offers no Delete for a category (it never worked). A real one needs a question with the link count. EPIC-258 (US-2470). | Low |
 | Import a category dragged from another link collection | Today it is named in a message and not imported. The drag payload would have to carry the category's links. EPIC-258 (US-2470). | Low |

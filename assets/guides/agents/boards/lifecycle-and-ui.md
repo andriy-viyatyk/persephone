@@ -48,7 +48,8 @@ file content and file saving.
   board works with the content instead of a path: `host.getContent()` → `Promise<string>`,
   `host.setContent(content)` (marks modified; a `getContent()` right after returns the written value. A write to a locked encrypted file is ignored),
   `host.onContentChange(cb)` (fires on external edits — e.g. the user switched to Monaco and back —
-  never for your own `setContent`), `host.getLanguage()`, `host.save()` (if the file changed on
+  and, from bridge 1.87.0, on writes of the board's other views. Your own `setContent` fires it only when
+  Persephone combined it with another change. Apply what it gives you), `host.getLanguage()`, `host.save()` (if the file changed on
   disk or its encoding cannot hold the text, a visible page asks the user; a hidden page writes nothing and
   shows a "was not saved" notification). All of `host.*` is safe to
   call at any time, first thing in your script included (it awaits the handshake internally). `Ctrl+S`
@@ -59,9 +60,12 @@ file content and file saving.
   **Delayed writes.**
 
   A board that waits before `host.setContent()` (debouncing, costly serializing) registers
-  `host.onFlush(callback)` in its **main** view (bridge 1.81.0), or the last edit can be lost.
-  Persephone calls it before it saves, reloads, switches the editor, closes or moves the document.
-  Return the document text, or `undefined` when nothing waits; a promise is allowed. Persephone
+  `host.onFlush(callback)` (bridge 1.81.0) in every view that delays writes (sidebar views from
+  1.87.0), or the last edit can be lost.
+  Persephone calls it before it saves, reloads, switches the editor, closes or moves the document,
+  and before it passes another view's change to this one. Return the document text only when an edit
+  waits, else `undefined`; a promise is allowed. Only the returned text, or a `setContent` made at once
+  inside the callback (not after an `await`), counts as the answer. Persephone
   waits at most 2 seconds, then goes on. The call returns an unsubscribe function, and the last
   registration wins.
 
@@ -78,6 +82,10 @@ file content and file saving.
       return serialize();
   });
   ```
+
+  A write built on an older text is combined with the newer one by lines (bridge 1.87.0). On the same
+  lines the later write wins, but the answer to a flush loses to the newer text; the board log gets a
+  warning.
 
   Declare `minBridgeVersion: "1.81.0"`; the `?.` is for a board that must also run in an older
   Persephone.

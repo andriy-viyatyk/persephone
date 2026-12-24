@@ -17,7 +17,8 @@ Choose `executeNode()` for work initiated by the visible board page: it starts w
 its process normally ends with the frame. Choose a declared `service` for background or
 platform-owned work that must survive a page reload, serve requests with no board page open, or
 have supervised lifecycle status. A service is platform-started lazily in a utility process and
-can use `persephone.storage` for shared per-board JSON state. A damaged store is kept as a `.bad`
+can use `persephone.storage` for shared per-board JSON state (`delete(key)`: `true` if the key
+existed; `keys()`: sorted). A damaged store is kept as a `.bad`
 copy, the user is told, and the board starts with empty storage; a store locked by another program
 makes the call reject.
 
@@ -132,10 +133,10 @@ the provider is in use and is not persisted with the page's pipe descriptor.
 Provider types must contain `/` because un-namespaced types are reserved for the platform. The
 type is persisted in page state, so renaming it orphans old pages. Types and schemes are
 one-owner, first-trusted-board-wins registrations; a loser and its owner are reported in Board
-Info. New independent registration issues produce a toast once; unchanged issues do not toast again
-on refresh. Reserved schemes are `http`, `https`, `file`, `data`, `blob`, `mneme`, and every
-`persephone-*` name. Provider registration is service-owned; there is no `contentProviders`
-permission flag. The service requires `service: true`.
+Info. A new registration issue toasts once. The board's frames can `content.open()` its schemes (bridge 1.88.0;
+`stat` must give `size`). Reserved schemes are `http`, `https`, `file`, `data`, `blob`, `mneme`, and every
+`persephone-*` name. There is no `contentProviders` permission flag; the service needs
+`service: true`.
 
 ### Tree providers
 

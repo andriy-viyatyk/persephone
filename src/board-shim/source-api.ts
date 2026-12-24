@@ -22,6 +22,9 @@ export function createSourceApi(deps: { hostFrame: HostFrameChannel; whenHandsha
     let filePathNeedsMaterialize = false;
     let materializedPath: string | undefined;
     let materializedPromise: Promise<string | undefined> | null = null;
+    /** The hosted document's latest location; it replaces the handshake values. */
+    let moved: { filePath?: string; sourceUrl?: string; materialize: boolean } | undefined;
+    let moves = 0;
 
     function deliverSourceOpen(source: string, privateSession?: boolean, context?: BoardSourceContext): void {
         sourceOpenListeners.emit({
@@ -52,6 +55,13 @@ export function createSourceApi(deps: { hostFrame: HostFrameChannel; whenHandsha
         sourceUrl.settle(data.sourceUrl);
     }
 
+    hostFrame.on("document.moved", (data) => {
+        moved = data;
+        moves += 1;
+        materializedPath = undefined;
+        materializedPromise = null;
+    });
+
     hostFrame.on("source.opened", (data) => {
         if (typeof data.sourceUrl !== "string") return;
         const pending = {
@@ -67,18 +77,22 @@ export function createSourceApi(deps: { hostFrame: HostFrameChannel; whenHandsha
         api: {
             async getFilePath(): Promise<string | undefined> {
                 await whenHandshake();
-                const value = filePath.peek();
-                if (!filePathNeedsMaterialize) return value;
+                const value = moved ? moved.filePath : filePath.peek();
+                if (!(moved ? moved.materialize : filePathNeedsMaterialize)) return value;
                 if (materializedPath) return materializedPath;
                 if (!materializedPromise) {
+                    const seen = moves;
+                    // An answer to a request made before a move is not kept.
                     materializedPromise = hostFrame.request("filePath", {}).then(
-                        (path: string | undefined) => { materializedPath = path; return path; },
-                        (error: unknown) => { materializedPromise = null; throw error; },
+                        (path: string | undefined) => { if (seen === moves) materializedPath = path; return path; },
+                        (error: unknown) => { if (seen === moves) materializedPromise = null; throw error; },
                     );
                 }
                 return materializedPromise;
             },
-            getSourceUrl(): Promise<string | undefined> { return sourceUrl.get(); },
+            getSourceUrl(): Promise<string | undefined> {
+                return sourceUrl.get().then((value) => (moved ? moved.sourceUrl : value));
+            },
             async getFolderPath(): Promise<string | undefined> { await whenHandshake(); return folderPathValue; },
             setWorkingFolder(path?: string | null): Promise<void> {
                 return hostFrame.request("setWorkingFolder", { path });

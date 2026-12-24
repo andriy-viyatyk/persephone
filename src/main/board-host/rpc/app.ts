@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { nativeImage } from "electron";
 import type { BoardCallRequest } from "../../../ipc/board-bridge/port-protocol";
 import type { OpenFileDialogParams, OpenFolderDialogParams, SaveFileDialogParams } from "../../../ipc/api-param-types";
-import { BoardGrantDeniedError } from "../../../shared/board/board-grant";
+import { BoardGrant, BoardGrantDeniedError } from "../../../shared/board/board-grant";
+import { isBoardDataImageLink } from "../../../shared/board/board-link-target";
 import { isValidBoardTreePath } from "../../../shared/board/board-tree-path";
 import { isBoardOpenTreeRequest, isBoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
 import { boardFileAccess } from "../../board/board-file-access";
@@ -25,6 +26,14 @@ import { refreshBoardTrees } from "./refresh-tree";
 import { answerBoardGuidesCall, routeBoardCallPath } from "./main-owned-call";
 
 const MAX_TS_PROJECTS_PER_FRAME = 8;
+
+/** The native dialog contacts the computer of its start folder, so that is checked first. */
+async function assertDialogStart(entry: BoardBridgeConnection, params: unknown): Promise<void> {
+    const start = (params as { defaultPath?: unknown } | undefined)?.defaultPath;
+    if (typeof start === "string" && !await boardFileAccess.mayContact(entry.root, start, "location", entry.hostedFilePath)) {
+        throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message);
+    }
+}
 
 export interface AppHandlerDependencies {
     retention: BoardJobRetention;
@@ -86,12 +95,14 @@ openRawLink: { handle: async (entry, href, rawOptions) => {
         }
         const trimmedHref = href.trim();
         const isAbsolutePath = path.isAbsolute(href);
-        const isPngDataUrl = /^data:image\/png;base64,/i.test(trimmedHref);
+        // The options are validated further down, so the editor is read defensively here.
+        const editorOption = (rawOptions as { editor?: unknown } | null | undefined)?.editor;
+        const isImageData = isBoardDataImageLink(trimmedHref, typeof editorOption === "string" ? editorOption : undefined);
         let parsedUrl: URL | undefined;
-        if (!isAbsolutePath && !isPngDataUrl) {
+        if (!isAbsolutePath && !isImageData) {
             try { parsedUrl = new URL(trimmedHref); } catch { /* Not a URL; reject below. */ }
         }
-        if (!isAbsolutePath && !isPngDataUrl && !parsedUrl) {
+        if (!isAbsolutePath && !isImageData && !parsedUrl) {
             throw new BoardRpcError(
                 "invalid-argument",
                 "openRawLink accepts only absolute paths or valid absolute URLs.",
@@ -131,6 +142,10 @@ openRawLink: { handle: async (entry, href, rawOptions) => {
         if (/^file:/i.test(trimmedHref)) {
             try { target = fileURLToPath(trimmedHref); }
             catch (error: unknown) { throw new BoardRpcError("invalid-argument", errMessage(error, "Invalid file URL.")); }
+        }
+        // The renderer looks a path up with no permission check, so another computer is refused here.
+        if (!isImageData && !await boardFileAccess.mayContact(entry.root, target, "link", entry.hostedFilePath)) {
+            throw new BoardRpcError("permission-denied", BoardGrant.deny("fileSystem").message);
         }
         ownerWindow(entry.hostWebContents)?.focus();
         await dependencies.hostRequest(entry, "openRawLink", {
@@ -175,16 +190,19 @@ openBoard: { handle: async (entry, folder) => {
         return undefined;
     } },
 openFileDialog: { permission: "dialog", handle: async (entry, params) => {
+        await assertDialogStart(entry, params);
         const result = await showOpenFileDialog(ownerWindow(entry.hostWebContents), (params as OpenFileDialogParams) ?? {});
         await boardFileAccess.recordPickedPaths(entry.root, result, false);
         return result;
     } },
 saveFileDialog: { permission: "dialog", handle: async (entry, params) => {
+        await assertDialogStart(entry, params);
         const result = await showSaveFileDialog(ownerWindow(entry.hostWebContents), (params as SaveFileDialogParams) ?? {});
         await boardFileAccess.recordPickedPaths(entry.root, result, false);
         return result;
     } },
 openFolderDialog: { permission: "dialog", handle: async (entry, params) => {
+        await assertDialogStart(entry, params);
         const result = await showOpenFolderDialog(ownerWindow(entry.hostWebContents), (params as OpenFolderDialogParams) ?? {});
         await boardFileAccess.recordPickedPaths(entry.root, result, true);
         return result;

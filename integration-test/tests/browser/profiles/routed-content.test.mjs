@@ -5,6 +5,8 @@ import {
     duplicateTab, moveToNewWindow, savedState, setContent, waitForSavedModified,
 } from "../../core/documents/helpers.mjs";
 import { openBrowserPage } from "../helpers.mjs";
+import { clickSwitch } from "../../editors/switching/helpers.mjs";
+import { fixtureBoard, trustFixtureBoard, untrustBoard, waitForBoardDialog } from "../../helpers/boards.mjs";
 import { inApp, mainScript, settle, VISIBLE, withProfile, withServers } from "./helpers.mjs";
 
 const PROXIED = "http://route-test.invalid";
@@ -68,6 +70,43 @@ async function asLinkList(ctx, pageId, links, state) {
 
 const visibleIn = (ctx, pageId, selector) => inApp(ctx, `(() => { ${VISIBLE}
     return visible(${JSON.stringify(`${slot(pageId)} ${selector}`)}).length; })()`);
+
+const QUESTION = "Open this content in a board?";
+
+const dialogTitle = (ctx) => ctx.call("dialogs[0].title", undefined, { dialog: true }).catch(() => null);
+
+/** The editor id of the switch option that `matches`, once the page offers it. */
+async function switchOption(ctx, pageId, matches) {
+    const options = await ctx.waitFor((active) => active.app.pages[pageId].editorSwitches.options,
+        (items) => items.some((item) => matches(item.id)), { timeout: 15000 });
+    return options.find((item) => matches(item.id)).id;
+}
+
+/** Trust the installed fixture editor, run `body`, untrust it. */
+async function withViewer(ctx, body) {
+    const root = fixtureBoard(ctx, "routed-switch");
+    try {
+        await trustFixtureBoard(ctx, root);
+        const isViewer = (id) => id.startsWith("board-editor:") && id.toLowerCase().endsWith("routed-switch");
+        await body(isViewer);
+    } finally {
+        await untrustBoard(ctx, root);
+    }
+}
+
+const editorOf = async (ctx, pageId) => (await summaryOf(ctx, pageId)).editor;
+
+/** The `page-editor-switch` click, the question, and the answer. */
+async function answerSwitch(ctx, pageId, editor, answer) {
+    await ctx.app.pages.showPage(pageId);
+    // A toast that an earlier test left covers the toolbar.
+    await inApp(ctx, `document.querySelectorAll('[data-type="notification"] [data-part="close"] [data-type="icon-button"]')
+        .forEach((button) => button.click())`);
+    await clickSwitch(ctx, pageId, editor);
+    await waitForBoardDialog(ctx, QUESTION);
+    await ctx.call("dialogs[0].click", [answer], { dialog: true });
+    await ctx.waitFor(() => dialogTitle(ctx), (title) => title !== QUESTION);
+}
 
 export default [
     test("routed content: the HTML preview of a page source loads nothing", async (ctx) => {
@@ -308,6 +347,75 @@ export default [
                     await ctx.waitFor(`windows[${index}].status`, (status) => status !== "open");
                 } catch { /* cleanup must not hide the test's own error */ }
             }
+        });
+    }),
+
+    test("routed content: a script cannot switch the page to an installed board", async (ctx) => {
+        await withViewer(ctx, async (isViewer) => {
+            await withSource(ctx, async ({ source }) => {
+                await setContent(ctx, source, "US2599-ROUTED\n");
+                const viewer = await switchOption(ctx, source, isViewer);
+                await ctx.app.pages.showPage(source);
+                let refusal = "";
+                try { await ctx.app.pages[source].editorSwitches.switchTo(viewer); } catch (error) { refusal = String(error.message); }
+                ctx.expect(refusal).toContain("routed-page");
+                ctx.expect(await editorOf(ctx, source)).toBe("monaco");
+                ctx.expect(await dialogTitle(ctx)).toBe(null);
+            });
+        });
+    }),
+
+    test("routed content: the user is asked before an installed board gets the page", async (ctx) => {
+        await withViewer(ctx, async (isViewer) => {
+            await withSource(ctx, async ({ source }) => {
+                await setContent(ctx, source, "US2599-ROUTED\n");
+                const viewer = await switchOption(ctx, source, isViewer);
+                await answerSwitch(ctx, source, viewer, "Cancel");
+                ctx.expect(await editorOf(ctx, source)).toBe("monaco");
+                await answerSwitch(ctx, source, viewer, "Open board");
+                await ctx.waitFor(() => editorOf(ctx, source), isViewer);
+                await switchTo(ctx, source, "monaco");
+                // Asked again: nothing is remembered.
+                await answerSwitch(ctx, source, viewer, "Cancel");
+                ctx.expect(await editorOf(ctx, source)).toBe("monaco");
+
+                // The same text on an ordinary page: no question, also for a script.
+                const plain = await ctx.app.pages.addEditorPage("monaco", "plaintext", "US-2599 plain", "US2599-ROUTED\n");
+                await switchTo(ctx, plain.id, await switchOption(ctx, plain.id, isViewer));
+                ctx.expect(await dialogTitle(ctx)).toBe(null);
+            });
+        });
+    }),
+
+    test("routed content: a bundled board takes the page without a question", async (ctx) => {
+        await withSource(ctx, async ({ source }) => {
+            await setContent(ctx, source, `${JSON.stringify({ type: "rest-client", requests: [] })}\n`);
+            const restClient = await switchOption(ctx, source,
+                (id) => id.startsWith("board-editor:") && id.toLowerCase().includes("rest-client"));
+            await switchTo(ctx, source, restClient);
+            ctx.expect(await dialogTitle(ctx)).toBe(null);
+            ctx.expect((await summaryOf(ctx, source)).routed).toBe(true);
+        });
+    }),
+
+    test("routed content: a file link does not open in an installed board by itself", async (ctx) => {
+        await withViewer(ctx, async (isViewer) => {
+            await withSource(ctx, async ({ source }) => {
+                const file = ctx.fixture("us2599-linked.us2599");
+                await ctx.app.fs.write(file, "US2599-ROUTED\n");
+                await asLinkList(ctx, source, [link("linked", file)]);
+                const known = new Set(await pageIds(ctx));
+                await ctx.waitFor(() => inApp(ctx, `(() => { ${VISIBLE}
+                    const row = visible('${slot(source)} [data-name="link-row"]')[0];
+                    row?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+                    return Boolean(row); })()`), Boolean);
+                const linked = await newPageId(ctx, known);
+                await settle(ctx);
+                ctx.expect(await editorOf(ctx, linked)).toBe("monaco");
+                ctx.expect((await summaryOf(ctx, linked)).routed).toBe(true);
+                await answerSwitch(ctx, linked, await switchOption(ctx, linked, isViewer), "Cancel");
+                ctx.expect(await editorOf(ctx, linked)).toBe("monaco");
+            });
         });
     }),
 ];

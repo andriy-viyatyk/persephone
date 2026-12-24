@@ -4,7 +4,6 @@ import type { BoardChromeCatalog, BoardChromeOwner } from "./model/BoardFrameChr
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
-import type { IconRef } from "../../uikit/shared/slots";
 import type { BoardEditorModel } from "./BoardEditorModel";
 import { resolveBoardToolbarIcon } from "./board-toolbar-icon";
 import { errMessage } from "../../../shared/utils";
@@ -12,8 +11,6 @@ import "./BoardStatusBarItems.css";
 
 interface RecordView {
     readonly root: HTMLElement;
-    readonly button?: ButtonView;
-    readonly icon?: IconRef;
     updateWarning(warning: Warning): void;
     dispose(): void;
 }
@@ -83,7 +80,6 @@ export class BoardStatusBarItems extends VanillaView<BoardStatusBarItemsProps> {
         const tone = item.tone ?? "normal";
         let root: HTMLElement;
         let button: ButtonView | undefined;
-        let icon: IconRef | undefined;
         const onClick = (): void => {
             if (item.type !== "button" || item.hidden || item.disabled
                 || this.frameGeneration === undefined) return;
@@ -110,7 +106,6 @@ export class BoardStatusBarItems extends VanillaView<BoardStatusBarItemsProps> {
             if (item.icon) {
                 void resolveBoardToolbarIcon(item.icon, this.props.model.boardRoot ?? "").then((resolved) => {
                 if (!root.isConnected || !resolved) return;
-                icon = resolved;
                 button?.update({
                     name: `board-status-bar-item-${item.id}`,
                     size: "sm",
@@ -132,8 +127,6 @@ export class BoardStatusBarItems extends VanillaView<BoardStatusBarItemsProps> {
         root.title = item.title ?? (item.type === "text" ? "" : item.text);
         return {
             root,
-            button,
-            get icon() { return icon; },
             updateWarning: (nextWarning) => { warningRef.current = nextWarning; },
             dispose: () => button?.dispose(),
         };

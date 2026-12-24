@@ -19,16 +19,33 @@ export function createHostContentApi(deps: { hostFrame: HostFrameChannel; whenHa
     const flushCallbacks: { callback: FlushCallback }[] = [];
     const announce = () => hostFrame.emit("content.flushHandler", { registered: flushCallbacks.length > 0 });
 
-    const setContent = (content: string): void => {
+    /** The text the board's own code last got or gave: what its next write is built on. */
+    let seen: string | undefined;
+    let writes = 0;
+    let flushRunning = false;
+
+    const send = (content: string, base: string | undefined, flushed: boolean): void => {
         hostContent = content;
+        seen = content;
+        writes++;
         hostContentReady.settle(undefined);
-        try { hostFrame.emit("content.set", { content }); } catch { /* parent gone */ }
+        try {
+            hostFrame.emit("content.set", { content, ...(base !== undefined ? { base } : {}), ...(flushed ? { flushed } : {}) });
+        } catch { /* parent gone */ }
     };
+    const setContent = (content: string): void => send(content, seen, flushRunning);
 
     const flushOnce = async () => {
-        const text = await flushCallbacks.at(-1)?.callback();
+        // Taken before the callback: a `host.content` that arrives while it works is not part of its text.
+        const before = seen;
+        const count = writes;
+        // Only what the callback writes at once is its answer: a later `setContent` can be new typing.
+        let answer: ReturnType<FlushCallback> | undefined;
+        flushRunning = true;
+        try { answer = flushCallbacks.at(-1)?.callback(); } finally { flushRunning = false; }
+        const text = await answer;
         // Posted before the response. Unchanged text would only mark the document modified.
-        if (typeof text === "string" && text !== hostContent) setContent(text);
+        if (typeof text === "string" && text !== hostContent) send(text, writes === count ? before : seen, true);
         return {};
     };
     // One run at a time: a later request must not be answered while an earlier callback still holds the text
@@ -44,6 +61,8 @@ export function createHostContentApi(deps: { hostFrame: HostFrameChannel; whenHa
         hostContent = data.content;
         hostLanguage = data.language;
         hostContentReady.settle(undefined);
+        // A view that does not listen has not seen this text; its next write is merged.
+        if (hostChangeListeners.size) seen = data.content;
         hostChangeListeners.emit(data.content, data.language);
     });
 
@@ -59,7 +78,7 @@ export function createHostContentApi(deps: { hostFrame: HostFrameChannel; whenHa
                 async getContent(): Promise<string> {
                     await whenHandshake();
                     if (!hostEnabled) throw new Error("persephone.host is available only for content-host boards");
-                    return hostContentReady.get().then(() => hostContent);
+                    return hostContentReady.get().then(() => (seen = hostContent));
                 },
                 setContent,
                 onFlush(callback: FlushCallback): () => void {
@@ -84,10 +103,6 @@ export function createHostContentApi(deps: { hostFrame: HostFrameChannel; whenHa
                     try { hostFrame.emit("content.save", {}); } catch { /* parent gone */ }
                 },
             },
-        },
-        /** The host forgets a frame's registrations when the frame has loaded. */
-        replayFlushHandler(): void {
-            if (flushCallbacks.length) announce();
         },
         init(data: BoardPortInitMsg): void {
             if (data.contentHost) hostEnabled = true;

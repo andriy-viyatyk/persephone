@@ -7,7 +7,7 @@ The `window.persephone` shim in a board frame, the bridge contracts and the brid
 | Shared board stylesheet, copied into every board at creation (theme defaults + the opt-in `.p-*` chrome layer) | `/assets/board-base.css` |
 | Board bridge composition root (boot context, trust gate, feature creation order, synchronous `window.persephone` assignment, and bridge lifecycle) | `/src/board-shim.ts` |
 | Board AiVision API (exposure, element registry, remote requests, and disposal) | `/src/board-shim/ai-vision-api.ts` |
-| Board frame channel in the shim (`HostFrameChannel`): correlation, events, pre-load queue | `/src/board-shim/board-host-frame-channel.ts` |
+| Board frame channel in the shim (`HostFrameChannel`): correlation, events, queue until the host's port init | `/src/board-shim/board-host-frame-channel.ts` |
 | Board shim status-bar API (`persephone.statusBar.set` / `update` / `onAction`; frame-local declarations and action callback subscription) | `/src/board-shim/chrome-api.ts` |
 | Board file and service APIs: access, watches, TypeScript projects (`registerTypeScriptProject`), `openBoard`, services | `/src/board-shim/files-api.ts` |
 | Board frame behavior installers (keyboard forwarding, external-link routing, overlay dismissal, context menu, and diagnostics) | `/src/board-shim/frame-behaviours.ts`, `/src/board-shim/board-context-menu.ts`, `/src/board-shim/board-console-mirror.ts` |

@@ -34,7 +34,8 @@ export class ProxyProvider implements IProvider {
     private readonly writeControllers = new Set<AbortController>();
 
     constructor(
-        private readonly boardRoot: string,
+        /** The board whose module service serves this provider. */
+        readonly boardRoot: string,
         readonly type: string,
         private readonly config: Record<string, unknown>,
     ) {

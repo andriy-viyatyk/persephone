@@ -232,21 +232,27 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             : undefined;
         const heading = panel({ direction: "row", align: "start", gap: "md" });
         if (screenshotUrl) this.addChild(heading, new BoardScreenshotView({ url: screenshotUrl }));
-        const displayName = boardDisplayText(info.root, undefined, boardMetadataKeys.name, info.name);
+        const displayName = boardDisplayText(info.root, boardMetadataKeys.name, info.name);
         const headingDetails = panel({ direction: "row", align: "baseline", gap: "sm", wrap: true, flex: 1, minWidth: 0 },
             text(displayName, { size: "lg", bold: true }));
         if (info.installedVersion) headingDetails.append(text(`${untranslated("v")}${info.installedVersion}`, { size: "sm", color: "light" }));
         const trusted = boardRegistry.isTrusted(info.root);
-        headingDetails.append(text(info.trustedButReplaced ? t("board.trustedButReplaced") : trusted ? t("board.trusted") : t("board.notTrusted"), {
-            size: "sm",
-            color: trusted || info.trustedButReplaced ? "success" : "warning",
-        }));
+        const badge = info.isBundled
+            ? {
+                label: t(info.isDisabled ? "board.bundledWithPersephoneDisabled" : "board.bundledWithPersephone"),
+                ok: !info.isDisabled,
+            }
+            : {
+                label: info.trustedButReplaced ? t("board.trustedButReplaced") : trusted ? t("board.trusted") : t("board.notTrusted"),
+                ok: trusted || info.trustedButReplaced,
+            };
+        headingDetails.append(text(badge.label, { size: "sm", color: badge.ok ? "success" : "warning" }));
         heading.append(headingDetails);
         this.root.append(heading);
 
         const metadata = panel({ direction: "column", gap: "xs", align: "stretch" });
         if (info.description) metadata.append(this.infoRow(t("board.descriptionLabel"), text(
-            boardDisplayText(info.root, undefined, boardMetadataKeys.description, info.description),
+            boardDisplayText(info.root, boardMetadataKeys.description, info.description),
             { size: "sm" },
         )));
         if (info.author) metadata.append(this.infoRow(t("board.authorLabel"), text(info.author, { size: "sm" })));
@@ -272,7 +278,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
         }
         if ((info.fileMasks?.length ?? 0) > 0) {
             const masks = panel({ direction: "row", align: "center", gap: "xs", wrap: true });
-            if (info.editorName) masks.append(text(boardDisplayText(info.root, undefined, boardMetadataKeys.editorName, info.editorName), { size: "sm" }));
+            if (info.editorName) masks.append(text(boardDisplayText(info.root, boardMetadataKeys.editorName, info.editorName), { size: "sm" }));
             for (const mask of info.fileMasks ?? []) masks.append(this.maskChip(mask));
             if ((info.folderMasks?.length ?? 0) > 0) {
                 masks.append(text(t("board.inLabel"), { size: "sm", color: "light" }));
@@ -283,7 +289,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
         }
         if ((info.folderEditorMasks?.length ?? 0) > 0) {
             const masks = panel({ direction: "row", align: "center", gap: "xs", wrap: true });
-            if (info.editorName) masks.append(text(boardDisplayText(info.root, undefined, boardMetadataKeys.editorName, info.editorName), { size: "sm" }));
+            if (info.editorName) masks.append(text(boardDisplayText(info.root, boardMetadataKeys.editorName, info.editorName), { size: "sm" }));
             for (const mask of info.folderEditorMasks ?? []) masks.append(this.maskChip(mask));
             if (info.folderEditorPriority !== undefined) {
                 masks.append(text(t("board.editorPriority", { value: info.folderEditorPriority }), {
@@ -293,12 +299,15 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             }
             metadata.append(this.infoRow(t("board.folderEditor"), masks));
         }
-        if (!info.trusted && !info.trustedButReplaced && !info.permissions) {
+        if (!info.trusted && !info.trustedButReplaced && !info.permissions && !info.isBundled) {
             metadata.append(text(t("board.notTrustedNoPermissions"), { size: "sm", color: "warning" }));
             if (info.proposedPermissions) {
                 metadata.append(text(t("board.proposedPermissions"), { size: "sm", bold: true }));
                 metadata.append(this.permissionList(info.proposedPermissions, BoardGrant.from(info.proposedPermissions).isLegacy() && !info.isBundled, displayName));
             }
+        } else if (info.isBundled && !info.permissions && info.proposedPermissions) {
+            metadata.append(text(t("board.proposedPermissions"), { size: "sm", bold: true }));
+            metadata.append(this.permissionList(info.proposedPermissions, false, displayName));
         } else if (info.permissions) {
             metadata.append(text(t("board.grantedPermissions"), { size: "sm", bold: true }));
             metadata.append(this.permissionList(info.permissions, (info.proposedPermissions ? BoardGrant.from(info.proposedPermissions).isLegacy() : false) && !info.isBundled, displayName));
@@ -364,7 +373,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
                     t("board.capabilityDetails", { id, version: declaration.version ?? 1, priority: declaration.priority ?? 50 }),
                 ];
                 if (declaration.title) details.push(t("board.capabilityTitle", {
-                    value: boardDisplayText(info.root, undefined, boardMetadataKeys.capabilityTitle(declaration.id), declaration.title),
+                    value: boardDisplayText(info.root, boardMetadataKeys.capabilityTitle(declaration.id), declaration.title),
                 }));
                 if ((declaration.accepts?.length ?? 0) > 0) {
                     details.push(t("board.capabilityAccepts", { values: untranslated(declaration.accepts?.join(", ") ?? "") }));
@@ -389,7 +398,7 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
             const interfaces = panel({ direction: "column", gap: "xs", align: "stretch" });
             for (const declaration of info.serviceInterfaces ?? []) {
                 const title = declaration.title
-                    ? ` (${boardDisplayText(info.root, undefined, boardMetadataKeys.serviceInterfaceTitle(declaration.id), declaration.title)})`
+                    ? ` (${boardDisplayText(info.root, boardMetadataKeys.serviceInterfaceTitle(declaration.id), declaration.title)})`
                     : "";
                 interfaces.append(text(`${untranslated(declaration.id)}@${declaration.version}${title}`, { size: "sm" }));
             }
@@ -469,23 +478,34 @@ class BoardInfoBodyView extends VanillaView<BoardInfoBodyProps> {
         this.addChild(this.root, new BoardInfoSourceAreaView({ model: props.model, info, versions: props.versions, versionsState: props.versionsState }));
 
         const actions = panel({ direction: "row", gap: "sm", align: "center" });
-        this.addButton(actions, {
-            name: "board-info-open",
-            variant: "primary",
-            children: t("board.openBoard"),
-            onClick: () => void props.model.openBoard(),
-        });
-        this.addButton(actions, {
-            name: info.isCatalogInstall ? "board-info-uninstall" : "board-info-unregister",
-            variant: "danger",
-            title: info.isCatalogInstall
-                ? t("board.deleteBoardFolderTitle")
-                : t("board.removeFromTrustedTitle"),
-            children: info.isCatalogInstall ? t("board.uninstall") : t("board.unregister"),
-            onClick: info.isCatalogInstall
-                ? () => void props.model.uninstall()
-                : () => void props.model.unregister(),
-        });
+        // A disabled board has no editor to switch to.
+        if (!info.isDisabled) {
+            this.addButton(actions, {
+                name: "board-info-open",
+                variant: "primary",
+                children: t("board.openBoard"),
+                onClick: () => void props.model.openBoard(),
+            });
+        }
+        if (info.isBundled) {
+            this.addButton(actions, {
+                name: info.isDisabled ? "board-info-enable" : "board-info-disable",
+                children: t(info.isDisabled ? "shell.enable" : "shell.disable"),
+                onClick: () => props.model.setBundledEnabled(!!info.isDisabled),
+            });
+        } else {
+            this.addButton(actions, {
+                name: info.isCatalogInstall ? "board-info-uninstall" : "board-info-unregister",
+                variant: "danger",
+                title: info.isCatalogInstall
+                    ? t("board.deleteBoardFolderTitle")
+                    : t("board.removeFromTrustedTitle"),
+                children: info.isCatalogInstall ? t("board.uninstall") : t("board.unregister"),
+                onClick: info.isCatalogInstall
+                    ? () => void props.model.uninstall()
+                    : () => void props.model.unregister(),
+            });
+        }
         this.root.append(actions);
     }
 

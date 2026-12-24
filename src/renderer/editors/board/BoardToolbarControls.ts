@@ -1,9 +1,11 @@
 import type { BoardToolbarControlDescriptor } from "../../../ipc/board-bridge/ui-catalog";
 import {
+    atStart,
+    inBoardMenu,
     type BoardChromeWarning as ToolbarWarning,
     type ToolbarAction,
 } from "./chrome/board-chrome-protocol";
-import type { BoardChromeCatalog, BoardChromeOwner } from "./model/BoardFrameChrome";
+import type { BoardChromeOwner, BoardToolbarCatalog } from "./model/BoardFrameChrome";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createTextElement } from "../../uikit/Text/text-style";
 import { IconButtonView, type IconButtonViewProps } from "../../uikit/IconButton/IconButtonView";
@@ -52,15 +54,6 @@ function titleOf(descriptor: BoardToolbarControlDescriptor): string {
     return descriptor.title ?? descriptor.label ?? descriptor.id;
 }
 
-function inBoardMenu(descriptor: BoardToolbarControlDescriptor): boolean {
-    return descriptor.type === "menu" && descriptor.placement === "board-menu";
-}
-
-/** A `placement: "start"` button or menu sits at the left of the toolbar, before the text slot. */
-function atStart(descriptor: BoardToolbarControlDescriptor): boolean {
-    return (descriptor.type === "button" || descriptor.type === "menu") && descriptor.placement === "start";
-}
-
 function hasTextLabel(descriptor: BoardToolbarControlDescriptor): boolean {
     return (descriptor.type === "button" || descriptor.type === "menu") && !!descriptor.label;
 }
@@ -88,11 +81,15 @@ interface FocusSnapshot {
     scroll: Array<{ element: HTMLElement; top: number; left: number }>;
 }
 
+/** Renders one model item. The item is the control's value; a user change is written into it first. */
 class ToolbarControlRecord {
     readonly root: HTMLElement;
     readonly view: ToolbarRecordView;
     descriptor: BoardToolbarControlDescriptor;
     private readonly emit: (event: ToolbarAction) => void;
+    private readonly write: (id: string, value: boolean | string) => boolean;
+    /** The catalog's `declared` stamp of this control. */
+    private declared: number | undefined;
     private readonly boardRoot: string;
     private warning: ToolbarWarning;
     private readonly labelElement: HTMLSpanElement | undefined;
@@ -113,9 +110,13 @@ class ToolbarControlRecord {
         descriptor: BoardToolbarControlDescriptor,
         boardRoot: string,
         emit: (event: ToolbarAction) => void,
+        write: (id: string, value: boolean | string) => boolean,
+        declared: number | undefined,
         warning: ToolbarWarning,
     ) {
         this.descriptor = descriptor;
+        this.write = write;
+        this.declared = declared;
         this.boardRoot = boardRoot;
         this.emit = emit;
         this.warning = warning;
@@ -160,7 +161,6 @@ class ToolbarControlRecord {
                 { direction: "row", align: "center", gap: "xs", shrink: false },
                 [button.root],
             );
-            if (this.labelElement) this.root.append(this.labelElement);
         }
     }
 
@@ -186,14 +186,15 @@ class ToolbarControlRecord {
             .map((item) => descriptor.disabled ? { ...item, disabled: true } : item);
     }
 
-    updateDescriptor(descriptor: BoardToolbarControlDescriptor): void {
-        const previousDescriptor = this.descriptor;
-        this.descriptor = descriptor;
-        if (previousDescriptor.type === "input" && descriptor.type === "input"
-            && previousDescriptor.value !== descriptor.value && this.inputDebounce !== undefined) {
-            clearTimeout(this.inputDebounce);
-            this.inputDebounce = undefined;
+    updateDescriptor(descriptor: BoardToolbarControlDescriptor, declared: number | undefined): void {
+        const previous = this.descriptor;
+        // The board named the value, so its value wins and the waiting message is dropped.
+        if (this.declared !== declared) {
+            this.declared = declared;
+            this.cancelPendingInput();
         }
+        if (descriptor === previous) return;
+        this.descriptor = descriptor;
         if (this.view instanceof BreadcrumbView && descriptor.type === "breadcrumb") {
             this.view.update(this.breadcrumbProps(descriptor));
             this.syncBreadcrumbAttributes();
@@ -218,7 +219,11 @@ class ToolbarControlRecord {
                 onClose: this.menuClosed,
             });
         }
-        this.startIconResolution();
+        if (("icon" in previous ? previous.icon : undefined) !== ("icon" in descriptor ? descriptor.icon : undefined)
+            || ("options" in previous ? previous.options : undefined)
+                !== ("options" in descriptor ? descriptor.options : undefined)) {
+            this.startIconResolution();
+        }
     }
 
     updateWarning(warning: ToolbarWarning): void {
@@ -243,8 +248,7 @@ class ToolbarControlRecord {
 
     disposeResources(): void {
         this.disposed = true;
-        if (this.inputDebounce !== undefined) clearTimeout(this.inputDebounce);
-        this.inputDebounce = undefined;
+        this.cancelPendingInput();
         this.menu?.dispose();
         this.menu = undefined;
         this.clearButton?.dispose();
@@ -271,9 +275,8 @@ class ToolbarControlRecord {
 
     private readonly breadcrumbChanged = (value: string): void => {
         if (this.descriptor.type !== "breadcrumb" || this.descriptor.disabled) return;
-        this.descriptor = { ...this.descriptor, value };
-        if (this.view instanceof BreadcrumbView) this.view.update(this.breadcrumbProps(this.descriptor));
-        this.emit({ id: this.descriptor.id, type: "breadcrumb", value });
+        const { id, type } = this.descriptor;
+        if (this.write(id, value)) this.emit({ id, type, value });
     };
 
     private switchProps(descriptor: BoardToolbarToggleDescriptor): SwitchProps {
@@ -378,28 +381,19 @@ class ToolbarControlRecord {
     };
 
     private readonly toggleChanged = (value: boolean): void => {
-        if (this.descriptor.type !== "toggle") return;
-        this.descriptor = { ...this.descriptor, value };
-        // SwitchView is controlled, like SelectView below — write the new state back to it.
-        if (this.view instanceof SwitchView) this.view.update(this.switchProps(this.descriptor));
-        this.emit({ id: this.descriptor.id, type: "toggle", value });
+        const { id, type } = this.descriptor;
+        if (type === "toggle" && this.write(id, value)) this.emit({ id, type, value });
     };
 
     private readonly selectChanged = (value: string): void => {
-        if (this.descriptor.type !== "select") return;
-        this.descriptor = { ...this.descriptor, value };
-        // SelectView is controlled — it shows only the value it is given, so the pick has to
-        // be written back or the control keeps displaying the previous option.
-        if (this.view instanceof SelectView) this.view.update(this.selectProps(this.descriptor));
-        this.emit({ id: this.descriptor.id, type: "select", value });
+        const { id, type } = this.descriptor;
+        if (type === "select" && this.write(id, value)) this.emit({ id, type, value });
     };
 
     private readonly segmentedChanged = (value: string): void => {
         if (this.descriptor.type !== "segmented" || value === this.descriptor.value) return;
-        this.descriptor = { ...this.descriptor, value };
-        // SegmentedControlView is controlled too — write the pick back before telling the board.
-        if (this.view instanceof SegmentedControlView) this.view.update(this.segmentedProps(this.descriptor));
-        this.emit({ id: this.descriptor.id, type: "segmented", value });
+        const { id, type } = this.descriptor;
+        if (this.write(id, value)) this.emit({ id, type, value });
     };
 
     private inputProps(descriptor: BoardToolbarInputDescriptor) {
@@ -414,31 +408,30 @@ class ToolbarControlRecord {
 
     /** Empties the field and tells the board at once, without the typing debounce. */
     private readonly clearInput = (): void => {
-        if (this.descriptor.type !== "input" || this.disposed) return;
-        if (this.inputDebounce !== undefined) clearTimeout(this.inputDebounce);
-        this.inputDebounce = undefined;
-        this.descriptor = { ...this.descriptor, value: "" };
-        if (this.view instanceof InputView) {
-            this.view.update(this.inputProps(this.descriptor));
-            this.view.inputElement.focus();
-        }
-        this.emit({ id: this.descriptor.id, type: "input", value: "" });
+        const { id, type } = this.descriptor;
+        if (type !== "input" || this.disposed) return;
+        this.cancelPendingInput();
+        if (!this.write(id, "")) return;
+        if (this.view instanceof InputView) this.view.inputElement.focus();
+        this.emit({ id, type, value: "" });
     };
 
     private readonly inputChanged = (value: string): void => {
-        if (this.descriptor.type !== "input") return;
-        const hadText = !!this.descriptor.value;
-        this.descriptor = { ...this.descriptor, value };
-        // Show or hide the clear button as the field gains or loses its text.
-        if (hadText !== !!value && this.view instanceof InputView) this.view.update(this.inputProps(this.descriptor));
-        if (this.inputDebounce !== undefined) clearTimeout(this.inputDebounce);
+        const { id, type } = this.descriptor;
+        if (type !== "input" || !this.write(id, value)) return;
+        this.cancelPendingInput();
         this.inputDebounce = setTimeout(() => {
             this.inputDebounce = undefined;
             if (!this.disposed && this.descriptor.type === "input") {
-                this.emit({ id: this.descriptor.id, type: "input", value: this.descriptor.value });
+                this.emit({ id, type: "input", value: this.descriptor.value });
             }
         }, 500);
     };
+
+    private cancelPendingInput(): void {
+        if (this.inputDebounce !== undefined) clearTimeout(this.inputDebounce);
+        this.inputDebounce = undefined;
+    }
 
     private readonly openMenu = (event: MouseEvent): void => {
         if (this.descriptor.type !== "menu" || this.descriptor.disabled
@@ -495,7 +488,7 @@ export class BoardToolbarControls extends VanillaView<{
 
     private readonly renderCatalog = (snapshot: {
         owner: BoardChromeOwner | undefined;
-        catalog: BoardChromeCatalog<BoardToolbarControlDescriptor> | undefined;
+        catalog: BoardToolbarCatalog | undefined;
     }): void => {
         if (this.previousOwner && !ownersEqual(this.previousOwner, snapshot.owner)) {
             invalidateBoardToolbarIcons(this.model.boardRoot ?? "");
@@ -509,23 +502,29 @@ export class BoardToolbarControls extends VanillaView<{
             const existing = this.records.get(descriptor.id);
             if (existing && existing.accepts(descriptor)) {
                 existing.updateWarning(warning);
-                existing.updateDescriptor(descriptor);
+                existing.updateDescriptor(descriptor, snapshot.catalog?.declared.get(descriptor.id));
                 next.set(descriptor.id, existing);
             } else {
                 if (existing) this.disposeRecord(existing);
-                next.set(descriptor.id, this.createRecord(descriptor, warning));
+                next.set(descriptor.id, this.createRecord(
+                    descriptor, snapshot.catalog?.declared.get(descriptor.id), warning,
+                ));
             }
         }
         for (const [id, record] of this.records) {
             if (next.get(id) !== record) this.disposeRecord(record);
         }
         this.records.clear();
+        // Move a root only when it is not in its place: re-inserting a focused input disturbs the user's typing.
+        const placed = new Map<HTMLElement, number>();
         for (const [id, record] of next) {
             this.records.set(id, record);
             record.root.hidden = inBoardMenu(record.descriptor);
             const host = atStart(record.descriptor) ? this.startRoot
                 : record.descriptor.type === "breadcrumb" ? this.breadcrumbRoot : this.root;
-            host.append(record.root);
+            const index = placed.get(host) ?? 0;
+            if (host.children[index] !== record.root) host.insertBefore(record.root, host.children[index] ?? null);
+            placed.set(host, index + 1);
         }
         this.restoreFocus(previousFocus);
         this.updateGroupVisibility();
@@ -536,9 +535,17 @@ export class BoardToolbarControls extends VanillaView<{
         return [...this.records.values()].flatMap((record) => record.boardMenuItems());
     }
 
-    private createRecord(descriptor: BoardToolbarControlDescriptor, warning: ToolbarWarning): ToolbarControlRecord {
+    private createRecord(
+        descriptor: BoardToolbarControlDescriptor,
+        declared: number | undefined,
+        warning: ToolbarWarning,
+    ): ToolbarControlRecord {
         const record = new ToolbarControlRecord(
-            descriptor, this.model.boardRoot ?? "", (event) => this.emit(event), warning,
+            descriptor, this.model.boardRoot ?? "", (event) => this.emit(event),
+            // The owner of the catalog on screen: a view of an old frame generation cannot write into a newer one.
+            (id, value) => !!this.previousOwner
+                && this.model.chrome.setControlValue(this.previousOwner, id, value),
+            declared, warning,
         );
         this.child(record.view);
         record.mount();
@@ -594,15 +601,18 @@ export class BoardToolbarControls extends VanillaView<{
 
     private restoreFocus(snapshot: FocusSnapshot): void {
         if (snapshot.id) {
-            const target = this.records.get(snapshot.id)?.focusTarget();
-            if (target) {
-                target.focus({ preventScroll: true });
-                if (target instanceof HTMLInputElement && snapshot.selection) {
+            const record = this.records.get(snapshot.id);
+            const target = record?.focusTarget();
+            if (record && target) {
+                if (!record.root.contains(document.activeElement)) target.focus({ preventScroll: true });
+                const selection = snapshot.selection;
+                if (target instanceof HTMLInputElement && selection
+                    && (target.selectionStart !== selection.start || target.selectionEnd !== selection.end)) {
                     const length = target.value.length;
                     target.setSelectionRange(
-                        Math.min(snapshot.selection.start ?? 0, length),
-                        Math.min(snapshot.selection.end ?? 0, length),
-                        snapshot.selection.direction ?? "none",
+                        Math.min(selection.start ?? 0, length),
+                        Math.min(selection.end ?? 0, length),
+                        selection.direction ?? "none",
                     );
                 }
             }

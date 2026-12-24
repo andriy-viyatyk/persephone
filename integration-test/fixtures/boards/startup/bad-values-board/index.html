@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Startup Bad Values Fixture</title></head>
+<body>
+<script>
+const p = window.persephone;
+window.results = {};
+const settle = (name, promise) => promise.then(
+    (value) => { window.results[name] = { ok: value ?? null }; },
+    (error) => { window.results[name] = { error: String(error?.message ?? error) }; });
+settle("bad", p.storage.set("bad", () => 1));
+const snapshot = { a: 1 };
+settle("snapshot", p.storage.set("snapshot", snapshot).then(() => p.storage.get("snapshot")));
+snapshot.a = 2;
+try { p.execute("echo", { env: { x: () => 1 } }); window.results.execute = { ok: null }; }
+catch (error) { window.results.execute = { error: String(error?.message ?? error) }; }
+p.notify("synthetic", () => 1);
+p.state.set({ bad: () => 1 });
+settle("variable", p.var.set("us2594", () => 1));
+settle("filePath", p.getFilePath());
+p.setStatusText("after bad values");
+</script>
+</body>
+</html>

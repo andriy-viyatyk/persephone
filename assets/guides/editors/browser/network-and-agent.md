@@ -54,6 +54,8 @@ stay on its route, also after a restart or a move to another window:
   or a video. If that is not possible, it is not opened and a message tells you.
 - When you choose a destination for a link yourself, such as **Open in Default Browser** or another
   profile, the link leaves the route.
+- A board you installed does not get such content by itself. Persephone asks when you switch to it, and
+  refuses scripts and agents. Bundled boards are not affected.
 - A file that you save and open again is an ordinary file of yours and loads as usual.
 
 A site action's result follows the same rule: a link opens as a tab of the same page, videos and link

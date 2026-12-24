@@ -330,4 +330,34 @@ export default [
             await removeWork(ctx, dir);
         }
     }, { requires: ["launch"] }),
+
+    test("a catalog screenshot paints the image or the placeholder, never both", async (ctx) => {
+        const dir = ctx.fixture("boards/catalog-work/us2598-screenshot");
+        let infoPageId;
+        try {
+            await refreshCatalog(ctx);
+            ctx.app.boards.installPublished(VERSIONED_ID, { dir }).then(undefined, () => {});
+            infoPageId = await ctx.waitFor(
+                async (active) => (await active.app.pages.all).find((page) => page.editor === "board-info")?.id ?? null,
+                Boolean, { timeout: 15000 });
+            await ctx.app.pages.showPage(infoPageId);
+            const painted = () => ctx.app.window.screen.evaluate(`() => {
+                const root = document.querySelector('[data-type="board-screenshot"]');
+                if (!root) return null;
+                const image = root.querySelector("img");
+                if (image && !image.complete) return null;
+                return [...root.children]
+                    .filter((child) => getComputedStyle(child).display !== "none" && child.getClientRects().length > 0)
+                    .map((child) => child.tagName.toLowerCase()).join(",");
+            }`);
+            const loaded = await ctx.waitFor(painted, (value) => value !== null && value !== "", { timeout: 15000 });
+            await ctx.app.window.screen.evaluate(
+                '() => { document.querySelector(\'[data-type="board-screenshot"] img\').dispatchEvent(new Event("error")); return true; }');
+            const failed = await painted();
+            ctx.expect({ loaded, failed }).toEqual({ loaded: "img", failed: "svg" });
+        } finally {
+            await closeBoardPage(ctx, infoPageId);
+            await removeWork(ctx, dir);
+        }
+    }),
 ];

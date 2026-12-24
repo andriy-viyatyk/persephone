@@ -112,9 +112,10 @@ export class ChromeBridge {
                 error: "The board has no live Save handler. Reload the board to restore it, or choose Don't Save.",
             });
         }
+        const seconds = discard ? 3 : 30;
         return this.endpoint.request("save", discard ? { discard } : {}, {
-            timeoutMs: discard ? 3_000 : 30_000,
-            timeoutError: () => new Error("The board did not finish saving within 30 seconds."),
+            timeoutMs: seconds * 1_000,
+            timeoutError: () => new Error(`The board did not finish ${discard ? "discarding" : "saving"} within ${seconds} seconds.`),
             unavailableError: () => new Error("The board frame is no longer available."),
         }).then((result) => ({ success: result.success === true, ...(result.error ? { error: result.error } : {}) }),
             (error: unknown) => ({ success: false, error: errMessage(error) }));

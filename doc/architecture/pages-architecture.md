@@ -383,7 +383,11 @@ before its first `await` and first write. `linkToLinkData` removes the field, so
 **Route** (`mayLoadDirectly`): the app loads nothing of the page's content over the direct connection by itself. HTML
 preview and diagrams are not drawn, Markdown and link lists request no remote media, thumbnail or favicon, content is
 not handed to a board or capability provider that could load from it, and an `http(s)` link opens in a browser page on
-the same route or is refused. A destination that the user names for one link is followed. The record of a proxied
+the same route or is refused. An installed board (not bundled) on such a page is a question: a file that its mask
+claims opens in a built-in editor (`content/resolvers.ts`), the user is asked before a switch to it, and a script's or
+agent's switch fails with `routed-page` (`editors/base/editor-switch.ts`; `api/boards/routed-content.ts` owns which
+boards pass). A record that a new page only inherits from the focused page counts
+too. A destination that the user names for one link is followed. The record of a proxied
 profile's page is saved with the page, so a restart keeps the route.
 
 ## 3. Page Actions Taxonomy

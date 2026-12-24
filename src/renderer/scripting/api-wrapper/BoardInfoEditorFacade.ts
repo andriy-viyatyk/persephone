@@ -34,6 +34,8 @@ const BOARD_INFO_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "board-info-open", purpose: "Open board.", where: "properties mode, action row" },
     { name: "board-info-uninstall", purpose: "Uninstall a catalog install.", where: "properties mode, action row" },
     { name: "board-info-unregister", purpose: "Unregister a local board.", where: "properties mode, action row" },
+    { name: "board-info-disable", purpose: "Disable a bundled board.", where: "properties mode, action row" },
+    { name: "board-info-enable", purpose: "Enable a disabled bundled board.", where: "properties mode, action row" },
     { name: "board-info-versions-retry", purpose: "Retry loading version history.", where: "versions section, after a failure" },
     { name: "board-info-version-install", purpose: "Update/Install buttons per version.", where: "each version row" },
     { name: "board-info-source-versions", purpose: "Show Git releases.", where: "Git source section tab row" },
@@ -99,6 +101,7 @@ const BOARD_INFO_HELP = `Lifecycle actions are on boards.*, not this facade: boa
 boards.registerBoard(properties.root), boards.openBoard(properties.root),
 boards.checkPublishedUpdates() then boards.installPublished(properties.catalogId, { version, sourceKey: properties.sourceKey }) for update or rollback,
 boards.uninstallBoard(properties.catalogId), boards.unregisterBoard(properties.root).
+A bundled board cannot be unregistered or uninstalled; use the board-info-disable button.
 A download is inert and untrusted; registering asks the user "Trust this board?" in dialogs[0], and only the user answers it.
 Catalog matches carry sourceKey and sourceDisplayName. Pass match.sourceKey to boards.downloadPublished/installPublished to select a duplicate id; without it an uninstalled id uses the first enabled source, while an installed id stays on its own source.
 For Git installs, gitSource exposes copied lists and local status. Branches fetch lazily when opened and again on each explicit opening. Git switches ask for confirmation; permissions are reviewed on the next open only if they changed. Discard restores tracked files, keeps separate untracked files, and can overwrite a file at a deleted tracked path. Publish, Push and Release expose structured outcomes; a pull-request result is not a linked success. Identity configuration is global Git configuration. Source row action names repeat and must be scoped to their row.`;
@@ -185,6 +188,7 @@ export class BoardInfoEditorFacade extends EditorFacadeBase<BoardInfoEditorModel
             root: properties.root,
             trusted: properties.missing ? false : boardRegistry.isTrusted(properties.root),
             isCatalogInstall: properties.isCatalogInstall,
+            ...(properties.isBundled ? { isBundled: true, isDisabled: !!properties.isDisabled } : {}),
             ...copyDefined(properties, ["catalogId", "sourceKey", "sourceDisplayName", "sourceUrl", "sourceBranch", "installedVersion", "missing"]),
         };
     }

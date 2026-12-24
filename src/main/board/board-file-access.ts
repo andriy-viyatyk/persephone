@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { codedError } from "../../shared/coded-error";
 import { BoardGrant } from "../../shared/board/board-grant";
 import { BoardRoot } from "../../shared/board/board-root";
+import { namesAnotherComputer } from "../../shared/platform";
 import { comparePathKey, isPathInside } from "../core/utils";
 import { boardTrustService } from "./board-trust-service";
 
@@ -14,7 +16,11 @@ interface PickedPath {
     readonly folder: boolean;
 }
 
-export type RememberPlan = { kind: "covered" } | { kind: "declined" } | { kind: "ask"; path: string };
+/** `spelled`: the requested spelling of a path on another computer, when it differs from the canonical `path`. */
+export type RememberPlan = { kind: "covered" } | { kind: "declined" } | { kind: "ask"; path: string; spelled?: string };
+
+/** What a path outside the file methods is used for: a link to open, or a folder to start from. */
+export type ContactUse = "link" | "location";
 
 export class BoardFileAccessService {
     private readonly picks = new Map<string, PickedPath[]>();
@@ -38,14 +44,14 @@ export class BoardFileAccessService {
                 validateRequestedPath(requestedPath);
                 validateRequestedPath(hostedPath);
                 const root = await realpathNative(boardRoot);
-                const requested = path.isAbsolute(requestedPath) ? requestedPath : path.resolve(root, requestedPath);
-                const requestedCanonical = await realpathNative(
-                    process.platform === "win32" ? normalizeWindowsComponents(requested) : requested,
-                );
-                const hostedCanonical = await realpathNative(
-                    process.platform === "win32" ? normalizeWindowsComponents(hostedPath) : hostedPath,
-                );
-                if (comparePathKey(requestedCanonical) === comparePathKey(hostedCanonical)) return requestedCanonical;
+                const hostedCanonical = await realpathNative(lexicalTarget(root, hostedPath));
+                const target = lexicalTarget(root, requestedPath);
+                // Another computer is looked at only when the spelling is the hosted document; else `authorize` decides.
+                const remote = namesAnotherComputer(requestedPath) || namesAnotherComputer(target);
+                if (!remote || sameSpelling(target, hostedPath) || sameSpelling(target, hostedCanonical)) {
+                    const requestedCanonical = await realpathNative(target);
+                    if (sameSpelling(requestedCanonical, hostedCanonical)) return requestedCanonical;
+                }
             } catch {
                 // Invalid or missing candidates cannot use the hosted-document exception.
             }
@@ -57,14 +63,58 @@ export class BoardFileAccessService {
     async authorizeInsideRoot(rootPath: string, requestedPath: string): Promise<string> {
         validateRequestedPath(requestedPath);
         const root = await realpathNative(rootPath);
-        const candidate = await resolveExistingOrNewTarget(
-            path.isAbsolute(requestedPath) ? requestedPath : path.resolve(root, requestedPath), "read",
-        );
+        const target = lexicalTarget(root, requestedPath);
+        if ((namesAnotherComputer(requestedPath) || namesAnotherComputer(target))
+            && !isPathInside(root, target) && !isPathInside(rootPath, target)) throw BoardGrant.deny("fileSystem");
+        const candidate = await resolveExistingOrNewTarget(target, "read");
         if (!isPathInside(root, candidate)) throw BoardGrant.deny("fileSystem");
         return candidate;
     }
 
+    /**
+     * False only for a spelling that names another computer outside what the board may use. Text and memory only: a local
+     * path is not looked at. For callers outside this service; the file methods follow `fileSystem` alone.
+     */
+    async mayContact(boardRoot: string, spelling: string, use: ContactUse, hostedPath?: string | null): Promise<boolean> {
+        if (!namesAnotherComputer(spelling)) return true;
+        const grant = await boardTrustService.getGrant(boardRoot);
+        if (!grant) return false;
+        // Such a board already reaches any computer with its own programs.
+        if (grant.canLaunchPrograms()) return true;
+        let value = spelling.trim();
+        if (/^file:/i.test(value)) {
+            try { value = fileURLToPath(value); } catch { return false; }
+        }
+        const root = await realpathNative(boardRoot);
+        const target = lexicalTarget(root, value);
+        if (hostedPath && sameSpelling(target, hostedPath)) return true;
+        const candidates = [target];
+        if (use === "link") {
+            // An entry of an archive that the board may read.
+            for (let at = target.indexOf("!"); at >= 0; at = target.indexOf("!", at + 1)) candidates.push(target.slice(0, at));
+        }
+        for (const candidate of candidates) {
+            if (await this.spellingInScope(boardRoot, root, candidate, grant, "read")) return true;
+        }
+        if (use !== "location") return false;
+        // The user opened something from this share, so no new computer is contacted.
+        const share = shareKey(target);
+        if (!share) return false;
+        const opened = [...(this.deliveredSources.get(BoardRoot.from(root).key) ?? [])];
+        if (hostedPath) opened.push(comparePathKey(hostedPath));
+        return opened.some((key) => shareKey(key) === share);
+    }
+
     async planRemember(boardRoot: string, kind: GrantKind, requestedPath: string): Promise<RememberPlan> {
+        let spelled: string | undefined;
+        if (namesAnotherComputer(requestedPath)) {
+            const grant = await boardTrustService.getGrant(boardRoot);
+            const root = await realpathNative(boardRoot);
+            spelled = lexicalTarget(root, requestedPath);
+            if (!grant || !await this.spellingInScope(boardRoot, root, spelled, grant, "read")) {
+                throw codedError("permission-denied", notRememberableMessage(kind));
+            }
+        }
         if (await this.isRemembered(boardRoot, kind, requestedPath)) return { kind: "covered" };
         const grant = await boardTrustService.getGrant(boardRoot);
         if (grant?.fileSystemMode() === "full") return { kind: "covered" };
@@ -73,12 +123,7 @@ export class BoardFileAccessService {
             ? await this.isDialogPickedPath(boardRoot, requestedPath, true)
             : await this.isDialogPickedPath(boardRoot, requestedPath, false)
                 ?? await this.isDeliveredSourceFile(boardRoot, requestedPath);
-        if (!picked) {
-            const message = kind === "folder"
-                ? "Only a folder picked by this board can be remembered."
-                : "Only a file picked or delivered as a source to this board can be remembered.";
-            throw codedError("permission-denied", message);
-        }
+        if (!picked) throw codedError("permission-denied", notRememberableMessage(kind));
         if (!grant) throw codedError("permission-denied", "This board is not trusted.");
         if (grant.fileSystemMode() !== "board") return { kind: "declined" };
 
@@ -93,7 +138,7 @@ export class BoardFileAccessService {
                 if (!parentStat.isDirectory()) throw codedError("not-directory", "The selected file's parent path is not a folder.");
             }
         }
-        return { kind: "ask", path: picked };
+        return { kind: "ask", path: picked, ...(spelled && !sameSpelling(spelled, picked) ? { spelled } : {}) };
     }
 
     async remember(boardRoot: string, kind: GrantKind, canonicalPath: string): Promise<void> {
@@ -126,6 +171,9 @@ export class BoardFileAccessService {
         for (const value of Array.isArray(values) ? values : [values]) {
             const resolved = await this.resolveUserPicked(root, value, folder ? "folder" : "write");
             recorded.push({ path: resolved, folder });
+            // A share can be named in two ways (the picked one and the canonical one); the board may use both.
+            const spelled = lexicalTarget(root, value);
+            if (namesAnotherComputer(spelled) && !sameSpelling(spelled, resolved)) recorded.push({ path: spelled, folder });
         }
         this.picks.set(key, recorded);
     }
@@ -158,13 +206,31 @@ export class BoardFileAccessService {
     private async resolve(boardRoot: string, requestedPath: string, intent: FileIntent, grant: BoardGrant): Promise<string> {
         validateRequestedPath(requestedPath);
         const root = await realpathNative(boardRoot);
-        const candidate = await resolveExistingOrNewTarget(
-            path.isAbsolute(requestedPath) ? requestedPath : path.resolve(root, requestedPath), intent,
-        );
+        const target = lexicalTarget(root, requestedPath);
+        await this.assertSpelling(boardRoot, root, requestedPath, target, grant, intent);
+        const candidate = await resolveExistingOrNewTarget(target, intent);
         const grants = await boardTrustService.getFileAccessGrants(root);
         await this.verifyFileGrantIdentity(candidate, intent, grants.fileGrants);
         if (!this.allowedByScope(root, candidate, grant, intent, grants)) throw BoardGrant.deny("fileSystem");
         return candidate;
+    }
+
+    /** `allowedByScope` for a spelling; text and memory only. Both spellings of the board root are used. */
+    private async spellingInScope(boardRoot: string, root: string, target: string, grant: BoardGrant,
+        intent: FileIntent): Promise<boolean> {
+        if (isPathInside(boardRoot, target) || isPathInside(root, target)) return true;
+        for (const grantRoot of [boardRoot, root]) {
+            const grants = await boardTrustService.getFileAccessGrants(grantRoot);
+            if (this.allowedByScope(root, target, grant, intent, grants)) return true;
+        }
+        return false;
+    }
+
+    /** Refuse a path on another computer by its spelling, before any file system call. */
+    private async assertSpelling(boardRoot: string, root: string, requestedPath: string, target: string,
+        grant: BoardGrant, intent: FileIntent): Promise<void> {
+        if (!namesAnotherComputer(requestedPath) && !namesAnotherComputer(target)) return;
+        if (!await this.spellingInScope(boardRoot, root, target, grant, intent)) throw BoardGrant.deny("fileSystem");
     }
 
     private async verifyFileGrantIdentity(candidate: string, intent: FileIntent, fileGrants: readonly string[]): Promise<void> {
@@ -238,8 +304,18 @@ export class BoardFileAccessService {
                 if (typeof value !== "string" || !path.isAbsolute(value) || /^(https?|archive):/i.test(value)) continue;
                 try {
                     validateRequestedPath(value);
-                    const canonical = await realpathNative(process.platform === "win32" ? normalizeWindowsComponents(value) : value);
-                    if ((await fs.promises.stat(canonical)).isFile()) granted.add(comparePathKey(canonical));
+                    const spelled = lexicalTarget(root, value);
+                    const remote = namesAnotherComputer(value);
+                    // A context item was not opened by the user: its computer is contacted only when the board asks for it.
+                    if (remote && granted === context) {
+                        granted.add(comparePathKey(spelled));
+                        continue;
+                    }
+                    const canonical = await realpathNative(spelled);
+                    if ((await fs.promises.stat(canonical)).isFile()) {
+                        granted.add(comparePathKey(canonical));
+                        if (remote) granted.add(comparePathKey(spelled));
+                    }
                 } catch { /* delivered URLs, archive paths, missing files, and special files are not grants */ }
             }
         }
@@ -266,6 +342,34 @@ function normalizeWindowsComponents(value: string): string {
     return prefix + rest.join("\\");
 }
 
+/** The path as the OS will open it, by text alone. */
+function normalizeSpelling(value: string): string {
+    return process.platform === "win32" ? normalizeWindowsComponents(value) : path.normalize(value);
+}
+
+/** The path as it will be opened: absolute against `root`, `.` and `..` resolved by text. */
+function lexicalTarget(root: string, value: string): string {
+    const absolute = path.isAbsolute(value) ? value : path.resolve(root, value);
+    return path.resolve(normalizeSpelling(absolute));
+}
+
+function sameSpelling(left: string, right: string): boolean {
+    return comparePathKey(left) === comparePathKey(right);
+}
+
+/** `//host/share` of a comparison key or a path on another computer. */
+function shareKey(value: string): string | undefined {
+    // `\\?\UNC\host\share` is the same share; any other device path is none.
+    const key = comparePathKey(value).replace(/^\/\/[?.]\/unc\//i, "//");
+    return /^\/\/[^/?.][^/]*\/[^/]+/.exec(key)?.[0];
+}
+
+function notRememberableMessage(kind: GrantKind): string {
+    return kind === "folder"
+        ? "Only a folder picked by this board can be remembered."
+        : "Only a file picked or delivered as a source to this board can be remembered.";
+}
+
 function validateRequestedPath(value: unknown): asserts value is string {
     if (typeof value !== "string" || value.trim().length === 0) throw new Error("A file path is required");
     const slashNormalized = value.replace(/\//g, "\\");
@@ -280,7 +384,7 @@ async function realpathNative(value: string): Promise<string> {
 }
 
 async function resolveExistingOrNewTarget(value: string, intent: FileIntent): Promise<string> {
-    const normalized = process.platform === "win32" ? normalizeWindowsComponents(value) : path.normalize(value);
+    const normalized = normalizeSpelling(value);
     if (intent !== "write") return realpathNative(normalized);
     try {
         return await realpathNative(normalized);

@@ -335,7 +335,7 @@ export class PageTabsView extends VanillaView<object> {
                 if (!boardRegistry.isTrusted(root)) continue;
                 boardIdentity.warm(root);
                 items.push({
-                    label: boardIdentity.displayName(root, boardIdentity.manifestName(root)),
+                    label: boardIdentity.name(root),
                     icon: boardIdentity.glyph(root),
                     onClick: () => {
                         void app.events.openRawLink.sendAsync(

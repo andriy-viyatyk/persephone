@@ -112,6 +112,8 @@ in the board's secure storage and pass only a reference. Repeating the call with
 `config`, and `rootPath` focuses the existing page. `openTree()` requires bridge version `1.65.0`;
 tree registration requires `1.64.0`.
 
+The board's own views can read such a URL with `persephone.content.open()` (no other board can); `stat` must give `size`.
+
 A board may also pass URLs in its own declared schemes to `persephone.openRawLink()`. Persephone
 routes those links through the board's content provider, while continuing to accept absolute paths,
 `file:`, `http:`, `https:`, and `mailto:` links. The board cannot use a scheme claimed by another

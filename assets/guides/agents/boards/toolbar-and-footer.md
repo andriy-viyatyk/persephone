@@ -44,7 +44,8 @@ the catalog and calls `set()` with the complete ordered list; `update()` patches
 `id` without adding, removing, or reordering them. Invalid entries, duplicate ids, updates for
 unknown ids, and controls beyond the cap are ignored and written to the board's `ui.log` as
 warnings. Values are host-owned, so a board does not need to echo an action before calling
-`update()`.
+`update()`. An `update()` patch without `value` keeps what the user typed or chose (bridge
+1.83.0). `set()`, or a patch that names `value`, wins and drops a waiting input message.
 
 ```js
 persephone.toolbar.set([
@@ -114,15 +115,15 @@ Names come from Persephone's registered icon set. File paths are relative to the
 cannot be absolute, contain `..`, or escape that root. SVG sources are size-capped and rebuilt
 with an explicit element/attribute allowlist through `DOMParser`; scripts, styles, foreign objects,
 images, uses, event attributes, and external links are rejected, and ordinary inline SVG fills and
-strokes are normalized to `currentColor`. `preserveColors: true` renders SVG through an image;
-raster files also render through an image. This handling is rendering hygiene for trusted board
+strokes are normalized to `currentColor`. `preserveColors: true` keeps the SVG's own fills and
+strokes (the SVG is still rebuilt inline); raster files render through an image. This handling is rendering hygiene for trusted board
 content, not a replacement for the existing trust gate.
 
 The catalog exists only for the live trusted main frame. Reload, navigation away, frame disposal,
 or loss of trust clears controls, dynamic element declarations, menus, and pending input timers;
 the next frame must call `set()` again. Declaring from top-level script code is supported: the shim
-queues host-frame request/reply calls and `set()`, `update()`, and `setText()` calls made before the
-document's `load` event, then sends them in call order once it fires. The toolbar group is visually
+queues host-frame request/reply calls and `set()`, `update()`, and `setText()` calls made before
+Persephone connects to the board, then sends them in call order. The toolbar group is visually
 separated from Persephone's
 own **…** menu, which contains Reload board, Open board log, and Board properties; it does not add a
 permission or trust surface.

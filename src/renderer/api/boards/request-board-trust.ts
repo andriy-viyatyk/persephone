@@ -64,7 +64,7 @@ async function requestBoardTrustOnce(boardRoot: string, isWanted: () => boolean)
         const manifest = await readBoardManifest(boardRoot);
         const englishName = manifest?.name?.trim() || fpBasename(boardRoot);
         if (manifest) await ensureBoardDisplayText(boardRoot, manifest).catch((): void => undefined);
-        const boardName = boardDisplayText(boardRoot, manifest, boardMetadataKeys.name, englishName);
+        const boardName = boardDisplayText(boardRoot, boardMetadataKeys.name, englishName);
         if (!isWanted()) return false;
         for (;;) {
             const choice = await showBoardPermissionChangeDialog(boardRoot, {
@@ -104,7 +104,7 @@ async function requestBoardTrustOnce(boardRoot: string, isWanted: () => boolean)
         ? boardTrustDisclosure(manifest)
         : { permissions: BoardGrant.fromManifest(undefined).toWire(), serviceDeclared: false, capabilities: [] as string[], linkHandlerSchemes: [] as string[], serviceInterfaces: [], uses: [] };
     const englishName = manifest?.name?.trim() || fpBasename(boardRoot);
-    const boardName = boardDisplayText(boardRoot, manifest, boardMetadataKeys.name, englishName);
+    const boardName = boardDisplayText(boardRoot, boardMetadataKeys.name, englishName);
     if (!isWanted()) return false;
     const accepted = await showTrustBoardDialog(boardRoot, { ...disclosure, boardName, source });
     if (!accepted) return false;

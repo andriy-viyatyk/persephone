@@ -12,6 +12,7 @@ import { BoardFrameSession } from "./frame/BoardFrameSession";
 import { BoardFrameEndpoint } from "./frame/BoardFrameEndpoint";
 import { BoardFrameComposition } from "./frame/board-frame-composition";
 import { RETIRE_MESSAGES } from "./frame/board-frame-retire-messages";
+import { reportBoardStartFailure } from "./report-board-start-failure";
 
 export interface BoardWebviewProps {
     model: BoardEditorModel;
@@ -61,7 +62,9 @@ export class BoardWebview extends VanillaView<BoardWebviewProps> {
             focusFrame: () => this.focusFrame(), getPageVisibility: () => this.getPageVisibility(),
         });
         ensureBoardThemeSubscription();
-        void this.composition.start();
+        void this.composition.start().catch((error: unknown) => {
+            if (this.session?.isAlive) reportBoardStartFailure(this.props.model, this.props.boardRoot, error);
+        });
     }
 
     protected onDispose(): void {

@@ -81,6 +81,13 @@ the board's service is offline, and `fileSystem: false` does not block direct No
 With `network: "internet"`, Persephone checks every address returned by DNS and connects only to
 those checked addresses. A request is blocked if any answer is a local or private address, which
 prevents a public hostname from being redirected to your local network through DNS rebinding.
+The proxy that a board names in `persephone.fetch()` is checked like the target address, before any
+connection.
+
+Content from a Tor or proxied page does not go to a board you installed by itself, because the board
+may load it over your direct connection. It opens in a built-in editor; if you switch to the board in
+the toolbar, Persephone asks first. Scripts and agents are refused. Bundled boards are not asked about.
+
 Requests that go through Tor, or through the proxy of the Tor or proxied page a download came from,
 are not looked up on your computer (the proxy resolves the name); local addresses written as numbers
 and `localhost` are still blocked.

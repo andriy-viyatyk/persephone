@@ -12,7 +12,7 @@ import type {
 import type { IAutomationMethods, ITabOption } from "./automation";
 import type { BoardEditorKind } from "./common";
 
-export type BoardRenderState = "trusted" | "bundled" | "untrusted" | "not-found";
+export type BoardRenderState = "trusted" | "bundled" | "disabled" | "untrusted" | "not-found";
 
 export interface IBoardDialogRecord {
     id: string;

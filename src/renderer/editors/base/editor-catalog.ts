@@ -18,6 +18,8 @@ export interface EditorCandidate {
     readonly displayLabel?: string;
     readonly transition: EditorTransition;
     readonly boardRoot?: string;
+    /** A board that routed content (Tor or proxied page) may go to without asking the user; absent means ask. */
+    readonly takesRoutedContent?: boolean;
 }
 
 export interface EditorResolution {

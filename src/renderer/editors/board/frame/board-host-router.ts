@@ -388,7 +388,7 @@ export class BoardHostRouter {
             ),
             "content.flushHandler": event(
                 "content.flushHandler",
-                { kind: "main" },
+                undefined,
                 {
                     handle: (payload) => this.features.contentHostBridge.setFlushHandler(payload),
                 }

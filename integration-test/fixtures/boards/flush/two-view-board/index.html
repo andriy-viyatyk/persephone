@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Two View Fixture</title></head>
+<body>
+<textarea id="text" rows="8" cols="40"></textarea>
+<script>
+// One script for the main view and the sidebar view.
+const host = window.persephone.host;
+const box = document.getElementById("text");
+let timer;
+window.writes = 0;
+// When set, the view rewrites the text it receives with its own tag (the rewrite loop test).
+window.format = undefined;
+const cancel = () => { clearTimeout(timer); timer = undefined; };
+window.write = (text) => { cancel(); box.value = text; window.writes++; host.setContent(text); };
+// An edit that waits: only a flush hands it over during a test.
+window.pend = (text) => {
+    cancel();
+    box.value = text;
+    timer = setTimeout(() => { timer = undefined; host.setContent(box.value); }, 60000);
+};
+window.unlisten = host.onContentChange((content) => {
+    cancel();
+    box.value = content;
+    if (!window.format) return;
+    const next = content.replace(/#\w+/, "#" + window.format);
+    if (next !== content) window.write(next);
+});
+host.getContent().then((content) => { box.value = content; });
+host.onFlush?.(() => {
+    if (timer === undefined) return undefined;
+    cancel();
+    return box.value;
+});
+</script>
+</body>
+</html>

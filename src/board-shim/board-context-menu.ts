@@ -262,7 +262,8 @@ export function installBoardContextMenu({ fire, rpc, hostText }: BoardContextMen
     }
 
     function ensureCtxMenu(): HTMLDivElement {
-        if (ctxMenuEl) return ctxMenuEl;
+        // A board that redrew its body removed the old element.
+        if (ctxMenuEl?.isConnected) return ctxMenuEl;
         const el = document.createElement("div");
         el.setAttribute("data-persephone-menu", "");
         // position:fixed so body overflow can't clip it; z-index maxed so it floats over board content.
@@ -403,8 +404,10 @@ export function installBoardContextMenu({ fire, rpc, hostText }: BoardContextMen
             const editItems: CtxItem[] = [];
             const hasSelection = !!editableSelection(editable);
             const readonly = isReadonly(editable);
-            if (hasSelection && !readonly) editItems.push({ id: "cut", textId: "cut", action: () => cutEditable(editable) });
-            if (hasSelection) editItems.push({ id: "copy", textId: "copy", action: () => copyEditable(editable) });
+            // As the native menu: a password field offers no Cut and no Copy.
+            const secret = editable instanceof HTMLInputElement && editable.type === "password";
+            if (hasSelection && !readonly && !secret) editItems.push({ id: "cut", textId: "cut", action: () => cutEditable(editable) });
+            if (hasSelection && !secret) editItems.push({ id: "copy", textId: "copy", action: () => copyEditable(editable) });
             if (!readonly) editItems.push({ id: "paste", textId: "paste", action: () => void pasteEditable(editable) });
             if (editItems.length) groups.push(editItems);
         } else {

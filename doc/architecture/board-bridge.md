@@ -27,6 +27,11 @@ guide](../../assets/guides/agents/boards/bridge.md).
   the frame protocol; and feature factories own each API namespace and its state. The root installs listeners before
   author code runs and assigns `window.persephone` synchronously. The `board://` handler inlines the browser IIFE
   into served board HTML `<head>`. Port-dependent calls made before the handshake queue, then flush on connect.
+- What a board says while it loads waits for its channel. On the frame channel, requests and the events in
+  `BOARD_TO_HOST_EVENTS_AFTER_LOAD` (toolbar, status bar, status text, mute, working, save and flush handlers) wait for
+  the host's port init, because the frame's `load` retires what the earlier generation registered. Both queues copy a
+  message when it is queued, so a value that cannot be copied fails its own call only; the rest of the queue,
+  `connected` and the handshake follow.
 - The private port RPC contract is `BoardPortMethods` in `src/ipc/board-bridge/port-protocol.ts`: each method maps
   positional `params` to a result type, and `BoardRpcMethod` is derived from its keys. Requests, replies, and
   fire-and-forget events use typed `req`/`res`/`evt` envelopes with the shared `RequestId` and `WireError` contract.
@@ -57,6 +62,22 @@ guide](../../assets/guides/agents/boards/bridge.md).
   `board-host/rpc/conditional-write.ts` queues the writes of one path, compares the file's text with `expected`
   (`null`: no file) and replaces it atomically, else fails with `conflict`. A locked or unreadable file fails and is
   not replaced. The caller reads, merges and retries.
+- A path or `file:` URL that names another computer (`namesAnotherComputer`, `shared/platform.ts`; Windows only) is
+  checked by its spelling before anything contacts that computer. `BoardFileAccessService`
+  (`main/board/board-file-access.ts`) owns the gate. The file methods and watches go on only when the spelling already
+  lies in the board's file scope, or is the hosted document. Links, dialog start folders, the working folder and source
+  navigation ask `mayContact`, which also lets a board with `service` or `execute` through (its programs reach any
+  computer) and, for a folder to start from, a share that the user already opened something from. The canonical check of
+  the resolved path follows.
+- The hosted document's path and address have one owner, `BoardContentFile` (`editors/board/model/`). After Save As or a
+  rename, `ContentHostBridge` registers the new path in main and then sends the private `document.moved` event, so
+  `getFilePath()` and `getSourceUrl()` answer the new file. Main ends the watches of the hosted document's old path.
+- Several frames of one content board write one document (`BoardContentFrames`). A `content.set` carries `base`, the text
+  the frame's code last read or wrote, and `flushed` for a text that waited when the host asked. When the document moved
+  on, `mergeLines` combines changes of different lines. When both changed the same or adjacent lines, a later write wins
+  and a flush answer loses; both are written to the board log. Every other frame is asked for its waiting text and then
+  gets the new one. The writer gets the text back when it differs from what it wrote, or when its write and a text on the
+  way to it crossed. Two frames that only rewrite each other's text are not passed on.
 - `execute(commandLine, opts)` — thin client over `command-runner.ts` in the main process. Returns an
   `IExecuteHandle` (buffered: `getText`/`getJson`/`getBytes`; streaming: `on("stdout"|"stderr"|"exit"|"error")`,
   `write`, `kill`). `opts.name` gives a job a caller-chosen name — the re-association key for `getJobs()` (below).
@@ -77,8 +98,9 @@ guide](../../assets/guides/agents/boards/bridge.md).
   Run page owned by the calling board root and key. Repeating the same URL hard-reloads its active Browser tab;
   changing the URL navigates it. Web URL path and query case remain significant when deciding whether to reload.
   Ordinary Browser link reuse skips owned Run pages. Local file navigation remains ungated by `fileSystem` grants
-  because it reveals no file contents to the board. Renderer failures are shown to the user and rethrown to callers
-  that await `openRawLink()`.
+  because it reveals no file contents to the board (a path on another computer passes the gate above). A `data:` image
+  is accepted with `editor: "image-view"`; other editors take a base64 PNG (`shared/board/board-link-target.ts`).
+  Renderer failures are shown to the user and rethrown to callers that await `openRawLink()`.
 - Native clipboard writes: `persephone.clipboard.writeImage(data)` accepts encoded image bytes and
   `persephone.clipboard.writeText(text)` writes text through Electron's main-process clipboard. This path is
   focus-independent, which matters when a board action is triggered from Persephone's own toolbar and the board
@@ -102,8 +124,9 @@ guide](../../assets/guides/agents/boards/bridge.md).
   sessions before the target confirms the page.
 - Theme/tokens: `--p-*` CSS variables are injected into the served HTML `<head>` at serve time by the `board://`
   handler, so the first paint is themed (no white flash). Live theme switches are pushed host→board over the port.
-  Also available as `persephone.theme` / `persephone.tokens` (snapshots) and `persephone.getTheme()` /
-  `persephone.getTokens()` (live). `persephone.onThemeChange(cb)` fires on every switch.
+  Also available as `persephone.theme` / `persephone.tokens` (snapshots), `persephone.getTheme()` (live) and
+  `persephone.getTokens()` (the metric tokens, which do not change with the theme). `persephone.onThemeChange(cb)` fires
+  on every switch.
 - Theme operations: boards with the `themes: true` manifest grant receive the asynchronous `persephone.themes.*` API
   over the MessagePort. Preview is scoped to the requesting frame and ends on its close, reload, or navigation; the
   grant is separate from app scripting and from the `theme.edit` capability.

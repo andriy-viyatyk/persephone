@@ -7,7 +7,9 @@ import { pipeFromLink, UnresolvableLinkError } from "../../../content/rebuild-pi
 import { isRemoteFileUrl } from "../../../content/link-utils";
 import { HttpProvider } from "../../../content/providers/HttpProvider";
 import { createPipeFromDescriptor } from "../../../content/ContentPipe";
-import { isBoardClaimedScheme, schemeOf } from "../../../content/scheme-registry";
+import { isAcceptedBoardSchemeForRoot, isBoardClaimedScheme, schemeOf } from "../../../content/scheme-registry";
+import { ProxyProvider } from "../../../content/providers/ProxyProvider";
+import { BoardRoot } from "../../../../shared/board/board-root";
 import { contentTypeForPipe } from "../../../content/board-pipe-utils";
 import { registerPipeResource, unregisterPipeResource } from "../../../content/pipe-resource-server";
 import type { BoardSourceInbox } from "./BoardSourceInbox";
@@ -34,6 +36,13 @@ interface ContentResource {
     readonly pipe: IContentPipe;
     readonly tabId: string;
     readonly generation: number;
+}
+
+/** The board's own scheme, served by the board's own provider: its service already holds what this serves. */
+function isOwnProviderPipe(link: string, pipe: IContentPipe, boardRoot: string): boolean {
+    return isAcceptedBoardSchemeForRoot(link, boardRoot) && pipe.provider instanceof ProxyProvider
+        && BoardRoot.tryFrom(pipe.provider.boardRoot)?.equals(boardRoot) === true
+        && pipe.toDescriptor().transformers.length === 0;
 }
 
 export class BoardContentResources {
@@ -91,9 +100,11 @@ export class BoardContentResources {
                 if (!boardRegistry.grant(boardRoot)?.allows("service")) {
                     throw BoardGrant.deny("service");
                 }
-                throw new Error(
-                    "This registered content provider does not expose a path that can be authorized for board access.",
-                );
+                if (!isOwnProviderPipe(link, pipe, boardRoot)) {
+                    throw new Error(
+                        "This registered content provider does not expose a path that can be authorized for board access.",
+                    );
+                }
             }
             if (descriptor.provider.type === "mneme") {
                 const mode = boardRegistry.grant(boardRoot)?.fileSystemMode() ?? false;

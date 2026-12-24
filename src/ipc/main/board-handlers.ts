@@ -217,6 +217,9 @@ export function initBoardHandlers(): void {
                 intent,
             );
         },
+        boardMayContact: async (_event, boardRoot: string, spelling: string, hostedPath?: string): Promise<boolean> => {
+            return boardFileAccess.mayContact(boardRoot, spelling, "location", hostedPath);
+        },
         bindBoardSessionSource: async (_event, handle: string, boardRoot: string): Promise<string> => {
             const grant = await boardTrustService.getGrant(boardRoot);
             if (!grant) throw new Error("This board is not trusted.");

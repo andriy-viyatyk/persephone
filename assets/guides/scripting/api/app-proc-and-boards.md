@@ -91,7 +91,7 @@ await app.boards.openBoard("C:/work/boards/Existing Board");
 | `startService(boardRoot)` | `Promise<void>` | Explicitly start the board's declared service and reset its restart budget. |
 | `stopService(boardRoot)` | `Promise<void>` | Explicitly stop the board's declared service. |
 | `registerBoard(boardRoot)` | `Promise<boolean>` | Trust an existing board on disk — shows the user a trust dialog; nothing is trusted without that click. Resolves to whether the board ended up trusted (`true` also when already trusted, including via a trusted ancestor folder). Use after downloading/reviewing a board. |
-| `unregisterBoard(boardRoot)` | `Promise<void>` | Untrust a board and remove its pin. No dialog — untrusting only reduces privilege. Idempotent. |
+| `unregisterBoard(boardRoot)` | `Promise<void>` | Untrust a board and remove its pin. No dialog — untrusting only reduces privilege. Idempotent. Throws for a bundled board (disable it instead). |
 | `renameBoard(boardRoot, newName)` | `Promise<string>` | Rename a board's folder, carrying its trust, pin, and catalog-install registration to the new path with no dialog, and re-pointing any open page for it. Returns the new root. Throws if the board is busy, not a board, or the new name already exists. |
 
 ### Published boards catalog

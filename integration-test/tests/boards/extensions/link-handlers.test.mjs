@@ -1,66 +1,12 @@
 import { test } from "../../../lib/context.mjs";
 import { samePath } from "../../helpers/path-comparison.mjs";
-import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { bestEffort, boardList, cleanupBoards as cleanup, closeBoardPages, isBoardPage, receivedBy, waitForBoardPage } from "../helpers.mjs";
+import { fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 
 const HANDLER = "link-handler";
 const SOURCE = "link-handler-source";
 const handlerBoard = (ctx) => fixtureBoard(ctx, HANDLER);
 const sourceBoard = (ctx) => fixtureBoard(ctx, SOURCE);
-
-async function bestEffort(action) {
-    try { await action(); } catch { /* Cleanup must not hide the test result. */ }
-}
-
-function isBoardPage(page) {
-    return page.editor === "board-view" || page.editor?.startsWith("board-editor:");
-}
-
-/** Find the open page of a board by root without opening it: a link handler opens its own page. */
-async function waitForBoardPage(ctx, root) {
-    return ctx.waitFor(
-        async (active) => {
-            for (const page of await active.app.pages.all) {
-                if (!isBoardPage(page)) continue;
-                const boardRoot = await active.app.pages[page.id].editor.boardRoot;
-                if (samePath(boardRoot, root)) return page.id;
-            }
-            return null;
-        },
-        (id) => id !== null,
-        { timeout: 20000 },
-    );
-}
-
-async function closeBoardPages(ctx, root) {
-    for (const page of await ctx.app.pages.all) {
-        if (!isBoardPage(page)) continue;
-        try {
-            if (samePath(await ctx.app.pages[page.id].editor.boardRoot, root)) await closeBoardPage(ctx, page.id);
-        } catch { /* The page may already be closed. */ }
-    }
-}
-
-async function cleanup(ctx, roots) {
-    for (const root of roots) {
-        await bestEffort(() => closeBoardPages(ctx, root));
-        await bestEffort(() => untrustBoard(ctx, root));
-    }
-}
-
-/**
- * A board exposes `app` from its own script after its page opens, so a read right after a link
- * opens the page can fail with "app" is not a member. Treat that as nothing recorded yet; any
- * other error still fails the test.
- */
-async function boardList(read) {
-    try { return await read(); }
-    catch (error) {
-        if (String(error?.message).includes('"app" is not a member')) return [];
-        throw error;
-    }
-}
-
-const receivedBy = (ctx, pageId) => boardList(() => ctx.app.pages[pageId].editor.app.received());
 
 /** `ctx.script` result of an `app.pages.openUrl` attempt: "ok" or "error: <message>". */
 const tryOpenUrl = (ctx, url) => ctx.script(

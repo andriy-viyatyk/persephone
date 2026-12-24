@@ -212,6 +212,12 @@ class BoardRegistry extends MainSnapshotMirror<IndexedBoardSnapshot> {
     }
     isBundled(root: string): boolean { return this.bundledId(root) !== undefined; }
 
+    /** A bundled board that the user turned off: still known as bundled, but not permitted. */
+    isDisabledBundled(root: string): boolean {
+        const key = BoardRoot.tryFrom(root)?.key;
+        return !!key && !this.index.byKey.has(key) && this.index.disabledByKey.has(key);
+    }
+
     bundledId(root: string): string | undefined {
         const key = BoardRoot.tryFrom(root)?.key;
         if (!key) return undefined;

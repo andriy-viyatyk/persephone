@@ -7,6 +7,10 @@ import { SubtreeSwap } from "../../uikit/shared/subtree-swap";
 import { BoardEditorModel } from "./BoardEditorModel";
 import { UntrustedBoardView } from "./UntrustedBoardView";
 import { BoardNotFoundView } from "./BoardNotFoundView";
+import { DisabledBoardView } from "./DisabledBoardView";
+import { PageToolbarView } from "../base/PageToolbarView";
+import { boardDisplayText, boardMetadataKeys } from "../../api/boards/board-display-text";
+import { fpBasename } from "../../core/utils/file-path";
 import { BoardWebview } from "./BoardWebview";
 import { boardRegistry } from "../../api/boards/board-registry";
 import { requestBoardTrust } from "../../api/boards/request-board-trust";
@@ -20,6 +24,7 @@ import { t } from "../../../shared/i18n/t";
 import { appWindow } from "../../api/window/window";
 import { BoardRoot } from "../../../shared/board/board-root";
 import { TextPageKeymap } from "../base/TextPageKeymap";
+import { reportBoardStartFailure } from "./report-board-start-failure";
 import "../../uikit/Panel/Panel.css";
 import "../../uikit/Text/Text.css";
 
@@ -61,6 +66,23 @@ class ContentErrorView extends VanillaView<ContentErrorProps> {
 
     private updateMessage(): void {
         this.messageElement.textContent = this.props.message;
+    }
+}
+
+type PlaceholderBody = BoardNotFoundView | UntrustedBoardView | DisabledBoardView | ContentErrorView;
+
+/** A page without a running board: the page toolbar (history, editor switch) over the reason. */
+class BoardPlaceholderView extends VanillaView<{ model: BoardEditorModel }> {
+    public constructor(model: BoardEditorModel, public readonly body: PlaceholderBody) {
+        super({ model }, createPanelElement({ name: "board-placeholder", direction: "column", flex: true, width: "100%" }));
+    }
+
+    protected onMount(): void {
+        const toolbar = this.child(new PageToolbarView({ model: this.props.model, name: "board-placeholder-toolbar", borderBottom: true }));
+        this.child(this.body);
+        this.root.append(toolbar.root, this.body.root);
+        toolbar.mount();
+        this.body.mount();
     }
 }
 
@@ -140,8 +162,12 @@ class BoardHostView extends VanillaView<BoardHostViewProps> {
     }
 
     private async preflightWebview(): Promise<void> {
-        const permitted = await requestBoardTrust(this.props.boardRoot, () => !this.isDisposed);
-        if (permitted && !this.isDisposed) this.webview.mount();
+        try {
+            const permitted = await requestBoardTrust(this.props.boardRoot, () => !this.isDisposed);
+            if (permitted && !this.isDisposed) this.webview.mount();
+        } catch (error: unknown) {
+            if (!this.isDisposed) reportBoardStartFailure(this.model, this.props.boardRoot, error);
+        }
     }
 
     protected onDispose(): void {
@@ -166,7 +192,7 @@ class BoardHostView extends VanillaView<BoardHostViewProps> {
     }
 }
 
-type BranchView = BoardNotFoundView | UntrustedBoardView | ContentErrorView | BoardHostView;
+type BranchView = BoardPlaceholderView | BoardHostView;
 
 /** Native four-way board editor host. Branch identity owns the board iframe lifetime. */
 export class BoardEditorView extends VanillaView<BoardEditorViewProps> {
@@ -210,11 +236,13 @@ export class BoardEditorView extends VanillaView<BoardEditorViewProps> {
         const selectedRoot = state.selectedBoard ? state.boardRoot : undefined;
         const key = !state.selectedBoard || !selectedRoot
             ? "not-found"
-            : !boardRegistry.isPermitted(selectedRoot)
-                ? "untrusted"
-                : state.contentHostError
-                    ? "content-error"
-                    : `${selectedRoot}__${state.reloadToken}`;
+            : boardRegistry.isDisabledBundled(selectedRoot)
+                ? "disabled"
+                : !boardRegistry.isPermitted(selectedRoot)
+                    ? "untrusted"
+                    : state.contentHostError
+                        ? "content-error"
+                        : `${selectedRoot}__${state.reloadToken}`;
 
         if (this.activeBranchKey === key && this.activeBranch) {
             this.updateActiveBranch(selectedRoot, state.contentHostError);
@@ -256,37 +284,65 @@ export class BoardEditorView extends VanillaView<BoardEditorViewProps> {
     ): BranchView {
         const state = this.model.state.get();
         if (key === "not-found") {
-            return new BoardNotFoundView({ path: state.boardRoot ?? "" });
+            return this.placeholder(new BoardNotFoundView({ path: state.boardRoot ?? "" }));
+        }
+        if (key === "disabled") {
+            if (!selectedRoot) throw new Error("A disabled board branch requires a board root.");
+            return this.placeholder(new DisabledBoardView(this.disabledProps(selectedRoot)));
         }
         if (key === "untrusted") {
             if (!selectedRoot) throw new Error("An untrusted board branch requires a board root.");
-            return new UntrustedBoardView({
+            return this.placeholder(new UntrustedBoardView({
                 path: selectedRoot,
                 onTrust: () => this.trustBoard(selectedRoot),
-            });
+            }));
         }
         if (key === "content-error") {
             if (!contentHostError) throw new Error("A content-error branch requires an error message.");
-            return new ContentErrorView({ message: contentHostError });
+            return this.placeholder(new ContentErrorView({ message: contentHostError }));
         }
         if (!selectedRoot) throw new Error("A board host branch requires a board root.");
         return new BoardHostView({ model: this.model, boardRoot: selectedRoot });
+    }
+
+    private placeholder(body: PlaceholderBody): BoardPlaceholderView {
+        return new BoardPlaceholderView(this.model, body);
+    }
+
+    private disabledProps(root: string) {
+        return { name: this.boardName(root), onEnable: () => this.enableBoard(root) };
+    }
+
+    private boardName(root: string): string {
+        const bundled = boardRegistry.bundled().find((board) => BoardRoot.from(board.root).equals(root));
+        const name = bundled?.manifest.name?.trim() || fpBasename(root);
+        return boardDisplayText(root, boardMetadataKeys.name, name);
+    }
+
+    private enableBoard(root: string): void {
+        const id = boardRegistry.bundledId(root);
+        if (id) boardRegistry.setBundledDisabled(id, false);
     }
 
     private updateActiveBranch(selectedRoot: string | undefined, contentHostError: string | undefined): void {
         const branch = this.activeBranch;
         if (!branch) return;
         const state = this.model.state.get();
-        if (this.activeBranchKey === "not-found" && branch instanceof BoardNotFoundView) {
-            branch.update({ path: state.boardRoot ?? "" });
+        const body = branch instanceof BoardPlaceholderView ? branch.body : branch;
+        if (this.activeBranchKey === "not-found" && body instanceof BoardNotFoundView) {
+            body.update({ path: state.boardRoot ?? "" });
             return;
         }
-        if (this.activeBranchKey === "untrusted" && branch instanceof UntrustedBoardView && selectedRoot) {
-            branch.update({ path: selectedRoot, onTrust: () => this.trustBoard(selectedRoot) });
+        if (this.activeBranchKey === "disabled" && body instanceof DisabledBoardView && selectedRoot) {
+            body.update(this.disabledProps(selectedRoot));
             return;
         }
-        if (this.activeBranchKey === "content-error" && branch instanceof ContentErrorView && contentHostError) {
-            branch.update({ message: contentHostError });
+        if (this.activeBranchKey === "untrusted" && body instanceof UntrustedBoardView && selectedRoot) {
+            body.update({ path: selectedRoot, onTrust: () => this.trustBoard(selectedRoot) });
+            return;
+        }
+        if (this.activeBranchKey === "content-error" && body instanceof ContentErrorView && contentHostError) {
+            body.update({ message: contentHostError });
             return;
         }
         if (branch instanceof BoardHostView && selectedRoot) {

@@ -118,6 +118,16 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   Mneme documents (bridge 1.80.0): `content.open("mneme://…")` needs `fileSystem: "full"`, unless the
   page was opened with that document (`"board"` also covers items in the list it was opened with),
   spelled exactly as delivered. A source from a Tor or Incognito page can be opened only once.
+- **Other computers** (bridge 1.85.0, Windows). A path or `file:` URL that names another computer
+  (`\\host\share`, `//host/share`, `file://host/`, also `localhost`) is refused with
+  `permission-denied`, without contacting it, unless the board may use that place: its own folder, a
+  file or folder that was picked in its dialogs, remembered or delivered to it, or `fileSystem: "full"`.
+  The file methods, `watch`, `openBoard`, TypeScript projects and `content.open()` follow this alone.
+  A mapped drive letter is not affected.
+  `openRawLink()`, `setWorkingFolder()`, `source.navigate()` and a dialog's `defaultPath` accept such a
+  path also in these cases: the board has `service` or `execute` (its programs reach any computer); the
+  path is the hosted document (for `openRawLink()`, only the document itself); or, for the other three,
+  it is on the same share as the hosted document or a file delivered to the board.
 - `persephone.getFilePath()` → `Promise<string | undefined>` — when the board is opened as a **custom
   editor** for a file (associated via `fileMasks` in `board-manifest.json`), resolves to that file's
   absolute path (read/write it with `readFile`/`writeFile`); `undefined` for a board opened plainly.
@@ -128,6 +138,8 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   download — build your UI in parallel rather than awaiting first) and it can **reject** (missing
   archive entry, HTTP failure), which is different from `undefined`. Report a rejection; never leave a
   blank frame.
+  After Save As or a rename, `getFilePath()` and `getSourceUrl()` answer the current file (bridge
+  1.86.0): read the value when you need it and do not keep it.
 - `persephone.getFolderPath()` → `Promise<string | undefined>` — for a direct-folder editor, the
   absolute directory claimed by the board; `undefined` for plain boards and file-only openings. It
   waits for the same handshake as `getFilePath()`. `boardRoot` is where the board app is installed,
@@ -136,7 +148,7 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
 - `await persephone.setWorkingFolder(path)` (bridge 1.58.0) declares the folder to open when the
   board page's File Explorer is created. Pass an existing absolute ordinary filesystem directory;
   relative paths, archive paths, missing paths, and files reject with a descriptive error and leave
-  the previous declaration unchanged. Pass `null` or `undefined` to clear it. This Promise requires
+  the previous declaration unchanged. When calls overlap, the last one wins. Pass `null` or `undefined` to clear it. This Promise requires
   no manifest permission and is available only to the trusted main frame. The declaration lasts for
   that main-frame generation: reload, navigation, trust loss, closing, and restart clear it, so
   declare it again during each board load. The folder is a navigation hint and grants no filesystem

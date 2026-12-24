@@ -1,7 +1,9 @@
 import { EditorId } from "../../../shared/editor-ids";
 import type { RendererRpcMethods } from "../../../ipc/renderer-rpc";
 import { BoardGrant } from "../../../shared/board/board-grant";
-import { BOARD_THEME_METHODS } from "../../../shared/board/board-call-route";
+import { isBoardThemeMethod, type BoardThemeMethod } from "../../../shared/board/board-call-route";
+import { cloneBoardJson } from "../../../shared/board/board-theme-json";
+import { isBoardDataImageLink } from "../../../shared/board/board-link-target";
 import { isPositiveIntegerTimeout } from "../../../shared/ai-vision-timeout";
 import { errMessage } from "../../../shared/utils";
 import { UNBOUNDED_CALL_MAX_LENGTH } from "../../../shared/ai-vision-call-limits";
@@ -24,40 +26,6 @@ import { isAcceptedBoardLinkHandler, isAcceptedBoardSchemeForRoot, schemeOf } fr
 import { fpIsAbsolute } from "../../core/utils/file-path";
 import { pageSourceSession } from "../pages/page-source-session";
 
-function cloneJson(value: unknown): unknown {
-    const seen = new Set<object>();
-    const validate = (item: unknown): void => {
-        if (item === null || typeof item === "string" || typeof item === "boolean") return;
-        if (typeof item === "number" && Number.isFinite(item)) return;
-        if (typeof item !== "object") throw new Error("Theme bridge accepts JSON values only.");
-        if (seen.has(item)) throw new Error("Theme bridge accepts JSON values only.");
-        seen.add(item);
-        if (Array.isArray(item)) {
-            for (let index = 0; index < item.length; index++) {
-                if (!Object.prototype.hasOwnProperty.call(item, index)) throw new Error("Theme bridge accepts JSON arrays only.");
-                validate(item[index]);
-            }
-            if (Reflect.ownKeys(item).some((key) => key !== "length" && (typeof key !== "string" || !/^\d+$/.test(key)))) {
-                throw new Error("Theme bridge accepts JSON arrays only.");
-            }
-        } else {
-            const prototype = Object.getPrototypeOf(item);
-            if (prototype !== Object.prototype && prototype !== null) throw new Error("Theme bridge accepts plain JSON objects only.");
-            for (const key of Reflect.ownKeys(item)) {
-                if (typeof key !== "string") throw new Error("Theme bridge accepts plain JSON objects only.");
-                const descriptor = Object.getOwnPropertyDescriptor(item, key);
-                if (!descriptor?.enumerable || !("value" in descriptor)) throw new Error("Theme bridge accepts plain JSON objects only.");
-                validate(descriptor.value);
-            }
-        }
-        seen.delete(item);
-    };
-    validate(value);
-    const encoded = JSON.stringify(value);
-    if (encoded === undefined) throw new Error("Theme bridge accepts JSON values only.");
-    return JSON.parse(encoded) as unknown;
-}
-
 function resolveBoardHost(ownerId: string) {
     const page = pages.query.findPage(ownerId);
     if (!page) throw new Error("The Board's hosting page is no longer open.");
@@ -73,8 +41,8 @@ function resolveBoardHost(ownerId: string) {
 /** Schemes any board may open without owning them (links to the outside world and local files). */
 const BOARD_OPENABLE_SCHEMES = ["file", "http", "https", "mailto"];
 
-function isAllowedBoardLinkTarget(target: string, boardRoot: string): boolean {
-    if (fpIsAbsolute(target) || /^data:image\/png;base64,/i.test(target)) return true;
+function isAllowedBoardLinkTarget(target: string, boardRoot: string, editor: string | undefined): boolean {
+    if (fpIsAbsolute(target) || isBoardDataImageLink(target, editor)) return true;
     const scheme = schemeOf(target);
     if (!scheme) return false;
     if (BOARD_OPENABLE_SCHEMES.includes(scheme)) return true;
@@ -82,22 +50,8 @@ function isAllowedBoardLinkTarget(target: string, boardRoot: string): boolean {
     return isAcceptedBoardLinkHandler(target) || isAcceptedBoardSchemeForRoot(target, boardRoot);
 }
 
-function invokeThemeMethod(method: string, callArgs: unknown[]): unknown {
-    switch (method) {
-        case "list": return Reflect.apply(app.themes.list, app.themes, callArgs);
-        case "get": return Reflect.apply(app.themes.get, app.themes, callArgs);
-        case "derive": return Reflect.apply(app.themes.derive, app.themes, callArgs);
-        case "contrast": return Reflect.apply(app.themes.contrast, app.themes, callArgs);
-        case "fork": return Reflect.apply(app.themes.fork, app.themes, callArgs);
-        case "file": return Reflect.apply(app.themes.file, app.themes, callArgs);
-        case "save": return Reflect.apply(app.themes.save, app.themes, callArgs);
-        case "rename": return Reflect.apply(app.themes.rename, app.themes, callArgs);
-        case "delete": return Reflect.apply(app.themes.delete, app.themes, callArgs);
-        case "apply": return Reflect.apply(app.themes.apply, app.themes, callArgs);
-        case "preview": return Reflect.apply(app.themes.preview, app.themes, callArgs);
-        case "endPreview": return Reflect.apply(app.themes.endPreview, app.themes, callArgs);
-        default: throw new Error(`Unknown board themes method: ${method}`);
-    }
+function invokeThemeMethod(method: Exclude<BoardThemeMethod, "current">, callArgs: unknown[]): unknown {
+    return Reflect.apply(app.themes[method], app.themes, callArgs);
 }
 
 type BoardCallParams = RendererRpcMethods["boardCall"]["params"];
@@ -171,18 +125,18 @@ async function handleBoardThemes(params: RendererRpcMethods["boardThemes"]["para
     try {
         const { boardRoot, boardEditor } = resolveBoardHost(params.ownerId);
         const method = params.method;
-        if (!BOARD_THEME_METHODS.has(method)) throw new Error(`Unknown board themes method: ${method}`);
+        if (!isBoardThemeMethod(method)) throw new Error(`Unknown board themes method: ${method}`);
         if (!boardRegistry.grant(boardRoot)?.allows("themes")) throw new Error(BoardGrant.deny("themes").message);
-        const clonedArgs = cloneJson(params.args);
+        const clonedArgs = cloneBoardJson(params.args);
         if (!Array.isArray(clonedArgs)) throw new Error("Theme bridge accepts JSON arrays only.");
         const args: unknown[] = clonedArgs;
-        const value = Object.prototype.hasOwnProperty.call(params, "value") ? cloneJson(params.value) : undefined;
+        const value = Object.prototype.hasOwnProperty.call(params, "value") ? cloneBoardJson(params.value) : undefined;
         const callArgs = value !== undefined ? [value] : args;
         const result = method === "current" ? app.themes.current : await invokeThemeMethod(method, callArgs);
         if (method === "preview" && params.frameSessionId) {
             asBoardHostEditor(boardEditor)?.recordBoardThemePreview(params.frameSessionId, getPreviewGeneration());
         }
-        return cloneJson(result === undefined ? null : result);
+        return cloneBoardJson(result === undefined ? null : result);
     } catch (error: unknown) {
         throw new Error(errMessage(error, "Board call failed."), { cause: error });
     }
@@ -217,7 +171,7 @@ export function registerBoardHostRpc(server: RendererRpcServer): void {
                 };
         const { editor, reuseKey, inPlace } = linkOptions;
         try {
-            if (!isAllowedBoardLinkTarget(target, boardRoot)) {
+            if (!isAllowedBoardLinkTarget(target, boardRoot, editor)) {
                 throw new Error("The Board does not own this link scheme.");
             }
             // What a session-only or routed board page opens stays so; the board cannot say otherwise.
@@ -227,7 +181,7 @@ export function registerBoardHostRpc(server: RendererRpcServer): void {
             const page = inPlace
                 ? resolveBoardHost(typeof params.ownerId === "string" ? params.ownerId : "").page
                 : undefined;
-            if (!inPlace && editor === EditorId.imageView && target.startsWith("data:image/")) {
+            if (!inPlace && editor === EditorId.imageView && isBoardDataImageLink(target, editor)) {
                 const blob = await (await fetch(target)).blob();
                 await pages.openImageInNewTab(URL.createObjectURL(blob), "Image", undefined, {
                     sourceSession,

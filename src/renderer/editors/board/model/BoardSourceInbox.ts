@@ -59,6 +59,7 @@ export class BoardSourceInbox {
         if (this.restoreBlocked) return undefined;
         const source = this.options.getSource();
         const url = source.url ?? source.filePath;
+        // A plain board's `persephone-board://` link is its own address, not a source it was given.
         if (url?.startsWith(PERSEPHONE_BOARD_PREFIX)) return undefined;
         return url;
     }

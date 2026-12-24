@@ -1,6 +1,7 @@
 // Shared steps of the board tests that work with the stored trust list.
 import fs from "node:fs";
 import path from "node:path";
+import { closeBoardPage, untrustBoard } from "../helpers/boards.mjs";
 import { samePath } from "../helpers/path-comparison.mjs";
 
 export async function bestEffort(action) {
@@ -60,3 +61,56 @@ export function readFromBoard(page, file) {
         { args: [file] },
     );
 }
+
+// Link-handler boards: pages are found by board root, without opening anything.
+export function isBoardPage(page) {
+    return page.editor === "board-view" || page.editor?.startsWith("board-editor:");
+}
+
+/** Find the open page of a board by root without opening it: a link handler opens its own page. */
+export async function waitForBoardPage(ctx, root) {
+    return ctx.waitFor(
+        async (active) => {
+            for (const page of await active.app.pages.all) {
+                if (!isBoardPage(page)) continue;
+                const boardRoot = await active.app.pages[page.id].editor.boardRoot;
+                if (samePath(boardRoot, root)) return page.id;
+            }
+            return null;
+        },
+        (id) => id !== null,
+        { timeout: 20000 },
+    );
+}
+
+export async function closeBoardPages(ctx, root) {
+    for (const page of await ctx.app.pages.all) {
+        if (!isBoardPage(page)) continue;
+        try {
+            if (samePath(await ctx.app.pages[page.id].editor.boardRoot, root)) await closeBoardPage(ctx, page.id);
+        } catch { /* The page may already be closed. */ }
+    }
+}
+
+/** Close the board pages of `roots` and remove their trust. */
+export async function cleanupBoards(ctx, roots) {
+    for (const root of roots) {
+        await bestEffort(() => closeBoardPages(ctx, root));
+        await bestEffort(() => untrustBoard(ctx, root));
+    }
+}
+
+/**
+ * A board exposes `app` from its own script after its page opens, so a read right after a link
+ * opens the page can fail with "app" is not a member. Treat that as nothing recorded yet; any
+ * other error still fails the test.
+ */
+export async function boardList(read) {
+    try { return await read(); }
+    catch (error) {
+        if (String(error?.message).includes('"app" is not a member')) return [];
+        throw error;
+    }
+}
+
+export const receivedBy = (ctx, pageId) => boardList(() => ctx.app.pages[pageId].editor.app.received());

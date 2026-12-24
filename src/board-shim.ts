@@ -87,12 +87,6 @@ const terminal = createTerminalApi({ mainPort });
 
 const coreFragment = { version: BOARD_BRIDGE_VERSION };
 
-// One handler per event name: the host asks once for everything a loaded frame must register again.
-hostFrame.on("save.handlerSync", () => {
-    page.replaySaveHandler();
-    hostContent.replayFlushHandler();
-});
-
 hostFrame.onInit((data: BoardPortInitMsg, ports) => {
     page.initBusy(data);
     source.initFilePath(data);

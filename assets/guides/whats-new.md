@@ -22,6 +22,8 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### Bug Fixes
 
+- **A board page agrees with itself.** After Save As or a rename a board works on the new file only, and what you type in a board's toolbar or in another of its views is no longer lost. Links open in a tab that shows the board, and a disabled or missing board says why.
+- **Boards reach other computers only when allowed.** A board is refused a network path, proxy or content source outside its permissions before anything is contacted, and an installed board asks you before it takes content from a Tor or proxied page.
 - **Tor and proxy stay with what you take out of a page.** Source, DOM, resources and links of a Tor or proxied page no longer load over your direct connection.
 - **A private page ends completely.** Closing or moving an Incognito or Tor page asks before a download is lost, its unsaved downloads are deleted, and its Save dialog adds nothing to Windows' recent files.
 - **Agents no longer read your private dialogs.** Dialogs, menus and notifications of your Incognito and Tor pages show an agent no content.

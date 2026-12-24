@@ -18,7 +18,8 @@ create (a folder the user points you at, or one you downloaded for review):
   user, then call this and let them answer the dialog.
 - **`boards.unregisterBoard(boardRoot)`** → `Promise<void>` — untrust the board and remove
   its category membership. No dialog (it only reduces privilege): open board pages are released,
-  the service is stopped, and pages with no other editor close. A page with another editor stays open.
+  the service is stopped, and pages with no other editor close. A page with another editor stays open. It throws for a
+  bundled board; the user disables it instead.
 - **`boards.renameBoard(boardRoot, newName)`** → `Promise<string>` — rename the board's
   folder within its parent, carrying trust, category membership and its position, and any
   catalog-install registration to the new path with **no dialog**. It stops the service and

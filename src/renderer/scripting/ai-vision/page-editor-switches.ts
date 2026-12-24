@@ -19,7 +19,7 @@ const SWITCH_ELEMENTS: readonly IAiElementDeclaration[] = [
 const SWITCH_MEMBERS: readonly IAiMember[] = [
     { name: "current", kind: "property", summary: "The current editor id; empty for an editorless page." },
     { name: "options", kind: "property", summary: "The toolbar's switch candidates as { id, label, title? } objects, including board and install entries." },
-    { name: "switchTo", kind: "method", signature: "switchTo(id)", summary: "Switch to any registered editor id, not only one in options.", help: "The switch is verified after it completes; the same id is a no-op. If the editor did not change, the call throws: the user may have declined the release prompt, or the page has no file to rebuild over." },
+    { name: "switchTo", kind: "method", signature: "switchTo(id)", summary: "Switch to any registered editor id, not only one in options.", help: "The switch is verified after it completes; the same id is a no-op. If the editor did not change, the call throws: the user may have declined the release prompt, or the page has no file to rebuild over. A page with content from a Tor or proxied page refuses a board that the user installed with `routed-page`; the user switches it in the toolbar." },
 ];
 
 export class PageEditorSwitchesNode implements IAiVisible {

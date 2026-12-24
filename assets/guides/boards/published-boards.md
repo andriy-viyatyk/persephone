@@ -123,10 +123,10 @@ An AI agent can perform the whole discover → download → review → install �
 | `app.boards.uninstallBoard(id)` | Removes an installed catalog board after confirmation, closing its open pages and stopping its service. |
 | `app.boards.checkPublishedUpdates(force?)` | Refresh the catalog and report which installed boards have an update available. No dialog. |
 | `app.boards.registerBoard(boardRoot)` | Show the trust dialog for a board already on disk (e.g. one downloaded with `downloadPublished`); resolves to whether it ended up trusted. |
-| `app.boards.unregisterBoard(boardRoot)` | Untrust a board, closing its open pages and stopping its service. |
+| `app.boards.unregisterBoard(boardRoot)` | Untrust a board, closing its open pages and stopping its service. Throws for a bundled board. |
 | `app.boards.renameBoard(boardRoot, newName)` | Rename a trusted board's folder, carrying its trust, category pin and position, and catalog registration to the new path. |
 
-See the [Scripting API Reference](../scripting/api/app-proc-and-boards.md#boards) for full method signatures, and ask your AI agent to `persephone://guides/boards` for the complete authoring/automation reference, including a checklist for reviewing a downloaded board's files before registering it.
+See the [Scripting API Reference](../scripting/api/app-proc-and-boards.md#boards) for full method signatures, and point your AI agent to `persephone://guides/boards` for the full reference, with a checklist for reviewing a downloaded board before registering it.
 
 > **Publishing a board to the catalog?** A `board-manifest.json` can declare `"screenshot": "screenshot.png"` (a file name, not a path) to give the board a screenshot on its catalog card and Board Info page. This only applies to boards published through the `persephone-boards` project — see that repository's own documentation for the full publishing contract.
 

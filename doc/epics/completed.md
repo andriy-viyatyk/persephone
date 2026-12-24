@@ -1,3 +1,24 @@
+## EPIC-279 — Board editor (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.6 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BED-2, BED-3 and PLAT2-2 with BED-B2 to B5, B8 to B13, PLAT2-B3 and
+BRD-B21, three findings of EPIC-271 and one of EPIC-278. `BoardContentFile` owns the path of a board page, and running frames learn of a move; the toolbar's values live in
+`BoardFrameChrome`; what a board says while it loads waits for the connection, and a value that cannot be copied fails its own call. Several views of one board
+share their edits by lines (`BoardContentFrames`, `merge-lines.ts`). A path on another computer is refused by its spelling before anything is contacted
+(`namesAnotherComputer`, `mayContact`), a proxy that a board names is checked like a target, and an installed board gets routed content only after a question. A link of a
+board finds a tab that shows it (`BoardCapabilityDispatcher`). Pages without a board keep the editor switch; a disabled bundled board offers Enable. Seven new messages in every pack;
+bridge 1.83.0 to 1.89.0. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all
+passed; the full suite has not run on this code. [Epic doc](EPIC-279.md).
+
+- [x] US-2592: one owner of a board page's document path.
+- [x] US-2593: the toolbar's values live in `BoardFrameChrome`.
+- [x] US-2594: what a board says while it loads is kept; shim fixes.
+- [x] US-2595: frames of one board see each other's edits.
+- [x] US-2596: no contact with another computer before the scope check.
+- [x] US-2597: the page of a link handler is looked up.
+- [x] US-2598: board pages that cannot show their board; bundled boards in Board properties.
+- [x] US-2599: own content provider, proxy address, boards on routed pages.
+- [x] US-2600: small items of the board area.
+
 ## EPIC-278 — Private pages and guests (code review round two)
 
 Completed 2026-12-24. Roadmap item 1.5 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BRW2-1 to BRW2-3 with BRW2-B4, B5 and B7 to B9, CORE2-5, SCR2-4

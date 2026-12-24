@@ -14,6 +14,7 @@ import { boardOwnerLifetime } from "../board-host/BoardOwnerLifetime";
 import { pageChannelOwners } from "../capability-resume/PageChannelOwners";
 import { createBoardEventDispatcher } from "../board-host/rpc/events";
 import { createBoardRpcHandlers } from "../board-host/rpc/table";
+import { endStaleHostedWatches } from "../board-host/rpc/watch";
 import { handleBoardMessage } from "../board-host/rpc/dispatch";
 import type { BoardFrameSessionId, BoardOwnerId } from "../../shared/board/board-ids";
 
@@ -122,7 +123,12 @@ export function updateBoardHostedPath(
     token: string,
     hostedPath: string | null,
 ): boolean {
-    return boardConnections.get(frameSessionId)?.updateHostedPath(hostWebContents, token, hostedPath) ?? false;
+    const entry = boardConnections.get(frameSessionId);
+    if (!entry) return false;
+    const previous = entry.hostedFilePath;
+    if (!entry.updateHostedPath(hostWebContents, token, hostedPath)) return false;
+    if (previous !== hostedPath) endStaleHostedWatches(entry);
+    return true;
 }
 
 /** Dispose one port; busy owners retain their jobs until whole-owner teardown. */

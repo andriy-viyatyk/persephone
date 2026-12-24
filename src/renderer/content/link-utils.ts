@@ -2,7 +2,7 @@ import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
 import type { ILinkData } from "../../shared/link-data";
 import type { BoardNetworkPolicy } from "../../shared/board/board-grant";
 import { buildArchivePath, isArchivePath, parseArchivePath } from "../core/utils/file-path";
-import { isWindows, toForwardSlashPath } from "../../shared/platform";
+import { isWindows, namesAnotherComputer, toForwardSlashPath } from "../../shared/platform";
 import { TREE_CATEGORY_PREFIX } from "./tree-providers/tree-provider-link";
 
 // Node's `url` module for `pathToFileURL` and `fileURLToPath` (correct drive-letter / percent
@@ -52,7 +52,7 @@ export function isFileUrl(raw: string): boolean {
 export function isRemoteFileUrl(raw: string): boolean {
     if (!isFileUrl(raw)) return false;
     try {
-        return /^[\\/]{2}/.test(normalizeFileUrl(raw)); // Windows takes "//host" as a share too
+        return namesAnotherComputer(normalizeFileUrl(raw)); // Windows takes "//host" as a share too
     } catch {
         return false;
     }
@@ -60,7 +60,7 @@ export function isRemoteFileUrl(raw: string): boolean {
 
 /** A share, or a `file:` URL with a host: reading it leaves the machine over the direct connection. */
 export function isRemoteSource(raw: string): boolean {
-    return isRemoteFileUrl(raw) || /^[\\/]{2}/.test(raw);
+    return isRemoteFileUrl(raw) || namesAnotherComputer(raw);
 }
 
 /**

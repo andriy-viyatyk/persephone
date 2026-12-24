@@ -7,12 +7,14 @@ import { fpBasename, isPlainLocalPath } from "../../core/utils/file-path";
 import { englishMessage } from "../../../shared/i18n/t";
 import { boardDisplayText, onBoardDisplayTextChanged } from "./board-display-text";
 import { boardInstallRegistry } from "./board-install-registry";
+import { boardRegistry } from "./board-registry";
 import { customEditorRegistry, type CustomEditorMatch } from "./custom-editor-registry";
 import { publishedBoards } from "./published-boards";
 import { boardGitCatalog } from "./board-git-catalog";
 import { BOARD_INFO_EDITOR_ID } from "../../editors/board-info/board-info-id";
 import type { EditorCandidate, EditorDescription, EditorResolution, EditorSource } from "../../editors/base/editor-catalog";
 import type { EditorModelInstance as EditorModel } from "../../editors/base/EditorModel";
+import { mayTakeRoutedContent } from "./routed-content";
 
 function priorityFor(match: CustomEditorMatch): number { return match.priority; }
 function transitionFor(match: CustomEditorMatch): "host-transfer" | "rebuild" {
@@ -22,9 +24,10 @@ function candidateFor(match: CustomEditorMatch): EditorCandidate {
     return {
         id: match.editorId,
         label: match.name,
-        displayLabel: boardDisplayText(match.boardRoot, undefined, match.displayNameKey, match.name),
+        displayLabel: boardDisplayText(match.boardRoot, match.displayNameKey, match.name),
         boardRoot: BoardRoot.from(match.boardRoot).path,
         transition: transitionFor(match),
+        takesRoutedContent: mayTakeRoutedContent(match.boardRoot),
     };
 }
 
@@ -95,9 +98,14 @@ export class BoardEditorSource implements EditorSource {
         const root = parseBoardEditorId(id);
         if (root === null) return undefined;
         const match = customEditorRegistry.findByEditorId(id);
-        if (!match) return { label: fpBasename(root), boardRoot: BoardRoot.from(root).path };
+        if (!match) {
+            // A disabled bundled board has no entry; an untrusted board shows only its folder name.
+            const bundled = boardRegistry.bundled().find((board) => BoardRoot.from(board.root).equals(root));
+            const name = bundled?.manifest.editorName || bundled?.manifest.name?.trim();
+            return { label: name || fpBasename(root), boardRoot: BoardRoot.from(root).path };
+        }
         return { label: match.name,
-            displayLabel: boardDisplayText(match.boardRoot, undefined, match.displayNameKey, match.name),
+            displayLabel: boardDisplayText(match.boardRoot, match.displayNameKey, match.name),
             boardRoot: BoardRoot.from(match.boardRoot).path };
     }
 

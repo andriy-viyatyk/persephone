@@ -415,6 +415,9 @@ board frame/page: reload, replacement, and page close revoke it and release pend
 size resolution can wait on an unbounded provider read, a positive `timeoutMs` is an explicit
 escape hatch; it aborts and disposes the pending resource.
 
+A board's own scheme, served by its own content provider, opens with the `service` permission; the provider's `stat`
+must give `size`. A scheme of another board is refused.
+
 A resource follows the rules of the board. An HTTP(S) link needs the `network` permission, and its `HttpProvider` must
 carry the board's network policy and the page's session handle; `BoardContentResources.open` refuses a pipe without the
 policy. A request on a route that the user chose (Tor, a proxied profile) looks up no name with the local resolver. A

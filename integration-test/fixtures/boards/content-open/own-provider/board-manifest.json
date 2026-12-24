@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "name": "Content Open Own Provider",
+  "author": "Persephone test fixture",
+  "description": "Fixture: a board with a content provider of its own scheme.",
+  "minBridgeVersion": "1.70.0",
+  "permissions": {
+    "execute": false,
+    "service": true,
+    "fileSystem": false,
+    "openExternal": false,
+    "appScripting": false,
+    "network": false,
+    "clipboardRead": false,
+    "camera": false,
+    "microphone": false,
+    "computerAudio": false,
+    "geolocation": false,
+    "notifications": false,
+    "themes": false
+  },
+  "service": "service.mjs",
+  "contentProviders": [
+    { "type": "test/us2599", "schemes": ["us2599own"] }
+  ]
+}

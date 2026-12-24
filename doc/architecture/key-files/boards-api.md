@@ -40,6 +40,9 @@ Renderer APIs of boards and user tools, and the shared board rules. Design: [boa
 | Toolset manifest module (`tools-manifest.json` read/validate/write; `isToolsetFolder`; `defaultToolsManifest`) | `/src/renderer/api/tools/tools-manifest.ts` |
 | Toolset trust/registry (`toolsTrust`; `trustedTools.txt`; exact-path match; registration ≡ trust; NOT on `app`/scripts) | `/src/renderer/api/tools/tools-trust.ts` |
 | Shared board network address policy and DNS-pinned lookup callback | `/src/shared/board-network-guard.ts` |
+| Whether routed content (Tor or proxied page) may go to a board without asking: bundled boards only | `/src/renderer/api/boards/routed-content.ts` |
+| Which `data:` images a board's `openRawLink` may open (`isBoardDataImageLink`) | `/src/shared/board/board-link-target.ts` |
+| JSON-only copy of `persephone.themes` arguments and results (`cloneBoardJson`) | `/src/shared/board/board-theme-json.ts` |
 | Board-pipe IPC limits (1 MiB reply chunks and 256 MiB fallback buffer) | `/src/shared/board-pipe-constants.ts` |
 | Shared board source-context contract and snapshot builder (bounded Explorer/Link Editor context used by board and media editors) | `/src/shared/board-source-context.ts`, `/src/renderer/editors/shared/source-context.ts` |
 | Board browser-session manifest declarations, host validation, and board API contract | `/src/shared/board/board-browser-sessions.ts`, `/src/shared/board/board-browser-session-api.ts` |

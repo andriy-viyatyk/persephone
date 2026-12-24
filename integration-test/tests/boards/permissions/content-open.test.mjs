@@ -8,6 +8,8 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../../browser/helpers.mjs";
 import { installFakeTor, startFakeSocks } from "../../browser/tor/fake-tor.mjs";
+import { startHttpConnectProxy, startSocks5Proxy } from "../../capabilities/proxy/helpers.mjs";
+import { MCP_URL } from "../../../lib/config.mjs";
 
 const ROUTED = "http://us2548.invalid";
 
@@ -88,22 +90,23 @@ function inWindows(ctx, js) {
         return values;`);
 }
 
-// Answers every name that holds "us2548" itself and records it; other names go to the real lookup. The "private"
-// name resolves to a private address, the rest are not found.
+// Answers every name that holds "us2548" or "us2599" itself and records it; other names go to the real lookup. The "private"
+// name resolves to a private address, "us2599-proxy" to loopback (promises only), the rest are not found.
 const INSTALL_LOOKUP = (dns) => `if (!globalThis.__us2548dns) {
     const dns = ${dns};
     const state = { calls: [], lookup: dns.lookup, promised: dns.promises.lookup };
     const refused = (name) => Object.assign(new Error("getaddrinfo ENOTFOUND " + name), { code: "ENOTFOUND", hostname: name });
     dns.lookup = function (name, options, callback) {
-        if (!/us2548/i.test(name)) return state.lookup.apply(this, arguments);
+        if (!/us2548|us2599/i.test(name)) return state.lookup.apply(this, arguments);
         state.calls.push(name);
         setTimeout(typeof options === "function" ? options : callback, 0, refused(name));
         return {};
     };
     dns.promises.lookup = function (name) {
-        if (!/us2548/i.test(name)) return state.promised.apply(this, arguments);
+        if (!/us2548|us2599/i.test(name)) return state.promised.apply(this, arguments);
         state.calls.push(name);
         if (name === "us2548-private.invalid") return Promise.resolve([{ address: "192.168.0.10", family: 4 }]);
+        if (name === "us2599-proxy.invalid") return Promise.resolve([{ address: "127.0.0.1", family: 4 }]);
         return Promise.reject(refused(name));
     };
     state.restore = () => { dns.lookup = state.lookup; dns.promises.lookup = state.promised; };
@@ -162,6 +165,31 @@ async function withRoute(ctx, body) {
             server.closeAllConnections();
         });
     }
+}
+
+/** Both loopback fake proxies; they forward only to the HTTP fixture. */
+async function withProxies(ctx, options, body) {
+    const http = await startHttpConnectProxy({ fixtureUrl: ctx.httpUrl("/"), ...options });
+    let socks;
+    try {
+        socks = await startSocks5Proxy({ fixtureUrl: ctx.httpUrl("/"), ...options });
+        await body(http, socks);
+    } finally {
+        await socks?.close();
+        await http.close();
+    }
+}
+
+/** The attempts that were not refused with `permission`, as "what: error or reply". */
+async function notRefused(editor, permission, attempts) {
+    const passed = [];
+    for (const [what, url, init] of attempts) {
+        const reply = await fetchInBoard(editor, url, { timeout: 5000, ...init });
+        if (!reply.error.includes(`permission-denied: "${permission}"`)) {
+            passed.push(`${what}: ${reply.error || `answered ${reply.text.slice(0, 60)}`}`);
+        }
+    }
+    return passed;
 }
 
 /** An Incognito page with the cookie clicks the guarded download that `board` claims; then the board opens the URL. */
@@ -308,9 +336,10 @@ export default [
                     }
                     ctx.expect(socks.hits).toEqual(["/fetch"]);
 
-                    // A proxy that the board names may reach the local network, so the name is checked here.
+                    // Through a proxy that the board names, the target name is checked here. The proxy is a reserved
+                    // address; the target is refused before anything connects to it.
                     const named = await fetchInBoard(board, "http://us2548-private.invalid/x",
-                        { proxy: `http://127.0.0.1:${port}` });
+                        { proxy: "http://192.0.2.1:9" });
                     ctx.expect(named.error).toContain('permission-denied: "network"');
                     ctx.expect((await localLookups(ctx)).join(" ")).toBe("us2548-private.invalid");
                     ctx.expect(requests).toEqual([]);
@@ -320,6 +349,98 @@ export default [
                 await bestEffort(() => mainScript(ctx, "torService.shutdown(); return true;"));
                 try { await tor?.restore(); } finally { await socks.close(); }
             }
+        });
+    }, { requires: ["launch"] }),
+
+    test("content.open: a board reads the scheme of its own provider and no other", async (ctx) => {
+        await withBoards(ctx, ["own-provider", "other-provider", "none"], async ([ownRoot, , noneRoot], pages) => {
+            const own = await openOwnedBoard(ctx, ownRoot, pages);
+            // The service starts with the first request.
+            const read = await ctx.waitFor(() => openInBoard(own, "us2599own://a"),
+                (value) => value.error === "" || value.error.includes("does not expose a path"), { timeout: 30000 });
+            ctx.expect(read).toEqual({ text: "own us2599own://a", error: "" });
+            const other = await openInBoard(own, "us2599other://a");
+            ctx.expect(other.error).toContain("does not expose a path");
+            const noSize = await openInBoard(own, "us2599own://x/nosize");
+            ctx.expect(noSize.error).toContain("usable resource size");
+
+            const none = await openOwnedBoard(ctx, noneRoot, pages);
+            const denied = await openInBoard(none, "us2599own://a");
+            ctx.expect(denied.error).toContain('permission-denied: "service"');
+        });
+    }, { requires: ["launch"] }),
+
+    test("persephone.fetch: an internet board cannot name a local proxy", async (ctx) => {
+        await withProxies(ctx, {}, async (http, socks) => {
+            await withBoards(ctx, ["internet"], async ([root], pages) => {
+                const board = await openOwnedBoard(ctx, root, pages);
+                // 192.0.2.1 is a reserved address; only a proxy could answer for it, and it forwards nothing there.
+                const passed = await notRefused(board, "network", [
+                    `http://127.0.0.1:${http.port}`,
+                    `socks5://127.0.0.1:${socks.port}`,
+                    `127.0.0.1:${socks.port}`,
+                    `http://localhost:${http.port}`,
+                    `socks5://[::1]:${socks.port}`,
+                    `socks5://2130706433:${socks.port}`,
+                    `http://[::ffff:127.0.0.1]:${http.port}`,
+                ].map((proxy) => [proxy.replace(/:\d+$/, ""), "http://192.0.2.1/x", { proxy }]));
+                ctx.expect(passed).toEqual([]);
+                ctx.expect([http.record.connectionCount, socks.record.connectionCount]).toEqual([0, 0]);
+            });
+        });
+    }),
+
+    test("persephone.fetch: the MCP port as proxy needs appScripting", async (ctx) => {
+        // Only the isolated test app: never the port of the user's app or of the dev app.
+        let port = await ctx.app.settings.get("mcp.port");
+        if (port === 7865 || port === 7965) port = Number(new URL(MCP_URL).port);
+        ctx.expect([7865, 7965].includes(port)).toBe(false);
+        await withBoards(ctx, ["full"], async ([root], pages) => {
+            const board = await openOwnedBoard(ctx, root, pages);
+            const passed = await notRefused(board, "appScripting", [
+                ["http proxy 127.0.0.1", "http://192.0.2.1/x", { proxy: `http://127.0.0.1:${port}` }],
+                ["socks proxy localhost", "http://192.0.2.1/x", { proxy: `socks5://localhost:${port}` }],
+                ["http proxy mapped", "http://192.0.2.1/x", { proxy: `http://[::ffff:127.0.0.1]:${port}` }],
+                // With the Host that the server accepts, so that only the permission rule can refuse it.
+                ["target mapped", `http://[::ffff:127.0.0.1]:${port}/mcp`, { headers: { Host: `127.0.0.1:${port}` } }],
+            ]);
+            ctx.expect(passed).toEqual([]);
+        });
+    }),
+
+    test("persephone.fetch: a full board keeps its loopback proxy", async (ctx) => {
+        const credentials = { username: "us2599", password: "not-a-secret" };
+        await withProxies(ctx, {}, async (http) => {
+            await withProxies(ctx, { credentials }, async (_, socks) => {
+                await withBoards(ctx, ["full"], async ([root], pages) => {
+                    const board = await openOwnedBoard(ctx, root, pages);
+                    const proxies = [
+                        `http://localhost:${http.port}`,
+                        `socks5://${credentials.username}:${credentials.password}@127.0.0.1:${socks.port}`,
+                    ];
+                    for (const proxy of proxies) {
+                        const marker = randomUUID();
+                        const reply = await fetchInBoard(board, ctx.httpUrl(`/guarded?m=${marker}`), { proxy, timeout: 5000 });
+                        ctx.expect(reply).toEqual({ text: `guarded ${marker}\n`, error: "" });
+                    }
+                    ctx.expect(socks.record.connections.map((entry) => entry.credentials)).toEqual([credentials]);
+                });
+            });
+        });
+    }),
+
+    test("persephone.fetch: a named proxy is connected at the address that was checked", async (ctx) => {
+        await withRoute(ctx, async () => {
+            await withProxies(ctx, {}, async (http) => {
+                await withBoards(ctx, ["full"], async ([root], pages) => {
+                    const board = await openOwnedBoard(ctx, root, pages);
+                    const marker = randomUUID();
+                    const reply = await fetchInBoard(board, ctx.httpUrl(`/guarded?m=${marker}`),
+                        { proxy: `http://us2599-proxy.invalid:${http.port}`, timeout: 5000 });
+                    ctx.expect(reply).toEqual({ text: `guarded ${marker}\n`, error: "" });
+                    ctx.expect((await localLookups(ctx)).join(" ")).toBe("us2599-proxy.invalid");
+                });
+            });
         });
     }, { requires: ["launch"] }),
 ];

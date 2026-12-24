@@ -14,7 +14,8 @@ import { errMessage } from "../../../shared/utils";
 import type { StoredLinkData } from "../../../shared/link-data";
 import { DraftReadError } from "../../api/editor-draft-store";
 import { ContentHostSlot } from "../base/content-host-slot";
-import { joinPulls, type RemoteEditPull } from "../content-host/remote-edits";
+import { BoardContentFrames, type BoardContentFrame, type BoardContentLink } from "./model/BoardContentFrames";
+import { api } from "../../../ipc/renderer/api";
 import { editorRaiser } from "../../api/dialogs/agent-visibility";
 
 interface BoardContentListener {
@@ -23,7 +24,7 @@ interface BoardContentListener {
 }
 
 /**
- * Content-host board. A board that edits a file through Persephone's content host Ã¢â‚¬â€
+ * Content-host board. A board that edits a file through Persephone's content host -
  * the same `TextFileModel` that backs Monaco / Grid. Persephone owns
  * the pipe, encoding, encryption, auto-save cache, and dirty state; the board works with
  * the content over the `persephone.host.*` bridge.
@@ -35,13 +36,23 @@ export class BoardContentEditorModel extends BoardEditorModel {
 
     private readonly contentHostSlot: ContentHostSlot<BoardEditorState>;
     private readonly boardContentListeners = new Set<BoardContentListener>();
-    private readonly editsSources = new Set<RemoteEditPull>();
+    private readonly contentFrames = new BoardContentFrames({
+        read: () => {
+            const host = this.contentHost;
+            return !host || host.encrypted || host.loadError ? undefined : host.state.get().content ?? "";
+        },
+        write: (content) => this.contentHostSlot.write(content, true),
+        warn: (message) => {
+            const root = this.state.get().boardRoot;
+            if (root) void api.appendBoardLog(root, "warn", message).catch(() => { });
+        },
+    });
 
     constructor(state: TComponentState<BoardEditorState>) {
         super(state);
         this.contentHostSlot = new ContentHostSlot(this, {
             displayName: () => "Board content",
-            pullRemoteEdits: () => joinPulls([...this.editsSources].map((source) => source())),
+            pullRemoteEdits: () => this.contentFrames.pull(),
             stampEditorId: { fixed: EditorId.boardView },
             createFallbackHost: () => newTextFileModel(this.currentFilePath() ?? ""),
             resolveTitle: ({ hostTitle, filePath, currentTitle }) =>
@@ -49,10 +60,8 @@ export class BoardContentEditorModel extends BoardEditorModel {
             onHostStateChanged: (host) => {
                 const { filePath, title } = host.state.get();
                 const nextTitle = title || (filePath ? fpBasename(filePath) : undefined) || this.state.get().title;
-                this.state.update((state) => {
-                    if (state.title !== nextTitle) state.title = nextTitle;
-                    if (filePath && state.filePath !== filePath) state.filePath = filePath;
-                });
+                if (this.state.get().title !== nextTitle) this.state.update((state) => { state.title = nextTitle; });
+                this.contentFile.hostChanged(filePath);
             },
         });
     }
@@ -150,22 +159,19 @@ export class BoardContentEditorModel extends BoardEditorModel {
         return this.contentHostSlot.confirmRelease(closing);
     }
 
-    override applyBoardContent(content: string): void {
-        this.contentHostSlot.write(content, true);
-    }
-
     override saveBoardContent(): void {
         // A page the user does not see gets a toast, not a dialog.
         const visible = !!this.page && pages.query.isPageVisible(this.page.id);
         void this.contentHost?.saveFile(false, visible ? "ask" : "notify");
     }
 
-    override attachBoardEditsSource(source: RemoteEditPull): () => void {
-        this.editsSources.add(source);
-        return () => { this.editsSources.delete(source); };
+    override attachBoardFrame(frame: BoardContentFrame): BoardContentLink {
+        const link = this.contentFrames.attach(frame);
+        const unsubscribe = this.subscribeBoardContent((content) => link.push(content));
+        return { write: link.write, push: link.push, detach: () => { unsubscribe(); link.detach(); } };
     }
 
-    override subscribeBoardContent(handler: (content: string) => void): (() => void) | undefined {
+    private subscribeBoardContent(handler: (content: string) => void): () => void {
         const listener: BoardContentListener = {
             handler,
             unsubscribe: this.contentHostSlot.subscribeContent(handler),

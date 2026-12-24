@@ -298,14 +298,17 @@ export class BoardPageRouter implements PageOpenInterceptor {
         });
     };
 
-    /** Open pages whose MAIN editor runs a board, in tab order. */
-    findPagesByBoardRoot = (boardRoot?: string): PageModel[] => {
-        const key = boardRoot === undefined ? undefined : BoardRoot.from(boardRoot).key;
-        return this.model.state.get().pages.filter((page) => {
-            const host = asBoardHostEditor(page.mainEditor);
-            return !!host?.boardRoot && (key === undefined || BoardRoot.from(host.boardRoot).key === key);
-        });
+    /** Whether the page's MAIN editor runs this board now. */
+    hostsBoard = (page: PageModel, boardRoot: string): boolean => {
+        const root = asBoardHostEditor(page.mainEditor)?.boardRoot;
+        return !!root && BoardRoot.from(root).equals(boardRoot);
     };
+
+    /** Open pages whose MAIN editor runs a board, in tab order. */
+    findPagesByBoardRoot = (boardRoot?: string): PageModel[] =>
+        this.model.state.get().pages.filter((page) => boardRoot === undefined
+            ? !!asBoardHostEditor(page.mainEditor)?.boardRoot
+            : this.hostsBoard(page, boardRoot));
 
     private isFullPlayerBoardPage(
         page: PageModel | undefined,

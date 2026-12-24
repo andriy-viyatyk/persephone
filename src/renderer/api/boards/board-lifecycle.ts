@@ -58,7 +58,9 @@ class BoardLifecycle {
      *  refusal, no page prompt. */
     async unregister(root: string, opts?: { consented?: boolean }): Promise<boolean> {
         await boardRegistry.load();
-        if (boardRegistry.isBundled(root)) return true;
+        if (boardRegistry.isBundled(root)) {
+            throw new Error(`"${root}" is bundled with Persephone and cannot be unregistered. Disable it instead.`);
+        }
         if (!(await this.release(root, "removing", opts?.consented === true))) return false;
         await api.stopModuleService(root);
         await boardRegistry.untrust(root); // this window's untrust makes editorCategories prune the pin

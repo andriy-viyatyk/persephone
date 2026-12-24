@@ -106,7 +106,7 @@ const language = await persephone.host.getLanguage();
 
 `persephone.host` is only meaningful on a content-host board — on a **simple** board, `getContent()`/`getLanguage()` reject (instead of hanging forever) and `onContentChange()` simply never fires, so feature-detect if your board needs to support either kind.
 
-**Delayed writes.** If your board waits before calling `setContent()` (for example 500 ms after the last keystroke), register `persephone.host.onFlush(callback)` in its main view, or an edit made just before a save or close can be lost. Persephone calls it before it saves, reloads, switches the editor, closes or moves the document. Return the text that still waits, or `undefined` when nothing does; a promise is allowed. Persephone waits at most 2 seconds, then goes on.
+**Delayed writes.** If your board waits before calling `setContent()` (for example 500 ms after the last keystroke), register `persephone.host.onFlush(callback)` in every view that delays writes, or an edit made just before a save or close can be lost. Persephone calls it before it saves, reloads, switches the editor, closes or moves the document, and before it passes another view's change to this one. Return the text that still waits, or `undefined` when nothing does; a promise is allowed. Only the returned text, or a `setContent()` made at once inside the callback, counts as the answer. Persephone waits at most 2 seconds, then goes on.
 
 ```js
 let timer;
@@ -123,6 +123,10 @@ persephone.host.onFlush?.(() => {
 ```
 
 This needs `minBridgeVersion: "1.81.0"`; the `?.` is for a board that must also run in an older Persephone.
+
+**Several views.** `onContentChange()` also fires for writes of the board's other views (bridge 1.87.0; `onFlush` in a sidebar view needs it too), so apply what it gives you. A write built on an older text is combined with the newer one by lines. When both changed the same lines, the later write wins, except that the answer to a flush loses to the newer text; the board log gets a warning.
+
+**Early calls.** Status text, toolbar and similar calls made while the board loads are kept and sent when Persephone connects. Their values are copied at the call, and a value that cannot be copied fails that call only.
 
 Three things a content-host board can do that a simple board cannot:
 

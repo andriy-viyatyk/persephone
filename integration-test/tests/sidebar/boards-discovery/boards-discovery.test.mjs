@@ -64,6 +64,8 @@ export default [
                 };
             }`);
             ctx.expect(untrustedRow?.text).toContain("sample");
+            // An untrusted board does not choose what the list calls it.
+            ctx.expect(untrustedRow?.text).not.toContain("Discovered Sample");
             ctx.expect(untrustedRow?.color).toBe(untrustedRow?.expectedColor);
             await ctx.app.window.screen.hover('[data-name="explorer-boards"] [data-name="boards-board-untrusted"]');
             ctx.expect(await ctx.waitFor((active) => active.app.window.screen.evaluate('() => document.querySelector("[data-type=tooltip]")?.textContent?.trim()'), (text) => text === "Not trusted. Open to review permissions.")).toBe("Not trusted. Open to review permissions.");
@@ -93,10 +95,15 @@ export default [
             sampleTrusted = true;
             await ctx.waitFor((active) => listedRoots(active, workspace.id), (entries) => entries.filter((entry) => entry.root === untrustedRoot && entry.trusted).length === 1);
             // Rows: the trusted board outside .boards and the now trusted sample, each once, none light.
-            const trustedRows = await ctx.app.window.screen.evaluate('() => [...document.querySelectorAll("[data-name=explorer-boards] [data-name=boards-board]")].map((row) => row.innerText.trim())');
-            ctx.expect(trustedRows.filter((text) => text === "sample").length).toBe(1);
+            // A permitted board is listed by its manifest name, as on its tab.
+            const trustedRows = await ctx.waitFor(
+                (active) => active.app.window.screen.evaluate('() => [...document.querySelectorAll("[data-name=explorer-boards] [data-name=boards-board]")].map((row) => row.innerText.trim())'),
+                (rows) => rows.includes("Discovered Sample") && rows.includes("Trusted Outside"),
+            );
+            ctx.expect(trustedRows.filter((text) => text === "Discovered Sample").length).toBe(1);
+            ctx.expect(trustedRows.includes("sample")).toBe(false);
             ctx.expect(await ctx.app.window.screen.evaluate('() => document.querySelectorAll("[data-name=explorer-boards] [data-name=boards-board-untrusted]").length')).toBe(0);
-            await openBoardContextMenu(ctx, "sample");
+            await openBoardContextMenu(ctx, "Discovered Sample");
             await chooseBoardMenuItem(ctx, "untrust-board");
             await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });
             // The trusted board is still open in the workspace page, so removal asks to close it first.

@@ -114,11 +114,6 @@ export function createPageApi(deps: { hostFrame: HostFrameChannel }) {
                 try { hostFrame.emit("working", { working: !!working }); } catch { /* parent gone */ }
             },
         },
-        /** Answers `save.handlerSync`, which `board-shim.ts` handles. */
-        replaySaveHandler(): void {
-            const active = activeSaveRegistration();
-            if (active) hostFrame.emit("saveHandler", { handlerId: active.id, registered: true });
-        },
         initBusy(data: BoardPortInitMsg): void {
             if (busyState === null) {
                 busyState = !!data.busy;

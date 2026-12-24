@@ -102,6 +102,16 @@ async function resolveBoardWatchTarget(
     }
 }
 
+/** A hosted-document watch is valid only for the document the page hosts now. */
+export function endStaleHostedWatches(entry: BoardBridgeConnection): void {
+    const hosted = entry.hostedFilePath ? normalizeWatchPath(entry.hostedFilePath) : undefined;
+    for (const record of [...entry.watches.values()]) {
+        if (record.hostedDocument && normalizeWatchPath(record.authorizedPath) !== hosted) {
+            pathWatchService.endSubscription(record.serviceId, "revoked");
+        }
+    }
+}
+
 function removeBoardWatch(connections: BoardBridgeConnections, record: BoardWatchRecord, disposeService: boolean): void {
     connections.removeWatch(record.entry, record, disposeService);
 }

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Toolbar Values Fixture</title></head>
+<body>
+<script>
+window.events = [];
+window.declare = () => persephone.toolbar.set([
+    { id: "query", type: "input", value: "" },
+    { id: "other", type: "input", value: "" },
+    { id: "enabled", type: "toggle", label: "Enabled", value: false },
+    { id: "view", type: "select", value: "all", options: [{ value: "all", label: "All" }, { value: "open", label: "Open" }] },
+    { id: "scope", type: "segmented", value: "active",
+      options: [{ value: "active", label: "Active" }, { value: "all", label: "Everything" }] },
+    { id: "path", type: "breadcrumb", rootLabel: "Home", value: "a/b" },
+    { id: "refresh", type: "button", label: "Refresh" },
+]);
+persephone.toolbar.onAction((event) => window.events.push(event));
+window.patch = (patches) => persephone.toolbar.update(patches);
+let timer;
+// How many repeated updates were sent.
+window.ticks = 0;
+function every(patches) {
+    clearInterval(timer);
+    timer = setInterval(() => { window.ticks++; persephone.toolbar.update(patches()); }, 50);
+}
+window.repeat = (patches) => every(() => patches);
+window.pulse = () => every(() => [{ id: "refresh", label: `Refresh ${window.ticks}` }]);
+window.stop = () => clearInterval(timer);
+window.declare();
+</script>
+</body>
+</html>

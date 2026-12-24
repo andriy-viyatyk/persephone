@@ -138,6 +138,7 @@ export class BoardEditorFacade extends EditorFacadeBase<BoardEditorModel> implem
     get renderState(): BoardRenderState {
         const state = this.editor.state.get();
         if (!state.boardRoot || !state.selectedBoard) return "not-found";
+        if (boardRegistry.isDisabledBundled(state.boardRoot)) return "disabled";
         return boardRegistry.permissionOrigin(state.boardRoot) ?? "untrusted";
     }
 
