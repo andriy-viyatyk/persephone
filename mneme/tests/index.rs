@@ -430,3 +430,69 @@ fn doc_state_and_all_paths_round_trip() {
     assert_eq!(st.size, 99);
     assert_eq!(st.content_hash, content_hash(b"# A\na"));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Writes: vectors and a locked database
+// ---------------------------------------------------------------------------------------------
+
+fn database(root: &Path) -> PathBuf {
+    root.join(".mneme")
+        .join("gte-multilingual-base-int8")
+        .join(format!("index-v{SCHEMA_VERSION}.db"))
+}
+
+fn put(db: &IndexDb, path: &str, body: &str) {
+    let parsed = parse_document(path, body, None, epoch());
+    db.upsert_document(path, &parsed, &content_hash(body.as_bytes()), 1, 1).unwrap();
+}
+
+#[test]
+fn upsert_removes_a_vector_left_under_a_reused_id() {
+    let root = tmp_root("idx_reused_id");
+    let db = open(&root);
+    // The chunk of the first document gets id 1: leave a vector there before it exists.
+    register_sqlite_vec();
+    let other = rusqlite::Connection::open(database(&root)).unwrap();
+    other
+        .execute(
+            "INSERT INTO chunks_vec (rowid, embedding) VALUES (1, ?1)",
+            [vec![0u8; 768 * 4]],
+        )
+        .unwrap();
+
+    put(&db, "a.md", "# A\nbody");
+    assert!(!db.doc_has_vectors("a.md").unwrap());
+}
+
+#[test]
+fn vector_is_written_only_for_the_embedded_text() {
+    let root = tmp_root("idx_old_vector");
+    let db = open(&root);
+    put(&db, "a.md", "# A\nold text");
+    let (id, old) = db.chunks_without_vectors("a.md", 8).unwrap().remove(0);
+    put(&db, "a.md", "# A\nnew text");
+
+    db.write_chunk_vectors(&[(id, old, vec![0.0; 768])]).unwrap();
+    assert!(!db.doc_has_vectors("a.md").unwrap(), "the vector of an old text");
+
+    let (id, new) = db.chunks_without_vectors("a.md", 8).unwrap().remove(0);
+    db.write_chunk_vectors(&[(id, new, vec![0.0; 768])]).unwrap();
+    assert!(db.doc_has_vectors("a.md").unwrap());
+    assert!(db.docs_without_vectors().unwrap().is_empty());
+}
+
+#[test]
+fn write_waits_for_a_locked_index() {
+    let root = tmp_root("idx_locked");
+    let db = open(&root);
+    let other = rusqlite::Connection::open(database(&root)).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        other.execute_batch("COMMIT").unwrap();
+    });
+
+    put(&db, "a.md", "# A\nbody");
+    release.join().unwrap();
+    assert_eq!(db.all_doc_paths().unwrap(), vec!["a.md"]);
+}

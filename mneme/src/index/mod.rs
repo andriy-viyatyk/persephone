@@ -1,14 +1,12 @@
-//! Per-root SQLite index — schema owner + document upsert/delete + reconcile read helpers.
+//! Per-root SQLite index — schema owner + document upsert/delete + the reads of the indexer.
 //!
 //! One [`IndexDb`] is bound to one wiki root (the `.mneme/` folder lives inside the root, D12);
 //! `documents.path` holds the forward-slash `rel` path within that root, and full
 //! `{root}/{rel}` addresses are built from the `root_name` the DB was opened with. The index is
 //! a derived, rebuildable artifact — the files on disk stay the source of truth.
 //!
-//! Scope (US-653): schema + frontmatter/chunk persistence + the read seam reconcile (US-654)
-//! needs. Embeddings populate `chunks_vec` in US-657/658; the orchestrating walk/watcher is
-//! US-654; ranked hybrid `search` is US-655/658. `search_fts` here is a minimal FTS query
-//! that proves the index works and seeds early text search.
+//! Holds every SQL statement: the document and vector writes, the reads of the indexer and the
+//! `search` lanes. `search_fts` is a minimal FTS query.
 
 mod open;
 pub mod path;
@@ -22,15 +20,18 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use rusqlite::types::Value;
-use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use sha2::{Digest, Sha256};
 
 use crate::config::ModelConfig;
-use crate::embed::Embedder;
 use crate::error::{MnemeError, Result};
 use crate::markdown::ParsedDoc;
 
 use schema::EMBED_DIM;
+
+/// A chunk `c` without a vector. `chunks_vec_rowids` is the shadow table of `sqlite-vec` 0.1, part
+/// of the database format; a lookup in `chunks_vec` itself reads the vector and takes seconds.
+const NO_VECTOR: &str = "NOT EXISTS (SELECT 1 FROM chunks_vec_rowids r WHERE r.rowid = c.id)";
 
 pub struct IndexDb {
     conn: Connection,
@@ -167,8 +168,14 @@ impl IndexDb {
         })
     }
 
+    /// A write transaction. `IMMEDIATE`, so that a locked database is waited for (`busy_timeout`):
+    /// a transaction that reads first and then writes fails at once.
+    fn begin(&self) -> Result<Transaction<'_>> {
+        Ok(Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate)?)
+    }
+
     /// Delete-then-insert. Replaces any existing rows for `rel_path` with the parsed document.
-    /// `chunks_vec` is left empty (embeddings = US-657/658). All in one transaction.
+    /// The new chunks have no vectors. All in one transaction.
     pub fn upsert_document(
         &self,
         rel_path: &str,
@@ -177,13 +184,11 @@ impl IndexDb {
         mtime: i64,
         size: i64,
     ) -> Result<()> {
-        let tx = self.conn.unchecked_transaction()?;
+        let tx = self.begin()?;
 
         if let Some(doc_id) = doc_id_for(&tx, rel_path)? {
-            remove_doc_rows(&tx, doc_id)?;
-            // Delete the document row too (cascades chunks + doc_tags) before re-inserting,
-            // else the UNIQUE(path) constraint trips.
-            tx.execute("DELETE FROM documents WHERE id=?1", [doc_id])?;
+            // The document row too, else the UNIQUE(path) constraint trips.
+            remove_document(&tx, doc_id)?;
         }
 
         tx.execute(
@@ -213,9 +218,12 @@ impl IndexDb {
                 "INSERT INTO chunks (doc_id, ordinal, heading, text) VALUES (?1, ?2, ?3, ?4)",
             )?;
             let mut ins_fts = tx.prepare("INSERT INTO chunks_fts (rowid, text) VALUES (?1, ?2)")?;
+            let mut del_vec = tx.prepare("DELETE FROM chunks_vec WHERE rowid=?1")?;
             for (i, c) in doc.chunks.iter().enumerate() {
                 ins_chunk.execute(params![doc_id, c.ordinal as i64, c.heading, c.text])?;
                 let chunk_id = tx.last_insert_rowid();
+                // SQLite uses ids again: a vector left under this one is of another text.
+                del_vec.execute([chunk_id])?;
                 // The FTS copy is enriched with the chunk heading — and the document title on
                 // the first chunk — so a term that appears only in a heading or the title is
                 // still matched by text-mode search (the body alone misses it, e.g. an H1
@@ -240,11 +248,39 @@ impl IndexDb {
     }
 
     pub fn delete_document(&self, rel_path: &str) -> Result<()> {
-        let tx = self.conn.unchecked_transaction()?;
+        let tx = self.begin()?;
         if let Some(doc_id) = doc_id_for(&tx, rel_path)? {
-            remove_doc_rows(&tx, doc_id)?;
-            tx.execute("DELETE FROM documents WHERE id=?1", [doc_id])?;
+            remove_document(&tx, doc_id)?;
         }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Delete up to `limit` documents below `folder`, in one transaction. Returns how many.
+    pub fn delete_below(&self, folder: &str, limit: usize) -> Result<usize> {
+        let tx = self.begin()?;
+        let ids = ids_below(&tx, folder, limit as i64)?;
+        for &id in &ids {
+            remove_document(&tx, id)?;
+        }
+        tx.commit()?;
+        Ok(ids.len())
+    }
+
+    /// The rows below `from` take the same paths below `to`, in one transaction. Chunk ids stay, so
+    /// the vectors stay. Rows already below `to` are stale: the folder was not there before.
+    pub fn move_below(&self, from: &str, to: &str) -> Result<()> {
+        let tx = self.begin()?;
+        for id in ids_below(&tx, to, -1)? {
+            remove_document(&tx, id)?;
+        }
+        // A range, never `LIKE`: `_`, `%` and letter case are literal. '0' follows '/'.
+        // `substr` counts characters.
+        tx.execute(
+            "UPDATE documents SET path = ?2 || substr(path, ?3)
+             WHERE path >= ?1 || '/' AND path < ?1 || '0'",
+            params![from, to, from.chars().count() as i64 + 1],
+        )?;
         tx.commit()?;
         Ok(())
     }
@@ -264,6 +300,15 @@ impl IndexDb {
                 },
             )
             .optional()?)
+    }
+
+    /// The stored state of every document, by path.
+    pub fn doc_states(&self) -> Result<HashMap<String, DocState>> {
+        let mut stmt = self.conn.prepare("SELECT path, content_hash, mtime, size FROM documents")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((r.get(0)?, DocState { content_hash: r.get(1)?, mtime: r.get(2)?, size: r.get(3)? }))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<HashMap<_, _>>>()?)
     }
 
     pub fn all_doc_paths(&self) -> Result<Vec<String>> {
@@ -519,94 +564,64 @@ impl IndexDb {
         Ok(hits)
     }
 
-    /// True if every chunk of `rel_path` already has a `chunks_vec` row. A document with no
-    /// chunks counts as "has vectors" (nothing to embed). Drives the US-658 backfill check.
+    /// True if every chunk of `rel_path` has a vector. A document without chunks (or an unknown
+    /// path) has nothing to embed.
     pub fn doc_has_vectors(&self, rel_path: &str) -> Result<bool> {
-        let doc_id = match doc_id_for(&self.conn, rel_path)? {
-            Some(id) => id,
-            None => return Ok(true),
-        };
-        let chunks: i64 = self
-            .conn
-            .query_row("SELECT count(*) FROM chunks WHERE doc_id=?1", [doc_id], |r| r.get(0))?;
-        if chunks == 0 {
-            return Ok(true);
-        }
-        let vecs: i64 = self.conn.query_row(
-            "SELECT count(*) FROM chunks_vec
-             WHERE rowid IN (SELECT id FROM chunks WHERE doc_id=?1)",
-            [doc_id],
-            |r| r.get(0),
-        )?;
-        Ok(vecs >= chunks)
+        Ok(self.chunks_without_vectors(rel_path, 1)?.is_empty())
     }
 
-    /// Read one document's chunk `(id, text)` pairs in ordinal order — the embedding input for
-    /// the vector lane. A pure read, so it runs on a pooled read-only connection (US-659). An
-    /// empty result means the document has no chunks (or doesn't exist).
-    pub fn chunk_texts_for(&self, rel_path: &str) -> Result<Vec<(i64, String)>> {
-        let doc_id = match doc_id_for(&self.conn, rel_path)? {
-            Some(id) => id,
-            None => return Ok(Vec::new()),
-        };
-        let mut stmt = self
-            .conn
-            .prepare("SELECT id, text FROM chunks WHERE doc_id=?1 ORDER BY ordinal")?;
-        let rows = stmt.query_map([doc_id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+    /// `(path, content_hash)` of every document with a chunk that has no vector, by path.
+    pub fn docs_without_vectors(&self) -> Result<Vec<(String, String)>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT d.path, d.content_hash FROM documents d
+             WHERE EXISTS (SELECT 1 FROM chunks c WHERE c.doc_id = d.id AND {NO_VECTOR})
+             ORDER BY d.path"
+        ))?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
-    /// Replace `chunks_vec` rows for the given `(chunk_id, embedding)` pairs in one transaction
-    /// (delete-then-insert by rowid — idempotent). Validates the embedding dimension. This is the
-    /// only **write** the embed path performs; embedding itself runs off this lock on the worker.
-    pub fn write_chunk_vectors(&self, items: &[(i64, Vec<f32>)]) -> Result<()> {
+    /// Up to `limit` chunks `(id, text)` of a document that have no vector, in ordinal order: the
+    /// next embedding batch.
+    pub fn chunks_without_vectors(&self, rel_path: &str, limit: usize) -> Result<Vec<(i64, String)>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT c.id, c.text FROM chunks c JOIN documents d ON d.id = c.doc_id
+             WHERE d.path = ?1 AND {NO_VECTOR}
+             ORDER BY c.ordinal LIMIT ?2"
+        ))?;
+        let rows = stmt.query_map(params![rel_path, limit as i64], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// Store `(chunk_id, embedded text, vector)` triples in one transaction. A vector is written only
+    /// while the chunk still has the embedded text: the document can change meanwhile, and SQLite
+    /// uses ids again. The same text under the same id may take it, as a vector depends only on
+    /// the text.
+    pub fn write_chunk_vectors(&self, items: &[(i64, String, Vec<f32>)]) -> Result<()> {
         if items.is_empty() {
             return Ok(());
         }
-        if let Some((_, v)) = items.first() {
-            if v.len() != EMBED_DIM as usize {
-                return Err(MnemeError::Embed(format!(
-                    "embedding dim {} != index dim {EMBED_DIM}",
-                    v.len()
-                )));
-            }
+        if let Some((_, _, v)) = items.iter().find(|(_, _, v)| v.len() != EMBED_DIM as usize) {
+            return Err(MnemeError::Embed(format!(
+                "embedding dim {} != index dim {EMBED_DIM}",
+                v.len()
+            )));
         }
-        let tx = self.conn.unchecked_transaction()?;
+        let tx = self.begin()?;
         {
+            let mut same = tx.prepare("SELECT 1 FROM chunks WHERE id=?1 AND text=?2")?;
             let mut del = tx.prepare("DELETE FROM chunks_vec WHERE rowid=?1")?;
             let mut ins = tx.prepare("INSERT INTO chunks_vec (rowid, embedding) VALUES (?1, ?2)")?;
-            for (id, v) in items {
+            for (id, text, v) in items {
+                if !same.exists(params![id, text])? {
+                    continue;
+                }
                 del.execute([id])?;
                 ins.execute(params![id, vector::to_blob(v)])?;
             }
         }
         tx.commit()?;
         Ok(())
-    }
-
-    /// (Re)build `chunks_vec` rows for one document: read its chunks, embed the texts as
-    /// passages, and replace any existing vec rows. Idempotent. Embedding runs outside the txn
-    /// (the slow part); the delete+insert is the only locked work. Returns the number of vectors
-    /// written. The inline-embedding path (synchronous [`crate::indexer::reconcile_root`] + CLI
-    /// + tests); the serving path embeds off-lock via the worker and calls
-    /// [`Self::write_chunk_vectors`] directly.
-    pub fn embed_document_chunks(&self, rel_path: &str, embedder: &dyn Embedder) -> Result<usize> {
-        let chunks = self.chunk_texts_for(rel_path)?;
-        if chunks.is_empty() {
-            return Ok(0);
-        }
-        let refs: Vec<&str> = chunks.iter().map(|(_, t)| t.as_str()).collect();
-        let vecs = embedder.embed_passages(&refs)?;
-        if vecs.len() != chunks.len() {
-            return Err(MnemeError::Embed(format!(
-                "embedder returned {} vectors for {} chunks",
-                vecs.len(),
-                chunks.len()
-            )));
-        }
-        let items: Vec<(i64, Vec<f32>)> = chunks.into_iter().map(|(id, _)| id).zip(vecs).collect();
-        self.write_chunk_vectors(&items)?;
-        Ok(items.len())
     }
 
     /// Distinct tags + document counts (`tags`), optionally scoped to a rel-path prefix.
@@ -756,6 +771,22 @@ fn doc_id_for(conn: &Connection, rel_path: &str) -> Result<Option<i64>> {
         .optional()?)
 }
 
+/// Remove one document with everything that belongs to it.
+fn remove_document(conn: &Connection, doc_id: i64) -> Result<()> {
+    remove_doc_rows(conn, doc_id)?;
+    conn.execute("DELETE FROM documents WHERE id=?1", [doc_id])?;
+    Ok(())
+}
+
+/// Ids of the documents below `folder`; `limit` -1 for all.
+fn ids_below(conn: &Connection, folder: &str, limit: i64) -> Result<Vec<i64>> {
+    let mut stmt = conn.prepare(
+        "SELECT id FROM documents WHERE path >= ?1 || '/' AND path < ?1 || '0' LIMIT ?2",
+    )?;
+    let rows = stmt.query_map(params![folder, limit], |r| r.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
 /// Remove a document's chunk-derived rows that FK cascade can't reach (the virtual tables).
 /// `chunks` + `doc_tags` are cascaded when the `documents` row is deleted; `chunks_fts` and
 /// `chunks_vec` (vec0) are virtual and must be deleted by `rowid` explicitly.
@@ -767,7 +798,6 @@ fn remove_doc_rows(conn: &Connection, doc_id: i64) -> Result<()> {
     };
     for id in &chunk_ids {
         conn.execute("DELETE FROM chunks_fts WHERE rowid=?1", [id])?;
-        // chunks_vec is empty until US-658, but delete defensively so the path is correct then.
         conn.execute("DELETE FROM chunks_vec WHERE rowid=?1", [id])?;
     }
     Ok(())

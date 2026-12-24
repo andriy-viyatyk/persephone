@@ -22,6 +22,7 @@ Release notes and changelog for Persephone (formerly js-notepad).
 ### Bug Fixes
 
 - **Mneme keeps documents safe.** Parallel edits, other encodings and interrupted writes no longer damage documents, a tool can't delete a whole root, and one bad root no longer stops the others: its row shows why.
+- **Mneme indexes in the background.** A long Reindex no longer stops after a minute, writes are reported as done while indexing runs, a downloaded model works without a restart, one unreadable folder or file no longer breaks its root, failures of indexing or the model show their reason, a save asks before it overwrites an agent's change, and a removed document is marked deleted.
 - **Board trust follows the board.** A rename no longer accepts a pending permission change or forgets remembered files, and a different board put into a trusted folder is asked about. A change of a board's `name` or `author` asks again too.
 - **Saving no longer loses text.** Text typed while a file is saved or reloaded stays, saving over a file that changed on disk asks **Overwrite / Reload / Compare**, characters the file's encoding cannot hold ask to save as UTF-8, and a file that could not be read is not overwritten by an empty page. Scripts and agents get an error from `save()` instead of a dialog.
 - **Unsaved changes survive restarts intact.** Edits of files that are not UTF-8 and of files inside archives now come back after a restart, a move to another window and Duplicate, and you are told when they cannot be written.

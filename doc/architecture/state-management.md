@@ -321,6 +321,9 @@ happened; without `onError`, a current failure rejects the returned promise. Cal
 dispose, and use one instance per independent target. It does not cache or queue; use it instead of
 a new hand-written counter.
 
+`CoalescedRequest` (`core/utils/coalesced-request.ts`) is for a repeated load of one value, such as a status poll:
+at most one load runs, and a `run` during it asks for one more after it.
+
 ## EditorModel Pattern
 
 Located in `/src/renderer/editors/base/`. Every editor (Monaco, Grid, Markdown, Link, Log View, SVG, HTML, Mermaid, Draw, Browser, PDF, Image, Video, Board, etc.) subclasses `EditorModel<TState>`.

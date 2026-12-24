@@ -6,6 +6,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 use tracing_subscriber::EnvFilter;
@@ -280,8 +281,11 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
                 };
                 println!("  {}  ->  {}  [{detail}]", r.name(), r.config().folder.display());
             }
-            // Model status
-            let ms = model::status(&cfg.model);
+            // Model status. Not polled, so it checks the content; `status` shows the result.
+            let ms = model::ModelStore::for_config(&cfg.model).map(|store| {
+                let _ = store.verify();
+                store.status()
+            });
             match ms {
                 Ok(ms) => {
                     println!(
@@ -328,7 +332,7 @@ fn run(cli: Cli) -> persephone_mneme::error::Result<()> {
 
             // Embed the query for vector/hybrid via the worker; with no model, fall back to text.
             let qv = if mode == "vector" || mode == "hybrid" {
-                roots.embed_handle().embed_query(&query)?
+                roots.embed_handle().embed_query(&query, Duration::from_secs(600))?
             } else {
                 None
             };

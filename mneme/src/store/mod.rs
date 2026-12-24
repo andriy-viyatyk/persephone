@@ -7,10 +7,10 @@
 //! attachment bytes. It is the only code that changes documents: one change per root at a time
 //! (the root's edit lock), each complete or not made (see [`replace`]). Indexing is the caller's,
 //! after the lock is released. The file tools (`list`/`glob`/`grep`/`read`) present the **whole root** like
-//! a real filesystem — every file except `.mneme/` (see [`walk::walk_all`]). The narrower
-//! include-allowlist + ignore-rules walk ([`walk::walk_root`]) defines the **index set** the
-//! indexer/search operate over; `include`/`ignore` are indexing-only and do not affect file
-//! visibility here.
+//! a real filesystem — every file except `.mneme/`. Their walks start at the asked scope, which
+//! only [`resolve`] can name, and leave out what cannot be read. The narrower include-allowlist +
+//! ignore-rules walk ([`walk::walk_root`]) defines the **index set** the indexer/search operate
+//! over; `include`/`ignore` are indexing-only and do not affect file visibility here.
 
 pub mod address;
 pub mod grep;
@@ -22,10 +22,12 @@ mod edit;
 mod glob;
 pub mod walk;
 
-// The indexer drives `walk_root` (the index set); the store's file tools drive `walk_all` (the
-// whole root minus `.mneme/`). `is_indexable` lets the write path skip indexing non-index files.
-pub use walk::{is_indexable, walk_all, walk_dirs, walk_root, WalkedFile, DEFAULT_IGNORES};
+// The indexer drives `walk_root` (the index set). `is_indexable` lets the write path skip
+// indexing non-index files.
+pub use walk::{is_indexable, walk_root, WalkedFile, DEFAULT_IGNORES};
 
+use std::collections::BTreeSet;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -43,6 +45,49 @@ use text::{decode_text, Decoded};
 /// A file younger than this may still have an unreported creation, so replacing it is not
 /// announced to the watcher.
 const NOTICE_SETTLE: Duration = Duration::from_secs(2);
+
+/// The most addresses that a question names as skipped.
+pub const MAX_SKIPPED: usize = 20;
+
+/// What a question found, and the addresses that it could not read.
+#[derive(Debug)]
+pub struct Matches<T> {
+    pub found: T,
+    pub skipped: Vec<String>,
+}
+
+/// The files and folders of a scope, as `{root}/{path}` addresses.
+#[derive(Debug)]
+pub struct Listing {
+    pub files: Vec<String>,
+    pub dirs: Vec<String>,
+    /// The scope as the disk spells it, when it is there and is more than a list of all roots.
+    pub scope: Option<String>,
+}
+
+#[derive(Default)]
+struct Scan {
+    /// Sorted by address.
+    files: Vec<(String, PathBuf)>,
+    dirs: Vec<String>,
+    skipped: Vec<String>,
+    scope: Option<String>,
+    /// The scope is one file: what fails on it is the question's own failure.
+    file_scope: bool,
+}
+
+impl Scan {
+    /// Add what a walk of `root` met; `scope` stands for what has no path.
+    fn add(&mut self, root: &str, scope: &str, found: walk::Found) {
+        let address = |rel: &str| format!("{root}/{rel}");
+        self.files.extend(found.files.into_iter().map(|f| (address(&f.rel), f.abs)));
+        self.dirs.extend(found.dirs.iter().map(|d| address(&d.rel)));
+        self.skipped.extend(found.unreadable.into_iter().filter(|u| !u.gone).map(|u| match u.rel {
+            Some(rel) => address(&rel),
+            None => scope.to_string(),
+        }));
+    }
+}
 
 /// A file or folder as it is after a change: what to index.
 pub struct Changed {
@@ -94,7 +139,8 @@ impl DocumentStore {
     }
 
     /// The root of a scope and the path in it: as the disk spells it when it is there, so
-    /// any spelling that the file tools accept finds it, else as given.
+    /// any spelling that the file tools accept finds it, else as given. Only for the path filter
+    /// of index queries, which cannot leave the root: it never starts a walk.
     pub fn scope(&self, address: &ScopeAddress) -> Result<(Arc<Root>, String)> {
         let root = self.roots.get(&address.root)?;
         let found = root
@@ -250,132 +296,173 @@ impl DocumentStore {
         ))
     }
 
-    /// List directories (the folder skeleton, **including empty ones**) as `{root}/{path}`
-    /// addresses; `path` scopes to a `{root}` or `{root}/sub` prefix (omitted = all roots). Feeds
-    /// the directory-aware `tree` so empty folders are visible.
-    pub fn list_dirs(&self, path: Option<&str>) -> Result<Vec<String>> {
-        let mut out = Vec::new();
-        let (roots, base) = self.resolve_scope(path)?;
-        let prefix = format!("{base}/");
-        for root in &roots {
-            for wf in walk_scoped(root, path.is_some(), walk::walk_dirs)? {
-                if base.is_empty() || wf.rel == base || wf.rel.starts_with(&prefix) {
-                    out.push(format!("{}/{}", root.name(), wf.rel));
-                }
-            }
-        }
-        out.sort();
-        Ok(out)
+    /// List files and folders (**also empty ones**) of a `{root}` or `{root}/sub` scope (omitted
+    /// = all roots), at most `depth` levels below the scope. Feeds `tree`.
+    pub fn listing(&self, path: Option<&str>, depth: Option<usize>) -> Result<Listing> {
+        let scan = self.scan(path, depth)?;
+        Ok(Listing { files: scan.files.into_iter().map(|(a, _)| a).collect(), dirs: scan.dirs, scope: scan.scope })
     }
 
-    /// List indexable documents as `{root}/{path}` addresses; `path` scopes to a
-    /// `{root}` or `{root}/sub` prefix (omitted = all roots).
+    /// List files as `{root}/{path}` addresses; `path` scopes to a `{root}` or `{root}/sub`
+    /// (omitted = all roots).
     pub fn list(&self, path: Option<&str>) -> Result<Vec<String>> {
-        Ok(self.collect(path)?.into_iter().map(|(a, _)| a).collect())
+        Ok(self.listing(path, None)?.files)
     }
 
     /// Find documents by path/name pattern (≈ Glob). The pattern is matched against the
-    /// full `{root}/{path}` address; `path` pre-scopes to a root/sub-prefix.
-    pub fn glob(&self, pattern: &str, path: Option<&str>) -> Result<Vec<String>> {
+    /// full `{root}/{path}` address; `path` pre-scopes to a root/sub-prefix. What was skipped
+    /// is not filtered by the pattern: a skipped folder may hold matches.
+    pub fn glob(&self, pattern: &str, path: Option<&str>) -> Result<Matches<Vec<String>>> {
         let matcher = glob::compile_glob(pattern)?;
-        Ok(self
-            .collect(path)?
-            .into_iter()
-            .filter(|(a, _)| matcher.is_match(a.as_str()))
-            .map(|(a, _)| a)
-            .collect())
+        let scan = self.scan(path, None)?;
+        let found = scan.files.into_iter().map(|(a, _)| a).filter(|a| matcher.is_match(a.as_str())).collect();
+        Ok(Matches { found, skipped: named(scan.skipped) })
     }
 
     /// Literal/regex content scan over the indexable set (≈ Grep). Streaming scan, not
     /// FTS5. `tags`/`dateRange` filters are reserved for US-653 (need frontmatter/index).
-    pub fn grep(&self, pattern: &str, path: Option<&str>, opts: &GrepOptions) -> Result<GrepResult> {
+    pub fn grep(&self, pattern: &str, path: Option<&str>, opts: &GrepOptions) -> Result<Matches<GrepResult>> {
         let re = grep::compile(pattern, opts.ignore_case)?;
-        let files = self.collect(path)?;
-        match opts.output_mode {
+        let Scan { files, mut skipped, file_scope, .. } = self.scan(path, None)?;
+        let mut failed: Option<(usize, String)> = None;
+        // The text of one file; `None` when there is nothing to search in it.
+        let mut text_of = |addr: &str, abs: &Path| -> Result<Option<String>> {
+            match searchable_text(abs) {
+                Ok(text) => Ok(text),
+                // Deleted since the walk.
+                Err(MnemeError::Io(e)) if e.kind() == ErrorKind::NotFound => Ok(None),
+                Err(e) if file_scope => Err(e),
+                Err(e) => {
+                    failed.get_or_insert_with(|| (0, format!("{addr}: {e}"))).0 += 1;
+                    skipped.push(addr.to_string());
+                    Ok(None)
+                }
+            }
+        };
+        let found = match opts.output_mode {
             OutputMode::FilesWithMatches => {
                 let mut out = Vec::new();
                 for (addr, abs) in files {
-                    if let Some(text) = searchable_text(&abs)? {
+                    if let Some(text) = text_of(&addr, &abs)? {
                         if grep::has_match(&text, &re) {
                             out.push(addr);
                         }
                     }
                 }
-                Ok(GrepResult::Files(out))
+                GrepResult::Files(out)
             }
             OutputMode::Count => {
                 let mut out = Vec::new();
                 for (addr, abs) in files {
-                    if let Some(text) = searchable_text(&abs)? {
+                    if let Some(text) = text_of(&addr, &abs)? {
                         let c = grep::count_matches(&text, &re);
                         if c > 0 {
                             out.push((addr, c));
                         }
                     }
                 }
-                Ok(GrepResult::Counts(out))
+                GrepResult::Counts(out)
             }
             OutputMode::Content => {
                 let mut out = Vec::new();
                 for (addr, abs) in files {
-                    if let Some(text) = searchable_text(&abs)? {
+                    if let Some(text) = text_of(&addr, &abs)? {
                         let lines = grep::scan_content(&text, &re, opts.context);
                         if !lines.is_empty() {
                             out.push((addr, lines));
                         }
                     }
                 }
-                Ok(GrepResult::Content(out))
+                GrepResult::Content(out)
             }
+        };
+        if let Some((count, first)) = failed {
+            tracing::warn!(count, "grep: files cannot be read, first: {first}");
         }
+        Ok(Matches { found, skipped: named(skipped) })
     }
 
-    /// Walk the scoped roots and return `(address, abs_path)` for every indexable file,
-    /// sorted by address.
-    fn collect(&self, path: Option<&str>) -> Result<Vec<(String, PathBuf)>> {
-        let mut out = Vec::new();
-        let (roots, base) = self.resolve_scope(path)?;
-        let prefix = format!("{base}/");
-        for root in &roots {
-            for wf in walk_scoped(root, path.is_some(), walk::walk_all)? {
-                if base.is_empty() || wf.rel == base || wf.rel.starts_with(&prefix) {
-                    out.push((format!("{}/{}", root.name(), wf.rel), wf.abs));
+    /// The metadata of a file or folder, links followed; `None` when nothing is there.
+    pub fn stat(&self, address: &ScopeAddress) -> Result<Option<std::fs::Metadata>> {
+        let folder = self.roots.get(&address.root)?.folder()?;
+        Ok(locate(&folder, &address.rel)?.and_then(|found| found.meta))
+    }
+
+    /// Walk a scope. A named root that cannot serve files is an error; without a scope such
+    /// roots are left out, and one that fails is named as skipped.
+    fn scan(&self, path: Option<&str>, depth: Option<usize>) -> Result<Scan> {
+        let mut scan = Scan::default();
+        if let Some(path) = path {
+            let address = ScopeAddress::parse(path)?;
+            let root = self.roots.get(&address.root)?;
+            let folder = root.folder()?;
+            let Some(start) = locate(&folder, &address.rel)? else {
+                return Ok(scan);
+            };
+            let scope = ScopeAddress { root: root.name().to_string(), rel: start.rel.clone() }.to_string();
+            if let Some(found) = walk_from(&start, depth)? {
+                scan.file_scope = start.meta.as_ref().is_some_and(|m| m.is_file());
+                scan.add(root.name(), &scope, found);
+                scan.scope = Some(scope);
+            }
+        } else {
+            for root in self.roots.all() {
+                let Ok(folder) = root.folder() else {
+                    continue;
+                };
+                let found = locate(&folder, "").and_then(|start| match start {
+                    Some(start) => walk_from(&start, depth),
+                    None => Ok(None),
+                });
+                match found {
+                    Ok(Some(found)) => scan.add(root.name(), root.name(), found),
+                    Ok(None) => {}
+                    // A folder that just disappeared is left out.
+                    Err(_) if !folder.is_dir() => {}
+                    Err(e) => {
+                        tracing::warn!(root = %root.name(), "cannot be read: {e}");
+                        scan.skipped.push(root.name().to_string());
+                    }
                 }
             }
         }
-        out.sort_by(|a, b| a.0.cmp(&b.0));
-        Ok(out)
-    }
-
-    /// The roots of a scope and the sub-path in them. A named root that cannot serve files is
-    /// an error; without a root such roots are left out.
-    fn resolve_scope(&self, path: Option<&str>) -> Result<(Vec<Arc<Root>>, String)> {
-        match path {
-            None => {
-                let mut roots = self.roots.all();
-                roots.retain(|r| r.folder().is_ok());
-                Ok((roots, String::new()))
-            }
-            Some(p) => {
-                let (root, rel) = self.scope(&ScopeAddress::parse(p)?)?;
-                root.folder()?;
-                Ok((vec![root], rel))
-            }
-        }
+        scan.files.sort_by(|a, b| a.0.cmp(&b.0));
+        scan.dirs.sort();
+        Ok(scan)
     }
 }
 
-/// Walk one root of a scope. Without a named root, a folder that just disappeared is left out.
-fn walk_scoped(
-    root: &Root,
-    named: bool,
-    walk: fn(&RootConfig) -> Result<Vec<WalkedFile>>,
-) -> Result<Vec<WalkedFile>> {
-    let cfg = root.config();
-    match walk(&cfg) {
-        Err(_) if !named && !cfg.folder.is_dir() => Ok(Vec::new()),
-        result => result,
+/// What is at `rel`, links followed. `None`: nothing is there. The only source of a walk start.
+fn locate(folder: &Path, rel: &str) -> Result<Option<Resolved>> {
+    match resolve(folder, rel, Leaf::Follow) {
+        Ok(found) => Ok(found.meta.is_some().then_some(found)),
+        Err(MnemeError::Io(e))
+            if !rel.is_empty() && matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) =>
+        {
+            std::fs::metadata(folder)?; // a missing root folder is an error, not "nothing there"
+            Ok(None)
+        }
+        // Escape, `.mneme`, broken link, no permission, I/O.
+        Err(e) => Err(e),
     }
+}
+
+/// Walk from a located start. `None`: it was deleted since it was located.
+fn walk_from(start: &Resolved, depth: Option<usize>) -> Result<Option<walk::Found>> {
+    match walk::walk_tree(&start.abs, &start.rel, depth) {
+        Ok(found) => Ok(Some(found)),
+        Err(MnemeError::Walk(e))
+            if !start.rel.is_empty() && e.io_error().is_some_and(|io| io.kind() == ErrorKind::NotFound) =>
+        {
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// The addresses of a `skipped` answer: sorted, each once, at most [`MAX_SKIPPED`].
+fn named(skipped: Vec<String>) -> Vec<String> {
+    skipped.into_iter().collect::<BTreeSet<_>>().into_iter().take(MAX_SKIPPED).collect()
 }
 
 /// Write a document through the one writer and tell the watcher that it is a replacement.

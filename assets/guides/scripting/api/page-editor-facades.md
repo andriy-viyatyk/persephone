@@ -41,7 +41,9 @@ narrowed. A drawing page is a board page, so its `pages[i].editor` value is the 
 - `tools-hub-view`: the active hub tab (`editors`, `search`, `tools`, or `site-extensions`) and `setTab()`.
 - `mneme-config`: Mneme service, root, reindex, and model state, with refresh/restart, root-config,
   reindex, and model-update actions. Each root has a `state` (`ready`, `opening`, `noIndex` or
-  `unavailable`) and, when it is not ready, an `error` with the reason.
+  `unavailable`) and, when it is not ready, an `error` with the reason. Failures are reported in
+  `reindex.errors` and `reindex.error` (indexing), `model.engine` and `model.engineError` (model engine),
+  and `model.download.error` (download).
 - `mneme-root`: Mneme search query, mode, tag/date filters, result state, `rootState` with its `error`, and
   search/filter actions.
 - `image-view`: image source, bounded inline PNG reads, annotation state and controls, PNG/original

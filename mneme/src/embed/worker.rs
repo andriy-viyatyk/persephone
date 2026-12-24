@@ -1,57 +1,42 @@
-//! Embedding worker + priority queue (US-659).
+//! The embedding thread and its two lanes.
 //!
-//! ONNX inference is CPU-bound and serialized behind one model session, so it must not run
-//! inline on the request/reconcile path (where it would hold the per-root index lock for the
-//! whole bulk reindex — US-658's behaviour). This module moves all embedding onto **one
-//! dedicated worker thread** that owns the [`Embedder`], fed by a **priority queue**:
+//! ONNX inference is CPU-bound and serialized behind one model session, so **one thread** owns the
+//! [`Embedder`] and serves:
 //!
-//! - **interactive** lane (unbounded) — a search query embed, a just-edited document. Drained
-//!   first, so it preempts *queued* bulk work.
-//! - **bulk** lane (bounded → **backpressure**) — reindex batches. A full lane blocks the
-//!   producer (bounding memory) instead of ballooning the queue.
+//! - **queries** — every queued one before the next passage batch;
+//! - **passages** — one batch of a document. Each indexing worker waits for its reply, so there is at
+//!   most one live batch per root and the lane needs no bound.
 //!
-//! The worker drains all pending interactive jobs before taking one bulk job, so the
-//! interactive-latency floor during a reindex is a single in-flight bulk batch (US-651). All
-//! callers are synchronous (`spawn_blocking` / CLI threads), so the handle uses sync channels
-//! end-to-end — no async plumbing. The model is resolved **on the first job** via
-//! [`LazyEmbedder`], keeping load off the `serve` startup path; a missing model resolves to
-//! `None` and every embed returns `Ok(None)` so callers degrade to FTS.
+//! A caller can leave: a search after its limit, an indexing pass when it is cancelled. Its job is
+//! skipped. All callers are synchronous (`spawn_blocking` and their own threads), so the handle uses
+//! sync channels. Each job asks [`LazyEmbedder`] for the engine, which loads it on the first job
+//! that finds the model there (off the `serve` startup path); without one an embed returns
+//! `Ok(None)`.
 
-use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
+use std::time::Duration;
 
-use crossbeam_channel::{bounded, unbounded, Receiver, Sender};
+use crossbeam_channel::{bounded, unbounded, Receiver, RecvTimeoutError, Sender};
+use tokio_util::sync::CancellationToken;
 
 use crate::error::{MnemeError, Result};
 
 use super::{Embedder, EmbedKind, LazyEmbedder};
 
-/// Bulk-lane capacity — the number of in-flight reindex embed jobs before the producer blocks
-/// (backpressure). Small: each job is one document's chunks, tens of ms on the worker.
-const BULK_QUEUE: usize = 8;
+/// How often a waiting passage caller looks at its token.
+const CANCEL_TICK: Duration = Duration::from_millis(50);
 
-// Embedder-resolution state, published by the worker after its first `get()` so callers can
-// cheaply pre-check availability without submitting a job.
-const UNKNOWN: u8 = 0;
-const PRESENT: u8 = 1;
-const ABSENT: u8 = 2;
-
-/// Which queue a submitted embed joins.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Priority {
-    /// Search query / single edited doc — preempts queued bulk work.
-    Interactive,
-    /// Reindex batch — bounded lane (backpressure).
-    Bulk,
-}
+type Reply = Result<Option<Vec<Vec<f32>>>>;
 
 /// One unit of work for the worker: embed `texts` as a query or as passages.
 struct EmbedJob {
     texts: Vec<String>,
     kind: EmbedKind,
     /// One-shot reply: `Ok(None)` = no model (degrade), `Ok(Some(vecs))` = one vector per text.
-    reply: Sender<Result<Option<Vec<Vec<f32>>>>>,
+    reply: Sender<Reply>,
+    /// Cancelled: the caller has left.
+    cancel: CancellationToken,
 }
 
 /// Owns the worker thread. Held alive for the process; dropping all [`EmbedHandle`]s closes the
@@ -60,130 +45,124 @@ pub struct EmbedWorker {
     _join: JoinHandle<()>,
 }
 
-/// Cloneable submit handle. Shared by the search path, the indexer, and the watcher.
+/// Cloneable submit handle. Shared by the search path and the indexing workers.
 #[derive(Clone)]
 pub struct EmbedHandle {
-    interactive: Sender<EmbedJob>,
-    bulk: Sender<EmbedJob>,
-    state: Arc<AtomicU8>,
+    queries: Sender<EmbedJob>,
+    passages: Sender<EmbedJob>,
+    lazy: Arc<LazyEmbedder>,
 }
 
 impl EmbedWorker {
-    /// Start the worker, resolving the model lazily (on the first job) via `lazy`.
+    /// Start the worker, which gets its engine from `lazy`.
     pub fn start(lazy: Arc<LazyEmbedder>) -> (EmbedWorker, EmbedHandle) {
-        Self::spawn(move || lazy.get())
-    }
-
-    /// Start the worker with an already-resolved embedder (tests; pre-resolved injection).
-    pub fn start_with(embedder: Option<Arc<dyn Embedder>>) -> (EmbedWorker, EmbedHandle) {
-        Self::spawn(move || embedder)
-    }
-
-    fn spawn(resolve: impl FnOnce() -> Option<Arc<dyn Embedder>> + Send + 'static) -> (EmbedWorker, EmbedHandle) {
-        let (itx, irx) = unbounded::<EmbedJob>();
-        let (btx, brx) = bounded::<EmbedJob>(BULK_QUEUE);
-        let state = Arc::new(AtomicU8::new(UNKNOWN));
-        let worker_state = Arc::clone(&state);
+        let (queries, query_jobs) = unbounded::<EmbedJob>();
+        let (passages, passage_jobs) = unbounded::<EmbedJob>();
+        let engine = Arc::clone(&lazy);
         let join = std::thread::Builder::new()
             .name("mneme-embed".into())
-            .spawn(move || worker_loop(resolve, irx, brx, worker_state))
+            .spawn(move || worker_loop(&engine, query_jobs, passage_jobs))
             .expect("spawn mneme embed worker");
-        (
-            EmbedWorker { _join: join },
-            EmbedHandle { interactive: itx, bulk: btx, state },
-        )
+        (EmbedWorker { _join: join }, EmbedHandle { queries, passages, lazy })
+    }
+
+    /// Start the worker with a fixed engine (tests).
+    pub fn start_with(embedder: Option<Arc<dyn Embedder>>) -> (EmbedWorker, EmbedHandle) {
+        Self::start(LazyEmbedder::fixed(embedder))
     }
 }
 
 impl EmbedHandle {
-    /// Embed one query at interactive priority. `Ok(None)` = no model (caller falls back to text).
-    pub fn embed_query(&self, text: &str) -> Result<Option<Vec<f32>>> {
-        let (tx, rx) = bounded(1);
-        self.interactive
-            .send(EmbedJob { texts: vec![text.to_string()], kind: EmbedKind::Query, reply: tx })
-            .map_err(|_| stopped())?;
-        let out = rx.recv().map_err(|_| dropped())??;
-        Ok(out.map(|mut v| v.remove(0)))
-    }
-
-    /// Embed a batch of passages. `pri` = [`Priority::Bulk`] for reindex, [`Priority::Interactive`]
-    /// for a single just-edited document. `Ok(None)` = no model (caller skips embedding).
-    pub fn embed_passages(&self, texts: &[&str], pri: Priority) -> Result<Option<Vec<Vec<f32>>>> {
-        let (tx, rx) = bounded(1);
-        let job = EmbedJob {
-            texts: texts.iter().map(|s| s.to_string()).collect(),
-            kind: EmbedKind::Passage,
-            reply: tx,
-        };
-        let sender = match pri {
-            Priority::Interactive => &self.interactive,
-            Priority::Bulk => &self.bulk,
-        };
-        sender.send(job).map_err(|_| stopped())?;
-        rx.recv().map_err(|_| dropped())?
-    }
-
-    /// Cheap availability pre-check: `None` until the worker has resolved the model once, then
-    /// `Some(true)` if a model is loaded, `Some(false)` if none is provisioned.
-    pub fn available(&self) -> Option<bool> {
-        match self.state.load(Ordering::SeqCst) {
-            PRESENT => Some(true),
-            ABSENT => Some(false),
-            _ => None,
+    /// Embed one query, ahead of queued passages. `Ok(None)` = no model (caller falls back to
+    /// text). [`MnemeError::EmbedBusy`] after `limit`.
+    pub fn embed_query(&self, text: &str, limit: Duration) -> Result<Option<Vec<f32>>> {
+        let cancel = CancellationToken::new();
+        let rx = submit(&self.queries, vec![text.to_string()], EmbedKind::Query, cancel.clone())?;
+        match rx.recv_timeout(limit) {
+            Ok(reply) => Ok(reply?.map(|mut v| v.remove(0))),
+            Err(RecvTimeoutError::Timeout) => {
+                cancel.cancel();
+                Err(MnemeError::EmbedBusy)
+            }
+            Err(RecvTimeoutError::Disconnected) => Err(dropped()),
         }
     }
+
+    /// Embed a batch of passages. `Ok(None)` = no model, or `cancel` was cancelled.
+    pub fn embed_passages(
+        &self,
+        texts: &[&str],
+        cancel: &CancellationToken,
+    ) -> Result<Option<Vec<Vec<f32>>>> {
+        let texts = texts.iter().map(|s| s.to_string()).collect();
+        let rx = submit(&self.passages, texts, EmbedKind::Passage, cancel.clone())?;
+        loop {
+            match rx.recv_timeout(CANCEL_TICK) {
+                Ok(reply) => return reply,
+                // Also a disconnect: the worker drops the reply of a job that it skips.
+                Err(_) if cancel.is_cancelled() => return Ok(None),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Err(dropped()),
+            }
+        }
+    }
+
+    /// Cheap availability pre-check, without a job: [`LazyEmbedder::usable`].
+    pub fn available(&self) -> bool {
+        self.lazy.usable()
+    }
+
+    pub(crate) fn lazy(&self) -> &Arc<LazyEmbedder> {
+        &self.lazy
+    }
 }
 
-fn stopped() -> MnemeError {
-    MnemeError::Embed("embed worker stopped".into())
+fn submit(
+    lane: &Sender<EmbedJob>,
+    texts: Vec<String>,
+    kind: EmbedKind,
+    cancel: CancellationToken,
+) -> Result<Receiver<Reply>> {
+    let (reply, rx) = bounded(1);
+    lane.send(EmbedJob { texts, kind, reply, cancel })
+        .map_err(|_| MnemeError::Embed("embed worker stopped".into()))?;
+    Ok(rx)
 }
+
 fn dropped() -> MnemeError {
     MnemeError::Embed("embed worker dropped the reply".into())
 }
 
-fn worker_loop(
-    resolve: impl FnOnce() -> Option<Arc<dyn Embedder>>,
-    irx: Receiver<EmbedJob>,
-    brx: Receiver<EmbedJob>,
-    state: Arc<AtomicU8>,
-) {
-    let mut emb: Option<Arc<dyn Embedder>> = None;
-    let mut resolver = Some(resolve);
+fn worker_loop(lazy: &LazyEmbedder, queries: Receiver<EmbedJob>, passages: Receiver<EmbedJob>) {
+    let serve = |job: EmbedJob| {
+        // Skipped before the engine is asked for: a job that nobody waits for loads nothing.
+        if job.cancel.is_cancelled() {
+            return;
+        }
+        run_job(lazy.get().as_deref(), job);
+    };
 
     loop {
-        // Drain all queued interactive jobs first — they preempt queued bulk work.
+        // All queued queries first.
         let mut served = false;
-        while let Ok(job) = irx.try_recv() {
-            ensure_resolved(&mut resolver, &mut emb, &state);
-            run_job(emb.as_deref(), job);
+        while let Ok(job) = queries.try_recv() {
+            serve(job);
             served = true;
         }
         if served {
             continue;
         }
-        // Nothing interactive pending: block until either lane has work.
+        // No query pending: block until either lane has work.
         crossbeam_channel::select! {
-            recv(irx) -> msg => match msg {
-                Ok(job) => { ensure_resolved(&mut resolver, &mut emb, &state); run_job(emb.as_deref(), job); }
+            recv(queries) -> msg => match msg {
+                Ok(job) => serve(job),
                 Err(_) => break, // all handles dropped → shut down
             },
-            recv(brx) -> msg => match msg {
-                Ok(job) => { ensure_resolved(&mut resolver, &mut emb, &state); run_job(emb.as_deref(), job); }
+            recv(passages) -> msg => match msg {
+                Ok(job) => serve(job),
                 Err(_) => break,
             },
         }
-    }
-}
-
-/// Resolve the model on the first job (off the startup path) and publish availability once.
-fn ensure_resolved(
-    resolver: &mut Option<impl FnOnce() -> Option<Arc<dyn Embedder>>>,
-    emb: &mut Option<Arc<dyn Embedder>>,
-    state: &Arc<AtomicU8>,
-) {
-    if let Some(r) = resolver.take() {
-        *emb = r();
-        state.store(if emb.is_some() { PRESENT } else { ABSENT }, Ordering::SeqCst);
     }
 }
 
@@ -198,14 +177,15 @@ fn run_job(emb: Option<&dyn Embedder>, job: EmbedJob) {
             }
         },
     };
-    let _ = job.reply.send(result); // receiver may have given up (e.g. cancelled) — ignore
+    let _ = job.reply.send(result); // the caller may have left
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::AtomicUsize;
-    use std::time::Duration;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    const LIMIT: Duration = Duration::from_secs(10);
 
     /// A fake embedder that records call order and sleeps, so the priority/backpressure
     /// behaviour is observable without a real ONNX model.
@@ -247,7 +227,7 @@ mod tests {
     }
 
     #[test]
-    fn interactive_preempts_queued_bulk() {
+    fn queries_go_before_queued_passages() {
         let (emb, order) = sleepy(40);
         let (_w, h) = EmbedWorker::start_with(Some(emb as Arc<dyn Embedder>));
 
@@ -257,11 +237,11 @@ mod tests {
         let hb = h.clone();
         let bulk = std::thread::spawn(move || {
             for i in 0..6 {
-                let _ = hb.embed_passages(&[&format!("bulk{i}")], Priority::Bulk);
+                let _ = hb.embed_passages(&[&format!("bulk{i}")], &CancellationToken::new());
             }
         });
         std::thread::sleep(Duration::from_millis(10)); // let the first bulk job start
-        h.embed_query("INTERACTIVE").unwrap();
+        h.embed_query("INTERACTIVE", LIMIT).unwrap();
         bulk.join().unwrap();
 
         let log = order.lock().unwrap().clone();
@@ -277,18 +257,66 @@ mod tests {
     #[test]
     fn no_model_returns_none() {
         let (_w, h) = EmbedWorker::start_with(None);
-        assert_eq!(h.embed_query("x").unwrap(), None);
-        assert_eq!(h.embed_passages(&["a", "b"], Priority::Bulk).unwrap(), None);
-        assert_eq!(h.available(), Some(false));
+        assert_eq!(h.embed_query("x", LIMIT).unwrap(), None);
+        assert_eq!(h.embed_passages(&["a", "b"], &CancellationToken::new()).unwrap(), None);
+        assert!(!h.available());
+    }
+
+    #[test]
+    fn a_model_that_arrives_is_used() {
+        use crate::model::{DownloadLimits, ModelEntry, ModelFile, ModelStore};
+        use sha2::{Digest, Sha256};
+
+        let dir = std::env::temp_dir().join(format!("mneme-arrives-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let entry = ModelEntry {
+            name: "test".into(),
+            precision: "int8".into(),
+            version: "1".into(),
+            dims: 768,
+            files: vec![ModelFile {
+                filename: "model.onnx".into(),
+                url: String::new(),
+                sha256: hex::encode(Sha256::digest(b"model")),
+                bytes: 5,
+            }],
+        };
+        let store = ModelStore::new(entry, dir.clone(), DownloadLimits::default());
+        let (engine, _order) = sleepy(0);
+        let loader: super::super::Loader = Arc::new(move |_, _| Ok(engine.clone() as _));
+        let (_w, h) = EmbedWorker::start(LazyEmbedder::with(store, loader));
+
+        assert_eq!(h.embed_query("x", LIMIT).unwrap(), None);
+        assert!(!h.available());
+        std::fs::write(dir.join("model.onnx"), b"model").unwrap();
+        assert!(h.available());
+        assert!(h.embed_query("x", LIMIT).unwrap().is_some());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn passages_roundtrip_through_worker() {
         let (emb, _order) = sleepy(0);
         let (_w, h) = EmbedWorker::start_with(Some(emb as Arc<dyn Embedder>));
-        let out = h.embed_passages(&["a", "b", "c"], Priority::Bulk).unwrap().unwrap();
+        let out = h.embed_passages(&["a", "b", "c"], &CancellationToken::new()).unwrap().unwrap();
         assert_eq!(out.len(), 3);
         assert_eq!(out[0].len(), 768);
-        assert_eq!(h.available(), Some(true));
+        assert!(h.available());
+    }
+
+    #[test]
+    fn query_wait_is_limited_and_the_job_is_skipped() {
+        let (emb, order) = sleepy(300);
+        let (_w, h) = EmbedWorker::start_with(Some(emb as Arc<dyn Embedder>));
+        let busy = h.clone();
+        let batch = std::thread::spawn(move || busy.embed_passages(&["batch"], &CancellationToken::new()));
+        std::thread::sleep(Duration::from_millis(50)); // let the batch start
+
+        let late = h.embed_query("LATE", Duration::from_millis(20));
+        assert!(matches!(late, Err(MnemeError::EmbedBusy)), "{late:?}");
+        batch.join().unwrap().unwrap();
+        h.embed_query("NEXT", LIMIT).unwrap();
+        assert_eq!(*order.lock().unwrap(), ["batch", "NEXT"]);
     }
 }

@@ -144,7 +144,7 @@ fn glob_matches_addresses() {
     let (store, _b) = setup("glob");
     // Glob now spans every file in the root, so node_modules/secret markdown surface too
     // (the index still ignores them — that's `walk_root`, not the file tools).
-    let all = store.glob("**/*.md", None).unwrap();
+    let all = store.glob("**/*.md", None).unwrap().found;
     assert_eq!(
         all,
         vec![
@@ -156,10 +156,10 @@ fn glob_matches_addresses() {
             "work/sub/deep.md",
         ]
     );
-    let personal = store.glob("personal/**/*.md", None).unwrap();
+    let personal = store.glob("personal/**/*.md", None).unwrap().found;
     assert_eq!(personal, vec!["personal/index.md", "personal/notes/day.md"]);
     // literal_separator: `*` does not cross `/`, so only the top-level work docs match.
-    let work_top = store.glob("work/*.md", Some("work")).unwrap();
+    let work_top = store.glob("work/*.md", Some("work")).unwrap().found;
     assert_eq!(work_top, vec!["work/readme.md", "work/secret.md"]);
 }
 
@@ -170,11 +170,11 @@ fn grep_files_with_matches() {
         output_mode: OutputMode::FilesWithMatches,
         ..Default::default()
     };
-    match store.grep("postgres", None, &opts).unwrap() {
+    match store.grep("postgres", None, &opts).unwrap().found {
         GrepResult::Files(f) => assert_eq!(f, vec!["work/readme.md"]),
         other => panic!("expected Files, got {other:?}"),
     }
-    match store.grep("fox", None, &opts).unwrap() {
+    match store.grep("fox", None, &opts).unwrap().found {
         GrepResult::Files(f) => {
             assert_eq!(f, vec!["personal/notes/day.md", "work/readme.md"]);
         }
@@ -189,7 +189,7 @@ fn grep_count_and_ignore_case() {
         output_mode: OutputMode::Count,
         ..Default::default()
     };
-    match store.grep("fox", None, &count_opts).unwrap() {
+    match store.grep("fox", None, &count_opts).unwrap().found {
         GrepResult::Counts(c) => assert_eq!(
             c,
             vec![("personal/notes/day.md".to_string(), 1), ("work/readme.md".to_string(), 1)]
@@ -201,7 +201,7 @@ fn grep_count_and_ignore_case() {
         output_mode: OutputMode::FilesWithMatches,
         ..Default::default()
     };
-    match store.grep("FOX", None, &cs).unwrap() {
+    match store.grep("FOX", None, &cs).unwrap().found {
         GrepResult::Files(f) => assert!(f.is_empty()),
         other => panic!("expected Files, got {other:?}"),
     }
@@ -211,7 +211,7 @@ fn grep_count_and_ignore_case() {
         output_mode: OutputMode::FilesWithMatches,
         ..Default::default()
     };
-    match store.grep("FOX", None, &ci).unwrap() {
+    match store.grep("FOX", None, &ci).unwrap().found {
         GrepResult::Files(f) => assert_eq!(f.len(), 2),
         other => panic!("expected Files, got {other:?}"),
     }
@@ -225,7 +225,7 @@ fn grep_content_with_context() {
         output_mode: OutputMode::Content,
         ..Default::default()
     };
-    match store.grep("postgres", None, &opts).unwrap() {
+    match store.grep("postgres", None, &opts).unwrap().found {
         GrepResult::Content(c) => {
             assert_eq!(c.len(), 1);
             let (addr, lines) = &c[0];
@@ -271,7 +271,7 @@ fn mneme_dir_hidden_and_address_rejected() {
     let (store, _b) = setup("mnemeguard");
     // Never listed/globbed…
     assert!(!store.list(Some("work")).unwrap().iter().any(|a| a.contains(".mneme")));
-    assert!(!store.glob("**/*", None).unwrap().iter().any(|a| a.contains(".mneme")));
+    assert!(!store.glob("**/*", None).unwrap().found.iter().any(|a| a.contains(".mneme")));
     // …and not addressable directly (every file tool parses its address).
     assert!(DocAddress::parse("work/.mneme/index.db").is_err());
 }
@@ -284,7 +284,7 @@ fn grep_skips_binary_files() {
         output_mode: OutputMode::FilesWithMatches,
         ..Default::default()
     };
-    match store.grep("IHDR", None, &opts).unwrap() {
+    match store.grep("IHDR", None, &opts).unwrap().found {
         GrepResult::Files(f) => assert!(f.is_empty(), "binary file should be skipped, got {f:?}"),
         other => panic!("expected Files, got {other:?}"),
     }
@@ -545,8 +545,8 @@ fn temporary_files_are_hidden() {
     let name = ".mneme-tmp-1-a-1.tmp";
     fs::write(base.join("work").join(name), "needle\n").unwrap();
     assert!(!store.list(Some("work")).unwrap().iter().any(|a| a.contains(name)));
-    assert!(store.glob("**/*.tmp", None).unwrap().is_empty());
-    match store.grep("needle", None, &GrepOptions::default()).unwrap() {
+    assert!(store.glob("**/*.tmp", None).unwrap().found.is_empty());
+    match store.grep("needle", None, &GrepOptions::default()).unwrap().found {
         GrepResult::Files(f) => assert!(f.is_empty(), "{f:?}"),
         other => panic!("expected Files, got {other:?}"),
     }

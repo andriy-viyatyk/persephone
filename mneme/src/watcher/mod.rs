@@ -7,6 +7,10 @@
 //! [`WatchNotifier`]); it does **not** decide per-file indexability (the reconcile's `walk_root`
 //! is authoritative — US-654 Concern 3).
 //!
+//! The debouncer keeps no file ids ([`NoCache`]): reading them needs a walk of the whole tree.
+//! So on Windows the two halves of a rename arrive apart, and [`classify_batch`] reads a batch
+//! as a whole.
+//!
 //! **Self-trigger guard (Concern 2):** the per-root index lives at `<root>/.mneme/…` and, in
 //! WAL mode, SQLite continuously writes `*.db-wal`/`*.db-shm` *inside the watched tree*.
 //! [`is_watch_ignored`] drops any event whose root-relative path contains a [`DEFAULT_IGNORES`]
@@ -17,9 +21,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use notify_debouncer_full::notify::event::ModifyKind;
-use notify_debouncer_full::notify::{EventKind, RecursiveMode};
-use notify_debouncer_full::{new_debouncer, DebounceEventResult, DebouncedEvent};
+use notify_debouncer_full::notify::event::{ModifyKind, RenameMode};
+use notify_debouncer_full::notify::{Config, EventKind, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_full::{new_debouncer_opt, DebounceEventResult, DebouncedEvent, Debouncer, NoCache};
 
 use crate::error::Result;
 use crate::roots::Root;
@@ -32,16 +36,13 @@ const DEBOUNCE: Duration = Duration::from_millis(500);
 /// An always-on recursive watcher over one root. Dropping it stops watching.
 pub struct RootWatcher {
     // The debouncer owns the underlying watcher and its worker thread.
-    debouncer: notify_debouncer_full::Debouncer<
-        notify_debouncer_full::notify::RecommendedWatcher,
-        notify_debouncer_full::RecommendedCache,
-    >,
+    debouncer: Debouncer<RecommendedWatcher, NoCache>,
 }
 
 impl RootWatcher {
     /// Watch `folder` recursively; on each debounced batch, notify subscribers and request a
-    /// coalesced pass of the root. The handler holds the root weakly, so a watcher keeps neither
-    /// the root nor its index alive. Returns after the whole tree has been walked.
+    /// pass of the root. The handler holds the root weakly, so a watcher keeps neither
+    /// the root nor its index alive. It reads nothing of the tree.
     pub fn start(root: &Arc<Root>, folder: &Path) -> Result<Self> {
         let name = root.name().to_string();
         let notifier = root.ctx.notifier.clone();
@@ -60,15 +61,19 @@ impl RootWatcher {
                     let Some(owner) = root.upgrade() else {
                         return;
                     };
-                    let (changed, structural) = classify_batch(&folder, &events, &owner.replaced);
-                    if changed.is_empty() {
+                    let rescan = events.iter().any(|e| e.need_rescan()); // inotify overflow: no paths
+                    // Also a batch of folder "modified" only (permissions given back) asks for a pass.
+                    let touched = rescan
+                        || events.iter().flat_map(|e| &e.paths).any(|p| !is_watch_ignored(&folder, p));
+                    if !touched {
                         return;
                     }
+                    let (changed, structural) = classify_batch(&folder, &events, &owner.replaced);
                     if let Some(n) = &notifier {
                         for rel in &changed {
                             n.updated(format!("mneme://{name}/{rel}"));
                         }
-                        if structural {
+                        if structural || rescan {
                             n.list_changed();
                         }
                     }
@@ -89,7 +94,13 @@ impl RootWatcher {
             }
         };
 
-        let mut debouncer = new_debouncer(DEBOUNCE, None, handler)?;
+        let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
+            DEBOUNCE,
+            None,
+            handler,
+            NoCache::new(),
+            Config::default(),
+        )?;
         debouncer.watch(&watch_path, RecursiveMode::Recursive)?;
 
         Ok(Self { debouncer })
@@ -109,11 +120,16 @@ pub fn classify_batch(
     events: &[DebouncedEvent],
     replaced: &ReplacedPaths,
 ) -> (BTreeSet<String>, bool) {
-    let removed: HashSet<&PathBuf> = events
-        .iter()
-        .filter(|ev| matches!(ev.kind, EventKind::Remove(_)))
-        .flat_map(|ev| &ev.paths)
-        .collect();
+    // From all events, also those of ignored paths: what one path went through in this batch.
+    let paths_of = |wanted: fn(&EventKind) -> bool| -> HashSet<&PathBuf> {
+        events.iter().filter(|ev| wanted(&ev.kind)).flat_map(|ev| &ev.paths).collect()
+    };
+    let removed = paths_of(|k| matches!(k, EventKind::Remove(_)));
+    let left = paths_of(|k| matches!(k, EventKind::Modify(ModifyKind::Name(RenameMode::From))));
+    let arrived = paths_of(|k| matches!(k, EventKind::Modify(ModifyKind::Name(RenameMode::To))));
+    let created = paths_of(|k| {
+        matches!(k, EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(RenameMode::To)))
+    });
     let is_file = |path: &Path| std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file());
     let mut changed = BTreeSet::new();
     let mut structural = false;
@@ -130,22 +146,37 @@ pub fn classify_batch(
                 continue;
             };
             let rel = rel.to_string_lossy().replace('\\', "/");
+            if rel.is_empty() {
+                continue; // the root itself
+            }
+            // Came and went inside this batch (another program's temporary file): nobody saw it.
+            if created.contains(path) && left.contains(path) && std::fs::symlink_metadata(path).is_err() {
+                replaced.forget(&rel);
+                continue;
+            }
             let arrival = match ev.kind {
-                EventKind::Create(_) => true,
-                EventKind::Modify(ModifyKind::Name(_)) => from_temp,
+                EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(RenameMode::To)) => true,
+                EventKind::Modify(ModifyKind::Name(_)) => from_temp, // the paired form
                 _ => false,
             };
             if arrival {
                 // Taken in any case, so the mark is used up.
                 let marked = replaced.take(&rel);
-                structural |= !(is_file(path) && (marked || removed.contains(path)));
+                structural |= !(is_file(path) && (marked || removed.contains(path) || left.contains(path)));
             } else {
                 match ev.kind {
                     EventKind::Remove(_) if !is_file(path) => {
                         replaced.forget(&rel);
                         structural = true;
                     }
+                    // Renamed away and another file put in its place: the names are as before.
+                    EventKind::Modify(ModifyKind::Name(RenameMode::From)) => {
+                        structural |= !(is_file(path) && arrived.contains(path));
+                    }
                     EventKind::Modify(ModifyKind::Name(_)) => structural = true,
+                    // A folder "modified" says only that something in it changed; that has its
+                    // own event.
+                    EventKind::Modify(_) if path.is_dir() => continue,
                     _ => {}
                 }
             }

@@ -205,7 +205,7 @@ conditional.
 | Indicator cluster | Container for status indicators | `[data-name="status-indicators"]` |
 | Quick settings trigger (legacy Snip name) | Opens quick settings with **Snip Screen**, **Snip Persephone**, and service switches; a capture opens in a new Image View page | `[data-name="header-snip-button"]` |
 | Keep Screen Awake | Switch below the Record choices and above the first separator; asks the system to keep the display awake across app windows for the current run | `[data-name="header-quick-settings-keep-screen-awake"]` |
-| Mneme indicator | Appears when Mneme is enabled; green means an embedding model is running, yellow means semantic search is unavailable, and grey means enabled but not running | `[data-name="mneme-indicator"]` |
+| Mneme indicator | Appears when Mneme is enabled; green means the embedding model is ready, yellow means semantic search is unavailable, and grey means enabled but not running | `[data-name="mneme-indicator"]` |
 | MCP indicator | Appears while the MCP server is running; it shows idle status or the connected-client count and opens the MCP request log | `[data-name="mcp-indicator"]` |
 
 The indicators are entry points, not the screen guides for their destinations. Quick settings contains

@@ -767,6 +767,7 @@ async fn edit(state: &Arc<ServerState>, path: &str, old: &str, new: &str) -> per
             replace_all: false,
         })
         .await
+        .map(drop)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]

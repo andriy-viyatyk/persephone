@@ -9,7 +9,7 @@ import { EditorToolbarView } from "../base/EditorToolbarView";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { pages } from "../../api/pages";
 import { MnemeConfigEditorModel, type MnemeConfigEditorState } from "./MnemeConfigEditorModel";
-import { isModelReady } from "../../api/mneme/mneme-types";
+import { isModelMissing } from "../../api/mneme/mneme-types";
 import { ModelPanelView } from "./ModelPanel";
 import { RootsPanelView } from "./RootsPanel";
 import { t, untranslated } from "../../../shared/i18n/t";
@@ -81,7 +81,7 @@ class RunningConfigView extends VanillaView<RunningConfigProps> {
         if (state.url) { if (!this.urlText) { this.urlText = createTextElement(state.url, { size: "md", color: "light" }); this.warningHost.append(this.urlText); } else this.urlText.textContent = state.url; }
         else { this.urlText?.remove(); this.urlText = undefined; }
         const hasError = state.connectionStatus === "error" && !!state.errorMessage; this.errorHost.replaceChildren(); if (hasError) this.errorHost.append(createPanelElement({ paddingX: "lg", paddingY: "xs", background: "light", borderBottom: true }, [createTextElement(state.errorMessage, { size: "md", color: "error" })]));
-        const needsHealth = connected && !isModelReady(state.status);
+        const needsHealth = connected && isModelMissing(state.status);
         if (needsHealth && !this.healthWarning) { this.healthWarning = this.child(new ConfigWarningView({ message: t("mneme.noEmbeddingModel") })); this.root.insertBefore(this.healthWarning.root, this.body); this.healthWarning.mount(); }
         else if (!needsHealth && this.healthWarning) { this.releaseChild(this.healthWarning); this.healthWarning = undefined; }
         this.modelPanel.update({ model: props.model, state }); this.rootsPanel.update({ model: props.model, state });

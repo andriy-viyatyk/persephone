@@ -11,8 +11,8 @@
 //! hybrid search (US-658) that embeds chunks into `chunks_vec` and serves `search`'s
 //! vector/hybrid modes (FTS + KNN fused with RRF), and the concurrency layer (US-659) — a
 //! dedicated embedding worker + priority queue, a WAL writer + read-only connection pool per
-//! root, and a cancellable, progress-emitting, single-flight reindex job manager — that keeps
-//! Mneme responsive (search + edit) during a bulk reindex.
+//! root, and one indexing worker per root (cancellable, with progress) — that keeps Mneme
+//! responsive (search + edit) while it embeds.
 //!
 //! Crate-wide invariant: **stdout is never used for ad-hoc output.** All diagnostics
 //! go through `tracing` to stderr; stdout is reserved for the single startup readiness

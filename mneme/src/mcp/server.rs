@@ -3,8 +3,10 @@
 //! every tool delegates straight to a `ServerState` method (all the real work + blocking I/O
 //! lives there), so the surface is testable without an HTTP transport.
 
+use std::future::IntoFuture;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -13,9 +15,13 @@ use rmcp::service::RequestContext;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{tool, tool_handler, tool_router, ErrorData as McpError, RoleServer, ServerHandler};
+use tokio::net::TcpListener;
+use tokio::sync::mpsc::UnboundedReceiver;
+use tokio_util::sync::CancellationToken;
 
 use crate::config::Config;
 use crate::error::MnemeError;
+use crate::indexer::{Phase, ReindexProgress};
 
 use super::params::*;
 use super::{ReadOutcome, ResourceBody, ServerState};
@@ -25,11 +31,17 @@ const GUIDE_URI: &str = "mneme://guide";
 /// Readable snapshot of the `status` tool as JSON. (Subscriptions, US-670, fire for document URIs
 /// `mneme://{root}/{path}` via the watcher — not for this synthetic status resource.)
 const STATUS_URI: &str = "mneme://status";
+/// Longest silence of a `reindex` call: the last progress is sent again.
+const PROGRESS_REPEAT: Duration = Duration::from_secs(4);
+/// Longest wait for open requests after Ctrl-C.
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(3);
+/// Longest wait for blocking work when the runtime ends.
+const RUNTIME_GRACE: Duration = Duration::from_secs(2);
 
 const INSTRUCTIONS: &str = "\
 Mneme is a markdown knowledge base. A root may be a wiki, notes, worklog, or any markdown folder. \
 Files on disk are the source of truth; the index is derived. Address every document as {root}/{path} \
-(matching the resource URI mneme://{root}/{path}). Use the file-like tools (read/write/edit/glob/grep) \
+(matching the resource URI mneme://{root}/{path}). Use the file-like tools (read/write/edit/glob/grep/stat) \
 exactly as you would local files, and search for relevance ranking. read returns images as viewable \
 pictures; upload stores a binary file (image/PDF/diagram) from base64. Reorganize like a filesystem: \
 mkdir creates a folder, rename moves/renames a file or folder, and delete removes a file or a \
@@ -70,8 +82,31 @@ fn structured<T: serde::Serialize>(value: T) -> std::result::Result<CallToolResu
     Ok(CallToolResult::structured(v))
 }
 
-fn ok_text() -> CallToolResult {
-    CallToolResult::success(vec![Content::text("ok")])
+/// `ok`, and in a second block what failed in the index.
+fn ok_text(problem: Option<String>) -> CallToolResult {
+    let mut content = vec![Content::text("ok")];
+    content.extend(problem.map(Content::text));
+    CallToolResult::success(content)
+}
+
+/// Forward each item; after `repeat` without one, send the last again (`None` before the first).
+/// Ends when `rx` closes.
+async fn pump<T: Clone>(
+    mut rx: UnboundedReceiver<T>,
+    repeat: Duration,
+    mut send: impl AsyncFnMut(Option<&T>),
+) {
+    let mut last: Option<T> = None;
+    loop {
+        match tokio::time::timeout(repeat, rx.recv()).await {
+            Ok(Some(item)) => {
+                send(Some(&item)).await;
+                last = Some(item);
+            }
+            Ok(None) => return,
+            Err(_) => send(last.as_ref()).await,
+        }
+    }
 }
 
 #[tool_router]
@@ -88,60 +123,65 @@ impl MnemeServer {
         }
     }
 
-    #[tool(description = r##"Write a whole document (content includes YAML frontmatter at the top), replacing the file in one step; indexes it synchronously (≈ Write). Text/markdown only — for binary files (images/PDFs/diagrams) use upload. Example: write {"path":"personal/contacts/jane.md","content":"---\ntitle: Jane Doe\ntags: [contact, work]\n---\n# Jane Doe\nReach Jane at jane@acme.com."} → "ok""##)]
+    #[tool(description = r##"Write a whole document (content includes YAML frontmatter at the top), replacing the file in one step (≈ Write). Text search has it at once, vector search a moment later. A second text block names an index problem; the file is written all the same. Text/markdown only — for binary files (images/PDFs/diagrams) use upload. Example: write {"path":"personal/contacts/jane.md","content":"---\ntitle: Jane Doe\ntags: [contact, work]\n---\n# Jane Doe\nReach Jane at jane@acme.com."} → "ok""##)]
     async fn write(&self, Parameters(p): Parameters<WriteParams>) -> std::result::Result<CallToolResult, McpError> {
-        self.state.write_doc(p).await.map_err(to_mcp)?;
-        Ok(ok_text())
+        let problem = self.state.write_doc(p).await.map_err(to_mcp)?;
+        Ok(ok_text(problem))
     }
 
     #[tool(description = r##"Create/overwrite a BINARY file (image/PDF/diagram) from base64 bytes, replacing it in one step. For text/markdown use write. The file is stored and listable (glob) but not indexed/searched. Example: upload {"path":"work/diagrams/arch.png","contentBase64":"iVBORw0KGgo…"} → "ok""##)]
     async fn upload(&self, Parameters(p): Parameters<UploadParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.upload(p).await.map_err(to_mcp)?;
-        Ok(ok_text())
+        Ok(ok_text(None))
     }
 
-    #[tool(description = r##"Exact string replacement in a UTF-8 document; re-indexes it (≈ Edit). CRLF and LF match each other; the file keeps its line endings and byte order mark. A file in another encoding, UTF-16 or binary is refused. Example: edit {"path":"personal/contacts/jane.md","old_string":"jane@acme.com","new_string":"jane.doe@acme.com"} → "ok""##)]
+    #[tool(description = r##"Exact string replacement in a UTF-8 document; re-indexes it (≈ Edit): text search at once, vector search a moment later. A second text block names an index problem; the file is edited all the same. CRLF and LF match each other; the file keeps its line endings and byte order mark. A file in another encoding, UTF-16 or binary is refused. Example: edit {"path":"personal/contacts/jane.md","old_string":"jane@acme.com","new_string":"jane.doe@acme.com"} → "ok""##)]
     async fn edit(&self, Parameters(p): Parameters<EditParams>) -> std::result::Result<CallToolResult, McpError> {
-        self.state.edit_doc(p).await.map_err(to_mcp)?;
-        Ok(ok_text())
+        let problem = self.state.edit_doc(p).await.map_err(to_mcp)?;
+        Ok(ok_text(problem))
     }
 
-    #[tool(description = r##"Delete a file, OR a folder and everything under it (recursive — like rm -r), permanently (no Recycle Bin); the index follows. A whole root is refused: remove_root stops indexing a root and keeps its files. Example: delete {"path":"personal/contacts/jane.md"} → "ok"; delete {"path":"personal/old-notes"} → "ok" (removes the folder and all its documents)."##)]
+    #[tool(description = r##"Delete a file, OR a folder and everything under it (recursive — like rm -r), permanently (no Recycle Bin); the index follows. A second text block names an index problem or rows that are removed in the background; the files are deleted all the same. A whole root is refused: remove_root stops indexing a root and keeps its files. Example: delete {"path":"personal/contacts/jane.md"} → "ok"; delete {"path":"personal/old-notes"} → "ok" (removes the folder and all its documents)."##)]
     async fn delete(&self, Parameters(p): Parameters<DeleteParams>) -> std::result::Result<CallToolResult, McpError> {
-        self.state.delete_doc(p).await.map_err(to_mcp)?;
-        Ok(ok_text())
+        let problem = self.state.delete_doc(p).await.map_err(to_mcp)?;
+        Ok(ok_text(problem))
     }
 
     #[tool(description = r##"Create an empty folder (≈ mkdir -p; parents created as needed). Folders aren't indexed; the new folder shows up in tree right away. Files are created with write/upload — you don't need mkdir first (write creates parent folders). Example: mkdir {"path":"personal/projects/2026"} → "ok""##)]
     async fn mkdir(&self, Parameters(p): Parameters<MkdirParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.mkdir(p).await.map_err(to_mcp)?;
-        Ok(ok_text())
+        Ok(ok_text(None))
     }
 
-    #[tool(description = r##"Move or rename a file or folder (also extension changes — the index follows). Refuses any existing destination; a change of letter case only is allowed. Works between roots on one drive. Example: rename {"from":"personal/draft.md","to":"personal/notes/2026/plan.md"} → "ok" (moves + renames); rename {"from":"personal/old","to":"personal/archive"} → "ok" (renames a folder and all its contents)."##)]
+    #[tool(description = r##"Move or rename a file or folder (also extension changes — the index follows). A second text block names an index problem; the move is done all the same. Refuses any existing destination; a change of letter case only is allowed. Works between roots on one drive. Example: rename {"from":"personal/draft.md","to":"personal/notes/2026/plan.md"} → "ok" (moves + renames); rename {"from":"personal/old","to":"personal/archive"} → "ok" (renames a folder and all its contents)."##)]
     async fn rename(&self, Parameters(p): Parameters<RenameParams>) -> std::result::Result<CallToolResult, McpError> {
-        self.state.rename(p).await.map_err(to_mcp)?;
-        Ok(ok_text())
+        let problem = self.state.rename(p).await.map_err(to_mcp)?;
+        Ok(ok_text(problem))
     }
 
-    #[tool(description = r##"Find files by path/name glob against the full {root}/{path} (≈ Glob). Lists EVERY file in the root — markdown and non-markdown alike (.html/.png/.pdf/…), like a filesystem; only .mneme/ is hidden. (include/ignore configure indexing/search, not file listing.) Example: glob {"pattern":"personal/contacts/*"} → {"matches":["personal/contacts/jane.md","personal/contacts/jane.png"]}"##)]
+    #[tool(description = r##"Find files by path/name glob against the full {root}/{path} (≈ Glob). Lists EVERY file in the root — markdown and non-markdown alike (.html/.png/.pdf/…), like a filesystem; only .mneme/ is hidden. (include/ignore configure indexing/search, not file listing.) Entries that cannot be read are left out and named in `skipped` (at most 20); a scope that cannot be read is an error. A scope that does not exist gives no results. Example: glob {"pattern":"personal/contacts/*"} → {"matches":["personal/contacts/jane.md","personal/contacts/jane.png"]}"##)]
     async fn glob(&self, Parameters(p): Parameters<GlobParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.glob(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Literal/regex content scan over the root's text files (≈ Grep); binary files (and UTF-16) are skipped; not FTS. Optional tags/dateRange restrict to matching .md docs; -n toggles line numbers. Example: grep {"pattern":"acme\\.com","path":"personal"} → {"mode":"files_with_matches","files":["personal/contacts/jane.md"]}"##)]
+    #[tool(description = r##"Literal/regex content scan over the root's text files (≈ Grep); binary files (and UTF-16) are skipped; not FTS. Optional tags/dateRange restrict to matching .md docs; -n toggles line numbers. Entries that cannot be read are left out and named in `skipped` (at most 20); a scope that cannot be read is an error. A scope that does not exist gives no results. Example: grep {"pattern":"acme\\.com","path":"personal"} → {"mode":"files_with_matches","files":["personal/contacts/jane.md"]}"##)]
     async fn grep(&self, Parameters(p): Parameters<GrepParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.grep(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Ranked search (mode text|vector|hybrid, default hybrid) with optional subtree/tags/excludeTags/dateRange filters; subtree scopes to a {root} or sub-path within it (e.g. personal or personal/contacts; omit to search all roots); topK caps the result count (default 5, kept small to conserve context — pass a higher topK when you need more breadth); one row per doc {uri,title,tags,snippet,score}, best-first (rely on order, not the score). Roots that cannot be searched are named in `note`. vector/hybrid degrade to text when no model is provisioned. Example: search {"query":"how do I reach Jane","mode":"hybrid","subtree":"personal"} → {"results":[{"uri":"mneme://personal/contacts/jane.md","title":"Jane Doe","tags":["contact","work"],"snippet":"Jane Doe — Reach Jane at jane.doe@acme.com.","score":0.0166}]}"##)]
+    #[tool(description = r##"Ranked search (mode text|vector|hybrid, default hybrid) with optional subtree/tags/excludeTags/dateRange filters; subtree scopes to a {root} or sub-path within it (e.g. personal or personal/contacts; omit to search all roots); topK caps the result count (default 5, kept small to conserve context — pass a higher topK when you need more breadth); one row per doc {uri,title,tags,snippet,score}, best-first (rely on order, not the score). Roots that cannot be searched are named in `note`. vector/hybrid answer by text, with a note, when no model is provisioned or the embedder is busy or fails. Example: search {"query":"how do I reach Jane","mode":"hybrid","subtree":"personal"} → {"results":[{"uri":"mneme://personal/contacts/jane.md","title":"Jane Doe","tags":["contact","work"],"snippet":"Jane Doe — Reach Jane at jane.doe@acme.com.","score":0.0166}]}"##)]
     async fn search(&self, Parameters(p): Parameters<SearchParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.search(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Category/document tree as a flat depth-first list of {uri,name,isDir,depth} (depth = absolute slash count of the address); path scopes to a {root} or sub-category (e.g. personal or personal/contacts); optional depth limits levels below path (1 = the path node + its immediate children; omit for the whole subtree). Example: tree {"path":"personal/contacts","depth":1} → {"entries":[{"uri":"mneme://personal/contacts","name":"contacts","isDir":true,"depth":1},{"uri":"mneme://personal/contacts/jane.md","name":"jane.md","isDir":false,"depth":2}]}"##)]
+    #[tool(description = r##"Category/document tree as a flat depth-first list of {uri,name,isDir,depth} (depth = absolute slash count of the address); path scopes to a {root} or sub-category (e.g. personal or personal/contacts); optional depth limits levels below path (1 = the path node + its immediate children; omit for the whole subtree). Folders that cannot be read are shown without content; asking for one is an error. Example: tree {"path":"personal/contacts","depth":1} → {"entries":[{"uri":"mneme://personal/contacts","name":"contacts","isDir":true,"depth":1},{"uri":"mneme://personal/contacts/jane.md","name":"jane.md","isDir":false,"depth":2}]}"##)]
     async fn tree(&self, Parameters(p): Parameters<TreeParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.tree(p).await.map_err(to_mcp)?)
+    }
+
+    #[tool(description = r##"Whether a file or folder exists, with its size and time of change (≈ stat). A {root} or {root}/{path}; links inside the root are followed. Not found is {exists:false}; a root that is not ready is an error. mtime is RFC 3339 UTC with nanoseconds: compare it as a string. Example: stat {"path":"personal/contacts/jane.md"} → {"exists":true,"isDir":false,"size":64,"mtime":"2026-06-13T10:15:30.123456700Z"}"##)]
+    async fn stat(&self, Parameters(p): Parameters<StatParams>) -> std::result::Result<CallToolResult, McpError> {
+        structured(self.state.stat(p).await.map_err(to_mcp)?)
     }
 
     #[tool(description = r##"Daily-log timeline (log-tagged docs under log/, date parsed from filename), newest first; subtree/tags/from/to filter. Example: timeline {"subtree":"personal"} → {"entries":[{"uri":"mneme://personal/log/2026/2026-06-13.md","title":"2026-06-13","date":"2026-06-13","tags":["log"]}]}"##)]
@@ -162,7 +202,7 @@ impl MnemeServer {
     #[tool(description = r##"Remove a root by name. Works also for a root that is not ready. Its .mneme index folder is deleted, but not for an unavailable root (the index is derived — re-add the folder to rebuild it). Example: remove_root {"root":"personal"} → "ok""##)]
     async fn remove_root(&self, Parameters(p): Parameters<RemoveRootParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.remove_root(p).await.map_err(to_mcp)?;
-        Ok(ok_text())
+        Ok(ok_text(None))
     }
 
     #[tool(description = r##"List registered roots with their state (ready, opening, noIndex, unavailable) and, when not ready, the reason. Example: list_roots {} → {"roots":[{"name":"personal","folder":"C:/Users/me/personal","state":"ready"}]}"##)]
@@ -175,7 +215,7 @@ impl MnemeServer {
         structured(self.state.root_config(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Reconcile the index with the files; path scopes to a {root}. A root that is not ready is opened again first. Cancellable, emits progress notifications (send a progressToken), returns per-root stats. Example: reindex {"path":"personal"} → {"roots":[{"name":"personal","scanned":1,"indexed":0,"refreshed":0,"skipped":1,"vectorized":0,"deleted":0,"errors":0}]}"##)]
+    #[tool(description = r##"Reconcile the index with the files and wait until they are scanned and embedded; path scopes to a {root}. A root that is not ready is opened again first. Cancellable, emits progress notifications at least every 5 s (send a progressToken), returns per-root stats: errors counts files and documents that could not be indexed or embedded. Example: reindex {"path":"personal"} → {"roots":[{"name":"personal","scanned":1,"indexed":0,"refreshed":0,"skipped":1,"vectorized":0,"deleted":0,"errors":0}]}"##)]
     async fn reindex(
         &self,
         Parameters(p): Parameters<ReindexParams>,
@@ -185,28 +225,32 @@ impl MnemeServer {
         // when the client sends notifications/cancelled (ctx.ct).
         let token = ctx.meta.get_progress_token();
         let peer = ctx.peer.clone();
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        let pump = tokio::spawn(async move {
-            while let Some((root, p)) = rx.recv().await {
-                if let Some(tok) = token.clone() {
-                    let p: crate::indexer::ReindexProgress = p;
-                    let _ = peer
-                        .notify_progress(ProgressNotificationParam {
-                            progress_token: tok,
-                            progress: p.processed as f64,
-                            total: Some(p.total as f64),
-                            message: Some(format!("{root}: {}", p.phase.as_str())),
-                        })
-                        .await;
-                }
-            }
-        });
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let progress = tokio::spawn(pump(rx, PROGRESS_REPEAT, async move |item: Option<&(String, ReindexProgress)>| {
+            let Some(token) = token.clone() else { return };
+            let (progress, total, message) = match item {
+                Some((root, p)) => (
+                    p.processed as f64,
+                    Some(p.total as f64),
+                    format!("{root}: {}", p.phase.as_str()),
+                ),
+                None => (0.0, None, Phase::Scanning.as_str().to_string()),
+            };
+            let _ = peer
+                .notify_progress(ProgressNotificationParam {
+                    progress_token: token,
+                    progress,
+                    total,
+                    message: Some(message),
+                })
+                .await;
+        }));
         let result = self.state.reindex(p, ctx.ct.clone(), tx).await.map_err(to_mcp)?;
-        let _ = pump.await;
+        let _ = progress.await;
         structured(result)
     }
 
-    #[tool(description = r##"Roots, index inventory (versioned DB path + size), model, and document counts. Each root has `state` and, when something is wrong, `error`. Example: status {} → {"roots":[{"name":"personal","folder":"C:/Users/me/personal","state":"ready","docCount":1,"model":"gte-multilingual-base","precision":"int8","schemaVer":2,"indexPath":"C:/Users/me/personal/.mneme/gte-multilingual-base-int8/index-v2.db","indexBytes":4096}],"model":{"name":"gte-multilingual-base","precision":"int8","complete":true}}"##)]
+    #[tool(description = r##"Roots, index inventory (versioned DB path + size), model, and document counts. Each root has `state` and, when something is wrong, `error`; `reindex` is the latest indexing progress, with `errors` (files and documents with a problem) and `error` (the last one). `model.engine` is missing, idle (not loaded yet), loading, loaded or failed, with the reason in `engineError`; `model.download` has a failed download's reason in `error`. The counts of a root whose folder does not answer within 1 s are the last known ones. Example: status {} → {"roots":[{"name":"personal","folder":"C:/Users/me/personal","state":"ready","docCount":1,"model":"gte-multilingual-base","precision":"int8","schemaVer":2,"indexPath":"C:/Users/me/personal/.mneme/gte-multilingual-base-int8/index-v2.db","indexBytes":4096}],"model":{"name":"gte-multilingual-base","precision":"int8","complete":true}}"##)]
     async fn status(&self) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.status().await.map_err(to_mcp)?)
     }
@@ -214,10 +258,10 @@ impl MnemeServer {
     #[tool(description = r##"Delete a stale/inactive versioned index DB (refuses the active one); identify it by the modelId + schemaVer from status. Example: index_delete {"root":"personal","modelId":"gte-multilingual-base-int8","schemaVer":1} → "ok""##)]
     async fn index_delete(&self, Parameters(p): Parameters<IndexDeleteParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.index_delete(p).await.map_err(to_mcp)?;
-        Ok(ok_text())
+        Ok(ok_text(None))
     }
 
-    #[tool(description = r##"Download/verify the configured embedding model into the cache (enables vector/hybrid search). Returns immediately and downloads in the background; poll wiki_status.model (download.{phase,bytesDone,bytesTotal}, and complete=true when done) for progress. Calling again while a download is in flight is a no-op. Example: model_update {} → {"name":"gte-multilingual-base","precision":"int8","version":"1","complete":false,"files":[...],"download":{"phase":"downloading","bytesDone":12345678,"bytesTotal":357000000}}"##)]
+    #[tool(description = r##"Download/verify the configured embedding model into the cache (enables vector/hybrid search). Returns immediately and downloads in the background; poll status (model.download.{phase,bytesDone,bytesTotal,error}, model.engine) for progress. A second call during a download starts nothing. Afterwards every root is indexed again for vectors. Example: model_update {} → {"name":"gte-multilingual-base","precision":"int8","version":"1","complete":false,"files":[...],"download":{"phase":"downloading","bytesDone":12345678,"bytesTotal":357000000}}"##)]
     async fn model_update(&self, Parameters(p): Parameters<ModelUpdateParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.model_update(false, p.model).await.map_err(to_mcp)?)
     }
@@ -343,32 +387,167 @@ pub fn serve(cfg: Config, config_path: PathBuf, bind: &str, port: u16) -> crate:
         .enable_all()
         .build()?;
     let bind = bind.to_string();
-    rt.block_on(async move {
+    let served = rt.block_on(async move {
         let state = ServerState::new(cfg, config_path)?;
         // Start the watcher→subscriber fan-out (US-670) now that we're inside the tokio runtime.
         state.spawn_fanout();
-        let service = StreamableHttpService::new(
-            {
-                let state = Arc::clone(&state);
-                move || Ok(MnemeServer::new(Arc::clone(&state)))
-            },
-            LocalSessionManager::default().into(),
-            // Any request carrying an Origin is a browser page; agent clients send none. Allowing
-            // only this server's own origin refuses every browser Origin. Host is already
-            // restricted to loopback by rmcp's default allowed_hosts.
-            StreamableHttpServerConfig::default()
-                .with_allowed_origins([format!("http://{bind}:{port}")]),
-        );
-        let app = axum::Router::new().nest_service("/mcp", service);
-        let listener = tokio::net::TcpListener::bind((bind.as_str(), port)).await?;
+        let listener = TcpListener::bind((bind.as_str(), port)).await?;
         // The single allowed stdout line — the spawner (Persephone) waits for it before connecting.
         println!("listening on {bind}:{port}");
         tracing::info!("mneme MCP server listening on {bind}:{port}/mcp");
-        axum::serve(listener, app)
-            .with_graceful_shutdown(async {
-                let _ = tokio::signal::ctrl_c().await;
-            })
-            .await?;
-        Ok::<(), MnemeError>(())
-    })
+        let stop = CancellationToken::new();
+        let ctrl_c = stop.clone();
+        tokio::spawn(async move {
+            let _ = tokio::signal::ctrl_c().await;
+            ctrl_c.cancel();
+        });
+        serve_until(listener, state, format!("http://{bind}:{port}"), stop).await
+    });
+    // A blocking call, such as one on a dead share, does not keep the process.
+    rt.shutdown_timeout(RUNTIME_GRACE);
+    served
+}
+
+/// Serve on `listener` until `stop` is cancelled, then at most [`SHUTDOWN_GRACE`] longer.
+async fn serve_until(
+    listener: TcpListener,
+    state: Arc<ServerState>,
+    origin: String,
+    stop: CancellationToken,
+) -> crate::error::Result<()> {
+    let service = StreamableHttpService::new(
+        {
+            let state = Arc::clone(&state);
+            move || Ok(MnemeServer::new(Arc::clone(&state)))
+        },
+        LocalSessionManager::default().into(),
+        // Any request carrying an Origin is a browser page; agent clients send none. Allowing
+        // only this server's own origin refuses every browser Origin. Host is already
+        // restricted to loopback by rmcp's default allowed_hosts. The token ends the open
+        // streams, which would else keep the graceful shutdown waiting.
+        StreamableHttpServerConfig::default()
+            .with_allowed_origins([origin])
+            .with_cancellation_token(stop.child_token()),
+    );
+    let app = axum::Router::new().nest_service("/mcp", service);
+    let signal = stop.clone();
+    let server = axum::serve(listener, app).with_graceful_shutdown(async move {
+        signal.cancelled().await;
+        // Answers waiting `reindex` calls; on a thread, as stopping a watcher can block.
+        std::thread::spawn(move || state.shutdown());
+    });
+    tokio::select! {
+        served = server.into_future() => served?,
+        _ = async {
+            stop.cancelled().await;
+            tokio::time::sleep(SHUTDOWN_GRACE).await;
+        } => {}
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+
+    use crate::config::ModelConfig;
+    use crate::embed::EmbedWorker;
+    use crate::roots::{RootsMode, Timing};
+
+    use super::*;
+
+    /// A server without roots; its config file is never written.
+    fn state() -> Arc<ServerState> {
+        // `CARGO_TARGET_TMPDIR` exists only for integration tests.
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/tmp/serve");
+        std::fs::create_dir_all(&dir).unwrap();
+        let cfg = Config {
+            model: ModelConfig { path: Some(dir.join("models")), ..Default::default() },
+            ..Default::default()
+        };
+        let embed = EmbedWorker::start_with(None);
+        ServerState::with_embed(cfg, dir.join("mneme.toml"), RootsMode::Serve, Timing::default(), embed)
+            .unwrap()
+    }
+
+    /// Send one request and return the connection with the start of its answer.
+    fn request(port: u16, head: &str, body: &str) -> (TcpStream, String) {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let request = format!(
+            "{head} /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept: application/json, text/event-stream\r\n\
+             Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len(),
+        );
+        stream.write_all(request.as_bytes()).unwrap();
+        let mut answer = String::new();
+        let mut buffer = [0; 1024];
+        while !answer.contains("\r\n\r\n") {
+            let read = stream.read(&mut buffer).unwrap();
+            assert!(read > 0, "{answer}");
+            answer.push_str(&String::from_utf8_lossy(&buffer[..read]));
+        }
+        (stream, answer)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn serve_ends_with_an_open_stream() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let stop = CancellationToken::new();
+        let origin = format!("http://127.0.0.1:{port}");
+        let server = tokio::spawn(serve_until(listener, state(), origin, stop.clone()));
+
+        let stream = tokio::task::spawn_blocking(move || {
+            let initialize = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}"#;
+            let (_, answer) = request(port, "POST", initialize);
+            let session = answer
+                .lines()
+                .filter_map(|line| line.split_once(':'))
+                .find(|(name, _)| name.eq_ignore_ascii_case("mcp-session-id"))
+                .map(|(_, value)| value.trim().to_string())
+                .expect("a session id");
+            let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let get = format!(
+                "GET /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept: text/event-stream\r\nMcp-Session-Id: {session}\r\n\r\n"
+            );
+            stream.write_all(get.as_bytes()).unwrap();
+            let mut buffer = [0; 1024];
+            let read = stream.read(&mut buffer).unwrap();
+            let head = String::from_utf8_lossy(&buffer[..read]).into_owned();
+            assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+            stream
+        })
+        .await
+        .unwrap();
+
+        stop.cancel();
+        // Under the grace time: the stream itself has to end.
+        tokio::time::timeout(SHUTDOWN_GRACE - Duration::from_secs(1), server)
+            .await
+            .expect("serve did not end")
+            .unwrap()
+            .unwrap();
+        drop(stream);
+    }
+
+    #[tokio::test]
+    async fn pump_repeats_while_silent() {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let (seen_tx, mut seen) = tokio::sync::mpsc::unbounded_channel();
+        let pumping = tokio::spawn(pump(rx, Duration::from_millis(20), async move |item: Option<&u32>| {
+            let _ = seen_tx.send(item.copied());
+        }));
+        let mut next = async || {
+            tokio::time::timeout(Duration::from_secs(5), seen.recv()).await.unwrap().unwrap()
+        };
+        assert_eq!(next().await, None, "before the first item");
+        tx.send(7).unwrap();
+        while next().await != Some(7) {}
+        assert_eq!(next().await, Some(7), "the last one again");
+        drop(tx);
+        tokio::time::timeout(Duration::from_secs(5), pumping).await.unwrap().unwrap();
+    }
 }

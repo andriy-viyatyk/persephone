@@ -16,10 +16,9 @@ Azure container build context.
 > engine (ONNX Runtime, CPU): chunks are embedded into `chunks_vec`, and `search` serves `text`
 > (FTS5 `bm25`), `vector` (KNN), and `hybrid` (FTS + KNN fused with Reciprocal Rank Fusion — the
 > default) modes. FTS works with no model present; `vector`/`hybrid` degrade to text (with a note)
-> until the embedding model is provisioned. A dedicated embedding worker + priority queue
-> (interactive query/edit embeds preempt bulk reindex), a WAL writer + read-only connection pool
-> per root, and a cancellable, progress-emitting, single-flight reindex job keep search and edit
-> responsive during a bulk reindex.
+> until the embedding model is provisioned. One embedding thread (queries go first), a WAL writer
+> + read-only connection pool per root, and one indexing worker per root keep search and edit
+> responsive while documents are embedded.
 
 ## Build & test
 
@@ -36,7 +35,7 @@ with `cargo` directly during development.
 
 ```bash
 mneme status                # load config, list roots + indexable file counts + model status
-mneme reindex [path?]       # reconcile the index with the files (sync); path "{root}" scopes
+mneme reindex [path?]       # bring the index up to the files and wait; path "{root}" scopes
 mneme watch                 # watch every root + reconcile on change (runs until Ctrl-C)
 mneme serve [--port N]      # run the MCP server (Streamable HTTP, loopback /mcp) — text-search mode
 mneme model-update          # download/verify the configured embedding model
@@ -54,7 +53,7 @@ mneme --config <path>       # explicit config file (else $MNEME_CONFIG, else the
 spawner waits for it — and logs to stderr. Connect MCP Inspector or a Claude chat to
 `http://127.0.0.1:<port>/mcp` to drive it.
 
-Tools: file-like `read`/`write`/`upload`/`edit`/`delete`/`mkdir`/`rename`/`glob`/`grep`
+Tools: file-like `read`/`write`/`upload`/`edit`/`delete`/`mkdir`/`rename`/`glob`/`grep`/`stat`
 (these present the **whole root** like a filesystem — every file, markdown or not, only `.mneme/`
 hidden; `include`/`ignore` configure indexing/search, not file visibility. `read` returns
 images (png/jpg/gif/webp) as a viewable picture and other binary as a notice; `upload` stores a
@@ -63,17 +62,19 @@ recursively**, permanently, and refuses a whole root; `mkdir` creates an empty f
 file or folder, refuses any existing destination, allows a change of letter case only and works between roots
 on one drive (the index follows). `grep` scans text
 files only (binary skipped) and adds `tags`/`dateRange` metadata filters over `.md` docs + a `-n`
-line-number toggle); `search` (`mode` `text` | `vector` | `hybrid`, default `hybrid`; `vector`/`hybrid`
+line-number toggle). `glob` and `grep` name what they cannot read in `skipped`; `stat` says whether a file or
+folder exists, with its size and time of change; `search` (`mode` `text` | `vector` | `hybrid`, default `hybrid`; `vector`/`hybrid`
 degrade to text with a note when no model is provisioned); views `tree` (lists directories incl.
 empty ones)/`timeline`/`tags`;
 management `add_root`/
 `remove_root` (also deletes the root's `.mneme` index folder, except for an unavailable root)/`list_roots`/`reindex`/`status`/`index_delete`/
-`model_update` (downloads/verifies the configured model — synchronous, may take minutes on
-first run). Resources: documents/attachments at `mneme://{root}/{path}` (text or base64 blob), the
+`model_update` (downloads and verifies the configured model in the background; `status` shows the
+progress). Resources: documents/attachments at `mneme://{root}/{path}` (text or base64 blob), the
 agent guide at `mneme://guide`, and a JSON `status` snapshot at `mneme://status`. Resource
 subscriptions are advertised (`resources.subscribe` + `listChanged`): subscribe to a document URI
 and the always-on watcher emits `notifications/resources/updated { uri }` when that file changes on
-disk; add/remove/rename emit `notifications/resources/list_changed`.
+disk; add/remove/rename emit `notifications/resources/list_changed`. A folder that is created, moved or deleted
+also sends `resources/updated` for the subscribed documents below it.
 
 `write`, `upload` and `edit` replace a file in one step (a temporary file beside it, then a rename), one change
 per root at a time. `read` shows UTF-8 only; `edit` needs UTF-8, matches CRLF and LF alike and keeps the file's
@@ -95,12 +96,18 @@ mneme status                # also shows model dir + complete: true/false
 ```
 
 The provisioner:
-- Downloads each file to `<dest>.part`, feeding a SHA-256 hasher as bytes arrive.
-- Sends `Range: bytes=<offset>-` if a `.part` already exists (resume support).
-- If the server returns 200 instead of 206 (ignores Range), discards the stale `.part` and
-  restarts from byte 0.
-- On completion verifies SHA-256; on mismatch deletes `.part` and returns an error.
-- On success renames `.part` → final path (atomic on Windows via `MoveFileEx`/`rename`).
+- Downloads each file to `<dest>.part` and continues a `.part` with `Range: bytes=<offset>-`. A 200
+  answer, a 416 or a range from another position starts again from byte 0.
+- Gives up after 30 s without a connection, without an answer or without a byte of the body. A
+  download that stops keeps its `.part`, and the next try continues it.
+- Verifies the SHA-256 of the finished `.part` and renames it only when it is the pinned one; else it
+  deletes it. A complete `.part` whose rename was refused is checked and renamed without a request.
+- Treats `bytes` of `assets/models.json` as an estimate: it feeds the progress bar, and a file of
+  more than twice that is refused. The URL, the hash and the check cannot be set by any config.
+
+A loaded model's files are hashed once per size and time of change. `status` reads no content: a
+file that is there counts as verified until a hash check said otherwise (the CLI `mneme status`
+does check).
 
 Cache layout:
 ```
@@ -143,14 +150,18 @@ rowid). `search` then offers three modes:
 
 Results are one row per document (best chunk wins the snippet) and **returned best-first** — the
 `score` field is a mode-dependent ranking scalar, so rely on order, not the number. When the model
-is not provisioned, `vector`/`hybrid` degrade to text results with a `note`.
+is not provisioned or cannot be loaded, `vector`/`hybrid` degrade to text results with a `note`.
 
-Embedding happens **inline** under the per-root index lock: a first-time bulk reindex is slow (the
-dedicated worker + priority queue + progress notifications that make it responsive are described in
-[Concurrency & responsiveness](#concurrency--responsiveness)); incremental single-document embeds
-are fast. If the model is provisioned *after* a root
-was already indexed, the next reconcile **backfills** vectors for the existing documents (the
-mtime+size fast-path still re-embeds a document that has no vectors yet) — no full rebuild.
+Vectors are made in the background by the root's indexing worker, a few chunks at a time, after the
+document rows are written: text search is current first, vector search a moment later. Each batch is
+stored, so a restart or a cancel keeps what is done, and a model that arrives *after* a root was
+indexed (`model_update`, the CLI or a copy by hand) is used without a restart: the next pass or vector
+search finds it, and the missing vectors are made — no full rebuild.
+
+A document that cannot be embedded costs only itself: it is counted in `errors` and not tried again
+until it changes, a `reindex` is asked for or the service starts again (five failures in a row are a
+failure of the engine, and the pass ends with an error). A pass that failed, or met a file or folder
+that it could not read, is repeated by itself: after 30 s, then doubling up to 30 min.
 
 ```bash
 mneme embed  "how do I cancel my subscription" --query   # → provider, dims=768, L2-norm≈1, sample
@@ -159,28 +170,31 @@ mneme search "how do I cancel my subscription"           # ranked hits (--mode t
 
 ## Concurrency & responsiveness
 
-Embedding is CPU-bound and serialized behind one model session, so Mneme must keep search and
-edit prompt while a bulk reindex runs. Three pieces cooperate:
+Embedding is CPU-bound and serialized behind one model session, and can run for hours on a large
+root. Search, edits and changes on disk do not wait for it:
 
-- **One embedding worker + priority queue.** A dedicated thread (`embed/worker.rs`) owns the model
-  session and drains two lanes: an unbounded **interactive** lane (a search query, a just-edited
-  doc) and a bounded **bulk** lane (reindex batches → backpressure). It serves all queued
-  interactive jobs before each bulk job, so an interactive embed's worst-case wait during a
-  reindex is one in-flight bulk batch. Submit through the cloneable `EmbedHandle`; with no model
-  provisioned every embed returns `None` and callers degrade to FTS.
+- **One embedding thread, two lanes.** `embed/worker.rs` owns the model session. It serves all queued
+  **queries** before the next **passage** batch (8 chunks). A caller can leave: a search after 10 s
+  (it answers by text, with a note), an indexing pass when it is cancelled; its job is skipped.
+  Without a usable model every embed returns `None` and callers degrade to FTS; a failed load is tried
+  again when the model's files change or after `model_update`. The model uses half of the logical
+  processors.
 - **WAL writer + read-only pool per root.** `index/pool.rs`'s `RootIndex` pairs the single writer
   (`Mutex<IndexDb>`) with a small pool of read-only connections over the same WAL DB. Searches and
   `status` read from the pool — concurrently with the writer, seeing the last committed
-  snapshot (eventually consistent during a reindex). `sqlite-vec` is a process-global
-  auto-extension, so KNN works on pooled readers too.
-- **Cancellable, single-flight reindex job.** `indexer/job.rs`'s `JobManager` runs the two-phase
-  `reconcile_job` (scan/upsert under brief per-file writer locks → embed off the lock on the
-  worker → write vectors in brief locked batches). `reindex` runs a fresh pass and streams
-  MCP progress notifications (when the client sends a `progressToken`); the client's
-  `notifications/cancelled` (`ctx.ct`) stops it cleanly mid-pass — already-written vectors persist
-  and a follow-up reconcile finishes the remainder idempotently. The watcher and the deferred
-  startup reconcile trigger **coalesced** passes (a burst collapses to one extra pass); `status`
-  reports each root's latest `{phase, processed, total}` snapshot.
+  snapshot. `sqlite-vec` is a process-global auto-extension, so KNN works on pooled readers too.
+- **One indexing worker per root.** `indexer/job.rs` runs at most one thread per root, which the
+  watcher, the startup, filter changes, file operations and `reindex` only ask. A pass scans and
+  writes the rows, then embeds; between two batches it takes new requests and scans again, after
+  embedding at least as long as its last scan took (at most 10 s). `reindex` waits for its pass,
+  streams MCP progress (at least every 5 s when the client sends a `progressToken`) and leaves at
+  once on `notifications/cancelled`. `status` shows each root's latest
+  `{phase, processed, total, errors, error}`.
+- **File operations** update the text rows in the same call; only vectors are made later. A renamed
+  folder keeps its rows and vectors. A failed index step does not fail the operation: the answer names
+  it in a second text block.
+
+`serve` ends within a few seconds after Ctrl-C, also during a scan, an embedding or a waiting `reindex`.
 
 ## Crate-wide invariants
 
@@ -205,18 +219,20 @@ src/
 ├─ config.rs      Config + figment load (file + env + flags)
 ├─ embed/         Embedding engine — ort session + tokenizer, CPU
 │  ├─ mod.rs      Embedder trait, OnnxEmbedder (load/encode/CLS-pool/L2-normalize), EP selection,
-│  │              LazyEmbedder (shared build-once cell for the index + search paths)
-│  └─ worker.rs   EmbedWorker thread + EmbedHandle — priority queue (interactive > bulk)
+│  │              LazyEmbedder (loads the model when it is there; engine state)
+│  └─ worker.rs   EmbedWorker thread + EmbedHandle — two lanes (queries > passages)
 ├─ error.rs       MnemeError
 ├─ model/         Model provisioner — download/verify embedding model files
-│  └─ mod.rs      manifest, cache_base, model_dir, download_file, provision, status
+│  ├─ mod.rs      manifest, cache_base, model_dir, status types
+│  ├─ store.rs    ModelStore: the configured model's files, remembered hash checks, provision
+│  └─ download.rs one file: request, resume, silence limit, verify, rename
 ├─ store/         Document Store
 │  ├─ mod.rs      read/write/edit/delete/read_bytes/list/glob/grep over roots
 │  ├─ address.rs  {root}/{path} parsing + the one check of a path segment
 │  ├─ resolve.rs  the real path inside the root and the disk spelling (the index key)
 │  ├─ replace.rs  the one writer (temporary file + rename), temporary names
 │  ├─ text.rs     UTF-8, another encoding or binary
-│  ├─ walk.rs     include-allowlist + ignore-rules walk (the `ignore` crate)
+│  ├─ walk.rs     the index walk and the file tools' walk; unreadable entries
 │  ├─ glob.rs     glob (globset)
 │  ├─ grep.rs     grep streaming regex scan + output modes
 │  └─ edit.rs     string-replace edit
@@ -233,20 +249,22 @@ src/
 ├─ index/         per-root SQLite index (bundled SQLite + FTS5 + sqlite-vec)
 │  ├─ mod.rs      IndexDb — open_or_create / open_readonly / meta / upsert / delete / doc_state;
 │  │              search_text (FTS) / search_vector (KNN) / search_hybrid (RRF);
-│  │              chunk_texts_for + write_chunk_vectors (embed split)
+│  │              chunks_without_vectors + write_chunk_vectors; delete_below / move_below
 │  ├─ open.rs     create / verify / move a damaged database aside
 │  ├─ pool.rs     RootIndex (Mutex writer + read-only ReadPool over the WAL DB)
 │  ├─ schema.rs   DDL + SCHEMA_VERSION + sqlite-vec auto-extension registration
 │  ├─ vector.rs   f32 BLOB packing + Reciprocal Rank Fusion (rrf_merge)
 │  └─ path.rs     versioned path + modelId + .mneme/.gitignore
 ├─ indexer/       keeps the index in sync with the files
-│  ├─ mod.rs      reconcile_root (sync, inline embed) / reconcile_job (2-phase, off-lock embed,
-│  │              cancellable + progress) / index_one / single_doc_index
-│  └─ job.rs      JobManager — single-flight per root, progress snapshots, cancellation
+│  ├─ mod.rs      scan (walk → rows) / index_one / reindex_file
+│  └─ job.rs      the root's worker: requests, passes, embedding, waiters, retry
 ├─ watcher/       always-on debounced notify watcher per root
-│  └─ mod.rs      RootWatcher (requests a coalesced pass on change; .mneme self-trigger guard)
+│  └─ mod.rs      RootWatcher (requests a pass on change; .mneme self-trigger guard)
 └─ mcp/           MCP server (sole interface) — Streamable HTTP, loopback
    ├─ mod.rs      ServerState (tool logic, spawn_blocking) + serve glue
+   ├─ index_follow.rs  the index rows after a file operation
+   ├─ model_tools.rs  model_update (the download job) and status.model
+   ├─ last_known.rs  status reads with a time limit
    ├─ root_tools.rs  list_roots / add_root / remove_root / root_config / reindex / status / index_delete
    ├─ server.rs   MnemeServer — rmcp tool_router + ServerHandler (resources)
    ├─ params.rs   tool request types (Deserialize + JsonSchema)
@@ -274,9 +292,9 @@ A damaged database (not a database, corrupt, tables or `meta` incomplete, anothe
 renamed with its `-wal`/`-shm` to `<name>.<UTC time>.bad` and built again; the new set and one older are
 kept. A database that is busy, locked or unreadable is never moved.
 
-The index is kept current by the **indexer**: a reconcile (walk → mtime+size fast-path →
-content-hash dedup → index new / re-process changed / drop deleted) runs synchronously
-(`mneme reindex`) and as a deferred, non-blocking job shortly after start, while an always-on
-debounced `notify` **watcher** wakes a reconcile whenever files change on disk outside Mneme.
+The index is kept current by the **indexer**: a scan (walk → mtime+size fast-path → content-hash
+dedup → index new / re-process changed / drop deleted) followed by embedding, on the root's worker.
+It is asked for by `reindex`, shortly after start, and by an always-on debounced `notify` **watcher**
+whenever files change on disk outside Mneme.
 
 See [`mneme.example.toml`](mneme.example.toml) for the documented config.

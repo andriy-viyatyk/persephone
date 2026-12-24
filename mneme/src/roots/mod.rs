@@ -22,7 +22,7 @@ use crate::config::{default_include, ModelConfig, RootConfig};
 use crate::embed::{EmbedHandle, EmbedWorker};
 use crate::error::{MnemeError, Result};
 use crate::index::RootIndex;
-use crate::indexer::{JobManager, ReconcileStats, ReindexProgress};
+use crate::indexer::{ReconcileStats, ReindexProgress};
 use crate::mcp::subscriptions::WatchNotifier;
 use crate::store::walk::validate_filters;
 
@@ -40,6 +40,11 @@ pub const NO_INDEX_RETRY: Duration = Duration::from_secs(30);
 pub const STARTUP_PASS_DELAY: Duration = Duration::from_secs(5);
 /// Longest wait for a cancelled pass.
 pub const PASS_STOP_WAIT: Duration = Duration::from_secs(10);
+/// First repeat of a pass with problems (no file event tells that a lock is gone); then the delay
+/// doubles.
+pub const PASS_RETRY: Duration = Duration::from_secs(30);
+/// Longest delay between those repeats.
+pub const PASS_RETRY_MAX: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Debug, Clone, Copy)]
 pub struct Timing {
@@ -48,6 +53,8 @@ pub struct Timing {
     pub no_index_retry: Duration,
     pub startup_pass_delay: Duration,
     pub pass_stop_wait: Duration,
+    pub pass_retry: Duration,
+    pub pass_retry_max: Duration,
 }
 
 impl Default for Timing {
@@ -58,6 +65,8 @@ impl Default for Timing {
             no_index_retry: NO_INDEX_RETRY,
             startup_pass_delay: STARTUP_PASS_DELAY,
             pass_stop_wait: PASS_STOP_WAIT,
+            pass_retry: PASS_RETRY,
+            pass_retry_max: PASS_RETRY_MAX,
         }
     }
 }
@@ -105,7 +114,6 @@ impl Roots {
             timing: options.timing,
             embed,
             _worker: worker,
-            jobs: JobManager::new(),
             cancel: CancellationToken::new(),
             notifier: options.notifier,
         });
@@ -291,14 +299,14 @@ impl Roots {
         self.list.write().unwrap_or_else(|p| p.into_inner()).retain(|r| r.id != root.id);
         let (kind, index, watcher) = lifecycle::retire(&root);
         drop(ops);
+        root.job.stop(name, "root removed");
         // Outside `ops`: stopping waits for the watcher's thread.
         if let Some(watcher) = watcher {
             watcher.stop();
         }
 
         let limit = self.ctx.timing.pass_stop_wait;
-        let stopped = self.ctx.jobs.cancel_and_wait(root.id, limit);
-        self.ctx.jobs.forget(root.id);
+        let stopped = root.job.wait_idle(limit);
         drop(index);
         if !matches!(kind, RootStateKind::Ready | RootStateKind::NoIndex) {
             return Ok(());
@@ -337,13 +345,14 @@ impl Roots {
         }
         root.store_filters(cfg.include.clone(), cfg.ignore.clone());
         drop(ops);
+        // After the filters are stored: no scan with the old ones survives.
         if root.state().0 == RootStateKind::Ready {
-            root.request_pass();
+            root.job.restart(&root);
         }
         Ok(cfg)
     }
 
-    /// One foreground indexing pass. A root that is not ready is opened first; when that fails
+    /// Ask for an indexing pass and wait for it. A root that is not ready is opened first; when that fails
     /// the error says why.
     pub fn reindex(
         &self,
@@ -369,7 +378,16 @@ impl Roots {
             // Its thread starts the watcher.
             let _ = root.wake.send(());
         }
-        self.ctx.jobs.reconcile_blocking(&root, cancel, on_progress)
+        root.job.request_and_wait(&root, cancel, on_progress)
+    }
+
+    /// Ask every root that can run one for a pass.
+    pub fn request_pass_all(&self) {
+        for root in self.all() {
+            if root.state().0 == RootStateKind::Ready {
+                root.request_pass();
+            }
+        }
     }
 
     pub fn embed_handle(&self) -> EmbedHandle {
@@ -387,6 +405,10 @@ impl Roots {
     /// is blocked on a dead share ends when its call returns.
     pub fn shutdown(&self) {
         self.ctx.cancel.cancel();
+        // Waiting callers first: stopping a watcher can block.
+        for root in self.all() {
+            root.job.stop(root.name(), "shutting down");
+        }
         for root in self.all() {
             let (_, index, watcher) = lifecycle::retire(&root);
             if let Some(watcher) = watcher {

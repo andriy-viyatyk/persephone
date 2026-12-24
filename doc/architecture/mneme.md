@@ -17,10 +17,13 @@ files on disk are the source of truth; the SQLite index is a derived, rebuildabl
   and the `[[roots]]` config. A bad root does not stop the service: it has a state (`opening`, `ready`, `noIndex`,
   `unavailable`) and a reason. The Document Store alone changes files: one change per root at a time, each complete or
   not made, never outside the root. The renderer shows the root state and does not list a root that cannot serve files.
+  Each root's indexing worker (`IndexJob`) alone runs passes; `index_follow` updates the text rows after a file
+  operation. `ModelStore` owns the model files and their hash checks, `LazyEmbedder` loads the model when it is there,
+  `last_known` bounds the disk reads of `status`, and `walk_tree` is the one walk of the file tools.
 - **Tools, resources, search modes and index layout** are in the crate's [README](../../mneme/README.md#mcp-surface).
   `resources/read` answers with text for a UTF-8 file and with a base64 blob for anything else.
 - **Persephone-side integration (renderer).** Content flows through the standard delivery pipeline: `MnemeProvider`
-  reads/writes/edits a document over the shared connection (with live-refresh), and `MnemeTreeProvider` browses a
+  reads/writes/edits a document over the shared connection (with live-refresh; `stat` asks the service), and `MnemeTreeProvider` browses a
   root like a filesystem. They back two link schemes — `mneme://{root}/{path}` for documents/attachments and
   `mneme-folder://` for a root. The UI surface is a config & monitoring editor (roots, include/ignore, reindex
   progress, model update, log), a root **search** editor with an Explorer-like sidebar tree (create/rename/delete,

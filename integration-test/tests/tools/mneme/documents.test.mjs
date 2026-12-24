@@ -5,7 +5,7 @@ import { isWindows } from "../../../../src/shared/platform.ts";
 import { test } from "../../../lib/context.mjs";
 import { dialogText, moveToTrashLabel } from "../../helpers/sidebar-helpers.mjs";
 import {
-    connectAgent, findTreeRowRef, freshFolder, listFolder, mustCall, openRootPage, removeFolder, tool, withMneme,
+    connectAgent, findTreeRowRef, freshFolder, listFolder, mustCall, openRootPage, removeFolder, tool, withRoot,
     writeFile,
 } from "./helpers.mjs";
 
@@ -22,20 +22,6 @@ const UKRAINIAN_TEXT = [
 ].join("\n");
 const ADDED_LINE = "Дописаний рядок: сусіди принесли саджанці вишні.\n";
 
-/** A root made for one test, removed after Mneme stopped. */
-async function withRoot(ctx, rootName, seed, body) {
-    const folder = await freshFolder(ctx, `e273/${rootName}/root`);
-    try {
-        await seed(folder);
-        await withMneme(ctx, async (mneme) => {
-            await mneme.addRoot(rootName, folder);
-            await body({ ...mneme, folder });
-        });
-    } finally {
-        await removeFolder(ctx.fixture(`e273/${rootName}`)).catch(() => {});
-    }
-}
-
 async function parallelEdits(ctx) {
     const rootName = "e273-parallel";
     const numbers = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
@@ -44,7 +30,7 @@ async function parallelEdits(ctx) {
     const documents = ["one", "two", "three", "four"];
     const content = `${numbers.map((n) => `marker-${n}: old`).join("\n")}\n\n${filler}`;
 
-    await withRoot(ctx, rootName, async (folder) => {
+    await withRoot(ctx, "e273", rootName, async (folder) => {
         for (const name of documents) await writeFile(path.join(folder, "notes", `${name}.md`), content);
     }, async ({ agent, folder }) => {
         const second = await connectAgent();
@@ -77,7 +63,7 @@ async function parallelEdits(ctx) {
 
 /** The agent's edit of an ASCII word in a document that is not UTF-8 is refused and changes no byte. */
 async function editOfOtherEncoding(ctx, rootName, bytes) {
-    await withRoot(ctx, rootName, (folder) => writeFile(path.join(folder, "garden.md"), bytes), async ({ agent, folder }) => {
+    await withRoot(ctx, "e273", rootName, (folder) => writeFile(path.join(folder, "garden.md"), bytes), async ({ agent, folder }) => {
         const answer = await tool(agent, "edit", { path: `${rootName}/garden.md`, old_string: "word", new_string: "term" });
         const unchanged = fs.readFileSync(path.join(folder, "garden.md")).equals(bytes);
         ctx.expect({ accepted: answer.ok, unchanged }).toEqual({ accepted: false, unchanged: true });
@@ -88,7 +74,7 @@ async function editOfOtherEncoding(ctx, rootName, bytes) {
 /** The user opens the document from the Mneme tree, adds a line and saves. */
 async function userSaves(ctx, rootName, encode) {
     const bytes = encode(UKRAINIAN_TEXT);
-    await withRoot(ctx, rootName, (folder) => writeFile(path.join(folder, "garden.md"), bytes), async ({ folder }) => {
+    await withRoot(ctx, "e273", rootName, (folder) => writeFile(path.join(folder, "garden.md"), bytes), async ({ folder }) => {
         const file = path.join(folder, "garden.md");
         const pageId = await openRootPage(ctx, rootName);
         await ctx.app.window.screen.click({ ref: await findTreeRowRef(ctx, "garden.md") });
@@ -126,7 +112,7 @@ const utf16le = (text) => Buffer.concat([Buffer.from([0xff, 0xfe]), iconv.encode
 async function deleteOnlyRootName(ctx) {
     const rootName = "e273-bare-root";
     const files = [".git/config", "a.md", "sub/b.md", "sub/picture.bin"];
-    await withRoot(ctx, rootName, async (folder) => {
+    await withRoot(ctx, "e273", rootName, async (folder) => {
         for (const file of files) await writeFile(path.join(folder, file), `content of ${file}\n`);
     }, async ({ agent, folder }) => {
         // The destructive calls below only ever run on the folder this test made.
@@ -161,7 +147,7 @@ async function pathsThatLeaveTheRoot(ctx) {
     let link;
     try {
         await writeFile(path.join(outside, "keep.txt"), "outside\n");
-        await withRoot(ctx, rootName, async (folder) => {
+        await withRoot(ctx, "e273", rootName, async (folder) => {
             await writeFile(path.join(folder, "notes", "move.md"), "# Stays in the root\n");
             link = path.join(folder, "link");
             fs.symlinkSync(outside, link, "junction");
@@ -221,7 +207,7 @@ async function pathsThatLeaveTheRoot(ctx) {
 async function crlfEdit(ctx) {
     const rootName = "e273-crlf";
     const lines = ["# Title", "first item", "second item", "last item", ""];
-    await withRoot(ctx, rootName, (folder) => writeFile(path.join(folder, "list.md"), lines.join("\r\n")), async ({ agent, folder }) => {
+    await withRoot(ctx, "e273", rootName, (folder) => writeFile(path.join(folder, "list.md"), lines.join("\r\n")), async ({ agent, folder }) => {
         const address = `${rootName}/list.md`;
         const read = await mustCall(agent, "read", { path: address, offset: 2, limit: 2 });
         const taken = read.data.content;
@@ -256,7 +242,7 @@ async function treeDeleteMovesToTrash(ctx) {
         .filter((entry) => entry.endsWith(`-${name}`))
         .map((entry) => path.join(trash, entry));
 
-    await withRoot(ctx, rootName, async (folder) => {
+    await withRoot(ctx, "e273", rootName, async (folder) => {
         await writeFile(path.join(folder, documentName), "# Deleted by the user\n");
         await writeFile(path.join(folder, folderName, "inner.md"), "# Inside the deleted folder\n");
     }, async ({ folder }) => {

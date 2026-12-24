@@ -313,6 +313,14 @@ written; the doc carries the research notes.
 - [ ] **Link Script Library accepts a relative path** and creates it under the app's working folder.
 - [ ] **`assets/guides/scripting/api/ui.md` shows `addScreenLock` and `createProgress` as synchronous**; both return a promise.
 
+### Follow-ups from EPIC-274 (Mneme indexing)
+
+- [ ] **A Mneme index with a damaged data page that still opens is not rebuilt by itself:** a pass that meets `DatabaseCorrupt` could send the
+  root through `index/open.rs`.
+- [ ] **The Mneme config page's banner `mneme.noEmbeddingModel` says "Update the model in the Model tab"**, but the page has no Model tab
+  (17 language packs).
+- [ ] **`mneme/assets/models.json` holds estimated sizes:** exact ones would make the progress bar right before the first answer.
+
 ### Follow-ups from EPIC-272 (bundled boards)
 
 - [ ] **Published content boards use `persephone.host.onFlush()`** (repository `persephone-boards`): `notebook`, `todo` and `force-graph` write

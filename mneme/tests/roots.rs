@@ -48,6 +48,8 @@ fn timing() -> Timing {
         check: Duration::from_secs(600),
         no_index_retry: Duration::from_secs(600),
         startup_pass_delay: Duration::ZERO,
+        pass_retry: Duration::from_secs(600),
+        pass_retry_max: Duration::from_secs(600),
         ..Timing::default()
     }
 }
@@ -432,7 +434,8 @@ impl Embedder for Gate {
 
     fn embed_passages(&self, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
         if !self.held.swap(true, Ordering::SeqCst) {
-            let _ = self.release.lock().unwrap().recv_timeout(Duration::from_secs(20));
+            // Longer than any wait of a test: what has to happen before the release must do so.
+            let _ = self.release.lock().unwrap().recv_timeout(Duration::from_secs(60));
         }
         Ok(texts.iter().map(|_| vec![0.0; 768]).collect())
     }
@@ -447,7 +450,7 @@ impl Embedder for Gate {
 }
 
 #[test]
-fn filters_set_during_a_pass_are_used_by_the_repeat() {
+fn filters_set_during_a_pass_apply_before_its_batch_returns() {
     let base = tmp("filters");
     let dir = folder(&base, "wiki", &[("a.md", "# A\nbody"), ("skip.md", "# Skip\nbody")]);
     let (release, held) = crossbeam_channel::unbounded();
@@ -466,10 +469,46 @@ fn filters_set_during_a_pass_are_used_by_the_repeat() {
     assert_eq!(paths(&wiki), ["a.md", "skip.md"]);
 
     roots.set_filters("wiki", None, Some(vec!["skip.md".into()])).unwrap();
-    // Let the requested pass find the running one before that one is released.
-    std::thread::sleep(Duration::from_millis(200));
+    wait("the new filters", || paths(&wiki) == ["a.md"]);
     release.send(()).unwrap();
-    wait("the repeat pass", || paths(&wiki) == ["a.md"]);
+}
+
+#[test]
+fn lost_root_stops_a_held_pass() {
+    let base = tmp("lost_held");
+    let target = folder(&base, "target", &[("a.md", "# A\none"), ("b.md", "# B\ntwo")]);
+    let link = base.join("link");
+    make_link(&link, &target);
+    let (release, held) = crossbeam_channel::unbounded();
+    let gate = Arc::new(Gate { held: AtomicBool::new(false), release: Mutex::new(held) });
+    let roots = Roots::open(RootsOptions {
+        config_path: None,
+        roots: vec![entry("wiki", &link)],
+        model: ModelConfig::default(),
+        mode: RootsMode::Serve,
+        timing: timing(),
+        embed: EmbedWorker::start_with(Some(gate.clone() as Arc<dyn Embedder>)),
+        notifier: None,
+    });
+    let wiki = roots.get("wiki").unwrap();
+    wait("the held pass", || gate.held.load(Ordering::SeqCst));
+
+    remove_link(&link);
+    let started = Instant::now();
+    roots.check_now("wiki").unwrap();
+    assert!(started.elapsed() < Duration::from_secs(5), "the check waited for the batch");
+    assert_eq!(wiki.state().0, RootStateKind::Unavailable);
+
+    make_link(&link, &target);
+    roots.check_now("wiki").unwrap();
+    release.send(()).unwrap();
+    wait("rows and vectors", || {
+        paths(&wiki) == ["a.md", "b.md"]
+            && wiki.index().is_ok_and(|index| {
+                index.read(|db| db.docs_without_vectors().unwrap()).is_empty()
+            })
+    });
+    remove_link(&link);
 }
 
 #[test]
@@ -483,7 +522,7 @@ fn removed_root_closes_its_database() {
     roots.remove("wiki").unwrap();
     assert!(!dir.join(".mneme").exists(), "an open database would keep the folder");
     assert_eq!(wiki.state().0, RootStateKind::Unavailable);
-    wiki.reconcile();
+    wiki.request_pass();
     assert!(!dir.join(".mneme").exists());
 }
 

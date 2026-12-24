@@ -11,7 +11,7 @@ use crate::config::{ModelConfig, RootConfig};
 use crate::embed::{EmbedHandle, EmbedWorker};
 use crate::error::{MnemeError, Result};
 use crate::index::RootIndex;
-use crate::indexer::{JobManager, ReindexProgress};
+use crate::indexer::{IndexJob, ReindexProgress};
 use crate::mcp::subscriptions::WatchNotifier;
 use crate::store::replace::ReplacedPaths;
 use crate::watcher::RootWatcher;
@@ -27,7 +27,6 @@ pub(crate) struct RootContext {
     pub(crate) embed: EmbedHandle,
     /// Held so the worker thread lives as long as the handles.
     pub(crate) _worker: EmbedWorker,
-    pub(crate) jobs: Arc<JobManager>,
     pub(crate) cancel: CancellationToken,
     pub(crate) notifier: Option<WatchNotifier>,
 }
@@ -86,6 +85,8 @@ pub struct Root {
     pub(crate) opening: Mutex<()>,
     /// Serialises file changes inside the root.
     pub(crate) edits: Mutex<()>,
+    /// The indexing worker.
+    pub(crate) job: IndexJob,
     /// Documents being replaced, for the watcher.
     pub(crate) replaced: ReplacedPaths,
     /// Cancelled by remove and shutdown.
@@ -120,6 +121,7 @@ impl Root {
             logged: Mutex::new(None),
             opening: Mutex::new(()),
             edits: Mutex::new(()),
+            job: IndexJob::default(),
             replaced: ReplacedPaths::default(),
             cancel: ctx.cancel.child_token(),
             wake,
@@ -256,17 +258,11 @@ impl Root {
     }
 
     pub fn progress(&self) -> Option<ReindexProgress> {
-        self.ctx.jobs.progress_for(self.id)
+        self.job.progress()
     }
 
-    /// Ask for an indexing pass on a thread of its own.
+    /// Ask for an indexing pass; the root's worker runs it.
     pub fn request_pass(self: &Arc<Self>) {
-        let root = Arc::clone(self);
-        std::thread::spawn(move || root.reconcile());
-    }
-
-    /// One coalesced indexing pass on the calling thread.
-    pub fn reconcile(&self) {
-        self.ctx.jobs.reconcile_coalesced(self);
+        self.job.request(self);
     }
 }

@@ -85,6 +85,9 @@ pub enum MnemeError {
 
     #[error("embedding error: {0}")]
     Embed(String),
+
+    #[error("the embedder is busy")]
+    EmbedBusy,
 }
 
 pub type Result<T> = std::result::Result<T, MnemeError>;

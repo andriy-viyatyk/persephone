@@ -23,18 +23,22 @@ function text(value: string, color?: "light" | "error" | "success" | "warning", 
 }
 
 class DownloadProgressView extends VanillaView<{ download: WikiModelDownload }> {
-    private progress: ProgressBarView | undefined; private label: HTMLSpanElement | undefined;
+    private progress: ProgressBarView | undefined; private label: HTMLSpanElement | undefined; private error: HTMLSpanElement | undefined;
     public constructor(props: { download: WikiModelDownload }) { super(props, createPanelElement({ direction: "column", gap: "xs" })); }
     protected onMount(): void {
         const row = createPanelElement({ direction: "row", align: "center", gap: "sm" });
         const host = createPanelElement({ flex: true }); this.progress = this.child(new ProgressBarView({})); host.append(this.progress.root); this.progress.mount();
-        this.label = text(""); row.append(host, this.label); this.root.append(row); this.sync(this.props);
+        this.label = text(""); row.append(host, this.label);
+        this.error = text("", "error", "xs"); this.error.dataset.name = "mneme-download-error";
+        this.root.append(row, this.error); this.sync(this.props);
     }
     protected onUpdate(props: { download: WikiModelDownload }): void { this.sync(props); }
     private sync(props: { download: WikiModelDownload }): void {
         const d = props.download; this.progress.update({ value: d.bytesTotal > 0 ? d.bytesDone : undefined, max: d.bytesTotal > 0 ? d.bytesTotal : undefined });
         this.label.dataset.color = d.phase === "error" ? "error" : "light";
         this.label.textContent = d.phase === "verifying" ? t("mneme.downloadVerifying") : d.phase === "error" ? t("mneme.downloadFailed") : `${formatBytes(d.bytesDone)} / ${formatBytes(d.bytesTotal)}`;
+        const reason = d.phase === "error" ? d.error ?? "" : "";
+        this.error.textContent = reason; this.error.hidden = !reason;
     }
 }
 
@@ -45,7 +49,7 @@ class NoModelView extends VanillaView<Record<string, never>> {
 
 interface ModelDetailsProps { model: WikiModelStatus; ready: boolean; }
 class ModelDetailsView extends VanillaView<ModelDetailsProps> {
-    private heading: HTMLSpanElement | undefined; private statusDot: DotView | undefined; private statusText: HTMLSpanElement | undefined; private cache: HTMLSpanElement | undefined;
+    private heading: HTMLSpanElement | undefined; private engineError: HTMLSpanElement | undefined; private statusDot: DotView | undefined; private statusText: HTMLSpanElement | undefined; private cache: HTMLSpanElement | undefined;
     private filesList: KeyedList<WikiModelFile, string, HTMLElement> | undefined; private filesHost: HTMLDivElement | undefined;
     private fileViews = new Map<HTMLElement, ModelFileView>();
     public constructor(props: ModelDetailsProps) { super(props, createPanelElement({ direction: "column", gap: "sm" })); }
@@ -53,9 +57,10 @@ class ModelDetailsView extends VanillaView<ModelDetailsProps> {
         const head = createPanelElement({ direction: "row", align: "center", gap: "md" });
         this.heading = text(""); this.statusDot = this.child(new DotView({ size: "xs", color: "warning" })); this.statusText = text("");
         head.append(this.heading, this.statusDot.root, this.statusText); this.statusDot.mount();
+        this.engineError = text("", "error", "xs"); this.engineError.dataset.name = "mneme-engine-error";
         this.cache = text("", "light", "xs");
         this.filesHost = createPanelElement({ direction: "column", gap: "xs", border: true, rounded: "md", padding: "md" });
-        this.root.append(head, this.cache, this.filesHost);
+        this.root.append(head, this.engineError, this.cache, this.filesHost);
         this.filesList = new KeyedList<WikiModelFile, string, HTMLElement>(this.filesHost, { keyOf: (file) => file.filename, create: (file) => this.createFile(file), update: (element, file) => this.fileViews.get(element)?.update({ file }), remove: (element) => this.removeFile(element) });
         this.own(() => this.filesList.dispose()); this.sync(this.props);
     }
@@ -64,6 +69,8 @@ class ModelDetailsView extends VanillaView<ModelDetailsProps> {
     private sync(props: ModelDetailsProps): void {
         const model = props.model; this.heading.textContent = t("mneme.modelDetails", { model: model.name, precision: model.precision, version: model.version }); this.cache.textContent = t("mneme.cache", { directory: model.dir });
         this.statusDot.update({ size: "xs", color: props.ready ? "success" : "warning" }); this.statusText.dataset.color = props.ready ? "success" : "warning"; this.statusText.textContent = props.ready ? t("mneme.ready") : t("mneme.notLoaded"); this.filesList.update(model.files);
+        const reason = model.engine === "failed" ? model.engineError ?? "" : "";
+        this.engineError.textContent = reason; this.engineError.hidden = !reason;
     }
     private createFile(file: WikiModelFile): HTMLElement { const view = new ModelFileView({ file }); claimViewOwnership(view); view.mount(); this.fileViews.set(view.root, view); return view.root; }
     private removeFile(element: HTMLElement): void { this.fileViews.get(element)?.dispose(); this.fileViews.delete(element); }

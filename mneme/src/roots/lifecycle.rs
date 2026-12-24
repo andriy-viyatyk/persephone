@@ -63,6 +63,10 @@ pub(super) fn run(
         }
         let Some(roots) = roots.upgrade() else { return };
         check(&roots, &root);
+        let timing = root.ctx.timing;
+        if root.job.retry_due(Instant::now(), timing.pass_retry, timing.pass_retry_max) {
+            root.request_pass();
+        }
     }
 }
 
@@ -113,12 +117,12 @@ fn overlap_reason(other: &str) -> String {
 
 /// Watch a `Ready` root that is not watched. True when a watcher was stored.
 fn start_watcher(root: &Arc<Root>) -> bool {
-    // Weak: a removal during the walk must be able to close the database.
+    // Weak: a removal while the watcher starts must be able to close the database.
     let index = match &*root.state_lock() {
         RootState::Ready { index, watcher: None } => Arc::downgrade(index),
         _ => return false,
     };
-    // No lock here: the watcher walks the whole tree before it returns.
+    // No lock here: starting the watcher may wait for the disk.
     match RootWatcher::start(root, root.config_folder()) {
         Ok(started) => {
             let mut started = Some(started);
@@ -219,12 +223,17 @@ fn folder_replaced(root: &Root) -> bool {
 
 /// Drop what belongs to the folder that is gone. New calls get the new state at once.
 fn lose(root: &Root, next: RootState) {
+    let reason = match &next {
+        RootState::Unavailable(reason) => reason.clone(),
+        _ => "its folder was replaced".to_string(),
+    };
     let Ok(old) = root.swap_state(next) else { return };
     if let RootState::Ready { index, watcher } = old {
+        root.job.stop(root.name(), &reason);
         if let Some(watcher) = watcher {
             watcher.stop();
         }
-        if !root.ctx.jobs.cancel_and_wait(root.id, root.ctx.timing.pass_stop_wait) {
+        if !root.job.wait_idle(root.ctx.timing.pass_stop_wait) {
             tracing::warn!(root = %root.name(), "indexing pass did not stop");
         }
         drop(index);

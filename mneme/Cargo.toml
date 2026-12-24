@@ -39,7 +39,7 @@ notify-debouncer-full = "0.5"  # coalesced, debounced events; re-exports `notify
 
 # --- US-655: MCP server (Streamable HTTP) ----------------------------------
 rmcp = { version = "1.7", features = ["server", "macros", "transport-streamable-http-server"] }  # official Rust MCP SDK; re-exports schemars
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
 tokio-util = "0.7"              # CancellationToken — composes with rmcp's RequestContext.ct (US-659)
 
 # --- US-659: concurrency & responsiveness ----------------------------------
@@ -51,7 +51,8 @@ toml = "0.8"                    # TOML values of the root entries
 toml_edit = "0.22"              # edits one `[[roots]]` entry and keeps the rest of the file as it is
 
 # --- US-656: model provisioner --------------------------------------------
-ureq = { version = "3", default-features = false, features = ["rustls"] }
+# `~`: the download limits use `ureq::unversioned`, which a minor version may change.
+ureq = { version = "~3.3", default-features = false, features = ["rustls"] }
 
 # --- US-657: embedding engine ----------------------------------------------
 # pyke ONNX Runtime bindings (2.0). Default features fetch a prebuilt runtime (no system

@@ -36,9 +36,9 @@ const MNEME_CONFIG_MEMBERS: readonly IAiMember[] = [
     { name: "url", kind: "property", summary: "Mneme endpoint (no credentials), or undefined." },
     { name: "connectionStatus", kind: "property", summary: "Mneme MCP connection status." },
     { name: "errorMessage", kind: "property", summary: "Connection error, or undefined." },
-    { name: "roots", kind: "property", summary: "Registered roots: state (ready/opening/noIndex/unavailable), error (the reason), document count, index status." },
-    { name: "model", kind: "property", summary: "Embedding-model status and files, or undefined." },
-    { name: "modelReady", kind: "property", summary: "Whether the embedding model is ready." },
+    { name: "roots", kind: "property", summary: "Registered roots: state (ready/opening/noIndex/unavailable), error (the reason), document count, index status, reindex.error (last problem of a pass)." },
+    { name: "model", kind: "property", summary: "Embedding-model status and files (engine, engineError), or undefined." },
+    { name: "modelReady", kind: "property", summary: "Whether the model is complete and its engine has not failed." },
     { name: "reindexProgress", kind: "property", summary: "Active reindex progress by root." },
     { name: "rootConfigs", kind: "property", summary: "Loaded include/ignore configs by root (see getRootConfig)." },
     { name: "refreshing", kind: "property", summary: "Whether a status refresh is running." },
@@ -158,7 +158,13 @@ function copyRootStatus(root: WikiRootStatus): IMnemeRootStatus {
 }
 
 function copyReindexProgress(progress: WikiReindexProgress): IMnemeReindexProgress {
-    return { phase: progress.phase, processed: progress.processed, total: progress.total };
+    return {
+        phase: progress.phase,
+        processed: progress.processed,
+        total: progress.total,
+        ...(progress.errors !== undefined ? { errors: progress.errors } : {}),
+        ...(progress.error ? { error: progress.error } : {}),
+    };
 }
 
 function copyModelStatus(model: WikiModelStatus): IMnemeModelStatus {
@@ -170,6 +176,8 @@ function copyModelStatus(model: WikiModelStatus): IMnemeModelStatus {
         complete: model.complete,
         files: model.files.map(copyModelFile),
         ...(model.download ? { download: copyModelDownload(model.download) } : {}),
+        ...(model.engine ? { engine: model.engine } : {}),
+        ...(model.engineError ? { engineError: model.engineError } : {}),
     };
 }
 
@@ -178,7 +186,12 @@ function copyModelFile(file: WikiModelFile): IMnemeModelFile {
 }
 
 function copyModelDownload(download: WikiModelDownload): IMnemeModelDownload {
-    return { phase: download.phase, bytesDone: download.bytesDone, bytesTotal: download.bytesTotal };
+    return {
+        phase: download.phase,
+        bytesDone: download.bytesDone,
+        bytesTotal: download.bytesTotal,
+        ...(download.error ? { error: download.error } : {}),
+    };
 }
 
 function copyProgressMap(progress: Record<string, WikiReindexProgress>): Readonly<Record<string, IMnemeReindexProgress>> {

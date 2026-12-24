@@ -1,8 +1,8 @@
 //! MCP server — the sole interface (EPIC-032 D9/D10). Exposes the MCP tool surface and
 //! `mneme://` resources over **Streamable HTTP**, bound to loopback. `search` serves text /
 //! vector / hybrid modes (US-657/658); `reindex` is a cancellable, progress-emitting job
-//! driven through [`Roots`] (US-659) — query embeds run at interactive priority on the
-//! shared worker, reads use each root's connection pool. Resource subscriptions (US-670) are
+//! run by the root's indexing worker, asked through [`Roots`] — query embeds go first on the
+//! embedding thread, reads use each root's connection pool. Resource subscriptions (US-670) are
 //! advertised and emitted: the watcher derives changed `mneme://{root}/{path}` URIs and an async
 //! fan-out task pushes `resources/updated` / `resources/list_changed` to subscribed sessions (see
 //! [`subscriptions`]).
@@ -13,6 +13,9 @@
 //! (acquired inside the blocking closure, dropped before it returns). The tools that manage roots
 //! are in [`root_tools`].
 
+mod index_follow;
+mod last_known;
+mod model_tools;
 pub mod params;
 pub mod results;
 mod root_tools;
@@ -23,30 +26,40 @@ pub use server::{serve, MnemeServer};
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use self::subscriptions::{SubscriptionRegistry, WatchEvent, WatchNotifier};
 use tokio::sync::mpsc::UnboundedReceiver;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use base64::Engine;
-use tokio_util::sync::CancellationToken;
 
 use crate::config::{Config, ModelConfig};
-use crate::embed::{EmbedHandle, EmbedWorker, LazyEmbedder};
+use crate::embed::{EmbedHandle, EmbedWorker, EngineState, LazyEmbedder, Loader};
 use crate::error::{MnemeError, Result};
 use crate::index::{RootIndex, SearchFilter};
-use crate::indexer::single_doc_index;
 use crate::markdown::parse_document;
+use crate::model::ModelStore;
 use crate::roots::{Root, Roots, RootsMode, RootsOptions, Timing};
 use crate::store::address::{DocAddress, ScopeAddress};
 use crate::store::grep::{GrepOptions, GrepResult, OutputMode};
 use crate::store::text::{decode_text, Decoded};
-use crate::store::{pick_lines, Changed, DocumentStore};
+use crate::store::{pick_lines, DocumentStore};
 
+use last_known::LastKnown;
+use model_tools::ModelJob;
 use params::*;
 use results::*;
+
+/// Longest wait of a search for its query vector; then it answers by text.
+const QUERY_WAIT: Duration = Duration::from_secs(10);
+
+/// Another model and way to load it (tests; nothing outside Rust code can set it).
+pub struct ModelSetup {
+    pub store: Arc<ModelStore>,
+    pub loader: Loader,
+}
 
 /// Shared, process-wide server state — constructed once at `serve` start and cloned (as an
 /// `Arc`) into each per-session handler. The roots, their indexes and watchers belong to
@@ -55,13 +68,14 @@ pub struct ServerState {
     roots: Arc<Roots>,
     store: DocumentStore,
     model: ModelConfig,
-    /// Submit handle for the single embedding worker (US-659) — query embeds (interactive) and
-    /// the serving single-doc index path go through it. `embed_query`/`embed_passages` return
-    /// `None` when no model is provisioned → callers degrade to FTS.
+    /// The configured model's files; `None` when the manifest has no entry for it.
+    store_of_model: Option<Arc<ModelStore>>,
+    /// Submit handle for the single embedding thread — query embeds go through it.
     embed: EmbedHandle,
-    /// Tracks the single background model-download job so `model_update` returns immediately
-    /// and `status.model.download` can report progress.
-    model_job: Arc<ModelJob>,
+    /// The single background download.
+    model_job: ModelJob,
+    /// What `status` read last from each ready root.
+    inventory: Arc<LastKnown<u64, root_tools::Inventory>>,
     /// Resource-subscription registry (US-670). Shared across all per-session handlers and the
     /// watcher fan-out task; maps a session id → its peer + subscribed URIs.
     subscriptions: Arc<SubscriptionRegistry>,
@@ -69,16 +83,6 @@ pub struct ServerState {
     next_session: AtomicU64,
     /// Receiver end of the watcher→fan-out channel; claimed once by `spawn_fanout` at serve start.
     watch_rx: Mutex<Option<UnboundedReceiver<WatchEvent>>>,
-}
-
-/// Background model-download job state. `run_lock` serializes downloads; `in_flight` gates a second
-/// `model_update` (coalesce — don't start a parallel download) and drives the `downloading`
-/// phase; `errored` flips on a failed provision so `status` can show `download.phase = error`.
-#[derive(Default)]
-struct ModelJob {
-    run_lock: Mutex<()>,
-    in_flight: AtomicBool,
-    errored: AtomicBool,
 }
 
 /// A resource body to hand back to MCP — text or base64 blob — kept rmcp-type-free so
@@ -112,10 +116,32 @@ impl ServerState {
     }
 
     /// [`ServerState::new`] with other intervals (tests).
-    pub fn with_timing(mut cfg: Config, config_path: PathBuf, timing: Timing) -> Result<Arc<Self>> {
+    pub fn with_timing(cfg: Config, config_path: PathBuf, timing: Timing) -> Result<Arc<Self>> {
+        let embed = EmbedWorker::start(LazyEmbedder::new(cfg.clone()));
+        Self::with_embed(cfg, config_path, RootsMode::Serve, timing, embed)
+    }
+
+    /// [`ServerState::with_timing`] with another model (tests).
+    pub fn with_model(
+        cfg: Config,
+        config_path: PathBuf,
+        timing: Timing,
+        model: ModelSetup,
+    ) -> Result<Arc<Self>> {
+        let embed = EmbedWorker::start(LazyEmbedder::with(model.store, model.loader));
+        Self::with_embed(cfg, config_path, RootsMode::Serve, timing, embed)
+    }
+
+    /// [`ServerState::with_timing`] with another embed worker (tests).
+    pub fn with_embed(
+        mut cfg: Config,
+        config_path: PathBuf,
+        mode: RootsMode,
+        timing: Timing,
+        embed: (EmbedWorker, EmbedHandle),
+    ) -> Result<Arc<Self>> {
         let roots = std::mem::take(&mut cfg.roots);
         let model = cfg.model.clone();
-        let embed = EmbedWorker::start(LazyEmbedder::new(cfg));
         // Wire the watcher's resource-change fan-out (US-670): the watcher sends changed URIs on
         // this channel; `spawn_fanout` drains it into the subscription registry at serve start.
         let (notifier, watch_rx) = WatchNotifier::new();
@@ -123,22 +149,40 @@ impl ServerState {
             config_path: Some(config_path),
             roots,
             model: model.clone(),
-            mode: RootsMode::Serve,
+            mode,
             timing,
             embed,
             notifier: Some(notifier),
         });
         let embed = roots.embed_handle();
+        // A fixed test engine brings no store.
+        let store_of_model =
+            embed.lazy().store().cloned().or_else(|| ModelStore::for_config(&model).ok());
+        // Documents that were indexed without the model get their vectors.
+        let weak = Arc::downgrade(&roots);
+        embed.lazy().set_on_loaded(move || {
+            if let Some(roots) = weak.upgrade() {
+                roots.request_pass_all();
+            }
+        });
         Ok(Arc::new(Self {
             store: DocumentStore::new(Arc::clone(&roots)),
             roots,
             model,
+            store_of_model,
             embed,
-            model_job: Arc::new(ModelJob::default()),
+            model_job: ModelJob::default(),
+            inventory: Arc::default(),
             subscriptions: Arc::new(SubscriptionRegistry::default()),
             next_session: AtomicU64::new(0),
             watch_rx: Mutex::new(Some(watch_rx)),
         }))
+    }
+
+    /// Stop the watchers, the root threads and the indexing workers; answers waiting `reindex`
+    /// calls. Does not wait for them.
+    pub fn shutdown(&self) {
+        self.roots.shutdown();
     }
 
     /// Claim a unique session id for a new `MnemeServer` (one per MCP session).
@@ -166,16 +210,6 @@ impl ServerState {
                 }
             }
         });
-    }
-
-    /// Build the full model status (`status()` + live download progress derived from the
-    /// background job state). Used by `status` and `model_update`.
-    fn build_model_status(&self) -> Option<crate::model::ModelStatus> {
-        let mut ms = crate::model::status(&self.model).ok()?;
-        let in_flight = self.model_job.in_flight.load(Ordering::SeqCst);
-        let errored = self.model_job.errored.load(Ordering::SeqCst);
-        ms.download = crate::model::download_progress(&self.model, in_flight, errored).ok();
-        Some(ms)
     }
 
     // --- file-like tools ---------------------------------------------------------------------
@@ -233,39 +267,35 @@ impl ServerState {
         .await
     }
 
-    pub async fn write_doc(self: &Arc<Self>, p: WriteParams) -> Result<()> {
+    /// `Some`: the file is written and this is what failed in the index.
+    pub async fn write_doc(self: &Arc<Self>, p: WriteParams) -> Result<Option<String>> {
         let st = Arc::clone(self);
         blocking(move || {
             let written = st.store.write(&DocAddress::parse(&p.path)?, p.content.as_bytes())?;
-            index_if_indexable(&st, &written)
+            Ok(index_follow::written(&written))
         })
         .await
     }
 
-    pub async fn edit_doc(self: &Arc<Self>, p: EditParams) -> Result<()> {
+    /// `Some` as for [`Self::write_doc`].
+    pub async fn edit_doc(self: &Arc<Self>, p: EditParams) -> Result<Option<String>> {
         let st = Arc::clone(self);
         blocking(move || {
             let address = DocAddress::parse(&p.path)?;
             let edited = st.store.edit(&address, &p.old_string, &p.new_string, p.replace_all)?;
-            index_if_indexable(&st, &edited)
+            Ok(index_follow::written(&edited))
         })
         .await
     }
 
-    /// Delete a file **or** a folder (recursive). A file drops its one index row; a folder runs a
-    /// scoped reconcile, which drops every row whose file is gone, also after a partial delete.
-    pub async fn delete_doc(self: &Arc<Self>, p: DeleteParams) -> Result<()> {
+    /// Delete a file **or** a folder (recursive). Its rows go in the same call, those of a large
+    /// folder partly in the background. `Some`: what the index still lacks.
+    pub async fn delete_doc(self: &Arc<Self>, p: DeleteParams) -> Result<Option<String>> {
         let st = Arc::clone(self);
         blocking(move || {
             let (gone, result) = st.store.delete(&DocAddress::parse(&p.path)?)?;
-            let followed = if gone.was_dir {
-                reconcile_root_now(&st, gone.root.name())
-            } else if let (true, Ok(index)) = (result.is_ok(), gone.root.index()) {
-                index.writer().delete_document(&gone.rel)
-            } else {
-                Ok(())
-            };
-            result.and(followed)
+            let problem = index_follow::deleted(&gone, result.is_ok());
+            result.map(|()| problem)
         })
         .await
     }
@@ -277,30 +307,16 @@ impl ServerState {
         blocking(move || st.store.mkdir(&DocAddress::parse(&p.path)?)).await
     }
 
-    /// Move/rename a file or folder (also covers DnD move + extension change). A file in the same
-    /// root moves its one index row; a folder or a move between roots runs a scoped reconcile.
-    pub async fn rename(self: &Arc<Self>, p: RenameParams) -> Result<()> {
+    /// Move/rename a file or folder (also covers DnD move + extension change). A file or a folder
+    /// in the same root moves its rows; in another root the target's pass makes a folder's rows.
+    /// `Some`: what the index still lacks.
+    pub async fn rename(self: &Arc<Self>, p: RenameParams) -> Result<Option<String>> {
         let st = Arc::clone(self);
         blocking(move || {
             let (from, to) = st
                 .store
                 .rename(&DocAddress::parse(&p.from)?, &DocAddress::parse(&p.to)?)?;
-            let same_root = from.root.name() == to.root.name();
-            if to.abs.is_dir() || !same_root {
-                reconcile_root_now(&st, from.root.name())?;
-                if !same_root {
-                    reconcile_root_now(&st, to.root.name())?;
-                }
-            } else {
-                if let Ok(index) = from.root.index() {
-                    index.writer().delete_document(&from.rel)?;
-                }
-                // A moved link is not indexed, as the walk does not follow one.
-                if !to.abs.is_symlink() {
-                    index_if_indexable(&st, &to)?;
-                }
-            }
-            Ok(())
+            Ok(index_follow::renamed(&from, &to))
         })
         .await
     }
@@ -322,8 +338,26 @@ impl ServerState {
     pub async fn glob(self: &Arc<Self>, p: GlobParams) -> Result<GlobResult> {
         let st = Arc::clone(self);
         blocking(move || {
-            Ok(GlobResult {
-                matches: st.store.glob(&p.pattern, p.path.as_deref())?,
+            let matches = st.store.glob(&p.pattern, p.path.as_deref())?;
+            Ok(GlobResult { matches: matches.found, skipped: matches.skipped })
+        })
+        .await
+    }
+
+    pub async fn stat(self: &Arc<Self>, p: StatParams) -> Result<StatResult> {
+        let st = Arc::clone(self);
+        blocking(move || {
+            let Some(meta) = st.store.stat(&ScopeAddress::parse(&p.path)?)? else {
+                return Ok(StatResult { exists: false, is_dir: false, size: None, mtime: None });
+            };
+            // All digits that the file system keeps.
+            let mtime = chrono::DateTime::<chrono::Utc>::from(meta.modified()?)
+                .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+            Ok(StatResult {
+                exists: true,
+                is_dir: meta.is_dir(),
+                size: meta.is_file().then(|| meta.len()),
+                mtime: Some(mtime),
             })
         })
         .await
@@ -367,12 +401,12 @@ impl ServerState {
                 None
             };
 
-            let result = st.store.grep(&p.pattern, p.path.as_deref(), &opts)?;
+            let matches = st.store.grep(&p.pattern, p.path.as_deref(), &opts)?;
             let result = match allowed {
-                Some(set) => filter_grep_result(result, &set),
-                None => result,
+                Some(set) => filter_grep_result(matches.found, &set),
+                None => matches.found,
             };
-            Ok(grep_to_json(result, line_numbers))
+            Ok(grep_to_json(result, line_numbers, matches.skipped))
         })
         .await
     }
@@ -392,11 +426,23 @@ impl ServerState {
                 created_to: p.date_range.as_ref().and_then(|d| d.to.clone()),
             };
 
-            // Embed the query for vector/hybrid at interactive priority (preempts bulk reindex
-            // embeds on the worker). `None` (no model) → degrade to text.
+            // The query vector for vector/hybrid; without one the answer is by text, with a note.
+            let mut degraded = None;
             let query_vec = match p.mode {
                 SearchMode::Text => None,
-                SearchMode::Vector | SearchMode::Hybrid => st.embed.embed_query(&p.query)?,
+                SearchMode::Vector | SearchMode::Hybrid => {
+                    match st.embed.embed_query(&p.query, QUERY_WAIT) {
+                        Ok(Some(vector)) => Some(vector),
+                        Ok(None) => {
+                            degraded = Some(st.why_no_vectors());
+                            None
+                        }
+                        Err(e) => {
+                            degraded = Some(e.to_string());
+                            None
+                        }
+                    }
+                }
             };
 
             // Effective lane: requested mode, but fall back to text when there's no embedder.
@@ -441,13 +487,9 @@ impl ServerState {
                     score: h.score,
                 })
                 .collect();
-            // Only note a degrade when the user asked for vector/hybrid but no model was available.
             let mut notes = Vec::new();
-            if let (SearchMode::Vector | SearchMode::Hybrid, None) = (&p.mode, &query_vec) {
-                notes.push(
-                    "embedding model not provisioned (run model_update); returned text-mode results"
-                        .to_string(),
-                );
+            if let Some(reason) = degraded {
+                notes.push(format!("{reason}; returned text-mode results"));
             }
             if !not_searched.is_empty() {
                 notes.push(format!("not searched: {}", not_searched.join("; ")));
@@ -458,39 +500,37 @@ impl ServerState {
         .await
     }
 
+    /// Why a query has no vector although the embedder answered.
+    fn why_no_vectors(&self) -> String {
+        let files = self.store_of_model.as_ref().and_then(|store| store.stamps());
+        match self.embed.lazy().state(files.as_deref()) {
+            (EngineState::Failed, Some(error)) => format!("embedding engine failed ({error})"),
+            _ => "embedding model not provisioned (run model_update)".to_string(),
+        }
+    }
+
     pub async fn tree(self: &Arc<Self>, p: TreeParams) -> Result<TreeResult> {
         let st = Arc::clone(self);
         blocking(move || {
-            let addrs = st.store.list(p.path.as_deref())?;
-            let dirs = st.store.list_dirs(p.path.as_deref())?;
+            // One walk, at least one level deep, so that the root or scope node is known with depth 0.
+            let listing = st.store.listing(p.path.as_deref(), p.depth.map(|d| d.max(1)))?;
             // Cap on the absolute depth (slash count) to emit. `depth` is relative to the requested
             // `path`, so add the path's own depth as the base; `None` = unbounded (full subtree).
-            // NOTE: we still list the whole subtree and filter here — fine for the local store; a
-            // future remote/Azure backend should push this limit into `store.list` to enumerate
-            // shallowly instead.
-            // Counted on the normalized address, not on the caller's spelling.
-            let base = match p.path.as_deref() {
-                Some(path) => {
-                    let (root, rel) = st.store.scope(&ScopeAddress::parse(path)?)?;
-                    let scope = ScopeAddress { root: root.name().to_string(), rel };
-                    scope.to_string().matches('/').count()
-                }
-                None => 0,
-            };
-            let max_depth = p.depth.map(|d| base + d);
+            // Counted on the address as the disk spells it, not on the caller's spelling.
+            let base = listing.scope.as_ref().map_or(0, |s| s.matches('/').count());
+            let max_depth = p.depth.map(|d| base.saturating_add(d));
             // BTreeMap iterates keys sorted → DFS pre-order (a dir sorts before its children).
             let mut nodes: BTreeMap<String, bool> = BTreeMap::new();
-            // Real directories first (incl. empty ones the file paths can't reveal), then files;
-            // a file's intermediate path segments only fill gaps a real dir didn't already cover.
-            for dir in &dirs {
-                nodes.insert(dir.clone(), true);
-            }
-            for addr in &addrs {
-                let segs: Vec<&str> = addr.split('/').collect();
-                for i in 1..segs.len() {
-                    nodes.entry(segs[..i].join("/")).or_insert(true);
+            // Folders first (also the empty ones that no file path reveals), then files. What is
+            // found brings the folders above it; the scope folder alone does not.
+            let dirs = listing.dirs.iter().map(|dir| (dir, true));
+            for (addr, is_dir) in dirs.chain(listing.files.iter().map(|file| (file, false))) {
+                if !is_dir || listing.scope.as_ref() != Some(addr) {
+                    for (end, _) in addr.match_indices('/') {
+                        nodes.entry(addr[..end].to_string()).or_insert(true);
+                    }
                 }
-                nodes.insert(addr.clone(), false);
+                nodes.insert(addr.clone(), is_dir);
             }
             let entries = nodes
                 .into_iter()
@@ -578,64 +618,6 @@ impl ServerState {
         .await
     }
 
-    /// Download and verify the configured embedding model.
-    ///
-    /// If `requested_model` is Some but differs from the configured name, returns an error
-    /// explaining that model switching requires a config change (deferred to US-657+).
-    pub async fn model_update(
-        self: &Arc<Self>,
-        force: bool,
-        requested_model: Option<String>,
-    ) -> Result<crate::model::ModelStatus> {
-        if let Some(ref req) = requested_model {
-            let configured_name = self
-                .model
-                .name
-                .as_deref()
-                .unwrap_or(crate::model::DEFAULT_MODEL_NAME);
-            if req != configured_name {
-                return Err(MnemeError::Config(
-                    "switching models is deferred; configure model in mneme.toml and re-run model-update"
-                        .to_string(),
-                ));
-            }
-        }
-        // Already downloading → don't start a parallel download; just report current status.
-        if self.model_job.in_flight.swap(true, Ordering::SeqCst) {
-            let st = Arc::clone(self);
-            return blocking(move || {
-                st.build_model_status()
-                    .ok_or_else(|| MnemeError::Internal("model status unavailable".to_string()))
-            })
-            .await;
-        }
-
-        // Dispatch the download on a background thread and return immediately — a fresh model is
-        // ~340 MB and a synchronous download would outrun the MCP request timeout. Progress is
-        // observable via `status.model.download`.
-        self.model_job.errored.store(false, Ordering::SeqCst);
-        {
-            let st = Arc::clone(self);
-            let job = Arc::clone(&self.model_job);
-            std::thread::spawn(move || {
-                let _run = job.run_lock.lock().unwrap_or_else(|p| p.into_inner());
-                if let Err(e) = crate::model::provision(&st.model, force) {
-                    tracing::warn!("model provision failed: {e}");
-                    job.errored.store(true, Ordering::SeqCst);
-                }
-                job.in_flight.store(false, Ordering::SeqCst);
-            });
-        }
-
-        // Immediate snapshot (final files still absent → `download.phase = downloading`).
-        let st = Arc::clone(self);
-        blocking(move || {
-            st.build_model_status()
-                .ok_or_else(|| MnemeError::Internal("model status unavailable".to_string()))
-        })
-        .await
-    }
-
     /// Serve a `mneme://{root}/{path}` document/attachment: UTF-8 text as it is, byte for byte,
     /// anything else as a base64 blob.
     pub async fn read_resource_body(self: &Arc<Self>, addr: String) -> Result<ResourceBody> {
@@ -705,41 +687,6 @@ fn query_roots<T>(
         left_out.push(format!("{} ({reason})", root.name()));
     }
     Ok((answers, left_out))
-}
-
-/// Index the just-written file when it is part of the **index set** (matches the root's include
-/// allowlist): a brief writer-locked upsert, then embed the one document at interactive priority
-/// (US-658/659). Non-indexable files are stored + listable but never indexed, so the next
-/// reconcile won't drop a row this write created. A root without an index does nothing: the file
-/// operation succeeded.
-fn index_if_indexable(st: &Arc<ServerState>, changed: &Changed) -> Result<()> {
-    let Ok(index) = changed.root.index() else {
-        return Ok(());
-    };
-    if crate::store::is_indexable(&changed.root.config(), &changed.rel)? {
-        match single_doc_index(&index, &changed.rel, &changed.abs, &st.embed) {
-            // Deleted or moved by a later call: nothing to index.
-            Err(MnemeError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {}
-            result => {
-                result?;
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Scoped synchronous reconcile of one root — run after a folder-level mutation (recursive delete,
-/// folder/cross-root rename) so the index follows the filesystem. The reconcile drops rows for
-/// files no longer present and indexes any new ones, so no per-prefix index surgery is needed. A
-/// root without an index is a no-op.
-fn reconcile_root_now(st: &Arc<ServerState>, root: &str) -> Result<()> {
-    if st.roots.get(root).and_then(|r| r.index()).is_err() {
-        return Ok(());
-    }
-    match st.roots.reindex(root, CancellationToken::new(), |_| {}) {
-        Ok(_) | Err(MnemeError::RootUnavailable { .. } | MnemeError::RootNoIndex { .. }) => Ok(()),
-        Err(e) => Err(e),
-    }
 }
 
 /// Resolve a scope: `Some("{root}/sub")` → (that root, "sub", named); `None` → (all roots, "").
@@ -814,9 +761,9 @@ fn filter_grep_result(result: GrepResult, allowed: &HashSet<String>) -> GrepResu
     }
 }
 
-fn grep_to_json(result: GrepResult, line_numbers: bool) -> serde_json::Value {
+fn grep_to_json(result: GrepResult, line_numbers: bool, skipped: Vec<String>) -> serde_json::Value {
     use serde_json::json;
-    match result {
+    let mut answer = match result {
         GrepResult::Files(files) => json!({ "mode": "files_with_matches", "files": files }),
         GrepResult::Counts(counts) => json!({
             "mode": "count",
@@ -846,5 +793,9 @@ fn grep_to_json(result: GrepResult, line_numbers: bool) -> serde_json::Value {
                 }))
                 .collect::<Vec<_>>(),
         }),
+    };
+    if !skipped.is_empty() {
+        answer["skipped"] = json!(skipped);
     }
+    answer
 }

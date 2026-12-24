@@ -88,7 +88,7 @@ fn cancelled_reconcile_reports_cancelled_phase() {
 }
 
 #[test]
-fn coalesced_reconcile_is_idempotent() {
+fn repeated_reindex_is_idempotent() {
     let root = tmp_root("conc_coalesce");
     for i in 0..3 {
         write_file(&root, &format!("d{i}.md"), "# D\nbody");
@@ -96,10 +96,10 @@ fn coalesced_reconcile_is_idempotent() {
     let roots = open_roots(&root, RootsMode::Index, None);
     let wiki = roots.get("wiki").unwrap();
 
-    // Two coalesced passes back-to-back: the second is a cheap fast-path no-op; the index is
-    // consistent and the job ends Done.
-    wiki.reconcile();
-    wiki.reconcile();
+    // The second pass is a cheap fast-path no-op; the index is consistent and the job ends Done.
+    roots.reindex("wiki", CancellationToken::new(), |_| {}).unwrap();
+    let second = roots.reindex("wiki", CancellationToken::new(), |_| {}).unwrap();
+    assert_eq!(second.skipped, 3);
 
     assert_eq!(wiki.index().unwrap().read(|db| db.doc_count().unwrap()), 3);
     assert_eq!(wiki.progress().unwrap().phase, Phase::Done);

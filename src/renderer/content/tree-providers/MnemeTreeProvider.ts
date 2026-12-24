@@ -10,7 +10,7 @@ import { mnemeClient } from "../../api/mneme/mneme-client";
 import { mnemeRootServesFiles, mnemeRootState, mnemeRootStateText } from "../../api/mneme/mneme-types";
 import { api } from "../../../ipc/renderer/api";
 import { toMnemeAddress, toMnemeHref } from "../mneme-link";
-import { fpExtname, fpIsAbsolute, fpIsInside, fpNormalizeForCompare, fpResolve } from "../../core/utils/file-path";
+import { fpExtname, fpIsAbsolute, fpIsInside, fpResolve } from "../../core/utils/file-path";
 import { assertLocalEntryName } from "./local-entry-name";
 import { TraitTypeId } from "../../core/traits";
 import type { TreeTrashCapability } from "./tree-provider-capabilities";
@@ -91,24 +91,13 @@ export class MnemeTreeProvider implements ITreeProvider {
         return [...folders, ...files];
     }
 
-    /** Looks the address up segment by segment, so a folder spelled with other case is still found.
-     *  Strict: a failed lookup throws and is never read as "does not exist". */
+    /** Strict: a failed lookup throws and is never read as "does not exist". The service resolves the
+     *  address on the file system, so letter case counts as it does there. */
     async stat(path: string): Promise<ITreeStat> {
-        const [root, ...segments] = toMnemeAddress(path).split("/");
-        let current = root;
-        let isDirectory = true;
-        for (const segment of segments) {
-            if (!isDirectory) return { exists: false, isDirectory: false };
-            const tree = await mnemeClient.tree(this.requireClient(), current);
-            if (!tree) throw new Error(`Mneme could not list "${current}".`);
-            const depth = current.split("/").length;
-            const match = tree.entries.find((entry) => entry.depth === depth
-                && fpNormalizeForCompare(entry.name) === fpNormalizeForCompare(segment));
-            if (!match) return { exists: false, isDirectory: false };
-            current = `${current}/${match.name}`;
-            isDirectory = match.isDir;
-        }
-        return { exists: true, isDirectory };
+        const address = toMnemeAddress(path);
+        if (!address.includes("/")) return { exists: true, isDirectory: true };
+        const stat = await mnemeClient.stat(this.requireClient(), address);
+        return { exists: stat.exists, isDirectory: stat.exists && stat.isDir, size: stat.size, mtime: stat.mtime };
     }
 
     /** The sidecar runs on this machine, so its names follow the local file system rules. */

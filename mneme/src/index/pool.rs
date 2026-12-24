@@ -1,7 +1,7 @@
 //! Per-root concurrency wrapper (US-659): one writer + a read-only connection pool.
 //!
 //! [`super::IndexDb`] is a single SQLite connection. Holding it behind one `Mutex` (US-654/658)
-//! serializes *reads* against the writer, so a search blocks for the whole of a bulk reindex.
+//! serializes *reads* against the writer, so a search would wait for every write.
 //! [`RootIndex`] splits that: writes still serialize through `Mutex<IndexDb>`, but reads check
 //! out a read-only `IndexDb` from a [`ReadPool`] over the same WAL DB file — so searches/reads
 //! run concurrently with the writer and see the last committed snapshot (eventually consistent
@@ -117,7 +117,8 @@ mod tests {
 
     fn scratch() -> PathBuf {
         let n = SEQ.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!("mneme-pool-{}-{n}", std::process::id()));
+        // `CARGO_TARGET_TMPDIR` exists only for integration tests.
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/tmp/pool-{n}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -137,13 +138,9 @@ mod tests {
         let count = root.read(|db| db.doc_count().unwrap());
         assert_eq!(count, 1);
         // vec0 auto-extension is present on the read-only connection (KNN substrate).
-        let vec_rows = root.read(|db| {
-            db.chunk_texts_for("a.md").unwrap(); // read path works
-            // count chunks_vec via a search that touches the vtable indirectly:
-            db.doc_has_vectors("a.md").unwrap()
-        });
-        // No model → no vectors written, but the chunks_vec virtual table must still be queryable.
-        assert!(!vec_rows, "doc has chunks but no vectors yet");
+        let hits = root.read(|db| db.search_vector(&vec![0.0; 768], &Default::default(), 5).unwrap());
+        assert!(hits.is_empty(), "no vectors written");
+        assert!(!root.read(|db| db.doc_has_vectors("a.md").unwrap()), "doc has chunks without vectors");
     }
 
     #[test]

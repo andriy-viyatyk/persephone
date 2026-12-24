@@ -67,7 +67,8 @@ pub fn resolve(folder: &Path, rel: &str, leaf: Leaf) -> Result<Resolved> {
     };
     if !missing.is_empty() {
         if !abs.is_dir() {
-            return Err(MnemeError::Internal(format!("a part of the path is not a folder: {rel}")));
+            let reason = format!("a part of the path is not a folder: {rel}");
+            return Err(std::io::Error::new(ErrorKind::NotADirectory, reason).into());
         }
         abs.extend(missing.iter().rev());
     }

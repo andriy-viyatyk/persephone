@@ -3,8 +3,9 @@
 //! The server advertises `resources.subscribe`; clients call `resources/subscribe { uri }` for the
 //! documents they have open. When the always-on watcher detects a file change it derives the
 //! `mneme://{root}/{path}` URI and hands it to the async fan-out task, which calls
-//! `peer.notify_resource_updated(uri)` for every session subscribed to that URI (and
-//! `peer.notify_resource_list_changed()` on structural changes).
+//! `peer.notify_resource_updated(uri)` for every session subscribed to that URI or to something
+//! below it, each with its own URI (and `peer.notify_resource_list_changed()` on structural
+//! changes).
 //!
 //! Two halves connected by an unbounded channel:
 //! - [`WatchNotifier`] — a cheap, `Clone`, **sync** handle the watcher thread (a non-tokio
@@ -56,6 +57,11 @@ impl WatchNotifier {
     }
 }
 
+/// True when a change of `changed` concerns a subscription to `subscribed`: itself or below it.
+pub fn covers(changed: &str, subscribed: &str) -> bool {
+    subscribed.strip_prefix(changed).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
 /// Per-session subscription state: the peer to push notifications to + the URIs it subscribed to.
 struct SessionSubs {
     peer: Peer<RoleServer>,
@@ -104,21 +110,30 @@ impl SubscriptionRegistry {
         self.inner.lock().unwrap().remove(&session);
     }
 
-    /// Notify every session subscribed to `uri`. The lock is released before awaiting any send;
-    /// sessions whose send fails (client gone) are evicted.
+    /// Notify every session subscribed to `uri` or below it (a folder was moved or deleted),
+    /// each with its own URI. The lock is released before awaiting any send; sessions whose
+    /// send fails (client gone) are evicted.
     pub async fn notify_updated(&self, uri: &str) {
-        let targets = self.targets(|s| s.uris.contains(uri));
-        if targets.is_empty() {
-            return;
-        }
+        let targets: Vec<(u64, Peer<RoleServer>, Vec<String>)> = {
+            let map = self.inner.lock().unwrap();
+            map.iter()
+                .filter_map(|(id, s)| {
+                    let uris: Vec<String> = s.uris.iter().filter(|u| covers(uri, u)).cloned().collect();
+                    (!uris.is_empty()).then(|| (*id, s.peer.clone(), uris))
+                })
+                .collect()
+        };
         let mut dead = Vec::new();
-        for (id, peer) in targets {
-            if peer
-                .notify_resource_updated(ResourceUpdatedNotificationParam::new(uri))
-                .await
-                .is_err()
-            {
-                dead.push(id);
+        for (id, peer, uris) in targets {
+            for subscribed in uris {
+                if peer
+                    .notify_resource_updated(ResourceUpdatedNotificationParam::new(subscribed))
+                    .await
+                    .is_err()
+                {
+                    dead.push(id);
+                    break;
+                }
             }
         }
         self.evict(dead);
@@ -126,7 +141,7 @@ impl SubscriptionRegistry {
 
     /// Broadcast `resources/list_changed` to every known session peer. Dead peers are evicted.
     pub async fn notify_list_changed(&self) {
-        let targets = self.targets(|_| true);
+        let targets = self.targets();
         let mut dead = Vec::new();
         for (id, peer) in targets {
             if peer.notify_resource_list_changed().await.is_err() {
@@ -136,13 +151,10 @@ impl SubscriptionRegistry {
         self.evict(dead);
     }
 
-    /// Snapshot (session id, peer) for sessions matching `pred`, holding the lock only briefly.
-    fn targets(&self, pred: impl Fn(&SessionSubs) -> bool) -> Vec<(u64, Peer<RoleServer>)> {
+    /// Snapshot (session id, peer) of every session, holding the lock only briefly.
+    fn targets(&self) -> Vec<(u64, Peer<RoleServer>)> {
         let map = self.inner.lock().unwrap();
-        map.iter()
-            .filter(|(_, s)| pred(s))
-            .map(|(id, s)| (*id, s.peer.clone()))
-            .collect()
+        map.iter().map(|(id, s)| (*id, s.peer.clone())).collect()
     }
 
     fn evict(&self, dead: Vec<u64>) {

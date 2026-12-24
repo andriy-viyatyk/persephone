@@ -96,6 +96,7 @@ export const mnemeCatalog = {
     loadModel: { message: "Load model" },
     docsCount: { message: { one: "{count} doc", other: "{count} docs" }, note: "Number of documents in a Mneme root." },
     backgroundIndexingFailed: { message: "Background indexing failed — check the {product} log; try Reindex." },
+    indexProblem: { message: "Indexing problem: {error}", note: "Last problem of an indexing pass of a Mneme root; {error} is the service's English reason." },
     phaseScanning: { message: "scanning" },
     phaseEmbedding: { message: "embedding" },
     phaseIdle: { message: "idle" },

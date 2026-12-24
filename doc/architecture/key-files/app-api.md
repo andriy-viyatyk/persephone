@@ -92,6 +92,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Toast-on-failure wrapper (`guard(label, fn, level?)` — the "try, notify, carry on" handler shape) | `/src/renderer/core/utils/guard.ts` |
 | Pure image raster and Blob conversions (canvas→PNG, bounded dimension metadata, buffer/data URL conversion) | `/src/renderer/core/utils/image-raster.ts` |
 | "Latest request wins" helper for async loads (`LatestRequest`) | `/src/renderer/core/utils/latest-request.ts` |
+| One load at a time with one follow-up, for polls (`CoalescedRequest`) | `/src/renderer/core/utils/coalesced-request.ts` |
 | JSON parsing helpers (`tryParseJson<T>` parse-or-fall-back; `parseObject` / `parseJSON5`) | `/src/renderer/core/utils/parse-utils.ts` |
 | Markdown link resolution (relative → `file://`; Azure DevOps wiki root-relative pages + `.attachments`) | `/src/renderer/core/utils/path-utils.ts` |
 | Owner-bound scheduling helpers (`OwnerScheduler`, first/settled layout waits, paint-boundary callbacks, and focus-after-paint cancellation) | `/src/renderer/core/utils/scheduling.ts` |

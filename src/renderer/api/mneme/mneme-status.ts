@@ -3,8 +3,9 @@ import { api } from "../../../ipc/renderer/api";
 import ipcRendererEvents from "../../../ipc/renderer/renderer-events";
 import { settings } from "../settings/settings";
 import { mnemeConnection } from "./mneme-connection";
-import { isModelReady } from "./mneme-types";
+import { isModelMissing, isModelReady, type WikiStatus } from "./mneme-types";
 import { mnemeClient } from "./mneme-client";
+import { CoalescedRequest } from "../../core/utils/coalesced-request";
 
 /**
  * Shared, always-available Mneme health model.
@@ -41,7 +42,20 @@ class MnemeStatusModel {
     });
 
     private pollTimer: ReturnType<typeof setInterval> | null = null;
-    private probing = false;
+    private readonly statusRequest = new CoalescedRequest<WikiStatus | null>(
+        // Reuse the shared content connection — the prober no longer opens its own MCP session.
+        // `mnemeConnection` owns the lifecycle; if it isn't connected yet, the model is simply not ready
+        // and the onStatusChange hook re-probes once it connects.
+        async () => {
+            const client = mnemeConnection.getClient();
+            return client ? mnemeClient.status(client) : null;
+        },
+        (status) => this.applyStatus(status),
+        () => this.probeFailed(),
+    );
+    /** Failed probes in a row. */
+    private failures = 0;
+    private modelMissing = false;
     private initialized = false;
     /** One-shot per enabled session: once the sidecar is up and connected and a
      *  probe confirms no embedding model is provisioned, route the user to the
@@ -74,7 +88,7 @@ class MnemeStatusModel {
         // Probe as soon as the shared connection is up so the indicator turns
         // green promptly instead of waiting for the next 30 s tick.
         mnemeConnection.onStatusChange((status) => {
-            if (status === "connected") void this.probe();
+            if (status === "connected") this.probe();
         });
 
         void api.getMnemeStatus().then((s) => {
@@ -84,7 +98,7 @@ class MnemeStatusModel {
 
     /** Re-probe model health now (called by the editor after model-affecting
      *  actions so the indicator updates without waiting for the poll). */
-    refresh = (): void => { void this.probe(); };
+    refresh = (): void => { this.probe(); };
 
     /** Open the Mneme config editor (focuses an existing one — `addPage` dedupes
      *  by the fixed config page id). Fire-and-forget; lazy import avoids a startup
@@ -106,9 +120,11 @@ class MnemeStatusModel {
         const { enabled, running } = this.state.get();
         if (enabled && running) {
             if (!this.pollTimer) {
-                this.pollTimer = setInterval(() => void this.probe(), POLL_MS);
+                this.pollTimer = setInterval(() => {
+                    if (!this.statusRequest.busy) this.probe();
+                }, POLL_MS);
             }
-            void this.probe();
+            this.probe();
         } else {
             this.autoOpenGeneration++;
             if (this.autoOpenTimer) {
@@ -119,53 +135,49 @@ class MnemeStatusModel {
                 clearInterval(this.pollTimer);
                 this.pollTimer = null;
             }
+            this.statusRequest.cancel();
+            this.failures = 0;
             this.state.update((s) => { s.modelReady = false; });
         }
     }
 
-    private async probe(): Promise<void> {
+    private probe(): void {
         const { enabled, running } = this.state.get();
-        if (!enabled || !running || this.probing) return;
-        // Reuse the shared content connection — the prober no longer opens its own
-        // MCP session. `mnemeConnection` owns the connection lifecycle; if
-        // it isn't connected yet, the model is simply not ready for this tick and the
-        // onStatusChange hook re-probes once it connects.
-        const client = mnemeConnection.getClient();
-        if (!client) {
-            this.state.update((s) => { s.modelReady = false; });
-            return;
+        if (!enabled || !running) return;
+        void this.statusRequest.run();
+    }
+
+    /** `null` means there is no connection to ask over. */
+    private applyStatus(status: WikiStatus | null): void {
+        this.failures = 0;
+        this.modelMissing = isModelMissing(status);
+        const ready = isModelReady(status);
+        this.state.update((s) => { s.modelReady = ready; });
+        // Mneme without an embedding model is useless, so route the user to the
+        // config editor where they can download it. A non-null `status` means this
+        // is a definitive read (not a transient probe failure). Once per session
+        // (re-armed on disable) → pops once per Persephone start while unprovisioned.
+        // `addPage` dedupes by the fixed config page id, so this focuses an existing
+        // config page rather than duplicating it.
+        if (status && this.modelMissing && !this.autoOpenedConfig) {
+            this.autoOpenedConfig = true;
+            const generation = ++this.autoOpenGeneration;
+            // Wait 500 ms for the definitive health result and related state changes to settle
+            // before opening the configuration page.
+            this.autoOpenTimer = setTimeout(() => {
+                this.autoOpenTimer = null;
+                const current = this.state.get();
+                if (generation !== this.autoOpenGeneration
+                    || !current.enabled || !current.running || !this.modelMissing) return;
+                this.openConfigEditor();
+            }, 500);
         }
-        this.probing = true;
-        try {
-            const status = await mnemeClient.status(client);
-            const ready = isModelReady(status);
-            this.state.update((s) => { s.modelReady = ready; });
-            // Mneme without an embedding model is useless, so route the user to the
-            // config editor where they can download it. A non-null `status` means this
-            // is a definitive read (not a transient probe failure). Once per session
-            // (re-armed on disable) → pops once per Persephone start while unprovisioned.
-            // `addPage` dedupes by the fixed config page id, so this focuses an existing
-            // config page rather than duplicating it.
-            if (status && !ready && !this.autoOpenedConfig) {
-                this.autoOpenedConfig = true;
-                const generation = ++this.autoOpenGeneration;
-                // Wait 500 ms for the definitive health result and related state changes to settle
-                // before opening the configuration page.
-                this.autoOpenTimer = setTimeout(() => {
-                    this.autoOpenTimer = null;
-                    const current = this.state.get();
-                    if (generation !== this.autoOpenGeneration
-                        || !current.enabled || !current.running || current.modelReady) return;
-                    this.openConfigEditor();
-                }, 500);
-            }
-        } catch {
-            // Probe failed (or timed out) — treat the model as not ready; the shared
-            // connection's auto-reconnect handles recovery.
-            this.state.update((s) => { s.modelReady = false; });
-        } finally {
-            this.probing = false;
-        }
+    }
+
+    /** One failed probe (a busy service) keeps the last value; the shared connection's auto-reconnect
+     *  handles recovery. */
+    private probeFailed(): void {
+        if (++this.failures >= 2) this.state.update((s) => { s.modelReady = false; });
     }
 }
 

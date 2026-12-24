@@ -2,15 +2,18 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{MnemeError, Result};
+use crate::index::RootIndex;
 use crate::indexer::ReindexProgress;
 use crate::roots::{Root, RootStateKind};
 use crate::store::address::{check_segment, ScopeAddress};
 
+use super::last_known::Read;
 use super::params::*;
 use super::results::*;
 use super::{blocking, ServerState};
@@ -79,7 +82,7 @@ impl ServerState {
         .await
     }
 
-    /// Reconcile one or all roots (cancellable + single-flight). Runs off the async runtime;
+    /// Ask one or all roots for an indexing pass and wait for it (cancellable). Runs off the async runtime;
     /// `cancel` (the MCP request's `ct`) stops it cleanly mid-pass, and each progress snapshot
     /// is streamed on `progress_tx` as `(root, snapshot)` for the adapter to forward as an MCP
     /// `notifications/progress`. A root that is not ready is opened first. Returns the per-root
@@ -129,11 +132,30 @@ impl ServerState {
     pub async fn status(self: &Arc<Self>) -> Result<StatusResult> {
         let st = Arc::clone(self);
         blocking(move || {
-            let roots = st.roots.all().iter().map(|r| status_row(r)).collect();
-            Ok(StatusResult {
-                roots,
-                model: st.build_model_status(),
-            })
+            let mut rows = Vec::new();
+            let mut asks: Vec<(u64, Read<Inventory>)> = Vec::new();
+            let mut asked = Vec::new();
+            for root in st.roots.all() {
+                let mut row = status_row(&root);
+                if root.state().0 == RootStateKind::Ready {
+                    if let Ok(index) = root.index() {
+                        asked.push(rows.len());
+                        row.index_path = index.db_path().display().to_string();
+                        asks.push((root.id, Box::new(move || read_inventory(index))));
+                    }
+                }
+                rows.push(row);
+            }
+            let answers = st.inventory.refresh(asks, ROOT_READ_LIMIT);
+            for (at, answer) in asked.into_iter().zip(answers) {
+                match answer {
+                    Some(Ok(counts)) => counts.fill(&mut rows[at]),
+                    Some(Err(e)) => rows[at].error = Some(e),
+                    // Never answered: zeros, as for a root that is not ready.
+                    None => {}
+                }
+            }
+            Ok(StatusResult { roots: rows, model: st.model_status() })
         })
         .await
     }
@@ -171,10 +193,49 @@ impl ServerState {
     }
 }
 
-/// One `status` row. The state comes from memory; only a `Ready` root's database is read.
+/// Longest wait of `status` for the databases of all roots together.
+const ROOT_READ_LIMIT: Duration = Duration::from_secs(1);
+
+/// What `status` reads from a root's database and its file, or why it cannot.
+pub(super) type Inventory = std::result::Result<Counts, String>;
+
+#[derive(Clone)]
+pub(super) struct Counts {
+    doc_count: usize,
+    model: String,
+    precision: String,
+    schema_ver: u32,
+    index_bytes: u64,
+}
+
+impl Counts {
+    fn fill(self, row: &mut StatusRoot) {
+        row.doc_count = self.doc_count;
+        row.model = self.model;
+        row.precision = self.precision;
+        row.schema_ver = self.schema_ver;
+        row.index_bytes = self.index_bytes;
+    }
+}
+
+/// Takes the index, so that it is dropped before the result is stored.
+fn read_inventory(index: Arc<RootIndex>) -> Inventory {
+    let (doc_count, meta) = index
+        .read(|db| -> Result<_> { Ok((db.doc_count()?, db.meta()?)) })
+        .map_err(|e| e.to_string())?;
+    Ok(Counts {
+        doc_count,
+        model: meta.model,
+        precision: meta.precision,
+        schema_ver: meta.schema_version,
+        index_bytes: std::fs::metadata(index.db_path()).map(|m| m.len()).unwrap_or(0),
+    })
+}
+
+/// One `status` row, from memory.
 fn status_row(root: &Root) -> StatusRoot {
     let (state, error) = root.state();
-    let mut row = StatusRoot {
+    StatusRoot {
         name: root.name().to_string(),
         folder: root.config().folder.display().to_string(),
         state: state.as_str().to_string(),
@@ -186,24 +247,5 @@ fn status_row(root: &Root) -> StatusRoot {
         index_path: String::new(),
         index_bytes: 0,
         reindex: root.progress().map(ReindexProgressDto::from),
-    };
-    if state != RootStateKind::Ready {
-        return row;
     }
-    let Ok(index) = root.index() else {
-        return row;
-    };
-    match index.read(|db| -> Result<_> { Ok((db.doc_count()?, db.meta()?)) }) {
-        Ok((doc_count, meta)) => {
-            let path = index.db_path();
-            row.doc_count = doc_count;
-            row.model = meta.model;
-            row.precision = meta.precision;
-            row.schema_ver = meta.schema_version;
-            row.index_path = path.display().to_string();
-            row.index_bytes = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-        }
-        Err(e) => row.error = Some(e.to_string()),
-    }
-    row
 }

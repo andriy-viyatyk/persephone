@@ -38,6 +38,10 @@ export interface WikiReindexProgress {
     phase: "idle" | "scanning" | "embedding" | "done" | "cancelled" | "error" | string;
     processed: number;
     total: number;
+    /** Count of problems of the pass. */
+    errors?: number;
+    /** The last problem of the pass, in the service's English. */
+    error?: string;
 }
 
 export interface WikiModelFile {
@@ -53,6 +57,8 @@ export interface WikiModelDownload {
     phase: "idle" | "downloading" | "verifying" | "done" | "error" | string;
     bytesDone: number;
     bytesTotal: number;
+    /** Why the download failed. */
+    error?: string;
 }
 
 export interface WikiModelStatus {
@@ -63,6 +69,18 @@ export interface WikiModelStatus {
     complete: boolean;
     files: WikiModelFile[];
     download?: WikiModelDownload;
+    /** State of the embedding engine. A downloaded model is `idle` until it is first used. */
+    engine?: "missing" | "idle" | "loading" | "loaded" | "failed";
+    /** Why the engine failed. */
+    engineError?: string;
+}
+
+/** Result of `stat`. `size` is for files only; `mtime` is RFC 3339, compared as a string. */
+export interface MnemeStat {
+    exists: boolean;
+    isDir: boolean;
+    size?: number;
+    mtime?: string;
 }
 
 /** Result of `status` — the primary monitoring source. */
@@ -130,10 +148,16 @@ export interface MnemeTreeEntry {
     depth: number;
 }
 
-/** `modelReady` is the green/yellow signal: a working embedding model exists
- *  iff `wiki_status.model` is present and fully provisioned (`complete`). */
+/** `modelReady` is the green/yellow signal: the model is complete and its engine has not failed.
+ *  An `idle` or `loading` engine counts as ready. */
 export function isModelReady(status: WikiStatus | null): boolean {
-    return !!status?.model && status.model.complete === true;
+    const model = status?.model;
+    return !!model && model.complete === true && model.engine !== "failed";
+}
+
+/** No complete model on disk: there is something to download. */
+export function isModelMissing(status: WikiStatus | null): boolean {
+    return !status?.model?.complete;
 }
 
 export function mnemeRootState(root: { state?: WikiRootState }): WikiRootState {
@@ -164,12 +188,13 @@ export function isDownloadActive(d?: WikiModelDownload): boolean {
     return !!d && (d.phase === "downloading" || d.phase === "verifying");
 }
 
-/** Whether any background job (a root being opened, reindex of any root, or model download) is
+/** Whether any background job (a root being opened, reindex of any root, model download or load) is
  *  running — drives the editor's status-poll loop. */
 export function isStatusBusy(status: WikiStatus | null): boolean {
     if (!status) return false;
     return (
         status.roots.some((r) => r.state === "opening" || isReindexActive(r.reindex)) ||
-        isDownloadActive(status.model?.download)
+        isDownloadActive(status.model?.download) ||
+        status.model?.engine === "loading"
     );
 }

@@ -21,6 +21,22 @@ pub struct ReadResult {
 #[derive(Debug, Serialize)]
 pub struct GlobResult {
     pub matches: Vec<String>,
+    /// Addresses that could not be read; a skipped folder may hold matches.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub skipped: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StatResult {
+    pub exists: bool,
+    #[serde(rename = "isDir")]
+    pub is_dir: bool,
+    /// Bytes; files only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    /// RFC 3339 UTC with nanoseconds; compare it as a string.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mtime: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -138,6 +154,11 @@ pub struct ReindexProgressDto {
     pub phase: String,
     pub processed: usize,
     pub total: usize,
+    /// Files, folders and documents with a problem.
+    pub errors: usize,
+    /// The last problem, or why a pass failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 impl From<crate::indexer::ReindexProgress> for ReindexProgressDto {
@@ -146,6 +167,8 @@ impl From<crate::indexer::ReindexProgress> for ReindexProgressDto {
             phase: p.phase.as_str().to_string(),
             processed: p.processed,
             total: p.total,
+            errors: p.errors,
+            error: p.error,
         }
     }
 }

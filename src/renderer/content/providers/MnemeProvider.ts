@@ -1,4 +1,4 @@
-import type { IProvider, IProviderDescriptor } from "../../api/types/io.provider";
+import type { IProvider, IProviderDescriptor, IProviderStat } from "../../api/types/io.provider";
 import { mnemeConnection } from "../../api/mneme/mneme-connection";
 import { mnemeClient } from "../../api/mneme/mneme-client";
 
@@ -31,10 +31,20 @@ export class MnemeProvider implements IProvider {
         return `mneme://${this.path}`;
     }
 
-    async readBinary(): Promise<Buffer> {
+    private requireClient() {
         const client = mnemeConnection.getClient();
         if (!client) throw new Error("Mneme is not connected");
-        const result = await mnemeClient.readResource(client, this.uri);
+        return client;
+    }
+
+    /** The stamp by which a change is seen before a save. Throws when Mneme cannot answer. */
+    async stat(options?: { signal?: AbortSignal }): Promise<IProviderStat> {
+        const stat = await mnemeClient.stat(this.requireClient(), this.path, options?.signal);
+        return stat.exists && !stat.isDir ? { exists: true, size: stat.size, mtime: stat.mtime } : { exists: false };
+    }
+
+    async readBinary(): Promise<Buffer> {
+        const result = await mnemeClient.readResource(this.requireClient(), this.uri);
         const first = result.contents?.[0] as { text?: string; blob?: string } | undefined;
         if (first?.text !== undefined) {
             return Buffer.from(first.text, "utf8");
@@ -46,8 +56,7 @@ export class MnemeProvider implements IProvider {
     }
 
     async writeBinary(data: Buffer): Promise<void> {
-        const client = mnemeConnection.getClient();
-        if (!client) throw new Error("Mneme is not connected");
+        const client = this.requireClient();
         if (looksBinary(data)) {
             // Binary attachment (image/PDF/diagram) → upload (base64; not indexed).
             await mnemeClient.upload(client, this.path, data.toString("base64"));

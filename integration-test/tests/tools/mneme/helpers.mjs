@@ -231,6 +231,20 @@ export async function withMneme(ctx, body, { configRoots = [] } = {}) {
     }
 }
 
+/** `withMneme` with one root made for one test under `ctx.fixture("<base>/<rootName>")`, removed after Mneme stopped. */
+export async function withRoot(ctx, base, rootName, seed, body) {
+    const folder = await freshFolder(ctx, `${base}/${rootName}/root`);
+    try {
+        await seed(folder);
+        await withMneme(ctx, async (mneme) => {
+            await mneme.addRoot(rootName, folder);
+            await body({ ...mneme, folder });
+        });
+    } finally {
+        await removeFolder(ctx.fixture(`${base}/${rootName}`)).catch(() => {});
+    }
+}
+
 /** The user opens the Mneme Root page of `rootName` from the config page; returns its page id. */
 export async function openRootPage(ctx, rootName) {
     await ctx.app.pages.showPage(CONFIG_PAGE_ID);

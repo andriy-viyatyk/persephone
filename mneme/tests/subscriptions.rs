@@ -190,3 +190,53 @@ fn replacing_a_document_sends_no_list_changed() {
 
     roots.shutdown();
 }
+
+/// A save the way an editor with a backup file makes it: nothing is left but the new content.
+#[test]
+fn another_programs_save_sends_no_list_changed() {
+    let root = tmp_root("subs_backup_save");
+    write_file(&root, "doc.md", "# Doc\none");
+    let (notifier, mut rx) = WatchNotifier::new();
+    let roots = Roots::open(RootsOptions {
+        config_path: None,
+        roots: vec![root_config("wiki", &root)],
+        model: ModelConfig::default(),
+        mode: RootsMode::Serve,
+        timing: Timing { startup_pass_delay: Duration::ZERO, ..Timing::default() },
+        embed: EmbedWorker::start_with(None),
+        notifier: Some(notifier),
+    });
+    let wiki = roots.get("wiki").unwrap();
+    let started = Instant::now();
+    while wiki.progress().is_none() && started.elapsed() < Duration::from_secs(8) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // The fixture file is new: its own creation must be reported before the save under test.
+    std::thread::sleep(Duration::from_millis(2500));
+    while rx.try_recv().is_ok() {}
+
+    let (doc, temp, backup) = (root.join("doc.md"), root.join("w.tmp"), root.join("doc.md~"));
+    std::fs::write(&temp, "# Doc\ntwo").unwrap();
+    std::fs::rename(&doc, &backup).unwrap();
+    std::fs::rename(&temp, &doc).unwrap();
+    std::fs::remove_file(&backup).unwrap();
+
+    let mut events = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline {
+        while let Ok(ev) = rx.try_recv() {
+            events.push(ev);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(
+        events.iter().any(|e| matches!(e, WatchEvent::Updated(u) if u == "mneme://wiki/doc.md")),
+        "the saved document is updated"
+    );
+    assert!(
+        !events.iter().any(|e| matches!(e, WatchEvent::ListChanged)),
+        "a save must not refresh the lists"
+    );
+
+    roots.shutdown();
+}

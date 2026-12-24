@@ -1,3 +1,19 @@
+## EPIC-274 — Mneme indexes in the background (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.1 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAT-B7 to B17 and NAT-B20, with NAT-3. Each
+root has at most one indexing worker (`IndexJob`), which everything else only asks: it scans, so text search is current, and embeds in batches of 8
+chunks between requests. A file operation is reported as done, with an index problem named beside it; a pass with problems repeats itself. Walks
+start at the asked folder and skip what they cannot read; the watcher no longer walks the root. The model is checked once, loaded when it is there and
+downloaded with limits (`ModelStore`, `LazyEmbedder`). Persephone has no 60 s limit for a reindex, checks a Mneme document with the new tool `stat`
+before a save, and shows the reasons of failures. One new message in every pack; existing indexes stay valid. Epic, plan review and checks by Opus 5.6;
+plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all passed; the full suite has not run on this
+code. [Epic doc](EPIC-274.md).
+
+- [x] US-2561: walks that start where they are asked and skip what they cannot read.
+- [x] US-2562: one indexing worker per root.
+- [x] US-2563: the model is checked once, loaded when it is there, downloaded with limits.
+- [x] US-2564: reindex limit, status, `stat` and reasons in Persephone.
+
 ## EPIC-273 — Mneme keeps documents safe (code review round two)
 
 Completed 2026-12-24. Roadmap item 0.4 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAT-B1 to B6, B18, B19, B25 and B27, with

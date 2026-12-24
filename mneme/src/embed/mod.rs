@@ -6,9 +6,8 @@
 //! dynamically-shaped per-document batches, DirectML's per-shape kernel recompilation made it
 //! slower than CPU, which int8 inference already runs fast.)
 //!
-//! This task produces vectors only. Writing them into `chunks_vec`, KNN, and RRF merge is
-//! US-658; the dedicated embedding worker + priority queue + progress is US-659. Inference is
-//! serialized behind a `Mutex<Session>` for now — the single-worker model lands in US-659.
+//! This module produces vectors only; [`crate::indexer`] writes them and [`crate::index`] searches
+//! them. All inference runs on the one thread of [`worker`].
 //!
 //! `gte-multilingual-base` is a GTE encoder: sentence embeddings are the **CLS** token of the
 //! last hidden state, L2-normalized, with **no** instruction prefix (unlike the E5/Qwen
@@ -17,19 +16,20 @@
 
 pub mod worker;
 
-pub use worker::{EmbedHandle, EmbedWorker, Priority};
+pub use worker::{EmbedHandle, EmbedWorker};
 
 use std::path::Path;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use ort::execution_providers::CPUExecutionProvider;
 use ort::session::{builder::GraphOptimizationLevel, Session};
 use ort::value::Tensor;
+use serde::Serialize;
 use tokenizers::Tokenizer;
 
 use crate::config::Config;
 use crate::error::{MnemeError, Result};
-use crate::model;
+use crate::model::{ModelEntry, ModelStore, Stamp, VerifyError};
 
 /// Whether text is a search query or an indexed passage — lets an implementation apply the
 /// correct instruction prefix for asymmetric-retrieval models. (gte-multilingual-base treats
@@ -74,21 +74,15 @@ impl OnnxEmbedder {
     /// Returns [`MnemeError::ModelMissing`] if the model files are not present
     /// (run `mneme model-update` first). Inference always runs on the CPU execution provider.
     pub fn load(cfg: &Config) -> Result<Self> {
-        let entry = model::target_entry(&cfg.model)?;
-        let dir = model::model_dir(&cfg.model, &entry)?;
-        let onnx_path = dir.join("model.onnx");
-        let tok_path = dir.join("tokenizer.json");
-
+        let store = ModelStore::for_config(&cfg.model)?;
         // The provisioner is the source of truth for "is the model present + verified".
-        let st = model::status(&cfg.model)?;
-        if !st.complete || !onnx_path.exists() || !tok_path.exists() {
+        if store.verify().is_err() {
             return Err(MnemeError::ModelMissing(format!(
                 "model files missing under {}; run `mneme model-update`",
-                dir.display()
+                store.dir().display()
             )));
         }
-
-        Self::load_from_files(&onnx_path, &tok_path, entry.dims as usize)
+        load_entry(store.dir(), store.entry())
     }
 
     /// Build an embedder from explicit file paths (used by `load` and by tests). The session runs
@@ -105,6 +99,9 @@ impl OnnxEmbedder {
             .with_execution_providers([CPUExecutionProvider::default().build()])
             .map_err(embed_err)?
             .with_optimization_level(GraphOptimizationLevel::Level3)
+            .map_err(embed_err)?
+            // Half of the logical processors: embedding runs for long beside the user's work.
+            .with_intra_threads(intra_threads())
             .map_err(embed_err)?
             .commit_from_file(onnx_path)
             .map_err(embed_err)?;
@@ -219,45 +216,197 @@ impl Embedder for OnnxEmbedder {
     }
 }
 
-/// Lazily builds (once) the process embedder and shares it across the search + index paths.
-///
-/// The build happens on the first [`LazyEmbedder::get`] — which lands on the deferred-reconcile
-/// thread or the first vector search, whichever comes first — so it stays off the `serve`
-/// startup path. A cached `None` after the build attempt means the model is not provisioned
-/// (logged once); callers degrade to FTS and never crash. Held behind an `Arc` by both
-/// `ServerState` (search) and the roots (indexing) so the model loads exactly once.
+fn load_entry(dir: &Path, entry: &ModelEntry) -> Result<OnnxEmbedder> {
+    OnnxEmbedder::load_from_files(
+        &dir.join("model.onnx"),
+        &dir.join("tokenizer.json"),
+        entry.dims as usize,
+    )
+}
+
+/// Builds an engine from the model's folder, after the hash check.
+pub type Loader = Arc<dyn Fn(&Path, &ModelEntry) -> Result<Arc<dyn Embedder>> + Send + Sync>;
+
+/// `status.model.engine`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EngineState {
+    Missing,
+    Idle,
+    Loading,
+    Loaded,
+    Failed,
+}
+
+struct Failure {
+    /// The files that failed. `None`: they could not be read, so the next call tries again.
+    files: Option<Vec<Stamp>>,
+    error: String,
+}
+
+impl Failure {
+    /// Is there no point in another try with these files?
+    fn holds(&self, files: &[Stamp]) -> bool {
+        self.files.as_deref() == Some(files)
+    }
+}
+
+#[derive(Default)]
+struct Slot {
+    engine: Option<Arc<dyn Embedder>>,
+    failed: Option<Failure>,
+    busy: bool,
+}
+
+/// The process embedder, loaded when it is first needed and the model is there. A failed load is
+/// tried again when the files have changed, so a model that arrives is used without a restart.
 pub struct LazyEmbedder {
-    cell: OnceLock<Option<Arc<dyn Embedder>>>,
-    config: Config,
+    /// `None`: no manifest entry for the configured model, or a fixed engine.
+    store: Option<Arc<ModelStore>>,
+    loader: Loader,
+    /// Held briefly, never during disk work.
+    slot: Mutex<Slot>,
+    on_loaded: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl LazyEmbedder {
     pub fn new(config: Config) -> Arc<Self> {
+        let store = ModelStore::for_config(&config.model)
+            .map_err(|e| tracing::warn!("no embedding model: {e}"))
+            .ok();
+        let loader: Loader = Arc::new(|dir, entry| Ok(Arc::new(load_entry(dir, entry)?) as _));
+        Self::build(store, loader, None)
+    }
+
+    /// Another model and way to load it (tests).
+    pub fn with(store: Arc<ModelStore>, loader: Loader) -> Arc<Self> {
+        Self::build(Some(store), loader, None)
+    }
+
+    /// An engine that is there from the start, or none for good.
+    pub fn fixed(engine: Option<Arc<dyn Embedder>>) -> Arc<Self> {
+        let loader: Loader = Arc::new(|_, _| Err(MnemeError::Embed("no loader".into())));
+        Self::build(None, loader, engine)
+    }
+
+    fn build(
+        store: Option<Arc<ModelStore>>,
+        loader: Loader,
+        engine: Option<Arc<dyn Embedder>>,
+    ) -> Arc<Self> {
         Arc::new(Self {
-            cell: OnceLock::new(),
-            config,
+            store,
+            loader,
+            slot: Mutex::new(Slot { engine, ..Slot::default() }),
+            on_loaded: OnceLock::new(),
         })
     }
 
-    /// Build-once accessor. Returns a clone of the cached `Option` (cheap after the first call).
+    fn slot(&self) -> MutexGuard<'_, Slot> {
+        self.slot.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn store(&self) -> Option<&Arc<ModelStore>> {
+        self.store.as_ref()
+    }
+
+    /// The engine, loading it first when its files are there; `None` without a usable model.
+    ///
+    /// Only the embedding thread calls this, so there is one load at a time and one session
+    /// without a lock across the load. A second caller would need such a lock.
     pub fn get(&self) -> Option<Arc<dyn Embedder>> {
-        self.cell
-            .get_or_init(|| match OnnxEmbedder::load(&self.config) {
-                Ok(e) => Some(Arc::new(e) as Arc<dyn Embedder>),
-                Err(MnemeError::ModelMissing(_)) => {
-                    tracing::info!("embedding model not provisioned — FTS-only");
-                    None
+        if let Some(engine) = &self.slot().engine {
+            return Some(Arc::clone(engine));
+        }
+        let store = self.store.as_ref()?;
+        let files = store.stamps()?;
+        {
+            let mut slot = self.slot();
+            if slot.failed.as_ref().is_some_and(|f| f.holds(&files)) {
+                return None;
+            }
+            slot.busy = true;
+        }
+        let loaded = match store.verify() {
+            Ok(()) => (self.loader)(store.dir(), store.entry()).map_err(|e| Failure {
+                files: Some(files),
+                error: e.to_string(),
+            }),
+            Err(e) => Err(Failure {
+                files: match e {
+                    VerifyError::Mismatch(_) => Some(files),
+                    VerifyError::Unreadable(..) => None,
+                },
+                error: e.to_string(),
+            }),
+        };
+        let mut slot = self.slot();
+        slot.busy = false;
+        match loaded {
+            Ok(engine) => {
+                slot.failed = None;
+                slot.engine = Some(Arc::clone(&engine));
+                drop(slot);
+                if let Some(on_loaded) = self.on_loaded.get() {
+                    on_loaded();
                 }
-                Err(e) => {
-                    tracing::warn!("embedder build failed ({e}) — FTS-only");
-                    None
-                }
-            })
-            .clone()
+                Some(engine)
+            }
+            Err(failure) => {
+                tracing::warn!("cannot load the embedding model ({}) — FTS-only", failure.error);
+                slot.failed = Some(failure);
+                None
+            }
+        }
+    }
+
+    /// Is there an engine, or files that are worth a try? Never loads.
+    pub fn usable(&self) -> bool {
+        if self.slot().engine.is_some() {
+            return true;
+        }
+        let Some(files) = self.store.as_ref().and_then(|store| store.stamps()) else {
+            return false;
+        };
+        !self.slot().failed.as_ref().is_some_and(|f| f.holds(&files))
+    }
+
+    /// The state and, when failed, why. `files` as the caller read them.
+    pub(crate) fn state(&self, files: Option<&[Stamp]>) -> (EngineState, Option<String>) {
+        let slot = self.slot();
+        if slot.engine.is_some() {
+            return (EngineState::Loaded, None);
+        }
+        if slot.busy {
+            return (EngineState::Loading, None);
+        }
+        let Some(files) = files else {
+            return (EngineState::Missing, None);
+        };
+        match &slot.failed {
+            Some(f) if f.files.is_none() || f.holds(files) => {
+                (EngineState::Failed, Some(f.error.clone()))
+            }
+            _ => (EngineState::Idle, None),
+        }
+    }
+
+    /// Forget a failed load, so that the next call tries again.
+    pub fn retry(&self) {
+        self.slot().failed = None;
+    }
+
+    /// Run `f` after a successful load. Only the first one set counts.
+    pub fn set_on_loaded(&self, f: impl Fn() + Send + Sync + 'static) {
+        let _ = self.on_loaded.set(Box::new(f));
     }
 }
 
 // --- pure helpers (unit-testable without a model) --------------------------------------------
+
+fn intra_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).max(1))
+}
 
 fn embed_err<E: std::fmt::Display>(e: E) -> MnemeError {
     MnemeError::Embed(e.to_string())

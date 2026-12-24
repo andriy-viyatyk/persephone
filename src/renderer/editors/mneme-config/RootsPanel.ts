@@ -171,6 +171,7 @@ class RootRowView extends VanillaView<RootRowProps> {
 
         this.progressHost = createPanelElement({}); this.progressText = text("", "light", "xs");
         this.errorText = text(t("mneme.backgroundIndexingFailed", { product: untranslated("Mneme") }), "error", "xs"); this.errorText.hidden = true;
+        this.errorText.dataset.name = `mneme-root-pass-error-${this.props.root.name}`;
         this.staleHost = createPanelElement({ direction: "column", gap: "xs", paddingTop: "xs" });
         this.filtersHost = createPanelElement({});
         this.stateText = text("", "error", "xs"); this.stateText.dataset.name = `mneme-root-error-${this.props.root.name}`;
@@ -214,7 +215,10 @@ class RootRowView extends VanillaView<RootRowProps> {
         }
         filtersButton.update({ name: this.filterName(), size: "sm", variant: "link", children: this.expanded ? t("mneme.hideFilters") : t("mneme.filters"), onClick: this.toggleFilters });
         reindexButton.update(this.reindexProps()); removeButton.update(this.removeProps());
-        errorText.hidden = !( !manual && bg?.phase === "error");
+        const problem = manual ? undefined : bg?.error;
+        errorText.textContent = problem ? t("mneme.indexProblem", { error: problem })
+            : t("mneme.backgroundIndexingFailed", { product: untranslated("Mneme") });
+        errorText.hidden = !problem && !(!manual && bg?.phase === "error");
 
         if (progress && !this.progressView) {
             const row = createPanelElement({ direction: "row", align: "center", gap: "sm" });

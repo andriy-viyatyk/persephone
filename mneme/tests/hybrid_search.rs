@@ -6,11 +6,13 @@
 //! `cargo test --test hybrid_search -- --ignored` after `mneme model-update`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use persephone_mneme::config::{Config, ModelConfig, RootConfig};
-use persephone_mneme::embed::LazyEmbedder;
+use persephone_mneme::embed::{EmbedWorker, Embedder, LazyEmbedder};
 use persephone_mneme::index::{IndexDb, SearchFilter};
-use persephone_mneme::indexer::reconcile_root;
+use persephone_mneme::indexer::ReconcileStats;
+use persephone_mneme::roots::{Roots, RootsMode, RootsOptions, Timing};
 
 fn tmp_root(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -36,6 +38,20 @@ fn cfg(name: &str, folder: &Path) -> RootConfig {
     }
 }
 
+/// One pass over the folder through the service's registry (no watcher, no startup pass).
+fn reconcile(cfg: &RootConfig, embedder: Option<Arc<dyn Embedder>>) -> ReconcileStats {
+    let roots = Roots::open(RootsOptions {
+        config_path: None,
+        roots: vec![cfg.clone()],
+        model: ModelConfig::default(),
+        mode: RootsMode::Index,
+        timing: Timing::default(),
+        embed: EmbedWorker::start_with(embedder),
+        notifier: None,
+    });
+    roots.reindex(&cfg.name, Default::default(), |_| {}).unwrap()
+}
+
 /// With no embedder, indexing keeps `chunks_vec` empty: FTS works, `doc_has_vectors` is false,
 /// and the vector lane returns nothing (so vector/hybrid can degrade to text).
 #[test]
@@ -45,7 +61,7 @@ fn no_model_leaves_vectors_empty_and_vector_lane_empty() {
     let c = cfg("wiki", &root);
     let db = IndexDb::open_or_create("wiki", &root, &ModelConfig::default()).unwrap();
 
-    reconcile_root(&db, &c, None).unwrap();
+    reconcile(&c, None);
 
     assert!(
         !db.search_text("hello", &SearchFilter::default(), 10).unwrap().is_empty(),
@@ -76,7 +92,7 @@ fn real_hybrid_ranks_semantic_and_keyword_above_unrelated() {
     let c = cfg("wiki", &root);
     let db = IndexDb::open_or_create("wiki", &root, &ModelConfig::default()).unwrap();
 
-    reconcile_root(&db, &c, Some(emb.as_ref())).unwrap();
+    reconcile(&c, Some(Arc::clone(&emb)));
 
     for f in ["cancel.md", "recipe.md", "subscription.md"] {
         assert!(db.doc_has_vectors(f).unwrap(), "{f} should be embedded");

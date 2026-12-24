@@ -145,6 +145,12 @@ pub struct SearchParams {
 }
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+pub struct StatParams {
+    /// `{root}` or `{root}/{path}` of a file or folder.
+    pub path: String,
+}
+
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
 pub struct TreeParams {
     /// The `{root}` or `{root}/sub` to list (e.g. `personal` or `personal/contacts`).
     pub path: Option<String>,

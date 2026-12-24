@@ -2,7 +2,7 @@
 
 > **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
-> [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete.
+> [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -116,8 +116,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 
 ### 5.2 Phase 1: by area, in any order
 
-- **1.1 Mneme indexing:** NAT-3, with NAT-B7, B9, B11 to B14, B16, B17 and B20, and the open parts of B8, B10 and B15. Read "For roadmap item 1.1" in
-  [EPIC-273](../epics/EPIC-273.md) first.
+- **1.1 Mneme indexing: done** in [EPIC-274](../epics/EPIC-274.md): NAT-3, with NAT-B7, B9, B11 to B14, B16, B17 and B20, and
+  the rest of B8, B10 and B15. NAT-7 is smaller now: the false texts about `model_update` and about embedding inside `write` are gone.
 - **1.2 Documents and archives:** CORE2-2, CORE2-3, with CORE2-B2, B4, B6, B7 and NAV2-B3.
 - **1.3 Grid:** EDC2-1, with EDC2-B2, B3, B5, B6 and B7.
 - **1.4 Trees, links and Git views:** EDT2-2 to EDT2-4, with EDT2-B3 to B12 and MAIN2-B3 to B5.
@@ -269,20 +269,20 @@ in the order of section 5.
 | [NAV2-B3](code-review-2026-12-24/11-navigability.md) | Medium | CONFIRMED | older | A `!` in a folder or file name is taken for an archive entry in three places |
 | [NAT-B5](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | Document and config writes are not atomic |
 | [NAT-B6](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | A failed "Add root" stays registered in memory and is saved later |
-| [NAT-B7](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | A downloaded embedding model is not used until Mneme restarts, while the UI says "Ready" |
-| [NAT-B8](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED; lost filters fixed (EPIC-273), cancel open | older | New include/ignore filters are lost when they are set while the root is being indexed |
-| [NAT-B9](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | File changes during a manual reindex are not indexed |
-| [NAT-B10](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED; notices no longer wait (EPIC-273), `stat` open | older | Change notices wait for the whole indexing pass, so a save can overwrite newer text without a question |
-| [NAT-B11](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Folder delete, folder rename and moves wait for the running indexing pass and then report failure |
-| [NAT-B12](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | "Reindex" in the config page stops after 60 seconds |
-| [NAT-B13](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED in part | older | All chunks of a document are embedded in one batch, and one failure stops the rest of the root |
-| [NAT-B14](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Every status call reads and hashes the 357 MB model |
-| [NAT-B15](code-review-2026-12-24/12-native-crates.md) | Medium | PLAUSIBLE; start no longer waits (EPIC-273), the walk is open | older | Start waits for a walk over every file of every root; a large root can pass the 20 s limit |
-| [NAT-B16](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | One unreadable folder or locked file breaks tree, search by name, grep and indexing for the whole root |
-| [NAT-B17](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Each expanded folder in the Mneme tree walks the whole root twice |
+| [NAT-B7](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | A downloaded embedding model is not used until Mneme restarts, while the UI says "Ready" |
+| [NAT-B8](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | New include/ignore filters are lost when they are set while the root is being indexed |
+| [NAT-B9](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | File changes during a manual reindex are not indexed |
+| [NAT-B10](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | Change notices wait for the whole indexing pass, so a save can overwrite newer text without a question |
+| [NAT-B11](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | Folder delete, folder rename and moves wait for the running indexing pass and then report failure |
+| [NAT-B12](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | "Reindex" in the config page stops after 60 seconds |
+| [NAT-B13](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | All chunks of a document are embedded in one batch, and one failure stops the rest of the root |
+| [NAT-B14](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | Every status call reads and hashes the 357 MB model |
+| [NAT-B15](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | Start waits for a walk over every file of every root; a large root can pass the 20 s limit |
+| [NAT-B16](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | One unreadable folder or locked file breaks tree, search by name, grep and indexing for the whole root |
+| [NAT-B17](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | Each expanded folder in the Mneme tree walks the whole root twice |
 | [NAT-B18](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | A path can leave the root when the file does not exist yet |
 | [NAT-B19](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | Edits with more than one line fail on files with Windows line endings |
-| [NAT-B20](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | The model download can hang for ever or fail for ever |
+| [NAT-B20](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | The model download can hang for ever or fail for ever |
 | [NAT-B21](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Alt+F4 on the snip overlay leaves the Persephone windows hidden |
 | [NAT-B22](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | A snip that is dragged past the left or top edge of its monitor contains extra pixels |
 | [NAT-B23](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | The launcher cannot open a relative path on a network drive |
@@ -392,7 +392,7 @@ in the order of section 5.
 | [NAV2-1](code-review-2026-12-24/11-navigability.md) | P1 | S | Five more recipes in `how-to-add.md` |
 | [NAT-1](code-review-2026-12-24/12-native-crates.md) | P1 | M | `DocumentStore` becomes the one safe owner of file changes - **done (EPIC-273)** |
 | [NAT-2](code-review-2026-12-24/12-native-crates.md) | P1 | M | One root registry with a state per root - **done (EPIC-273)** |
-| [NAT-3](code-review-2026-12-24/12-native-crates.md) | P1 | M | One indexing worker per root; everything else only requests a pass |
+| [NAT-3](code-review-2026-12-24/12-native-crates.md) | P1 | M | One indexing worker per root; everything else only requests a pass - **done (EPIC-274)** |
 | [BRD-1](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | A flush request for content boards - **done (EPIC-272)** |
 | [BRD-2](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | REST Client: one owner of the document, views that update - **document half done (EPIC-272)**; the views are in 1.8 |
 | [MAIN2-1](code-review-2026-12-24/01-main-services.md) | P2 | S | Retire electron-store |

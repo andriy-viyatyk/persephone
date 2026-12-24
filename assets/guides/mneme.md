@@ -131,11 +131,12 @@ When the page says Mneme is stopped, **Start Mneme** enables Mneme if it is off,
   folder or drive is picked up again when it returns; the other roots keep working.
 - **Damaged index** — a search index that is damaged is renamed to `*.bad` and built again from your files.
 - **Include / ignore** — per-root glob patterns control which files are indexed and searched. They do **not** hide files from browsing: the whole folder stays navigable; include/ignore only scope what search looks at.
-- **Reindex** — rebuild or refresh a root's index. Long-running reindexing shows live progress, and an always-on watcher keeps the index in sync automatically as files change on disk.
+- **Reindex** — rebuild or refresh a root's index. Long-running reindexing shows live progress, and an always-on watcher keeps the index in sync automatically as files change on disk. It runs as long as it needs; **Cancel** stops it. A filter change also takes effect during indexing.
+- **Indexing problems** — a folder or file that cannot be read is skipped; the rest of the root is listed and searched, and the root's row names the problem. Mneme tries again later by itself.
 - **Index inventory** — each root's indexed file counts and status at a glance.
-- **Embedding model** — full-text search works with no model. On first run, download the embedding model from the model panel using **Load model**; Mneme fetches and verifies it in the local model cache. Status shows whether it is present. To enable semantic (**vector** / **hybrid**) search, the model must be loaded. Until then, vector and hybrid searches fall back to full-text with a note.
+- **Embedding model** — full-text search works with no model. On first run, download the embedding model from the model panel using **Load model**; Mneme fetches and verifies it in the local model cache. Semantic (**vector** / **hybrid**) search needs this model; until then, those searches fall back to full-text with a note. A downloaded model is used without a restart, and the panel shows it as **Ready**. When the download or the model fails, the panel shows the reason.
 
-  When no embedding model is loaded, the model panel header shows a yellow **"Model not loaded — semantic search unavailable"** warning, and the button reads **Load model** (highlighted) instead of **Update model**. Click **Load model** to download the model file.
+  When the model is not downloaded or cannot be loaded, the model panel header shows a yellow **"Model not loaded — semantic search unavailable"** warning, and the button reads **Load model** (highlighted) instead of **Update model**.
 
   > **First-run prompt:** If Mneme is enabled but no embedding model has been downloaded yet, Persephone automatically opens the Mneme config editor shortly after start so you can set up the model. This happens once per session — once the model is provisioned, it no longer auto-opens.
 
@@ -155,7 +156,7 @@ In the **File Explorer**, any folder that is a Mneme root shows a **`.mneme`** e
 - **Text** — classic full-text search; always available, no model needed.
 - **Vector** — purely semantic / meaning-based search; needs the embedding model.
 
-Type a query and press **Enter** or click **Search**. Results are ranked best-first and rendered as Markdown — each hit shows the document title, a snippet, and its tags, and links straight to the document. If semantic search is not available yet (no model downloaded), a note explains that the search fell back to full-text.
+Type a query and press **Enter** or click **Search**. Results are ranked best-first and rendered as Markdown — each hit shows the document title, a snippet, and its tags, and links straight to the document. If semantic search is not available (for example, no model is downloaded), a note explains that the search fell back to full-text.
 
 **Filters** (below the search box):
 
@@ -170,6 +171,7 @@ The **Mneme** sidebar panel shows the root as a navigable tree — like the File
 - **Create, rename, delete** files and folders directly in the tree. Delete moves a file or folder to the Recycle Bin (Trash on Linux). If it
   can't go there, a second question comes before it is deleted permanently. Agents' `delete` is permanent and refuses a whole root.
 - **Other encodings** — a document that is not UTF-8 is shown and saved in its own encoding. An agent's `edit` of it is refused.
+- **Changes by agents** — saving a document that an agent or another program changed asks **Overwrite / Reload / Compare**; an open document that was removed is marked deleted, and **Save** then opens **Save As**, as for a deleted local file.
 - **Drag-and-drop import** — drop files from Windows Explorer or GNOME Files onto the tree to add them to the knowledge base.
 - **Move & copy** — drag documents within a root to move them; drag between two different roots (even across separate windows) to copy them.
 - **Drag to Link editor** — drag a document node from the Mneme tree onto a category in the Collections panel (or onto the main links area) of an open Link editor to create a `mneme://` link to that document.

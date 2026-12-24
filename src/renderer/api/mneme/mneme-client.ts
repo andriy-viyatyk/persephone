@@ -1,8 +1,11 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import type { WikiStatus, WikiRootConfig, WikiSearchResult, MnemeTreeEntry, StaleIndexEntry, WikiRootInfo } from "./mneme-types";
+import type { WikiStatus, WikiRootConfig, WikiSearchResult, MnemeTreeEntry, StaleIndexEntry, WikiRootInfo, MnemeStat } from "./mneme-types";
 import { fs } from "../fs";
 import { fpJoin } from "../../core/utils/file-path";
 import { tryParseJson } from "../../core/utils/parse-utils";
+
+/** Longest silence of a reindex before Persephone gives up; there is no total limit. Mneme repeats its progress every 5 s. */
+const REINDEX_SILENCE_MS = 120_000;
 
 export const mnemeClient = {
     async status(client: Client): Promise<WikiStatus | null> {
@@ -29,6 +32,8 @@ export const mnemeClient = {
             undefined,
             {
                 signal,
+                timeout: REINDEX_SILENCE_MS,
+                resetTimeoutOnProgress: true,
                 onprogress: (p: { progress?: number; total?: number; message?: string }) => {
                     const { rootName, phase } = parseProgressMessage(p.message);
                     onProgress({ progress: p.progress, total: p.total, rootName, phase });
@@ -74,6 +79,17 @@ export const mnemeClient = {
     async tree(client: Client, path: string): Promise<{ entries: MnemeTreeEntry[] } | null> {
         const result = await client.callTool({ name: "tree", arguments: { path, depth: 1 } }, undefined, { timeout: 10_000 });
         return parseToolResult(result);
+    },
+
+    /** A tool error (a root that is not ready) and an unreadable result throw: neither means "does not exist". */
+    async stat(client: Client, path: string, signal?: AbortSignal): Promise<MnemeStat> {
+        const result = await client.callTool({ name: "stat", arguments: { path } }, undefined, { timeout: 10_000, signal });
+        const stat = result.isError ? null : parseToolResult<MnemeStat>(result);
+        if (typeof stat?.exists !== "boolean") {
+            const reason = (result.content as Array<{ text?: string }> | undefined)?.[0]?.text;
+            throw new Error(reason || `Mneme could not stat "${path}".`);
+        }
+        return stat;
     },
 
     async write(client: Client, path: string, content: string): Promise<void> {
