@@ -84,6 +84,10 @@ pub struct TagsResult {
 pub struct RootInfo {
     pub name: String,
     pub folder: String,
+    /// `ready`, `opening`, `noIndex` or `unavailable`.
+    pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -117,6 +121,9 @@ pub struct ReindexRoot {
     pub vectorized: usize,
     pub deleted: usize,
     pub errors: usize,
+    /// Why the root was not reindexed (a reindex of all roots).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -147,6 +154,11 @@ impl From<crate::indexer::ReindexProgress> for ReindexProgressDto {
 pub struct StatusRoot {
     pub name: String,
     pub folder: String,
+    /// `ready`, `opening`, `noIndex` or `unavailable`.
+    pub state: String,
+    /// What is wrong with the root.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
     #[serde(rename = "docCount")]
     pub doc_count: usize,
     pub model: String,

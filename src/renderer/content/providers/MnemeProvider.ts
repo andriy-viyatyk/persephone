@@ -69,7 +69,7 @@ export class MnemeProvider implements IProvider {
     }
 }
 
-/** A NUL byte or invalid UTF-8 ⇒ treat as binary (mirrors the Rust `looks_binary`). */
+/** A NUL byte or invalid UTF-8 ⇒ treat as binary (mirrors the Rust `decode_text`). */
 function looksBinary(data: Buffer): boolean {
     if (data.includes(0)) return true;
     try {

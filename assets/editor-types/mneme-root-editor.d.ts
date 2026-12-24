@@ -14,7 +14,10 @@ export interface IMnemeRootEditor {
     readonly rootFolder?: string;
     readonly rootName?: string;
     readonly resolving: boolean;
+    /** Root-resolution error, or why the root is not ready. */
     readonly error?: string;
+    /** State of the resolved root. */
+    readonly rootState: "ready" | "opening" | "noIndex" | "unavailable";
     readonly query: string;
     readonly mode: MnemeSearchMode;
     readonly filterTags: readonly string[];

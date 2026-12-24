@@ -10,12 +10,15 @@
 //! timeout (no fixed sleeps).
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use persephone_mneme::config::{Config, ModelConfig, RootConfig};
-use persephone_mneme::embed::LazyEmbedder;
-use persephone_mneme::indexer::IndexManager;
+use persephone_mneme::config::{ModelConfig, RootConfig};
+use persephone_mneme::embed::EmbedWorker;
 use persephone_mneme::mcp::subscriptions::{WatchEvent, WatchNotifier};
+use persephone_mneme::roots::{Roots, RootsMode, RootsOptions, Timing};
+use persephone_mneme::store::address::DocAddress;
+use persephone_mneme::store::DocumentStore;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 fn tmp_root(name: &str) -> PathBuf {
@@ -66,22 +69,22 @@ fn watcher_emits_resource_updated_and_list_changed() {
     write_file(&root, "seed.md", "# Seed\nseed");
     let cfg = root_config("wiki", &root);
 
-    // Empty model cache → embedder resolves to None (hermetic, FTS-only).
-    let hermetic = Config {
-        model: ModelConfig {
-            path: Some(root.join("_models")),
-            ..Default::default()
-        },
-        ..Default::default()
-    };
     let (notifier, mut rx) = WatchNotifier::new();
-    let mgr = IndexManager::start(
-        std::slice::from_ref(&cfg),
-        &ModelConfig::default(),
-        LazyEmbedder::new(hermetic),
-        Some(notifier),
-    )
-    .unwrap();
+    let roots = Roots::open(RootsOptions {
+        config_path: None,
+        roots: vec![cfg],
+        model: ModelConfig::default(),
+        mode: RootsMode::Serve,
+        timing: Timing { startup_pass_delay: Duration::ZERO, ..Timing::default() },
+        embed: EmbedWorker::start_with(None),
+        notifier: Some(notifier),
+    });
+    // The watcher starts after the root is ready; the startup pass follows it.
+    let wiki = roots.get("wiki").unwrap();
+    let started = Instant::now();
+    while wiki.progress().is_none() && started.elapsed() < Duration::from_secs(8) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
 
     let timeout = Duration::from_secs(8);
 
@@ -109,5 +112,81 @@ fn watcher_emits_resource_updated_and_list_changed() {
         "watcher did not emit resources/updated for the edit"
     );
 
-    mgr.shutdown();
+    roots.shutdown();
+}
+
+#[test]
+fn replacing_a_document_sends_no_list_changed() {
+    let root = tmp_root("subs_replace");
+    write_file(&root, "doc.md", "# Doc\none");
+    let (notifier, mut rx) = WatchNotifier::new();
+    let roots = Roots::open(RootsOptions {
+        config_path: None,
+        roots: vec![root_config("wiki", &root)],
+        model: ModelConfig::default(),
+        mode: RootsMode::Serve,
+        timing: Timing { startup_pass_delay: Duration::ZERO, ..Timing::default() },
+        embed: EmbedWorker::start_with(None),
+        notifier: Some(notifier),
+    });
+    let wiki = roots.get("wiki").unwrap();
+    let started = Instant::now();
+    while wiki.progress().is_none() && started.elapsed() < Duration::from_secs(8) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // The fixture file is new: its own creation must be reported before the save under test.
+    std::thread::sleep(Duration::from_millis(2500));
+    while rx.try_recv().is_ok() {}
+
+    // A save through a temporary file and a rename, as Mneme writes.
+    let temp = root.join(".mneme-tmp-1-a-1.tmp");
+    std::fs::write(&temp, "# Doc\ntwo").unwrap();
+    std::fs::rename(&temp, root.join("doc.md")).unwrap();
+
+    let mut events = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline {
+        while let Ok(ev) = rx.try_recv() {
+            events.push(ev);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let updated = events
+        .iter()
+        .filter(|e| matches!(e, WatchEvent::Updated(u) if u == "mneme://wiki/doc.md"))
+        .count();
+    assert_eq!(updated, 1, "one resources/updated per save");
+    assert!(
+        !events.iter().any(|e| matches!(e, WatchEvent::ListChanged)),
+        "a save must not refresh the lists"
+    );
+    assert!(
+        !events.iter().any(|e| matches!(e, WatchEvent::Updated(u) if u.contains(".mneme-tmp-"))),
+        "temporary files are not reported"
+    );
+
+    // The same through the store, and a new file is still both updated and a changed list.
+    let store = DocumentStore::new(Arc::clone(&roots));
+    std::thread::sleep(Duration::from_millis(2500));
+    store.write(&DocAddress::parse("wiki/doc.md").unwrap(), b"# Doc\nthree").unwrap();
+    assert!(wait_for(&mut rx, Duration::from_secs(8), |ev| matches!(
+        ev,
+        WatchEvent::Updated(u) if u == "mneme://wiki/doc.md"
+    )));
+    assert!(
+        !wait_for(&mut rx, Duration::from_secs(2), |ev| matches!(ev, WatchEvent::ListChanged)),
+        "a save must not refresh the lists"
+    );
+    store.write(&DocAddress::parse("wiki/new.md").unwrap(), b"# New").unwrap();
+    let (mut updated, mut listed) = (false, false);
+    assert!(
+        wait_for(&mut rx, Duration::from_secs(8), |ev| {
+            updated |= matches!(ev, WatchEvent::Updated(u) if u == "mneme://wiki/new.md");
+            listed |= matches!(ev, WatchEvent::ListChanged);
+            updated && listed
+        }),
+        "a new file: updated {updated}, list_changed {listed}"
+    );
+
+    roots.shutdown();
 }

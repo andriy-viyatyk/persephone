@@ -9,10 +9,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use persephone_mneme::config::{Config, ModelConfig, RootConfig};
-use persephone_mneme::embed::LazyEmbedder;
+use persephone_mneme::config::{ModelConfig, RootConfig};
+use persephone_mneme::embed::EmbedWorker;
 use persephone_mneme::index::{IndexDb, RootIndex};
-use persephone_mneme::indexer::{index_one, reconcile_root, IndexManager, IndexOutcome};
+use persephone_mneme::indexer::{index_one, reconcile_root, IndexOutcome};
+use persephone_mneme::roots::{Roots, RootsMode, RootsOptions, Timing};
 use persephone_mneme::watcher::is_watch_ignored;
 
 fn tmp_root(name: &str) -> PathBuf {
@@ -159,6 +160,8 @@ fn watcher_ignores_mneme_and_default_dirs() {
     assert!(is_watch_ignored(root, &root.join(".mneme/m/index-v1.db-wal")));
     assert!(is_watch_ignored(root, &root.join(".git/HEAD")));
     assert!(is_watch_ignored(root, &root.join("node_modules/x/readme.md")));
+    // Temporary files of a replace are not changes.
+    assert!(is_watch_ignored(root, &root.join("notes/.mneme-tmp-1-a-1.tmp")));
     // A normal document is not ignored.
     assert!(!is_watch_ignored(root, &root.join("notes/today.md")));
     // A path outside the root is treated as ignored.
@@ -186,27 +189,25 @@ fn poll_until(db: &Arc<RootIndex>, timeout: Duration, pred: impl Fn(&IndexDb) ->
 fn watcher_reconciles_on_add_edit_delete() {
     let root = tmp_root("idx_watch");
     write_file(&root, "seed.md", "# Seed\nseedterm");
-    let cfg = root_config("wiki", &root);
-
-    // Empty model cache → embedder resolves to None (hermetic, FTS-only) even where the real
-    // model is provisioned.
-    let hermetic = Config {
-        model: ModelConfig {
-            path: Some(root.join("_models")),
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let mut mgr = IndexManager::open(
-        std::slice::from_ref(&cfg),
-        &ModelConfig::default(),
-        LazyEmbedder::new(hermetic),
-    )
-    .unwrap();
-    let db = mgr.handle("wiki").unwrap();
-    // Index the seed file first so the DB starts populated.
-    mgr.reconcile_all();
-    mgr.start_watchers().unwrap();
+    // No model: hermetic and FTS-only even where the real one is provisioned.
+    let roots = Roots::open(RootsOptions {
+        config_path: None,
+        roots: vec![root_config("wiki", &root)],
+        model: ModelConfig::default(),
+        mode: RootsMode::Serve,
+        timing: Timing { startup_pass_delay: Duration::ZERO, ..Timing::default() },
+        embed: EmbedWorker::start_with(None),
+        notifier: None,
+    });
+    let db = roots.get("wiki").unwrap().index().unwrap();
+    // The startup pass indexes the seed file; the watcher starts before it.
+    assert!(
+        poll_until(&db, Duration::from_secs(8), |d| d
+            .search_fts("seedterm", 10)
+            .map(|h| !h.is_empty())
+            .unwrap_or(false)),
+        "the startup pass did not index the seed file"
+    );
 
     let timeout = Duration::from_secs(8);
 
@@ -241,5 +242,5 @@ fn watcher_reconciles_on_add_edit_delete() {
         "watcher did not drop the deleted file in time"
     );
 
-    mgr.shutdown();
+    roots.shutdown();
 }

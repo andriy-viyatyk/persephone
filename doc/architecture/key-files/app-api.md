@@ -41,7 +41,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Script library service and folder selection/unlink actions | `/src/renderer/api/library-service.ts` |
 | Menu Bar model (reactive openness, folder discovery/selection, strict model opener, and legacy opener bridge) | `/src/renderer/api/window/menu-bar.ts` |
 | Sidebar folder collection and folder-add action | `/src/renderer/api/window/menu-folders.ts` |
-| Typed Mneme MCP client and shared tool result types (tool names, timeouts, parsing, progress parsing, and index inventory) | `/src/renderer/api/mneme/mneme-client.ts`, `/src/renderer/api/mneme/mneme-types.ts` |
+| Typed Mneme MCP client and shared tool result types (tool names, timeouts, parsing, progress parsing, index inventory, root states) | `/src/renderer/api/mneme/mneme-client.ts`, `/src/renderer/api/mneme/mneme-types.ts` |
 | Mneme shared MCP connection (single auto-reconnecting client; refcounted subscriptions → per-document watchers) | `/src/renderer/api/mneme/mneme-connection.ts` |
 | Mneme status prober + reactive status (drives sidecar launch + indicators; auto-opens the config editor once per session when active but unprovisioned) | `/src/renderer/api/mneme/mneme-status.ts` |
 | Node.js HTTP client: board requests enforce network permissions; direct requests pin DNS on each hop to checked addresses | `/src/renderer/api/node-fetch.ts` |

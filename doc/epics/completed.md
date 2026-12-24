@@ -1,3 +1,17 @@
+## EPIC-273 — Mneme keeps documents safe (code review round two)
+
+Completed 2026-12-24. Roadmap item 0.4 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAT-B1 to B6, B18, B19, B25 and B27, with
+NAT-1 and NAT-2; NAT-B8, B10 and B15 in part. `Roots` is the only owner of the root list, the indexes, the watchers and `[[roots]]` in `mneme.toml`: a bad
+root has a state and a reason, and comes back by itself; a damaged index is moved aside and rebuilt. `DocumentStore` is the only owner of file changes:
+one edit lock per root, `replace_file` (temporary file and rename), addresses that cannot name a whole root or leave it, UTF-8 only for `edit`, line
+endings kept. The Mneme tree deletes to the Recycle Bin; the tools delete permanently and refuse a whole root. Three new messages in every pack. Epic,
+plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all
+passed; the full suite has not run on this code. [Epic doc](EPIC-273.md).
+
+- [x] US-2558: one root registry with a state per root.
+- [x] US-2559: one safe owner of file changes.
+- [x] US-2560: the Mneme tree deletes to the Recycle Bin; root state in the UI.
+
 ## EPIC-272 — Bundled boards keep what the user typed (code review round two)
 
 Completed 2026-12-24. Roadmap item 0.3 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BRD-B1 to BRD-B5, BRD-B9 and BRD-B22, with

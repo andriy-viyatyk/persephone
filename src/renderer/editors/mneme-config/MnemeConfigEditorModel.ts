@@ -18,6 +18,7 @@ import { mnemeClient } from "../../api/mneme/mneme-client";
 import {
     isModelReady,
     isStatusBusy,
+    mnemeRootState,
 } from "../../api/mneme/mneme-types";
 import type { WikiStatus, WikiRootConfig, WikiReindexProgress, StaleIndexEntry } from "../../api/mneme/mneme-types";
 import { errMessage } from "../../../shared/utils";
@@ -358,6 +359,7 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
                 await this.refreshStatus();
             } else {
                 ui.notify(t("mneme.reindexFailed", { error: errMessage(err) }), "error");
+                await this.refreshStatus();
             }
         } finally {
             delete this._aborts[key];
@@ -449,7 +451,10 @@ export class MnemeConfigEditorModel extends EditorModel<MnemeConfigEditorState> 
         if (!status) return;
         const result: Record<string, StaleIndexEntry[]> = {};
         for (const root of status.roots) {
-            result[root.name] = await mnemeClient.walkRootIndexes(root.folder, root.indexPath);
+            // Not ready: do not walk a dead share, and no index can be told from the active one.
+            result[root.name] = mnemeRootState(root) === "ready"
+                ? await mnemeClient.walkRootIndexes(root.folder, root.indexPath)
+                : [];
         }
         this.state.update((s) => { s.staleIndexes = result; });
     };

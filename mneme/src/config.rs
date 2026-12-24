@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{MnemeError, Result};
+use crate::store::replace::replace_file;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct Config {
@@ -98,15 +99,9 @@ pub fn load(path: &Path) -> Result<Config> {
         .map_err(|e| MnemeError::Config(e.to_string()))
 }
 
-/// Write the config back to a TOML file (US-655 `add_root`/`remove_root` persist
-/// runtime root changes). figment reads TOML but does not serialize, so this uses `toml`
-/// directly. Creates the parent directory if needed.
-pub fn save(path: &Path, cfg: &Config) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let text = toml::to_string_pretty(cfg).map_err(|e| MnemeError::Config(e.to_string()))?;
-    std::fs::write(path, text)?;
+/// Replace the text of the config file. The only writer is [`crate::roots`].
+pub(crate) fn write_file(path: &Path, text: &str) -> Result<()> {
+    replace_file(path, text.as_bytes())?;
     Ok(())
 }
 

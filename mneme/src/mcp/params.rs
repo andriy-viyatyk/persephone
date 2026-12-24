@@ -56,7 +56,7 @@ pub struct MkdirParams {
 pub struct RenameParams {
     /// Current `{root}/{path}` address of the file or folder.
     pub from: String,
-    /// New `{root}/{path}` address (within the same root). Must not already exist.
+    /// New `{root}/{path}` address. Must not already exist, except as `from` in other letter case.
     pub to: String,
 }
 

@@ -63,7 +63,7 @@ impl ReadPool {
 }
 
 /// One root's index: a serialized writer plus a read-only pool. The serving path
-/// ([`crate::indexer::IndexManager`]) holds these as `Arc<RootIndex>`.
+/// ([`crate::roots::Roots`]) holds these as `Arc<RootIndex>`.
 pub struct RootIndex {
     writer: Mutex<IndexDb>,
     readers: ReadPool,

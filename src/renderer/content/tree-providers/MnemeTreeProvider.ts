@@ -7,14 +7,17 @@ import type {
 import type { IFileLink } from "../../core/traits/fileLinkTraits";
 import { mnemeConnection } from "../../api/mneme/mneme-connection";
 import { mnemeClient } from "../../api/mneme/mneme-client";
+import { mnemeRootServesFiles, mnemeRootState, mnemeRootStateText } from "../../api/mneme/mneme-types";
+import { api } from "../../../ipc/renderer/api";
 import { toMnemeAddress, toMnemeHref } from "../mneme-link";
-import { fpExtname, fpNormalizeForCompare } from "../../core/utils/file-path";
+import { fpExtname, fpIsAbsolute, fpIsInside, fpNormalizeForCompare, fpResolve } from "../../core/utils/file-path";
 import { assertLocalEntryName } from "./local-entry-name";
 import { TraitTypeId } from "../../core/traits";
+import type { TreeTrashCapability } from "./tree-provider-capabilities";
 import "./mnemeLinkTraits"; // side-effect: registers the MnemeLink TraitSet (LINK + IFileLink)
 
 /**
- * Read-only ITreeProvider for a single Mneme root.
+ * ITreeProvider for a single Mneme root.
  *
  * Lists one level per call via the `tree` MCP tool with `depth: 1` (the
  * sidecar then returns only the requested node + its immediate children — the
@@ -33,7 +36,7 @@ import "./mnemeLinkTraits"; // side-effect: registers the MnemeLink TraitSet (LI
  * Writable: `addItem`/`mkdir`/`rename`/`deleteItem` map onto the Mneme
  * MCP tools (`write`/`mkdir`/`rename`/`delete`) over the shared connection — the
  * generic tree view supplies the New File / New Folder / Rename / Delete / DnD-move
- * UX once `writable` is set. `watch` rides the connection's `resources/list_changed`
+ * UX once `writable` is set. Delete goes to the Recycle Bin (Trash) through `trash`. `watch` rides the connection's `resources/list_changed`
  * so the tree live-refreshes after any create/rename/delete (ours or an agent's).
  */
 export class MnemeTreeProvider implements ITreeProvider {
@@ -56,6 +59,11 @@ export class MnemeTreeProvider implements ITreeProvider {
         this.rootPath = rootName;
         this.sourceUrl = `mneme://${rootName}`;
     }
+
+    /** Deletes of the tree go here; `deleteItem` removes permanently and is the fallback after a second question. */
+    readonly trash: TreeTrashCapability = {
+        moveToTrash: async (href) => api.moveToTrash(await this.requireLocalPath(href)),
+    };
 
     async list(path: string): Promise<ILink[]> {
         const tree = await mnemeClient.tree(this.requireClient(), path);
@@ -194,6 +202,24 @@ export class MnemeTreeProvider implements ITreeProvider {
      *  whether triggered by our own mutations or an external/agent change. */
     watch(callback: () => void): () => void {
         return mnemeConnection.onListChanged(callback);
+    }
+
+    /** The local path of an item below this root; the only place that maps an address to the disk.
+     *  Refuses the root itself, the index folder and anything outside the root folder. */
+    private async requireLocalPath(href: string): Promise<string> {
+        const [rootName, ...segments] = toMnemeAddress(href).split("/");
+        const refused = () => new Error(`Refused: "${href}" is not an item inside the Mneme root "${this.rootName}".`);
+        if (rootName !== this.rootName || !segments.length
+            || segments.some((s) => !s || s === "." || s === ".." || s.toLowerCase() === ".mneme")) throw refused();
+        const root = (await mnemeClient.listRoots(this.requireClient()))?.roots.find((r) => r.name === rootName);
+        if (!root) throw refused();
+        const state = mnemeRootState(root);
+        if (!mnemeRootServesFiles(state)) throw new Error(mnemeRootStateText(state, root.error));
+        // A relative folder would resolve against Persephone's working folder.
+        if (!fpIsAbsolute(root.folder)) throw refused();
+        const target = fpResolve(root.folder, ...segments);
+        if (!fpIsInside(root.folder, target, { allowSame: false })) throw refused();
+        return target;
     }
 
     private requireClient() {

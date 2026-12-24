@@ -26,5 +26,6 @@ pub mod indexer;
 pub mod markdown;
 pub mod mcp;
 pub mod model;
+pub mod roots;
 pub mod store;
 pub mod watcher;

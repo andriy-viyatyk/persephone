@@ -103,4 +103,7 @@ export const mnemeCatalog = {
     phaseDone: { message: "done" },
     phaseCancelled: { message: "cancelled" },
     phaseError: { message: "error" },
+    rootOpening: { message: "Opening the root…", note: "Mneme root whose folder and search index are being opened." },
+    rootUnavailable: { message: "Root unavailable: {error}" },
+    rootNoIndex: { message: "Search is unavailable: {error}", note: "Mneme root whose files work but whose search index cannot be opened." },
 } satisfies Record<string, EnglishCatalogEntry>;

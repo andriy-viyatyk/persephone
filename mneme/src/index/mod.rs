@@ -10,6 +10,7 @@
 //! US-654; ranked hybrid `search` is US-655/658. `search_fts` here is a minimal FTS query
 //! that proves the index works and seeds early text search.
 
+mod open;
 pub mod path;
 pub mod pool;
 pub mod schema;
@@ -29,7 +30,7 @@ use crate::embed::Embedder;
 use crate::error::{MnemeError, Result};
 use crate::markdown::ParsedDoc;
 
-use schema::{EMBED_DIM, SCHEMA_VERSION};
+use schema::EMBED_DIM;
 
 pub struct IndexDb {
     conn: Connection,
@@ -107,67 +108,15 @@ pub fn content_hash(bytes: &[u8]) -> String {
 
 impl IndexDb {
     /// Open (or create) the per-root index at `<root_folder>/.mneme/<modelId>/index-v<N>.db`.
-    /// A new DB gets the schema + `meta`; an existing DB's `schema_version` is validated.
+    /// An intact database is not written to; a damaged one is moved aside and built again
+    /// (see [`open`]).
     pub fn open_or_create(root_name: &str, root_folder: &Path, model: &ModelConfig) -> Result<Self> {
-        schema::register_sqlite_vec();
-
-        let model_id = path::model_id(model);
-        let db_path = path::index_db_path(root_folder, &model_id);
-        let is_new = !db_path.exists();
-
-        path::ensure_mneme_dir(root_folder)?;
-        if let Some(parent) = db_path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-
-        let conn = Connection::open(&db_path)?;
-        // WAL lets the read-only pool (US-659) read concurrently with this writer; NORMAL is the
-        // WAL-recommended durability point; busy_timeout absorbs the rare checkpoint contention.
-        conn.execute_batch(
-            "PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; \
-             PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;",
-        )?;
-
-        let (model_name, precision) = (
-            model.name.as_deref().unwrap_or("gte-multilingual-base"),
-            model.precision.as_deref().unwrap_or("int8"),
-        );
-
-        if is_new {
-            conn.execute_batch(schema::SCHEMA_SQL)?;
-            // chunks_vec needs the embedding dim interpolated; created after the static schema
-            // so a sqlite-vec link/registration failure surfaces here (and in US-653 tests).
-            conn.execute_batch(&format!(
-                "CREATE VIRTUAL TABLE chunks_vec USING vec0(embedding float[{EMBED_DIM}]);"
-            ))?;
-            for (k, v) in [
-                ("schema_version", SCHEMA_VERSION.to_string()),
-                ("model", model_name.to_string()),
-                ("precision", precision.to_string()),
-                ("dims", EMBED_DIM.to_string()),
-            ] {
-                conn.execute("INSERT INTO meta (key, value) VALUES (?1, ?2)", params![k, v])?;
-            }
-        }
-
-        let db = Self {
+        let (conn, db_path) = open::open_database(root_folder, model)?;
+        Ok(Self {
             conn,
             root_name: root_name.to_string(),
-            db_path: db_path.clone(),
-        };
-
-        if !is_new {
-            let stored = db.meta()?;
-            if stored.schema_version != SCHEMA_VERSION {
-                return Err(MnemeError::Schema(format!(
-                    "index schema v{} != expected v{} at {}",
-                    stored.schema_version,
-                    SCHEMA_VERSION,
-                    db_path.display()
-                )));
-            }
-        }
-        Ok(db)
+            db_path,
+        })
     }
 
     /// Open an **existing** index DB read-only (a member of the [`pool::ReadPool`], US-659). No
@@ -203,7 +152,12 @@ impl IndexDb {
         let get = |key: &str| -> Result<String> {
             self.conn
                 .query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0))
-                .map_err(|_| MnemeError::Schema(format!("missing meta key '{key}'")))
+                .map_err(|e| match e {
+                    rusqlite::Error::QueryReturnedNoRows => {
+                        MnemeError::Schema(format!("missing meta key '{key}'"))
+                    }
+                    other => MnemeError::Sqlite(other),
+                })
         };
         Ok(Meta {
             model: get("model")?,

@@ -25,7 +25,7 @@ Azure container build context.
 
 ```bash
 cargo build --release    # → target/release/mneme.exe
-cargo test               # Document Store integration tests
+cargo test               # integration tests (tests/)
 ```
 
 The binary is built in CI (`.github/workflows/publish.yml`) and shipped beside `persephone.exe`
@@ -59,20 +59,29 @@ Tools: file-like `read`/`write`/`upload`/`edit`/`delete`/`mkdir`/`rename`/`glob`
 hidden; `include`/`ignore` configure indexing/search, not file visibility. `read` returns
 images (png/jpg/gif/webp) as a viewable picture and other binary as a notice; `upload` stores a
 binary file from base64 (listable, not indexed). `delete` removes a file **or a folder
-recursively**; `mkdir` creates an empty folder; `rename` moves/renames a file or folder (atomic,
-index follows). `grep` scans text
+recursively**, permanently, and refuses a whole root; `mkdir` creates an empty folder; `rename` moves/renames a
+file or folder, refuses any existing destination, allows a change of letter case only and works between roots
+on one drive (the index follows). `grep` scans text
 files only (binary skipped) and adds `tags`/`dateRange` metadata filters over `.md` docs + a `-n`
 line-number toggle); `search` (`mode` `text` | `vector` | `hybrid`, default `hybrid`; `vector`/`hybrid`
 degrade to text with a note when no model is provisioned); views `tree` (lists directories incl.
 empty ones)/`timeline`/`tags`;
 management `add_root`/
-`remove_root` (also deletes the root's `.mneme` index folder)/`list_roots`/`reindex`/`status`/`index_delete`/
+`remove_root` (also deletes the root's `.mneme` index folder, except for an unavailable root)/`list_roots`/`reindex`/`status`/`index_delete`/
 `model_update` (downloads/verifies the configured model — synchronous, may take minutes on
 first run). Resources: documents/attachments at `mneme://{root}/{path}` (text or base64 blob), the
 agent guide at `mneme://guide`, and a JSON `status` snapshot at `mneme://status`. Resource
 subscriptions are advertised (`resources.subscribe` + `listChanged`): subscribe to a document URI
 and the always-on watcher emits `notifications/resources/updated { uri }` when that file changes on
 disk; add/remove/rename emit `notifications/resources/list_changed`.
+
+`write`, `upload` and `edit` replace a file in one step (a temporary file beside it, then a rename), one change
+per root at a time. `read` shows UTF-8 only; `edit` needs UTF-8, matches CRLF and LF alike and keeps the file's
+line endings and byte order mark. No address leaves its root, through a link or another spelling. A replaced file
+gets the folder's permissions: on Windows its own ACL and alternate streams are not carried over, and hard links are broken.
+
+A bad root does not stop the service: it has a state (`opening`, `ready`, `noIndex`, `unavailable`) and a
+reason in `list_roots` and `status`, and Mneme opens it again when it can.
 
 ## Model provisioning
 
@@ -182,13 +191,18 @@ edit prompt while a bulk reindex runs. Three pieces cooperate:
 - **Single transport.** Mneme speaks MCP over **Streamable HTTP** only — used by both Persephone and
   AI agents, so one running instance serves many clients. Local binds `127.0.0.1` with no auth;
   networked/Azure adds bearer/OAuth.
+- **One owner of roots.** Only `roots/` changes the root list, opens or closes an index and a watcher, and writes
+  `[[roots]]`. A root's problem becomes its state; it never fails the start.
+- **One owner of file changes.** Only `store/` changes documents (under the root's edit lock, through `replace.rs`).
+  A path reaches the disk only through `address.rs` and `resolve.rs`.
+- **The index is disposable, the files are not.** A damaged database is moved aside and rebuilt.
 
 ## Module layout
 
 ```
 src/
 ├─ main.rs        CLI (clap): serve / reindex / watch / status / model-update / embed / search
-├─ config.rs      Config + figment load (file + env + flags) + save (root add/remove)
+├─ config.rs      Config + figment load (file + env + flags)
 ├─ embed/         Embedding engine — ort session + tokenizer, CPU
 │  ├─ mod.rs      Embedder trait, OnnxEmbedder (load/encode/CLS-pool/L2-normalize), EP selection,
 │  │              LazyEmbedder (shared build-once cell for the index + search paths)
@@ -198,12 +212,20 @@ src/
 │  └─ mod.rs      manifest, cache_base, model_dir, download_file, provision, status
 ├─ store/         Document Store
 │  ├─ mod.rs      read/write/edit/delete/read_bytes/list/glob/grep over roots
-│  ├─ roots.rs    RootRegistry — name→root, add/remove/validate (exists/unique/no-overlap)
-│  ├─ address.rs  {root}/{path} parsing + safe (no-traversal) resolution
+│  ├─ address.rs  {root}/{path} parsing + the one check of a path segment
+│  ├─ resolve.rs  the real path inside the root and the disk spelling (the index key)
+│  ├─ replace.rs  the one writer (temporary file + rename), temporary names
+│  ├─ text.rs     UTF-8, another encoding or binary
 │  ├─ walk.rs     include-allowlist + ignore-rules walk (the `ignore` crate)
 │  ├─ glob.rs     glob (globset)
 │  ├─ grep.rs     grep streaming regex scan + output modes
 │  └─ edit.rs     string-replace edit
+├─ roots/         the only owner of the root list, their indexes and watchers
+│  ├─ mod.rs      Roots — open/get/add/remove/set_filters/reindex; timing constants
+│  ├─ root.rs     Root, its state and accessors
+│  ├─ lifecycle.rs  a root's thread: open, check, lose, return, retire
+│  ├─ place.rs    name rules, overlap key, folder identity
+│  └─ config_file.rs  edits one `[[roots]]` entry of the config, keeps the rest
 ├─ markdown/      frontmatter parse + heading chunker
 │  ├─ mod.rs      parse_document → ParsedDoc { meta, chunks }
 │  ├─ frontmatter.rs  split `---` block, resolve title/tags/created/verified (read-time fallbacks)
@@ -212,18 +234,20 @@ src/
 │  ├─ mod.rs      IndexDb — open_or_create / open_readonly / meta / upsert / delete / doc_state;
 │  │              search_text (FTS) / search_vector (KNN) / search_hybrid (RRF);
 │  │              chunk_texts_for + write_chunk_vectors (embed split)
+│  ├─ open.rs     create / verify / move a damaged database aside
 │  ├─ pool.rs     RootIndex (Mutex writer + read-only ReadPool over the WAL DB)
 │  ├─ schema.rs   DDL + SCHEMA_VERSION + sqlite-vec auto-extension registration
 │  ├─ vector.rs   f32 BLOB packing + Reciprocal Rank Fusion (rrf_merge)
 │  └─ path.rs     versioned path + modelId + .mneme/.gitignore
 ├─ indexer/       keeps the index in sync with the files
 │  ├─ mod.rs      reconcile_root (sync, inline embed) / reconcile_job (2-phase, off-lock embed,
-│  │              cancellable + progress) / index_one / single_doc_index / IndexManager
+│  │              cancellable + progress) / index_one / single_doc_index
 │  └─ job.rs      JobManager — single-flight per root, progress snapshots, cancellation
 ├─ watcher/       always-on debounced notify watcher per root
-│  └─ mod.rs      RootWatcher (coalesced reconcile-on-change via JobManager; .mneme self-trigger guard)
+│  └─ mod.rs      RootWatcher (requests a coalesced pass on change; .mneme self-trigger guard)
 └─ mcp/           MCP server (sole interface) — Streamable HTTP, loopback
    ├─ mod.rs      ServerState (tool logic, spawn_blocking) + serve glue
+   ├─ root_tools.rs  list_roots / add_root / remove_root / root_config / reindex / status / index_delete
    ├─ server.rs   MnemeServer — rmcp tool_router + ServerHandler (resources)
    ├─ params.rs   tool request types (Deserialize + JsonSchema)
    └─ results.rs  tool result types (Serialize → structured content)
@@ -245,6 +269,10 @@ migration code). Tables: `documents` (effective frontmatter + content hash + mti
 `chunks` (heading + text + ordinal), `chunks_fts` (FTS5), `chunks_vec` (`sqlite-vec` vec0 —
 one normalized passage embedding per chunk, populated during indexing when a model is present),
 `meta` (model, precision, dims, schema version). FTS-only text search works with no model present.
+
+A damaged database (not a database, corrupt, tables or `meta` incomplete, another schema version inside) is
+renamed with its `-wal`/`-shm` to `<name>.<UTC time>.bad` and built again; the new set and one older are
+kept. A database that is busy, locked or unreadable is never moved.
 
 The index is kept current by the **indexer**: a reconcile (walk → mtime+size fast-path →
 content-hash dedup → index new / re-process changed / drop deleted) runs synchronously

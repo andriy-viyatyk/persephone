@@ -127,6 +127,9 @@ Open it from the **Tools & Editors** panel → **Tools** (or from the **+** menu
 When the page says Mneme is stopped, **Start Mneme** enables Mneme if it is off, or restarts the service if it is already enabled.
 
 - **Roots** — add one or more folders ("roots") to index. Each root gets a small `.mneme` store folder holding its index. Remove a root to stop indexing it — your documents are never deleted.
+- **Root state** — a root whose folder or index cannot be opened shows the reason. **Remove** always works, **Reindex** tries again. A missing
+  folder or drive is picked up again when it returns; the other roots keep working.
+- **Damaged index** — a search index that is damaged is renamed to `*.bad` and built again from your files.
 - **Include / ignore** — per-root glob patterns control which files are indexed and searched. They do **not** hide files from browsing: the whole folder stays navigable; include/ignore only scope what search looks at.
 - **Reindex** — rebuild or refresh a root's index. Long-running reindexing shows live progress, and an always-on watcher keeps the index in sync automatically as files change on disk.
 - **Index inventory** — each root's indexed file counts and status at a glance.
@@ -164,7 +167,9 @@ Type a query and press **Enter** or click **Search**. Results are ranked best-fi
 The **Mneme** sidebar panel shows the root as a navigable tree — like the File Explorer, but backed by the knowledge base:
 
 - **Open** a document by clicking it. Markdown opens in Preview; images and other attachments open in the appropriate viewer.
-- **Create, rename, delete** files and folders directly in the tree (deleting a folder removes it and its contents).
+- **Create, rename, delete** files and folders directly in the tree. Delete moves a file or folder to the Recycle Bin (Trash on Linux). If it
+  can't go there, a second question comes before it is deleted permanently. Agents' `delete` is permanent and refuses a whole root.
+- **Other encodings** — a document that is not UTF-8 is shown and saved in its own encoding. An agent's `edit` of it is refused.
 - **Drag-and-drop import** — drop files from Windows Explorer or GNOME Files onto the tree to add them to the knowledge base.
 - **Move & copy** — drag documents within a root to move them; drag between two different roots (even across separate windows) to copy them.
 - **Drag to Link editor** — drag a document node from the Mneme tree onto a category in the Collections panel (or onto the main links area) of an open Link editor to create a `mneme://` link to that document.

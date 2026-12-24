@@ -225,7 +225,7 @@ impl Embedder for OnnxEmbedder {
 /// thread or the first vector search, whichever comes first — so it stays off the `serve`
 /// startup path. A cached `None` after the build attempt means the model is not provisioned
 /// (logged once); callers degrade to FTS and never crash. Held behind an `Arc` by both
-/// `ServerState` (search) and `IndexManager` (indexing) so the model loads exactly once.
+/// `ServerState` (search) and the roots (indexing) so the model loads exactly once.
 pub struct LazyEmbedder {
     cell: OnceLock<Option<Arc<dyn Embedder>>>,
     config: Config,

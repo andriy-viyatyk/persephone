@@ -20,7 +20,8 @@ const MNEME_ROOT_MEMBERS: readonly IAiMember[] = [
     { name: "rootFolder", kind: "property", summary: "Root folder, or undefined." },
     { name: "rootName", kind: "property", summary: "Mneme root name; undefined until resolved." },
     { name: "resolving", kind: "property", summary: "Whether the root is being resolved." },
-    { name: "error", kind: "property", summary: "Root-resolution error, or undefined." },
+    { name: "rootState", kind: "property", summary: "ready, opening, noIndex or unavailable." },
+    { name: "error", kind: "property", summary: "Root-resolution error or why the root is not ready, or undefined." },
     { name: "query", kind: "property", summary: "Search query." },
     { name: "mode", kind: "property", summary: "Search mode: \"text\" | \"vector\" | \"hybrid\"." },
     { name: "filterTags", kind: "property", summary: "Included tags." },
@@ -75,6 +76,7 @@ export class MnemeRootEditorFacade extends EditorFacadeBase<MnemeRootEditorModel
                 ...(this.rootFolder !== undefined ? { rootFolder: this.rootFolder } : {}),
                 ...(this.rootName !== undefined ? { rootName: this.rootName } : {}),
                 resolving: this.resolving,
+                rootState: this.rootState,
                 query: this.query,
                 mode: this.mode,
                 hasSearched: this.hasSearched,
@@ -90,7 +92,11 @@ export class MnemeRootEditorFacade extends EditorFacadeBase<MnemeRootEditorModel
 
     get resolving(): boolean { return this.editor.state.get().resolving; }
 
-    get error(): string | undefined { return this.editor.state.get().error || undefined; }
+    get rootState() { return this.editor.state.get().rootState; }
+    get error(): string | undefined {
+        const state = this.editor.state.get();
+        return state.error || state.rootReason || undefined;
+    }
 
     get query(): string { return this.editor.state.get().searchQuery; }
 

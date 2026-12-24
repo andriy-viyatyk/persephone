@@ -16,6 +16,10 @@ export interface IMnemeRootStatus {
     readonly indexPath: string;
     readonly indexBytes: number;
     readonly reindex?: IMnemeReindexProgress;
+    /** Counts and index fields mean nothing unless this is `ready`. `noIndex` serves the files but not search. */
+    readonly state: "ready" | "opening" | "noIndex" | "unavailable";
+    /** Why the root is not ready. */
+    readonly error?: string;
 }
 
 export interface IMnemeModelFile {

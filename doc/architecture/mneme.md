@@ -13,14 +13,20 @@ files on disk are the source of truth; the SQLite index is a derived, rebuildabl
   Claude Code) at the same time. Persephone consumes it through a single shared MCP client (`mnemeConnection`,
   wrapping one auto-reconnecting `McpConnectionManager`) that refcounts resource subscriptions and multiplexes change
   notifications out to per-document watchers. Those subscriptions drive Persephone's live refresh.
+- **One owner per kind of change (crate).** The root registry alone owns the root list, each root's index and watcher,
+  and the `[[roots]]` config. A bad root does not stop the service: it has a state (`opening`, `ready`, `noIndex`,
+  `unavailable`) and a reason. The Document Store alone changes files: one change per root at a time, each complete or
+  not made, never outside the root. The renderer shows the root state and does not list a root that cannot serve files.
 - **Tools, resources, search modes and index layout** are in the crate's [README](../../mneme/README.md#mcp-surface).
+  `resources/read` answers with text for a UTF-8 file and with a base64 blob for anything else.
 - **Persephone-side integration (renderer).** Content flows through the standard delivery pipeline: `MnemeProvider`
   reads/writes/edits a document over the shared connection (with live-refresh), and `MnemeTreeProvider` browses a
   root like a filesystem. They back two link schemes — `mneme://{root}/{path}` for documents/attachments and
   `mneme-folder://` for a root. The UI surface is a config & monitoring editor (roots, include/ignore, reindex
   progress, model update, log), a root **search** editor with an Explorer-like sidebar tree (create/rename/delete,
-  drag-drop import), and a provider indicator in the editor chrome. Relative `mneme://` image links open in the
-  Image viewer.
+  drag-drop import), and a provider indicator in the editor chrome. A delete in that tree moves the item to the
+  Recycle Bin (the renderer resolves the local path; the MCP `delete` tool is permanent). Relative `mneme://` image
+  links open in the Image viewer.
 - **Crate detail lives in the crate.** This section is only an architectural pointer; the crate's own
   [`mneme/README.md`](../../mneme/README.md) (module layout, MCP surface, build/test, invariants) is the primary
   reference. Mneme is kept self-contained / extraction-ready, so it follows its own Rust conventions, not the

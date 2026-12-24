@@ -14,13 +14,14 @@ Release notes and changelog for Persephone (formerly js-notepad).
 
 ### New Features
 
-- **Deleted files go to the Recycle Bin.** Deleting local files and folders in Explorer, folder pages and library folders now moves them to the Recycle Bin (Trash on Linux). If an item can't go there, a separate question comes before it is deleted permanently. Boards' `trashFile` now fails in that case instead of deleting.
+- **Deleted files go to the Recycle Bin.** Deleting local files and folders in Explorer, folder pages, library folders and the Mneme tree now moves them to the Recycle Bin (Trash on Linux). If an item can't go there, a separate question comes before it is deleted permanently. Boards' `trashFile` now fails in that case instead of deleting.
 - **Annotate images in Image Viewer.** Hold Ctrl (Cmd on macOS) to draw with a pencil, lines, arrows, rectangles, or a highlighter; choose colors and widths, pin the tools, undo or clear, then copy or save the marked image. Marks survive restart, and drawing past an edge adds white space.
 - **Terminal is built in.** The Terminal board now ships with Persephone: local shells in a Persephone tab with nothing to install (SSH sessions still need the SSH board). **Open Terminal here** on a folder opens it in that folder; switch back to your external terminal in **Settings → Terminal**. A Terminal board installed earlier from the catalog stays on disk but is no longer used, and Board Info offers to remove it.
 - **Record microphone and computer audio in full stereo quality.** Install the new Audio Recorder board from the catalog to record either source or both, then review, crop, and save the result as MP3. Board authors can use the unfiltered 48 kHz stereo capture in `audio@1` with bridge `1.78.0`.
 
 ### Bug Fixes
 
+- **Mneme keeps documents safe.** Parallel edits, other encodings and interrupted writes no longer damage documents, a tool can't delete a whole root, and one bad root no longer stops the others: its row shows why.
 - **Board trust follows the board.** A rename no longer accepts a pending permission change or forgets remembered files, and a different board put into a trusted folder is asked about. A change of a board's `name` or `author` asks again too.
 - **Saving no longer loses text.** Text typed while a file is saved or reloaded stays, saving over a file that changed on disk asks **Overwrite / Reload / Compare**, characters the file's encoding cannot hold ask to save as UTF-8, and a file that could not be read is not overwritten by an empty page. Scripts and agents get an error from `save()` instead of a dialog.
 - **Unsaved changes survive restarts intact.** Edits of files that are not UTF-8 and of files inside archives now come back after a restart, a move to another window and Duplicate, and you are told when they cannot be written.

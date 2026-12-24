@@ -32,8 +32,9 @@ Files on disk are the source of truth; the index is derived. Address every docum
 (matching the resource URI mneme://{root}/{path}). Use the file-like tools (read/write/edit/glob/grep) \
 exactly as you would local files, and search for relevance ranking. read returns images as viewable \
 pictures; upload stores a binary file (image/PDF/diagram) from base64. Reorganize like a filesystem: \
-mkdir creates a folder, rename moves/renames a file or folder, and delete removes a file or a whole \
-folder (recursive). The file tools \
+mkdir creates a folder, rename moves/renames a file or folder, and delete removes a file or a \
+folder (recursive) permanently; a whole root is refused (remove_root stops indexing it). write/upload \
+replace the whole file in one step; edit and read take UTF-8 only. The file tools \
 (read/write/edit/glob/grep/tree) see the entire root like a filesystem (only .mneme/ is hidden); \
 include/ignore configure indexing/search only, not file visibility. search supports text (FTS), \
 vector (semantic KNN), and hybrid (FTS + vector fused with RRF, the default) modes; vector/hybrid \
@@ -75,7 +76,7 @@ fn ok_text() -> CallToolResult {
 
 #[tool_router]
 impl MnemeServer {
-    #[tool(description = r##"Read a document by {root}/{path} (≈ Read). A root may be a wiki, notes, worklog, or any markdown folder. UTF-8 text (markdown or not) returns content + parsed frontmatter. Images (png/jpg/gif/webp) are returned as a viewable image. Other binary (pdf/zip/…) returns a short notice — fetch such files through the UI, not as text. Example: read {"path":"personal/contacts/jane.md"} → {"content":"# Jane Doe\nReach Jane at jane.doe@acme.com.","frontmatter":{"title":"Jane Doe","tags":["contact","work"],"created":"2026-06-13","verified":null}}"##)]
+    #[tool(description = r##"Read a document by {root}/{path} (≈ Read). A root may be a wiki, notes, worklog, or any markdown folder. UTF-8 text (markdown or not) returns content + parsed frontmatter; a text in another encoding returns a notice. Images (png/jpg/gif/webp) are returned as a viewable image. Other binary (pdf/zip/…) returns a short notice — fetch such files through the UI, not as text. Example: read {"path":"personal/contacts/jane.md"} → {"content":"# Jane Doe\nReach Jane at jane.doe@acme.com.","frontmatter":{"title":"Jane Doe","tags":["contact","work"],"created":"2026-06-13","verified":null}}"##)]
     async fn read(&self, Parameters(p): Parameters<ReadParams>) -> std::result::Result<CallToolResult, McpError> {
         match self.state.read_doc(p).await.map_err(to_mcp)? {
             ReadOutcome::Text(r) => structured(r),
@@ -87,25 +88,25 @@ impl MnemeServer {
         }
     }
 
-    #[tool(description = r##"Write a whole document (content includes YAML frontmatter at the top); indexes it synchronously (≈ Write). Text/markdown only — for binary files (images/PDFs/diagrams) use upload. Example: write {"path":"personal/contacts/jane.md","content":"---\ntitle: Jane Doe\ntags: [contact, work]\n---\n# Jane Doe\nReach Jane at jane@acme.com."} → "ok""##)]
+    #[tool(description = r##"Write a whole document (content includes YAML frontmatter at the top), replacing the file in one step; indexes it synchronously (≈ Write). Text/markdown only — for binary files (images/PDFs/diagrams) use upload. Example: write {"path":"personal/contacts/jane.md","content":"---\ntitle: Jane Doe\ntags: [contact, work]\n---\n# Jane Doe\nReach Jane at jane@acme.com."} → "ok""##)]
     async fn write(&self, Parameters(p): Parameters<WriteParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.write_doc(p).await.map_err(to_mcp)?;
         Ok(ok_text())
     }
 
-    #[tool(description = r##"Create/overwrite a BINARY file (image/PDF/diagram) from base64 bytes. For text/markdown use write. The file is stored and listable (glob) but not indexed/searched. Example: upload {"path":"work/diagrams/arch.png","contentBase64":"iVBORw0KGgo…"} → "ok""##)]
+    #[tool(description = r##"Create/overwrite a BINARY file (image/PDF/diagram) from base64 bytes, replacing it in one step. For text/markdown use write. The file is stored and listable (glob) but not indexed/searched. Example: upload {"path":"work/diagrams/arch.png","contentBase64":"iVBORw0KGgo…"} → "ok""##)]
     async fn upload(&self, Parameters(p): Parameters<UploadParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.upload(p).await.map_err(to_mcp)?;
         Ok(ok_text())
     }
 
-    #[tool(description = r##"Exact string replacement in a document; re-indexes it (≈ Edit). Example: edit {"path":"personal/contacts/jane.md","old_string":"jane@acme.com","new_string":"jane.doe@acme.com"} → "ok""##)]
+    #[tool(description = r##"Exact string replacement in a UTF-8 document; re-indexes it (≈ Edit). CRLF and LF match each other; the file keeps its line endings and byte order mark. A file in another encoding, UTF-16 or binary is refused. Example: edit {"path":"personal/contacts/jane.md","old_string":"jane@acme.com","new_string":"jane.doe@acme.com"} → "ok""##)]
     async fn edit(&self, Parameters(p): Parameters<EditParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.edit_doc(p).await.map_err(to_mcp)?;
         Ok(ok_text())
     }
 
-    #[tool(description = r##"Delete a file, OR a folder and everything under it (recursive — like rm -r); the index follows. Example: delete {"path":"personal/contacts/jane.md"} → "ok"; delete {"path":"personal/old-notes"} → "ok" (removes the folder and all its documents)."##)]
+    #[tool(description = r##"Delete a file, OR a folder and everything under it (recursive — like rm -r), permanently (no Recycle Bin); the index follows. A whole root is refused: remove_root stops indexing a root and keeps its files. Example: delete {"path":"personal/contacts/jane.md"} → "ok"; delete {"path":"personal/old-notes"} → "ok" (removes the folder and all its documents)."##)]
     async fn delete(&self, Parameters(p): Parameters<DeleteParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.delete_doc(p).await.map_err(to_mcp)?;
         Ok(ok_text())
@@ -117,7 +118,7 @@ impl MnemeServer {
         Ok(ok_text())
     }
 
-    #[tool(description = r##"Move or rename a file or folder within a root (atomic; also handles extension changes — the index follows). Refuses to overwrite an existing destination. Example: rename {"from":"personal/draft.md","to":"personal/notes/2026/plan.md"} → "ok" (moves + renames); rename {"from":"personal/old","to":"personal/archive"} → "ok" (renames a folder and all its contents)."##)]
+    #[tool(description = r##"Move or rename a file or folder (also extension changes — the index follows). Refuses any existing destination; a change of letter case only is allowed. Works between roots on one drive. Example: rename {"from":"personal/draft.md","to":"personal/notes/2026/plan.md"} → "ok" (moves + renames); rename {"from":"personal/old","to":"personal/archive"} → "ok" (renames a folder and all its contents)."##)]
     async fn rename(&self, Parameters(p): Parameters<RenameParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.rename(p).await.map_err(to_mcp)?;
         Ok(ok_text())
@@ -128,12 +129,12 @@ impl MnemeServer {
         structured(self.state.glob(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Literal/regex content scan over the root's text files (≈ Grep); binary files are skipped; not FTS. Optional tags/dateRange restrict to matching .md docs; -n toggles line numbers. Example: grep {"pattern":"acme\\.com","path":"personal"} → {"mode":"files_with_matches","files":["personal/contacts/jane.md"]}"##)]
+    #[tool(description = r##"Literal/regex content scan over the root's text files (≈ Grep); binary files (and UTF-16) are skipped; not FTS. Optional tags/dateRange restrict to matching .md docs; -n toggles line numbers. Example: grep {"pattern":"acme\\.com","path":"personal"} → {"mode":"files_with_matches","files":["personal/contacts/jane.md"]}"##)]
     async fn grep(&self, Parameters(p): Parameters<GrepParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.grep(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Ranked search (mode text|vector|hybrid, default hybrid) with optional subtree/tags/excludeTags/dateRange filters; subtree scopes to a {root} or sub-path within it (e.g. personal or personal/contacts; omit to search all roots); topK caps the result count (default 5, kept small to conserve context — pass a higher topK when you need more breadth); one row per doc {uri,title,tags,snippet,score}, best-first (rely on order, not the score). vector/hybrid degrade to text when no model is provisioned. Example: search {"query":"how do I reach Jane","mode":"hybrid","subtree":"personal"} → {"results":[{"uri":"mneme://personal/contacts/jane.md","title":"Jane Doe","tags":["contact","work"],"snippet":"Jane Doe — Reach Jane at jane.doe@acme.com.","score":0.0166}]}"##)]
+    #[tool(description = r##"Ranked search (mode text|vector|hybrid, default hybrid) with optional subtree/tags/excludeTags/dateRange filters; subtree scopes to a {root} or sub-path within it (e.g. personal or personal/contacts; omit to search all roots); topK caps the result count (default 5, kept small to conserve context — pass a higher topK when you need more breadth); one row per doc {uri,title,tags,snippet,score}, best-first (rely on order, not the score). Roots that cannot be searched are named in `note`. vector/hybrid degrade to text when no model is provisioned. Example: search {"query":"how do I reach Jane","mode":"hybrid","subtree":"personal"} → {"results":[{"uri":"mneme://personal/contacts/jane.md","title":"Jane Doe","tags":["contact","work"],"snippet":"Jane Doe — Reach Jane at jane.doe@acme.com.","score":0.0166}]}"##)]
     async fn search(&self, Parameters(p): Parameters<SearchParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.search(p).await.map_err(to_mcp)?)
     }
@@ -153,28 +154,28 @@ impl MnemeServer {
         structured(self.state.tags(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Register a new root (folder = existing OS path; name = the id used in mneme:// URIs — unique, non-overlapping; defaults to the folder basename). Example: add_root {"folder":"C:/Users/me/personal","name":"personal"} → {"name":"personal","folder":"C:/Users/me/personal"}"##)]
+    #[tool(description = r##"Register a new root (folder = existing OS path; name = the id used in mneme:// URIs — unique, non-overlapping; defaults to the folder basename). If it fails, nothing is registered. Example: add_root {"folder":"C:/Users/me/personal","name":"personal"} → {"name":"personal","folder":"C:/Users/me/personal"}"##)]
     async fn add_root(&self, Parameters(p): Parameters<AddRootParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.add_root(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Remove a root by name and delete its on-disk .mneme index folder (the index is derived — re-add the folder to rebuild it). Example: remove_root {"root":"personal"} → "ok""##)]
+    #[tool(description = r##"Remove a root by name. Works also for a root that is not ready. Its .mneme index folder is deleted, but not for an unavailable root (the index is derived — re-add the folder to rebuild it). Example: remove_root {"root":"personal"} → "ok""##)]
     async fn remove_root(&self, Parameters(p): Parameters<RemoveRootParams>) -> std::result::Result<CallToolResult, McpError> {
         self.state.remove_root(p).await.map_err(to_mcp)?;
         Ok(ok_text())
     }
 
-    #[tool(description = r##"List registered roots. Example: list_roots {} → {"roots":[{"name":"personal","folder":"C:/Users/me/personal"}]}"##)]
+    #[tool(description = r##"List registered roots with their state (ready, opening, noIndex, unavailable) and, when not ready, the reason. Example: list_roots {} → {"roots":[{"name":"personal","folder":"C:/Users/me/personal","state":"ready"}]}"##)]
     async fn list_roots(&self) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.list_roots().await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Read or update a root's include/ignore glob filters. These are INDEXING filters only — they decide what search/FTS index, NOT what the file tools (glob/grep/tree/read) list or read (those see the whole root). Omit both include and ignore to read; provide either to update (the given list replaces that filter, the omitted one is kept). Updates apply live — re-applied, watcher restarted, root reindexed (newly-matching files added, no-longer-matching removed) — and persist to mneme.toml. include defaults to ["*.md"] (an empty include falls back to that default); ignore is gitignore-style on top of the built-in defaults (.git, .mneme, node_modules, target, dist, build). Example: root_config {"root":"personal","include":["*.md","*.txt"]} → {"name":"personal","folder":"C:/Users/me/personal","include":["*.md","*.txt"],"ignore":[]}"##)]
+    #[tool(description = r##"Read or update a root's include/ignore glob filters. These are INDEXING filters only — they decide what search/FTS index, NOT what the file tools (glob/grep/tree/read) list or read (those see the whole root). Omit both include and ignore to read; provide either to update (the given list replaces that filter, the omitted one is kept). Updates apply live — the root is reindexed (newly-matching files added, no-longer-matching removed) — and persist to mneme.toml. include defaults to ["*.md"] (an empty include falls back to that default); ignore is gitignore-style on top of the built-in defaults (.git, .mneme, node_modules, target, dist, build). Example: root_config {"root":"personal","include":["*.md","*.txt"]} → {"name":"personal","folder":"C:/Users/me/personal","include":["*.md","*.txt"],"ignore":[]}"##)]
     async fn root_config(&self, Parameters(p): Parameters<RootConfigParams>) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.root_config(p).await.map_err(to_mcp)?)
     }
 
-    #[tool(description = r##"Reconcile the index with the files; path scopes to a {root}. Cancellable, emits progress notifications (send a progressToken), returns per-root stats. Example: reindex {"path":"personal"} → {"roots":[{"name":"personal","scanned":1,"indexed":0,"refreshed":0,"skipped":1,"vectorized":0,"deleted":0,"errors":0}]}"##)]
+    #[tool(description = r##"Reconcile the index with the files; path scopes to a {root}. A root that is not ready is opened again first. Cancellable, emits progress notifications (send a progressToken), returns per-root stats. Example: reindex {"path":"personal"} → {"roots":[{"name":"personal","scanned":1,"indexed":0,"refreshed":0,"skipped":1,"vectorized":0,"deleted":0,"errors":0}]}"##)]
     async fn reindex(
         &self,
         Parameters(p): Parameters<ReindexParams>,
@@ -205,7 +206,7 @@ impl MnemeServer {
         structured(result)
     }
 
-    #[tool(description = r##"Roots, index inventory (versioned DB path + size), model, and document counts. Example: status {} → {"roots":[{"name":"personal","folder":"C:/Users/me/personal","docCount":1,"model":"gte-multilingual-base","precision":"int8","schemaVer":2,"indexPath":"C:/Users/me/personal/.mneme/gte-multilingual-base-int8/index-v2.db","indexBytes":4096}],"model":{"name":"gte-multilingual-base","precision":"int8","complete":true}}"##)]
+    #[tool(description = r##"Roots, index inventory (versioned DB path + size), model, and document counts. Each root has `state` and, when something is wrong, `error`. Example: status {} → {"roots":[{"name":"personal","folder":"C:/Users/me/personal","state":"ready","docCount":1,"model":"gte-multilingual-base","precision":"int8","schemaVer":2,"indexPath":"C:/Users/me/personal/.mneme/gte-multilingual-base-int8/index-v2.db","indexBytes":4096}],"model":{"name":"gte-multilingual-base","precision":"int8","complete":true}}"##)]
     async fn status(&self) -> std::result::Result<CallToolResult, McpError> {
         structured(self.state.status().await.map_err(to_mcp)?)
     }

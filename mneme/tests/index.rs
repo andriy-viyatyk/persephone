@@ -4,10 +4,11 @@
 //! Hermetic: every fixture is built under `CARGO_TARGET_TMPDIR` (nothing committed), mirroring
 //! US-652's `document_store.rs`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use persephone_mneme::config::ModelConfig;
+use persephone_mneme::index::schema::{register_sqlite_vec, SCHEMA_SQL, SCHEMA_VERSION};
 use persephone_mneme::index::{content_hash, IndexDb, SearchFilter};
 use persephone_mneme::markdown::{chunker, parse_document};
 
@@ -180,21 +181,126 @@ fn sqlite_vec_extension_loads() {
     let _db = open(&root); // creates the vec0 table without error
 }
 
+// ---------------------------------------------------------------------------------------------
+// Opening — damaged, new and intact databases
+// ---------------------------------------------------------------------------------------------
+
+fn db_dir(root: &Path) -> PathBuf {
+    root.join(".mneme").join("gte-multilingual-base-int8")
+}
+
+fn db_path(root: &Path) -> PathBuf {
+    db_dir(root).join(format!("index-v{SCHEMA_VERSION}.db"))
+}
+
+/// Names of the `.bad` files beside the database, sorted.
+fn bad_files(root: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(db_dir(root))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".bad"))
+        .collect();
+    names.sort();
+    names
+}
+
+/// A new index was built, and the damaged file was kept as one `.bad` database.
+fn assert_rebuilt(root: &Path) {
+    let db = open(root);
+    assert_eq!(db.meta().unwrap().schema_version, SCHEMA_VERSION);
+    assert!(db.all_doc_paths().unwrap().is_empty());
+    let prefix = format!("index-v{SCHEMA_VERSION}.db.");
+    let kept = bad_files(root).iter().filter(|n| n.starts_with(&prefix)).count();
+    assert_eq!(kept, 1, "{:?}", bad_files(root));
+}
+
+fn plant(root: &Path, bytes: &[u8]) {
+    std::fs::create_dir_all(db_dir(root)).unwrap();
+    std::fs::write(db_path(root), bytes).unwrap();
+}
+
 #[test]
-fn schema_version_mismatch_is_an_error() {
+fn intact_database_of_today_keeps_its_rows() {
+    let root = tmp_root("idx_today");
+    std::fs::create_dir_all(db_dir(&root)).unwrap();
+    {
+        register_sqlite_vec();
+        let conn = rusqlite::Connection::open(db_path(&root)).unwrap();
+        conn.execute_batch("PRAGMA journal_mode=WAL;").unwrap();
+        conn.execute_batch(SCHEMA_SQL).unwrap();
+        conn.execute_batch("CREATE VIRTUAL TABLE chunks_vec USING vec0(embedding float[768]);")
+            .unwrap();
+        conn.execute_batch(
+            "INSERT INTO meta VALUES ('schema_version','2'), ('model','gte-multilingual-base'),
+                                     ('precision','int8'), ('dims','768');
+             INSERT INTO documents (path, title, content_hash, mtime, size)
+                                     VALUES ('kept.md', 'Kept', 'h', 1, 1);",
+        )
+        .unwrap();
+    }
+    let before = std::fs::read(db_path(&root)).unwrap();
+    {
+        let db = open(&root);
+        assert_eq!(db.all_doc_paths().unwrap(), vec!["kept.md"]);
+    }
+    assert!(bad_files(&root).is_empty());
+    assert_eq!(std::fs::read(db_path(&root)).unwrap(), before, "opening must not write");
+}
+
+#[test]
+fn garbage_database_is_moved_aside_and_rebuilt() {
+    let root = tmp_root("idx_garbage");
+    plant(&root, &[b'x'; 4096]);
+    assert_rebuilt(&root);
+    assert_eq!(bad_files(&root).len(), 1);
+}
+
+#[test]
+fn cut_creation_is_moved_aside_and_rebuilt() {
+    let root = tmp_root("idx_cut");
+    std::fs::create_dir_all(db_dir(&root)).unwrap();
+    {
+        let conn = rusqlite::Connection::open(db_path(&root)).unwrap();
+        conn.execute_batch(SCHEMA_SQL).unwrap();
+    }
+    assert_rebuilt(&root);
+}
+
+#[test]
+fn wrong_schema_version_is_moved_aside_and_rebuilt() {
     let root = tmp_root("idx_mismatch");
     open(&root); // create the current-version DB
-    let db_path = root
-        .join(".mneme")
-        .join("gte-multilingual-base-int8")
-        .join(format!("index-v{}.db", persephone_mneme::index::schema::SCHEMA_VERSION));
     {
-        let conn = rusqlite::Connection::open(&db_path).unwrap();
+        let conn = rusqlite::Connection::open(db_path(&root)).unwrap();
         conn.execute("UPDATE meta SET value='999' WHERE key='schema_version'", [])
             .unwrap();
     }
-    let err = IndexDb::open_or_create("personal", &root, &ModelConfig::default());
-    assert!(err.is_err(), "expected a schema-version mismatch error");
+    assert_rebuilt(&root);
+}
+
+#[test]
+fn zero_byte_database_is_new() {
+    let root = tmp_root("idx_zero");
+    plant(&root, b"");
+    assert_eq!(open(&root).meta().unwrap().schema_version, SCHEMA_VERSION);
+    assert!(bad_files(&root).is_empty());
+}
+
+#[test]
+fn only_one_older_bad_set_is_kept() {
+    let root = tmp_root("idx_badlimit");
+    plant(&root, &[b'x'; 4096]);
+    let name = format!("index-v{SCHEMA_VERSION}.db");
+    for stamp in ["20200101T000000Z", "20210101T000000Z"] {
+        for file in ["", "-wal"] {
+            std::fs::write(db_dir(&root).join(format!("{name}{file}.{stamp}.bad")), stamp).unwrap();
+        }
+    }
+    drop(open(&root));
+    let left = bad_files(&root);
+    assert!(!left.iter().any(|n| n.contains("2020")), "{left:?}");
+    assert_eq!(left.iter().filter(|n| n.contains("2021")).count(), 2, "{left:?}");
+    assert_eq!(left.len(), 3, "the new set and one older: {left:?}");
 }
 
 // ---------------------------------------------------------------------------------------------

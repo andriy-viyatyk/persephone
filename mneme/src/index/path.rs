@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::config::ModelConfig;
 use crate::error::Result;
 use crate::index::schema::SCHEMA_VERSION;
+use crate::store::replace::replace_file;
 
 /// D5 defaults — the configured/target model even before it's downloaded (US-656). FTS works
 /// without the model present (D11), so the path is stable from the start.
@@ -36,8 +37,13 @@ pub fn ensure_mneme_dir(root_folder: &Path) -> Result<()> {
     let mneme = root_folder.join(".mneme");
     std::fs::create_dir_all(&mneme)?;
     let gitignore = mneme.join(".gitignore");
-    if !gitignore.exists() {
-        std::fs::write(&gitignore, "*\n")?;
+    // Empty: an earlier write was cut off.
+    let needed = match std::fs::metadata(&gitignore) {
+        Ok(meta) => meta.len() == 0,
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    };
+    if needed {
+        replace_file(&gitignore, b"*\n")?;
     }
     Ok(())
 }

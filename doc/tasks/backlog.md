@@ -238,8 +238,8 @@ written; the doc carries the research notes.
   place.
 - [ ] **A kept download of a private page that moved to another window** is not listed there; its file goes when the
   source window or the app closes. (US-2449)
-- [ ] **Mneme:** a case-only rename fails on Windows, and `write` has no "create only" mode, so New File checks first and
-  then writes. Both need a sidecar change. (US-2446)
+- [ ] **Mneme:** `write` has no "create only" mode, so New File checks first and then writes. It needs a sidecar
+  change. (US-2446)
 - [ ] **Page tab Rename** checks before it renames (a small gap) and refuses a case-only rename on Windows; it can use
   `fs.rename` with `noReplace`. Same for a case-only board rename. "Save script to library" does not validate the name.
   (US-2446)

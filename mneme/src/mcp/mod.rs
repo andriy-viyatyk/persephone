@@ -1,7 +1,7 @@
 //! MCP server — the sole interface (EPIC-032 D9/D10). Exposes the MCP tool surface and
 //! `mneme://` resources over **Streamable HTTP**, bound to loopback. `search` serves text /
 //! vector / hybrid modes (US-657/658); `reindex` is a cancellable, progress-emitting job
-//! driven through the [`JobManager`] (US-659) — query embeds run at interactive priority on the
+//! driven through [`Roots`] (US-659) — query embeds run at interactive priority on the
 //! shared worker, reads use each root's connection pool. Resource subscriptions (US-670) are
 //! advertised and emitted: the watcher derives changed `mneme://{root}/{path}` URIs and an async
 //! fan-out task pushes `resources/updated` / `resources/list_changed` to subscribed sessions (see
@@ -9,11 +9,13 @@
 //!
 //! The tool *logic* lives on [`ServerState`] as plain async methods (callable directly in
 //! tests, no HTTP); [`server::MnemeServer`] is the thin rmcp adapter. Every fs/SQLite call runs
-//! inside `spawn_blocking`, and a `std::sync::Mutex`/`RwLock` guard is never held across `.await`
-//! (acquired inside the blocking closure, dropped before it returns).
+//! inside `spawn_blocking`, and a `std::sync::Mutex` guard is never held across `.await`
+//! (acquired inside the blocking closure, dropped before it returns). The tools that manage roots
+//! are in [`root_tools`].
 
 pub mod params;
 pub mod results;
+mod root_tools;
 mod server;
 pub mod subscriptions;
 
@@ -22,45 +24,41 @@ pub use server::{serve, MnemeServer};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 
 use self::subscriptions::{SubscriptionRegistry, WatchEvent, WatchNotifier};
 use tokio::sync::mpsc::UnboundedReceiver;
 use std::time::SystemTime;
 
 use base64::Engine;
-use tokio::sync::mpsc::UnboundedSender;
 use tokio_util::sync::CancellationToken;
 
-use crate::config::{self, Config, ModelConfig};
-use crate::embed::{EmbedHandle, LazyEmbedder};
+use crate::config::{Config, ModelConfig};
+use crate::embed::{EmbedHandle, EmbedWorker, LazyEmbedder};
 use crate::error::{MnemeError, Result};
-use crate::index::SearchFilter;
-use crate::indexer::{single_doc_index, IndexManager, JobManager, ReindexProgress};
+use crate::index::{RootIndex, SearchFilter};
+use crate::indexer::single_doc_index;
 use crate::markdown::parse_document;
-use crate::store::address::WikiAddress;
+use crate::roots::{Root, Roots, RootsMode, RootsOptions, Timing};
+use crate::store::address::{DocAddress, ScopeAddress};
 use crate::store::grep::{GrepOptions, GrepResult, OutputMode};
-use crate::store::DocumentStore;
+use crate::store::text::{decode_text, Decoded};
+use crate::store::{pick_lines, Changed, DocumentStore};
 
 use params::*;
 use results::*;
 
 /// Shared, process-wide server state — constructed once at `serve` start and cloned (as an
-/// `Arc`) into each per-session handler. Coarse-grained locking is intentional for US-655's
-/// text mode; US-659 refines responsiveness (reader pool, priority worker).
+/// `Arc`) into each per-session handler. The roots, their indexes and watchers belong to
+/// [`Roots`].
 pub struct ServerState {
-    store: RwLock<DocumentStore>,
-    index: Mutex<IndexManager>,
-    config: Mutex<Config>,
-    config_path: PathBuf,
+    roots: Arc<Roots>,
+    store: DocumentStore,
     model: ModelConfig,
     /// Submit handle for the single embedding worker (US-659) — query embeds (interactive) and
-    /// the serving single-doc index path go through it, off the index lock. `embed_query`/
-    /// `embed_passages` return `None` when no model is provisioned → callers degrade to FTS.
+    /// the serving single-doc index path go through it. `embed_query`/`embed_passages` return
+    /// `None` when no model is provisioned → callers degrade to FTS.
     embed: EmbedHandle,
-    /// Reindex job manager — drives `reindex` (cancellable + progress) and exposes the
-    /// per-root progress snapshot for `status`.
-    jobs: Arc<JobManager>,
     /// Tracks the single background model-download job so `model_update` returns immediately
     /// and `status.model.download` can report progress.
     model_job: Arc<ModelJob>,
@@ -101,31 +99,41 @@ pub enum ReadOutcome {
         mime: &'static str,
         note: String,
     },
-    /// Non-displayable binary (PDF/zip/office) or an oversized image: a typed notice, no bytes.
+    /// Non-displayable binary (PDF/zip/office), a text in another encoding, or an oversized
+    /// image: a typed notice, no bytes.
     Binary { note: String },
 }
 
 impl ServerState {
-    /// Open the store + start the index manager (watchers + deferred startup reconcile, US-654).
+    /// Open the roots (each on its own thread) with their watchers and startup pass. A root
+    /// that cannot be served does not fail the start.
     pub fn new(cfg: Config, config_path: PathBuf) -> Result<Arc<Self>> {
-        let store = DocumentStore::open(&cfg)?;
-        let embedder = LazyEmbedder::new(cfg.clone());
+        Self::with_timing(cfg, config_path, Timing::default())
+    }
+
+    /// [`ServerState::new`] with other intervals (tests).
+    pub fn with_timing(mut cfg: Config, config_path: PathBuf, timing: Timing) -> Result<Arc<Self>> {
+        let roots = std::mem::take(&mut cfg.roots);
+        let model = cfg.model.clone();
+        let embed = EmbedWorker::start(LazyEmbedder::new(cfg));
         // Wire the watcher's resource-change fan-out (US-670): the watcher sends changed URIs on
         // this channel; `spawn_fanout` drains it into the subscription registry at serve start.
         let (notifier, watch_rx) = WatchNotifier::new();
-        let index =
-            IndexManager::start(store.registry().configs(), &cfg.model, embedder, Some(notifier))?;
-        let embed = index.embed_handle();
-        let jobs = index.jobs();
-        let model = cfg.model.clone();
+        let roots = Roots::open(RootsOptions {
+            config_path: Some(config_path),
+            roots,
+            model: model.clone(),
+            mode: RootsMode::Serve,
+            timing,
+            embed,
+            notifier: Some(notifier),
+        });
+        let embed = roots.embed_handle();
         Ok(Arc::new(Self {
-            store: RwLock::new(store),
-            index: Mutex::new(index),
-            config: Mutex::new(cfg),
-            config_path,
+            store: DocumentStore::new(Arc::clone(&roots)),
+            roots,
             model,
             embed,
-            jobs,
             model_job: Arc::new(ModelJob::default()),
             subscriptions: Arc::new(SubscriptionRegistry::default()),
             next_session: AtomicU64::new(0),
@@ -175,25 +183,21 @@ impl ServerState {
     pub async fn read_doc(self: &Arc<Self>, p: ReadParams) -> Result<ReadOutcome> {
         let st = Arc::clone(self);
         blocking(move || {
-            let store = st.store.read().unwrap();
-            let wa = WikiAddress::parse(&p.path)?;
-            let abs = store.registry().resolve(&wa)?;
-            let bytes = std::fs::read(&abs)?;
+            let (file, bytes) = st.store.read_file(&DocAddress::parse(&p.path)?)?;
+            let rel = &file.rel;
+            let decoded = decode_text(&bytes);
 
-            // Text path (incl. .svg/.mmd/.html/.json) — the historical behavior, unchanged.
-            if !looks_binary(&bytes) {
-                let content = store.read(&p.path, p.offset, p.limit)?;
-                let full = store.read(&p.path, None, None)?;
-                let stem = file_stem(&wa.rest);
-                let md = std::fs::metadata(&abs).ok();
+            // Any UTF-8 text, also .svg/.mmd/.html/.json.
+            if let Decoded::Utf8(full) = decoded {
+                let md = std::fs::metadata(&file.abs).ok();
                 let birthtime = md.as_ref().and_then(|m| m.created().ok());
                 let mtime = md
                     .as_ref()
                     .and_then(|m| m.modified().ok())
                     .unwrap_or_else(SystemTime::now);
-                let parsed = parse_document(&stem, &full, birthtime, mtime);
+                let parsed = parse_document(&file_stem(rel), full, birthtime, mtime);
                 return Ok(ReadOutcome::Text(ReadResult {
-                    content,
+                    content: pick_lines(full, p.offset, p.limit),
                     frontmatter: Frontmatter {
                         title: parsed.meta.title,
                         tags: parsed.meta.tags,
@@ -203,22 +207,26 @@ impl ServerState {
                 }));
             }
 
-            // Binary: a vision-supported image within the cap → image block; else a typed notice.
+            // A vision-supported image within the cap → image block; else a typed notice.
             let kb = bytes.len().div_ceil(1024);
-            match image_mime(&wa.rest) {
+            match image_mime(rel) {
                 Some(mime) if bytes.len() <= MAX_INLINE_IMAGE_BYTES => Ok(ReadOutcome::Image {
                     base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
                     mime,
-                    note: format!("{} ({mime}, {kb} KB)", wa.rest),
+                    note: format!("{rel} ({mime}, {kb} KB)"),
                 }),
                 Some(mime) => Ok(ReadOutcome::Binary {
                     note: format!(
-                        "<image too large to inline: {} {kb} KB ({mime}); read it via the UI>",
-                        wa.rest
+                        "<image too large to inline: {rel} {kb} KB ({mime}); read it via the UI>"
+                    ),
+                }),
+                None if decoded == Decoded::OtherEncoding => Ok(ReadOutcome::Binary {
+                    note: format!(
+                        "<not UTF-8 text: {rel} {kb} KB — another encoding; read does not show it and edit does not change it>"
                     ),
                 }),
                 None => Ok(ReadOutcome::Binary {
-                    note: format!("<binary file: {} {kb} KB — not displayable as text>", wa.rest),
+                    note: format!("<binary file: {rel} {kb} KB — not displayable as text>"),
                 }),
             }
         })
@@ -228,13 +236,8 @@ impl ServerState {
     pub async fn write_doc(self: &Arc<Self>, p: WriteParams) -> Result<()> {
         let st = Arc::clone(self);
         blocking(move || {
-            let wa = WikiAddress::parse(&p.path)?;
-            let abs = {
-                let store = st.store.read().unwrap();
-                store.write(&p.path, &p.content)?;
-                store.registry().resolve(&wa)?
-            };
-            index_if_indexable(&st, &wa, &abs)
+            let written = st.store.write(&DocAddress::parse(&p.path)?, p.content.as_bytes())?;
+            index_if_indexable(&st, &written)
         })
         .await
     }
@@ -242,39 +245,27 @@ impl ServerState {
     pub async fn edit_doc(self: &Arc<Self>, p: EditParams) -> Result<()> {
         let st = Arc::clone(self);
         blocking(move || {
-            let wa = WikiAddress::parse(&p.path)?;
-            let abs = {
-                let store = st.store.read().unwrap();
-                store.edit(&p.path, &p.old_string, &p.new_string, p.replace_all)?;
-                store.registry().resolve(&wa)?
-            };
-            index_if_indexable(&st, &wa, &abs)
+            let address = DocAddress::parse(&p.path)?;
+            let edited = st.store.edit(&address, &p.old_string, &p.new_string, p.replace_all)?;
+            index_if_indexable(&st, &edited)
         })
         .await
     }
 
-    /// Delete a file **or** a folder (recursive). For a file: drop the one index row (today's
-    /// behavior). For a folder: `remove_dir_all` + a scoped reconcile, which drops every index row
-    /// whose file is now gone (no per-prefix index surgery — the reconcile self-heals; Decision 3).
+    /// Delete a file **or** a folder (recursive). A file drops its one index row; a folder runs a
+    /// scoped reconcile, which drops every row whose file is gone, also after a partial delete.
     pub async fn delete_doc(self: &Arc<Self>, p: DeleteParams) -> Result<()> {
         let st = Arc::clone(self);
         blocking(move || {
-            let wa = WikiAddress::parse(&p.path)?;
-            let was_dir = {
-                let store = st.store.read().unwrap();
-                let is_dir = store.registry().resolve(&wa)?.is_dir();
-                store.delete_path(&p.path)?;
-                is_dir
-            };
-            if was_dir {
-                reconcile_root_now(&st, &wa.root)?;
+            let (gone, result) = st.store.delete(&DocAddress::parse(&p.path)?)?;
+            let followed = if gone.was_dir {
+                reconcile_root_now(&st, gone.root.name())
+            } else if let (true, Ok(index)) = (result.is_ok(), gone.root.index()) {
+                index.writer().delete_document(&gone.rel)
             } else {
-                let handle = { st.index.lock().unwrap().handle(&wa.root) };
-                if let Some(h) = handle {
-                    h.writer().delete_document(&wa.rest)?;
-                }
-            }
-            Ok(())
+                Ok(())
+            };
+            result.and(followed)
         })
         .await
     }
@@ -283,55 +274,46 @@ impl ServerState {
     /// the directory-aware `tree` surfaces it immediately.
     pub async fn mkdir(self: &Arc<Self>, p: MkdirParams) -> Result<()> {
         let st = Arc::clone(self);
-        blocking(move || {
-            st.store.read().unwrap().mkdir(&p.path)?;
-            Ok(())
-        })
-        .await
+        blocking(move || st.store.mkdir(&DocAddress::parse(&p.path)?)).await
     }
 
-    /// Move/rename a file or folder within a root (`rename`; also covers DnD move + extension
-    /// change). File: targeted index update (drop old row, index the new path if indexable — an
-    /// extension change to a non-indexed type just drops it). Folder (or cross-root): scoped
-    /// reconcile of the affected root(s) so the index follows the filesystem (Decision 3/5/6/8).
+    /// Move/rename a file or folder (also covers DnD move + extension change). A file in the same
+    /// root moves its one index row; a folder or a move between roots runs a scoped reconcile.
     pub async fn rename(self: &Arc<Self>, p: RenameParams) -> Result<()> {
         let st = Arc::clone(self);
         blocking(move || {
-            let from = WikiAddress::parse(&p.from)?;
-            let to = WikiAddress::parse(&p.to)?;
-            let to_abs = {
-                let store = st.store.read().unwrap();
-                store.rename(&p.from, &p.to)?;
-                store.registry().resolve(&to)?
-            };
-            let same_root = from.root == to.root;
-            if to_abs.is_dir() || !same_root {
-                reconcile_root_now(&st, &from.root)?;
+            let (from, to) = st
+                .store
+                .rename(&DocAddress::parse(&p.from)?, &DocAddress::parse(&p.to)?)?;
+            let same_root = from.root.name() == to.root.name();
+            if to.abs.is_dir() || !same_root {
+                reconcile_root_now(&st, from.root.name())?;
                 if !same_root {
-                    reconcile_root_now(&st, &to.root)?;
+                    reconcile_root_now(&st, to.root.name())?;
                 }
             } else {
-                let handle = { st.index.lock().unwrap().handle(&from.root) };
-                if let Some(h) = handle {
-                    h.writer().delete_document(&from.rest)?;
+                if let Ok(index) = from.root.index() {
+                    index.writer().delete_document(&from.rel)?;
                 }
-                index_if_indexable(&st, &to, &to_abs)?;
+                // A moved link is not indexed, as the walk does not follow one.
+                if !to.abs.is_symlink() {
+                    index_if_indexable(&st, &to)?;
+                }
             }
             Ok(())
         })
         .await
     }
 
-    /// Write a binary file from base64 bytes (`upload`). Stored + listable, never indexed
-    /// (binary is not part of the index set). `.mneme/` and traversal are rejected inside
-    /// `write_bytes` → `resolve` → `WikiAddress::parse`.
+    /// Write a binary file from base64 bytes (`upload`). Stored + listable; binary is not part of
+    /// the index set.
     pub async fn upload(self: &Arc<Self>, p: UploadParams) -> Result<()> {
         let st = Arc::clone(self);
         blocking(move || {
             let bytes = base64::engine::general_purpose::STANDARD
                 .decode(p.content_base64.as_bytes())
                 .map_err(|e| MnemeError::Internal(format!("invalid base64: {e}")))?;
-            st.store.read().unwrap().write_bytes(&p.path, &bytes)?;
+            st.store.write(&DocAddress::parse(&p.path)?, &bytes)?;
             Ok(())
         })
         .await
@@ -340,9 +322,8 @@ impl ServerState {
     pub async fn glob(self: &Arc<Self>, p: GlobParams) -> Result<GlobResult> {
         let st = Arc::clone(self);
         blocking(move || {
-            let store = st.store.read().unwrap();
             Ok(GlobResult {
-                matches: store.glob(&p.pattern, p.path.as_deref())?,
+                matches: st.store.glob(&p.pattern, p.path.as_deref())?,
             })
         })
         .await
@@ -369,7 +350,7 @@ impl ServerState {
             // indexed files (a future `ext` capability) are excluded — same limitation as
             // `search`. Without these filters there is no index round-trip.
             let allowed = if !p.tags.is_empty() || p.date_range.is_some() {
-                let (roots, subtree_prefix) = scope(&st, p.path.as_deref())?;
+                let (roots, subtree_prefix, named) = scope(&st, p.path.as_deref())?;
                 let filter = SearchFilter {
                     subtree: non_empty(subtree_prefix),
                     tags: p.tags.clone(),
@@ -377,24 +358,16 @@ impl ServerState {
                     created_from: p.date_range.as_ref().and_then(|d| d.from.clone()),
                     created_to: p.date_range.as_ref().and_then(|d| d.to.clone()),
                 };
-                let mut set = HashSet::new();
-                for root in roots {
-                    let handle = { st.index.lock().unwrap().handle(&root) };
-                    if let Some(h) = handle {
-                        for rel in h.read(|db| db.docs_matching(&filter))? {
-                            set.insert(format!("{root}/{rel}"));
-                        }
-                    }
-                }
-                Some(set)
+                let (found, _) = query_roots(roots, named, |root, index| {
+                    let rels = index.read(|db| db.docs_matching(&filter))?;
+                    Ok(rels.into_iter().map(|rel| format!("{}/{rel}", root.name())).collect::<Vec<_>>())
+                })?;
+                Some(found.into_iter().flatten().collect::<HashSet<_>>())
             } else {
                 None
             };
 
-            let result = {
-                let store = st.store.read().unwrap();
-                store.grep(&p.pattern, p.path.as_deref(), &opts)?
-            };
+            let result = st.store.grep(&p.pattern, p.path.as_deref(), &opts)?;
             let result = match allowed {
                 Some(set) => filter_grep_result(result, &set),
                 None => result,
@@ -410,7 +383,7 @@ impl ServerState {
         let st = Arc::clone(self);
         blocking(move || {
             let top_k = p.top_k.unwrap_or(5);
-            let (roots, subtree_prefix) = scope(&st, p.subtree.as_deref())?;
+            let (roots, subtree_prefix, named) = scope(&st, p.subtree.as_deref())?;
             let filter = SearchFilter {
                 subtree: non_empty(subtree_prefix),
                 tags: p.tags.clone(),
@@ -433,22 +406,19 @@ impl ServerState {
                 _ => Lane::Text,
             };
 
-            let mut hits = Vec::new();
-            for root in roots {
-                let handle = { st.index.lock().unwrap().handle(&root) };
-                if let Some(h) = handle {
-                    // Pooled read — runs concurrently with any in-flight reindex writer.
-                    match lane {
-                        Lane::Text => hits.extend(h.read(|db| db.search_text(&p.query, &filter, top_k))?),
-                        Lane::Vector => hits.extend(
-                            h.read(|db| db.search_vector(query_vec.as_ref().unwrap(), &filter, top_k))?,
-                        ),
-                        Lane::Hybrid => hits.extend(h.read(|db| {
-                            db.search_hybrid(&p.query, query_vec.as_ref().unwrap(), &filter, top_k)
-                        })?),
-                    }
+            let (found, not_searched) = query_roots(roots, named, |_, h| {
+                // Pooled read — runs concurrently with any in-flight reindex writer.
+                match lane {
+                    Lane::Text => h.read(|db| db.search_text(&p.query, &filter, top_k)),
+                    Lane::Vector => h.read(|db| {
+                        db.search_vector(query_vec.as_ref().unwrap(), &filter, top_k)
+                    }),
+                    Lane::Hybrid => h.read(|db| {
+                        db.search_hybrid(&p.query, query_vec.as_ref().unwrap(), &filter, top_k)
+                    }),
                 }
-            }
+            })?;
+            let mut hits: Vec<_> = found.into_iter().flatten().collect();
 
             // Cross-root sort by the lane's scalar: text/vector lower-is-better, hybrid higher.
             match lane {
@@ -472,14 +442,17 @@ impl ServerState {
                 })
                 .collect();
             // Only note a degrade when the user asked for vector/hybrid but no model was available.
-            let note = match (&p.mode, &query_vec) {
-                (SearchMode::Vector | SearchMode::Hybrid, None) => Some(
-                    "embedding model not provisioned (run model_update); \
-                     returned text-mode results"
+            let mut notes = Vec::new();
+            if let (SearchMode::Vector | SearchMode::Hybrid, None) = (&p.mode, &query_vec) {
+                notes.push(
+                    "embedding model not provisioned (run model_update); returned text-mode results"
                         .to_string(),
-                ),
-                _ => None,
-            };
+                );
+            }
+            if !not_searched.is_empty() {
+                notes.push(format!("not searched: {}", not_searched.join("; ")));
+            }
+            let note = non_empty(notes.join("; "));
             Ok(SearchResult { results, note })
         })
         .await
@@ -488,19 +461,23 @@ impl ServerState {
     pub async fn tree(self: &Arc<Self>, p: TreeParams) -> Result<TreeResult> {
         let st = Arc::clone(self);
         blocking(move || {
-            let (addrs, dirs) = {
-                let store = st.store.read().unwrap();
-                (store.list(p.path.as_deref())?, store.list_dirs(p.path.as_deref())?)
-            };
+            let addrs = st.store.list(p.path.as_deref())?;
+            let dirs = st.store.list_dirs(p.path.as_deref())?;
             // Cap on the absolute depth (slash count) to emit. `depth` is relative to the requested
             // `path`, so add the path's own depth as the base; `None` = unbounded (full subtree).
             // NOTE: we still list the whole subtree and filter here — fine for the local store; a
             // future remote/Azure backend should push this limit into `store.list` to enumerate
             // shallowly instead.
-            let max_depth = p.depth.map(|d| {
-                let base = p.path.as_deref().map_or(0, |s| s.matches('/').count());
-                base + d
-            });
+            // Counted on the normalized address, not on the caller's spelling.
+            let base = match p.path.as_deref() {
+                Some(path) => {
+                    let (root, rel) = st.store.scope(&ScopeAddress::parse(path)?)?;
+                    let scope = ScopeAddress { root: root.name().to_string(), rel };
+                    scope.to_string().matches('/').count()
+                }
+                None => 0,
+            };
+            let max_depth = p.depth.map(|d| base + d);
             // BTreeMap iterates keys sorted → DFS pre-order (a dir sorts before its children).
             let mut nodes: BTreeMap<String, bool> = BTreeMap::new();
             // Real directories first (incl. empty ones the file paths can't reveal), then files;
@@ -539,40 +516,38 @@ impl ServerState {
     pub async fn timeline(self: &Arc<Self>, p: TimelineParams) -> Result<TimelineResult> {
         let st = Arc::clone(self);
         blocking(move || {
-            let (roots, subtree_prefix) = scope(&st, p.subtree.as_deref())?;
+            let (roots, subtree_prefix, named) = scope(&st, p.subtree.as_deref())?;
             let sub = if subtree_prefix.is_empty() {
                 None
             } else {
                 Some(subtree_prefix.as_str())
             };
-            let mut entries = Vec::new();
-            for root in &roots {
-                let handle = { st.index.lock().unwrap().handle(root) };
-                if let Some(h) = handle {
-                    let docs = h.read(|db| db.docs_with_tag("log", sub))?;
-                    for d in docs {
-                        if !p.tags.iter().all(|t| d.tags.contains(t)) {
-                            continue;
-                        }
-                        let date = match log_date(&d.path) {
-                            Some(x) => x,
-                            None => continue,
-                        };
-                        if p.from.as_ref().is_some_and(|f| &date < f) {
-                            continue;
-                        }
-                        if p.to.as_ref().is_some_and(|t| &date > t) {
-                            continue;
-                        }
-                        entries.push(TimelineEntry {
-                            uri: format!("mneme://{}/{}", root, d.path),
-                            title: d.title,
-                            date,
-                            tags: d.tags,
-                        });
+            let (found, _) = query_roots(roots, named, |root, h| {
+                let mut entries = Vec::new();
+                for d in h.read(|db| db.docs_with_tag("log", sub))? {
+                    if !p.tags.iter().all(|t| d.tags.contains(t)) {
+                        continue;
                     }
+                    let date = match log_date(&d.path) {
+                        Some(x) => x,
+                        None => continue,
+                    };
+                    if p.from.as_ref().is_some_and(|f| &date < f) {
+                        continue;
+                    }
+                    if p.to.as_ref().is_some_and(|t| &date > t) {
+                        continue;
+                    }
+                    entries.push(TimelineEntry {
+                        uri: format!("mneme://{}/{}", root.name(), d.path),
+                        title: d.title,
+                        date,
+                        tags: d.tags,
+                    });
                 }
-            }
+                Ok(entries)
+            })?;
+            let mut entries: Vec<_> = found.into_iter().flatten().collect();
             entries.sort_by(|a, b| b.date.cmp(&a.date)); // newest first
             Ok(TimelineResult { entries })
         })
@@ -582,20 +557,16 @@ impl ServerState {
     pub async fn tags(self: &Arc<Self>, p: TagsParams) -> Result<TagsResult> {
         let st = Arc::clone(self);
         blocking(move || {
-            let (roots, subtree_prefix) = scope(&st, p.subtree.as_deref())?;
+            let (roots, subtree_prefix, named) = scope(&st, p.subtree.as_deref())?;
             let sub = if subtree_prefix.is_empty() {
                 None
             } else {
                 Some(subtree_prefix.as_str())
             };
+            let (found, _) = query_roots(roots, named, |_, h| h.read(|db| db.tag_counts(sub)))?;
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-            for root in &roots {
-                let handle = { st.index.lock().unwrap().handle(root) };
-                if let Some(h) = handle {
-                    for (tag, c) in h.read(|db| db.tag_counts(sub))? {
-                        *counts.entry(tag).or_insert(0) += c;
-                    }
-                }
+            for (tag, c) in found.into_iter().flatten() {
+                *counts.entry(tag).or_insert(0) += c;
             }
             Ok(TagsResult {
                 tags: counts
@@ -603,285 +574,6 @@ impl ServerState {
                     .map(|(tag, count)| TagCount { tag, count })
                     .collect(),
             })
-        })
-        .await
-    }
-
-    // --- management / control plane ----------------------------------------------------------
-
-    pub async fn list_roots(self: &Arc<Self>) -> Result<ListRootsResult> {
-        let st = Arc::clone(self);
-        blocking(move || {
-            let store = st.store.read().unwrap();
-            Ok(ListRootsResult {
-                roots: store
-                    .registry()
-                    .configs()
-                    .iter()
-                    .map(|r| RootInfo {
-                        name: r.name.clone(),
-                        folder: r.folder.display().to_string(),
-                    })
-                    .collect(),
-            })
-        })
-        .await
-    }
-
-    pub async fn add_root(self: &Arc<Self>, p: AddRootParams) -> Result<AddRootResult> {
-        let st = Arc::clone(self);
-        blocking(move || {
-            let folder = PathBuf::from(&p.folder);
-            let cfg = {
-                let mut store = st.store.write().unwrap();
-                store.registry_mut().add(folder, p.name.clone())?.clone()
-            };
-            {
-                let mut index = st.index.lock().unwrap();
-                index.add_root(cfg.clone(), &st.model)?;
-                // Index the freshly added root in the **background** and return immediately — a
-                // real wiki holds thousands of docs and a synchronous reconcile would outrun the
-                // MCP request timeout. Progress is observable via `status.roots[].reindex`.
-                index.spawn_reconcile(&cfg.name);
-            }
-            persist_roots(&st)?;
-            Ok(AddRootResult {
-                name: cfg.name,
-                folder: cfg.folder.display().to_string(),
-            })
-        })
-        .await
-    }
-
-    pub async fn remove_root(self: &Arc<Self>, p: RemoveRootParams) -> Result<()> {
-        let st = Arc::clone(self);
-        blocking(move || {
-            // Capture the folder before unregistering — registry.remove() drops the config entry.
-            let folder = {
-                let store = st.store.read().unwrap();
-                store
-                    .registry()
-                    .configs()
-                    .iter()
-                    .find(|c| c.name == p.root)
-                    .map(|c| c.folder.clone())
-            };
-            {
-                st.store.write().unwrap().registry_mut().remove(&p.root)?;
-            }
-            {
-                // Cancels any in-flight reconcile + drops the RootIndex Arc → closes the SQLite DB,
-                // so the on-disk index folder can be deleted below.
-                st.index.lock().unwrap().remove_root(&p.root)?;
-            }
-            persist_roots(&st)?;
-            // Delete the now-orphaned on-disk index. Best-effort: the index is derived (rebuilt when
-            // the folder is re-added), so a failure that outlasts the retry (e.g. a stubborn file
-            // lock) is logged to the Mneme log and skipped — the root is unregistered regardless.
-            if let Some(folder) = folder {
-                let mneme = folder.join(".mneme");
-                if mneme.exists() {
-                    if let Err(e) = remove_dir_all_retry(&mneme) {
-                        tracing::warn!(
-                            root = %p.root,
-                            dir = %mneme.display(),
-                            "removed root but failed to delete index folder: {e}"
-                        );
-                    }
-                }
-            }
-            Ok(())
-        })
-        .await
-    }
-
-    /// Read or update a root's `include`/`ignore` filters. With both `include` and `ignore`
-    /// omitted this is a pure read; otherwise the given list(s) replace the filter(s) (an omitted
-    /// one is kept), the globs are validated, the change is applied to the registry + index +
-    /// watcher, persisted to `mneme.toml`, and the root reconciled (newly-matching files indexed,
-    /// no-longer-matching dropped) — all without a restart.
-    pub async fn root_config(self: &Arc<Self>, p: RootConfigParams) -> Result<RootConfigResult> {
-        let st = Arc::clone(self);
-        blocking(move || {
-            // GET — no mutation, no persist, no reconcile.
-            if p.include.is_none() && p.ignore.is_none() {
-                let store = st.store.read().unwrap();
-                let r = store
-                    .registry()
-                    .get(&p.root)
-                    .ok_or_else(|| MnemeError::UnknownRoot(p.root.clone()))?;
-                return Ok(RootConfigResult {
-                    name: r.name.clone(),
-                    folder: r.folder.display().to_string(),
-                    include: r.include.clone(),
-                    ignore: r.ignore.clone(),
-                });
-            }
-
-            // SET — resolve effective lists (an omitted field keeps the current value).
-            let (new_include, new_ignore, folder) = {
-                let store = st.store.read().unwrap();
-                let r = store
-                    .registry()
-                    .get(&p.root)
-                    .ok_or_else(|| MnemeError::UnknownRoot(p.root.clone()))?;
-                let inc = p.include.clone().unwrap_or_else(|| r.include.clone());
-                let ign = p.ignore.clone().unwrap_or_else(|| r.ignore.clone());
-                (inc, ign, r.folder.clone())
-            };
-            // Validate before mutating anything — never persist an unreconcilable config.
-            crate::store::walk::validate_filters(&folder, &new_include, &new_ignore)?;
-
-            // Apply to the registry copy, then to the index manager (updates its live config +
-            // restarts the watcher) which returns the handle to reconcile.
-            let cfg = {
-                let mut store = st.store.write().unwrap();
-                store
-                    .registry_mut()
-                    .update_filters(&p.root, new_include.clone(), new_ignore.clone())?
-            };
-            {
-                let mut index = st.index.lock().unwrap();
-                index.update_root_filters(&p.root, new_include, new_ignore)?;
-                // Re-walk with the new filters in the **background** and return immediately —
-                // newly-matching files are indexed and no-longer-matching ones dropped. A large
-                // root would outrun the MCP request timeout (and lock the UI) under a synchronous
-                // reconcile; progress is observable via `status.roots[].reindex`. Mirrors `add_root`.
-                index.spawn_reconcile(&p.root);
-            }
-            persist_roots(&st)?;
-
-            Ok(RootConfigResult {
-                name: cfg.name,
-                folder: cfg.folder.display().to_string(),
-                include: cfg.include,
-                ignore: cfg.ignore,
-            })
-        })
-        .await
-    }
-
-    /// Reconcile one or all roots through the [`JobManager`] (cancellable + single-flight). Runs
-    /// the reconcile off the async runtime; `cancel` (the MCP request's `ct`) stops it cleanly
-    /// mid-pass, and each progress snapshot is streamed on `progress_tx` as `(root, snapshot)` for
-    /// the adapter to forward as an MCP `notifications/progress`. Returns the per-root stats.
-    pub async fn reindex(
-        self: &Arc<Self>,
-        p: ReindexParams,
-        cancel: CancellationToken,
-        progress_tx: UnboundedSender<(String, ReindexProgress)>,
-    ) -> Result<ReindexResult> {
-        let st = Arc::clone(self);
-        blocking(move || {
-            let targets: Vec<String> = match p.path.as_deref() {
-                Some(path) => vec![WikiAddress::parse(path)?.root],
-                None => st.index.lock().unwrap().root_names(),
-            };
-            let mut roots = Vec::new();
-            for name in targets {
-                let cfg = { st.store.read().unwrap().registry().get(&name).cloned() }
-                    .ok_or_else(|| MnemeError::UnknownRoot(name.clone()))?;
-                let handle = { st.index.lock().unwrap().handle(&name) }
-                    .ok_or_else(|| MnemeError::UnknownRoot(name.clone()))?;
-                let tx = progress_tx.clone();
-                let root_name = name.clone();
-                let s = st.jobs.reconcile_blocking(&handle, &cfg, &st.embed, cancel.clone(), move |pr| {
-                    let _ = tx.send((root_name.clone(), pr.clone()));
-                })?;
-                roots.push(ReindexRoot {
-                    name,
-                    scanned: s.scanned,
-                    indexed: s.indexed,
-                    refreshed: s.refreshed,
-                    skipped: s.skipped,
-                    vectorized: s.vectorized,
-                    deleted: s.deleted,
-                    errors: s.errors,
-                });
-            }
-            Ok(ReindexResult { roots })
-        })
-        .await
-    }
-
-    pub async fn status(self: &Arc<Self>) -> Result<StatusResult> {
-        let st = Arc::clone(self);
-        blocking(move || {
-            let cfgs = { st.store.read().unwrap().registry().configs().to_vec() };
-            let mut roots = Vec::new();
-            for r in cfgs {
-                let handle = { st.index.lock().unwrap().handle(&r.name) };
-                let reindex = st.jobs.progress_for(&r.name).map(ReindexProgressDto::from);
-                let row = if let Some(h) = handle {
-                    let (doc_count, meta, dp) = h.read(|db| -> Result<_> {
-                        Ok((db.doc_count()?, db.meta()?, db.db_path().to_path_buf()))
-                    })?;
-                    let bytes = std::fs::metadata(&dp).map(|m| m.len()).unwrap_or(0);
-                    StatusRoot {
-                        name: r.name,
-                        folder: r.folder.display().to_string(),
-                        doc_count,
-                        model: meta.model,
-                        precision: meta.precision,
-                        schema_ver: meta.schema_version,
-                        index_path: dp.display().to_string(),
-                        index_bytes: bytes,
-                        reindex,
-                    }
-                } else {
-                    StatusRoot {
-                        name: r.name,
-                        folder: r.folder.display().to_string(),
-                        doc_count: 0,
-                        model: String::new(),
-                        precision: String::new(),
-                        schema_ver: 0,
-                        index_path: String::new(),
-                        index_bytes: 0,
-                        reindex,
-                    }
-                };
-                roots.push(row);
-            }
-            let model_status = st.build_model_status();
-            Ok(StatusResult {
-                roots,
-                model: model_status,
-            })
-        })
-        .await
-    }
-
-    pub async fn index_delete(self: &Arc<Self>, p: IndexDeleteParams) -> Result<()> {
-        let st = Arc::clone(self);
-        blocking(move || {
-            let active_id = crate::index::path::model_id(&st.model);
-            if p.model_id == active_id && p.schema_ver == crate::index::schema::SCHEMA_VERSION {
-                return Err(MnemeError::Internal(
-                    "refusing to delete the active index DB; switch model/schema first".to_string(),
-                ));
-            }
-            let folder = {
-                st.store
-                    .read()
-                    .unwrap()
-                    .registry()
-                    .get(&p.root)
-                    .map(|r| r.folder.clone())
-                    .ok_or_else(|| MnemeError::UnknownRoot(p.root.clone()))?
-            };
-            let db_file = folder
-                .join(".mneme")
-                .join(&p.model_id)
-                .join(format!("index-v{}.db", p.schema_ver));
-            if db_file.exists() {
-                std::fs::remove_file(&db_file)?;
-                for ext in ["-wal", "-shm"] {
-                    let sib = db_file.with_file_name(format!("index-v{}.db{ext}", p.schema_ver));
-                    let _ = std::fs::remove_file(sib);
-                }
-            }
-            Ok(())
         })
         .await
     }
@@ -944,19 +636,18 @@ impl ServerState {
         .await
     }
 
-    /// Serve a `mneme://{root}/{path}` document/attachment as text or a base64 blob.
+    /// Serve a `mneme://{root}/{path}` document/attachment: UTF-8 text as it is, byte for byte,
+    /// anything else as a base64 blob.
     pub async fn read_resource_body(self: &Arc<Self>, addr: String) -> Result<ResourceBody> {
         let st = Arc::clone(self);
         blocking(move || {
-            let store = st.store.read().unwrap();
-            if is_text_addr(&addr) {
-                Ok(ResourceBody::Text(store.read(&addr, None, None)?))
-            } else {
-                let bytes = store.read_bytes(&addr)?;
-                Ok(ResourceBody::Blob(
-                    base64::engine::general_purpose::STANDARD.encode(bytes),
-                ))
-            }
+            let bytes = st.store.read_bytes(&DocAddress::parse(&addr)?)?;
+            Ok(match decode_text(&bytes) {
+                Decoded::Utf8(text) => ResourceBody::Text(text.to_string()),
+                Decoded::OtherEncoding | Decoded::Binary => {
+                    ResourceBody::Blob(base64::engine::general_purpose::STANDARD.encode(&bytes))
+                }
+            })
         })
         .await
     }
@@ -983,30 +674,56 @@ where
         .map_err(|e| MnemeError::Internal(format!("blocking task failed: {e}")))?
 }
 
-/// Lock the index briefly to clone a root's handle, then index the just-written file: a brief
-/// writer-locked upsert, then embed the one document at interactive priority on the worker (off
-/// the writer lock) when a model is provisioned (US-658/659).
-fn index_file(st: &Arc<ServerState>, wa: &WikiAddress, abs: &Path) -> Result<()> {
-    let handle = { st.index.lock().unwrap().handle(&wa.root) }
-        .ok_or_else(|| MnemeError::UnknownRoot(wa.root.clone()))?;
-    single_doc_index(&handle, &wa.rest, abs, &st.embed)?;
-    Ok(())
+/// Run one query on the index of each root of a scope. A named root that cannot answer is an
+/// error. Without a name such a root is left out, and returned as "name (reason)".
+fn query_roots<T>(
+    roots: Vec<Arc<Root>>,
+    named: bool,
+    mut query: impl FnMut(&Root, &RootIndex) -> Result<T>,
+) -> Result<(Vec<T>, Vec<String>)> {
+    let mut answers = Vec::new();
+    let mut left_out = Vec::new();
+    for root in roots {
+        let (error, reason) = match root.index() {
+            Ok(index) => match query(&root, &index) {
+                Ok(answer) => {
+                    answers.push(answer);
+                    continue;
+                }
+                Err(e) => {
+                    tracing::warn!(root = %root.name(), "query failed: {e}");
+                    let reason = e.to_string();
+                    (e, reason)
+                }
+            },
+            // The state was logged when it changed.
+            Err(e) => (e, root.state().1.unwrap_or_else(|| "still opening".to_string())),
+        };
+        if named {
+            return Err(error);
+        }
+        left_out.push(format!("{} ({reason})", root.name()));
+    }
+    Ok((answers, left_out))
 }
 
-/// Index the just-written file only when it is part of the **index set** (matches the root's
-/// include allowlist). Non-indexable files (binary, non-md text) are stored + listable but never
-/// indexed, so the next reconcile — which walks the index set — won't drop a row this write
-/// created.
-fn index_if_indexable(st: &Arc<ServerState>, wa: &WikiAddress, abs: &Path) -> Result<()> {
-    let indexable = {
-        let store = st.store.read().unwrap();
-        match store.registry().get(&wa.root) {
-            Some(r) => crate::store::is_indexable(r, &wa.rest)?,
-            None => return Err(MnemeError::UnknownRoot(wa.root.clone())),
-        }
+/// Index the just-written file when it is part of the **index set** (matches the root's include
+/// allowlist): a brief writer-locked upsert, then embed the one document at interactive priority
+/// (US-658/659). Non-indexable files are stored + listable but never indexed, so the next
+/// reconcile won't drop a row this write created. A root without an index does nothing: the file
+/// operation succeeded.
+fn index_if_indexable(st: &Arc<ServerState>, changed: &Changed) -> Result<()> {
+    let Ok(index) = changed.root.index() else {
+        return Ok(());
     };
-    if indexable {
-        index_file(st, wa, abs)?;
+    if crate::store::is_indexable(&changed.root.config(), &changed.rel)? {
+        match single_doc_index(&index, &changed.rel, &changed.abs, &st.embed) {
+            // Deleted or moved by a later call: nothing to index.
+            Err(MnemeError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {}
+            result => {
+                result?;
+            }
+        }
     }
     Ok(())
 }
@@ -1014,52 +731,25 @@ fn index_if_indexable(st: &Arc<ServerState>, wa: &WikiAddress, abs: &Path) -> Re
 /// Scoped synchronous reconcile of one root — run after a folder-level mutation (recursive delete,
 /// folder/cross-root rename) so the index follows the filesystem. The reconcile drops rows for
 /// files no longer present and indexes any new ones, so no per-prefix index surgery is needed. A
-/// missing root/handle is a no-op (nothing to reconcile).
+/// root without an index is a no-op.
 fn reconcile_root_now(st: &Arc<ServerState>, root: &str) -> Result<()> {
-    let cfg = { st.store.read().unwrap().registry().get(root).cloned() };
-    let handle = { st.index.lock().unwrap().handle(root) };
-    if let (Some(cfg), Some(handle)) = (cfg, handle) {
-        st.jobs
-            .reconcile_blocking(&handle, &cfg, &st.embed, CancellationToken::new(), |_| {})?;
+    if st.roots.get(root).and_then(|r| r.index()).is_err() {
+        return Ok(());
     }
-    Ok(())
+    match st.roots.reindex(root, CancellationToken::new(), |_| {}) {
+        Ok(_) | Err(MnemeError::RootUnavailable { .. } | MnemeError::RootNoIndex { .. }) => Ok(()),
+        Err(e) => Err(e),
+    }
 }
 
-/// Resolve a scope: `Some("{root}/sub")` → (that root, "sub"); `None` → (all roots, "").
-fn scope(st: &Arc<ServerState>, subtree: Option<&str>) -> Result<(Vec<String>, String)> {
+/// Resolve a scope: `Some("{root}/sub")` → (that root, "sub", named); `None` → (all roots, "").
+fn scope(st: &Arc<ServerState>, subtree: Option<&str>) -> Result<(Vec<Arc<Root>>, String, bool)> {
     match subtree.filter(|s| !s.is_empty()) {
         Some(s) => {
-            let wa = WikiAddress::parse(s)?;
-            Ok((vec![wa.root], wa.rest))
+            let (root, rel) = st.store.scope(&ScopeAddress::parse(s)?)?;
+            Ok((vec![root], rel, true))
         }
-        None => Ok((st.index.lock().unwrap().root_names(), String::new())),
-    }
-}
-
-/// Snapshot the registry into the config and write it back (root add/remove persistence).
-fn persist_roots(st: &Arc<ServerState>) -> Result<()> {
-    let configs = { st.store.read().unwrap().registry().configs().to_vec() };
-    let mut config = st.config.lock().unwrap();
-    config.roots = configs;
-    config::save(&st.config_path, &config)
-}
-
-/// Recursively delete a directory, retrying briefly on a transient lock. On Windows a SQLite handle
-/// that was just closed (or a reconcile thread dropping its `Arc` a moment after `remove_root`
-/// drained it) can keep the index DB locked for an instant (`os error 32`); a few short retries
-/// clear that window. Returns the last error if the lock outlasts the retries.
-fn remove_dir_all_retry(dir: &std::path::Path) -> std::io::Result<()> {
-    let mut attempt = 0;
-    loop {
-        match std::fs::remove_dir_all(dir) {
-            Ok(()) => return Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-            Err(e) if attempt < 10 && e.raw_os_error() == Some(32) => {
-                attempt += 1;
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
-            Err(e) => return Err(e),
-        }
+        None => Ok((st.roots.all(), String::new(), false)),
     }
 }
 
@@ -1092,15 +782,6 @@ fn log_date(rel: &str) -> Option<String> {
     ok.then(|| s.to_string())
 }
 
-fn is_text_addr(addr: &str) -> bool {
-    const TEXT: &[&str] = &[
-        ".md", ".markdown", ".txt", ".json", ".csv", ".log", ".yaml", ".yml", ".toml", ".rs",
-        ".ts", ".js", ".html", ".xml", ".sh", ".py",
-    ];
-    let lower = addr.to_ascii_lowercase();
-    TEXT.iter().any(|e| lower.ends_with(e))
-}
-
 /// Max image bytes inlined as a vision block in a tool result (Claude vision is ~5 MB/image).
 /// Larger images return a notice instead — they remain readable through the UI's `resources/read`.
 const MAX_INLINE_IMAGE_BYTES: usize = 5 * 1024 * 1024;
@@ -1116,13 +797,6 @@ fn image_mime(rel: &str) -> Option<&'static str> {
         Some("webp") => Some("image/webp"),
         _ => None,
     }
-}
-
-/// True when bytes are not valid UTF-8 or contain a NUL — treat as binary. SVG/mermaid/HTML/JSON
-/// are valid UTF-8 and therefore stay on the `read` text path. Mirrors the store's
-/// `read_text_or_skip` heuristic (NUL byte) but is also strict about invalid UTF-8.
-fn looks_binary(bytes: &[u8]) -> bool {
-    bytes.contains(&0) || std::str::from_utf8(bytes).is_err()
 }
 
 /// Retain only the grep entries whose `{root}/{path}` address is in `allowed` (metadata filter).

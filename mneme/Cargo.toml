@@ -47,7 +47,8 @@ crossbeam-channel = "0.5"       # embed-worker priority queue (interactive vs bu
 axum = "0.8"                    # StreamableHttpService mounts as a tower service
 serde_json = "1"               # structured tool results
 base64 = "0.22"                # binary attachment resources (blob = base64)
-toml = "0.8"                    # config write-back (figment reads but does not serialize)
+toml = "0.8"                    # TOML values of the root entries
+toml_edit = "0.22"              # edits one `[[roots]]` entry and keeps the rest of the file as it is
 
 # --- US-656: model provisioner --------------------------------------------
 ureq = { version = "3", default-features = false, features = ["rustls"] }

@@ -1,5 +1,5 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import type { WikiStatus, WikiRootConfig, WikiSearchResult, MnemeTreeEntry, StaleIndexEntry } from "./mneme-types";
+import type { WikiStatus, WikiRootConfig, WikiSearchResult, MnemeTreeEntry, StaleIndexEntry, WikiRootInfo } from "./mneme-types";
 import { fs } from "../fs";
 import { fpJoin } from "../../core/utils/file-path";
 import { tryParseJson } from "../../core/utils/parse-utils";
@@ -56,7 +56,7 @@ export const mnemeClient = {
         await client.callTool({ name: "index_delete", arguments: { root, modelId, schemaVer } });
     },
 
-    async listRoots(client: Client): Promise<{ roots: Array<{ name: string; folder: string }> } | null> {
+    async listRoots(client: Client): Promise<{ roots: WikiRootInfo[] } | null> {
         const result = await client.callTool({ name: "list_roots", arguments: {} }, undefined, { timeout: 10_000 });
         return parseToolResult(result);
     },

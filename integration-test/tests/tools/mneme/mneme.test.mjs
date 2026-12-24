@@ -2,12 +2,12 @@ import { test } from "../../../lib/context.mjs";
 import path from "node:path";
 import { isWindows } from "../../../../src/shared/platform.ts";
 import { closePage } from "../../editors/helpers.mjs";
+import {
+    CONFIG_PAGE_ID, MNEME_PORT, ROOT_EDITOR_ID, closeOwnedPages, enableMneme, findPageId, findTreeRowRef, openConfigPage,
+    useTestConfig,
+} from "./helpers.mjs";
 
-const CONFIG_PAGE_ID = "mneme-config-page";
-const CONFIG_EDITOR_ID = "mneme-config";
 const INSPECTOR_EDITOR_ID = "mcp-view";
-const ROOT_EDITOR_ID = "mneme-root";
-const MNEME_PORT = 17700;
 const ROOT_NAME = "us2075-fixture-root";
 const FIXTURE_MARKER = "mneme fixture marker";
 
@@ -16,41 +16,6 @@ async function removeFixtureDirectory(ctx, folder) {
         await ctx.app.fs.removeDir(folder, true);
     } catch {
         // A missing fixture directory is already clean.
-    }
-}
-
-async function openConfigPage(ctx) {
-    await ctx.app.pages.showMnemeConfigPage();
-    await ctx.waitFor(
-        (activeContext) => activeContext.app.pages.all,
-        (pages) => pages.some((page) => page.id === CONFIG_PAGE_ID && page.editor === CONFIG_EDITOR_ID),
-    );
-}
-
-async function enableMneme(ctx) {
-    await ctx.app.settings.set("mneme.port", MNEME_PORT);
-    await ctx.app.settings.set("mneme.enabled", true);
-    await ctx.waitFor(
-        (activeContext) => activeContext.app.pages[CONFIG_PAGE_ID].editor.running,
-        (running) => running === true,
-        { timeout: 30000 },
-    );
-    await ctx.waitFor(
-        (activeContext) => activeContext.app.pages[CONFIG_PAGE_ID].editor.connectionStatus,
-        (status) => status === "connected",
-        { timeout: 30000 },
-    );
-}
-
-async function closeOwnedPages(ctx, previousPageIds) {
-    const pages = await ctx.app.pages.all;
-    const ownedIds = pages.filter((page) => !previousPageIds.has(page.id)).map((page) => page.id);
-    for (const pageId of ownedIds.reverse()) {
-        try {
-            await closePage(ctx, pageId);
-        } catch {
-            // Continue closing pages owned by this test.
-        }
     }
 }
 
@@ -64,27 +29,6 @@ async function disconnectInspector(ctx, pageId) {
     }
 }
 
-async function findTreeRowRef(ctx, name) {
-    const snapshot = await ctx.waitFor(
-        (activeContext) => activeContext.app.window.screen.snapshot({ interactive: true }),
-        (value) => value.split("\n").some((line) => line.includes("treeitem ") && line.includes(name) && /\[ref=e\d+\]/u.test(line)),
-        { timeout: 15000 },
-    );
-    const line = snapshot.split("\n").find((entry) => entry.includes("treeitem ") && entry.includes(name) && /\[ref=e\d+\]/u.test(entry));
-    const ref = line?.match(/\[ref=(e\d+)\]/u)?.[1];
-    if (!ref) throw new Error(`Could not find the Mneme tree row for ${name}.`);
-    return ref;
-}
-
-async function findPageId(ctx, previousPageIds, editorId) {
-    const pages = await ctx.waitFor(
-        (activeContext) => activeContext.app.pages.all,
-        (currentPages) => currentPages.some((page) => !previousPageIds.has(page.id) && page.editor === editorId),
-        { timeout: 15000 },
-    );
-    return pages.find((page) => !previousPageIds.has(page.id) && page.editor === editorId).id;
-}
-
 export default [
     test("Mneme Config opens stopped, starts on port 17700, and stops cleanly", async (ctx) => {
         const fixtureFolder = ctx.fixture("us-2075/config-lifecycle");
@@ -93,6 +37,7 @@ export default [
         const previousEnabled = await ctx.app.settings.get("mneme.enabled");
         const previousPort = await ctx.app.settings.get("mneme.port");
         let configPageOwned = false;
+        const config = await useTestConfig(ctx);
 
         try {
             await removeFixtureDirectory(ctx, fixtureFolder);
@@ -139,6 +84,7 @@ export default [
             } catch {
                 // Preserve the test failure if settings restoration is unavailable.
             }
+            config.restore();
             await removeFixtureDirectory(ctx, fixtureFolder);
             if (configPageOwned) await closePage(ctx, CONFIG_PAGE_ID);
         }
@@ -156,6 +102,7 @@ export default [
         let inspectorPageId;
         let rootPageId;
         let rootRegistered = false;
+        const config = await useTestConfig(ctx);
 
         try {
             await removeFixtureDirectory(ctx, fixtureFolder);
@@ -333,6 +280,7 @@ export default [
             } catch {
                 // Preserve the test result if the enabled setting cannot be restored.
             }
+            config.restore();
             await removeFixtureDirectory(ctx, fixtureFolder);
             await closeOwnedPages(ctx, configPageOwned ? initialPageIds : new Set([...initialPageIds, CONFIG_PAGE_ID]));
         }

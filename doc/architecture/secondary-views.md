@@ -712,7 +712,7 @@ as Archive and Mneme, stay single-select.
 **File safety** (tree and folder page) — the `..` row is never an item: the folder page keeps it apart from
 the listed items, so selection, delete, copy and drag cannot reach it (it can be opened and dropped on). New
 and Rename go through `resolveNewChild`, which never replaces an existing item; a tree with a trash capability
-(local files) deletes to the Recycle Bin / Trash and asks a separate question before a permanent delete
+(local files, Mneme) deletes to the Recycle Bin / Trash and asks a separate question before a permanent delete
 (`delete-actions.ts`). An overwrite check that cannot list the target stops the action with a message, and
 items that already sit in the target folder are left out (`itemsToBring`, `isAlreadyInFolder` in
 `api/copy-files.ts`).

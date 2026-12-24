@@ -18,6 +18,7 @@ import type {
     WikiRootConfig,
     WikiRootStatus,
 } from "../../api/mneme/mneme-types";
+import { mnemeRootState } from "../../api/mneme/mneme-types";
 
 const MNEME_CONFIG_ELEMENTS: readonly IAiElementDeclaration[] = [
     { name: "mneme-start", purpose: "Start Mneme (also turns on mneme.enabled).", where: "center, while stopped" },
@@ -35,7 +36,7 @@ const MNEME_CONFIG_MEMBERS: readonly IAiMember[] = [
     { name: "url", kind: "property", summary: "Mneme endpoint (no credentials), or undefined." },
     { name: "connectionStatus", kind: "property", summary: "Mneme MCP connection status." },
     { name: "errorMessage", kind: "property", summary: "Connection error, or undefined." },
-    { name: "roots", kind: "property", summary: "Registered roots with document count and index status." },
+    { name: "roots", kind: "property", summary: "Registered roots: state (ready/opening/noIndex/unavailable), error (the reason), document count, index status." },
     { name: "model", kind: "property", summary: "Embedding-model status and files, or undefined." },
     { name: "modelReady", kind: "property", summary: "Whether the embedding model is ready." },
     { name: "reindexProgress", kind: "property", summary: "Active reindex progress by root." },
@@ -53,7 +54,8 @@ const MNEME_CONFIG_MEMBERS: readonly IAiMember[] = [
 // Add root stays explained: agents looked for an addRoot member (feedback log, EPIC-188 / US-2075).
 const MNEME_CONFIG_HELP = `roots, model, modelReady, reindexProgress and rootConfigs are undefined until the first status arrives.
 There is no addRoot: mneme-add-root opens a native folder picker (not a dialogs[0] entry). Documents are read and written
-through the Mneme MCP server; the Mneme tree is page.panels["mneme-tree"].`;
+through the Mneme MCP server; the Mneme tree is page.panels["mneme-tree"].
+removeRoot works in every state; reindex(root) retries a root that is not ready and fails with the reason.`;
 
 export class MnemeConfigEditorFacade extends EditorFacadeBase<MnemeConfigEditorModel> implements IAiVisible, IMnemeConfigEditor {
     constructor(
@@ -149,6 +151,8 @@ function copyRootStatus(root: WikiRootStatus): IMnemeRootStatus {
         schemaVer: root.schemaVer,
         indexPath: root.indexPath,
         indexBytes: root.indexBytes,
+        state: mnemeRootState(root),
+        ...(root.error ? { error: root.error } : {}),
         ...(root.reindex ? { reindex: copyReindexProgress(root.reindex) } : {}),
     };
 }

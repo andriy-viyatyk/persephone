@@ -18,6 +18,7 @@ import {
     type MnemeSearchMode,
 } from "./MnemeRootEditorModel";
 import { resultsToMarkdown } from "./results-to-markdown";
+import { mnemeRootStateText } from "../../api/mneme/mneme-types";
 import type { IListBoxItem } from "../../uikit/ListBox/types";
 import { t, untranslated } from "../../../shared/i18n/t";
 import "../../uikit/Panel/Panel.css";
@@ -39,13 +40,13 @@ function modeItems(): IListBoxItem[] {
 }
 
 type RootProjection = Pick<MnemeRootEditorState,
-    "rootName" | "resolving" | "error" | "searchQuery" | "searchMode" | "searching" |
+    "rootName" | "rootState" | "rootReason" | "resolving" | "error" | "searchQuery" | "searchMode" | "searching" |
     "results" | "searchNote" | "searchError" | "hasSearched" | "filterTags" |
     "filterExcludeTags" | "dateFrom" | "dateTo" | "tagVocab">;
 
 function projectState(state: MnemeRootEditorState): RootProjection {
     return {
-        rootName: state.rootName, resolving: state.resolving, error: state.error,
+        rootName: state.rootName, rootState: state.rootState, rootReason: state.rootReason, resolving: state.resolving, error: state.error,
         searchQuery: state.searchQuery, searchMode: state.searchMode, searching: state.searching,
         results: state.results, searchNote: state.searchNote, searchError: state.searchError,
         hasSearched: state.hasSearched, filterTags: state.filterTags,
@@ -362,6 +363,7 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
 
         const kind = this.resultKindFor(state);
         const message = !state.rootName ? state.error ?? (state.resolving ? t("mneme.connecting") : untranslated("Mneme"))
+            : state.rootState !== "ready" ? mnemeRootStateText(state.rootState, state.rootReason)
             : !state.hasSearched ? t("mneme.queryPrompt") : t("mneme.noResults");
         const props: RootResultProps = { kind, message, markdown: resultsToMarkdown(state.results), highlightText: state.searchQuery };
         if (!this.resultView || this.resultKind !== kind) {
@@ -372,7 +374,7 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
     }
 
     private resultKindFor(state: RootProjection): ResultKind {
-        if (!state.rootName) return "initial";
+        if (!state.rootName || state.rootState !== "ready") return "initial";
         if (!state.hasSearched) return "not-searched";
         if (state.results.length === 0 && !state.searching) return "empty";
         return "results";
@@ -427,7 +429,7 @@ export class MnemeRootEditorView extends VanillaView<MnemeRootEditorViewProps> {
     private searchButtonProps(state = projectState(this.model.state.get()), disabled = state.resolving || state.searching): ButtonViewProps {
         return {
             name: "mneme-search-run", size: "sm", icon: "search", children: t("mneme.search"),
-            onClick: () => { void this.model.runSearch(); }, disabled: disabled || !state.rootName,
+            onClick: () => { void this.model.runSearch(); }, disabled: disabled || !state.rootName || state.rootState !== "ready",
         };
     }
 }

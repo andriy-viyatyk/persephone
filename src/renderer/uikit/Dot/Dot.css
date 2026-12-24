@@ -9,6 +9,7 @@
         box-sizing: border-box;
         transition: box-shadow 0.15s;
     }
+    [data-type="dot"][hidden] { display: none; }
     [data-type="dot"][data-clickable] { cursor: pointer; }
     [data-type="dot"][data-clickable]:not([data-selected]):hover {
         box-shadow: 0 0 0 2px var(--color-text-light, currentColor);

@@ -79,12 +79,12 @@ counts; applicable context-menu actions for the row you clicked may also appear.
 
 ### Deleting
 
-In local folders (Explorer, folder pages, the script library panel and menu-bar folders), **Delete**
+In local folders (Explorer, folder pages, the script library panel, menu-bar folders and the Mneme tree), **Delete**
 moves files and folders to the Recycle Bin (Trash on Linux) after a question; **Cancel** has the focus.
 When an item cannot go there (on Windows: a network location, a drive without a bin, a switched-off
 bin, a file larger than the bin, or a name ending in a dot or space; anywhere: the system refuses,
 for example because a file is in use), a second question asks whether to delete it permanently.
-For several items that second question is asked once and lists them. Other trees (boards, Mneme,
+For several items that second question is asked once and lists them. Other trees (boards,
 links) delete directly after their own confirmation.
 Deleting a folder permanently removes the links and junctions in it, never what they point to.
 

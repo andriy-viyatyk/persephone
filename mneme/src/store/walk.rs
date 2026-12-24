@@ -12,6 +12,7 @@
 //! Every `list`/`glob`/`grep` consumes this one walk, so the indexable set is defined here.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use ignore::overrides::OverrideBuilder;
@@ -19,6 +20,8 @@ use ignore::WalkBuilder;
 
 use crate::config::RootConfig;
 use crate::error::Result;
+
+use super::replace::is_temp_name;
 
 pub struct WalkedFile {
     pub abs: PathBuf,
@@ -76,6 +79,15 @@ pub fn is_indexable(root: &RootConfig, rel: &str) -> Result<bool> {
 }
 
 pub fn walk_root(root: &RootConfig) -> Result<Vec<WalkedFile>> {
+    Ok(walk_index(root)?.0)
+}
+
+fn is_temp(entry: &ignore::DirEntry) -> bool {
+    entry.file_name().to_str().is_some_and(is_temp_name)
+}
+
+/// The index set, and the temporary files met on the way: they are never part of it.
+pub(crate) fn walk_index(root: &RootConfig) -> Result<(Vec<WalkedFile>, Vec<PathBuf>)> {
     // Include allowlist as a gitignore-style matcher (post-filter, applied after pruning).
     let include = include_matcher(root)?;
 
@@ -100,6 +112,15 @@ pub fn walk_root(root: &RootConfig) -> Result<Vec<WalkedFile>> {
         .git_exclude(true)
         .require_git(false) // honor .gitignore even outside a git repo
         .ignore(true);
+    let temps = Arc::new(Mutex::new(Vec::new()));
+    let met = Arc::clone(&temps);
+    builder.filter_entry(move |e| {
+        let temp = is_temp(e);
+        if temp {
+            met.lock().unwrap_or_else(PoisonError::into_inner).push(e.path().to_path_buf());
+        }
+        !temp
+    });
 
     let mut out = Vec::new();
     for result in builder.build() {
@@ -119,7 +140,8 @@ pub fn walk_root(root: &RootConfig) -> Result<Vec<WalkedFile>> {
             });
         }
     }
-    Ok(out)
+    let temps = std::mem::take(&mut *temps.lock().unwrap_or_else(PoisonError::into_inner));
+    Ok((out, temps))
 }
 
 /// Walk EVERY file under the root — the "wiki set" the file tools present, independent of the
@@ -138,7 +160,8 @@ pub fn walk_all(root: &RootConfig) -> Result<Vec<WalkedFile>> {
         .git_exclude(false)
         .ignore(false)
         .follow_links(false) // never escape the root via a symlinked dir
-        .filter_entry(|e| e.file_name() != ".mneme"); // prune the index dir (never descend)
+        // Prune the index dir (never descend) and hide temporary files.
+        .filter_entry(|e| e.file_name() != ".mneme" && !is_temp(e));
 
     let mut out = Vec::new();
     for result in builder.build() {

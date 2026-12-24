@@ -1,7 +1,8 @@
 # Persephone code review, second round, 2026-12-24
 
 > **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
-> [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md) and 0.3 in [EPIC-272](../epics/EPIC-272.md).
+> [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
+> [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete.
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -110,11 +111,13 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 - **0.2 Privacy: done** in [EPIC-271](../epics/EPIC-271.md): BRW2-B1, BED-B1, BED-B6, BRW2-B2, B3, B6 and B10, AUT2-B4.
 - **0.3 Bundled boards: done** in [EPIC-272](../epics/EPIC-272.md): BRD-B1 to B5 and B9, with BRD-1 and the document half of BRD-2. Also BRD-B22, which
   ended with it.
-- **0.4 Mneme, safe documents (M):** NAT-B1 to B5, B18 and B19, with NAT-1 and NAT-2.
+- **0.4 Mneme, safe documents: done** in [EPIC-273](../epics/EPIC-273.md): NAT-B1 to B5, B18 and B19, with NAT-1 and NAT-2. Also NAT-B25 (decision D3),
+  and NAT-B6 and B27, which ended with the new root registry.
 
 ### 5.2 Phase 1: by area, in any order
 
-- **1.1 Mneme indexing:** NAT-3, with NAT-B6 to B17 and B20.
+- **1.1 Mneme indexing:** NAT-3, with NAT-B7, B9, B11 to B14, B16, B17 and B20, and the open parts of B8, B10 and B15. Read "For roadmap item 1.1" in
+  [EPIC-273](../epics/EPIC-273.md) first.
 - **1.2 Documents and archives:** CORE2-2, CORE2-3, with CORE2-B2, B4, B6, B7 and NAV2-B3.
 - **1.3 Grid:** EDC2-1, with EDC2-B2, B3, B5, B6 and B7.
 - **1.4 Trees, links and Git views:** EDT2-2 to EDT2-4, with EDT2-B3 to B12 and MAIN2-B3 to B5.
@@ -132,7 +135,7 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   deletes the author's folder (found in EPIC-270; decision D2 fits).
 - **1.10 Keyboard, dropdowns, popovers:** UI2-1 and UI2-2, with all UI2 bugs except B5.
 - **1.11 Scripts and automation:** SCR2-1, SCR2-3, AUT2-4, with the open SCR2 and AUT2 bugs.
-- **1.12 Snip tool and launcher:** NAT-4 and NAT-5, with NAT-B21 to B31.
+- **1.12 Snip tool and launcher:** NAT-4 and NAT-5, with NAT-B21 to B24, B26 and B28 to B31.
 
 ### 5.3 Phase 2: cheaper work later
 
@@ -198,10 +201,10 @@ in the order of section 5.
 | [EDT2-B1](code-review-2026-12-24/09-editors-tools.md) | High | Fixed (EPIC-270) | older | Permanent delete of a folder also deletes what its junctions point to |
 | [EDT2-B2](code-review-2026-12-24/09-editors-tools.md) | High | Fixed (EPIC-270) | older | Two selected files with the same name: moving them into one folder destroys the first |
 | [NAV2-B1](code-review-2026-12-24/11-navigability.md) | High | Fixed (EPIC-270) | older | One locked read of `board-settings.json` makes the next change delete the settings of all other boards |
-| [NAT-B1](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | Two parallel edits of one Mneme document lose one of them |
-| [NAT-B2](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | Documents that are not UTF-8 are damaged by edit, by saving in Persephone and by copying between roots |
-| [NAT-B3](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | `delete` with only the root name deletes the user's folder |
-| [NAT-B4](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | One missing folder or one damaged index stops the whole Mneme service |
+| [NAT-B1](code-review-2026-12-24/12-native-crates.md) | High | Fixed (EPIC-273) | older | Two parallel edits of one Mneme document lose one of them |
+| [NAT-B2](code-review-2026-12-24/12-native-crates.md) | High | Fixed (EPIC-273) | older | Documents that are not UTF-8 are damaged by edit, by saving in Persephone and by copying between roots |
+| [NAT-B3](code-review-2026-12-24/12-native-crates.md) | High | Fixed (EPIC-273) | older | `delete` with only the root name deletes the user's folder |
+| [NAT-B4](code-review-2026-12-24/12-native-crates.md) | High | Fixed (EPIC-273) | older | One missing folder or one damaged index stops the whole Mneme service |
 | [BRD-B1](code-review-2026-12-24/13-bundled-boards.md) | High | Fixed (EPIC-272) | older | A new or empty REST Client page drops the request the user types |
 | [BRD-B2](code-review-2026-12-24/13-bundled-boards.md) | High | Fixed (EPIC-272) | older | A collection with a missing optional field cannot be saved |
 | [BRD-B3](code-review-2026-12-24/13-bundled-boards.md) | High | Fixed (EPIC-272) | older | Excalidraw overwrites the shared library file from memory |
@@ -264,27 +267,27 @@ in the order of section 5.
 | [UI2-B5](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Every encrypted file uses the same salt |
 | [NAV2-B2](code-review-2026-12-24/11-navigability.md) | Medium | Fixed (EPIC-270) | older | A locked or unreadable board variables file counts as an empty one |
 | [NAV2-B3](code-review-2026-12-24/11-navigability.md) | Medium | CONFIRMED | older | A `!` in a folder or file name is taken for an archive entry in three places |
-| [NAT-B5](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Document and config writes are not atomic |
-| [NAT-B6](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | A failed "Add root" stays registered in memory and is saved later |
+| [NAT-B5](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | Document and config writes are not atomic |
+| [NAT-B6](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | A failed "Add root" stays registered in memory and is saved later |
 | [NAT-B7](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | A downloaded embedding model is not used until Mneme restarts, while the UI says "Ready" |
-| [NAT-B8](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | New include/ignore filters are lost when they are set while the root is being indexed |
+| [NAT-B8](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED; lost filters fixed (EPIC-273), cancel open | older | New include/ignore filters are lost when they are set while the root is being indexed |
 | [NAT-B9](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | File changes during a manual reindex are not indexed |
-| [NAT-B10](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Change notices wait for the whole indexing pass, so a save can overwrite newer text without a question |
+| [NAT-B10](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED; notices no longer wait (EPIC-273), `stat` open | older | Change notices wait for the whole indexing pass, so a save can overwrite newer text without a question |
 | [NAT-B11](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Folder delete, folder rename and moves wait for the running indexing pass and then report failure |
 | [NAT-B12](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | "Reindex" in the config page stops after 60 seconds |
 | [NAT-B13](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED in part | older | All chunks of a document are embedded in one batch, and one failure stops the rest of the root |
 | [NAT-B14](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Every status call reads and hashes the 357 MB model |
-| [NAT-B15](code-review-2026-12-24/12-native-crates.md) | Medium | PLAUSIBLE | older | Start waits for a walk over every file of every root; a large root can pass the 20 s limit |
+| [NAT-B15](code-review-2026-12-24/12-native-crates.md) | Medium | PLAUSIBLE; start no longer waits (EPIC-273), the walk is open | older | Start waits for a walk over every file of every root; a large root can pass the 20 s limit |
 | [NAT-B16](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | One unreadable folder or locked file breaks tree, search by name, grep and indexing for the whole root |
 | [NAT-B17](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Each expanded folder in the Mneme tree walks the whole root twice |
-| [NAT-B18](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | A path can leave the root when the file does not exist yet |
-| [NAT-B19](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Edits with more than one line fail on files with Windows line endings |
+| [NAT-B18](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | A path can leave the root when the file does not exist yet |
+| [NAT-B19](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | Edits with more than one line fail on files with Windows line endings |
 | [NAT-B20](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | The model download can hang for ever or fail for ever |
 | [NAT-B21](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Alt+F4 on the snip overlay leaves the Persephone windows hidden |
 | [NAT-B22](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | A snip that is dragged past the left or top edge of its monitor contains extra pixels |
 | [NAT-B23](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | The launcher cannot open a relative path on a network drive |
 | [NAT-B24](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Mneme documents with a space, a bracket or `#` in the name cannot be opened from links |
-| [NAT-B25](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Deleting in the Mneme tree is permanent and the question does not say so |
+| [NAT-B25](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | Deleting in the Mneme tree is permanent and the question does not say so |
 | [NAT-B26](code-review-2026-12-24/12-native-crates.md) | Medium | PLAUSIBLE | older | On Linux, Mneme keeps running after a crash of Persephone and blocks the next start |
 | [BRD-B4](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | Installing an Excalidraw library from the web always fails |
 | [BRD-B5](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | Ctrl+S, close, reload and editor switch miss the last half second of edits |
@@ -356,7 +359,7 @@ in the order of section 5.
 | [UI2-B17](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Ctrl+F does nothing in the Script Library right after a folder is linked |
 | [UI2-B18](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | new | Cancel does nothing while a rename or a new file is running |
 | [UI2-B19](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Pasted text in a Textarea cannot be undone |
-| [NAT-B27](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | A root that disappears while Mneme runs is not watched again |
+| [NAT-B27](code-review-2026-12-24/12-native-crates.md) | Low | Fixed (EPIC-273) | older | A root that disappears while Mneme runs is not watched again |
 | [NAT-B28](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | Search limits: many results or a filter over a very large root return an error |
 | [NAT-B29](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | A second save within the same second with the same size is not indexed |
 | [NAT-B30](code-review-2026-12-24/12-native-crates.md) | Low | CONFIRMED | older | The documented access token does nothing |
@@ -387,8 +390,8 @@ in the order of section 5.
 | [SCR2-1](code-review-2026-12-24/07-scripting-agent-surface.md) | P1 | M | Give scripts the same members as the `call` tree, and let the compiler check it |
 | [EDT2-1](code-review-2026-12-24/09-editors-tools.md) | P1 | M | One owner for local copy and move - **done (EPIC-270)** |
 | [NAV2-1](code-review-2026-12-24/11-navigability.md) | P1 | S | Five more recipes in `how-to-add.md` |
-| [NAT-1](code-review-2026-12-24/12-native-crates.md) | P1 | M | `DocumentStore` becomes the one safe owner of file changes |
-| [NAT-2](code-review-2026-12-24/12-native-crates.md) | P1 | M | One root registry with a state per root |
+| [NAT-1](code-review-2026-12-24/12-native-crates.md) | P1 | M | `DocumentStore` becomes the one safe owner of file changes - **done (EPIC-273)** |
+| [NAT-2](code-review-2026-12-24/12-native-crates.md) | P1 | M | One root registry with a state per root - **done (EPIC-273)** |
 | [NAT-3](code-review-2026-12-24/12-native-crates.md) | P1 | M | One indexing worker per root; everything else only requests a pass |
 | [BRD-1](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | A flush request for content boards - **done (EPIC-272)** |
 | [BRD-2](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | REST Client: one owner of the document, views that update - **document half done (EPIC-272)**; the views are in 1.8 |

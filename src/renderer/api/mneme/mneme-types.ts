@@ -4,6 +4,11 @@
 // (`mneme/src/mcp/results.rs`). Field names match the serialized JSON exactly
 // (camelCase where Rust applies `#[serde(rename)]`, otherwise as-is).
 
+import { t } from "../../../shared/i18n/t";
+
+/** State of a root. A sidecar that sends none has every root ready. `noIndex` serves the file tools, not search. */
+export type WikiRootState = "ready" | "opening" | "noIndex" | "unavailable";
+
 /** Per-root entry of `status`. Note: `model` here is the model *name*
  *  (a plain string), not the model object — that lives at the top level. */
 export interface WikiRootStatus {
@@ -16,6 +21,17 @@ export interface WikiRootStatus {
     indexPath: string;
     indexBytes: number;
     reindex?: WikiReindexProgress;
+    state?: WikiRootState;
+    /** Why the root is not ready. */
+    error?: string;
+}
+
+/** Per-root entry of `list_roots`. */
+export interface WikiRootInfo {
+    name: string;
+    folder: string;
+    state?: WikiRootState;
+    error?: string;
 }
 
 export interface WikiReindexProgress {
@@ -120,6 +136,23 @@ export function isModelReady(status: WikiStatus | null): boolean {
     return !!status?.model && status.model.complete === true;
 }
 
+export function mnemeRootState(root: { state?: WikiRootState }): WikiRootState {
+    return root.state ?? "ready";
+}
+
+/** `noIndex` still serves the files; `opening` and `unavailable` cannot list or change them. */
+export function mnemeRootServesFiles(state: WikiRootState): boolean {
+    return state === "ready" || state === "noIndex";
+}
+
+/** What to tell the user about a root that is not ready; "" for a ready one. */
+export function mnemeRootStateText(state: WikiRootState, error = ""): string {
+    if (state === "opening") return t("mneme.rootOpening");
+    if (state === "noIndex") return t("mneme.rootNoIndex", { error });
+    if (state === "unavailable") return t("mneme.rootUnavailable", { error });
+    return "";
+}
+
 /** True while a root's background reindex pass is active —
  *  `scanning`/`embedding`, as opposed to `idle`/`done`/`cancelled`/`error`. */
 export function isReindexActive(p?: WikiReindexProgress): boolean {
@@ -131,12 +164,12 @@ export function isDownloadActive(d?: WikiModelDownload): boolean {
     return !!d && (d.phase === "downloading" || d.phase === "verifying");
 }
 
-/** Whether any background job (reindex of any root, or model download) is
+/** Whether any background job (a root being opened, reindex of any root, or model download) is
  *  running — drives the editor's status-poll loop. */
 export function isStatusBusy(status: WikiStatus | null): boolean {
     if (!status) return false;
     return (
-        status.roots.some((r) => isReindexActive(r.reindex)) ||
+        status.roots.some((r) => r.state === "opening" || isReindexActive(r.reindex)) ||
         isDownloadActive(status.model?.download)
     );
 }
