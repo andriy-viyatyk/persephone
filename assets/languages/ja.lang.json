@@ -819,6 +819,9 @@
     "editors.folderView": "フォルダー ビュー",
     "editors.gitDiff": "Git 差分",
     "editors.gitTree": "Git ツリー",
+    "editors.gridColumnsNotShown": {
+      "other": "{count} 列は表示されていません"
+    },
     "editors.gridCsv": "グリッド (CSV)",
     "editors.gridEncryptedContent": "コンテンツは暗号化されています。グリッドとして表示するには、ファイルのロックを解除してください。",
     "editors.gridJson": "グリッド (JSON)",
@@ -3145,6 +3148,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

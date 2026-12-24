@@ -101,7 +101,8 @@ if (page.editor.id === "image-view") {
 ## Errors and limits
 
 An unsupported or damaged image still opens as a page but shows no picture. Drawing is off while the
-image can't be read; marks saved earlier are kept and return when it can be read. If a remote image cannot be fetched and no
-cached copy is available, Persephone shows a load-failure notification. Saving as PNG changes the
+image can't be read; marks saved earlier are kept and return when it can be read. If a web image can't be fetched
+(for example, after a restart when its link has expired), the page shows its cached copy. With no cached copy,
+Persephone shows a load-failure notification. Saving as PNG changes the
 encoding; use Save original when byte-for-byte preservation matters. `read()` fails until an image is
 loaded and always re-encodes pixels as PNG rather than preserving the source format.

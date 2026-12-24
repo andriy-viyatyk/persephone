@@ -202,6 +202,8 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
     private hasRendered = false;
     private totalMatches = 0;
     private detailsCount = 0;
+    /** The match that a search asked for; undefined until then, so other users of the view get no mark. */
+    private activeMatch: number | undefined;
 
     public constructor(props: MarkdownBlockProps) {
         super(props, document.createElement("div"));
@@ -261,12 +263,9 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
 
         this.unregisterQueue = queue.register((request: MarkdownQueueRequest) => {
             if (request.type === "scrollToMatch") {
-                const spans = this.root.querySelectorAll<HTMLElement>(".highlighted-text");
-                const oldActive = this.root.querySelector(".highlighted-text-active");
-                oldActive?.classList.remove("highlighted-text-active");
-                if (spans.length > 0 && request.index < spans.length) {
-                    const span = spans[request.index];
-                    span.classList.add("highlighted-text-active");
+                this.activeMatch = request.index;
+                const span = this.markActiveMatch();
+                if (span) {
                     const renderGeneration = this.renderGeneration;
                     Promise.resolve().then(() => {
                         if (renderGeneration !== this.renderGeneration) return;
@@ -406,6 +405,7 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
             throw mountError;
         }
 
+        this.markActiveMatch();
         this.updateMatchCount();
         this.updateDetailsCount();
     }
@@ -439,6 +439,15 @@ export class MarkdownBlockView extends VanillaView<MarkdownBlockProps> {
             },
         };
         return context;
+    }
+
+    /** A render replaces the content, so the mark is set again after each one. */
+    private markActiveMatch(): HTMLElement | undefined {
+        this.root.querySelector(".highlighted-text-active")?.classList.remove("highlighted-text-active");
+        if (this.activeMatch === undefined) return undefined;
+        const span = this.root.querySelectorAll<HTMLElement>(".highlighted-text")[this.activeMatch];
+        span?.classList.add("highlighted-text-active");
+        return span;
     }
 
     private updateMatchCount(): void {

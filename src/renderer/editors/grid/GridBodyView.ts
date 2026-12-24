@@ -1,4 +1,5 @@
 import { errMessage } from "../../../shared/utils";
+import { t } from "../../../shared/i18n/t";
 import {
     DataGridView,
     type DataGridInstance,
@@ -307,7 +308,9 @@ export class GridBodyView extends VanillaView<GridBodyViewProps> {
 
 /** Visible-row label for the footer record-count. */
 export function getVisibleRowsLabel(model: GridEditor): string {
-    const { rowCount, displayedRowCount } = model.state.get();
+    const { rowCount, displayedRowCount, unlistedColumnCount } = model.state.get();
     const visible = displayedRowCount ?? rowCount;
-    return visible === rowCount ? `${rowCount} rows` : `${visible} of ${rowCount} rows`;
+    const rows = visible === rowCount ? `${rowCount} rows` : `${visible} of ${rowCount} rows`;
+    if (!unlistedColumnCount) return rows;
+    return `${rows} · ${t("editors.gridColumnsNotShown", { count: unlistedColumnCount })}`;
 }

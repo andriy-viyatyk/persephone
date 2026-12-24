@@ -202,14 +202,7 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
 
     private readonly onMatchCountChange = (count: number): void => {
         if (!this.active) return;
-        const { totalMatches, currentMatchIndex } = this.model.state.get();
-        if (count === totalMatches) return;
-
-        this.model.setMatchCount(count);
-        if (count > 0) {
-            const newIndex = currentMatchIndex >= count ? 0 : currentMatchIndex;
-            void queueFor(this.model).execute({ type: "scrollToMatch", index: newIndex });
-        }
+        if (count !== this.model.state.get().totalMatches) this.model.setMatchCount(count);
     };
 
     private readonly onDetailsCountChange = (count: number): void => {
@@ -394,10 +387,13 @@ export class MarkdownBodyView extends VanillaView<MarkdownBodyViewProps> {
         this.reconcileSearchBar(projection);
         this.updateMarkdownBlock();
 
-        const matchChanged = !previous
+        // A new render keeps the mark by itself; the view scrolls only when the search moved. The count of a new
+        // search text is not known yet here, and the request does nothing without a match.
+        const searchChanged = !!previous && previous.searchText !== projection.searchText;
+        const matchMoved = !previous
             || previous.currentMatchIndex !== projection.currentMatchIndex
-            || previous.totalMatches !== projection.totalMatches;
-        if (matchChanged && projection.totalMatches > 0) {
+            || previous.totalMatches === 0;
+        if (searchChanged || (matchMoved && projection.totalMatches > 0)) {
             void queueFor(this.model).execute({
                 type: "scrollToMatch",
                 index: projection.currentMatchIndex,

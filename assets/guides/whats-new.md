@@ -71,8 +71,13 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Automation clicks no longer hit the neighbour.** When a page or toolbar shifts just as the pointer arrives, a click from a script or an agent now follows the element. The "Element is clipped by body" error now names what really covers it.
 - **A page dialog you answer yourself no longer blocks automation** on that browser tab.
 - **Emptying a CSV in the Grid keeps its header row.**
-- **A cell edit in the Grid changes only that cell.** Repeated or empty CSV headers, extra fields, line breaks, a single JSON object, plain values and large numbers are saved as they were, and the Grid is read-only while it can't read the text or the file is locked.
+- **A cell edit in the Grid changes only that cell.** The rest of the file stays as it was: spacing, line breaks, number spelling, CSV quoting, blank lines, short rows, repeated or empty CSV headers and large numbers. The Grid is read-only while it can't read the text or the file is locked.
+- **The Grid keeps your CSV delimiter.** The **CSV Options** button shows it, detection ignores quoted text, and a delimiter you choose stays with the document.
+- **The Grid shows columns that were missing.** A JSON or JSONL key found in only a few rows is now a column (up to about 1,000; the status bar counts the rest). A new row in a list of plain values or arrays is a value or an array.
 - **A failed editor switch keeps your document** and its unsaved edits, and a change made in Env Vars or the Log view just before switching is no longer lost.
+- **Text typed while an editor switch loads is not lost.** Persephone asks what to do with it.
+- **A web image comes back after a restart.** If its address no longer works, the page shows the cached copy.
+- **Markdown search keeps the current match** marked when the file or the theme changes.
 - **Rows added in the Grid survive Compare mode.**
 - **Grid edits land in the right cell.** Typing in a focused cell that is scrolled out of view, pasting a block with empty cells, and editing while the rows change no longer lose or misplace values. Text that is not a number becomes `0` in a number column.
 - **Agents get an error instead of a false success.** A path to something that isn't declared, a call that can't run and an assignment that a board or page refuses are now errors that say what is available.

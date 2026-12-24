@@ -819,6 +819,9 @@
     "editors.folderView": "文件夹视图",
     "editors.gitDiff": "Git 差异",
     "editors.gitTree": "Git 树",
+    "editors.gridColumnsNotShown": {
+      "other": "{count} 列未显示"
+    },
     "editors.gridCsv": "网格（CSV）",
     "editors.gridEncryptedContent": "内容已加密。解锁文件后即可将其作为网格查看。",
     "editors.gridJson": "网格（JSON）",
@@ -3145,6 +3148,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

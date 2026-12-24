@@ -36,6 +36,39 @@ async function followAnchor(ctx, pageId, href, heading, index) {
     }`), (distance) => distance < 40, { timeout: 3000, message: `${href} scrolls to "${heading}" number ${index + 1}` });
 }
 
+/** A document whose three matches are far below the first screen. */
+const farMatches = (extra = []) => [
+    "# Search",
+    "",
+    ...Array.from({ length: 150 }, (_, index) => `Filler before ${index + 1}.\n`),
+    "The config value.\n",
+    "A second config value.\n",
+    "A third config value.\n",
+    ...Array.from({ length: 50 }, (_, index) => `Filler after ${index + 1}.\n`),
+    ...extra,
+].join("\n");
+
+/** The preview's scroll panel and its current search match, read from the DOM. */
+const searchView = (ctx, pageId) => ctx.app.window.screen.evaluate(`() => {
+    const scroll = document.querySelector('[data-page-id="${pageId}"] [data-name="markdown-scroll"]');
+    const active = Array.from(scroll?.querySelectorAll(".highlighted-text-active") ?? []);
+    const all = Array.from(scroll?.querySelectorAll(".highlighted-text") ?? []);
+    const panel = scroll?.getBoundingClientRect();
+    const mark = active[0]?.getBoundingClientRect();
+    return {
+        count: active.length,
+        text: active[0]?.textContent ?? "",
+        index: all.indexOf(active[0]),
+        visible: Boolean(mark && mark.top >= panel.top && mark.bottom <= panel.bottom),
+        scrollTop: scroll?.scrollTop ?? -1,
+    };
+}`);
+
+const scrollToTop = (ctx, pageId) => ctx.app.window.screen.evaluate(`() => {
+    document.querySelector('[data-page-id="${pageId}"] [data-name="markdown-scroll"]').scrollTop = 0;
+    return true;
+}`);
+
 export default [
     test("Markdown files open in preview and render headings, lists, code, and tables", async (ctx) => {
         let page;
@@ -248,6 +281,68 @@ export default [
             const nextActiveMatch = nextHtml.indexOf("highlighted-text-active");
             ctx.expect(nextActiveMatch >= 0).toBe(true);
             ctx.expect(nextActiveMatch !== initialActiveMatch).toBe(true);
+        } finally {
+            if (page) await ctx.app.pages[page.id].editor.closeSearch();
+            await closePage(ctx, page);
+        }
+    }),
+
+    test("a longer search text with the same matches keeps the current match", async (ctx) => {
+        let page;
+        try {
+            page = await openMarkdown(ctx, "us-2576/longer", "search.md", farMatches());
+            await ctx.app.pages[page.id].editor.openSearch();
+            await ctx.app.window.screen.type("[data-name=\"find-input\"] input", "conf");
+            await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.totalMatches, (count) => count === 3);
+            await ctx.waitFor((activeContext) => searchView(activeContext, page.id), (view) => view.visible,
+                { message: "the first match is marked and visible" });
+            await scrollToTop(ctx, page.id);
+
+            await ctx.app.window.screen.pressKey("i");
+            await ctx.app.window.screen.pressKey("g");
+            await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.searchText, (text) => text === "config");
+
+            const view = await ctx.waitFor((activeContext) => searchView(activeContext, page.id),
+                (found) => found.count === 1 && found.text === "config" && found.visible,
+                { timeout: 3000, message: "the current match is marked and scrolled into view" });
+            ctx.expect(view.index).toBe(0);
+        } finally {
+            if (page) await ctx.app.pages[page.id].editor.closeSearch();
+            await closePage(ctx, page);
+        }
+    }),
+
+    test("a changed file keeps the current match without scrolling", async (ctx) => {
+        let page;
+        try {
+            page = await openMarkdown(ctx, "us-2576/changed", "search.md", farMatches());
+            await ctx.app.pages[page.id].editor.openSearch();
+            await ctx.app.window.screen.type("[data-name=\"find-input\"] input", "config");
+            await ctx.waitFor((activeContext) => activeContext.app.pages[page.id].editor.totalMatches, (count) => count === 3);
+            await ctx.app.pages[page.id].editor.nextMatch();
+            let last = -1;
+            await ctx.waitFor((activeContext) => searchView(activeContext, page.id), (view) => {
+                const settled = view.index === 1 && view.visible && view.scrollTop === last;
+                last = view.scrollTop;
+                return settled;
+            }, { message: "the second match is marked and the scroll has ended" });
+            await scrollToTop(ctx, page.id);
+
+            await ctx.app.fs.write(page.filePath, farMatches(["The added paragraph.\n"]));
+            await ctx.waitFor(
+                (activeContext) => activeContext.callText(`pages[${JSON.stringify(page.id)}].editor.html`),
+                (rendered) => rendered.includes("The added paragraph."),
+                { timeout: 5000, message: "the preview shows the changed file" });
+
+            // A smooth scroll starts after the render: watch for a short time.
+            const until = Date.now() + 800;
+            let view;
+            do {
+                view = await searchView(ctx, page.id);
+                ctx.expect(view.scrollTop).toBe(0);
+            } while (Date.now() < until);
+            ctx.expect(view.count).toBe(1);
+            ctx.expect(view.index).toBe(1);
         } finally {
             if (page) await ctx.app.pages[page.id].editor.closeSearch();
             await closePage(ctx, page);

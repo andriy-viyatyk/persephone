@@ -861,6 +861,12 @@
     "editors.folderView": "Zobrazenie priečinka",
     "editors.gitDiff": "Rozdiely Git",
     "editors.gitTree": "Strom Git",
+    "editors.gridColumnsNotShown": {
+      "one": "{count} stĺpec sa nezobrazuje",
+      "few": "{count} stĺpce sa nezobrazujú",
+      "many": "{count} stĺpca sa nezobrazuje",
+      "other": "{count} stĺpcov sa nezobrazuje"
+    },
     "editors.gridCsv": "Mriežka (CSV)",
     "editors.gridEncryptedContent": "Obsah je šifrovaný. Odomknite súbor, aby ste ho mohli zobraziť ako tabuľku.",
     "editors.gridJson": "Mriežka (JSON)",
@@ -3337,6 +3343,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

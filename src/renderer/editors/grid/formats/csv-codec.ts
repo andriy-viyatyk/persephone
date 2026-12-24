@@ -1,7 +1,8 @@
 import type { Column } from "../../../uikit/DataGrid";
 import { recordsToCsv } from "../../../uikit/DataGrid";
 import { csvToRecords } from "../../../core/utils/csv-utils";
-import { columnLetters, getGridDataWithColumns } from "../utils/grid-utils";
+import { columnLetters, getGridDataWithColumns, getRowKey } from "../utils/grid-utils";
+import { createCsvSource, type CsvSource } from "./csv-source";
 import { codecErrorText, failedDocument, type CsvCodecOptions, type GridCodec } from "./GridCodec";
 
 export type { CsvCodecOptions } from "./GridCodec";
@@ -88,7 +89,7 @@ export const csvCodec: GridCodec<CsvCodecOptions> = {
             (column, index) => ({ ...column, name: names[index] }),
         );
 
-        const serialize = (liveRows: readonly unknown[], liveColumns: readonly Column[]): string => {
+        const writeAll = (liveRows: readonly unknown[], liveColumns: readonly Column[]): string => {
             if (!liveColumns.length) return "";
             if (!liveRows.length && !csvWithColumns) return "";
             // Trailing columns that came from extra fields have no header cell.
@@ -124,20 +125,21 @@ export const csvCodec: GridCodec<CsvCodecOptions> = {
             return finalBreak ? text : text.slice(0, -rowDelimiter.length);
         };
 
-        return { rows, columns, serialize };
-    },
-    detectOptions(content) {
-        const firstLine = content.split("\n").slice(0, 5).join("") || "";
-        const delimiters = [",", ";", "\t", "|"];
-        let maxCount = 0;
-        let detected = ",";
-        for (const delimiter of delimiters) {
-            const count = (firstLine.match(new RegExp("\\" + delimiter, "g")) || []).length;
-            if (count > maxCount) {
-                maxCount = count;
-                detected = delimiter;
+        // Built at the first write; the parsed text is released then (the source keeps its own).
+        let original: string | undefined = content;
+        let source: CsvSource | undefined;
+        const facts = {
+            delimiter: csvDelimiter, withHeader: csvWithColumns, keys, extraKeys, eol: rowDelimiter,
+            finalBreak, rowCount: rows.length, rowKey: getRowKey,
+        };
+        const serialize = (liveRows: readonly unknown[], liveColumns: readonly Column[]): string => {
+            if (original !== undefined) {
+                source = createCsvSource(original, facts);
+                original = undefined;
             }
-        }
-        return { csvDelimiter: detected };
+            return source ? source.write(liveRows, liveColumns) : writeAll(liveRows, liveColumns);
+        };
+
+        return { rows, columns, serialize, newRow: () => ({}) };
     },
 };

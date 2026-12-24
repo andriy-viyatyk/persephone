@@ -861,6 +861,12 @@
     "editors.folderView": "Перегляд папки",
     "editors.gitDiff": "Різниця Git",
     "editors.gitTree": "Дерево Git",
+    "editors.gridColumnsNotShown": {
+      "one": "{count} стовпець не показано",
+      "few": "{count} стовпці не показано",
+      "many": "{count} стовпців не показано",
+      "other": "{count} стовпця не показано"
+    },
     "editors.gridCsv": "Таблиця (CSV)",
     "editors.gridEncryptedContent": "Вміст зашифровано. Розблокуйте файл, щоб переглянути його як таблицю.",
     "editors.gridJson": "Таблиця (JSON)",
@@ -3337,6 +3343,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

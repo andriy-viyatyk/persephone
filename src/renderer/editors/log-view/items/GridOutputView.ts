@@ -2,11 +2,12 @@ import { t } from "../../../../shared/i18n/t";
 import { DataGridView } from "../../../uikit/DataGrid/DataGridView";
 import type { Column, DataGridProps } from "../../../uikit/DataGrid/types";
 import { createPanelElement } from "../../../uikit/Panel/panel-style";
+import { createTextElement } from "../../../uikit/Text/text-style";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { app } from "../../../api/app";
 import { guard } from "../../../core/utils/guard";
-import { getGridDataWithColumns, getRowKey } from "../../grid/utils/grid-utils";
+import { getGridDataWithColumns, getRowKey, unlistedColumnCount } from "../../grid/utils/grid-utils";
 import type { GridColumn } from "../../grid/utils/grid-utils";
 import type { GridOutputEntry } from "../logTypes";
 import type { LogViewEditor } from "../LogViewEditor";
@@ -36,6 +37,7 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
     private readonly header: DialogHeaderView;
     private readonly grid: DataGridView;
     private readonly action: IconButtonView;
+    private readonly unlisted = createTextElement("", { size: "sm", color: "light" });
     private readonly panel = createPanelElement({ name: "log-grid-output", direction: "column", position: "relative", border: true, rounded: "md", overflow: "hidden", width: "fit-content", maxWidth: "100%", revealChildrenOnHover: true });
     private initialColumns: Column[] | undefined;
     private persistTimer: ReturnType<typeof setTimeout> | undefined;
@@ -53,7 +55,9 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
         this.action = new IconButtonView({ name: "log-grid-open-in-editor", hideUntilParentHover: true, size: "sm", icon: "open-link", title: t("logView.openInGridEditor"), onClick: this.handleOpenInGrid });
         const actions = createPanelElement({ name: "log-grid-hover-actions", position: "absolute", top: 4, right: 4, zIndex: 1 });
         actions.append(this.action.root);
-        this.panel.append(this.header.root, this.grid.root, actions);
+        this.unlisted.dataset.name = "log-grid-unlisted";
+        this.unlisted.style.padding = "2px 8px";
+        this.panel.append(this.header.root, this.grid.root, this.unlisted, actions);
         this.child(this.header);
         this.child(this.grid);
         this.child(this.action);
@@ -86,6 +90,10 @@ export class GridOutputView extends VanillaView<GridOutputViewProps> {
 
     private gridProps(props: GridOutputViewProps, initialColumns: Column[] | undefined): DataGridProps {
         const data = getGridDataWithColumns(props.entry.data, normalizeColumns(props.entry.columns));
+        // With `columns` in the entry the user chose them; nothing is missing.
+        const count = props.entry.columns?.length ? 0 : unlistedColumnCount(props.entry.data);
+        this.unlisted.textContent = count ? t("editors.gridColumnsNotShown", { count }) : "";
+        this.unlisted.hidden = !count;
         // av-grid cannot draw a row that is not an object; keep the same array when all are.
         const isObjectRow = (row: unknown) => !!row && typeof row === "object";
         const rows = data.rows.every(isObjectRow) ? data.rows : data.rows.filter(isObjectRow);

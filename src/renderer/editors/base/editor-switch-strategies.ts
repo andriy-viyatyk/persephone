@@ -4,7 +4,7 @@ import type { EditorCandidate } from "./editor-catalog";
 import { editorCatalog } from "./editor-catalog";
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import { editorRegistry } from "./editorRegistry";
-import { transferHostInto } from "./host-transfer";
+import { replaceMainEditor, transferHostInto } from "./host-transfer";
 import { guard } from "../../core/utils/guard";
 import { fpBasename, fpNormalizeForCompare } from "../../core/utils/file-path";
 import type { PageModel } from "../../api/pages/PageModel";
@@ -61,20 +61,20 @@ export async function rebuildEditorOverFile(
     candidate: EditorCandidate,
     sourceLink?: ILinkData,
 ): Promise<void> {
-    const released = await page.leave.ask(oldEditor);
-    if (!released) return;
-    const built = await guard(`Failed to open ${fpBasename(filePath)}`, () =>
-        createEditorFromFile(filePath, undefined, candidate.id));
-    if (!built) return;
-    if (built.editorId === candidate.id && built.contentHost && !candidate.boardRoot) {
-        built.contentHost.state.update((state) => {
-            (state as { editor?: string }).editor = candidate.id;
-        });
-    }
-    if (sourceLink) {
-        (built.contentHost ?? built).state.update((state) => { state.sourceLink = sourceLink; });
-    }
-    await page.setMainEditor(built);
+    await replaceMainEditor(page, oldEditor, async () => {
+        const built = await guard(`Failed to open ${fpBasename(filePath)}`, () =>
+            createEditorFromFile(filePath, undefined, candidate.id));
+        if (!built) return undefined;
+        if (built.editorId === candidate.id && built.contentHost && !candidate.boardRoot) {
+            built.contentHost.state.update((state) => {
+                (state as { editor?: string }).editor = candidate.id;
+            });
+        }
+        if (sourceLink) {
+            (built.contentHost ?? built).state.update((state) => { state.sourceLink = sourceLink; });
+        }
+        return built;
+    });
 }
 
 export function assertFolderSwitchCandidate(
@@ -138,19 +138,17 @@ const folderFactoryStrategy: EditorSwitchStrategy = {
             return;
         }
 
-        let next: EditorModel;
-        if (candidate.boardRoot) {
-            next = await createEditorFromFolder(candidate.id, anchorFolder);
-        } else {
+        await replaceMainEditor(page, oldEditor, async () => {
+            if (candidate.boardRoot) return createEditorFromFolder(candidate.id, anchorFolder);
             const module = await editorRegistry.getModule(candidate.id);
             const factory = module.newEditorModelForFolder;
             if (!factory) {
                 throw new Error(`Folder switch unavailable: editor "${candidate.id}" has no folder factory.`);
             }
-            next = await factory(anchorFolder, page);
+            const next = await factory(anchorFolder, page);
             await next.restore();
-        }
-        await page.setMainEditor(next);
+            return next;
+        });
     },
 };
 

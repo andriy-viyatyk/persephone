@@ -840,6 +840,10 @@
     "editors.folderView": "Mappanézet",
     "editors.gitDiff": "Git-különbségek",
     "editors.gitTree": "Git-fa",
+    "editors.gridColumnsNotShown": {
+      "one": "{count} oszlop nem látható",
+      "other": "{count} oszlop nem látható"
+    },
     "editors.gridCsv": "Rács (CSV)",
     "editors.gridEncryptedContent": "A tartalom titkosítva van. A táblázatos megtekintéshez oldja fel a fájl zárolását.",
     "editors.gridJson": "Rács (JSON)",
@@ -3216,6 +3220,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

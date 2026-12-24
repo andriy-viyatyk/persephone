@@ -4,14 +4,20 @@ declare global {
     interface JSON {
         /** A value that JSON.stringify writes verbatim. Not yet in the TypeScript lib. */
         rawJSON(text: string): unknown;
+        isRawJSON(value: unknown): boolean;
     }
 }
 
 const JSON_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 /** A decimal number as a whole. No leading zeros: "007" is a code, not 7. */
 const DECIMAL_NUMBER = /^[+-]?(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-/** Cheap test: only such a text can hold a number that a double cannot. */
-const MAY_BE_INEXACT = /\d(?:\.?\d){15}|\d[eE][+-]?\d{3}/;
+/**
+ * Cheap test: only such a text can hold a number that a double cannot. A number starts the text or follows
+ * "[", ",", ":" or white space, so digits inside most strings are not looked at. In order: 16+ integer digits or
+ * 18+ digits from a first non-zero one; "0." with 200+ zeros or 18+ significant digits; a 3-digit exponent.
+ * Every repeat is bounded: an unbounded one overflows the RegExp stack on a long run of digits.
+ */
+const MAY_BE_INEXACT = /(?:^|[[,:\s])-?(?:[1-9](?:\d{15}|(?:\.?\d){17})|0\.(?:0{200}|0{0,199}[1-9]\d{17})|\d{1,16}(?:\.\d{1,250})?[eE][+-]?\d{3})/;
 
 /** Keys whose value is a number kept as its source text, per holder object. */
 const exactKeys = new WeakMap<object, Set<string>>();
@@ -157,7 +163,10 @@ export function exactColumn(column: Column): Column {
 
 /** Apply `exactColumn` to the columns that hold a kept number. Looks at every row, not a sample. */
 export function exactColumns(columns: Column[], rows: readonly unknown[]): Column[] {
-    return columns.map((column) =>
-        rows.some((row) => isExactNumber(row, String(column.key))) ? exactColumn(column) : column,
-    );
+    const kept = new Set<string>();
+    for (const row of rows) {
+        if (row && typeof row === "object") exactKeys.get(row)?.forEach((key) => kept.add(key));
+    }
+    if (!kept.size) return columns;
+    return columns.map((column) => (kept.has(String(column.key)) ? exactColumn(column) : column));
 }

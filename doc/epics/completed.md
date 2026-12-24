@@ -1,3 +1,21 @@
+## EPIC-276 — Grid keeps the text nobody touched (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.3 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): EDC2-1 with EDC2-B2, B3, B5, B6 and B7, and
+EDC2-2 with EDC2-B8, EDC2-B4 and EDC2-B9. The Grid writes from the source text of the file: `serialize` reads the piece of each row again and keeps it
+only when it gives the values of the live row (`source-text.ts`, `json-source.ts`, `csv-source.ts`), so one cell edit changes one place and nobody has to
+report which rows were touched. One decision about the CSV delimiter (`csv-delimiter.ts`), shown on the toolbar; a chosen one is kept. Columns come from
+every row, up to 1,000. `replaceMainEditor` and `installLoadedEditor` own "install the new editor after a wait". A web image uses its cached copy after a
+restart; Markdown search keeps the current match. One new message in every pack; no bridge change. Epic, plan review and checks by Opus 5.6; plans, code,
+review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all passed; the full suite has not run on this code.
+[Epic doc](EPIC-276.md).
+
+- [x] US-2571: JSON and JSONL rows are written from their source text.
+- [x] US-2572: CSV rows are written from their source text; one decision about the delimiter.
+- [x] US-2573: columns of every row; a fast test for exact numbers.
+- [x] US-2574: one owner for "install the new editor after a wait".
+- [x] US-2575: a remote image page uses its cached copy after a restart.
+- [x] US-2576: Markdown search keeps the current match.
+
 ## EPIC-275 — Documents and archives (code review round two)
 
 Completed 2026-12-24. Roadmap item 1.2 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): CORE2-B2, B4, B6 to B9 and NAV2-B3, with

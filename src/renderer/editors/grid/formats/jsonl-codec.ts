@@ -1,7 +1,8 @@
 import { errMessage } from "../../../../shared/utils";
-import { getGridDataWithColumns } from "../utils/grid-utils";
+import { getGridDataWithColumns, getRowKey } from "../utils/grid-utils";
 import { exactColumns, exactNumberReplacer, hasExactNumbers, parseExactJson } from "../utils/exact-numbers";
 import { failedDocument, textLayout, wrapPlainRows, type GridCodec } from "./GridCodec";
+import { JsonSource } from "./json-source";
 
 export const jsonlCodec: GridCodec = {
     parse(content) {
@@ -24,18 +25,23 @@ export const jsonlCodec: GridCodec = {
             }
         }
 
-        const { rows, unwrap } = wrapPlainRows(items, (i) => exactLines.has(i));
+        const { rows, unwrap, newRow } = wrapPlainRows(items, (i) => exactLines.has(i));
         const { eol, finalBreak } = textLayout(content);
+
+        const source = new JsonSource(content, true, rows.length, eol);
 
         return {
             rows,
             columns: exactColumns(getGridDataWithColumns(rows).columns, rows),
+            newRow,
             serialize(liveRows) {
-                const replacer = exact || hasExactNumbers(liveRows) ? exactNumberReplacer : undefined;
-                const text = liveRows
-                    .map((row) => JSON.stringify(unwrap(row), replacer))
-                    .join(eol);
-                return text && finalBreak ? text + eol : text;
+                const values = liveRows.map(unwrap);
+                const keep = exact || hasExactNumbers(liveRows);
+                return source.write(liveRows.map(getRowKey), values, keep, false, () => {
+                    const replacer = keep ? exactNumberReplacer : undefined;
+                    const text = values.map((value) => JSON.stringify(value, replacer)).join(eol);
+                    return text && finalBreak ? text + eol : text;
+                });
             },
         };
     },

@@ -19,7 +19,7 @@ Editor base classes, registry, shared editor views, settings, about and storyboo
 | Shared editor status bar: script toggle, board start and end slots, pipe status, provider badge, encoding label | `/src/renderer/editors/base/EditorStatusBarView.ts` |
 | Native editor toolbar view | `/src/renderer/editors/base/EditorToolbarView.ts` |
 | Synchronous Git marker probe for folder resolution (enabled setting, `.git`, `HEAD` and `objects` markers) | `/src/renderer/editors/base/folder-markers.ts` |
-| Editor switch with a content host as one step with rollback (`transferHostInto`, the only spelling of the sequence; `restoreOpenedEditor` for a newly opened document) | `/src/renderer/editors/base/host-transfer.ts` |
+| Content-host switch with rollback (`transferHostInto`, `restoreOpenedEditor`) and install after a wait (`replaceMainEditor`, `installLoadedEditor`) | `/src/renderer/editors/base/host-transfer.ts` |
 | Image-export capability (`exportPng`/`suggestedImageName`; Mermaid/SVG/Image/HTML) | `/src/renderer/editors/base/IImageExport.ts` |
 | Page Back/Forward toolbar buttons (reactive destination titles, enabled state, and shared user-action routing) | `/src/renderer/editors/base/PageHistoryButtonsView.ts` |
 | Page toolbar native view and editor catalog switch projection (File Explorer, page-history buttons, catalog subscription, toolbar slots, and toolbar/node option parity) | `/src/renderer/editors/base/PageToolbarView.ts` |

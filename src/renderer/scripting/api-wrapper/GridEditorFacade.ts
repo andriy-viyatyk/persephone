@@ -1,4 +1,5 @@
 import { EditorFacadeBase } from "./EditorFacadeBase";
+import { isCsvDelimiter } from "../../editors/grid/formats/csv-delimiter";
 import type { GridEditor } from "../../editors/grid/GridEditor";
 import type {
     IGridCellSelection,
@@ -85,7 +86,7 @@ const GRID_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "deleteColumns", kind: "method", signature: "deleteColumns(columnKeys: string[])", summary: "Delete columns by key.", caution: "deletes columns" },
     { name: "setSearch", kind: "method", signature: "setSearch(text)", summary: "Set the search text." },
     { name: "clearSearch", kind: "method", signature: "clearSearch()", summary: "Clear the search." },
-    { name: "setCsvDelimiter", kind: "method", signature: "setCsvDelimiter(delimiter)", summary: "Set the CSV delimiter; CSV grids only.", caution: "changes CSV output" },
+    { name: "setCsvDelimiter", kind: "method", signature: "setCsvDelimiter(delimiter)", summary: "Set the CSV delimiter; it is then kept and not detected. CSV grids only.", caution: "changes CSV output" },
     { name: "setCsvWithColumns", kind: "method", signature: "setCsvWithColumns(enabled)", summary: "Set whether the first CSV row is the header; CSV grids only.", caution: "changes CSV output" },
 ];
 
@@ -272,6 +273,9 @@ export class GridEditorFacade extends EditorFacadeBase<GridEditor> implements IA
 
     setCsvDelimiter(delimiter: string): void {
         this.requireCsv();
+        if (!isCsvDelimiter(delimiter)) {
+            throw new Error('grid.setCsvDelimiter: the delimiter is a text without quotes and line breaks, for example ";".');
+        }
         this.editor.setDelimiter(delimiter);
     }
 

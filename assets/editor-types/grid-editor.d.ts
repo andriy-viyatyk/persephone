@@ -79,7 +79,10 @@ export interface IGridEditor {
     /** Clear search filter. */
     clearSearch(): void;
 
-    /** Set the CSV delimiter. Throws for JSON and JSONL editors. */
+    /**
+     * Set the CSV delimiter. The delimiter is kept with the document and is not detected again.
+     * Throws for JSON and JSONL editors, and for an empty text, a quote or a line break.
+     */
     setCsvDelimiter(delimiter: string): void;
 
     /** Set whether CSV uses its first row as headers. Throws for JSON and JSONL editors. */

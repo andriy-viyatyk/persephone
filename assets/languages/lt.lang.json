@@ -868,6 +868,12 @@
     "editors.folderView": "Aplanko rodinys",
     "editors.gitDiff": "Git pakeitimų skirtumas",
     "editors.gitTree": "Git medis",
+    "editors.gridColumnsNotShown": {
+      "one": "{count} stulpelis nerodomas",
+      "few": "{count} stulpeliai nerodomi",
+      "many": "{count} stulpelio nerodoma",
+      "other": "{count} stulpelių nerodoma"
+    },
     "editors.gridCsv": "Tinklelis (CSV)",
     "editors.gridEncryptedContent": "Turinys užšifruotas. Atrakinkite failą, kad galėtumėte jį peržiūrėti kaip tinklelį.",
     "editors.gridJson": "Tinklelis (JSON)",
@@ -3344,6 +3350,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

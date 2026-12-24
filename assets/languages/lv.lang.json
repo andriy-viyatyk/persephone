@@ -854,6 +854,11 @@
     "editors.folderView": "Mapes skats",
     "editors.gitDiff": "Git diff",
     "editors.gitTree": "Git koks",
+    "editors.gridColumnsNotShown": {
+      "zero": "{count} kolonnu netiek rādīts",
+      "one": "{count} kolonna netiek rādīta",
+      "other": "{count} kolonnas netiek rādītas"
+    },
     "editors.gridCsv": "Režģis (CSV)",
     "editors.gridEncryptedContent": "Saturs ir šifrēts. Atbloķējiet failu, lai to skatītu kā tabulu.",
     "editors.gridJson": "Režģis (JSON)",
@@ -3280,6 +3285,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

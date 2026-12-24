@@ -9,6 +9,8 @@ export interface GridDocument {
     readonly columns: Column[];
     /** Set when the text could not be read. Such a document is never written. */
     readonly error?: string;
+    /** A blank row of this document's shape, under the key the editor gives it. */
+    newRow(rowKey: string): any;
     serialize(rows: readonly unknown[], columns: readonly Column[]): string;
 }
 
@@ -20,7 +22,6 @@ export interface CsvCodecOptions {
 export interface GridCodec<Options = unknown> {
     /** `parse("")` gives an empty document that can write. */
     parse(content: string, options: Options): GridDocument;
-    detectOptions?(content: string): Partial<Options>;
 }
 
 export function codecErrorText(error: unknown): string {
@@ -28,7 +29,7 @@ export function codecErrorText(error: unknown): string {
 }
 
 export function failedDocument(error: string): GridDocument {
-    return { rows: [], columns: [], error, serialize: () => "" };
+    return { rows: [], columns: [], error, newRow: () => ({}), serialize: () => "" };
 }
 
 /** The line break of a JSON/JSONL text and whether it ends with one. */
@@ -56,13 +57,22 @@ export function wrapPlainRows(items: readonly unknown[], isExact: (index: number
     });
     registerRows(rows);
 
+    const allPlain = items.length > 0 && items.every((item) => item === null || typeof item !== "object");
+    const allArrays = items.length > 0 && items.every((item) => Array.isArray(item));
+    const newRow = (rowKey: string): any => {
+        if (allArrays) return [];
+        if (!allPlain) return {};
+        plain.add(rowKey);
+        return { value: undefined };
+    };
+
     const unwrap = (row: any): unknown => {
         if (!plain.has(getRowKey(row))) return row;
         if (!Object.prototype.hasOwnProperty.call(row, "value")) return row;
         if (Object.keys(row).some((key) => key !== "value" && row[key] !== undefined)) return row;
         // A cleared cell stays a line: null.
-        return isExactNumber(row, "value") ? exactNumberValue(row, "value", row.value) : row.value ?? null;
+        return (isExactNumber(row, "value") ? exactNumberValue(row, "value", row.value) : row.value) ?? null;
     };
 
-    return { rows, unwrap };
+    return { rows, unwrap, newRow };
 }

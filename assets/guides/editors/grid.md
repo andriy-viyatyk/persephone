@@ -37,7 +37,7 @@ then choose the matching **Grid** option in the page toolbar.
 - Search → `grid-search`
 - Clear search → `grid-search-clear`
 - Edit Columns → `grid-columns`
-- CSV Options → `grid-csv-options`
+- CSV Options → `grid-csv-options` (the button shows the delimiter in use, such as `,-csv` or `;-csv`)
 - Column filter → `grid-column-filter`
 - Apply → `columns-options-apply`
 - Cancel → `columns-options-cancel`
@@ -101,9 +101,10 @@ those old settings are not migrated to the current letter names, so you may need
 JSON arrays of objects become rows and their properties become columns. A single JSON object is also
 accepted and becomes one row; it is saved as an object while that row is the only one. Plain values in
 a JSON array or a JSONL file (such as `5` or `"text"`) appear in a `value` column and are saved as plain
-values unless you fill other columns in that row. Types are inferred as strings, numbers, or booleans; cell edits and
-paste operations validate those types. JSONL/NDJSON reads one object per line, while CSV detects its
-delimiter and can be configured with the CSV options button. A CSV without a header row uses
+values unless you fill other columns in that row. The columns are the keys of all rows, in the order in
+which they first appear. A file with more than 1,000 different keys shows the first 1,000 or so; the status
+bar says how many columns are not shown. Their values stay in the file. Types are inferred as strings, numbers, or booleans; cell edits and
+paste operations validate those types. JSONL/NDJSON reads one object per line. A CSV without a header row uses
 spreadsheet-style column names (`a`, `b`, `c`, …); a CSV with headers uses the names from its first
 row.
 
@@ -112,8 +113,7 @@ A CSV header can be irregular and is saved as it was. A repeated name gets the c
 a blank caption and a letter as its key. Renaming a column in **Edit Columns** writes the new
 name to the header row.
 
-Grid keeps a file's line breaks (CRLF or LF) and whether it ends with one. JSON is written with
-four-space indentation.
+A new row in a list of plain values is a plain value. A new row in a list of arrays is an array.
 
 In JSON and JSONL, a number too large or too precise for an ordinary number (for example a 20-digit id)
 is kept and edited as typed; a decimal of up to 17 significant digits is treated as an ordinary number.
@@ -140,6 +140,21 @@ inserted it while you fill it in, and takes its sorted place (or is hidden by th
 next change the sort or filter. `Ctrl+Delete` deletes only the selected rows you can see; rows
 hidden by a filter are never deleted. Deleting every row of a CSV with a header row keeps the header
 line; without a header row the file becomes empty.
+
+## What Grid writes to the file
+
+An edit changes only the values you edit, add or delete. The rest of the text stays as it is: spacing,
+line breaks, the final line break, number spelling, CSV quoting, blank lines and short CSV rows. In
+JSON and JSONL, key order and repeated keys stay too. New text follows the style of the file. A JSON
+file with no object to copy gets four-space indentation; new JSONL text is compact. When Grid can't
+change a row's text safely, it writes that row anew. In CSV, reordered columns are written in their
+new order with the next change.
+
+## CSV delimiter
+
+Grid looks for a comma, semicolon, tab or `|`, and ignores quoted text. The **CSV Options** button
+shows the delimiter in use. A delimiter that you or a script choose is kept with the document and is
+not detected again. It can't contain a quote or a line break.
 
 ## Copy and paste
 
@@ -171,5 +186,4 @@ While the text cannot be read, or the file is locked, the grid is read-only: not
 script calls that change rows, cells or columns throw an error. Correct the text in the Text editor, or
 unlock the file.
 
-JSON objects must have
-consistent enough properties for meaningful columns; missing properties remain empty cells.
+Rows do not need the same properties; a missing property is an empty cell.

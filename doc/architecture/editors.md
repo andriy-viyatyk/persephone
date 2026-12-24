@@ -148,12 +148,29 @@ there. Both prune on the way to av-grid rather than in state, so a filter whose 
 — the same header toggle, undone — is still there when it does.
 
 Each format has a codec in `editors/grid/formats/`. `codec.parse(content, options)` returns a
-`GridDocument` (`GridCodec.ts`): the rows, the columns, an optional `error`, and
+`GridDocument` (`GridCodec.ts`): the rows, the columns, an optional `error`, `newRow(rowKey)` and
 `serialize(rows, columns)`. Everything needed to write the text back (root shape, plain-value rows,
 delimiter, line breaks, final line break) stays in that closure, so a new format fact belongs in
-`parse`, not in `GridEditor`. Numbers that a double cannot hold are kept as source text by
-`utils/exact-numbers.ts`. `GridEditor` selects the codec from its editor id, owns the CSV options,
-and publishes the rows to the view.
+`parse`, not in `GridEditor`. `newRow` gives a blank row of the document's shape: a plain value in a
+list of plain values, an array in a list of arrays, else an object. Numbers that a double cannot hold
+are kept as source text by `utils/exact-numbers.ts`. `GridEditor` selects the codec from its editor
+id, owns the CSV options, and publishes the rows to the view.
+
+**The source text is the base of a write**, so only what the user changed gets new text. Nothing
+tracks changed rows: `serialize` reads the source piece of a row again (rows are found by row key)
+and keeps it only when it gives the same keys and values as the live row, so a change made by a
+script needs no report and a mapping mistake cannot write stale data. `source-text.ts` holds a text
+as a head, items with the gap before each one, and a tail, and writes a new list from it; it serves
+the rows of all formats, JSON members and array elements. The written text is the source of the next write.
+The pieces are found at the first write, so a file that is only viewed pays nothing for them; when
+their number differs from the number of parsed rows, the whole text is written from the values.
+`json-source.ts` (JSON and JSONL) keeps the text of the members that did not change and formats new
+text like the file. `csv-source.ts` (with `csv-records.ts` for the borders of records and fields)
+keeps quoting, empty lines and short rows.
+
+The CSV delimiter has one decision, `csvDelimiterFor` in `csv-delimiter.ts`, taken at the first text
+that is not blank: a delimiter chosen by the user or a script is always used, a remembered one stays
+while it splits the text, else it is detected outside quoted text.
 
 `GridEditor.canWrite` is the one write gate: it is false while the text could not be read or the
 document is locked. Nothing is written then, mutators throw (`assertCanWrite`), and the view is not
@@ -164,6 +181,11 @@ Rows are plain objects, and JavaScript lists integer-like keys (`"2024"`) before
 column order cannot be read back from the rows. A codec whose format has a source order passes it to
 column detection (the CSV codec does, from the header row). Serialization follows the column order,
 so a CSV file with year columns saves in its original order too.
+
+Column detection takes the keys from every row; a sample of about 1000 rows decides types and widths,
+and the rows that carry a key decide for one that the sample lacks. The source-order and sampled keys
+are always columns; other keys fill up to 1000 columns, and the footer (in Log View, a notice line)
+shows how many are left out.
 
 A page can start with editor settings already chosen: `PagesLifecycleModel.addEditorPage` takes an
 optional internal `editorSettings` argument and stores it on the new host, as if the user had chosen
@@ -515,6 +537,12 @@ await transferHostInto(page, oldEditor, newEditor);   // switchFrom → restore 
 `transferHostInto` (`editors/base/host-transfer.ts`) is the only owner of that sequence. A failure
 before the install gives the host back to the old editor and disposes the new one without letting it
 write into the document.
+
+A new editor that is loaded after a wait is installed by the same file. `installLoadedEditor`
+disposes it when the page closed or got another main editor meanwhile (`transferHostInto` ends with
+it). Rebuild-over-file and the folder strategies, which load a new editor instead of transferring a
+host, go through `replaceMainEditor`: it asks to leave the old document and loads, and when that
+document changed during the load it disposes the new editor, asks and loads again.
 
 For non-text editors (Image, Browser, etc.) without `CONTENT_HOST_TRAIT`, there is no host to transfer — switching is a plain create+swap.
 

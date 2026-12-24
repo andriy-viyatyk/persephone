@@ -241,7 +241,8 @@ The Grid facade is shared by JSON, CSV, and JSONL pages. It exposes copied `rows
 columns, and CSV options. Use `rowKeys[i]` with `rows[i]` when calling `editCell` or
 `deleteRows`; row keys are not added to the row objects themselves. Also use `addRows`,
 `addColumns`, `deleteColumns`, `setSearch`, and `clearSearch`; CSV pages support
-`setCsvDelimiter` and `setCsvWithColumns`. Data-changing methods are caution-marked in the `call`
+`setCsvDelimiter` and `setCsvWithColumns`. A delimiter set with `setCsvDelimiter` is kept with the
+document; an empty text, a quote or a line break throws. Data-changing methods are caution-marked in the `call`
 tree. While the grid shows an error or the file is locked, the row, cell and column methods throw and
 nothing is written. In `rows`, a JSON or JSONL number too large or precise for a JavaScript number is a
 string; a column's `name` can be `""` (a CSV column without a header cell).

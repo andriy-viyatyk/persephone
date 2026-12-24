@@ -840,6 +840,10 @@
     "editors.folderView": "Kaustavaade",
     "editors.gitDiff": "Giti erinevus",
     "editors.gitTree": "Giti puuvaade",
+    "editors.gridColumnsNotShown": {
+      "one": "{count} veerg pole näidatud",
+      "other": "{count} veergu pole näidatud"
+    },
     "editors.gridCsv": "Ruudustik (CSV)",
     "editors.gridEncryptedContent": "Sisu on krüptitud. Tabelina vaatamiseks ava fail lukust.",
     "editors.gridJson": "Ruudustik (JSON)",
@@ -3216,6 +3220,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

@@ -847,6 +847,11 @@
     "editors.folderView": "Vue du dossier",
     "editors.gitDiff": "Diff Git",
     "editors.gitTree": "Arborescence Git",
+    "editors.gridColumnsNotShown": {
+      "one": "{count} colonne non affichée",
+      "many": "{count} colonnes non affichées",
+      "other": "{count} colonnes non affichées"
+    },
     "editors.gridCsv": "Grille (CSV)",
     "editors.gridEncryptedContent": "Le contenu est chiffré. Déverrouillez le fichier pour l’afficher sous forme de grille.",
     "editors.gridJson": "Grille (JSON)",
@@ -3273,6 +3278,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

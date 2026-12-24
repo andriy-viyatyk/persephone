@@ -149,7 +149,7 @@ export default [
         await waitRows(ctx, page.id, 1);
         ctx.expect((await columns(ctx, page.id)).map(column => column.key)).toEqual(['a', 'b', 'c']);
         await editCell(ctx, cell(0, 'a'), '9');
-        ctx.expect(await save(ctx, page)).toBe('a,b,c\n9,2,\n');
+        ctx.expect(await save(ctx, page)).toBe('a,b,c\n9,2\n');
     }),
 
     scenario('An empty field of a one-column CSV keeps its row', async (ctx, track) => {

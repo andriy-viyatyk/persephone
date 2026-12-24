@@ -1,6 +1,7 @@
 import { EditorId } from "../../../shared/editor-ids";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
+import { leaveThen } from "../../api/pages/PageLeave";
 import type { PageModel } from "../../api/pages/PageModel";
 import { ui } from "../../api/ui";
 import type { TextFileModel } from "../content-host/TextFileModel";
@@ -22,13 +23,11 @@ export async function transferHostInto(
     prepare?: () => void,
 ): Promise<void> {
     const mainAtStart = page.mainEditor;
-    let closed = false;
-    const unwatch = page.disposed.subscribe(() => { closed = true; });
     let host: TextFileModel | null = null;
     let stamp: HostEditorStamp;
     /** This switch took the host; a second, concurrent switch never adopts it. */
     const took = () => !!host && next.contentHost === host;
-    const oldOnPage = () => !closed && !!oldEditor && page.editors.includes(oldEditor);
+    const oldOnPage = () => !page.isDisposed && !!oldEditor && page.editors.includes(oldEditor);
     const returnDocument = () => {
         if (!oldEditor || !host || !took() || !oldOnPage()) return;
         try {
@@ -45,8 +44,7 @@ export async function transferHostInto(
         const pull = oldEditor?.contentHost?.remoteEdits.pull();
         if (pull) {
             await pull;
-            if (closed || page.isInert || page.mainEditor !== mainAtStart) {
-                unwatch();
+            if (!stillMain(page, mainAtStart)) {
                 await disposeFailed(next); // it holds no host yet
                 return;
             }
@@ -58,32 +56,79 @@ export async function transferHostInto(
         await next.restore();
         if (page.isInert) throw new Error("The page cannot take a new editor.");
     } catch (error) {
-        unwatch();
         returnDocument();
         await disposeFailed(next);
-        if (!closed) page.state.update((state) => { state.version++; });
+        if (!page.isDisposed) page.state.update((state) => { state.version++; });
         throw error;
     }
     // The old editor's view is still mounted: the user can have typed during `restore`.
     const late = host && took() ? host.remoteEdits.pull() : undefined;
     if (late) await late; // never rejects; the page can close during it
-    unwatch();
-    if (closed) {
-        await next.dispose();
-        return;
-    }
-    if (page.mainEditor !== mainAtStart) {
-        // The page moved on during the wait (navigation, a rebuild switch): do not replace it.
-        returnDocument();
-        await disposeFailed(next);
-        return;
-    }
     // The loan ends before the install: the old editor no longer owns this document.
-    if (host && took()) {
-        host.flushPendingEdits(); // `release` does not flush: take an edit younger than the debounce first
-        oldEditor?.traits.get(CONTENT_HOST_TRAIT)?.releaseContentHost();
+    const lentHost = took() ? host : null;
+    await installLoadedEditor(page, mainAtStart, next, lentHost ? {
+        release: () => {
+            lentHost.flushPendingEdits(); // `release` does not flush: take an edit younger than the debounce first
+            oldEditor?.traits.get(CONTENT_HOST_TRAIT)?.releaseContentHost();
+        },
+        giveBack: returnDocument,
+    } : undefined);
+}
+
+/** A document that the old editor lent to the new one for the load. */
+export interface LentDocument {
+    release(): void;
+    giveBack(): void;
+}
+
+const stillMain = (page: PageModel, editor: EditorModel | null) =>
+    !page.isDisposed && !page.isInert && page.mainEditor === editor;
+
+/** Install a loaded editor in place of `expectedMain`, or dispose it when the page closed or moved on. */
+export async function installLoadedEditor(
+    page: PageModel,
+    expectedMain: EditorModel | null,
+    next: EditorModel,
+    lent?: LentDocument,
+): Promise<void> {
+    if (stillMain(page, expectedMain)) {
+        lent?.release();
+        await page.setMainEditor(next);
+        return;
     }
-    await page.setMainEditor(next);
+    lent?.giveBack();
+    await disposeFailed(next);
+}
+
+/**
+ * Replace `oldEditor` with an editor that loads the document itself. `load` runs again after the question when the
+ * old document changed during the load, so the new editor never shows older text.
+ */
+export async function replaceMainEditor(
+    page: PageModel,
+    oldEditor: EditorModel,
+    load: () => Promise<EditorModel | undefined>,
+): Promise<void> {
+    const release = page.leave.hold();
+    try {
+        const current = () => stillMain(page, oldEditor);
+        for (;;) {
+            if (!(await leaveThen(page, current, undefined, async () => {}))) return;
+            const next = await load();
+            if (!next) return;
+            const pull = oldEditor.contentHost?.remoteEdits.pull();
+            if (pull) await pull;
+            // From here to `setMainEditor` there is no `await`.
+            if (current() && !oldEditor.survivesNavigation() && !page.leave.covers(oldEditor)) {
+                await disposeFailed(next);
+                continue;
+            }
+            await installLoadedEditor(page, oldEditor, next);
+            return;
+        }
+    } finally {
+        release();
+    }
 }
 
 /**

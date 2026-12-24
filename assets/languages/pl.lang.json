@@ -861,6 +861,12 @@
     "editors.folderView": "Widok folderu",
     "editors.gitDiff": "Różnice Git",
     "editors.gitTree": "Drzewo Git",
+    "editors.gridColumnsNotShown": {
+      "one": "Nie pokazano {count} kolumny",
+      "few": "Nie pokazano {count} kolumn",
+      "many": "Nie pokazano {count} kolumn",
+      "other": "Nie pokazano {count} kolumny"
+    },
     "editors.gridCsv": "Tabela (CSV)",
     "editors.gridEncryptedContent": "Zawartość jest zaszyfrowana. Odblokuj plik, aby wyświetlić ją w tabeli.",
     "editors.gridJson": "Tabela (JSON)",
@@ -3337,6 +3343,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

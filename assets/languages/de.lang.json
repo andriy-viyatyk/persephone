@@ -833,6 +833,10 @@
     "editors.folderView": "Ordneransicht",
     "editors.gitDiff": "Git-Diff",
     "editors.gitTree": "Git-Baum",
+    "editors.gridColumnsNotShown": {
+      "one": "{count} Spalte nicht angezeigt",
+      "other": "{count} Spalten nicht angezeigt"
+    },
     "editors.gridCsv": "Raster (CSV)",
     "editors.gridEncryptedContent": "Der Inhalt ist verschlüsselt. Entsperren Sie die Datei, um ihn in der Tabellenansicht anzuzeigen.",
     "editors.gridJson": "Raster (JSON)",
@@ -3209,6 +3213,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

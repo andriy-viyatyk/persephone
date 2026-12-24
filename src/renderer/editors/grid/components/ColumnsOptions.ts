@@ -256,7 +256,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     private updateColumns = (columns: Column[]): Column[] => {
         const rows = this.liveRows();
 
-        return rows
+        const list = rows
             .filter((r) => r.newKey)
             .map((row) => {
                 const existing = columns.find((c) => c.key === row.oldKey);
@@ -275,8 +275,9 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
                     row.newFilterType ?? "options",
                 );
                 // `sortValue` closes over the key, so a renamed column is built again.
-                return existing?.sortValue ? exactColumn(next) : exactColumns([next], this.writtenRows)[0];
+                return existing?.sortValue ? exactColumn(next) : next;
             });
+        return exactColumns(list, this.writtenRows);
     };
 
     /**
@@ -318,8 +319,8 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     };
 
     /**
-     * A rename onto a key the popover does not list but some row holds (column detection samples
-     * large data) would overwrite those values.
+     * A rename onto a key the popover does not list but some row holds (keys above the column
+     * limit, or added by an outside change) would overwrite those values.
      */
     private wouldOverwriteUnlisted = (row: EditColumnRow): boolean => {
         const key = row.newKey!;

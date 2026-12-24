@@ -6,6 +6,7 @@ import {
     type EditorSwitchStrategy,
 } from "../base/editor-switch-strategies";
 import type { EditorModelInstance as EditorModel } from "../base/EditorModel";
+import { replaceMainEditor } from "../base/host-transfer";
 
 const categoryFolderStrategy: EditorSwitchStrategy = {
     order: 190,
@@ -23,10 +24,12 @@ const categoryFolderStrategy: EditorSwitchStrategy = {
             return;
         }
 
-        const { newCategoryEditorModelForFolder } = await import("./CategoryEditorModel");
-        const next = newCategoryEditorModelForFolder(page, anchorFolder) as unknown as EditorModel;
-        await next.restore();
-        await page.setMainEditor(next);
+        await replaceMainEditor(page, oldEditor, async () => {
+            const { newCategoryEditorModelForFolder } = await import("./CategoryEditorModel");
+            const next = newCategoryEditorModelForFolder(page, anchorFolder) as unknown as EditorModel;
+            await next.restore();
+            return next;
+        });
     },
 };
 

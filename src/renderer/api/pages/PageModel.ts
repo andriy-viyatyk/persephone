@@ -97,6 +97,7 @@ export class PageModel implements IPageHost {
     recovery?: RecoveryPlaceholder;
 
     get isInert(): boolean { return this.recovery !== undefined; }
+    get isDisposed(): boolean { return this.pageDisposed; }
 
     /** Reactive page-level state. UI subscribes directly for repainting. */
     readonly state = new TOneState<IPageState>({ ...defaultPageState });

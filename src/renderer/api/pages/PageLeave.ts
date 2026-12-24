@@ -1,5 +1,7 @@
+import type { ILinkData } from "../../../shared/link-data";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import type { EditorReleaseReason } from "../../editors/base/EditorModel";
+import type { PageModel } from "./PageModel";
 
 export interface NavigationTicket {
     /** Aborted when a newer navigation starts or the page leaves the window. */
@@ -35,6 +37,17 @@ export class PageLeave {
         this.current?.abort();
     }
 
+    /** Keeps an answer of `confirmLeave` for an install after a wait. Unlike `begin`, overtakes nothing. */
+    hold(): () => void {
+        this.running++;
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            if (--this.running === 0) this.accepted = undefined;
+        };
+    }
+
     /** The only way a page asks about one editor: a second request joins the open question. */
     ask(editor: EditorModel, reason: EditorReleaseReason = "normal"): Promise<boolean> {
         const document = editor.contentHost ?? editor;
@@ -64,4 +77,34 @@ export class PageLeave {
         this.accepted = { document: editor.contentHost ?? editor, stamp, modified: editor.modified };
         return true;
     }
+}
+
+/**
+ * Asks until the main editor, as it is now, may be left, then runs `attach` in the same turn: `attach`
+ * must call `setMainEditor` before its first `await`. `false` when the user cancels or the navigation
+ * is no longer wanted.
+ *
+ * No question when the main editor survives this navigation (demotes to a sidebar panel): nothing is
+ * discarded. A genuine close asks on its own path.
+ */
+export async function leaveThen(
+    page: PageModel,
+    wanted: () => boolean,
+    sourceLink: ILinkData | undefined,
+    attach: () => Promise<void>,
+): Promise<boolean> {
+    for (;;) {
+        if (!wanted()) return false;
+        const editor = page.mainEditor;
+        if (!editor || editor.survivesNavigation(sourceLink)) break;
+        const pull = editor.contentHost?.remoteEdits.pull();
+        if (pull) {
+            await pull;
+            if (!wanted() || page.mainEditor !== editor) continue;
+        }
+        if (page.leave.covers(editor)) break;
+        if (!(await page.leave.confirmLeave(editor))) return false;
+    }
+    await attach();
+    return true;
 }

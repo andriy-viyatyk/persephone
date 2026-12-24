@@ -1,16 +1,13 @@
 import { test } from '../../../lib/context.mjs';
 import { closeOwnedPages } from '../../helpers/shell-helpers.mjs';
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from '../../helpers/boards.mjs';
+import { clickSwitch, dismissAlerts, hold, monaco, release, typeAtEnd, unhold, waitForHeld } from './helpers.mjs';
 
 // US-2467: the document keeps an owner while the new editor loads. The switch is held by holding the
 // IPC request that the new editor's restore() awaits.
 const ROOT = 'us-2467/held';
 const ORIGINAL = 'fixture-original';
 const boardRoot = ctx => fixtureBoard(ctx, 'extensions/ext-board');
-const slot = id => `[data-name="page-slot"][data-page-id="${id}"]`;
-const segment = id => `${slot(id)} [data-name="page-editor-switch"] [role="radio"]`;
-const monaco = id => `${slot(id)} .monaco-editor-host-root .view-lines`;
-
 const content = (ctx, id) => ctx.callText(`pages[${JSON.stringify(id)}].content`);
 const waitForContent = (ctx, id, expected) => ctx.waitFor(c => content(c, id), value => value === expected);
 const waitForModified = (ctx, id, expected) => ctx.waitFor(c => c.app.pages[id].modified, value => value === expected,
@@ -23,48 +20,6 @@ const waitForFile = (ctx, filePath, expected) => ctx.waitFor(c => c.callText('fs
 
 const failures = async ctx => (await ctx.app.ui.alerts.list())
     .filter(alert => alert.message.includes('Failed to switch editor')).length;
-
-async function clickSwitch(ctx, id, editorId) {
-    const options = await ctx.app.pages[id].editorSwitches.options;
-    const nth = options.findIndex(option => option.id === editorId);
-    ctx.expect(nth >= 0).toBe(true);
-    await ctx.app.window.screen.click(segment(id), { nth });
-}
-
-/** Keep every `channel` request unsent until `release` or `fail`. The IPC limit is 30 s. */
-async function hold(ctx, channel) {
-    await ctx.script(`const bridge = window.electron.ipcRenderer; const original = bridge.sendMessage;
-        const held = [];
-        bridge.sendMessage = (channel, args, id) => {
-            if (channel !== ${JSON.stringify(channel)}) return original.call(bridge, channel, args, id);
-            held.push([channel, args, id]); };
-        window.__us2467 = {
-            count: () => held.length,
-            release: () => { bridge.sendMessage = original; held.splice(0).forEach(a => original.call(bridge, ...a)); },
-            fail: () => { bridge.sendMessage = original; held.splice(0).forEach(([, , id]) => require("electron")
-                .ipcRenderer.emit("endpoint-reply", {}, { id, ok: false, error: { message: "us2467 forced failure" } })); },
-        };
-        return true;`);
-}
-
-const waitForHeld = ctx => ctx.waitFor(c => c.script('return window.__us2467.count();'), count => Number(count) > 0,
-    { message: 'the new editor waits for its held request' });
-const release = ctx => ctx.script('window.__us2467.release(); return true;');
-const unhold = ctx => ctx.script('window.__us2467?.release(); delete window.__us2467; return true;');
-
-async function typeAtEnd(ctx, id, value) {
-    const screen = ctx.app.window.screen;
-    await screen.click(monaco(id));
-    await screen.pressKey('Control+End');
-    for (const character of value) await screen.pressKey(character);
-}
-
-/** A toast left on screen covers the toolbar's editor switch for the next test. */
-async function dismissAlerts(ctx) {
-    const close = `document.querySelectorAll('[role="alert"] [data-part="close"] button')`;
-    await ctx.waitFor(c => c.app.window.screen.evaluate(`() => { const buttons = ${close}; buttons.forEach(b => b.click()); return buttons.length; }`),
-        count => count === 0);
-}
 
 /** A trusted content-host board with one of its files open in the board editor. */
 function scenario(name, folder, body, options) {

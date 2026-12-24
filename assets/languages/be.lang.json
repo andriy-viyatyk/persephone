@@ -861,6 +861,12 @@
     "editors.folderView": "Прагляд папкі",
     "editors.gitDiff": "Git Diff",
     "editors.gitTree": "Дрэва Git",
+    "editors.gridColumnsNotShown": {
+      "one": "{count} слупок не паказаны",
+      "few": "{count} слупкі не паказаны",
+      "many": "{count} слупкоў не паказана",
+      "other": "{count} слупка не паказана"
+    },
     "editors.gridCsv": "Табліца (CSV)",
     "editors.gridEncryptedContent": "Змесціва зашыфравана. Разблакіруйце файл, каб праглядзець яго ў выглядзе табліцы.",
     "editors.gridJson": "Табліца (JSON)",
@@ -3337,6 +3343,7 @@
     "editors.folderView": "91d645c2",
     "editors.gitDiff": "3d53572e",
     "editors.gitTree": "44ca7f49",
+    "editors.gridColumnsNotShown": "c7724a44",
     "editors.gridCsv": "755f4b06",
     "editors.gridEncryptedContent": "ddb27f55",
     "editors.gridJson": "769fe732",

@@ -12,6 +12,8 @@ All other editors: text, grid, Markdown, image, video, log view and more. Design
 | `*.env.json` built-in editor (namespace list + profile tabs + a DataGrid name/value editor per profile; target of `persephone.var.show()` / `app.boardVars.show(namespace)`) | `/src/renderer/editors/env-vars/EnvVarsEditor.ts` |
 | Environment-variables editor page composition | `/src/renderer/editors/env-vars/EnvVarsEditorView.ts` |
 | Grid codecs (JSON, JSONL, and CSV; each parse returns a `GridDocument` that writes itself back) | `/src/renderer/editors/grid/formats/`, `/src/renderer/editors/grid/formats/GridCodec.ts` |
+| Grid write from source text: a text as items with gaps (`SourceList`, `writeList`), JSON/JSONL and CSV rows written from their own text, CSV record and field borders | `/src/renderer/editors/grid/formats/source-text.ts`, `/src/renderer/editors/grid/formats/json-source.ts`, `/src/renderer/editors/grid/formats/csv-source.ts`, `/src/renderer/editors/grid/formats/csv-records.ts` |
+| Grid CSV delimiter: detection and the one decision for an attached document (`csvDelimiterFor`, `isCsvDelimiter`) | `/src/renderer/editors/grid/formats/csv-delimiter.ts` |
 | Grid editor model and column-key utilities | `/src/renderer/editors/grid/GridEditor.ts`, `/src/renderer/editors/grid/GridColumnSettings.ts`, `/src/renderer/editors/grid/utils/grid-utils.ts`, `/src/renderer/editors/grid/utils/grid-format.ts` |
 | Native grid page and body (text page shell, toolbar, and UIKit `DataGridView`) | `/src/renderer/editors/grid/GridEditorView.ts`, `/src/renderer/editors/grid/GridBodyView.ts` |
 | Grid numbers: the one text-to-number rule, and numbers a double cannot hold, kept as source text | `/src/renderer/editors/grid/utils/exact-numbers.ts` |

@@ -13,7 +13,7 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | Session-only pages (opened out of a private page): the flag's rules, `pageSessionPrivacy`, `resolveSessionPrivacy` | `/src/renderer/api/pages/page-session-privacy.ts` |
 | Shared page-tab projections and page-action predicates (active/grouped state, sound/menu availability, drag, pin, grouping, close, detach, and duplicate guards) | `/src/renderer/api/pages/page-tab-state.ts` |
 | Page navigation history (bounded per-page Back/Forward stacks, capture, persistence snapshots, replay and failure reporting) | `/src/renderer/api/pages/PageHistory.ts` |
-| Leaving a page's document (newest navigation wins, abort signal, one "save changes?" question per document and its remembered answer) | `/src/renderer/api/pages/PageLeave.ts` |
+| Leaving a page's document: newest navigation wins, one "save changes?" question per document, its remembered answer (`leaveThen`, `hold`) | `/src/renderer/api/pages/PageLeave.ts` |
 | Page container (tab): typed editor membership, sidebar composition, page-wide history, restore guard and restore collaborators | `/src/renderer/api/pages/PageModel.ts` |
 | Page navigation (`navigatePageTo`): release confirm, singleton and same-file reuse, missing-file fallbacks, preview or explicit target | `/src/renderer/api/pages/PageNavigator.ts` |
 | Recovery page reconstruction and identity-checked replacement | `/src/renderer/api/pages/PageRecovery.ts` |

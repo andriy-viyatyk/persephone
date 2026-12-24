@@ -337,6 +337,17 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
 - [ ] **A browser profile named "default"** shares data, permissions and search history with the built-in default profile. Reserve the name. (US-2551)
 - [ ] **A board can `openRawLink` a document into its own page** and so gets read access to it as a source, for local files and Mneme documents. (US-2548)
 
+### Follow-ups from EPIC-276 (Grid source text)
+
+- [ ] **A Date that a script puts into a JSON row** makes the Grid write the whole row anew, so the other numbers and escapes of that row lose their
+  spelling. (US-2571)
+- [ ] **A CSV with old Mac line breaks (CR only) is split wrongly** when a line break is typed into a cell: `csvToRecords` then looks for LF only. Older than
+  the epic. (US-2572)
+- [ ] **A one-column CSV is detected again at each opening of the Grid:** after typing `a;b` into a cell it has two columns. The toolbar button shows the
+  delimiter. (US-2572)
+- [ ] **Search in a Grid with hundreds of sparse columns is slow** (400,000 rows and 1,000 columns: 10 s and more). It is av-grid's search over
+  rows times columns. (US-2573)
+
 ### Follow-ups from EPIC-275 (documents and archives)
 
 - [ ] **Showing a local Markdown document or a link tile can contact another computer:** an image with the address `file://host/...` (or a UNC path)
@@ -961,10 +972,8 @@ programme closed.
 | `PageInitFeature.removeBestEffort` is a no-op after the tab goes | On tab release, `PageInitFeature` drops the tab and its best-effort CDP removal targets a tab that has already left `state.tabs` in the same tick, so the removal silently does nothing (the guest goes anyway, so nothing leaks). Pre-existing; seen in EPIC-247 / US-2394. Remove the scripts before the tab leaves the state, or drop the call. | Low |
 | Quit after a draft could not be written | When a draft write fails (disk full, 30 s limit) the error toast is up and retries run, but quitting still closes the window and that unsaved text is lost. Keep the window open once and say why (`save-window-state.ts`, `RendererEventsService.handleBeforeQuit`). Seen in EPIC-255. | Medium |
 | A refused bookmark save is lost when the browser tab closes | `BrowserBookmarks.dispose` saves a waiting edit, but if the bookmarks file changed on disk it only shows a toast, and the edit is gone. Ask before the tab closes, or merge by link id. Seen in EPIC-255. | Low |
-| Compare mode marks a reloaded or locked page as modified | `CompareEditor` sets the model text without suppressing its own change listener, so a reload, lock or unlock while two pages are compared sets `modified`. Return when the value equals the host content. Pre-existing; seen in EPIC-255. | Low |
 | Log view entries of the last 300 ms miss a move or Duplicate | `LogViewEditor` has no `saveState` override. Call `flushPendingEdits()` in `TextHostEditorModel.saveState`. Pre-existing; seen in EPIC-255. | Low |
 | Pages made from an unlocked encrypted document are plain | Grid export, script output in the grouped page and "open in new tab" create a plain page whose draft is plain text on the disk. Decide whether such a page should inherit the encryption. Seen in EPIC-255. | Low |
-| The Grid drops empty lines and pads short CSV rows | Any write removes empty lines. A row shorter than the others also gets its missing separators (`6` becomes `6,,,`). Seen in EPIC-256 (US-2463). | Low |
 | Edit Columns damages array-of-arrays rows | `rewriteRowKeys` turns an array row into an object on a rename or type change, and a column added to an array row is not written. Seen in EPIC-256 (US-2463). | Medium |
 | A column added from the grid menu is not written | No write is queued until a cell changes, so the new column is lost on a switch. Seen in EPIC-256 (US-2463). | Low |
 | A huge number typed into an ordinary number column is rounded | Also a kept number pasted into another number column. Only columns that already hold such numbers keep the text. Seen in EPIC-256 (US-2463). | Low |
@@ -991,6 +1000,7 @@ programme closed.
 | Reset of a submodule or nested repository does nothing | `git checkout` and `git clean` leave both alone and end without an error, so the row stays and nothing says why. Seen in EPIC-265. | Low |
 | "Open Environment Variables" does not switch a text page | The Settings button calls `app.openRawLink`, which only activates the page when the file is already open as text; `openEnvVarsPage()` would switch it. Seen in EPIC-269 (US-2534). | Low |
 | REST Client board's cURL parser mis-reads options that take a value | `assets/boards/rest-client/src/request-parser.js` has the bugs fixed in the renderer by US-2570: `-u`, `-o` and similar values are taken as the address, and a second `-d` replaces the first (only `--data-urlencode` is joined). It cannot import renderer TypeScript. | Low |
+| Editors installed after a wait without a check of the page | `PagesLifecycleModel.retryOpen`, `moveToTextEditor` (`host-transfer.ts`), `BoardInfoEditorModel.uninstall` / `unregister` and `open-board-info.ts` (old editor without a document) call `setMainEditor` after an `await` without looking whether the page was closed or moved on. The switch strategies have `replaceMainEditor` / `installLoadedEditor` since EPIC-276 (US-2574). | Low |
 
 ---
 

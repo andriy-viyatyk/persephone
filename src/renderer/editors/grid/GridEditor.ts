@@ -22,12 +22,14 @@ import {
     nextColumnKeys,
     registerRow,
     registerRows,
+    unlistedColumnCount,
 } from "./utils/grid-utils";
 import { formatFromEditorId, type GridFormat, type GridEditorId } from "./utils/grid-format";
 import { csvCodec } from "./formats/csv-codec";
 import { jsonCodec } from "./formats/json-codec";
 import { jsonlCodec } from "./formats/jsonl-codec";
 import type { CsvCodecOptions, GridCodec, GridDocument } from "./formats/GridCodec";
+import { csvDelimiterFor, isCsvDelimiter } from "./formats/csv-delimiter";
 import { t } from "../../../shared/i18n/t";
 import { ViewPort } from "../base/view-port";
 
@@ -43,7 +45,8 @@ interface GridViewSettings {
     filters: Filter[];
     search: string;
     sortColumn: SortColumn | undefined;
-    csvDelimiter: string;
+    csvDelimiter: string | undefined;
+    csvDelimiterChosen: boolean;
     csvWithColumns: boolean;
     focus: CellFocus | undefined;
 }
@@ -58,6 +61,8 @@ export interface GridEditorState extends EditorStateBase {
     filters: Filter[];
     sortColumn: SortColumn | undefined;
     csvDelimiter: string;
+    /** The user or a script chose the delimiter: it is never detected again. */
+    csvDelimiterChosen: boolean;
     csvWithColumns: boolean;
 
     // View-derived — present on state for reactive reads; stripped from
@@ -70,6 +75,8 @@ export interface GridEditorState extends EditorStateBase {
     // `_rows` / the grid.
     rowCount: number;
     displayedRowCount: number | undefined;
+    /** Keys of the file that are not columns because of the column limit. */
+    unlistedColumnCount: number;
     error: string | undefined;
 }
 
@@ -84,9 +91,11 @@ export const defaultGridEditorState: GridEditorState = {
     filters: [],
     sortColumn: undefined,
     csvDelimiter: ",",
+    csvDelimiterChosen: false,
     csvWithColumns: false,
     rowCount: 0,
     displayedRowCount: undefined,
+    unlistedColumnCount: 0,
     error: undefined,
 };
 
@@ -128,6 +137,9 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     /** Keys `newColumn` has minted but that no `onColumnsChange` has reported back yet. */
     private readonly _pendingColumnKeys = new Set<string>();
     private readonly codec: GridCodec<CsvCodecOptions>;
+    /** The delimiter is decided once, at the first text that is not blank. */
+    private delimiterSettled = false;
+    private delimiterRemembered = false;
     /** The last parsed text; it knows how to write itself back. */
     private gridDocument: GridDocument | undefined;
 
@@ -281,7 +293,11 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
                     if (saved.filters !== undefined) s.filters = saved.filters;
                     if (saved.search !== undefined) s.search = saved.search;
                     if (saved.sortColumn !== undefined) s.sortColumn = saved.sortColumn;
-                    if (saved.csvDelimiter !== undefined) s.csvDelimiter = saved.csvDelimiter;
+                    if (saved.csvDelimiter) {
+                        s.csvDelimiter = saved.csvDelimiter;
+                        this.delimiterRemembered = true;
+                    }
+                    if (saved.csvDelimiterChosen !== undefined) s.csvDelimiterChosen = saved.csvDelimiterChosen;
                     if (saved.csvWithColumns !== undefined) {
                         s.csvWithColumns = saved.csvWithColumns;
                     }
@@ -293,32 +309,18 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
                 filters: s.filters,
                 search: s.search,
                 sortColumn: s.sortColumn,
-                csvDelimiter: s.csvDelimiter,
+                // The default of a document without a text yet is no decision.
+                csvDelimiter: this.delimiterSettled || s.csvDelimiterChosen ? s.csvDelimiter : undefined,
+                csvDelimiterChosen: s.csvDelimiterChosen,
                 csvWithColumns: s.csvWithColumns,
                 focus: s.focus,
             }),
         );
     }
 
-    /** Initial load on the switch-in and session-restore paths. CSV variants
-     *  re-detect the delimiter from current content if no user-chosen value
-     *  was persisted (anything other than the default ",") — GR7. */
+    /** Initial load on the switch-in and session-restore paths. */
     protected onHostAttached(host: TextFileModel): void {
-        if (this.format === "csv") {
-            const s = this.state.get();
-            if (!s.csvDelimiter || s.csvDelimiter === ",") {
-                const content = host.state.get().content ?? "";
-                const detected = csvCodec.detectOptions?.(content).csvDelimiter ?? ",";
-                if (detected !== s.csvDelimiter) {
-                    this.state.update((x) => {
-                        x.csvDelimiter = detected;
-                    });
-                }
-            }
-        }
-        // Trigger an initial row parse against current host content.
-        const content = host.state.get().content ?? "";
-        this.reparseRows(content);
+        this.reparseRows(host.state.get().content ?? "");
     }
 
     // ── Row parsing ─────────────────────────────────────────────────────
@@ -340,10 +342,13 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
             this.gridDocument = undefined;
             this.setRows([], this.state.get().columns);
             this.state.update((s) => {
+                s.unlistedColumnCount = 0;
                 s.error = t("editors.gridEncryptedContent");
             });
             return;
         }
+        // A changed delimiter parses through the state subscription of adoptHost: parse once.
+        if (this.settleDelimiter(content)) return;
         const parsed = this.codec.parse(content, this.codecOptions());
         this.gridDocument = parsed;
         if (!content) {
@@ -352,6 +357,7 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         }
         this.state.update((s) => {
             s.error = parsed.error;
+            s.unlistedColumnCount = unlistedColumnCount(parsed.rows);
         });
         if (parsed.error) {
             this.setRows([], this.state.get().columns);
@@ -410,9 +416,22 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
         this.setRows(rows, columns);
         this.state.update((s) => {
             s.error = undefined;
+            s.unlistedColumnCount = 0;
         });
         // Queue post-mount focus to cell 0,0.
         this.focusCell(0, 0);
+    }
+
+    /** Decide the delimiter once, at the first text there is. True: it changed. */
+    private settleDelimiter(content: string): boolean {
+        if (this.format !== "csv" || this.delimiterSettled || !content.trim()) return false;
+        this.delimiterSettled = true;
+        const { csvDelimiter, csvDelimiterChosen } = this.state.get();
+        const remembered = this.delimiterRemembered || csvDelimiterChosen ? csvDelimiter : "";
+        const delimiter = csvDelimiterFor(content, remembered, csvDelimiterChosen);
+        if (delimiter === csvDelimiter) return false;
+        this.state.update((s) => { s.csvDelimiter = delimiter; });
+        return true;
     }
 
     private codecOptions(): CsvCodecOptions {
@@ -521,8 +540,9 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
 
     /** What a blank row contains, and the one place a minted row gets its identity. */
     newRow = (): any => {
-        const row: any = {};
-        registerRow(row, (this._maxRowId++).toString());
+        const key = (this._maxRowId++).toString();
+        const row = this.gridDocument?.newRow(key) ?? {};
+        registerRow(row, key);
         return row;
     };
 
@@ -690,11 +710,14 @@ export class GridEditor extends TextHostEditorModel<GridEditorState, GridQueueEv
     // ── CSV options ─────────────────────────────────────────────────────
 
     setDelimiter = (delimiter: string): void => {
-        if (delimiter === this.state.get().csvDelimiter) return;
-        this.flushPendingEdits();
-        this.columnSettings.forget();
+        if (!isCsvDelimiter(delimiter)) return;
+        if (delimiter !== this.state.get().csvDelimiter) {
+            this.flushPendingEdits();
+            this.columnSettings.forget();
+        }
         this.state.update((s) => {
             s.csvDelimiter = delimiter;
+            s.csvDelimiterChosen = true;
         });
     };
 

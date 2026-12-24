@@ -100,6 +100,9 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
         this.pipe = await pipeFromSourcePath(filePath);
     }
 
+    /** The web address that did not load; the page shows its cached copy. */
+    private webUrl: string | undefined;
+
     private async cacheImageBuffer(buffer: Buffer): Promise<void> {
         if (editorCache.isInMemory(this.id)) return;
         try {
@@ -109,19 +112,24 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
         } catch { /* ignore cache write failure */ }
     }
 
-    private async tryRestoreFromCache(): Promise<void> {
-        if (editorCache.isInMemory(this.id)) return;
+    private async tryRestoreFromCache(): Promise<boolean> {
+        if (editorCache.isInMemory(this.id)) return false;
         const cachePath = appFs.resolveCachePath(this.id + ".img");
         if (await appFs.exists(cachePath)) {
             try {
                 const buffer = await appFs.readBinary(cachePath);
+                // Chromium sniffs raster formats, not SVG.
+                const svg = buffer.subarray(0, 256).toString("utf8").trimStart().startsWith("<");
                 const blob = new Blob([new Uint8Array(buffer)], {
-                    type: "image/png",
+                    type: svg ? "image/svg+xml" : "image/png",
                 });
                 const blobUrl = URL.createObjectURL(blob);
                 this.state.update((s) => { s.url = blobUrl; });
+                this.cacheFileCreated = true;
+                return true;
             } catch { /* cache read failed */ }
         }
+        return false;
     }
 
     /** True once the editor has an image to show — the cache fallback may have
@@ -238,6 +246,14 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
             const { width, height } = await getImageDimensions(url);
             return width > 0 && height > 0 ? { width, height } : undefined;
         } catch {
+            const webUrl = this.webUrl ?? url;
+            if (!/^https?:\/\//i.test(webUrl)) return undefined;
+            if (!this.webUrl && await this.tryRestoreFromCache()) {
+                this.webUrl = webUrl;
+                return this.loadAnnotationDimensions();
+            }
+            // The host only: a signed address is long and holds a signature.
+            ui.notify(t("editors.failedToLoadImage", { error: new URL(webUrl).host }), "error");
             return undefined;
         }
     }
@@ -299,7 +315,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
         // Blob URLs don't survive across sessions — strip them.
         // HTTP(S) URLs are kept as display metadata (the pipe handles
         // re-fetch on restore). filePath is preserved verbatim.
-        const url = s.url && s.url.startsWith("blob:") ? undefined : s.url;
+        const url = this.webUrl ?? (s.url?.startsWith("blob:") ? undefined : s.url);
         return {
             editorId: this.editorId,
             id: s.id,

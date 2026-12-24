@@ -2,8 +2,8 @@
 
 > **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
-> [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md) and 1.2 in
-> [EPIC-275](../epics/EPIC-275.md).
+> [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
+> [EPIC-275](../epics/EPIC-275.md) and 1.3 in [EPIC-276](../epics/EPIC-276.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -121,7 +121,7 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   the rest of B8, B10 and B15. NAT-7 is smaller now: the false texts about `model_update` and about embedding inside `write` are gone.
 - **1.2 Documents and archives: done** in [EPIC-275](../epics/EPIC-275.md): CORE2-2, CORE2-3, with CORE2-B2, B4, B6, B7 and NAV2-B3. Also
   CORE2-B8, CORE2-B9 and the last sentence of CORE2-4.
-- **1.3 Grid:** EDC2-1, with EDC2-B2, B3, B5, B6 and B7.
+- **1.3 Grid: done** in [EPIC-276](../epics/EPIC-276.md): EDC2-1, with EDC2-B2, B3, B5, B6 and B7. Also EDC2-2 with EDC2-B8, EDC2-B4 and EDC2-B9.
 - **1.4 Trees, links and Git views:** EDT2-2 to EDT2-4, with EDT2-B3 to B12 and MAIN2-B3 to B5.
 - **1.5 Private pages and guests:** BRW2-1 to BRW2-3, SCR2-4, with the open BRW2 bugs and SCR2-B4. Also decision D5: protected media (`mediaKeySystem`) and
   notifications are refused in Tor pages and asked for in Incognito (`permission-policy-service.ts`; no bug entry covers it). Also what EPIC-271
@@ -252,11 +252,11 @@ in the order of section 5.
 | [SCR2-B3](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | The Log View drops lines that another program appends, and a parse error never goes away |
 | [SCR2-B4](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | An agent sees the dialogs and notifications of a user's private page |
 | [SCR2-B6](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | Setting `columns` on a Log View grid changes nothing |
-| [EDC2-B2](code-review-2026-12-24/08-editors-content.md) | Medium | CONFIRMED | older | The CSV delimiter is guessed again on every attach, and editing under a wrong guess damages the file |
-| [EDC2-B3](code-review-2026-12-24/08-editors-content.md) | Medium | CONFIRMED | older | The Grid hides JSON and JSONL columns that only a few rows have |
-| [EDC2-B4](code-review-2026-12-24/08-editors-content.md) | Medium | CONFIRMED | older | A remote image page shows a broken picture after a restart, although its copy is in the cache |
-| [EDC2-B5](code-review-2026-12-24/08-editors-content.md) | Medium | CONFIRMED | new | A new row in a list of plain values is saved as an object |
-| [EDC2-B6](code-review-2026-12-24/08-editors-content.md) | Medium | CONFIRMED | older | One cell edit still changes text the user did not touch |
+| [EDC2-B2](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | The CSV delimiter is guessed again on every attach, and editing under a wrong guess damages the file |
+| [EDC2-B3](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | The Grid hides JSON and JSONL columns that only a few rows have |
+| [EDC2-B4](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | A remote image page shows a broken picture after a restart, although its copy is in the cache |
+| [EDC2-B5](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | new | A new row in a list of plain values is saved as an object |
+| [EDC2-B6](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | One cell edit still changes text the user did not touch |
 | [EDT2-B3](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | older | File Search results cannot be collapsed after the search has finished |
 | [EDT2-B4](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED; copy half fixed (EPIC-270) | older | Folders that are links are shown as files, and stop a copy in the middle |
 | [EDT2-B5](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | new | Dropping files on a folder in a Mneme tree fails with "could not list" |
@@ -338,9 +338,9 @@ in the order of section 5.
 | [AUT2-B9](code-review-2026-12-24/06-automation-testing.md) | Low | CONFIRMED | older | Catalog test repositories depend on the user's own Git configuration |
 | [SCR2-B5](code-review-2026-12-24/07-scripting-agent-surface.md) | Low | CONFIRMED | older | The MCP Inspector sends nullable number, boolean and object arguments as text |
 | [SCR2-B7](code-review-2026-12-24/07-scripting-agent-surface.md) | Low | CONFIRMED | older | Smaller confirmed bugs |
-| [EDC2-B7](code-review-2026-12-24/08-editors-content.md) | Low | CONFIRMED | new | Large JSON with ordinary 16-digit decimals opens about 6 times slower |
-| [EDC2-B8](code-review-2026-12-24/08-editors-content.md) | Low | CONFIRMED | older | Switching to an editor that loads the file itself does not check anything after the wait |
-| [EDC2-B9](code-review-2026-12-24/08-editors-content.md) | Low | CONFIRMED | older | Markdown search loses the current match when the number of matches stays the same |
+| [EDC2-B7](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | new | Large JSON with ordinary 16-digit decimals opens about 6 times slower |
+| [EDC2-B8](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | older | Switching to an editor that loads the file itself does not check anything after the wait |
+| [EDC2-B9](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | older | Markdown search loses the current match when the number of matches stays the same |
 | [EDC2-B10](code-review-2026-12-24/08-editors-content.md) | Low | PLAUSIBLE | older | The Image Viewer never shows a changed image file |
 | [EDT2-B8](code-review-2026-12-24/09-editors-tools.md) | Low | CONFIRMED | older | A saved link to a folder cannot be opened from the Collections tree |
 | [EDT2-B9](code-review-2026-12-24/09-editors-tools.md) | Low | CONFIRMED | older | Imported links appear in reverse order |
@@ -414,8 +414,8 @@ in the order of section 5.
 | [SCR2-2](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | The library script of the panel gets one owner - **done (EPIC-270)** |
 | [SCR2-3](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | `JsonlLogDocument` compares text, not line counts |
 | [SCR2-4](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | M | Dialogs and notifications know the page that raised them |
-| [EDC2-1](code-review-2026-12-24/08-editors-content.md) | P2 | M | Write the rows nobody touched from their source text |
-| [EDC2-2](code-review-2026-12-24/08-editors-content.md) | P2 | S | One owner for "install the new editor after a wait" |
+| [EDC2-1](code-review-2026-12-24/08-editors-content.md) | P2 | M | Write the rows nobody touched from their source text - **done (EPIC-276)** |
+| [EDC2-2](code-review-2026-12-24/08-editors-content.md) | P2 | S | One owner for "install the new editor after a wait" - **done (EPIC-276)** |
 | [EDT2-2](code-review-2026-12-24/09-editors-tools.md) | P2 | S | One kind of target path for a drop |
 | [EDT2-3](code-review-2026-12-24/09-editors-tools.md) | P2 | S | In a link tree, only a category is a directory |
 | [EDT2-4](code-review-2026-12-24/09-editors-tools.md) | P2 | S | Finish EDT-5: one projection in `TreeProviderViewModel` |

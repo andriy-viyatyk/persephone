@@ -1,7 +1,7 @@
 import { EditorId } from "../../../shared/editor-ids";
 import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
-import type { NavigationTicket } from "./PageLeave";
+import { leaveThen, type NavigationTicket } from "./PageLeave";
 import type { OpenInterceptorOutcome } from "./PagesLifecycleModel";
 import type { EditorModelInstance as EditorModel } from "../../editors/base";
 import type { ILinkData } from "../../../shared/link-data";
@@ -64,36 +64,6 @@ function finishNavigation(model: PagesModel, page: PageModel): void {
 
 function sameFileIdentity(first: string, second: string): boolean {
     return fileIdentity(first) === fileIdentity(second);
-}
-
-/**
- * Asks until the main editor, as it is now, may be left, then runs `attach` in the same turn: `attach`
- * must call `setMainEditor` before its first `await`. `false` when the user cancels or the navigation
- * is no longer wanted.
- *
- * No question when the main editor survives this navigation (demotes to a sidebar panel): nothing is
- * discarded. A genuine close asks on its own path.
- */
-async function leaveThen(
-    page: PageModel,
-    wanted: () => boolean,
-    sourceLink: ILinkData | undefined,
-    attach: () => Promise<void>,
-): Promise<boolean> {
-    for (;;) {
-        if (!wanted()) return false;
-        const editor = page.mainEditor;
-        if (!editor || editor.survivesNavigation(sourceLink)) break;
-        const pull = editor.contentHost?.remoteEdits.pull();
-        if (pull) {
-            await pull;
-            if (!wanted() || page.mainEditor !== editor) continue;
-        }
-        if (page.leave.covers(editor)) break;
-        if (!(await page.leave.confirmLeave(editor))) return false;
-    }
-    await attach();
-    return true;
 }
 
 /**

@@ -16,6 +16,7 @@ export const editorsCatalog = {
     gridCsv: { message: "Grid (CSV)" },
     gridJsonl: { message: "Grid (JSONL)" },
     gridEncryptedContent: { message: "Content is encrypted. Unlock the file to view as grid." },
+    gridColumnsNotShown: { message: { one: "{count} column not shown", other: "{count} columns not shown" }, note: "Grid status bar, after the row count. The data has more columns than the Grid shows." },
     gridPlainJsonRoot: { message: "This JSON is a single value, not a table. The grid needs an array or an object." },
     logView: { message: "Log View" },
     preview: { message: "Preview" },

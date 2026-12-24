@@ -84,6 +84,8 @@ class TableBlockView extends VanillaView<TableBlockProps> {
     private openInGrid(table: HTMLTableElement): void {
         app.pages.lifecycle.addEditorPage(EditorId.gridCsv, "csv", "table.csv", tableToCsv(table), {
             csvWithColumns: true,
+            csvDelimiter: ",",
+            csvDelimiterChosen: true,
         });
     }
 }
