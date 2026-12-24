@@ -100,11 +100,15 @@ function parseRelaxedJSON(text) {
 
 function parseCurl(text) {
     try {
-        const normalized = text
-            .replace(/\^\n/g, " ")
-            .replace(/\\\n/g, " ")
-            .replace(/\^"/g, '"')
-            .replace(/\^\^/g, "^");
+        const normalized = /^curl\s+(\^\r?\n\s*)?\^"/i.test(text)
+            // Read as cmd.exe does: ^ + 2 line breaks is a line break, ^ + 1 continues the line, ^x is x.
+            ? text.replace(/\r\n/g, "\n").replace(/\^(\n\n|\n([\s\S])|[\s\S])/g,
+                (_, rest, first) => rest === "\n\n" ? "\n" : first ?? rest)
+            : text
+                .replace(/\^\n/g, " ")
+                .replace(/\\\n/g, " ")
+                .replace(/\^"/g, '"')
+                .replace(/\^\^/g, "^");
         const tokens = tokenizeCurl(normalized);
         if (tokens.length < 2 || tokens[0].toLowerCase() !== "curl") return null;
         let url = "";
@@ -121,6 +125,7 @@ function parseCurl(text) {
                 if (index < tokens.length) {
                     const header = tokens[index];
                     const colonIndex = header.indexOf(":");
+                    if (colonIndex < 0 && header.endsWith(";")) headers.push({ key: header.slice(0, -1).trim(), value: "", enabled: true });
                     if (colonIndex > 0) headers.push({
                         key: header.substring(0, colonIndex).trim(),
                         value: header.substring(colonIndex + 1).trim(),

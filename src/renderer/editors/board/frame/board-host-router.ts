@@ -386,6 +386,13 @@ export class BoardHostRouter {
                     handle: (payload) => this.features.contentHostBridge.setContent(payload),
                 }
             ),
+            "content.flushHandler": event(
+                "content.flushHandler",
+                { kind: "main" },
+                {
+                    handle: (payload) => this.features.contentHostBridge.setFlushHandler(payload),
+                }
+            ),
             "content.save": event(
                 "content.save",
                 undefined,

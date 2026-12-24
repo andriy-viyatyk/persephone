@@ -90,6 +90,8 @@ export interface HostToBoardRequests {
     save: FrameMethod<{ discard?: boolean }, { success: boolean; error?: string }>;
     "aiVision.request": FrameMethod<{ request: IAiRemoteRequest }, IAiRemoteResponse>;
     "capabilities.intent": FrameMethod<IntentEnvelope, { result?: unknown; discardPage?: boolean }>;
+    /** The board writes text that still waits (a `content.set`) before it answers. */
+    "content.flush": FrameMethod<NoPayload, NoPayload>;
 }
 
 export interface BoardToHostEvents {
@@ -104,6 +106,7 @@ export interface BoardToHostEvents {
     saveHandler: { handlerId: number; registered: boolean };
     "content.set": { content: string };
     "content.save": NoPayload;
+    "content.flushHandler": { registered: boolean };
     "state.set": { state: Record<string, unknown> };
     "state.merge": { partial: Record<string, unknown> };
     "state.init": { defaults: Record<string, unknown>; restorableKeys?: string[] };

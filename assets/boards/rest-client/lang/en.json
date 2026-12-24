@@ -88,6 +88,9 @@
     "request.copyAs.fetch": "Copy as fetch",
     "request.copyAs.fetchNode": "Copy as fetch (Node.js)",
     "errors.copyRequest": "Unable to copy request.",
+    "errors.copyCmdControlChar": "Cannot copy as cURL (cmd): the request contains a tab, a carriage return or another control character, or a line break outside the body. cmd would read it as a key press.",
+    "errors.copyCmdTooLong": "Cannot copy as cURL (cmd): the request is too long for a Windows command line.",
+    "errors.copyCmdFileOrOption": "Cannot copy as cURL (cmd): curl would read a URL that starts with - or @, or a header name that starts with @, as an option or a local file.",
     "errors.requestBodyLimit": "Request body exceeds the 32 MiB limit.",
     "errors.fileBridgeBinary": "The file bridge did not return binary data.",
     "errors.notCollection": "This file is not a REST Client collection.",
@@ -95,6 +98,8 @@
     "errors.sendPrerequisite": "Select a request with a URL before sending.",
     "errors.invalidHeadersBeforeSend": "Fix invalid JSON in headers before sending.",
     "errors.saveCollection": "Unable to save REST Client collection.",
+    "errors.request.invalid": "Request {index} is not a JSON object.",
+    "errors.request.field": "Request {index}: the field “{field}” has a value of the wrong type.",
     "errors.restoreResponseCache": "Unable to restore response cache.",
     "errors.saveResponseCache": "Unable to save response cache."
   }

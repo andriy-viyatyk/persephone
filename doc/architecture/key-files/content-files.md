@@ -50,6 +50,7 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 | Refused script/agent save errors | `/src/renderer/editors/content-host/save-errors.ts` |
 | Save conflict and encoding dialogs | `/src/renderer/editors/content-host/save-questions.ts` |
 | Save, reload and source-change checks of a text document (baseline, stamp, document queue) | `/src/renderer/editors/content-host/SourceSync.ts` |
+| Text of a document held in another frame: `RemoteEdits`, the asynchronous step before the synchronous pending-edits flush | `/src/renderer/editors/content-host/remote-edits.ts` |
 | Text file content actions | `/src/renderer/editors/content-host/TextFileActionsModel.ts` |
 | Content host model | `/src/renderer/editors/content-host/TextFileModel.ts` |
 | ILinkData helpers (pipeline fields and persistence-safe `cleanForStorage()` boundary) | `/src/shared/link-data.ts` |

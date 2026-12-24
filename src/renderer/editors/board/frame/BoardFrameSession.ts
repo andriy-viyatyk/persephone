@@ -299,6 +299,13 @@ export class BoardFrameSession {
         const grant = boardRegistry.grant(this.boardRoot);
         if (!this.alive || BoardGrant.same(grant, this.iframeGrant)) return;
         this.iframeGrant = grant;
+        // A frame that is rebuilt hands over its text first; a revoked board is not waited for.
+        const pull = grant && this.isMain ? this.model.contentHost?.remoteEdits.pull() : undefined;
+        if (pull) {
+            await pull;
+            // A newer change or a revocation during the wait has taken over.
+            if (!this.alive || this.iframeGrant !== grant) return;
+        }
         await this.retire(grant ? "grant-change" : "permission-lost");
         if (grant) await this.createFrame();
     }

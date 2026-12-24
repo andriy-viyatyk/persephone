@@ -106,6 +106,24 @@ const language = await persephone.host.getLanguage();
 
 `persephone.host` is only meaningful on a content-host board — on a **simple** board, `getContent()`/`getLanguage()` reject (instead of hanging forever) and `onContentChange()` simply never fires, so feature-detect if your board needs to support either kind.
 
+**Delayed writes.** If your board waits before calling `setContent()` (for example 500 ms after the last keystroke), register `persephone.host.onFlush(callback)` in its main view, or an edit made just before a save or close can be lost. Persephone calls it before it saves, reloads, switches the editor, closes or moves the document. Return the text that still waits, or `undefined` when nothing does; a promise is allowed. Persephone waits at most 2 seconds, then goes on.
+
+```js
+let timer;
+function onEdit() {
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer = undefined; persephone.host.setContent(serialize()); }, 500);
+}
+persephone.host.onFlush?.(() => {
+    if (timer === undefined) return undefined; // nothing waits
+    clearTimeout(timer);
+    timer = undefined;
+    return serialize();
+});
+```
+
+This needs `minBridgeVersion: "1.81.0"`; the `?.` is for a board that must also run in an older Persephone.
+
 Three things a content-host board can do that a simple board cannot:
 
 - **Works beyond local files.** It can open a file served over `https://`, an entry inside an archive, or an **encrypted** file — none of which a simple board supports.

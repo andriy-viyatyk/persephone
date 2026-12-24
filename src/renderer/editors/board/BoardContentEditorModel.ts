@@ -14,6 +14,7 @@ import { errMessage } from "../../../shared/utils";
 import type { StoredLinkData } from "../../../shared/link-data";
 import { DraftReadError } from "../../api/editor-draft-store";
 import { ContentHostSlot } from "../base/content-host-slot";
+import { joinPulls, type RemoteEditPull } from "../content-host/remote-edits";
 
 interface BoardContentListener {
     readonly handler: (content: string) => void;
@@ -33,11 +34,13 @@ export class BoardContentEditorModel extends BoardEditorModel {
 
     private readonly contentHostSlot: ContentHostSlot<BoardEditorState>;
     private readonly boardContentListeners = new Set<BoardContentListener>();
+    private readonly editsSources = new Set<RemoteEditPull>();
 
     constructor(state: TComponentState<BoardEditorState>) {
         super(state);
         this.contentHostSlot = new ContentHostSlot(this, {
             displayName: () => "Board content",
+            pullRemoteEdits: () => joinPulls([...this.editsSources].map((source) => source())),
             stampEditorId: { fixed: EditorId.boardView },
             createFallbackHost: () => newTextFileModel(this.currentFilePath() ?? ""),
             resolveTitle: ({ hostTitle, filePath, currentTitle }) =>
@@ -158,6 +161,11 @@ export class BoardContentEditorModel extends BoardEditorModel {
         // A page the user does not see gets a toast, not a dialog.
         const visible = !!this.page && pages.query.isPageVisible(this.page.id);
         void this.contentHost?.saveFile(false, visible ? "ask" : "notify");
+    }
+
+    override attachBoardEditsSource(source: RemoteEditPull): () => void {
+        this.editsSources.add(source);
+        return () => { this.editsSources.delete(source); };
     }
 
     override subscribeBoardContent(handler: (content: string) => void): (() => void) | undefined {

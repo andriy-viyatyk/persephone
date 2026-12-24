@@ -14,6 +14,7 @@ import type { LaunchInput } from "../../../shared/launch-input";
 import { saveWindowStateForShutdown } from "./save-window-state";
 import { errMessage } from "../../../shared/utils";
 import { t } from "../../../shared/i18n/t";
+import { pullEditorsEdits } from "../../editors/content-host/remote-edits";
 
 /**
  * Renderer IPC events service.
@@ -190,6 +191,8 @@ export class RendererEventsService {
         const saveState = () => saveWindowStateForShutdown(() => this.reportClose("saving"));
         if (appWindow.isBoardMode) {
             const nonRightPages = pages.state.get().pages.filter((page) => page.pinSide !== "right");
+            const pull = pullEditorsEdits(nonRightPages.flatMap((page) => page.editors));
+            if (pull) await pull;
             // A save prompt waits for the user: main waits without a limit.
             if (nonRightPages.some((page) => page.needsReleaseConfirmationFor("board-window-quit"))) this.reportClose("prompting");
             for (const page of nonRightPages) {

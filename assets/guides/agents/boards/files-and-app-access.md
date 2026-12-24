@@ -82,6 +82,22 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   when you actually want base64 (a `data:` URI). `"binary"` needs app 4.0.21+, so declare
   `"minAppVersion": "4.0.21"` in `board-manifest.json` — Persephone then refuses to run the board on
   older apps and no runtime check is needed. Use it to persist small board state and load config.
+  A missing file rejects `readFile` with code `ENOENT`.
+- `writeFile(path, data, { expected })` (bridge 1.82.0, utf8 only) is a conditional write for a file
+  that several frames or programs change. `expected` is the text as `readFile` returned it, or
+  `null` for "the file must not exist". The file is replaced atomically, and the call rejects with
+  code `conflict` when it holds something else. Read, merge, write, and try again:
+  ```js
+  for (let attempt = 0; attempt < 5; attempt++) {
+      const text = await persephone.readFile(path).catch((e) => { if (e.code === "ENOENT") return null; throw e; });
+      try { return await persephone.writeFile(path, merge(text), { expected: text }); }
+      catch (e) { if (e.code !== "conflict") throw e; }
+  }
+  throw new Error("The file keeps changing.");
+  ```
+  The new file is a temporary file renamed over the target: the mode bits are kept (a read-only file
+  fails with `EPERM`), but not the hidden attribute, alternate streams or hard links. A write by
+  another program between the check and the rename is not detected.
   ```js
   const bytes = await persephone.readFile(path, { encoding: "binary" });  // Uint8Array
   ```

@@ -117,6 +117,11 @@ export class TextFileIOModel {
     saveFile = async (saveAs?: boolean, onProblem: SaveProblemMode = "ask"): Promise<boolean> => {
         // A debounced save of a closed document must not reach Save As.
         if (this.disposed) return false;
+        const pull = this.model.remoteEdits.pull();
+        if (pull) {
+            await pull;
+            if (this.disposed) return false;
+        }
         const { filePath, title, deleted } = this.model.state.get();
         const pipe = this.model.pipe;
         if (!saveAs && pipe?.writable && filePath && !deleted) {

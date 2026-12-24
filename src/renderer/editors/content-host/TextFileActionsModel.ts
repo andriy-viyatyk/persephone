@@ -21,6 +21,8 @@ export class TextFileActionsModel {
     confirmRelease = async (): Promise<boolean> => {
         // Asks again while text that arrived during a save is still unsaved.
         for (;;) {
+            const pull = this.model.remoteEdits.pull();
+            if (pull) await pull;
             if (this.model.skipSave) {
                 return true;
             }

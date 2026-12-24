@@ -1,7 +1,7 @@
 # Persephone code review, second round, 2026-12-24
 
 > **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
-> [EPIC-270](../epics/EPIC-270.md) and 0.2 in [EPIC-271](../epics/EPIC-271.md).
+> [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md) and 0.3 in [EPIC-272](../epics/EPIC-272.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -108,7 +108,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   B2, CAT2-B6, CAT2-B10, SCR2-B1 with SCR2-2, MAIN2-B6. A lint rule forbids recursive `rmSync`. Also CORE2-B5, the copy half of EDT2-B4, and
   CORE2-4 except its last sentence (try strict UTF-8 before a remembered legacy codec).
 - **0.2 Privacy: done** in [EPIC-271](../epics/EPIC-271.md): BRW2-B1, BED-B1, BED-B6, BRW2-B2, B3, B6 and B10, AUT2-B4.
-- **0.3 Bundled boards (M):** BRD-B1 to B5 and B9, with BRD-1 (bridge version bump) and the document half of BRD-2.
+- **0.3 Bundled boards: done** in [EPIC-272](../epics/EPIC-272.md): BRD-B1 to B5 and B9, with BRD-1 and the document half of BRD-2. Also BRD-B22, which
+  ended with it.
 - **0.4 Mneme, safe documents (M):** NAT-B1 to B5, B18 and B19, with NAT-1 and NAT-2.
 
 ### 5.2 Phase 1: by area, in any order
@@ -124,7 +125,9 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   can make Windows contact another computer by a UNC path (`board-file-access.ts` calls `realpath` before the scope check);
   `content.open()` of a board's own content-provider scheme always fails; `persephone.fetch({ proxy })` does not check the proxy's own address.
 - **1.7 Terminal, capture, file watching:** PLAT2-1, MAIN2-1, MAIN2-2, with the open PLAT2 and MAIN2 bugs and BRD-B16 to B20.
-- **1.8 REST Client and Excalidraw:** the rest of BRD-2, BRD-3, BRD-4, with BRD-B6 to B15 and B22.
+- **1.8 REST Client and Excalidraw:** the rest of BRD-2, BRD-3, BRD-4, with BRD-B6 to B8 and B10 to B15. Also what EPIC-272 left: the import of a `cmd`
+  command loses backslashes in the body (part of B11, both parsers); the bash format does not refuse a URL or header name that curl reads as an
+  option or a local file (`-x`, `@file`), and drops an empty header.
 - **1.9 Catalogs:** CAT2-2 and CAT2-4, with the open CAT2 bugs. Also the board side of CAT2-B10: Uninstall of a board that was published in place
   deletes the author's folder (found in EPIC-270; decision D2 fits).
 - **1.10 Keyboard, dropdowns, popovers:** UI2-1 and UI2-2, with all UI2 bugs except B5.
@@ -199,9 +202,9 @@ in the order of section 5.
 | [NAT-B2](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | Documents that are not UTF-8 are damaged by edit, by saving in Persephone and by copying between roots |
 | [NAT-B3](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | `delete` with only the root name deletes the user's folder |
 | [NAT-B4](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | One missing folder or one damaged index stops the whole Mneme service |
-| [BRD-B1](code-review-2026-12-24/13-bundled-boards.md) | High | CONFIRMED | older | A new or empty REST Client page drops the request the user types |
-| [BRD-B2](code-review-2026-12-24/13-bundled-boards.md) | High | CONFIRMED | older | A collection with a missing optional field cannot be saved |
-| [BRD-B3](code-review-2026-12-24/13-bundled-boards.md) | High | CONFIRMED | older | Excalidraw overwrites the shared library file from memory |
+| [BRD-B1](code-review-2026-12-24/13-bundled-boards.md) | High | Fixed (EPIC-272) | older | A new or empty REST Client page drops the request the user types |
+| [BRD-B2](code-review-2026-12-24/13-bundled-boards.md) | High | Fixed (EPIC-272) | older | A collection with a missing optional field cannot be saved |
+| [BRD-B3](code-review-2026-12-24/13-bundled-boards.md) | High | Fixed (EPIC-272) | older | Excalidraw overwrites the shared library file from memory |
 | [BED-B1](code-review-2026-12-24/14-board-editor.md) | High | Fixed (EPIC-271) | older | `persephone.content.open()` ignores the "internet only" permission and the private session of a link |
 | [MAIN2-B1](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | An open file is no longer watched after its folder was deleted and made again |
 | [MAIN2-B2](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | A damaged or locked `config.json` stops Persephone from starting |
@@ -283,12 +286,12 @@ in the order of section 5.
 | [NAT-B24](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Mneme documents with a space, a bracket or `#` in the name cannot be opened from links |
 | [NAT-B25](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Deleting in the Mneme tree is permanent and the question does not say so |
 | [NAT-B26](code-review-2026-12-24/12-native-crates.md) | Medium | PLAUSIBLE | older | On Linux, Mneme keeps running after a crash of Persephone and blocks the next start |
-| [BRD-B4](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Installing an Excalidraw library from the web always fails |
-| [BRD-B5](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Ctrl+S, close, reload and editor switch miss the last half second of edits |
+| [BRD-B4](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | Installing an Excalidraw library from the web always fails |
+| [BRD-B5](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | Ctrl+S, close, reload and editor switch miss the last half second of edits |
 | [BRD-B6](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Edits in the JSON headers view are not recorded |
 | [BRD-B7](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | An invalid JSON header text blocks other requests |
 | [BRD-B8](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Every model change rebuilds the whole REST Client view |
-| [BRD-B9](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | "Copy as cURL (cmd)" produces a command that breaks, and can run part of the body |
+| [BRD-B9](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | "Copy as cURL (cmd)" produces a command that breaks, and can run part of the body |
 | [BRD-B10](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | "Copy as" leaves out multipart and binary bodies |
 | [BRD-B11](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | cURL import gives a wrong request for common commands |
 | [BRD-B12](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Office files, archives and fonts are treated as text responses |
@@ -362,7 +365,7 @@ in the order of section 5.
 | [BRD-B19](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | The exit message can appear before the last output |
 | [BRD-B20](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | An agent cannot `run` in a resumed terminal |
 | [BRD-B21](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | "Open in Image Viewer" works only for PNG |
-| [BRD-B22](code-review-2026-12-24/13-bundled-boards.md) | Low | CONFIRMED | older | The Requests panel can delete the saved responses |
+| [BRD-B22](code-review-2026-12-24/13-bundled-boards.md) | Low | Fixed (EPIC-272) | older | The Requests panel can delete the saved responses |
 | [BED-B8](code-review-2026-12-24/14-board-editor.md) | Low | CONFIRMED | older | A board page that cannot show its board has no way out, and a disabled bundled board shows a dead "Trust board" button |
 | [BED-B9](code-review-2026-12-24/14-board-editor.md) | Low | CONFIRMED | older | Board properties call a bundled board "Not trusted" and offer an Unregister that does nothing |
 | [BED-B10](code-review-2026-12-24/14-board-editor.md) | Low | CONFIRMED | older | One argument that cannot be copied, passed at startup, breaks the whole bridge of a board |
@@ -387,8 +390,8 @@ in the order of section 5.
 | [NAT-1](code-review-2026-12-24/12-native-crates.md) | P1 | M | `DocumentStore` becomes the one safe owner of file changes |
 | [NAT-2](code-review-2026-12-24/12-native-crates.md) | P1 | M | One root registry with a state per root |
 | [NAT-3](code-review-2026-12-24/12-native-crates.md) | P1 | M | One indexing worker per root; everything else only requests a pass |
-| [BRD-1](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | A flush request for content boards |
-| [BRD-2](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | REST Client: one owner of the document, views that update |
+| [BRD-1](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | A flush request for content boards - **done (EPIC-272)** |
+| [BRD-2](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | REST Client: one owner of the document, views that update - **document half done (EPIC-272)**; the views are in 1.8 |
 | [MAIN2-1](code-review-2026-12-24/01-main-services.md) | P2 | S | Retire electron-store |
 | [MAIN2-2](code-review-2026-12-24/01-main-services.md) | P2 | M | Let the path-watch service own recovery |
 | [PLAT2-3](code-review-2026-12-24/02-board-platform.md) | P2 | S | Put the board host's composition into `board-host/` (replaces PLAT-5) |

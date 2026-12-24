@@ -15,4 +15,6 @@
 // 1.78.0 adds optional full-quality 48 kHz stereo capture to audio@1; window.persephone is unchanged.
 // 1.79.0 makes pages opened out of an Incognito or Tor page session only; persephone.call() refuses the user's ones with private-page; window.persephone is unchanged.
 // 1.80.0 makes persephone.content.open() follow the board's network permission and the page's session for HTTP(S), and its file access for Mneme documents; window.persephone is unchanged.
-export const BOARD_BRIDGE_VERSION = "1.80.0";
+// 1.81.0 adds persephone.host.onFlush(callback): before the host saves, reloads, switches, closes or moves a content board's document, it asks the board for text that still waits.
+// 1.82.0 adds the expected option to persephone.writeFile(): the file is replaced atomically only while it still holds that text (null: while it does not exist), else it fails with code conflict.
+export const BOARD_BRIDGE_VERSION = "1.82.0";

@@ -185,6 +185,8 @@ export class SourceSync {
     }
 
     private async handleSourceChanged(): Promise<void> {
+        const pull = this.model.remoteEdits.pull();
+        if (pull) await pull;
         const pipe = this.model.pipe;
         if (this.disposed || !pipe) return;
         this.model.flushPendingEdits();
@@ -220,6 +222,11 @@ export class SourceSync {
         if (before.password !== undefined && !read.raw) {
             this.changeSeen = true;
             return;
+        }
+        const late = this.model.remoteEdits.pull();
+        if (late) {
+            await late;
+            if (this.disposed) return;
         }
         this.model.flushPendingEdits();
         // Text typed during the read stays.
@@ -443,12 +450,19 @@ export class SourceSync {
     private async reloadOnRequest(): Promise<void> {
         try {
             await this.queue.run(async () => {
+                const pull = this.model.remoteEdits.pull();
+                if (pull) await pull;
                 const pipe = this.model.pipe;
                 if (this.disposed || !pipe) return;
                 this.model.flushPendingEdits();
                 const before = this.snapshot();
                 const source = await this.probe(pipe);
                 const read = await this.readSource(pipe, this.passwords());
+                const late = this.model.remoteEdits.pull();
+                if (late) {
+                    await late;
+                    if (this.disposed) return;
+                }
                 this.model.flushPendingEdits();
                 // The text changed while reading: leave it; the next save asks again.
                 if (this.isCurrent(before)) this.apply(read, source.stamp);

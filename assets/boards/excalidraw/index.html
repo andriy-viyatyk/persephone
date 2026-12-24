@@ -82,7 +82,9 @@
             exportToBlob,
             exportToSvg,
             serializeAsJSON,
+            restoreLibraryItems,
         } = await import("./lib/index.js");
+        const { createLibraryStore } = await import("./src/library-store.js");
         const { parseMermaidToExcalidraw } = await import(
             "./lib/deps/excalidraw-mermaid-to-excalidraw.js",
         );
@@ -169,100 +171,8 @@
             });
         }
 
-        const LIBRARY_FILENAME = "library.excalidrawlib";
-        const LIBRARY_MIME_TYPE = "application/vnd.excalidrawlib+json";
-
         function errorMessage(error) {
             return error instanceof Error ? error.message : String(error);
-        }
-
-        function libraryFilePath(directory) {
-            return `${directory.replace(/[\\/]+$/, "")}/${LIBRARY_FILENAME}`;
-        }
-
-        async function resolveLibraryPath() {
-            const configuredDir = await persephone.settings.get("library-path");
-            if (typeof configuredDir === "string" && configuredDir.trim() !== "") {
-                return libraryFilePath(configuredDir);
-            }
-            const userData = await persephone.call("fs.commonFolder", { args: ["userData"] });
-            if (typeof userData !== "string" || userData.trim() === "") {
-                throw new Error("Persephone user data folder is unavailable.");
-            }
-            return libraryFilePath(`${userData}/data/excalidraw-lib`);
-        }
-
-        async function loadLibrary(_metadata) {
-            try {
-                const libraryFile = await resolveLibraryPath();
-                const text = await persephone.readFile(libraryFile, { encoding: "utf8" });
-                if (typeof text !== "string") return null;
-                const data = JSON.parse(text);
-                return { libraryItems: data.libraryItems || [] };
-            } catch {
-                return null;
-            }
-        }
-
-        async function saveLibrary({ libraryItems }) {
-            const libraryFile = await resolveLibraryPath();
-            await persephone.writeFile(
-                libraryFile,
-                JSON.stringify({ libraryItems }, null, 2),
-            );
-        }
-
-        let librarySaveQueue = Promise.resolve();
-        let latestLibrarySave = Promise.resolve();
-        let hasSeenNonEmptyLibrary = false;
-        let libraryInstallInProgress = false;
-
-        function queueLibrarySave(libraryItems) {
-            if (libraryItems.length === 0
-                && !hasSeenNonEmptyLibrary
-                && !libraryInstallInProgress) {
-                return Promise.resolve();
-            }
-            if (libraryItems.length > 0) hasSeenNonEmptyLibrary = true;
-            const snapshot = JSON.parse(JSON.stringify(libraryItems));
-            const save = librarySaveQueue.then(() => saveLibrary({ libraryItems: snapshot }));
-            librarySaveQueue = save.catch(() => {});
-            latestLibrarySave = save.catch((error) => {
-                persephone.notify(`Failed to save Excalidraw library: ${errorMessage(error)}`, "error");
-                throw error;
-            });
-            void latestLibrarySave.catch(() => {});
-            return latestLibrarySave;
-        }
-
-        function waitForLatestLibrarySave() {
-            return latestLibrarySave;
-        }
-
-        function handleLibraryChange(libraryItems) {
-            return queueLibrarySave(libraryItems);
-        }
-
-        async function loadExistingLibrary(api) {
-            try {
-                const data = await loadLibrary({ source: "load" });
-                await api.updateLibrary({
-                    libraryItems: data?.libraryItems || [],
-                    merge: true,
-                });
-                await waitForLatestLibrarySave();
-            } catch (error) {
-                persephone.notify(`Failed to load Excalidraw library: ${errorMessage(error)}`, "error");
-            }
-        }
-
-        function countLibraryItems(data) {
-            const items = Array.isArray(data?.libraryItems)
-                ? data.libraryItems
-                : Array.isArray(data?.library)
-                    ? data.library
-                    : undefined;
-            return items?.length;
         }
 
         function decodedLibraryUrl(encodedUrl) {
@@ -279,8 +189,37 @@
             return url.toString();
         }
 
-        async function downloadLibrary(libraryUrl) {
-            return persephone.executeNode("library-fetch.cjs", [libraryUrl]).getJson();
+        // Public libraries are JSON of shapes and text (images are refused by Excalidraw), expected well under 2 MB.
+        // 10 MiB leaves room and bounds what is parsed, merged into the shared file and sent to every open drawing.
+        const MAX_LIBRARY_DOWNLOAD_BYTES = 10 * 1024 * 1024;
+
+        async function downloadLibrary(url) {
+            const response = await persephone.fetch(url);
+            if (!response.ok) throw new Error(`Library download failed with HTTP ${response.status}.`);
+            const reader = response.body.getReader();
+            const chunks = [];
+            let length = 0;
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                length += value.byteLength;
+                if (length > MAX_LIBRARY_DOWNLOAD_BYTES) {
+                    await reader.cancel();
+                    throw new Error("The library is larger than 10 MB.");
+                }
+                chunks.push(value);
+            }
+            // `text()` of a blob decodes UTF-8 and drops a BOM.
+            return JSON.parse(await new Blob(chunks).text());
+        }
+
+        function downloadedItems(data) {
+            const items = data?.libraryItems ?? data?.library;
+            const valid = data?.type === "excalidrawlib" && (data.version === 1 || data.version === 2)
+                && Array.isArray(items) && items.length > 0
+                && items.every((item) => Array.isArray(item) || Array.isArray(item?.elements));
+            if (!valid) throw new Error("The downloaded file is not an Excalidraw library.");
+            return items;
         }
 
         async function installReturnedLibrary(event) {
@@ -291,30 +230,21 @@
 
             await libraryLoadPromise;
             const libraryUrl = decodedLibraryUrl(encodedUrl);
-            const libraryData = await downloadLibrary(libraryUrl);
-            const count = countLibraryItems(libraryData);
-            const message = count === undefined
-                ? "Add the downloaded library to your drawing library?"
-                : `This will add ${count} item${count === 1 ? "" : "s"} to your library.`;
+            const items = downloadedItems(await downloadLibrary(libraryUrl));
             const answer = await persephone.call("ui.confirm", {
-                args: [message, { title: "Add library", buttons: ["Add", "Cancel"] }],
+                args: [`This will add ${items.length} item${items.length === 1 ? "" : "s"} to your library.`,
+                    { title: "Add library", buttons: ["Add", "Cancel"] }],
             });
             if (answer !== "Add") return;
 
-            libraryInstallInProgress = true;
-            try {
-                const libraryBlob = new Blob([JSON.stringify(libraryData)], { type: LIBRARY_MIME_TYPE });
-                await api.updateLibrary({
-                    libraryItems: libraryBlob,
-                    merge: true,
-                    prompt: false,
-                    defaultStatus: "published",
-                    openLibraryMenu: true,
-                });
-            } finally {
-                libraryInstallInProgress = false;
-            }
-            await waitForLatestLibrarySave();
+            // Excalidraw's duplicate check compares versionNonce, which restore may invent, so filter by id too.
+            const incoming = libraryStore.normalize(items, "published");
+            await api.updateLibrary({
+                merge: true,
+                prompt: false,
+                openLibraryMenu: true,
+                libraryItems: (current) => incoming.filter((item) => !current.some((own) => own.id === item.id)),
+            });
         }
 
         function handleLibraryReturn(event) {
@@ -344,6 +274,7 @@
         let scene = initialScene;
         let excalidrawApi = null;
         let libraryLoadPromise = Promise.resolve();
+        let libraryStore;
         let saveTimer;
         let lastFingerprint = sceneFingerprint(scene.elements, scene.files);
         let drawDarkMode = !!persephone.theme.isDark;
@@ -376,6 +307,15 @@
                 appState: excalidrawApi.getAppState(),
                 files: excalidrawApi.getFiles(),
             };
+        }
+
+        const serializeScene = () => serializeAsJSON(scene.elements, scene.appState, scene.files, "local");
+
+        // The text of a save that still waits, taken out of its delay; nothing when none waits.
+        function takeWaitingSave() {
+            if (saveTimer === undefined) return undefined;
+            cancelScheduledSave();
+            return serializeScene();
         }
 
         function cancelScheduledSave() {
@@ -414,11 +354,8 @@
             lastFingerprint = fingerprint;
             cancelScheduledSave();
             saveTimer = setTimeout(() => {
-                saveTimer = undefined;
-                if (!hostAttached) return;
-                persephone.host.setContent(
-                    serializeAsJSON(scene.elements, scene.appState, scene.files, "local"),
-                );
+                const text = takeWaitingSave();
+                if (text !== undefined && hostAttached) persephone.host.setContent(text);
             }, 500);
         }
 
@@ -428,9 +365,7 @@
             const currentScene = getCurrentScene();
             scene = currentScene;
             lastFingerprint = sceneFingerprint(scene.elements, scene.files);
-            persephone.host.setContent(
-                serializeAsJSON(scene.elements, scene.appState, scene.files, "local"),
-            );
+            persephone.host.setContent(serializeScene());
         }
 
         function insertImage(dataUrl, mimeType, dimensions, options) {
@@ -506,6 +441,7 @@
                 applyExternalScene(parseExcalidrawContent(nextContent));
             })
             : () => {};
+        if (hostAttached) persephone.host.onFlush(takeWaitingSave);
 
         const model = {
             aiVision: {
@@ -748,7 +684,12 @@
             excalidrawApi = api;
             api.addFiles(Object.values(scene.files));
             api.updateScene({ elements: scene.elements, appState: scene.appState });
-            libraryLoadPromise = loadExistingLibrary(api);
+            libraryStore = createLibraryStore({
+                persephone,
+                restoreItems: restoreLibraryItems,
+                applyItems: (updater) => api.updateLibrary({ libraryItems: updater, merge: false }),
+            });
+            libraryLoadPromise = libraryStore.start();
             setTimeout(markEditorReady, 1000);
         }
 
@@ -852,7 +793,7 @@
                     onChange: scheduleHostWrite,
                     excalidrawAPI: adoptExcalidrawApi,
                     ...(libraryReturnUrl ? { libraryReturnUrl } : {}),
-                    onLibraryChange: handleLibraryChange,
+                    onLibraryChange: (items) => libraryStore?.onLibraryChange(items),
                     UIOptions: {
                         canvasActions: {
                             loadScene: false,
@@ -874,6 +815,7 @@
 
         window.addEventListener("beforeunload", () => {
             cancelScheduledSave();
+            libraryStore?.dispose();
             unsubscribe();
             unsubscribeReturn();
             unsubscribeTheme();

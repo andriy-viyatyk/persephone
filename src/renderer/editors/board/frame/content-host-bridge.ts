@@ -12,15 +12,25 @@ import type { BoardEditorModel } from "../BoardEditorModel";
 import { resolveBoardFileIcons } from "../board-file-icons";
 import { BoardFrameSession, type BoardFrameStamp } from "./BoardFrameSession";
 import { BoardFrameEndpoint } from "./BoardFrameEndpoint";
+import { BoardEditsFlush } from "./board-edits-flush";
 
 export class ContentHostBridge {
     private unsubscribe: (() => void) | undefined;
+
+    private readonly flush: BoardEditsFlush;
+    private detachFlush: (() => void) | undefined;
 
     constructor(
         private readonly model: BoardEditorModel,
         private readonly session: BoardFrameSession,
         private readonly endpoint: BoardFrameEndpoint,
-    ) { }
+    ) {
+        this.flush = new BoardEditsFlush(session, endpoint);
+    }
+
+    setFlushHandler({ registered }: BoardToHostEvents["content.flushHandler"]): void {
+        this.flush.setRegistered(registered);
+    }
 
     async filePath(
         _params: RequestParams<BoardToHostRequests, "filePath">,
@@ -62,6 +72,8 @@ export class ContentHostBridge {
     }
 
     start(): void {
+        this.detachFlush?.();
+        this.detachFlush = this.model.attachBoardEditsSource(this.flush.ask);
         this.unsubscribe?.();
         this.unsubscribe = this.model.subscribeBoardContent((content) => {
             if (!this.session.isAlive) return;
@@ -71,6 +83,8 @@ export class ContentHostBridge {
     }
 
     dispose(): void {
+        this.detachFlush?.();
+        this.detachFlush = undefined;
         this.unsubscribe?.();
         this.unsubscribe = undefined;
     }

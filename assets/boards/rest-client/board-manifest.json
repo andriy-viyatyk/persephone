@@ -3,8 +3,8 @@
   "name": "REST Client",
   "description": "The bundled REST Client editor.",
   "author": "Persephone",
-  "minBridgeVersion": "1.36.0",
-  "minAppVersion": "4.0.21",
+  "minBridgeVersion": "1.81.0",
+  "minAppVersion": "5.0.26",
   "permissions": {
     "execute": false,
     "service": false,

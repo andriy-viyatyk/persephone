@@ -31,6 +31,7 @@ import { t } from "../../../shared/i18n/t";
 import { ui } from "../ui";
 import { PageRestore } from "./PageRestore";
 import { PageLeave } from "./PageLeave";
+import { pullEditorsEdits } from "../../editors/content-host/remote-edits";
 import { RecoveryPlaceholder } from "./RecoveryPlaceholder";
 import { canCloseNormal, canSetPinSide } from "./page-tab-state";
 
@@ -793,6 +794,12 @@ export class PageModel implements IPageHost {
         }
         if (this.pinSide === "right") return false;
         if (this.restore.isRestoring) return true;
+        // A first edit that still waits in a frame does not show in `modified` yet.
+        const pull = pullEditorsEdits(this.editors);
+        if (pull) {
+            await pull;
+            if (this.pageDisposed) return false;
+        }
         // Panel-contributing editors first.
         for (const editor of this.editors) {
             if (editor.id === this._mainEditorId) continue;
@@ -849,6 +856,8 @@ export class PageModel implements IPageHost {
     /** Flush every editor; one failure does not stop the others, the first one is then thrown. The window-level
      *  descriptor is written by PagesPersistenceModel separately. */
     async saveState(): Promise<void> {
+        const pull = pullEditorsEdits(this.editors);
+        if (pull) await pull;
         const results = await Promise.allSettled(this.editors.map(async (e) => e.saveState?.()));
         const failed = results.find((result) => result.status === "rejected");
         if (failed) throw failed.reason;

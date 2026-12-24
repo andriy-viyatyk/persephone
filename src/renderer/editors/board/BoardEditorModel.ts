@@ -20,6 +20,7 @@ import { pipeForStoredSource } from "../../content/rebuild-pipe";
 import { decodePersephoneBoardLink } from "../../content/persephone-board-link";
 import { customEditorRegistry } from "../../api/boards/custom-editor-registry";
 import { boardEditorId } from "../../../shared/board/board-editor-id";
+import type { RemoteEditPull } from "../content-host/remote-edits";
 import type { BoardEditorId } from "../../../shared/editor-ids";
 import { isBoardContextSourceId } from "../base/editor-ids";
 import { hostOwnsPipe } from "../../../shared/board/board-manifest-queries";
@@ -178,6 +179,9 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
 
     /** Apply content written by a board frame when this board owns a content host. */
     applyBoardContent(_content: string): void { }
+
+    /** Register a frame that can be asked for text it still holds; a no-op without a content host. */
+    attachBoardEditsSource(_source: RemoteEditPull): () => void { return () => {}; }
 
     /** Save content owned by a board frame when this board owns a content host. */
     saveBoardContent(): void { }

@@ -10,6 +10,7 @@ import { ui } from "../ui";
 import type { PagesModel } from "./PagesModel";
 import type { PageModel } from "./PageModel";
 import { canBeginDetach, canDuplicateModel } from "./page-tab-state";
+import { pullEditorsEdits } from "../../editors/content-host/remote-edits";
 
 /*
  * Both ends of a page's move between windows, and Duplicate: the two ways a page is built again from
@@ -109,6 +110,9 @@ export class PageTransfer {
                 takeViewText();
                 await page.saveState();
                 if (!(await this.model.persistence.writeState())) throw new Error("The window state was not written.");
+                // Text typed into a frame during the writes.
+                const pull = pullEditorsEdits(page.editors);
+                if (pull) await pull;
                 if (this.model.query.findPage(page.id) !== page || !canBeginDetach(page)
                     || this.model.query.isRightPinned(page.id)) break;
                 takeViewText();
@@ -241,6 +245,7 @@ export class PageTransfer {
 
         // Flush unsaved content to the cache first: the copy restores from its own copy of it.
         await page.saveState();
+        if (this.model.query.findPage(pageId) !== page) return;
         const sourceDesc = page.getDescriptor();
         const newIds: string[] = [];
         let newPage: PageModel;

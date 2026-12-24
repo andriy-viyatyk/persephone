@@ -58,8 +58,8 @@ export function createFilesApi(deps: { mainPort: MainPortChannel }) {
         readFile(path: string, options?: { encoding?: "utf8" | "base64" | "binary" }): Promise<string | Uint8Array> {
             return mainPort.rpc("readFile", path, options?.encoding);
         },
-        writeFile(path: string, data: string | Uint8Array | ArrayBuffer, options?: { encoding?: "utf8" | "base64" | "binary" }): Promise<void> {
-            return mainPort.rpc("writeFile", path, data, options?.encoding);
+        writeFile(path: string, data: string | Uint8Array | ArrayBuffer, options?: { encoding?: "utf8" | "base64" | "binary"; expected?: string | null }): Promise<void> {
+            return mainPort.rpc("writeFile", path, data, options?.encoding, options?.expected);
         },
         trashFile(path: string): Promise<void> { return mainPort.rpc("trashFile", path); },
         registerTypeScriptProject(root: string): Promise<void> { return mainPort.rpc("registerTypeScriptProject", root); },

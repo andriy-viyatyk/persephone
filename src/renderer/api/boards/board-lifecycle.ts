@@ -343,6 +343,11 @@ class BoardLifecycle {
 async function releaseBoardFromPage(page: PageModel): Promise<boolean> {
     const editor = page.mainEditor;
     if (!editor) return true;
+    const pull = editor.contentHost?.remoteEdits.pull();
+    if (pull) {
+        await pull;
+        if (page.mainEditor !== editor) return false;
+    }
     if (editor.modified && !(await page.leave.ask(editor))) return false;
     page.detach(editor);
     await editor.dispose();

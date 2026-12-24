@@ -12,6 +12,7 @@ import { boardFileAccess } from "../../board/board-file-access";
 import { trashPath, trashRefusalText } from "../../os/file-trash";
 import { t } from "../../../shared/i18n/t";
 import { BoardRpcError, asBoardRpcError, fileAccessError } from "./errors";
+import { writeIfUnchanged } from "./conditional-write";
 import { ownerWindow, boardName } from "./context";
 import { toBytes } from "./file-bytes";
 import type { BoardBridgeConnection, BoardFolderCursor } from "../BoardBridgeConnection";
@@ -236,11 +237,18 @@ readFile: { handle: async (entry, requestedPath, rawEncoding) => {
         }
         return buf.toString(encoding);
     } },
-writeFile: { handle: async (entry, requestedPath, data, rawEncoding) => {
+writeFile: { handle: async (entry, requestedPath, data, rawEncoding, expected) => {
         let filePath: string;
         try { filePath = await boardFileAccess.authorize(entry.root, requestedPath, "write"); }
         catch (error: unknown) { throw fileAccessError(error); }
         const encoding = fileEncoding(rawEncoding);
+        if (expected !== undefined && expected !== null && typeof expected !== "string") {
+            throw new BoardRpcError("invalid-argument", "expected must be a string or null.");
+        }
+        // The comparison is on text, decoded as readFile decodes it.
+        if (expected !== undefined && encoding !== "utf8") {
+            throw new BoardRpcError("invalid-argument", "expected needs the utf8 encoding.");
+        }
         try {
             await boardFileAccess.authorize(entry.root, path.dirname(requestedPath), "write");
             await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
@@ -256,6 +264,7 @@ writeFile: { handle: async (entry, requestedPath, data, rawEncoding) => {
         const body = encoding === "binary"
             ? Buffer.from(toBytes(data))
             : Buffer.from((data as string) ?? "", encoding);
+        if (expected !== undefined) return writeIfUnchanged(checkedPath, body, expected);
         try { await fs.promises.writeFile(checkedPath, body); }
         catch (error: unknown) { throw fileAccessError(error); }
     } },

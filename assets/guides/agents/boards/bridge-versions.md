@@ -6,7 +6,15 @@ summary: "Which bridge version added each persephone.* member and manifest field
 
 # Boards — bridge version history and compatibility
 
+Bridge `1.82.0` adds the `expected` option to `persephone.writeFile()` (utf8 only): the file is replaced atomically only while it still holds that text (`null`: while it does not exist), else the call rejects with code `conflict`. Older versions ignore the option and overwrite, so a board that relies on it declares `minBridgeVersion: "1.82.0"`. See [files and app access](files-and-app-access.md).
+
+Bridge `1.81.0` adds `persephone.host.onFlush(callback)` for content-host boards: before Persephone saves, reloads, switches, closes or moves the document, it asks the board for text that still waits. Declare `minBridgeVersion: "1.81.0"`, or call `persephone.host.onFlush?.(…)` in a board that also runs in older versions. See **Delayed writes** in [lifecycle and UI](lifecycle-and-ui.md).
+
+Bridge `1.80.0` makes `persephone.content.open()` follow the board's network permission and the page's session for HTTP(S) links, and the board's file access for Mneme documents. `window.persephone` itself is unchanged, so no `minBridgeVersion` is needed.
+
 Bridge `1.79.0` makes pages opened out of an Incognito or Tor page session only: nothing about them is saved to disk. `persephone.call()` refuses the ones that come from a page the user opened, with the `private-page` error. `window.persephone` itself is unchanged, so no `minBridgeVersion` is needed.
+
+Bridge `1.78.0` adds optional full-quality 48 kHz stereo capture to `audio@1`. `window.persephone` itself is unchanged.
 
 Bridge `1.77.0` adds the `csvHeaderRow` option to `persephone.openContent()`: with `editor: "grid-csv"`, `csvHeaderRow: true` makes the new grid page take its column names from the first CSV row. Older versions ignore the option and show that row as data, so a board can pass it without declaring `minBridgeVersion`.
 

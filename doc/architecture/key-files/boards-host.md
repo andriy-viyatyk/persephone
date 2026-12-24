@@ -21,6 +21,7 @@ Main-process side of boards: protocol, frames, ports, module service, node-scrip
 | Board `call` routing: main answers `guides`, rejects `main` and `windows`, forwards the rest; renderer rechecks trust | `/src/main/board-host/rpc/main-owned-call.ts`, `/src/ipc/board-bridge/port-protocol.ts` |
 | Board tree refresh RPC (authorizes in the caller renderer, then refreshes matching trees in normal app windows) | `/src/main/board-host/rpc/refresh-tree.ts`, `/src/renderer/editors/explorer/explorer-tree-refresh.ts` |
 | Board RPC domains and dispatch (typed handler table assembled from app, file, watch, service, session, terminal, capability and storage parts; permission and live-frame checks) | `/src/main/board-host/rpc/table.ts`, `/src/main/board-host/rpc/` |
+| Conditional board file write (the expected option): one queue per file, compare the text, replace atomically | `/src/main/board-host/rpc/conditional-write.ts` |
 | Board terminal RPC (execute-or-service grant, live-frame and grant rechecks, renderer terminal-setting lookup and launch validation) | `/src/main/board-host/rpc/terminal.ts`, `/src/main/board-host/rpc/dispatch.ts` |
 | Board link-handler target-window selection (reuse focused board pages across windows; reserve a caller window for concurrent cold opens) | `/src/main/board/board-link-window-router.ts` |
 | Board log writer for `ui.log`: one path resolver and serialized writer, size-capped | `/src/main/board/board-log.ts` |

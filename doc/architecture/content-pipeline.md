@@ -446,7 +446,8 @@ and the knowledge of what the source holds are kept beside it. Four rules hold f
   (`SourceSync.queue`). No dialog is open inside the queue.
 - An editor that writes into the host late (debounce) overrides
   `TextHostEditorModel.flushPendingEdits()`. It is called before a save, a reload and an encryption
-  change.
+  change. Text held in another frame is asked for first, through `TextFileModel.remoteEdits`
+  (see [the content bridge](editors.md#custom-editor-boards)).
 - An unlocked encrypted document never reaches the disk as plain text.
 
 ### Drafts

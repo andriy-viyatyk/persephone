@@ -13,7 +13,7 @@
       "default": ""
     }
   ],
-  "minBridgeVersion": "1.36.0",
+  "minBridgeVersion": "1.82.0",
   "languages": { "folder": "lang", "default": "en" },
   "permissions": {
     "execute": false,
@@ -21,7 +21,7 @@
     "fileSystem": "full",
     "openExternal": false,
     "appScripting": true,
-    "network": false,
+    "network": "internet",
     "clipboardRead": false,
     "camera": false,
     "microphone": false,

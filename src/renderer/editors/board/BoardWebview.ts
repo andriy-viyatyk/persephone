@@ -50,7 +50,7 @@ export class BoardWebview extends VanillaView<BoardWebviewProps> {
         });
         const endpoint = new BoardFrameEndpoint(this.session, {
             retireError: (method, reason) => {
-                if (method === "save") return new Error(RETIRE_MESSAGES[reason].save);
+                if (method === "save" || method === "content.flush") return new Error(RETIRE_MESSAGES[reason].save);
                 if (method === "aiVision.request") return new Error(RETIRE_MESSAGES[reason].aiVision);
                 const [code, text] = RETIRE_MESSAGES[reason].capability;
                 return new CapabilityError(code, text);

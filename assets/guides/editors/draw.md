@@ -46,8 +46,15 @@ zoom, libraries, and canvas controls.
 ## Libraries
 
 Use Excalidraw's **Library** controls to browse for a `.excalidrawlib` library. When you return to
-Persephone, confirm before adding it; accepted items are merged with your existing library.
+Persephone, confirm before adding it; accepted items are merged with your existing library. A library
+download is limited to 10 MB, and local or private network addresses are refused.
 Configure the location at **Settings → Editors → Excalidraw → Library folder**.
+
+There is one library for all drawings and windows. An item that you add or remove appears or
+disappears in the other open drawings, and an open drawing follows changes of the library folder and
+of the setting. A library file that cannot be read (locked, damaged, or in a folder that cannot be
+reached) is never replaced: Persephone reports it, and saves your new items when it can be read
+again. Keep the drawing open until then, because unsaved items are lost when you close it.
 
 ## Scripting
 

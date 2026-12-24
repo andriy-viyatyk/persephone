@@ -55,6 +55,32 @@ file content and file saving.
   saves automatically (no board code). The board and Monaco share one host, so they switch back and
   forth on the same file with no reload. On a plain board `getContent`/`getLanguage` reject and a
   registered `onContentChange` never fires.
+
+  **Delayed writes.**
+
+  A board that waits before `host.setContent()` (debouncing, costly serializing) registers
+  `host.onFlush(callback)` in its **main** view (bridge 1.81.0), or the last edit can be lost.
+  Persephone calls it before it saves, reloads, switches the editor, closes or moves the document.
+  Return the document text, or `undefined` when nothing waits; a promise is allowed. Persephone
+  waits at most 2 seconds, then goes on. The call returns an unsubscribe function, and the last
+  registration wins.
+
+  ```js
+  let timer;
+  function onEdit() {
+      clearTimeout(timer);
+      timer = setTimeout(() => { timer = undefined; persephone.host.setContent(serialize()); }, 500);
+  }
+  persephone.host.onFlush?.(() => {
+      if (timer === undefined) return undefined; // nothing waits
+      clearTimeout(timer);
+      timer = undefined;
+      return serialize();
+  });
+  ```
+
+  Declare `minBridgeVersion: "1.81.0"`; the `?.` is for a board that must also run in an older
+  Persephone.
 - `persephone.setStatusText(text)` — set the text shown in the board's footer bar (the status
   bar that also shows the pipe status, and for a content-host board the provider/encoding), e.g. a
   Todo board's `"12 items"` count. Call it from the board's **main** view; `""` clears it. Every

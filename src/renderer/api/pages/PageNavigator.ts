@@ -83,7 +83,13 @@ async function leaveThen(
     for (;;) {
         if (!wanted()) return false;
         const editor = page.mainEditor;
-        if (!editor || editor.survivesNavigation(sourceLink) || page.leave.covers(editor)) break;
+        if (!editor || editor.survivesNavigation(sourceLink)) break;
+        const pull = editor.contentHost?.remoteEdits.pull();
+        if (pull) {
+            await pull;
+            if (!wanted() || page.mainEditor !== editor) continue;
+        }
+        if (page.leave.covers(editor)) break;
         if (!(await page.leave.confirmLeave(editor))) return false;
     }
     await attach();

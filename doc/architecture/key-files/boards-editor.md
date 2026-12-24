@@ -4,8 +4,8 @@ The board editor and its frames, the tool editors and the bundled boards. Design
 
 | Purpose | Files |
 |---|---|
-| Bundled Excalidraw board (manifest, board bootstrap, library downloader, and committed prebuilt vendor `lib/`) | `/assets/boards/excalidraw/` |
-| Bundled REST Client board (manifest, request/response model, views, and board guide) | `/assets/boards/rest-client/` |
+| Bundled Excalidraw board (manifest, board bootstrap, shared library store `src/library-store.js`, and committed prebuilt vendor `lib/`) | `/assets/boards/excalidraw/` |
+| Bundled REST Client: `collection-document.js` (parse, ids, save), `rest-client-model.js` (run, view state), `request-tree-*.js` (panel) | `/assets/boards/rest-client/` |
 | Bundled Terminal board (manifest, runtime, and shipped language packs) | `/assets/boards/terminal/` |
 | Canonical board authoring guide (also filtered into new blank boards at scaffold time) | `/assets/guides/agents/boards/`, `/assets/guides/agents/boards/index.md` |
 | Toolset authoring guide (manifest, stdin/stdout contract, `.env`, requirements) | `/assets/tool-template/CLAUDE.md` |
@@ -42,6 +42,7 @@ The board editor and its frames, the tool editors and the bundled boards. Design
 | Board host-frame router and bridges: trust and permission gates, content, state, source, settings, vars, chrome, fetch, working folder | `/src/renderer/editors/board/frame/board-host-router.ts`, `/src/renderer/editors/board/frame/working-folder-bridge.ts`, `/src/renderer/editors/board/frame/` |
 | Board frame request/reply endpoint (shared pending-request correlation, generation checks, typed handlers, event dispatch) | `/src/renderer/editors/board/frame/BoardFrameEndpoint.ts` |
 | Board frame session (one iframe's generation, host registration, port handshake, current-frame checks, and reason-specific retirement) | `/src/renderer/editors/board/frame/BoardFrameSession.ts`, `/src/renderer/editors/board/frame/board-frame-retire-messages.ts` |
+| Asking a board frame for its unhanded text (`content.flush`): registration, 2 s limit, no new request while one is overdue | `/src/renderer/editors/board/frame/board-edits-flush.ts` |
 | Board page-title bridge (trusted main-frame title requests, host-frame routing and page-title state) | `/src/renderer/editors/board/frame/page-title-bridge.ts`, `/src/renderer/editors/board/model/BoardPageTitle.ts` |
 | Board settings frame routing: per-board reads and change pushes of `persephone.settings` | `/src/renderer/editors/board/frame/settings-and-vars-bridge.ts` |
 | Board editor factory `createBoardEditor` and `boardModule`, for plain, file, folder and restore construction | `/src/renderer/editors/board/index.ts` |

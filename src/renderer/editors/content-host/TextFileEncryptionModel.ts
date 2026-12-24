@@ -118,11 +118,21 @@ export class TextFileEncryptionModel {
         return this.model.source.queue.run(async () => {
             for (;;) {
                 if (this.model.io.isDisposed) return false;
+                const pull = this.model.remoteEdits.pull();
+                if (pull) {
+                    await pull;
+                    if (this.model.io.isDisposed) return false;
+                }
                 this.model.flushPendingEdits();
                 const now = takeSnapshot(this.model.state.get());
                 try {
                     const next = await compute(now);
                     if (this.model.io.isDisposed) return false;
+                    const late = this.model.remoteEdits.pull();
+                    if (late) {
+                        await late;
+                        if (this.model.io.isDisposed) return false;
+                    }
                     this.model.flushPendingEdits(); // typed during `compute`
                     if (!isCurrent(now, this.model.state.get())) continue;
                     if (!next) return false;

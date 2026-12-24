@@ -14,6 +14,7 @@ import { TextFileEncryptionModel } from "./TextFileEncryptionModel";
 import { TextFileIOModel } from "./TextFileIOModel";
 import { TextFileActionsModel } from "./TextFileActionsModel";
 import { documentKind } from "./document-state";
+import { RemoteEdits } from "./remote-edits";
 import { SourceSync, type SaveProblemMode, type SourceStamp } from "./SourceSync";
 import type { HostDescriptor } from "../../../shared/persistence";
 import type { IContentPipe } from "../../api/types/io.pipe";
@@ -110,6 +111,9 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
     }
 
     private readonly pendingEditsHooks = new Set<() => void>();
+
+    /** Text held in another frame: asked for before a step that flushes, reads or gives away the document. */
+    readonly remoteEdits = new RemoteEdits();
 
     /**
      * A hook of an editor that holds text of this document; during a switch both editors have one.

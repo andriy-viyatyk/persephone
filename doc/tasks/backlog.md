@@ -313,6 +313,14 @@ written; the doc carries the research notes.
 - [ ] **Link Script Library accepts a relative path** and creates it under the app's working folder.
 - [ ] **`assets/guides/scripting/api/ui.md` shows `addScreenLock` and `createProgress` as synchronous**; both return a promise.
 
+### Follow-ups from EPIC-272 (bundled boards)
+
+- [ ] **Published content boards use `persephone.host.onFlush()`** (repository `persephone-boards`): `notebook`, `todo` and `force-graph` write
+  their content 300 ms after the last edit, so Ctrl+S, close or an editor switch in that time misses it. Each needs one registration that
+  returns the waiting text, and `minBridgeVersion` 1.81.0. `drawio-viewer` only reads.
+- [ ] **A board cannot keep a drawing open for an unsaved library item:** items added while the Excalidraw library cannot be read are lost when the
+  drawing closes; a content board has no question for data that is not its document.
+
 ### Follow-ups from EPIC-271 (private pages)
 
 The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.md#5-proposed-roadmap), items 1.5 and 1.6.

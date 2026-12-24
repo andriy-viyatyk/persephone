@@ -8,6 +8,7 @@ import { Subscription } from "../../core/state/events";
 import { CONTENT_HOST_TRAIT, type IContentHostTrait } from "./editor-traits";
 import type { EditorModelInstance as EditorModel, EditorRestoreOptions, EditorStateBase } from "./EditorModel";
 import { TextFileModel } from "../content-host/TextFileModel";
+import type { RemoteEditPull } from "../content-host/remote-edits";
 
 export interface ContentHostSlotOwner<T extends EditorStateBase = EditorStateBase> {
     readonly editorId: string;
@@ -39,6 +40,8 @@ export interface ContentHostSlotOptions<T extends EditorStateBase = EditorStateB
     readonly onHostStateChanged?: (host: TextFileModel) => void;
     /** Writes the editor's still-pending text into the host. Synchronous. */
     readonly flushPendingEdits?: () => void;
+    /** Asks for text the editor holds in another frame; see `remote-edits.ts`. */
+    readonly pullRemoteEdits?: RemoteEditPull;
 }
 
 export interface ContentHostTransferOptions {
@@ -102,6 +105,8 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         this.teardownSubscriptions();
         const flush = this.options.flushPendingEdits;
         if (flush) this.registerSubscription(host.addPendingEditsHook(() => flush()));
+        const pull = this.options.pullRemoteEdits;
+        if (pull) this.registerSubscription(host.remoteEdits.add(pull));
         this.registerSubscription(host.state.subscribe(() => {
             this.owner.descriptorChanged.send(undefined);
             this.options.onHostStateChanged?.(host);
@@ -151,6 +156,8 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         this.loanUnsubs = [host.state.subscribe(() => this.owner.descriptorChanged.send(undefined))];
         const flush = this.options.flushPendingEdits;
         if (flush) this.loanUnsubs.push(host.addPendingEditsHook(() => flush()));
+        const pull = this.options.pullRemoteEdits;
+        if (pull) this.loanUnsubs.push(host.remoteEdits.add(pull));
         return host;
     }
 

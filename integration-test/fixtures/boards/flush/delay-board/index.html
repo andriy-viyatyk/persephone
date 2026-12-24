@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Delay Flush Fixture</title></head>
+<body>
+<textarea id="text" rows="8" cols="60"></textarea>
+<script>
+const host = window.persephone.host;
+const box = document.getElementById("text");
+let timer;
+// "ok": returns what waits. "same": always returns the text. "late": answers after 3 s.
+// "slow": takes the text and answers after 1 s; with nothing to take it answers at once. "hang": never answers.
+window.mode = "ok";
+function cancel() { clearTimeout(timer); timer = undefined; }
+function take() {
+    if (timer === undefined) return undefined;
+    cancel();
+    return box.value;
+}
+// The edit waits 60 s, so only the flush can hand it over during a test.
+box.addEventListener("input", () => {
+    cancel();
+    timer = setTimeout(() => { timer = undefined; host.setContent(box.value); }, 60000);
+});
+host.onContentChange((content) => { cancel(); box.value = content; });
+host.getContent().then((content) => { box.value = content; });
+window.unflush = host.onFlush?.(async () => {
+    if (window.mode === "same") return box.value;
+    if (window.mode === "late" || window.mode === "slow") {
+        const text = take();
+        const delay = window.mode === "late" ? 3000 : text === undefined ? 0 : 1000;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        return text;
+    }
+    if (window.mode === "hang") {
+        setInterval(() => console.log("flush fixture is alive"), 200);
+        return new Promise(() => {});
+    }
+    return take();
+});
+</script>
+</body>
+</html>

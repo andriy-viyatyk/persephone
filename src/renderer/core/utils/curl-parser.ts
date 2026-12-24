@@ -37,11 +37,15 @@ export function parseHttpRequest(text: string): ParsedHttpRequest | null {
 function parseCurl(text: string): ParsedHttpRequest | null {
     try {
         // Normalize: remove line continuations (bash \ and cmd ^)
-        const normalized = text
-            .replace(/\^\n/g, " ")
-            .replace(/\\\n/g, " ")
-            .replace(/\^"/g, '"')
-            .replace(/\^\^/g, "^");
+        const normalized = /^curl\s+(\^\r?\n\s*)?\^"/i.test(text)
+            // Read as cmd.exe does: ^ + 2 line breaks is a line break, ^ + 1 continues the line, ^x is x.
+            ? text.replace(/\r\n/g, "\n").replace(/\^(\n\n|\n([\s\S])|[\s\S])/g,
+                (_, rest, first) => rest === "\n\n" ? "\n" : first ?? rest)
+            : text
+                .replace(/\^\n/g, " ")
+                .replace(/\\\n/g, " ")
+                .replace(/\^"/g, '"')
+                .replace(/\^\^/g, "^");
 
         const tokens = tokenize(normalized);
         if (tokens.length < 2 || tokens[0].toLowerCase() !== "curl") return null;
@@ -60,6 +64,7 @@ function parseCurl(text: string): ParsedHttpRequest | null {
                 i++;
                 if (i < tokens.length) {
                     const colonIdx = tokens[i].indexOf(":");
+                    if (colonIdx < 0 && tokens[i].endsWith(";")) headers[tokens[i].slice(0, -1).trim()] = "";
                     if (colonIdx > 0) {
                         const key = tokens[i].substring(0, colonIdx).trim();
                         const value = tokens[i].substring(colonIdx + 1).trim();

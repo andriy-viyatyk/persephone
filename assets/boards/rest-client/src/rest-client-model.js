@@ -1,5 +1,6 @@
 import { createDefaultRequest } from "./rest-client-types.js";
-import { serializeRestClientData } from "./rest-client-serializer.js";
+import { CollectionDocument } from "./collection-document.js";
+import { RequestTreeHost } from "./request-tree-channel.js";
 import { ResponseCache } from "./response-cache.js";
 import { CONTENT_TYPES } from "./http-constants.js";
 import { executeRequest } from "./request-execution.js";
@@ -19,51 +20,8 @@ function setContentType(headers, value) {
     else headers.push({ key: "Content-Type", value, enabled: true });
 }
 
-/** @typedef {import("./rest-client-types.js").RestClientData} RestClientData */
-
-function parseContent(content) {
-    const parsed = JSON.parse(content);
-    if (!parsed || parsed.type !== "rest-client" || !Array.isArray(parsed.requests)) {
-        throw new Error(t("errors.notCollection"));
-    }
-    return parsed;
-}
-
-function applyOperation(requests, operation) {
-    switch (operation.type) {
-        case "add":
-            return requests.some(request => request.id === operation.request.id)
-                ? requests
-                : [...requests, operation.request];
-        case "update":
-            return requests.map(request => request.id === operation.id
-                ? { ...request, ...operation.changes }
-                : request);
-        case "delete":
-            return requests.filter(request => request.id !== operation.id);
-        case "deleteCollection":
-            return requests.filter(request => request.collection !== operation.collection);
-        case "move": {
-            const movedIndex = requests.findIndex(request => request.id === operation.fromId);
-            const targetIndex = requests.findIndex(request => request.id === operation.toId);
-            if (movedIndex < 0 || movedIndex === targetIndex) return requests;
-            const next = [...requests];
-            const [moved] = next.splice(movedIndex, 1);
-            if (operation.collection !== undefined) moved.collection = operation.collection;
-            if (targetIndex < 0) next.push(moved);
-            else next.splice(targetIndex > movedIndex ? targetIndex - 1 : targetIndex, 0, moved);
-            return next;
-        }
-        default:
-            return requests;
-    }
-}
-
 export class RestClientModel {
-    /** @type {RestClientData} */
-    data = { type: "rest-client", requests: [createDefaultRequest()] };
     selectedRequestId = "";
-    error = "";
     hasContentHost = false;
     loaded = false;
     headersMode = "Table";
@@ -74,19 +32,24 @@ export class RestClientModel {
     responseCache;
     #listeners = new Set();
     #unsubscribeContent = null;
-    #unsubscribeState = null;
-    #saveTimer;
-    #pendingOperations = [];
+    #unsubscribeFlush = null;
     #disposed = false;
-    #permanentlyDisposed = false;
-    #saveQueue = Promise.resolve();
+    #shownId;
     #requestController;
 
     /** @param {typeof persephone} bridge */
     constructor(bridge) {
         this.bridge = bridge;
         this.responseCache = new ResponseCache(bridge);
+        this.document = new CollectionDocument({
+            write: text => (this.hasContentHost ? bridge.host.setContent(text) : undefined),
+            warn: () => bridge.notify(t("errors.saveCollection"), "warning"),
+        });
+        this.tree = new RequestTreeHost(bridge, this);
     }
+
+    get data() { return { type: "rest-client", requests: this.document.requests }; }
+    get error() { return this.document.error; }
 
     async openRequestIntent(intent) {
         if (!intent || intent.id !== "http.request.open" || intent.version !== 1) {
@@ -143,15 +106,8 @@ export class RestClientModel {
             else if (contentType.includes("javascript")) request.bodyLanguage = "javascript";
         }
 
-        const data = { type: "rest-client", requests: [request] };
-        await this.bridge.host.setContent(serializeRestClientData(data));
-        this.data = data;
-        this.selectedRequestId = request.id;
-        this.error = "";
-        this.bridge.state.merge({ selectedRequestId: request.id });
-        this.#pruneCachedRequests();
-        this.#restoreSelectedResponse();
-        this.#notify();
+        await this.document.replace([request]);
+        this.#sync({ selectId: request.id });
     }
 
     subscribe(listener) {
@@ -163,84 +119,52 @@ export class RestClientModel {
         for (const listener of this.#listeners) listener(this);
     }
 
-    async load({ initializeState = false } = {}) {
-        if (initializeState) {
-            this.bridge.state.init({ selectedRequestId: null }, { restorableKeys: ["selectedRequestId"] });
-        }
-        let content;
+    async load() {
+        this.bridge.state.init({ selectedRequestId: null }, { restorableKeys: ["selectedRequestId"] });
+        // Subscribed before the first read, so that no change falls between them.
+        this.#unsubscribeContent = this.bridge.host.onContentChange(content => {
+            if (this.document.receive(content)) this.#sync();
+        });
+        let content = "";
         try {
             content = await this.bridge.host.getContent();
             this.hasContentHost = true;
         } catch {
-            // Standalone boards have no content host; keep their default request in memory.
+            // Standalone boards have no content host; keep their requests in memory.
             this.hasContentHost = false;
         }
-        if (this.hasContentHost) {
-            try {
-                if (content.trim()) this.data = parseContent(content);
-                this.error = "";
-            } catch (error) {
-                this.error = error?.message || t("errors.notCollection");
-            }
-        }
+        this.document.receive(content);
+        if (this.hasContentHost) this.#unsubscribeFlush = this.bridge.host.onFlush(() => this.document.flush());
 
         const sharedState = await this.bridge.state.get();
-        this.selectedRequestId = sharedState.selectedRequestId || this.data.requests[0]?.id || "";
-        this.#selectFirst();
         await this.responseCache.load();
-        this.#pruneCachedRequests();
+        this.#sync({ selectId: sharedState.selectedRequestId });
         this.#restoreSelectedResponse();
-        this.#unsubscribeState = this.bridge.state.onChange(state => {
-            if (state.selectedRequestId !== this.selectedRequestId) {
-                this.selectedRequestId = state.selectedRequestId || "";
-                this.#selectFirst();
-                this.#restoreSelectedResponse();
-                this.#notify();
-            }
-        });
-        if (this.hasContentHost) {
-            this.#unsubscribeContent = this.bridge.host.onContentChange(content => this.#onContentChange(content));
-        }
         this.loaded = true;
         this.#notify();
+        this.tree.start(await this.bridge.state.get());
     }
 
-    #onContentChange(content) {
-        try {
-            const next = parseContent(content);
-            const requests = this.#pendingOperations.reduce((items, operation) => applyOperation(items, operation), next.requests);
-            // The echo of this board's own save changes nothing on screen; re-rendering it would
-            // rebuild the editor under the user's cursor and drop focus from the field being typed in.
-            if (!this.error && this.#matchesCurrent({ ...next, requests })) return;
-            this.data = { ...next, requests };
-            this.error = "";
-            this.#selectFirst();
+    /** The one refresh path after every change of the document or the selection. */
+    #sync({ selectId = this.selectedRequestId, notify = true } = {}) {
+        const before = this.#shownId;
+        const requests = this.data.requests;
+        // Against text that cannot be read the selection and the cache stay as they are.
+        if (!this.error) {
+            this.selectedRequestId = requests.some(request => request.id === selectId) ? selectId : requests[0]?.id ?? "";
             this.#pruneCachedRequests();
-            this.#restoreSelectedResponse();
-            if (this.#pendingOperations.length) this.#scheduleContentSave();
-        } catch (error) {
-            this.error = error?.message || t("errors.notCollection");
         }
-        this.#notify();
-    }
-
-    #matchesCurrent(data) {
-        return serializeRestClientData(data) === serializeRestClientData(this.data);
-    }
-
-    #selectFirst() {
-        if (!this.data.requests.some(request => request.id === this.selectedRequestId)) {
-            this.selectedRequestId = this.data.requests[0]?.id ?? "";
-            this.bridge.state.merge({ selectedRequestId: this.selectedRequestId || null });
-        }
+        if (this.selectedRequestId !== before) this.#restoreSelectedResponse();
+        if (notify && this.loaded) this.#notify();
+        this.tree.publish();
     }
 
     selectRequest(id) {
-        if (!this.data.requests.some(request => request.id === id)) return;
-        this.bridge.state.merge({ selectedRequestId: id });
+        if (this.data.requests.some(request => request.id === id)) this.#sync({ selectId: id });
     }
 
     #restoreSelectedResponse() {
+        this.#shownId = this.selectedRequestId;
         const cached = this.responseCache.get(this.selectedRequestId);
         this.response = cached?.response ?? null;
         this.responseTime = cached?.responseTime ?? 0;
@@ -257,23 +181,8 @@ export class RestClientModel {
         return this.data.requests.find(request => request.id === this.selectedRequestId) ?? null;
     }
 
-    #commit(operation, { selectId } = {}) {
-        const previousRequests = this.data.requests;
-        this.data = { ...this.data, requests: applyOperation(previousRequests, operation) };
-        if (operation.type === "delete") this.responseCache.delete(operation.id);
-        if (operation.type === "deleteCollection") this.#pruneCachedRequests();
-        if (selectId !== undefined) {
-            this.selectedRequestId = selectId;
-            this.bridge.state.merge({ selectedRequestId: selectId || null });
-            this.#restoreSelectedResponse();
-        } else if (!this.data.requests.some(request => request.id === this.selectedRequestId)) {
-            this.selectedRequestId = this.data.requests[0]?.id ?? "";
-            this.bridge.state.merge({ selectedRequestId: this.selectedRequestId || null });
-            this.#restoreSelectedResponse();
-        }
-        this.#pendingOperations.push(operation);
-        this.#notify();
-        this.#scheduleContentSave();
+    #commit(operation, options) {
+        if (this.document.apply(operation)) this.#sync(options);
     }
 
     addRequest(name, collection) {
@@ -284,13 +193,8 @@ export class RestClientModel {
     }
 
     updateSelected(changes, { notify = true } = {}) {
-        const selectedId = this.selectedRequestId;
-        if (!selectedId || this.error) return;
-        const operation = { type: "update", id: selectedId, changes };
-        this.data = { ...this.data, requests: applyOperation(this.data.requests, operation) };
-        this.#pendingOperations.push(operation);
-        if (notify) this.#notify();
-        this.#scheduleContentSave();
+        if (!this.selectedRequestId) return;
+        this.#commit({ type: "update", id: this.selectedRequestId, changes }, { notify });
     }
 
     updateRequest(id, changes) { this.#commit({ type: "update", id, changes }); }
@@ -393,7 +297,7 @@ export class RestClientModel {
         this.#notify();
         const result = await executeRequest(copyRequest(request), this.#requestController.signal);
         this.#requestController = undefined;
-        if (this.#permanentlyDisposed || this.#disposed || isDisposed()) return copyResponse(result.response);
+        if (this.#disposed || isDisposed()) return copyResponse(result.response);
         this.responseCache.set(request.id, result);
         if (this.selectedRequestId === request.id) {
             this.response = result.response;
@@ -446,48 +350,12 @@ export class RestClientModel {
         this.#commit({ type: "move", fromId, toId, collection });
     }
 
-    #scheduleContentSave() {
-        if (!this.hasContentHost || this.#disposed) return;
-        clearTimeout(this.#saveTimer);
-        this.#saveTimer = setTimeout(() => { void this.#flushContentOperations(); }, 500);
-    }
-
-    #flushContentOperations() {
-        if (!this.#pendingOperations.length || this.#disposed) return this.#saveQueue;
-        const operations = this.#pendingOperations.splice(0);
-        this.#saveQueue = this.#saveQueue.then(async () => {
-            const currentContent = await this.bridge.host.getContent();
-            const latest = currentContent.trim() ? parseContent(currentContent) : { type: "rest-client", requests: [] };
-            const requests = operations.reduce((items, operation) => applyOperation(items, operation), latest.requests);
-            const data = { ...latest, requests };
-            const serialized = serializeRestClientData(data);
-            if (serialized !== currentContent) await this.bridge.host.setContent(serialized);
-            // Edits typed while this save was in flight are still pending; keep them in view.
-            const current = { ...data, requests: this.#pendingOperations.reduce((items, operation) => applyOperation(items, operation), data.requests) };
-            // Saving only what is already on screen must not re-render (see #onContentChange).
-            if (this.#matchesCurrent(current)) return;
-            this.data = current;
-            this.#selectFirst();
-            this.#pruneCachedRequests();
-            this.#restoreSelectedResponse();
-            this.#notify();
-        }).catch(error => {
-            this.#pendingOperations.unshift(...operations);
-            this.bridge.notify(error?.message || t("errors.saveCollection"), "warning");
-        });
-        return this.#saveQueue;
-    }
-
     dispose() {
-        this.#permanentlyDisposed = true;
         this.#disposed = true;
         this.#unsubscribeContent?.();
-        this.#unsubscribeState?.();
-        clearTimeout(this.#saveTimer);
-        if (this.#pendingOperations.length) {
-            this.#disposed = false;
-            void this.#flushContentOperations().finally(() => { this.#disposed = true; });
-        }
+        this.#unsubscribeFlush?.();
+        this.document.dispose();
+        this.tree.dispose();
         this.responseCache.dispose();
         this.#listeners.clear();
     }

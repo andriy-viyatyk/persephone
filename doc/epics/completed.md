@@ -1,3 +1,18 @@
+## EPIC-272 — Bundled boards keep what the user typed (code review round two)
+
+Completed 2026-12-24. Roadmap item 0.3 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BRD-B1 to BRD-B5, BRD-B9 and BRD-B22, with
+BRD-1 and the document half of BRD-2. The host asks a content board for its last edits (`persephone.host.onFlush`, `RemoteEdits`, at most 2 seconds)
+before a save, close, reload, switch or move; `CollectionDocument` is the one owner of a REST collection, and the Requests panel only draws and sends
+commands; `library-store.js` merges the shared Excalidraw library and writes it with the conditional `writeFile`; libraries install through
+`persephone.fetch` with `network: "internet"`; a copied `cmd` command is quoted for curl and for `cmd.exe`. Bridge `1.81.0` and `1.82.0`; five new
+messages in every pack of the REST Client. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6.
+New and rewritten UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-272.md).
+
+- [x] US-2554: content boards hand over their last edits.
+- [x] US-2555: REST Client, one owner of the document.
+- [x] US-2556: the Excalidraw library is shared, not overwritten.
+- [x] US-2557: "Copy as cURL (cmd)" is safe to paste.
+
 ## EPIC-271 — Private pages stay private (code review round two)
 
 Completed 2026-12-24. Roadmap item 0.2 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BRW2-B1, BRW2-B2, BRW2-B3, BRW2-B6,

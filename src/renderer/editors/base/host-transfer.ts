@@ -42,6 +42,15 @@ export async function transferHostInto(
         // The old editor's own restore would adopt the host again after the transfer. A rejected
         // restore is a failed switch too: `next` is disposed and no host was taken.
         if (page.restore.isRestoring) await page.restore.ready;
+        const pull = oldEditor?.contentHost?.remoteEdits.pull();
+        if (pull) {
+            await pull;
+            if (closed || page.isInert || page.mainEditor !== mainAtStart) {
+                unwatch();
+                await disposeFailed(next); // it holds no host yet
+                return;
+            }
+        }
         host = oldEditor?.contentHost ?? null;
         stamp = host?.state.get().editor;
         if (oldEditor) next.switchFrom(oldEditor);
@@ -49,13 +58,16 @@ export async function transferHostInto(
         await next.restore();
         if (page.isInert) throw new Error("The page cannot take a new editor.");
     } catch (error) {
+        unwatch();
         returnDocument();
         await disposeFailed(next);
         if (!closed) page.state.update((state) => { state.version++; });
         throw error;
-    } finally {
-        unwatch();
     }
+    // The old editor's view is still mounted: the user can have typed during `restore`.
+    const late = host && took() ? host.remoteEdits.pull() : undefined;
+    if (late) await late; // never rejects; the page can close during it
+    unwatch();
     if (closed) {
         await next.dispose();
         return;

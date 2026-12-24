@@ -53,6 +53,10 @@ guide](../../assets/guides/agents/boards/bridge.md).
   `BoardHostRouter` applies trust and permission gates before delegating to feature bridges. `BoardWebview` remains
   the native iframe view, while frame and model collaborators own protocol handlers and per-frame state. This
   private protocol ships with the shim and renderer and does not alter `window.persephone`.
+- `writeFile` with the `expected` option is a conditional write for a file that several frames or windows change:
+  `board-host/rpc/conditional-write.ts` queues the writes of one path, compares the file's text with `expected`
+  (`null`: no file) and replaces it atomically, else fails with `conflict`. A locked or unreadable file fails and is
+  not replaced. The caller reads, merges and retries.
 - `execute(commandLine, opts)` — thin client over `command-runner.ts` in the main process. Returns an
   `IExecuteHandle` (buffered: `getText`/`getJson`/`getBytes`; streaming: `on("stdout"|"stderr"|"exit"|"error")`,
   `write`, `kill`). `opts.name` gives a job a caller-chosen name — the re-association key for `getJobs()` (below).
