@@ -137,9 +137,12 @@ the URL.
 
 | Adapter | Detects | Owner |
 |--------|---------|---------------|
-| cURL/fetch auxiliary parser | `curl ` or `fetch(` prefix | `parsers.ts` |
+| cURL/fetch auxiliary parser | `looksLikeHttpCommand()` (`shared/http-command/`) | `parsers.ts` |
 | Registered scheme dispatcher | Platform schemes such as `https://`, `data:`, `mneme://`, `persephone-guide://`, `persephone-board://`, and `tree-category://`; script schemes use the same hook contract | `scheme-registry.ts` + `builtin-schemes.ts` |
 | File fallback | Everything else, including plain paths and `file://` URLs | `parsers.ts` |
+
+A command is untrusted text and opening it sends the request, so the app reads no local file for it: a command
+that names one is not opened, and a notice says why (`core/utils/http-request.ts`).
 
 The scripting/MCP `pages.openUrl` boundary applies the same pipeline-input validation before
 dispatch. In addition to HTTP(S), `file://`, Windows/UNC paths, and `data:` URLs, it accepts the

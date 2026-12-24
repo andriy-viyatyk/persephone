@@ -92,6 +92,7 @@ What each folder holds. Single files are in the [Key Files Index](key-files.md).
 | `shared/catalog/` | Catalog rules common to all kinds: sources, errors, install records |
 | `shared/browser-session/` | Browser session contracts |
 | `shared/guides/` | Guide corpus contract and mounted sources |
+| `shared/http-command/` | cURL and fetch reader and writer; no Node, no DOM (the REST Client board gets a bundle) |
 | `shared/i18n/` | Translation runtime; `en/` is the English catalog |
 | `shared/node/` | Node-only helpers |
 | `shared/tools/` | Toolset manifest types |

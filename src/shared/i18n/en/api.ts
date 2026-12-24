@@ -48,6 +48,7 @@ export const apiCatalog = {
     updateAvailable: { message: "New version {version} is available! Click to open About page." },
     pastedHtml: { message: "Pasted HTML" },
     invalidFilePath: { message: "Invalid file path: {path}" },
+    commandNeedsFile: { message: "The command needs the local file \"{file}\", so nothing was sent. Paste the command into the URL field of the REST Client to send the file.", note: "Warning when an opened cURL or fetch command names a local file; `{file}` is its path." },
     autoloadScriptError: { message: "Autoload script error: {message}" },
     scriptErrorTitle: { message: "Script Error" },
     libraryCompletion: { message: "library" },

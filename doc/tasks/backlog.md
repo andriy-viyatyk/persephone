@@ -229,6 +229,16 @@ written; the doc carries the research notes.
 
 ## Architecture Improvements
 
+### Follow-ups from EPIC-281 (REST Client and Excalidraw)
+
+- [ ] **The REST Client probably never shows `Set-Cookie`:** `persephone.fetch` returns a browser `Response`, and browsers drop this header there (read in
+  the code, not checked live). Showing it needs an additive bridge change. (US-2611)
+- [ ] **The multipart table has no content type and no file name for a part;** a pasted command that sets them gets a notice. (US-2609)
+- [ ] **Small errors in board samples** (review area 13, "Small items"): `info.exitCode` in `assets/guides/boards/bridge.md` is `undefined` (the event has
+  `code` and `signal`); `boards/bridge.md`, `agents/boards/bridge.md` and `agents/boards/services.md` take one stdout chunk for one JSON line (show a line
+  buffer once); `demo-board/index.html` names bridge 1.70.0 (the manifest 1.71.0); `demo-board/app.js` uses `C:\` and fails on Linux.
+- [ ] **`boards-assets` names old versions:** av-grid 2.12.1 (the agent guide says 2.16.0 or later), and Mermaid is described as pinned but loads `mermaid@11`.
+
 ### Follow-ups from EPIC-280 (terminal, capture, file watching)
 
 Refactorings of the reviews of the [board platform](../reviews/code-review-2026-12-24/02-board-platform.md) and the [main process](../reviews/code-review-2026-12-24/01-main-services.md)
@@ -1070,7 +1080,6 @@ programme closed.
 | Stage, unstage or reset of very many files fails on Windows | The paths are command-line arguments, so about 1,500 files end with `ENAMETOOLONG`. The failure is shown and nothing is changed. Send them in groups or through `--pathspec-from-file`. Seen in EPIC-265. | Medium |
 | Reset of a submodule or nested repository does nothing | `git checkout` and `git clean` leave both alone and end without an error, so the row stays and nothing says why. Seen in EPIC-265. | Low |
 | "Open Environment Variables" does not switch a text page | The Settings button calls `app.openRawLink`, which only activates the page when the file is already open as text; `openEnvVarsPage()` would switch it. Seen in EPIC-269 (US-2534). | Low |
-| REST Client board's cURL parser mis-reads options that take a value | `assets/boards/rest-client/src/request-parser.js` has the bugs fixed in the renderer by US-2570: `-u`, `-o` and similar values are taken as the address, and a second `-d` replaces the first (only `--data-urlencode` is joined). It cannot import renderer TypeScript. | Low |
 | Editors installed after a wait without a check of the page | `PagesLifecycleModel.retryOpen`, `moveToTextEditor` (`host-transfer.ts`), `BoardInfoEditorModel.uninstall` / `unregister` and `open-board-info.ts` (old editor without a document) call `setMainEditor` after an `await` without looking whether the page was closed or moved on. The switch strategies have `replaceMainEditor` / `installLoadedEditor` since EPIC-276 (US-2574). | Low |
 
 ---

@@ -314,7 +314,7 @@ export class PagesModel extends TModel<OpenFilesState> {
         openedByAgent?: boolean;
     }) => import("../../editors/browser/browser-pages").then(({ showBrowserPage }) => showBrowserPage(this, options));
     showMcpInspectorPage = (options?: { url?: string; name?: string; autoConnect?: boolean }) => import("../../editors/mcp-inspector/mcp-inspector-pages").then(({ showMcpInspectorPage }): Promise<void> => showMcpInspectorPage(this, options));
-    openSiteActionVideo = (request: import("../../core/utils/curl-parser").ParsedHttpRequest, isCurrent: () => boolean, options?: { sourceSession?: SourceSessionRequest }) => import("../../editors/video/video-pages").then(({ openSiteActionVideo }): Promise<boolean> => openSiteActionVideo(this, request, isCurrent, options));
+    openSiteActionVideo = (request: import("../../core/utils/http-request").ParsedHttpRequest, isCurrent: () => boolean, options?: { sourceSession?: SourceSessionRequest }) => import("../../editors/video/video-pages").then(({ openSiteActionVideo }): Promise<boolean> => openSiteActionVideo(this, request, isCurrent, options));
     openImageInNewTab = (imageUrl: string, title?: string, sessionHandle?: string, options?: { sourceSession?: SourceSessionRequest }) => import("../../editors/image/image-pages").then(({ openImageInNewTab }): Promise<void> => openImageInNewTab(this, imageUrl, title, sessionHandle, options));
     openUrlInBrowserTab = (
         url: string,

@@ -85,7 +85,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | `underWindowLock`: one task at a time across windows (Web Lock) | `/src/renderer/core/utils/window-lock.ts` |
 | Trait registry + TraitTypeId | `/src/renderer/core/traits/TraitRegistry.ts` |
 | Trait system core (`resolveTraited`, `resolveTraitedOne`, and `resolveTraitAccessor`) | `/src/renderer/core/traits/traits.ts` |
-| cURL/fetch parser | `/src/renderer/core/utils/curl-parser.ts` |
+| cURL and fetch text, one reader and writer (also bundled into REST Client): `looksLikeHttpCommand`, `writeHttpCommand`, `headerRecord`; app adapter `http-request.ts` | `/src/shared/http-command/`, `/src/renderer/core/utils/http-request.ts` |
 | Exact self-write echo guard (`createEchoGuard`, bounded token matching with clear-on-nonmatch) | `/src/renderer/core/utils/echo-guard.ts` |
 | Platform-native path utilities (archive-aware; POSIX backslashes remain filename characters) | `/src/renderer/core/utils/file-path.ts` |
 | Sidebar-focus guard (`isFocusInSidebar` — navigation from a sidebar panel doesn't steal editor focus; page activation still autofocuses) | `/src/renderer/core/utils/focus-utils.ts` |

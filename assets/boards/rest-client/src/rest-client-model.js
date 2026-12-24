@@ -2,7 +2,9 @@ import { createDefaultRequest } from "./rest-client-types.js";
 import { CollectionDocument } from "./collection-document.js";
 import { RequestTreeHost } from "./request-tree-channel.js";
 import { ResponseCache } from "./response-cache.js";
-import { CONTENT_TYPES } from "./http-constants.js";
+import { bodyTypeForMethod, contentTypeForBody, withContentType } from "./body-rules.js";
+import { HeaderDrafts, mergeHeaders, parseHeaders } from "./header-json.js";
+import { requestFromIntent } from "./open-request-intent.js";
 import { executeRequest } from "./request-execution.js";
 import { t } from "./i18n.js";
 
@@ -13,19 +15,13 @@ const copyRequest = request => request && ({
     formDataEntries: request.formDataEntries.map(row => ({ ...row })),
 });
 const copyResponse = response => response && ({ ...response, headers: response.headers.map(row => ({ ...row })) });
-const contentType = language => CONTENT_TYPES[language] || "text/plain";
-function setContentType(headers, value) {
-    const existing = headers.find(header => header.key.trim().toLowerCase() === "content-type");
-    if (existing) { existing.value = value; existing.enabled = true; }
-    else headers.push({ key: "Content-Type", value, enabled: true });
-}
 
 export class RestClientModel {
     selectedRequestId = "";
     hasContentHost = false;
     loaded = false;
     headersMode = "Table";
-    headersJsonInvalid = false;
+    headerDrafts = new HeaderDrafts();
     executing = false;
     response = null;
     responseTime = 0;
@@ -52,60 +48,8 @@ export class RestClientModel {
     get error() { return this.document.error; }
 
     async openRequestIntent(intent) {
-        if (!intent || intent.id !== "http.request.open" || intent.version !== 1) {
-            throw new Error("Unsupported REST Client capability request.");
-        }
-        const payload = intent.payload;
-        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-            throw new Error("http.request.open expects an object payload.");
-        }
-        if (typeof payload.url !== "string" || !payload.url.trim()) {
-            throw new Error("http.request.open requires a non-empty url string.");
-        }
-        if (payload.method !== undefined && typeof payload.method !== "string") {
-            throw new Error("http.request.open method must be a string.");
-        }
-        if (payload.headers !== undefined && (
-            !payload.headers || typeof payload.headers !== "object" || Array.isArray(payload.headers)
-        )) {
-            throw new Error("http.request.open headers must be an object of string values.");
-        }
-        if (payload.body !== undefined && typeof payload.body !== "string") {
-            throw new Error("http.request.open body must be a string.");
-        }
-        if (payload.title !== undefined && typeof payload.title !== "string") {
-            throw new Error("http.request.open title must be a string.");
-        }
-        for (const [key, value] of Object.entries(payload.headers ?? {})) {
-            if (typeof value !== "string") {
-                throw new Error(`http.request.open header ${key} must have a string value.`);
-            }
-        }
-        if (!this.hasContentHost) {
-            throw new Error("http.request.open requires a content-host page.");
-        }
-
-        const request = createDefaultRequest(requestName(payload.url));
-        request.url = payload.url;
-        if (payload.method) request.method = payload.method;
-        if (payload.headers) {
-            request.headers = Object.entries(payload.headers).map(([key, value]) => ({
-                key,
-                value: String(value),
-                enabled: true,
-            }));
-        }
-        if (payload.body) {
-            request.body = payload.body;
-            request.bodyType = "raw";
-            const contentType = payload.headers?.["Content-Type"]
-                || payload.headers?.["content-type"] || "";
-            if (contentType.includes("json")) request.bodyLanguage = "json";
-            else if (contentType.includes("xml")) request.bodyLanguage = "xml";
-            else if (contentType.includes("html")) request.bodyLanguage = "html";
-            else if (contentType.includes("javascript")) request.bodyLanguage = "javascript";
-        }
-
+        const request = requestFromIntent(intent);
+        if (!this.hasContentHost) throw new Error("http.request.open requires a content-host page.");
         await this.document.replace([request]);
         this.#sync({ selectId: request.id });
     }
@@ -146,7 +90,7 @@ export class RestClientModel {
     }
 
     /** The one refresh path after every change of the document or the selection. */
-    #sync({ selectId = this.selectedRequestId, notify = true } = {}) {
+    #sync({ selectId = this.selectedRequestId } = {}) {
         const before = this.#shownId;
         const requests = this.data.requests;
         // Against text that cannot be read the selection and the cache stay as they are.
@@ -155,7 +99,7 @@ export class RestClientModel {
             this.#pruneCachedRequests();
         }
         if (this.selectedRequestId !== before) this.#restoreSelectedResponse();
-        if (notify && this.loaded) this.#notify();
+        if (this.loaded) this.#notify();
         this.tree.publish();
     }
 
@@ -173,9 +117,8 @@ export class RestClientModel {
     #pruneCachedRequests() {
         const requestIds = new Set(this.data.requests.map(request => request.id));
         for (const [id] of this.responseCache.entries()) if (!requestIds.has(id)) this.responseCache.delete(id);
+        this.headerDrafts.prune(requestIds);
     }
-
-    refresh() { this.#notify(); }
 
     get selectedRequest() {
         return this.data.requests.find(request => request.id === this.selectedRequestId) ?? null;
@@ -185,6 +128,16 @@ export class RestClientModel {
         if (this.document.apply(operation)) this.#sync(options);
     }
 
+    requestById(id) {
+        return this.data.requests.find(request => request.id === id);
+    }
+
+    #require(id) {
+        const request = this.requestById(id);
+        if (!request) throw new Error(`REST Client request unavailable: no request with id ${JSON.stringify(id)}.`);
+        return request;
+    }
+
     addRequest(name, collection) {
         if (collection === undefined) collection = this.selectedRequest?.collection || "";
         const request = createDefaultRequest(name, collection);
@@ -192,37 +145,70 @@ export class RestClientModel {
         return request;
     }
 
-    updateSelected(changes, { notify = true } = {}) {
-        if (!this.selectedRequestId) return;
-        this.#commit({ type: "update", id: this.selectedRequestId, changes }, { notify });
-    }
-
     updateRequest(id, changes) { this.#commit({ type: "update", id, changes }); }
 
+    /** The fields of a pasted command. Its headers replace all others, also a header JSON text that does not parse. */
+    replaceRequest(id, changes) {
+        this.headerDrafts.delete(id);
+        this.updateRequest(id, changes);
+    }
+
+    setMethod(id, method) {
+        const request = this.#require(id);
+        const bodyType = bodyTypeForMethod(request, method);
+        const headers = request.bodyType === "none" && bodyType === "raw"
+            ? withContentType(request.headers, contentTypeForBody("raw", request.bodyLanguage)) : request.headers;
+        this.updateRequest(id, { method, bodyType, headers });
+    }
+
     updateBodyType(id, bodyType) {
-        const request = this.data.requests.find(item => item.id === id);
-        if (!request) throw new Error(`REST Client request unavailable: no request with id ${JSON.stringify(id)}.`);
-        const headers = request.headers.map(row => ({ ...row }));
-        if (bodyType === "form-urlencoded") setContentType(headers, "application/x-www-form-urlencoded");
-        else if (bodyType === "raw") setContentType(headers, contentType(request.bodyLanguage));
-        else if (bodyType === "binary") setContentType(headers, "application/octet-stream");
+        const request = this.#require(id);
+        const type = contentTypeForBody(bodyType, request.bodyLanguage);
+        const headers = type ? withContentType(request.headers, type) : request.headers;
         const formDataEntries = bodyType === "form-data" && !request.formDataEntries.length
-            ? [{ key: "", value: "", type: "text", enabled: true }]
-            : request.formDataEntries.map(row => ({ ...row }));
+            ? [{ key: "", value: "", type: "text", enabled: true }] : request.formDataEntries;
         this.updateRequest(id, { bodyType, headers, formDataEntries });
     }
 
     updateBodyLanguage(id, language) {
-        const request = this.data.requests.find(item => item.id === id);
-        if (!request) throw new Error(`REST Client request unavailable: no request with id ${JSON.stringify(id)}.`);
-        const headers = request.headers.map(row => ({ ...row }));
-        setContentType(headers, contentType(language));
+        const request = this.#require(id);
+        const headers = withContentType(request.headers, contentTypeForBody("raw", language));
         this.updateRequest(id, { bodyLanguage: language, headers });
     }
 
+    /** The file chosen for a multipart row, which can arrive after the rows moved. */
+    setFormDataFile(id, index, chosenFor, path) {
+        const rows = this.requestById(id)?.formDataEntries.map(row => ({ ...row }));
+        if (!rows) return;
+        const same = row => row?.type === "file" && row.key === chosenFor.key && row.value === chosenFor.value;
+        const at = same(rows[index]) ? index : rows.findIndex(same);
+        if (at < 0) return;
+        rows[at].value = path;
+        this.updateRequest(id, { formDataEntries: rows });
+    }
+
+    /** Whether the selected request's header JSON does not parse. */
+    get headersJsonInvalid() { return this.headerDrafts.has(this.selectedRequestId); }
+
+    headersViewOf(id) { return this.headerDrafts.has(id) ? "JSON" : this.headersMode; }
+
+    editHeadersJson(id, text) {
+        const request = this.requestById(id);
+        if (!request) return;
+        this.headersMode = "JSON"; // the view must not change under the user when a draft of an earlier visit parses
+        let rows;
+        try {
+            rows = parseHeaders(text);
+        } catch (error) {
+            this.headerDrafts.set(id, text, error.message);
+            return;
+        }
+        this.headerDrafts.delete(id); // before the update: the views read it
+        this.updateRequest(id, { headers: mergeHeaders(request.headers, rows) });
+    }
+
     updateHeader(id, index, changes) {
-        const request = this.data.requests.find(item => item.id === id);
-        if (!request) throw new Error(`REST Client request unavailable: no request with id ${JSON.stringify(id)}.`);
+        const request = this.#require(id);
         const headers = request.headers.map(row => ({ ...row }));
         if (!headers[index]) throw new Error(`REST Client header unavailable at index ${index}.`);
         headers[index] = { ...headers[index], ...changes };
@@ -236,15 +222,13 @@ export class RestClientModel {
     }
 
     deleteHeader(id, index) {
-        const request = this.data.requests.find(item => item.id === id);
-        if (!request) throw new Error(`REST Client request unavailable: no request with id ${JSON.stringify(id)}.`);
+        const request = this.#require(id);
         if (!request.headers[index]) throw new Error(`REST Client header unavailable at index ${index}.`);
         this.updateRequest(id, { headers: request.headers.filter((_, rowIndex) => rowIndex !== index).map(row => ({ ...row })) });
     }
 
     updateFormData(id, index, changes) {
-        const request = this.data.requests.find(item => item.id === id);
-        if (!request) throw new Error(`REST Client request unavailable: no request with id ${JSON.stringify(id)}.`);
+        const request = this.#require(id);
         const formData = request.formData.map(row => ({ ...row }));
         if (!formData[index]) throw new Error(`REST Client form field unavailable at index ${index}.`);
         formData[index] = { ...formData[index], ...changes };
@@ -258,15 +242,13 @@ export class RestClientModel {
     }
 
     deleteFormData(id, index) {
-        const request = this.data.requests.find(item => item.id === id);
-        if (!request) throw new Error(`REST Client request unavailable: no request with id ${JSON.stringify(id)}.`);
+        const request = this.#require(id);
         if (!request.formData[index]) throw new Error(`REST Client form field unavailable at index ${index}.`);
         this.updateRequest(id, { formData: request.formData.filter((_, rowIndex) => rowIndex !== index).map(row => ({ ...row })) });
     }
 
     updateFormDataEntry(id, index, changes) {
-        const request = this.data.requests.find(item => item.id === id);
-        if (!request) throw new Error(`REST Client request unavailable: no request with id ${JSON.stringify(id)}.`);
+        const request = this.#require(id);
         const formDataEntries = request.formDataEntries.map(row => ({ ...row }));
         if (!formDataEntries[index]) throw new Error(`REST Client multipart field unavailable at index ${index}.`);
         formDataEntries[index] = { ...formDataEntries[index], ...changes };
@@ -281,19 +263,18 @@ export class RestClientModel {
     }
 
     deleteFormDataEntry(id, index) {
-        const request = this.data.requests.find(item => item.id === id);
-        if (!request) throw new Error(`REST Client request unavailable: no request with id ${JSON.stringify(id)}.`);
+        const request = this.#require(id);
         if (!request.formDataEntries[index]) throw new Error(`REST Client multipart field unavailable at index ${index}.`);
         this.updateRequest(id, { formDataEntries: request.formDataEntries.filter((_, rowIndex) => rowIndex !== index).map(row => ({ ...row })) });
     }
 
-    async sendRequest(isDisposed = () => false) {
-        const request = this.selectedRequest;
+    async sendRequest(isDisposed = () => false, id = this.selectedRequestId) {
+        const request = this.requestById(id);
         if (!request || !request.url || this.executing) throw new Error(t("errors.sendPrerequisite"));
-        if (this.headersJsonInvalid) throw new Error(t("errors.invalidHeadersBeforeSend"));
+        if (this.headerDrafts.has(id)) throw new Error(t("errors.invalidHeadersBeforeSend"));
         this.#requestController = new AbortController();
         this.executing = true;
-        this.response = null;
+        if (id === this.selectedRequestId) this.response = null;
         this.#notify();
         const result = await executeRequest(copyRequest(request), this.#requestController.signal);
         this.#requestController = undefined;
@@ -358,15 +339,5 @@ export class RestClientModel {
         this.tree.dispose();
         this.responseCache.dispose();
         this.#listeners.clear();
-    }
-}
-
-function requestName(url) {
-    try {
-        const parsed = new URL(url);
-        const segments = parsed.pathname.split("/").filter(Boolean);
-        return segments.length > 0 ? segments[segments.length - 1] : parsed.hostname;
-    } catch {
-        return t("request.default.name");
     }
 }

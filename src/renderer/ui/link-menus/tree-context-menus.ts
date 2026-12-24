@@ -4,6 +4,7 @@ import { createOpenWithMenuItem, isOnDiskPath } from "./open-with-editor";
 import { t } from "../../../shared/i18n/t";
 import { fpIsAbsolute } from "../../core/utils/file-path";
 import { pointsToFolder } from "../../core/traits/linkTraits";
+import { isUrlOrCurl } from "../../content/link-utils";
 
 /**
  * Register default context menu handlers for ILink items.
@@ -30,11 +31,7 @@ export function registerTreeContextMenuHandlers(): void {
         const item = event.target;
         if (!item) return;
         const href = item.href.trim();
-        if (
-            !href.startsWith("http://") &&
-            !href.startsWith("https://") &&
-            !/^curl\s/i.test(href)
-        ) return;
+        if (!isUrlOrCurl(href)) return;
 
         event.items.push({
             id: "open-in-rest-client",

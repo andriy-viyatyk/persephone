@@ -124,8 +124,10 @@ editor when available, or the guide contents otherwise.
 - Drag and drop files onto the window
 - Use recent files in the sidebar
 - `file://` links and relative Markdown links that lead to a network share open when you click them
-- A pasted cURL command opens its address, reading options that take a value (`-u`, `-o`, several `-d`,
-  `-G` and so on); with headers or data it opens as content rather than as a web page
+- A pasted cURL (bash, cmd or PowerShell) or fetch command opens its address, reading options that take a
+  value (`-u`, `-o`, several `-d`, `-G` and so on); with headers or data it opens as content rather than as
+  a web page. A command that needs a local file sends nothing and says so; paste it into the URL field of the
+  [REST Client](editors/rest-client.md) to send the file
 - A file that cannot be read (in use, no permission, drive or share away, too large) shows the reason and a
   **Retry** button instead of an empty page, and cannot be saved over. Opening it again also tries again.
   A web page opened as content that fails (offline, 404) shows the same, and a Mneme document waits until

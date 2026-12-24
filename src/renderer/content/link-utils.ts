@@ -3,6 +3,7 @@ import type { ILinkData } from "../../shared/link-data";
 import type { BoardNetworkPolicy } from "../../shared/board/board-grant";
 import { buildArchivePath, isArchivePath, parseArchivePath } from "../core/utils/file-path";
 import { isWindows, namesAnotherComputer, toForwardSlashPath } from "../../shared/platform";
+import { looksLikeHttpCommand } from "../../shared/http-command/http-command";
 import { TREE_CATEGORY_PREFIX } from "./tree-providers/tree-provider-link";
 
 // Node's `url` module for `pathToFileURL` and `fileURLToPath` (correct drive-letter / percent
@@ -94,7 +95,7 @@ export function isHttpUrl(url: string): boolean {
 
 export function isUrlOrCurl(href: string): boolean {
     const h = href.trimStart();
-    return h.startsWith("http://") || h.startsWith("https://") || /^curl\s/i.test(h);
+    return h.startsWith("http://") || h.startsWith("https://") || looksLikeHttpCommand(h);
 }
 
 /**

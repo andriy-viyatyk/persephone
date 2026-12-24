@@ -1,3 +1,19 @@
+## EPIC-281 — REST Client and Excalidraw (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.8 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): the views of BRD-2, BRD-3, BRD-4 and BRD-6 with BRD-B6 to B8 and B10 to B15,
+and what EPIC-272 left. `src/shared/http-command/` is the one reader and writer of cURL (bash, cmd, PowerShell) and fetch commands for the app and, bundled and checked in `npm run lint`, for
+the board; what a command cannot carry is refused with a reason, and a link that needs a local file sends nothing. The REST Client builds its views once and changes them in place, and every edit
+carries the id of its request. A response is text or binary by its type or bytes, and each can be saved as received. The Excalidraw board is split into modules with texts in 18 languages; a drawing
+that cannot be read is shown with its reason and never written, one that was only opened stays unmodified, and the background counts as a change. One new app message in every pack; the bridge did not
+change. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run by name, all passed; the full suite has not run on
+this code. [Epic doc](EPIC-281.md).
+
+- [x] US-2609: cURL and fetch commands have one owner.
+- [x] US-2610: REST Client views update in place.
+- [x] US-2611: responses are text or binary by what they are.
+- [x] US-2612: the Excalidraw board in modules.
+- [x] US-2613: a drawing changes only when the user changes it.
+
 ## EPIC-280 — Terminal, capture, file watching (code review round two)
 
 Completed 2026-12-24. Roadmap item 1.7 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): PLAT2-1 with PLAT2-B1, B2 and B4 to B9, MAIN2-1 and MAIN2-2 with MAIN2-B1, B2 and

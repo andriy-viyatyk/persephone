@@ -6,6 +6,7 @@ import { traitRegistry, TraitTypeId } from "../core/traits/TraitRegistry";
 import { LINK, pointsToFolder, type LinkDragData } from "../core/traits/linkTraits";
 import { FILE_LINK, type OsFileData } from "../core/traits/fileLinkTraits";
 import { fpBasename } from "../core/utils/file-path";
+import { looksLikeHttpCommand } from "../../shared/http-command/http-command";
 import type { IFileLink } from "./types/io.tree";
 
 setGuardReporter((message, level) => {
@@ -38,7 +39,7 @@ function isLocalFileHref(href: string): boolean {
     if (!href) return false;
     const h = href.trimStart();
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(h)) return false; // http://, mneme://, file://, …
-    if (/^curl\s/i.test(h)) return false;
+    if (looksLikeHttpCommand(h)) return false;
     return true;
 }
 

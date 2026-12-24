@@ -1,6 +1,6 @@
 import { api } from "../../../ipc/renderer/api";
 import type { VideoStreamSessionConfig } from "../../../ipc/api-param-types";
-import type { ParsedHttpRequest } from "../../core/utils/curl-parser";
+import type { ParsedHttpRequest } from "../../core/utils/http-request";
 import { isPlainLocalPath } from "../../core/utils/file-path";
 import type { StoredLinkData } from "../../api/types/io.link-data";
 import { pipeFromLink, pipeFromPersistedSource, UnresolvableLinkError } from "../../content/rebuild-pipe";

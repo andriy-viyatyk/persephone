@@ -2,7 +2,7 @@
 // eslint-disable-next-line import-x/no-named-as-default
 import Hls from "hls.js";
 import type { HlsConfig } from "hls.js";
-import type { ParsedHttpRequest } from "../../core/utils/curl-parser";
+import type { ParsedHttpRequest } from "../../core/utils/http-request";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import type { PlayerState, VideoFormat } from "./video-types";

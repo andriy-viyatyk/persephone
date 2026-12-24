@@ -30,35 +30,49 @@ async function mainWhileHeld(ctx, code) {
 }
 
 /**
- * Put a stand-in in place of the native Save dialog of downloads, in main, and hold each request until the test
- * answers it. No native dialog opens. While a request is held, make every renderer call with `{ dialog: true }`.
+ * Put a stand-in in place of a native dialog, in main, and hold each request until the test answers it.
+ * No native dialog opens. While a request is held, make every renderer call with `{ dialog: true }`.
  * Call `restore()` in `finally`; it cancels the requests that are still open.
  */
-export async function holdDownloadDialogs(ctx) {
+async function holdDialogs(ctx, { method, key, result }) {
     const scripting = await ctx.app.settings.get("main.scripting.enabled");
     if (!scripting) await ctx.app.settings.set("main.scripting.enabled", true);
-    await mainWhileHeld(ctx, `const original = electron.dialog.showSaveDialog;
+    await mainWhileHeld(ctx, `const original = electron.dialog.${method};
         const calls = [];
         const standIn = (parent, options) => new Promise((resolve) => calls.push({ parentId: parent?.id, options, resolve }));
         standIn.persephoneTestStandIn = true;
-        globalThis.__uiDownloadDialog = { original, calls };
-        electron.dialog.showSaveDialog = standIn;
+        globalThis.${key} = { original, calls };
+        electron.dialog.${method} = standIn;
         return true;`);
     return {
-        calls: () => mainWhileHeld(ctx, `return globalThis.__uiDownloadDialog.calls
+        calls: () => mainWhileHeld(ctx, `return globalThis.${key}.calls
             .map((call) => ({ parentId: call.parentId, options: call.options, answered: !!call.answered }));`),
-        answer: (index, filePath) => mainWhileHeld(ctx, `const call = globalThis.__uiDownloadDialog.calls[${index}];
+        answer: (index, filePath) => mainWhileHeld(ctx, `const call = globalThis.${key}.calls[${index}];
             call.answered = true;
-            call.resolve(${JSON.stringify({ canceled: !filePath, filePath: filePath ?? "" })});
+            call.resolve(${JSON.stringify(result(filePath))});
             return true;`),
         async restore() {
-            await mainWhileHeld(ctx, `const held = globalThis.__uiDownloadDialog;
+            await mainWhileHeld(ctx, `const held = globalThis.${key};
                 if (!held) return false;
-                electron.dialog.showSaveDialog = held.original;
-                for (const call of held.calls) if (!call.answered) call.resolve({ canceled: true, filePath: "" });
-                delete globalThis.__uiDownloadDialog;
+                electron.dialog.${method} = held.original;
+                for (const call of held.calls) if (!call.answered) call.resolve(${JSON.stringify(result())});
+                delete globalThis.${key};
                 return true;`);
             if (!scripting) await ctx.app.settings.set("main.scripting.enabled", scripting);
         },
     };
 }
+
+/** Holds the native Save dialog of downloads and board saves. */
+export const holdDownloadDialogs = (ctx) => holdDialogs(ctx, {
+    method: "showSaveDialog",
+    key: "__uiDownloadDialog",
+    result: (filePath) => ({ canceled: !filePath, filePath: filePath ?? "" }),
+});
+
+/** Holds the native Open dialog. */
+export const holdOpenDialogs = (ctx) => holdDialogs(ctx, {
+    method: "showOpenDialog",
+    key: "__uiOpenDialog",
+    result: (filePath) => ({ canceled: !filePath, filePaths: filePath ? [filePath] : [] }),
+});

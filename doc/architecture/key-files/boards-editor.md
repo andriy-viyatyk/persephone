@@ -4,8 +4,9 @@ The board editor and its frames, the tool editors and the bundled boards. Design
 
 | Purpose | Files |
 |---|---|
-| Bundled Excalidraw board (manifest, board bootstrap, shared library store `src/library-store.js`, and committed prebuilt vendor `lib/`) | `/assets/boards/excalidraw/` |
-| Bundled REST Client: `collection-document.js` (parse, ids, save), `rest-client-model.js` (run, view state), `request-tree-*.js` (panel) | `/assets/boards/rest-client/` |
+| Bundled Excalidraw board: parse `scene-reader.js`, save and external changes `scene-sync.js` (sole writer); `main.js` wires, `library-store.js` owns the library file | `/assets/boards/excalidraw/` |
+| Bundled REST Client: parse, save and external changes `collection-document.js`; run and view state `rest-client-model.js`; Requests panel `request-tree-*.js` | `/assets/boards/rest-client/` |
+| REST Client views, built once then `bind` / `update` (an edit carries its request id), body and header rules, row and code editors, response text or binary and Save | `/assets/boards/rest-client/src/views/`, `/assets/boards/rest-client/src/body-rules.js`, `/assets/boards/rest-client/src/header-json.js`, `/assets/boards/rest-client/src/components/row-editor.js`, `/assets/boards/rest-client/src/components/code-editor.js`, `/assets/boards/rest-client/src/response-body.js`, `/assets/boards/rest-client/src/response-file.js` |
 | Bundled Terminal board (manifest, runtime, and shipped language packs) | `/assets/boards/terminal/` |
 | Canonical board authoring guide (also filtered into new blank boards at scaffold time) | `/assets/guides/agents/boards/`, `/assets/guides/agents/boards/index.md` |
 | Toolset authoring guide (manifest, stdin/stdout contract, `.env`, requirements) | `/assets/tool-template/CLAUDE.md` |

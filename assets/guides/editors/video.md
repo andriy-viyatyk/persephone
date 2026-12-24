@@ -15,7 +15,8 @@ browser's native HTML media controls, like video, for play/pause, seeking, and v
 Open `.mp4`, `.webm`, `.avi`, `.mkv`, `.mov`, `.m3u8`, `.m3u`, `.mp3`, `.wav`, `.aac`, `.flac`,
 `.m4a`, `.wma`, `.ogg`, or `.opus`. Media entries inside supported archives play too when opened
 from the Archive panel. It is also available from the **+** menu, where a path, HTTPS URL, HLS
-stream, or cURL/fetch command can be submitted. Agents open a file with `app.pages.openFile(path)`.
+stream, or cURL/fetch command can be submitted. A command that needs a local file is not opened: nothing
+is sent, and a message names the file. Agents open a file with `app.pages.openFile(path)`.
 
 The URL field stays one line, ending in an ellipsis for a long link such as a `torrent://` address.
 Click into it and it expands downward over the player to show the whole value (scrolling when very

@@ -1,5 +1,5 @@
 import { t } from "../../../shared/i18n/t";
-import type { ParsedHttpRequest } from "../../core/utils/curl-parser";
+import type { ParsedHttpRequest } from "../../core/utils/http-request";
 import { ButtonView } from "../../uikit/Button/ButtonView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { TextareaView } from "../../uikit/Textarea/TextareaView";

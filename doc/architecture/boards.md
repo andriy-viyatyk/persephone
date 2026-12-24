@@ -185,6 +185,10 @@ bundled board replaces a trusted installation across the active registry and ser
 grants, and installed record remain intact; persisted page roots and category pins resolve through the registry's
 replacement map, so disabling the bundled board makes the trusted installation eligible again.
 
+A board page cannot import app source, so a bundled board carries committed copies: the REST Client's
+`lib/http-command.js` is built from `src/shared/http-command/` (`npm run build-rest-client-lib`), and `board-base.css`
+and `dialog.css` are copied from their sources. `scripts/bundled-boards-check.mjs` (in `npm run lint`) fails when one differs.
+
 A board page that cannot show its board (not found, not trusted, disabled, content error) shows the reason under the
 page toolbar, with its editor switch. A disabled bundled board offers **Enable** there, and its Board properties has
 Disable or Enable in place of Unregister.

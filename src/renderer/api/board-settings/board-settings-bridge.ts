@@ -57,7 +57,7 @@ function validateValue(value: BoardSettingValue, declaration: BoardSettingDeclar
 /**
  * Whether a legacy path is the same folder the board already falls back to on its own.
  *
- * `assets/boards/excalidraw/index.html` resolves an empty `library-path` to
+ * `assets/boards/excalidraw/src/library-store.js` resolves an empty `library-path` to
  * `<userData>/data/excalidraw-lib`, and the legacy draw editor created exactly that folder and
  * stored its absolute path. Importing it would pin a machine-specific path that means precisely
  * what empty already means — and a pinned absolute path is the one thing that stops board

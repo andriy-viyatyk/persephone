@@ -20,6 +20,10 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Terminal is built in.** The Terminal board now ships with Persephone: local shells in a Persephone tab with nothing to install (SSH sessions still need the SSH board). **Open Terminal here** on a folder opens it in that folder; switch back to your external terminal in **Settings → Terminal**. A Terminal board installed earlier from the catalog stays on disk but is no longer used, and Board Info offers to remove it.
 - **Record microphone and computer audio in full stereo quality.** Install the new Audio Recorder board from the catalog to record either source or both, then review, crop, and save the result as MP3. Board authors can use the unfiltered 48 kHz stereo capture in `audio@1` with bridge `1.78.0`.
 
+### Improvements
+
+- **REST Client reads more commands.** Paste cURL for bash, cmd or PowerShell, or a fetch call, into the URL field; a notice names the parts that were not applied.
+
 ### Bug Fixes
 
 - **A board page agrees with itself.** After Save As or a rename a board works on the new file only, and what you type in a board's toolbar or in another of its views is no longer lost. Links open in a tab that shows the board, and a disabled or missing board says why.
@@ -38,7 +42,12 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **REST Client keeps what you type into a new or empty collection,** and a collection with missing fields or repeated ids can be edited, saved and sent.
 - **The last edit is no longer lost in Excalidraw, REST Client and boards.** A change made just before `Ctrl+S`, closing the tab, reloading or switching the editor is now saved. Board authors: other content-host boards get this with `persephone.host.onFlush()` (bridge `1.81.0`).
 - **The Excalidraw library is shared, not overwritten.** Items added in one drawing or window are no longer removed by another, and a library file that cannot be read is never replaced. Installing a library from the web works. Board authors: `writeFile()` can refuse to overwrite a file that changed, with its `expected` option (bridge `1.82.0`).
-- **REST Client's "Copy as cURL (cmd)" is safe to paste.** The pasted command sends the request as written and runs nothing else; a request that `cmd` cannot carry is refused with a message.
+- **REST Client's "Copy as" is safe and complete.** A copied command carries every body type and runs nothing else; a request that the format cannot carry is refused with the reason.
+- **REST Client keeps your place.** Typing, the caret, selection, scroll position and open menus stay when a response arrives, and invalid JSON in the headers blocks only that request.
+- **REST Client tells text from binary by content,** and every response can be saved to a file.
+- **A cURL link that needs a local file sends nothing** and says so.
+- **Excalidraw never overwrites a drawing it can't read.** It shows the reason and **Open as text**; opening no longer marks a drawing as modified, the background and grid are saved, and the toolbar is translated.
+- **Excalidraw follows the app theme** until you pick the other one with its button.
 - **Link collections.** A saved link to a folder opens the folder, can be edited and is listed under its tags and host, and dragging it to another collection adds one link instead of the folder's files. Categories are stored in one form (no stray slashes or empty parts), imported links keep their order, links of a collection that was never saved can be dragged, and keys of the file that Persephone does not know are kept.
 - **Delete takes only the rows you see.** Delete, copy, cut and drag in a tree leave out selected rows that the search or a closed folder hides, and a question about several items names them.
 - **Linked folders open as folders.** Junctions and symbolic links to folders are marked with an arrow, and deleting one removes the link only.

@@ -26,6 +26,8 @@ An open drawing page exposes the Excalidraw board model at `pages[pageId].editor
 
 - `elementCount` reports the number of elements on the canvas.
 - `editorIsMounted` tells you whether the drawing editor is ready for live canvas operations.
+- `contentError` says why the drawing's content cannot be read, or is `undefined`. While it is set,
+  `editorIsMounted` is `false`, and reading `elementCount` or calling `addImage` throws with that reason.
 - `addImage(dataUrl, options?)` inserts an image into the current drawing. Call it only when
   `editorIsMounted` is `true`; to create a new page with an image, use
   `app.pages.addDrawPage(dataUrl, title?)` instead.
@@ -34,7 +36,8 @@ An open drawing page exposes the Excalidraw board model at `pages[pageId].editor
 
 The Persephone toolbar above the board contains these board controls:
 
-- **Theme** — switch the Excalidraw canvas between light and dark themes.
+- **Theme** — switch the Excalidraw canvas between light and dark themes. The drawing follows the app
+  theme until you pick the other one; switching back makes it follow the app again.
 - **Copy Image** — copy the current drawing to the clipboard as an image.
 - **Save as file** — save the drawing as SVG or PNG.
 - **Open in new tab** — open an SVG or image export in another Persephone tab.
@@ -42,6 +45,17 @@ The Persephone toolbar above the board contains these board controls:
 
 The Excalidraw canvas below the toolbar contains the normal Excalidraw drawing tools, selection,
 zoom, libraries, and canvas controls.
+
+## Changes and unreadable drawings
+
+Opening a drawing does not mark it as modified. The canvas background and the grid are saved with the
+drawing. When the content is changed from outside (another editor, a script, an agent or a reload), the
+drawing shows the new content and its Undo history is cleared.
+
+A drawing that cannot be read (broken JSON, another type of file, a damaged or unknown element) shows
+**This drawing cannot be read** with the reason, and nothing is written to it. **Open as text** opens the
+content in the Text Editor; the drawing appears again as soon as it can be read. The toolbar buttons that
+need the drawing are disabled meanwhile.
 
 ## Libraries
 

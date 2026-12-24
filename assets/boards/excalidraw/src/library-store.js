@@ -2,6 +2,8 @@
 // Every drawing of every window shares one file, so a write replaces only the text that was read (writeFile
 // `expected`), and a file that cannot be read is never written.
 
+import { t } from "./i18n.js";
+
 const LIBRARY_FILENAME = "library.excalidrawlib";
 // A lock or an unplugged drive ends without a file event.
 const LIBRARY_RETRY_MS = 5000;
@@ -125,7 +127,7 @@ export function createLibraryStore({ persephone, restoreItems, applyItems }) {
         }
         const userData = await persephone.call("fs.commonFolder", { args: ["userData"] });
         if (typeof userData !== "string" || userData.trim() === "") {
-            throw new Error("Persephone user data folder is unavailable.");
+            throw new Error(t("library.read.noUserData"));
         }
         return { path: `${userData}/data/excalidraw-lib`, configured: false };
     }
@@ -141,16 +143,16 @@ export function createLibraryStore({ persephone, restoreItems, applyItems }) {
             if (error?.code !== "ENOENT" && error?.code !== "not-found") return { reason: describe(error) };
             // A configured folder that is gone together with its parent is unreachable, not empty.
             if (!configured || await exists(folder) || await exists(parentOf(folder))) return { text: null, entries: [], other: {} };
-            return { reason: "the folder cannot be reached" };
+            return { reason: t("library.read.unreachable") };
         }
         try {
             const data = JSON.parse(text.replace(/^\uFEFF/, ""));
             const rawItems = data?.libraryItems ?? data?.library;
-            if (Array.isArray(data) || !Array.isArray(rawItems)) throw new Error("it holds no library items");
+            if (Array.isArray(data) || !Array.isArray(rawItems)) throw new Error(t("library.read.noItems"));
             const { libraryItems: _items, library: _older, ...other } = data;
             return { text, entries: prepare(rawItems, "unpublished"), other };
         } catch (error) {
-            return { reason: `the file is damaged: ${describe(error)}` };
+            return { reason: t("library.read.damaged", { error: describe(error) }) };
         }
     }
 
@@ -181,10 +183,10 @@ export function createLibraryStore({ persephone, restoreItems, applyItems }) {
         persephone.notify(message, "error");
     }
 
-    const reportSaveFailure = (error) => report(
-        `Failed to save the Excalidraw library "${folder === null ? LIBRARY_FILENAME : filePath()}": ${describe(error)}. `
-        + "Your changes are kept in this drawing and saving is tried again.",
-    );
+    const reportSaveFailure = (error) => report(t("library.save.failed", {
+        path: folder === null ? LIBRARY_FILENAME : filePath(),
+        error: describe(error),
+    }));
 
     function armRetry() {
         if (disposed || retryTimer !== undefined) return;
@@ -263,8 +265,7 @@ export function createLibraryStore({ persephone, restoreItems, applyItems }) {
             const read = await readLibrary();
             if (stale()) return;
             if (read.reason) {
-                report(`The Excalidraw library "${filePath()}" cannot be read (${read.reason}). It is left unchanged. `
-                    + "Items you add are saved when it can be read again; keep this drawing open.");
+                report(t("library.read.failed", { path: filePath(), reason: read.reason }));
                 armRetry();
                 return;
             }

@@ -59,4 +59,39 @@ export default [
         ctx.expect(echo.url).toBe("/echo?case=get&x=1&y=2");
         ctx.expect(echo.body).toBe("");
     }),
+
+    test("curl link: bash quoting and repeated headers reach the address", async (ctx) => {
+        const url = ctx.httpUrl("/echo?case=quoting");
+        const echo = await sendCurl(ctx, `curl $'${url}' \\\r\n  -H 'X-A: 1' -H 'X-A: 2' --data-raw 'it'\\''s'`);
+        ctx.expect(echo.method).toBe("POST");
+        ctx.expect(echo.url).toBe("/echo?case=quoting");
+        ctx.expect(echo.headers["x-a"]).toBe("1, 2");
+        ctx.expect(echo.body).toBe("it's");
+    }),
+
+    test("curl link: a command that needs a local file sends nothing", async (ctx) => {
+        const before = await pageIds(ctx);
+        const warnings = () => ctx.app.window.screen.evaluate(`() => Array.from(document.querySelectorAll('[data-type="notification"]'))
+            .filter((toast) => toast.textContent.includes("needs the local file")).length`);
+        const sent = async (marker) => (await (await fetch(ctx.httpUrl(`/guarded/stats?m=${marker}`))).json()).requests;
+        const commands = [
+            ["us2609-form", (url) => `curl -F f=@C:\\x\\a.txt "${url}"`],
+            ["us2609-headers", (url) => `curl -H @h.txt "${url}"`],
+        ];
+        try {
+            for (const [marker, command] of commands) {
+                const shown = await warnings();
+                const text = command(ctx.httpUrl(`/guarded?m=${marker}`));
+                await ctx.script(`await app.openRawLink(${JSON.stringify(text)});`);
+                await ctx.waitFor(async () => [await warnings(), await sent(marker)], ([count, requests]) => count > shown || requests > 0,
+                    { timeout: 10000 });
+                ctx.expect(await sent(marker)).toBe(0);
+                ctx.expect(await warnings() > shown).toBe(true);
+            }
+        } finally {
+            for (const id of (await pageIds(ctx)).filter((page) => !before.includes(page))) {
+                try { await ctx.app.pages.closePage(id); } catch { /* cleanup must not hide the test failure */ }
+            }
+        }
+    }),
 ];

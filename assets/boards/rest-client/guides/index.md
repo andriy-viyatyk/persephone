@@ -31,25 +31,37 @@ Segmented controls are div[role=radiogroup] groups. Click a matching data-value 
 | request-body-splitter, body-type-select, body-language | Resize Headers/Body, choose none/raw/form-urlencoded/binary/form-data, and choose a raw language. |
 | form-data-key, form-data-type-toggle, form-data-value, form-data-browse, form-data-delete | Edit multipart names, switch text/file rows, locate text values, browse for files, and delete rows. |
 | rest-detail-splitter | Resize the request pane above the response pane. |
-| response-tab-select, response-headers-view, response-copy-headers, response-language, response-open-in-tab | Switch response views, copy response headers, set a view-local language override, or open a text response in a tab. |
+| response-tab-select, response-headers-view, response-copy-headers, response-language, response-open-in-tab, response-save | Switch response views, copy response headers, set a view-local language override, open a text response in a tab, or save the response to a file. |
 | rest-client-tree, rest-tree-add, request-tree-collection, request-tree-item | View/manage the request tree, add a request, expand a collection, or select/open request actions. |
 | request-tree-duplicate, request-tree-delete, collection-tree-add, collection-tree-delete | Duplicate/delete a request or add/delete requests in a collection through tree context menus. |
 | confirm-dialog-main, confirm-cancel-main, confirm-ok-main | Main-frame request deletion confirmation. |
 | confirm-dialog-requests, confirm-cancel-requests, confirm-ok-requests | Requests-frame request or collection deletion confirmation. |
 
-Binary Save to File, Open in Image Viewer, CodeMirror body content, and OS file pickers are unnamed. Open in Image Viewer opens the image data URL directly in a blob-URL Image Viewer page titled Image. Only Save to File asks for a path.
+Open in Image Viewer, CodeMirror body content, and OS file pickers are unnamed. Open in Image Viewer opens the image data URL directly in a blob-URL Image Viewer page titled Image. Only Save to File asks for a path.
 
 ## Requests and responses
 
 A collection root is { type: "rest-client", requests: [...] }. All request fields are optional: id, name, collection, method, url, headers, body, bodyType, bodyLanguage, formData, binaryFilePath, and formDataEntries. A missing method is GET, a missing bodyType is raw when there is a body and none otherwise, a missing bodyLanguage is plaintext, and other missing fields are empty. headers, formData, and formDataEntries can be an array of rows or an object of names to values. A missing or repeated id is replaced, and the new id is written with the next save. Unknown fields are kept. A field of another type is reported on the page. An empty collection shows a new request, which is written with the first change. The Requests view draws what the main view gives it. Collections group requests in the tree. Body types are none, raw, form-urlencoded, binary, and form-data; raw languages are plaintext, json, javascript, html, xml.
 
+The JSON header view shows the enabled headers; disabled ones stay as they are. A repeated name is a list. While the text is not valid JSON, only that request cannot be sent, and the text is kept until the page closes. Collection and name are saved as they are typed. A method outside the list is shown. What you are typing, the caret and the selection stay when a response arrives.
+
 The response pane shows body or headers and supports local response-language overrides. HTTP error statuses are ordinary responses. Transport and body-read failures resolve as status 0 responses. Binary response cache entries are session-only. Persisted text response cache data is capped at 9 MiB. Request upload bodies are capped at 32 MiB; the bridge has no file-size query, so file data is allocated by readFile before the cap can be checked.
+
+A response is shown as text when its type is a text type (text/*, +json, +xml, JSON, XML, JavaScript, YAML and the like), and as binary for images, audio, video, fonts, documents, archives and other binary types. With an unknown or missing type the bytes decide, and the declared charset is used to decode text. Every HTTP response can be saved with the received bytes under a suggested file name; after a page reload, a text response in another encoding than UTF-8 is saved as UTF-8.
+
+## Copy and paste of commands
+
+"Copy request as..." writes cURL for bash, cURL for cmd, fetch, or fetch for Node.js, with every body type. A request that a format cannot carry is not copied, and the message says why: a NUL character, a line break outside the body, a HEAD request with a body (cURL), a URL or header name that curl would read as an option or a file, or a header name, form field name or file path that cURL cannot express. cmd also refuses control characters and very long requests.
+
+A paste into the URL field reads a cURL command (bash, cmd or PowerShell quoting) or a fetch call and replaces the method, URL, headers and body of the selected request. Text that is not a command is pasted as text. Options that were not applied (a proxy or certificate option, for example) are named in a warning. Nothing in a pasted command is run.
+
+A local file that a command names as its body or as a form field is shown in the body and is read only on Send; other files (for headers or cookies, for example) are named in the warning. In the fetch formats a file body is written as selectedFile("path") for a browser, which cannot read a local path, and as await openAsBlob("path") for Node.js.
 
 ## Agent model
 
 Select a board page where pages[i].editor.id begins with board-editor:, then use the board model at pages[i].editor.app. The model's id property is the "rest-client" kind marker; the page editor id remains board-editor:<root>.
 
-The model returns fresh copied request, header, form, and response snapshots. Requests and selected request fields include the complete collection data, including credentials. send() sends the selected request's real headers and body to the real service and awaits completion. Request-targeted methods validate ids and report unknown requests. Header keys and enabled flags can be changed, but there are no setters for header values, bodies, or form values, so secrets are not copied into method arguments or MCP history. duplicateRequest(id) duplicates a request and copyAs(format) returns cURL bash, cURL cmd, fetch, or Node fetch source without changing clipboard state. copyAs("curl-cmd") throws when cmd.exe cannot carry the request (control characters, a length over the Windows limit, a URL or header name that curl would read as an option or a file).
+The model returns fresh copied request, header, form, and response snapshots. Requests and selected request fields include the complete collection data, including credentials. send() sends the selected request's real headers and body to the real service and awaits completion. Request-targeted methods validate ids and report unknown requests. Header keys and enabled flags can be changed, but there are no setters for header values, bodies, or form values, so secrets are not copied into method arguments or MCP history. duplicateRequest(id) duplicates a request and copyAs(format) returns cURL bash, cURL cmd, fetch, or Node fetch source without changing clipboard state. copyAs(format) throws, with the reason, when the format cannot carry the request.
 
 Response state and view-owned actions are read through the model or operated through the visible controls. Element discovery is available through the page editor's AiVision surface; repeated selectors may match several rows and do not carry an index.
 

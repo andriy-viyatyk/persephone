@@ -10,8 +10,8 @@ import type { EditorDescriptor } from "../../../shared/persistence";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import { PlayerIcon } from "../../theme/icons";
 import { DEFAULT_BROWSER_COLOR } from "../../theme/palette-colors";
-import type { ParsedHttpRequest } from "../../core/utils/curl-parser";
-import { parseHttpRequest } from "../../core/utils/curl-parser";
+import type { ParsedHttpRequest } from "../../core/utils/http-request";
+import { readHttpRequest } from "../../core/utils/http-request";
 import { detectVideoFormat } from "./video-types";
 import type { VideoFormat, PlayerState } from "./video-types";
 import { api } from "../../../ipc/renderer/api";
@@ -217,7 +217,12 @@ export class VideoEditor extends EditorModel<VideoEditorState> implements IAudib
     submitUrl = async (text: string) => {
         const trimmed = text.trim();
         if (!trimmed) return;
-        const parsed = parseHttpRequest(trimmed);
+        const read = readHttpRequest(trimmed);
+        if (read?.kind === "needsFile") {
+            void ui.notify(t("api.commandNeedsFile", { file: read.file }), "warning");
+            return;
+        }
+        const parsed = read?.request;
         await this.submitRequest(parsed ?? { url: trimmed, method: "GET", headers: {}, body: "" }, trimmed, !!parsed);
     };
 

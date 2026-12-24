@@ -1,11 +1,11 @@
-import { readFile, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { test } from "../../../lib/context.mjs";
 import { withSaveDialogAnswer } from "../../helpers/save-dialog.mjs";
-import { collectionText, openRestClient, request, waitForRestClient } from "./helpers.mjs";
+import {
+    collectionText, frames, readCollection, request, waitForCollection, waitForRestClient, withCollection,
+} from "./helpers.mjs";
 
 const DIALOG = { dialog: true };
-const PANEL = "board-secondary:requests";
-const URL_INPUT = '[data-name="url-input"]';
 const ROW = '[data-name="request-tree-item"]';
 
 const pagePath = (id, member) => `pages[${JSON.stringify(id)}]${member ? `.${member}` : ""}`;
@@ -26,48 +26,6 @@ async function closePage(ctx, id) {
         await ctx.call("dialogs[0].click", ["Don't Save"], DIALOG);
     } catch { /* Cleanup must not hide the test result. */ }
 }
-
-/** The two frames of an open REST Client page. */
-async function frames(ctx, id) {
-    const editor = ctx.handle(ctx.app.pages[id].editor);
-    const main = (await editor.tabs)[0].id;
-    const inMain = async (expression) => { await editor.switchTab(main); return editor.evaluate(expression); };
-    const inPanel = async (expression) => { await editor.switchTab(PANEL); return editor.evaluate(expression); };
-    const urlValue = () => inMain(`() => document.querySelector('${URL_INPUT}')?.value ?? null`);
-    const waitForUrlField = (expected) => ctx.waitFor(urlValue,
-        (value) => (expected === undefined ? value !== null : value === expected), { timeout: 10000 });
-    const typeUrl = async (url) => { await editor.switchTab(main); await editor.type(URL_INPUT, url); };
-    const save = async () => {
-        await editor.switchTab(main);
-        await editor.click(URL_INPUT);
-        await editor.pressKey("Control+s");
-    };
-    const rowNames = () => inPanel(`() => [...document.querySelectorAll('${ROW} .request-name')].map(node => node.textContent)`);
-    const waitForRows = (predicate) => ctx.waitFor(rowNames, predicate, { timeout: 10000 });
-    return { editor, main, inMain, inPanel, waitForUrlField, typeUrl, save, rowNames, waitForRows };
-}
-
-async function withCollection(ctx, name, text, run) {
-    const file = fixturePath(ctx, name);
-    await ctx.app.fs.write(file, text);
-    let id;
-    try {
-        id = await openRestClient(ctx, `boards/rest-client/us2555-${name}`);
-        await waitForRestClient(ctx, id);
-        const ui = await frames(ctx, id);
-        await run({ id, file, ...ui });
-    } finally {
-        await closePage(ctx, id);
-    }
-}
-
-const readCollection = async (file) => {
-    try { return JSON.parse(await readFile(file, "utf8")); } catch { return null; }
-};
-
-const waitForCollection = (ctx, file, predicate) => ctx.waitFor(
-    () => readCollection(file), (data) => Boolean(data?.requests) && predicate(data), { timeout: 10000 },
-);
 
 const waitForUnmodified = (ctx, id) => ctx.waitFor(pagePath(id, "modified"), (value) => value === false, { timeout: 10000 });
 

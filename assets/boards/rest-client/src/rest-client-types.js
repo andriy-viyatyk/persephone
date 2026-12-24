@@ -6,10 +6,8 @@ import { t } from "./i18n.js";
 /** @typedef {{ key: string, value: string, type: "text" | "file", enabled: boolean }} FormDataEntry */
 /** @typedef {{ id: string, name: string, collection: string, method: string, url: string, headers: RestHeader[], body: string, bodyType: BodyType, bodyLanguage: RawLanguage, formData: RestHeader[], binaryFilePath: string, formDataEntries: FormDataEntry[] }} RestRequest */
 /** @typedef {{ type: "rest-client", requests: RestRequest[] }} RestClientData */
-/** @typedef {{ status: number, statusText: string, headers: RestHeader[], body: string, isBinary?: boolean, contentType?: string }} RestResponse */
+/** @typedef {{ status: number, statusText: string, headers: RestHeader[], body: string, isBinary?: boolean, contentType?: string, byteLength?: number, fileName?: string, bytes?: Uint8Array, reencoded?: boolean }} RestResponse */
 /** @typedef {{ response: RestResponse, responseTime: number }} CachedResponse */
-
-export const RAW_LANGUAGES = Object.freeze(["plaintext", "json", "javascript", "html", "xml"]);
 
 /** @param {string} [name] @param {string} [collection] @returns {RestRequest} */
 export function createDefaultRequest(name, collection) {

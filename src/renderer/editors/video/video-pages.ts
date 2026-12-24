@@ -1,5 +1,5 @@
 import { EditorId } from "../../../shared/editor-ids";
-import type { ParsedHttpRequest } from "../../core/utils/curl-parser";
+import type { ParsedHttpRequest } from "../../core/utils/http-request";
 import { editorRegistry } from "../base/editorRegistry";
 import { VideoEditor } from "./VideoEditor";
 import type { PagesModel } from "../../api/pages/PagesModel";

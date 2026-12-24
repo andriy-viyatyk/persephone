@@ -176,7 +176,7 @@ preview, and the bundled REST Client board for `.rest.json` collections.
 npm start           # Development mode (Vite dev server + HMR)
 npm run dist        # Build NSIS installer + ZIP
 npm run dist:publish # Build and publish to GitHub Releases (draft)
-npm run lint        # ESLint, describe tables, import cycles, document links and key-files pages
+npm run lint        # ESLint, describe tables, import cycles, document links, key-files pages and bundled-board copies
 npm run typecheck   # TypeScript checks plus the strictNullChecks gate in scripts/typecheck-strict.mjs
 ```
 

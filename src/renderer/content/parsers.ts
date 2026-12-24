@@ -1,5 +1,6 @@
 import { app } from "../api/app";
-import { parseHttpRequest } from "../core/utils/curl-parser";
+import { readHttpRequest } from "../core/utils/http-request";
+import { looksLikeHttpCommand } from "../../shared/http-command/http-command";
 import { canonicalizeScheme, dispatchRegisteredSchemeParse } from "./scheme-registry";
 import { runOpenStep } from "./open-actions/dispatch";
 import { handoff } from "./link-handoff";
@@ -37,10 +38,15 @@ export function registerRawLinkParsers(): void {
     app.events.openRawLink.subscribe(async (data) => runOpenStep(data, async () => {
         // Raw-link events are created with an href.
         const trimmed = data.href!.trim();
-        if (!/^(curl\s|fetch\()/i.test(trimmed)) return;
+        if (!looksLikeHttpCommand(trimmed)) return;
 
-        const parsed = parseHttpRequest(trimmed);
-        if (!parsed) return;
+        const read = readHttpRequest(trimmed);
+        if (!read) return;
+        if (read.kind === "needsFile") {
+            data.action = { kind: "notice", message: t("api.commandNeedsFile", { file: read.file }), level: "warning" };
+            return;
+        }
+        const parsed = read.request;
 
         if (parsed.method !== "GET") data.method ??= parsed.method;
         if (Object.keys(parsed.headers).length > 0) data.headers ??= parsed.headers;

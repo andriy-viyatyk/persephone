@@ -4,7 +4,8 @@
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
 > [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
 > [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md), 1.4 in [EPIC-277](../epics/EPIC-277.md), 1.5 in
-> [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md) and 1.7 in [EPIC-280](../epics/EPIC-280.md).
+> [EPIC-278](../epics/EPIC-278.md), 1.6 in [EPIC-279](../epics/EPIC-279.md), 1.7 in [EPIC-280](../epics/EPIC-280.md) and 1.8 in
+> [EPIC-281](../epics/EPIC-281.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -132,9 +133,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
   installed board on a page with a route, and the small items of the area. BED-B7 could not be reproduced.
 - **1.7 Terminal, capture, file watching: done** in [EPIC-280](../epics/EPIC-280.md): PLAT2-1, MAIN2-1, MAIN2-2, with PLAT2-B1, B2 and B4 to B9, MAIN2-B1, B2
   and B7 to B10, and BRD-B16 to B20. Also small items of the three reports. PLAT2-3 and MAIN2-3 are in the backlog.
-- **1.8 REST Client and Excalidraw:** the rest of BRD-2, BRD-3, BRD-4, with BRD-B6 to B8 and B10 to B15. Also what EPIC-272 left: the import of a `cmd`
-  command loses backslashes in the body (part of B11, both parsers); the bash format does not refuse a URL or header name that curl reads as an
-  option or a local file (`-x`, `@file`), and drops an empty header.
+- **1.8 REST Client and Excalidraw: done** in [EPIC-281](../epics/EPIC-281.md): the views of BRD-2, BRD-3, BRD-4 and BRD-6, with BRD-B6 to B8 and B10 to
+  B15, what EPIC-272 left, and the small items about the two boards. The small items about samples and `boards-assets` are in the backlog.
 - **1.9 Catalogs:** CAT2-2 and CAT2-4, with the open CAT2 bugs. Also the board side of CAT2-B10: Uninstall of a board that was published in place
   deletes the author's folder (found in EPIC-270; decision D2 fits).
 - **1.10 Keyboard, dropdowns, popovers:** UI2-1 and UI2-2, with all UI2 bugs except B5.
@@ -295,16 +295,16 @@ in the order of section 5.
 | [NAT-B26](code-review-2026-12-24/12-native-crates.md) | Medium | PLAUSIBLE | older | On Linux, Mneme keeps running after a crash of Persephone and blocks the next start |
 | [BRD-B4](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | Installing an Excalidraw library from the web always fails |
 | [BRD-B5](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | Ctrl+S, close, reload and editor switch miss the last half second of edits |
-| [BRD-B6](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Edits in the JSON headers view are not recorded |
-| [BRD-B7](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | An invalid JSON header text blocks other requests |
-| [BRD-B8](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Every model change rebuilds the whole REST Client view |
+| [BRD-B6](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | Edits in the JSON headers view are not recorded |
+| [BRD-B7](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | An invalid JSON header text blocks other requests |
+| [BRD-B8](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | Every model change rebuilds the whole REST Client view |
 | [BRD-B9](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-272) | older | "Copy as cURL (cmd)" produces a command that breaks, and can run part of the body |
-| [BRD-B10](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | "Copy as" leaves out multipart and binary bodies |
-| [BRD-B11](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | cURL import gives a wrong request for common commands |
-| [BRD-B12](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | Office files, archives and fonts are treated as text responses |
-| [BRD-B13](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | A change of canvas background or grid is not saved |
-| [BRD-B14](code-review-2026-12-24/13-bundled-boards.md) | Medium | CONFIRMED | older | A damaged `.excalidraw` file gives a blank page |
-| [BRD-B15](code-review-2026-12-24/13-bundled-boards.md) | Medium | PLAUSIBLE | older | Scenes from outside skip Excalidraw's repair step |
+| [BRD-B10](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | "Copy as" leaves out multipart and binary bodies |
+| [BRD-B11](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | cURL import gives a wrong request for common commands |
+| [BRD-B12](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | Office files, archives and fonts are treated as text responses |
+| [BRD-B13](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | A change of canvas background or grid is not saved |
+| [BRD-B14](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | A damaged `.excalidraw` file gives a blank page |
+| [BRD-B15](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-281) | older | Scenes from outside skip Excalidraw's repair step |
 | [BRD-B16](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-280) | older | Shell integration takes the exit code away from the user |
 | [BRD-B17](code-review-2026-12-24/13-bundled-boards.md) | Medium | Fixed (EPIC-280) | older | Windows PowerShell with the default policy cannot load the integration script |
 | [BED-B2](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-279) | older | Updating one toolbar control resets what the user typed or chose in all others |
@@ -398,7 +398,7 @@ in the order of section 5.
 | [NAT-2](code-review-2026-12-24/12-native-crates.md) | P1 | M | One root registry with a state per root - **done (EPIC-273)** |
 | [NAT-3](code-review-2026-12-24/12-native-crates.md) | P1 | M | One indexing worker per root; everything else only requests a pass - **done (EPIC-274)** |
 | [BRD-1](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | A flush request for content boards - **done (EPIC-272)** |
-| [BRD-2](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | REST Client: one owner of the document, views that update - **document half done (EPIC-272)**; the views are in 1.8 |
+| [BRD-2](code-review-2026-12-24/13-bundled-boards.md) | P1 | M | REST Client: one owner of the document, views that update - **done (EPIC-272, EPIC-281)** |
 | [MAIN2-1](code-review-2026-12-24/01-main-services.md) | P2 | S | Retire electron-store - **done (EPIC-280)** |
 | [MAIN2-2](code-review-2026-12-24/01-main-services.md) | P2 | M | Let the path-watch service own recovery - **done (EPIC-280)** |
 | [PLAT2-3](code-review-2026-12-24/02-board-platform.md) | P2 | S | Put the board host's composition into `board-host/` (replaces PLAT-5) |
@@ -431,8 +431,8 @@ in the order of section 5.
 | [NAT-4](code-review-2026-12-24/12-native-crates.md) | P2 | S | The launcher sends the arguments and the folder; main resolves them |
 | [NAT-5](code-review-2026-12-24/12-native-crates.md) | P2 | S | One runner for the one-shot commands of the native helper |
 | [NAT-7](code-review-2026-12-24/12-native-crates.md) | P2 | S | Give Mneme's documentation one current story |
-| [BRD-3](code-review-2026-12-24/13-bundled-boards.md) | P2 | M | Move the Excalidraw board out of `index.html` |
-| [BRD-4](code-review-2026-12-24/13-bundled-boards.md) | P2 | S-M | One cURL and fetch parser |
+| [BRD-3](code-review-2026-12-24/13-bundled-boards.md) | P2 | M | Move the Excalidraw board out of `index.html` - **done (EPIC-281)** |
+| [BRD-4](code-review-2026-12-24/13-bundled-boards.md) | P2 | S-M | One cURL and fetch parser - **done (EPIC-281)** |
 | [BRD-5](code-review-2026-12-24/13-bundled-boards.md) | P2 | S | Make the blank template follow its own guide |
 | [BED-1](code-review-2026-12-24/14-board-editor.md) | P2 | M | Frame features register their own handlers |
 | [BED-2](code-review-2026-12-24/14-board-editor.md) | P2 | S | One source of truth for a board page's document path - **done (EPIC-279)** |
@@ -449,5 +449,5 @@ in the order of section 5.
 | [NAV2-7](code-review-2026-12-24/11-navigability.md) | P3 | S | Give the board half of the catalog its own names |
 | [NAV2-8](code-review-2026-12-24/11-navigability.md) | P3 | S | Tab titles as rows, not files |
 | [NAT-6](code-review-2026-12-24/12-native-crates.md) | P3 | S | The snip tool's name hides most of what it does |
-| [BRD-6](code-review-2026-12-24/13-bundled-boards.md) | P3 | S | Check the copied board styles |
+| [BRD-6](code-review-2026-12-24/13-bundled-boards.md) | P3 | S | Check the copied board styles - **done (EPIC-281)** |
 | [BED-4](code-review-2026-12-24/14-board-editor.md) | P3 | M | Board Info as sections - in the backlog |

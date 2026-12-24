@@ -269,6 +269,8 @@ input:focus-visible, select:focus-visible { outline: none; }
 .collection-empty { color: var(--p-text-muted, #969696); font-style: italic; }
 .collection-requests { background: linear-gradient(var(--p-border, #3c3c3c), var(--p-border, #3c3c3c)) 18px 0 / 1px 100% no-repeat; }
 .request-tree-item { gap: var(--p-gap-sm, 4px); padding-left: 55px; }
+/* A row scrolled into view must not end up under the sticky header. */
+.request-tree-item { scroll-margin-top: var(--p-size-control-sm, 24px); }
 .request-tree-item:hover, .collection-row:hover { background: color-mix(in srgb, var(--p-panel, #313131) 60%, transparent); }
 .request-tree-item[aria-current="true"] { background: var(--p-panel, #313131); }
 .request-method { flex: 0 0 auto; min-width: 32px; font-size: var(--p-font-sm, 12px); font-weight: 600; text-align: center; }
