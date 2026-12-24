@@ -384,6 +384,13 @@ board frame/page: reload, replacement, and page close revoke it and release pend
 size resolution can wait on an unbounded provider read, a positive `timeoutMs` is an explicit
 escape hatch; it aborts and disposes the pending resource.
 
+A resource follows the rules of the board. An HTTP(S) link needs the `network` permission, and its `HttpProvider` must
+carry the board's network policy and the page's session handle; `BoardContentResources.open` refuses a pipe without the
+policy. A request on a route that the user chose (Tor, a proxied profile) looks up no name with the local resolver. A
+file outside the board's scope needs file access, and so does a Mneme document: `fileSystem: "full"`, unless it is the
+page's own source or a document that the board was opened with (with `fileSystem: "board"`, also one of its context
+items).
+
 ## Media editor delivery
 
 For pipe-backed sources, the video/audio editor keeps the page's `IContentPipe` as the source of

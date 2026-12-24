@@ -55,6 +55,11 @@ access is read-only and ends when Persephone restarts. A `fileSystem: false` boa
 initial and later source files themselves, not context siblings; `content.open()` does not widen
 the scope of the delivered files.
 
+`content.open()` follows the board's permissions (bridge 1.80.0 for HTTP(S) and Mneme). HTTP(S) links
+need `network`, and `"internet"` refuses local and private addresses. A Mneme document needs
+`fileSystem: "full"`, unless the page was opened with it (with `"board"`, also an item in the list
+the page was opened with).
+
 ## `persephone.openContent(options)`
 
 Use `openContent` when the board has generated content in memory — for example, a Markdown

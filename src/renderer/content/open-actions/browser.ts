@@ -24,6 +24,8 @@ export async function openBrowserAction(
         if (editor) {
             const { BrowserEditor } = await import("../../editors/browser/BrowserEditor");
             if (editor instanceof BrowserEditor) {
+                // A script names the page itself, so it needs the same access as for the page's members.
+                if (data.scriptCaller) editor.agentGate.requireAccess();
                 const tabMode = data.browserTabMode ?? "addTab";
                 // Browser actions are routed with a resolved URL.
                 if (tabMode === "navigate") editor.navigation.navigate(data.url!);
@@ -43,7 +45,7 @@ export async function openBrowserAction(
     if (browserMode === "os-default") {
         await launchExternal(data);
     } else if (browserMode === "incognito") {
-        await pages.openUrlInBrowserTab(data.url!, { incognito: true });
+        await pages.openUrlInBrowserTab(data.url!, { incognito: true, openedByAgent: data.scriptCaller === "agent" });
     } else if (browserMode?.startsWith("profile:")) {
         await pages.openUrlInBrowserTab(data.url!, { profileName: browserMode.slice("profile:".length) });
     } else if (browserMode === "internal") {

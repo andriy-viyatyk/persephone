@@ -84,8 +84,11 @@ export function nodeFetch(
     })();
 }
 
+/** Marks the Tor route: a proxy that the caller named is also SOCKS5 or HTTP. */
+type TorRoute = ProxyRoute & { viaTor: true };
+
 interface TorRouteLease {
-    route: ProxyRoute;
+    route: TorRoute;
     release(): void;
 }
 
@@ -107,7 +110,7 @@ async function acquireTorRoute(signal?: AbortSignal): Promise<TorRouteLease> {
     if (!signal) {
         const result = await acquire;
         if (result.success === false) throw new Error(result.error);
-        return { route: { kind: "socks5", host: "127.0.0.1", port: result.socksPort }, release };
+        return { route: torRoute(result.socksPort), release };
     }
     let abortListener: (() => void) | undefined;
     const aborted = new Promise<never>((_resolve, reject) => {
@@ -117,13 +120,17 @@ async function acquireTorRoute(signal?: AbortSignal): Promise<TorRouteLease> {
     try {
         const result = await Promise.race([acquire, aborted]);
         if (result.success === false) throw new Error(result.error);
-        return { route: { kind: "socks5", host: "127.0.0.1", port: result.socksPort }, release };
+        return { route: torRoute(result.socksPort), release };
     } catch (error: unknown) {
         void acquire.then((result) => { if (result.success) release(); }, () => {});
         throw error;
     } finally {
         if (abortListener) signal.removeEventListener("abort", abortListener);
     }
+}
+
+function torRoute(port: number): TorRoute {
+    return { kind: "socks5", host: "127.0.0.1", port, viaTor: true };
 }
 
 function releaseWithBody(response: Response, release: () => void, signal?: AbortSignal): Response {
@@ -172,7 +179,11 @@ function doFetch(
 
         const prepare = async (): Promise<{ addresses?: { address: string; family: number }[] }> => {
             if (!boardPolicy) return {};
-            const addresses = await assertBoardNetworkAllowed(urlObj, boardPolicy, { lookup: dns.lookup, isIP: net.isIP });
+            // A Tor exit cannot reach the local network; a proxy the board named can, so its names are checked here.
+            const addresses = await assertBoardNetworkAllowed(
+                urlObj, boardPolicy, { lookup: dns.lookup, isIP: net.isIP },
+                { resolveNames: !(route && "viaTor" in route) },
+            );
             return route ? {} : { addresses };
         };
 

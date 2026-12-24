@@ -20,6 +20,7 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Main audio capability channel owner (authorization rechecks, hidden window lifecycle, per-caller channels and capture indicator count) | `/src/main/media/audio-service.ts`, `/src/main/media/audio-capture-state.ts` |
 | File-clipboard service (main; Windows CF_HDROP via snip and Linux `text/uri-list` plus GNOME cut convention) | `/src/main/clipboard/clip-service.ts`, `/src/main/clipboard/clip-service-linux.ts`, `/src/main/clipboard/clip-service-windows.ts` |
 | Clipboard history service (main; platform capture backend and serialized operations; unavailable on Linux) | `/src/main/clipboard/clipboard-service.ts`, `/src/main/clipboard/clipboard-watch-ping.ts`, `/src/main/clipboard/clipboard-history-store.ts` |
+| Which copy is private and stays out of clipboard histories (browser page, or the page in front of an app window) | `/src/main/clipboard/private-copy.ts` |
 | Linux direct command-line parser for process execution | `/src/main/processes/command-line-linux.ts` |
 | Command runner in main: spawn, tree kill, jobId registry, `JobProcess`, `startJobTo`, `startNodeJobTo`, `getJobsBySinkIds` | `/src/main/processes/command-runner.ts` |
 | Main constants (session partitions), file icon cache and per-window state files | `/src/main/core/constants.ts`, `/src/main/os/fileIconCache.ts`, `/src/main/windows/window-states.ts` |

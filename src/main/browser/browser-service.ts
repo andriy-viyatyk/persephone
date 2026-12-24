@@ -19,6 +19,7 @@ import { createGuestHostHooks, GuestAttachPairing } from "./guest-registration";
 import { browserGuests } from "./BrowserGuestRegistry";
 import { unseenMode } from "../windows/unseen-mode";
 import { pageOwnerOf } from "./page-owner";
+import { relayCinemaEnter } from "./cinema-relay";
 import { guardBrowserGuestAtCreation, guardBrowserPopupAtCreation } from "./navigation-scheme-guards";
 import { applyPageDialogPreferences } from "./page-dialog-guard";
 import {
@@ -35,6 +36,7 @@ import { clearProfilePermissionDecisions, getSitePermissionEntries, hasSavedProf
 import { resolvePermissionRequest } from "../permissions/permission-policy-service";
 import { isPersistentBrowserProfilePartition } from "./browser-partition-policy";
 import { sessionFor } from "./session-partitions";
+import { emptySession } from "./empty-session";
 import { browserNetworkService } from "../network/browser-network-service";
 import { parseBrowserPartition } from "../../shared/browser-partition";
 import { registerSiteExtensionRequestSession } from "../site-extensions/site-extension-request-service";
@@ -104,8 +106,10 @@ function unregisterWebview(event: IpcMainEvent, key: string): void {
 export function initializeBrowserService(): void {
     app.on("web-contents-created", (_event, contents) => {
         const type = contents.getType();
-        if (type === "webview") guardBrowserGuestAtCreation(contents);
-        else if (type === "window" && pageOwnerOf(contents)?.kind === "pending") guardBrowserPopupAtCreation(contents);
+        if (type === "webview") {
+            guardBrowserGuestAtCreation(contents);
+            relayCinemaEnter(contents);
+        } else if (type === "window" && pageOwnerOf(contents)?.kind === "pending") guardBrowserPopupAtCreation(contents);
         const pairing = new GuestAttachPairing(contents, createGuestHostHooks());
         contents.on("will-attach-webview", (event, webPreferences, params) => {
             let argumentsList = webPreferences.additionalArguments || [];
@@ -257,9 +261,9 @@ export const browserService = {
             console.warn(`[IPC] Rejected invalid partition for ${BrowserChannel.clearProfileData}`);
             return;
         }
-        const ses = sessionFor(partition);
-        await ses.clearStorageData();
-        await ses.clearCache();
+        const failures = await emptySession(sessionFor(partition));
+        // The renderer keeps the profile and tells the user, so they can try again.
+        if (failures.length) throw new Error(failures.join("; "));
     },
     async clearCache(partition: string): Promise<void> {
         if (!isPersistentBrowserProfilePartition(partition)) {

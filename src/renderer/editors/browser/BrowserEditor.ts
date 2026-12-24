@@ -104,7 +104,8 @@ export class BrowserEditor extends EditorModel<
     matches(options: Pick<BrowserNewOptions, "incognito" | "profileName" | "openedByAgent">): boolean {
         const state = this.state.get();
         return options.incognito
-            ? !!state.isIncognito && (!options.openedByAgent || state.openedByAgent)
+            // An Incognito page takes links of its own owner only.
+            ? !!state.isIncognito && !!state.openedByAgent === !!options.openedByAgent
             : !isPrivateBrowserSession(state) && (options.profileName === undefined || (state.profileName ?? "") === options.profileName);
     }
 

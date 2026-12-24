@@ -9,6 +9,9 @@ import {
     replacePageContent,
     shellPagePath,
 } from "../../helpers/shell-helpers.mjs";
+import { clipboardTextIs, withUserClipboard } from "../../helpers/clipboard.mjs";
+
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
 const menuFixtureRoot = "us-2037/menus";
 
@@ -86,45 +89,43 @@ export default [
     }),
 
     test("Markdown link context menu offers link actions and Copy Link copies its href", async (ctx) => {
-        const uniqueSuffix = Date.now();
-        const markdownPageId = `us-2037-link-${uniqueSuffix}`;
-        const href = `https://example.invalid/us-2037-link/${uniqueSuffix}`;
-        const initialPageIds = new Set((await ctx.app.pages.all).map((page) => page.id));
-        let pageId;
-        try {
-            const page = await ctx.app.pages.addEditorPage("md-view", "markdown", markdownPageId, `[menu link](${href})\n`);
-            pageId = page.id;
-            await ctx.app.pages.showPage(page.id);
-            const pageSlot = `[data-name="page-slot"][data-page-id="${page.id}"]`;
-            const linkSelector = `${pageSlot} [data-name="markdown-view-root"] [data-name="markdown-scroll"] a[href="${href}"]`;
-            await ctx.waitFor(
-                (activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelectorAll(${JSON.stringify(linkSelector)}).length`),
-                (count) => count === 1,
-            );
-            await ctx.call("window.screen.click", [linkSelector, { button: "right" }], { dialog: true });
+        await withUserClipboard(ctx, async () => {
+            const uniqueSuffix = Date.now();
+            const markdownPageId = `us-2037-link-${uniqueSuffix}`;
+            const href = `https://example.invalid/us-2037-link/${uniqueSuffix}`;
+            const initialPageIds = new Set((await ctx.app.pages.all).map((page) => page.id));
+            let pageId;
+            try {
+                const page = await ctx.app.pages.addEditorPage("md-view", "markdown", markdownPageId, `[menu link](${href})\n`);
+                pageId = page.id;
+                await ctx.app.pages.showPage(page.id);
+                const pageSlot = `[data-name="page-slot"][data-page-id="${page.id}"]`;
+                const linkSelector = `${pageSlot} [data-name="markdown-view-root"] [data-name="markdown-scroll"] a[href="${href}"]`;
+                await ctx.waitFor(
+                    (activeContext) => activeContext.app.window.screen.evaluate(`() => document.querySelectorAll(${JSON.stringify(linkSelector)}).length`),
+                    (count) => count === 1,
+                );
+                await ctx.call("window.screen.click", [linkSelector, { button: "right" }], { dialog: true });
 
-            const items = await ctx.waitFor(
-                (activeContext) => activeContext.call("menus[0].items", undefined, { dialog: true }),
-                (current) => current.some((item) => item.id === "copy-link"),
-            );
-            const itemIds = items.map((item) => item.id);
-            ctx.expect(itemIds).toContain("open-in-default-browser");
-            ctx.expect(itemIds).toContain("open-in-internal-browser");
-            ctx.expect(itemIds).toContain("copy-link");
-            await ctx.call("menus[0].click", ["copy-link"], { dialog: true });
+                const items = await ctx.waitFor(
+                    (activeContext) => activeContext.call("menus[0].items", undefined, { dialog: true }),
+                    (current) => current.some((item) => item.id === "copy-link"),
+                );
+                const itemIds = items.map((item) => item.id);
+                ctx.expect(itemIds).toContain("open-in-default-browser");
+                ctx.expect(itemIds).toContain("open-in-internal-browser");
+                ctx.expect(itemIds).toContain("copy-link");
+                await ctx.call("menus[0].click", ["copy-link"], { dialog: true });
 
-            const copiedText = await ctx.waitFor(
-                (activeContext) => activeContext.app.window.screen.evaluate("() => navigator.clipboard.readText()"),
-                (text) => text === href,
-            );
-            ctx.expect(copiedText).toBe(href);
-        } finally {
-            await closeTabMenu(ctx);
-            const createdPages = (await ctx.app.pages.all)
-                .filter((page) => !initialPageIds.has(page.id))
-                .map((page) => page.id);
-            await closeOwnedPages(ctx, [...createdPages, pageId]);
-        }
+                ctx.expect(await ctx.waitFor(() => clipboardTextIs(ctx, href), Boolean)).toBe(true);
+            } finally {
+                await closeTabMenu(ctx);
+                const createdPages = (await ctx.app.pages.all)
+                    .filter((page) => !initialPageIds.has(page.id))
+                    .map((page) => page.id);
+                await closeOwnedPages(ctx, [...createdPages, pageId]);
+            }
+        });
     }, { requires: ["desktop"] }),
 
     test("Escape and a click outside dismiss the tab context menu", async (ctx) => {

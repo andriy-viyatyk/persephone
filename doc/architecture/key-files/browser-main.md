@@ -12,6 +12,9 @@ Main-process browser: guests, sessions, permissions, downloads, Tor, profile net
 | Page owner of a WebContents (`pageOwnerOf`, `logPageOfId`, `requireBrowserGuestPage`, `browserGuestKey`, `parseBrowserGuestKey`) | `/src/main/browser/page-owner.ts`, `/src/ipc/browser-ipc.ts` |
 | Embedded browser top-document Page Visibility override (Electron's guest visibility message; main owns unseen-mode delivery to every frame and the document-start answer) | `/src/main/browser/PageVisibilityOverride.ts`, `/src/preload-webview/page-visibility-shim.ts` |
 | Private browser sessions in main: owner window, end and emptying, and the one private-page-session rule (Tor or in-memory) | `/src/main/browser/private-session.ts` |
+| Emptying a session (private session end and "clear profile data") | `/src/main/browser/empty-session.ts` |
+| Relay of a frame's Cinema mode enter to its parent frame | `/src/main/browser/cinema-relay.ts` |
+| DNS prefetch opt-out preload of browser sessions | `/src/preload-dns-opt-out.ts` |
 | Browser page guards: user activation, popup gate with per-tab grant, `beforeunload` confirm, JS dialogs, download limiter | `/src/main/browser/user-activation.ts`, `/src/main/browser/popup-gate.ts`, `/src/main/browser/unload-guard.ts`, `/src/main/browser/page-dialog-guard.ts`, `/src/main/browser/download-request-limiter.ts`, `/src/main/browser/browser-page-guard-service.ts` |
 | TLS client-certificate policy (no certificate for Tor, proxied and in-memory browser sessions; persistent direct sessions keep Electron's selection) | `/src/main/network/client-certificate-policy.ts` |
 | Browser captured downloads: armed test-page capture, confined temporary files, metadata and run-folder attachment | `/src/main/downloads/download-capture.ts`, `/src/renderer/scripting/api-wrapper/browser/BrowserDownloadCapture.ts`, `/src/test-host/captured-downloads.ts`, `/src/test-host/url-redaction.ts` |

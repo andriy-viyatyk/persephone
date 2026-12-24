@@ -6,6 +6,12 @@ import { settings } from "./settings/settings";
 
 const { ipcRenderer } = require("electron");
 
+async function deleteSearchHistory(name: string): Promise<void> {
+    // Imported on use: the browser editor's code stays lazy.
+    const { searchHistoryManager } = await import("../editors/browser/browser-search-history");
+    await searchHistoryManager.delete(name);
+}
+
 interface IBrowserProfiles {
     list(): BrowserProfile[];
     canAdd(name: string): boolean;
@@ -15,7 +21,7 @@ interface IBrowserProfiles {
     setColor(name: string, color: string): void;
     setBookmarksFile(name: string, path: string | undefined): void;
     setNetwork(name: string, network: BrowserNetwork): void;
-    clearData(profileName: string): Promise<unknown>;
+    clearData(profileName: string): Promise<void>;
     listPermissionDecisions(name: string): Promise<BrowserPermissionDecisionEntry[]>;
     removePermissionDecision(name: string, entry: BrowserPermissionDecisionEntry): Promise<boolean>;
     clearPermissionDecisions(name: string): Promise<boolean>;
@@ -39,8 +45,11 @@ export const browserProfiles: IBrowserProfiles = {
     async remove(name: string): Promise<void> {
         await ipcRenderer.invoke(BrowserChannel.clearProfileData, getPartitionString(name, false));
         await ipcRenderer.invoke(BrowserChannel.clearPermissionDecisions, name);
+        await deleteSearchHistory(name);
         settings.set("browser-profiles", settings.get("browser-profiles").filter((profile) => profile.name !== name));
         if (settings.get("browser-default-profile") === name) settings.set("browser-default-profile", "");
+        // A page of the profile may have written between the delete above and the removal of the entry.
+        await deleteSearchHistory(name);
     },
 
     setDefault(name: string): void {
@@ -59,8 +68,9 @@ export const browserProfiles: IBrowserProfiles = {
         settings.set("browser-profiles", settings.get("browser-profiles").map((profile) => profile.name === name ? { ...profile, network } : profile));
     },
 
-    clearData(profileName: string): Promise<unknown> {
-        return ipcRenderer.invoke(BrowserChannel.clearProfileData, getPartitionString(profileName, false));
+    async clearData(profileName: string): Promise<void> {
+        await ipcRenderer.invoke(BrowserChannel.clearProfileData, getPartitionString(profileName, false));
+        await deleteSearchHistory(profileName);
     },
 
     listPermissionDecisions(name: string): Promise<BrowserPermissionDecisionEntry[]> {

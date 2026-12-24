@@ -1,7 +1,7 @@
 # Persephone code review, second round, 2026-12-24
 
 > **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
-> [EPIC-270](../epics/EPIC-270.md).
+> [EPIC-270](../epics/EPIC-270.md) and 0.2 in [EPIC-271](../epics/EPIC-271.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -107,7 +107,7 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 - **0.1 Files: done** in [EPIC-270](../epics/EPIC-270.md): EDT2-B1, EDT2-B2 with EDT2-1, CORE2-B1 with CORE2-1, CORE2-B3, EDC2-B1, NAV2-B1 and
   B2, CAT2-B6, CAT2-B10, SCR2-B1 with SCR2-2, MAIN2-B6. A lint rule forbids recursive `rmSync`. Also CORE2-B5, the copy half of EDT2-B4, and
   CORE2-4 except its last sentence (try strict UTF-8 before a remembered legacy codec).
-- **0.2 Privacy (S to M):** BRW2-B1, BED-B1, BED-B6, BRW2-B2, B3, B6 and B10, AUT2-B4.
+- **0.2 Privacy: done** in [EPIC-271](../epics/EPIC-271.md): BRW2-B1, BED-B1, BED-B6, BRW2-B2, B3, B6 and B10, AUT2-B4.
 - **0.3 Bundled boards (M):** BRD-B1 to B5 and B9, with BRD-1 (bridge version bump) and the document half of BRD-2.
 - **0.4 Mneme, safe documents (M):** NAT-B1 to B5, B18 and B19, with NAT-1 and NAT-2.
 
@@ -117,8 +117,12 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 - **1.2 Documents and archives:** CORE2-2, CORE2-3, with CORE2-B2, B4, B6, B7 and NAV2-B3.
 - **1.3 Grid:** EDC2-1, with EDC2-B2, B3, B5, B6 and B7.
 - **1.4 Trees, links and Git views:** EDT2-2 to EDT2-4, with EDT2-B3 to B12 and MAIN2-B3 to B5.
-- **1.5 Private pages and guests:** BRW2-1 to BRW2-3, SCR2-4, with the open BRW2 bugs and SCR2-B4.
-- **1.6 Board editor:** BED-2, BED-3 and PLAT2-2, with the open BED bugs and PLAT2-B3.
+- **1.5 Private pages and guests:** BRW2-1 to BRW2-3, SCR2-4, with the open BRW2 bugs and SCR2-B4. Also decision D5: protected media (`mediaKeySystem`) and
+  notifications are refused in Tor pages and asked for in Incognito (`permission-policy-service.ts`; no bug entry covers it). Also what EPIC-271
+  left: a new page of a *deleted* proxied profile opens on the direct route; open pages of a deleted profile stay open.
+- **1.6 Board editor:** BED-2, BED-3 and PLAT2-2, with the open BED bugs and PLAT2-B3. Also three findings of EPIC-271: a board without permissions
+  can make Windows contact another computer by a UNC path (`board-file-access.ts` calls `realpath` before the scope check);
+  `content.open()` of a board's own content-provider scheme always fails; `persephone.fetch({ proxy })` does not check the proxy's own address.
 - **1.7 Terminal, capture, file watching:** PLAT2-1, MAIN2-1, MAIN2-2, with the open PLAT2 and MAIN2 bugs and BRD-B16 to B20.
 - **1.8 REST Client and Excalidraw:** the rest of BRD-2, BRD-3, BRD-4, with BRD-B6 to B15 and B22.
 - **1.9 Catalogs:** CAT2-2 and CAT2-4, with the open CAT2 bugs. Also the board side of CAT2-B10: Uninstall of a board that was published in place
@@ -186,7 +190,7 @@ in the order of section 5.
 | ID | Severity | Status | Origin | Bug |
 |---|---|---|---|---|
 | [CORE2-B1](code-review-2026-12-24/04-renderer-core.md) | High | Fixed (EPIC-270) | older | After Save As, Back shows the old file under the new name, and Save overwrites the old file |
-| [BRW2-B1](code-review-2026-12-24/05-browser.md) | High | CONFIRMED | older | A page can make Tor and proxied sessions look up host names over the user's own DNS |
+| [BRW2-B1](code-review-2026-12-24/05-browser.md) | High | Fixed (EPIC-271) | older | A page can make Tor and proxied sessions look up host names over the user's own DNS |
 | [EDC2-B1](code-review-2026-12-24/08-editors-content.md) | High | Fixed (EPIC-270) | older | Changing a column's type to "number" cuts decimals and reads dates as years |
 | [EDT2-B1](code-review-2026-12-24/09-editors-tools.md) | High | Fixed (EPIC-270) | older | Permanent delete of a folder also deletes what its junctions point to |
 | [EDT2-B2](code-review-2026-12-24/09-editors-tools.md) | High | Fixed (EPIC-270) | older | Two selected files with the same name: moving them into one folder destroys the first |
@@ -198,7 +202,7 @@ in the order of section 5.
 | [BRD-B1](code-review-2026-12-24/13-bundled-boards.md) | High | CONFIRMED | older | A new or empty REST Client page drops the request the user types |
 | [BRD-B2](code-review-2026-12-24/13-bundled-boards.md) | High | CONFIRMED | older | A collection with a missing optional field cannot be saved |
 | [BRD-B3](code-review-2026-12-24/13-bundled-boards.md) | High | CONFIRMED | older | Excalidraw overwrites the shared library file from memory |
-| [BED-B1](code-review-2026-12-24/14-board-editor.md) | High | CONFIRMED | older | `persephone.content.open()` ignores the "internet only" permission and the private session of a link |
+| [BED-B1](code-review-2026-12-24/14-board-editor.md) | High | Fixed (EPIC-271) | older | `persephone.content.open()` ignores the "internet only" permission and the private session of a link |
 | [MAIN2-B1](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | An open file is no longer watched after its folder was deleted and made again |
 | [MAIN2-B2](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | A damaged or locked `config.json` stops Persephone from starting |
 | [MAIN2-B3](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | Excluding a folder in file search also skips folders whose name ends the same way |
@@ -224,16 +228,16 @@ in the order of section 5.
 | [CORE2-B4](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | A file that cannot be read opens as an empty page, with no message and no Retry |
 | [CORE2-B5](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-270) | older | Renaming an archive entry from its tab leaves the tab pointing at a path that does not exist |
 | [CORE2-B6](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | `file://` links to a network share do not open: every relative link in Markdown on a share is dead |
-| [BRW2-B2](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | Text copied in an Incognito or Tor page is saved in the clipboard history, where agents can read it |
-| [BRW2-B3](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | A link the user opens in Incognito can open in an Incognito page that an agent owns |
+| [BRW2-B2](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | Text copied in an Incognito or Tor page is saved in the clipboard history, where agents can read it |
+| [BRW2-B3](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | A link the user opens in Incognito can open in an Incognito page that an agent owns |
 | [BRW2-B4](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | Pages taken out of a Tor or proxied page load their content over the direct connection |
 | [BRW2-B5](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | Clicking a download link removes the site's actions and denies an open permission request |
-| [BRW2-B6](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | Deleting a browser profile, or clearing its data, leaves its search history |
-| [BRW2-B10](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | A frame inside a page can cover the whole page through Cinema mode |
+| [BRW2-B6](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | Deleting a browser profile, or clearing its data, leaves its search history |
+| [BRW2-B10](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | A frame inside a page can cover the whole page through Cinema mode |
 | [AUT2-B1](code-review-2026-12-24/06-automation-testing.md) | Medium | PLAUSIBLE | older | A Ctrl, Alt or Meta chord for an element in a cross-site iframe is sent to the main frame |
 | [AUT2-B2](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | `type()` and `clear()` on a read-only field report success and change nothing |
 | [AUT2-B3](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | `waitForNavigation` times out on a page that is still loading but has a loaded iframe |
-| [AUT2-B4](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | Tests write the user's clipboard into log files and destroy an image on it |
+| [AUT2-B4](code-review-2026-12-24/06-automation-testing.md) | Medium | Fixed (EPIC-271) | older | Tests write the user's clipboard into log files and destroy an image on it |
 | [AUT2-B5](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | When the app crashes in a test run, the test waits 30 s and says "timed out" |
 | [SCR2-B1](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-270) | older | The script panel edits an old copy of a library script and overwrites the file |
 | [SCR2-B2](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | `highlight`, `elements` and `page.panels.explorer` do not exist in scripts, although typed and documented |
@@ -297,7 +301,7 @@ in the order of section 5.
 | [BED-B3](code-review-2026-12-24/14-board-editor.md) | Medium | CONFIRMED | older | Status text, tab mute button and working state are lost when a board sets them while it loads |
 | [BED-B4](code-review-2026-12-24/14-board-editor.md) | Medium | CONFIRMED | older | A content board keeps the old file path after Save As or a rename |
 | [BED-B5](code-review-2026-12-24/14-board-editor.md) | Medium | CONFIRMED | older | "Open Image in New Tab" fails for JPEG, WebP, GIF and SVG images in a board |
-| [BED-B6](code-review-2026-12-24/14-board-editor.md) | Medium | CONFIRMED | older | A board without any permission can read the user's Mneme documents |
+| [BED-B6](code-review-2026-12-24/14-board-editor.md) | Medium | Fixed (EPIC-271) | older | A board without any permission can read the user's Mneme documents |
 | [BED-B7](code-review-2026-12-24/14-board-editor.md) | Medium | PLAUSIBLE | older | A catalog event at startup can make boards restore as the wrong editor |
 | [MAIN2-B8](code-review-2026-12-24/01-main-services.md) | Low | CONFIRMED | older | A window whose renderer crashed stays blank after "Show" or a plain start |
 | [MAIN2-B9](code-review-2026-12-24/01-main-services.md) | Low | CONFIRMED | older | Setting the default browser never tells Windows and leaves a file named `$null` |

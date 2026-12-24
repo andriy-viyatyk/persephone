@@ -12,8 +12,16 @@
  * *editor for a root* rather than an individual document.
  */
 
+import { splitUrlFragment } from "./link-utils";
+
 /** Prefix for the `mneme://` document scheme. */
 export const MNEME_PREFIX = "mneme://";
+
+/** `{root}/{path}` as the Mneme provider receives it, or undefined for any other link. */
+export function mnemeDocumentPath(link: string | undefined): string | undefined {
+    if (!link || !/^mneme:\/\//i.test(link)) return undefined;
+    return splitUrlFragment(link).url.slice(MNEME_PREFIX.length);
+}
 
 /** App-facing canonical link form (`mneme://{root}/{path}`). Idempotent. */
 export function toMnemeHref(addressOrHref: string): string {

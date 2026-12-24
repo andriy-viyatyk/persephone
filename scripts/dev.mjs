@@ -13,7 +13,7 @@ import "./check-capability-contract.mjs";
  *      Renderer edits are picked up by Vite HMR — no Electron restart.
  *
  * Output layout matches build-prod.mjs and package.json "main":
- *   .vite/build/main.js, preload.js, preload-webview.js, board-shim.js, search-worker.js
+ *   .vite/build/main.js, preload.js, preload-webview.js, preload-dns-opt-out.js, board-shim.js, search-worker.js
  *   renderer served from the dev server at MAIN_WINDOW_VITE_DEV_SERVER_URL
  */
 
@@ -331,6 +331,7 @@ await Promise.all([
     watchBuild("main", mainConfig(devServerUrl, audioWindowUrl), { restartOnChange: true }),
     watchBuild("preload", preloadConfig({ preload: "src/preload.ts" }), { restartOnChange: true }),
     watchBuild("preload-webview", preloadConfig({ "preload-webview": "src/preload-webview.ts" }), { restartOnChange: true }),
+    watchBuild("preload-dns-opt-out", preloadConfig({ "preload-dns-opt-out": "src/preload-dns-opt-out.ts" }), { restartOnChange: true }),
     // board-shim is read fresh from disk by the board:// handler on each board
     // load, so a rebuild does not require an Electron restart.
     watchBuild("board-shim", iifeConfig({ "board-shim": "src/board-shim.ts" }), { restartOnChange: false }),

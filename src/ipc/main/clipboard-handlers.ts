@@ -10,6 +10,7 @@ import {
     setClipboardHealthMonitoring as setClipboardHealthMonitoringService,
 } from "../../main/clipboard/clipboard-service";
 import { readClipboardText, writeClipboardHtml, writeClipboardPng, writeClipboardText } from "../../main/clipboard/system-clipboard";
+import { isPrivateCopySource, setFrontPagePrivacy } from "../../main/clipboard/private-copy";
 import type { ClipboardApi } from "../contracts/clipboard";
 import { bindDomain } from "./endpoint-registry";
 import { startScreenSnip } from "../../main/processes/snip-service";
@@ -37,10 +38,15 @@ export function initClipboardHandlers(): void {
             if (availability.available === false) throw new Error(availability.reason);
             return startScreenSnip(hideWindows);
         },
-        clipboardWriteText: async (_event: IpcMainEvent, text: string) => writeClipboardText(text),
-        clipboardWriteHtml: async (_event: IpcMainEvent, html: string, text: string) => writeClipboardHtml(html, text),
+        setClipboardSourcePrivacy: async (event: IpcMainEvent, isPrivate: boolean) =>
+            setFrontPagePrivacy(event.sender, isPrivate === true),
+        clipboardWriteText: async (event: IpcMainEvent, text: string, sessionOnly?: boolean) =>
+            writeClipboardText(text, !!sessionOnly || isPrivateCopySource(event.sender)),
+        clipboardWriteHtml: async (event: IpcMainEvent, html: string, text: string) =>
+            writeClipboardHtml(html, text, isPrivateCopySource(event.sender)),
         clipboardReadText: async () => readClipboardText(),
-        clipboardWritePng: async (_event: IpcMainEvent, bytes: Uint8Array) => writeClipboardPng(bytes),
+        clipboardWritePng: async (event: IpcMainEvent, bytes: Uint8Array, sessionOnly?: boolean) =>
+            writeClipboardPng(bytes, !!sessionOnly || isPrivateCopySource(event.sender)),
         clipboardReadFilePaths: async (): Promise<ClipboardFileList> =>
             isClipboardFilesAvailable() ? readClipboardFiles() : { paths: [], dropEffect: "none" },
         clipboardWriteFilePaths: async (_event: IpcMainEvent, paths: string[], cut: boolean) =>

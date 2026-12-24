@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "name": "Content Open Full",
+  "author": "Persephone test fixture",
+  "description": "Fixture for the content.open() permission tests.",
+  "minBridgeVersion": "1.70.0",
+  "permissions": {
+    "execute": false,
+    "service": false,
+    "fileSystem": "full",
+    "openExternal": false,
+    "appScripting": false,
+    "network": "full",
+    "clipboardRead": false,
+    "camera": false,
+    "microphone": false,
+    "computerAudio": false,
+    "geolocation": false,
+    "notifications": false,
+    "themes": false
+  }
+}

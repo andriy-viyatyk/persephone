@@ -184,6 +184,18 @@ The suite never uses the user's app or data.
   `tests/core/unseen-mode/minimized-page-visibility.test.mjs` covers the top page and a same-origin iframe;
   cross-origin and out-of-process iframe first-script behavior is a manual live check.
 
+## Clipboard
+
+The user is working on the same computer, so a test never reads their clipboard into a log and never loses it.
+
+- A test that writes the system clipboard uses `tests/helpers/clipboard.mjs`: `withUserClipboard` is the outermost
+  wrapper, around the cleanup too, and the file has
+  `export { restoreClipboard as afterEach } from "<that helper>";`. The content is saved and written back inside the
+  main process of the test app. No `restartApp` inside.
+- A test of clipboard code that does not need the real clipboard uses `clipboard-stand-in.mjs`, and on top of it
+  `clipboard-watch-stand-in.mjs` for the history watcher.
+- The runner refuses a test file that calls `clipboard.read` or `clipboard.readText` on `navigator` or `electron`.
+
 ## Fixtures and servers
 
 `ctx.fixture(relativePath)` returns the isolated copy under `.profile/work` and cannot leave it. Commit fixtures as
@@ -206,6 +218,8 @@ Special routes:
   `/update-release/control?mode=ok` (`mode=fail` restores it). Each control call resets the request count that
   `/update-release/stats` returns. Owned launches get `PERSEPHONE_TEST_UPDATE_URL`; without it a test instance makes
   no update request.
+- `/guarded?m=<marker>` counts the requests of one marker, read by `/guarded/stats?m=<marker>`. `cookie=1` answers 403
+  without the cookie `us2548=1`; `name=<file>` sends an attachment.
 
 The product reads both variables only in a test instance and accepts only an `http://127.0.0.1` URL; attach does not
 pass them. Catalog tests use the fake catalog and owned launches and never reach the published catalog or the

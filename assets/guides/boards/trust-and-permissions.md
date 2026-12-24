@@ -81,6 +81,9 @@ the board's service is offline, and `fileSystem: false` does not block direct No
 With `network: "internet"`, Persephone checks every address returned by DNS and connects only to
 those checked addresses. A request is blocked if any answer is a local or private address, which
 prevents a public hostname from being redirected to your local network through DNS rebinding.
+Requests that go through Tor, or through the proxy of the Tor or proxied page a download came from,
+are not looked up on your computer (the proxy resolves the name); local addresses written as numbers
+and `localhost` are still blocked.
 
 The permission list in the trust dialog uses these meanings:
 
@@ -88,7 +91,7 @@ The permission list in the trust dialog uses these meanings:
 |---|---|
 | `execute` | Run programs and scripts on this computer. **Full access.** |
 | `service` | Run a background program while Persephone is open. **Full access.** |
-| `fileSystem: "board"` / `"full"` | Read and write the board folder and files selected in its dialogs, or any file you can access. These grants also allow `openBoard()` for folders the board can list. Target-board trust remains a separate user decision. `"full"` is **Full access**. |
+| `fileSystem: "board"` / `"full"` | Read and write the board folder and files selected in its dialogs, or any file you can access. `content.open()` of a Mneme document needs `"full"`, unless the page was opened with it (`"board"` also covers the items in the list it was opened with). These grants also allow `openBoard()` for folders the board can list. Target-board trust remains a separate user decision. `"full"` is **Full access**. |
 | `openExternal` | Open links or files in your browser or another app. |
 | `appScripting` | Control Persephone, run app scripts, open and change pages, and use agent tools. **Full access.** |
 | `network: "internet"` / `"full"` | Allows the frame's host-mediated remote requests through `persephone.fetch()` and HTTP(S) `content.open()`, to public internet services or also this computer and your local network. `"full"` is **Full access**. `false` denies those frame requests; it does not block a service or child process from networking. |

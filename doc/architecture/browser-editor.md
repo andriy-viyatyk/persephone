@@ -506,6 +506,10 @@ the host's `state.version`. It is mounted in both `BlankPageLinksView` and `Book
 | `src/renderer/editors/browser/views/BrowserSecondaryViews.ts` | Renderer | Native `SecondaryViewsView` wiring for blank page and BookmarksDrawer |
 | `src/renderer/editors/browser/views/UrlSuggestionsDropdown.ts` | Renderer | Native URL bar dropdown with search history and navigation history |
 | `src/renderer/editors/browser/browser-search-history.ts` | Renderer | Per-profile persistent search history storage (file-based) |
+| `src/preload-webview/cinema-mode.ts`, `cinema-enter-pairing.ts` | Guest | Cinema mode in every frame; pairs a child's window message with main's notice |
+| `src/main/browser/cinema-relay.ts` | Main | Forwards a frame's Cinema enter to its parent frame |
+| `src/preload-dns-opt-out.ts` | Guest | Opts every document of a browser session out of DNS prefetch |
+| `src/main/browser/empty-session.ts` | Main | Empties a session: connections, storage, caches, auth |
 | `src/renderer/editors/browser/views/TorStatusOverlay.ts` | Renderer | Native Tor connection overlay with spinner, log, reconnect button |
 | `src/renderer/editors/browser/network-log-links.ts` | Renderer | Network log → ILink[] conversion for Show Resources; builds shell-safe cURL commands (every word single-quoted, entries with control characters dropped) |
 | `src/renderer/editors/browser/url-display.ts`, `BrowserUrlDisplayView.ts` | Renderer | URL-bar presentation rules (userinfo stripped, security marker, host/scheme/path parts) and the unfocused URL rendering plus "Not secure" chip |
@@ -669,10 +673,14 @@ child-list observer plus the iframe's `load` event releases the expansion if the
 or navigates. Cleanup disconnects observers and restores saved state in reverse order before
 dispatching another resize.
 
-Frames coordinate with a versioned `persephone:cinema` `postMessage` payload. A child enter is
-accepted only when its source matches a direct child iframe; lookup also searches open shadow roots
-for direct iframe children. Each frame expands only its own local target and forwards the session
-upward. Exit messages are constrained to the active session and the corresponding child or direct
+Only a trusted click on the button enters Cinema mode (`event.isTrusted`): the button is part of the
+page's DOM. Frames coordinate with a versioned `persephone:cinema` `postMessage` payload, which a page
+can also send, so a child enter has two halves with one session id. The child preload tells main over
+IPC, which a page cannot do, and `src/main/browser/cinema-relay.ts` passes the notice to its parent
+frame; the window message only names the frame element. `CinemaEnterPairing`
+(`cinema-enter-pairing.ts`) accepts the child when both arrive. The message source must be a direct
+child iframe; lookup also searches open shadow roots. Each frame expands only its own local target and
+announces the session to its parent the same way. Exit messages are constrained to the active session and the corresponding child or direct
 parent, so a stale message cannot close a newer session. Escape in a frame with cinema state exits
 the chain through the same protocol. In the main frame, the existing keyboard handler first asks
 cinema mode to exit, then preserves the page-first unclaimed-Escape behavior. With no cinema state,
@@ -710,6 +718,8 @@ The webview preload script (`src/preload-webview.ts`) is built as its own bundle
 watch-built by `scripts/dev.mjs` in development and bundled by `scripts/build-prod.mjs` for
 production (each declares it with an inline Vite config; there is no standalone
 `vite.*.config.ts` file). It is emitted next to the main preload as `preload-webview.js`.
+`src/preload-dns-opt-out.ts` is a second entry of the same kind (`preload-dns-opt-out.js`); main registers it on browser
+sessions (see [Name lookups](#name-lookups-dns-prefetch)).
 
 The main preload (`src/preload.ts`) exposes the path to the webview preload:
 
@@ -743,6 +753,10 @@ and the challenge passes without it.
 `getRestoreData()` saves each internal tab with its committed URL. Navigation events update `tab.url` directly, so restore data and the active-tab summary do not depend on a separate current-URL map or top-level URL mirror. `applyRestoreData()` restores them with fresh internal tab IDs and ensures each tab has a `groupId` (assigning a new one if missing for backward compatibility). The active tab is identified by index position during restore and is the only restored tab initially materialized; other tabs retain saved URL, title, favicon, and settings until activation or explicit guest automation access. Transient loading, audible, and back/forward flags reset on restore because they describe live guest state. Mute intent and zoom are retained and applied when a guest is created. The profile name is also saved/restored.
 
 Navigation history (`navHistory` on each `BrowserTabData`) is persisted as part of the tab state via `getRestoreData()`. Search history is stored separately per profile in the app data folder using `SearchHistoryStorage` (file-based, max 2000 entries).
+The file is the truth: each write reads it first, so a window with an old list cannot bring removed entries back. "Delete
+profile" and "clear data" remove it (`searchHistoryManager.delete`), and main empties the session with `emptySession`. A
+profile that is no longer listed keeps no history, and its open proxied page stays on its last route
+(`BrowserProfileNetworkModel`).
 
 ### Private sessions stay off disk
 
@@ -1117,6 +1131,16 @@ The consequences handled explicitly:
 
 The route resolver lives in `link-editor/`, not `browser/`, to keep the dependency arrow one-way —
 `browser` already imports `link-editor`.
+
+#### Name lookups (DNS prefetch)
+
+A session proxy covers requests, not DNS prefetch: a prefetched name is resolved with the computer's own resolver.
+Prefetch is off in two layers. `disableDnsPrefetch()` (`src/main/app/main-setup.ts`) sets the Blink default for every
+renderer. A page can turn it on again with a `meta` tag, so `src/preload-dns-opt-out.ts`, registered by `sessionFor()`
+once per browser session, opts each document out first, which is final for that document.
+
+The preload does not reach `about:blank` or `document.write` frames that a script makes, or iframes inside a popup
+window. There a page that turns prefetch on can still resolve the name of a link under the pointer.
 
 #### `tor-src://` scheme
 
@@ -1952,7 +1976,8 @@ command that may have been delivered is not repeated. Any other error goes to th
 
 Browser targets are checked for `isIncognito`, `isTor`, and ephemeral `openedByAgent` provenance.
 User-owned private pages are inaccessible; an agent-opened private page is accessible to that agent
-until restored. The rule lives in `editors/browser/agent-access.ts` (its pure predicates in
+until restored. An Incognito page is reused only for links of the same owner (`BrowserEditor.matches`), and a script's link
+event that names a page (`browserPageId`) needs access to it. The rule lives in `editors/browser/agent-access.ts` (its pure predicates in
 `shared/browser-agent-access.ts`, which the test runner also uses on `pages.all` flags; a thrown page-tier refusal carries the
 code `private-page`; the test-power refusal stays uncoded) and also guards AiVision page
 summaries. The app target is refused while its active page is private because its snapshot includes

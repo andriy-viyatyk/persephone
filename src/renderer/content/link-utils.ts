@@ -1,5 +1,6 @@
 import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
 import type { ILinkData } from "../../shared/link-data";
+import type { BoardNetworkPolicy } from "../../shared/board/board-grant";
 import { isArchivePath, parseArchivePath } from "../core/utils/file-path";
 import { isWindows } from "../../shared/platform";
 import { TREE_CATEGORY_PREFIX } from "./tree-providers/tree-provider-link";
@@ -9,6 +10,9 @@ import { TREE_CATEGORY_PREFIX } from "./tree-providers/tree-provider-link";
 // builtins into broken browser stubs when statically imported — same pattern
 // as `path-utils.ts`. `file-path.ts` does not expose `pathToFileURL`.
 const url = require("url");
+
+/** Link data while a source path is resolved; the policy is never stored. */
+export type SourceLinkData = ILinkData & { boardNetworkPolicy?: BoardNetworkPolicy };
 
 // =============================================================================
 // URL helpers
@@ -185,6 +189,8 @@ function resolveHttpPipeDescriptor(url: string, data?: ILinkData): IPipeDescript
     if (data?.headers) httpConfig.headers = data.headers;
     if (data?.body) httpConfig.body = data.body;
     if (data?.sessionHandle !== undefined) httpConfig.sessionHandle = data.sessionHandle;
+    const policy = (data as SourceLinkData | undefined)?.boardNetworkPolicy;
+    if (policy) httpConfig.boardNetworkPolicy = policy;
 
     // No "!" archive detection for HTTP URLs — "!" is valid in HTTP URLs.
     // Archive-in-HTTP support deferred to future.

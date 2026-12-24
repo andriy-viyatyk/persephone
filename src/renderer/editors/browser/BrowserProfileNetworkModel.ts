@@ -46,6 +46,8 @@ export class BrowserProfileNetworkModel {
     /** Set by the first `armProxy`; from then on the page follows settings edits. */
     private armed = false;
     private disposed = false;
+    /** The network `armProxy` last asked for. */
+    private lastNetwork: BrowserNetwork | undefined;
     /** A superseded attempt writes nothing to the page. */
     private readonly latest = new LatestRequest();
 
@@ -64,6 +66,14 @@ export class BrowserProfileNetworkModel {
         }
     }
 
+    /** A deleted profile's open page stays on its last route: with no entry left, the settings would read as "direct". */
+    private desiredNetwork(): BrowserNetwork {
+        const { profileName, isIncognito } = this.model.state.get();
+        const removed = !isIncognito && !!profileName
+            && !settings.get("browser-profiles").some((profile) => profile.name === profileName);
+        return (removed && this.lastNetwork) || resolveProfileNetwork(profileName, isIncognito);
+    }
+
     private get applies(): boolean {
         const s = this.model.state.get();
         return !s.isTor;
@@ -77,8 +87,8 @@ export class BrowserProfileNetworkModel {
     armProxy = async (): Promise<void> => {
         if (this.disposed || !this.applies) return;
         this.armed = true;
-        const { profileName, isIncognito } = this.model.state.get();
-        const network = resolveProfileNetwork(profileName, isIncognito);
+        const network = this.desiredNetwork();
+        this.lastNetwork = network;
         const key = JSON.stringify(network);
         const previousKey = this.appliedKey;
         if (key === previousKey) return;
@@ -110,7 +120,7 @@ export class BrowserProfileNetworkModel {
     /** True when this page's traffic is, or is meant to be, routed: Tor or a proxy. */
     get routed(): boolean {
         const s = this.model.state.get();
-        return s.isTor || !!s.networkLabel || resolveProfileNetwork(s.profileName, s.isIncognito).kind === "proxy";
+        return s.isTor || !!s.networkLabel || this.desiredNetwork().kind === "proxy";
     }
 
     /**

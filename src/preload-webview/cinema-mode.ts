@@ -1,3 +1,6 @@
+import { BrowserChannel, isCinemaSessionId } from "../ipc/browser-ipc";
+import { CinemaEnterPairing, type CinemaChild } from "./cinema-enter-pairing";
+
 type CinemaKind = "video" | "iframe";
 type CinemaMessageType = "enter" | "exit";
 
@@ -49,8 +52,9 @@ interface CinemaState {
     writingStyles: boolean;
 }
 
+const { ipcRenderer } = require("electron");
+
 const MESSAGE_NAMESPACE = "persephone:cinema";
-const MAX_SESSION_ID_LENGTH = 128;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const VIEWPORT_STYLE: ReadonlyArray<readonly [string, string]> = [
     ["position", "fixed"],
@@ -113,7 +117,7 @@ function parseMessage(value: unknown): CinemaMessage | null {
     const message = value as Partial<CinemaMessage>;
     if (message.namespace !== MESSAGE_NAMESPACE || message.version !== 1) return null;
     if (message.type !== "enter" && message.type !== "exit") return null;
-    if (typeof message.sessionId !== "string" || message.sessionId.length === 0 || message.sessionId.length > MAX_SESSION_ID_LENGTH) return null;
+    if (!isCinemaSessionId(message.sessionId)) return null;
     return message as CinemaMessage;
 }
 
@@ -124,6 +128,12 @@ function createSessionId(): string {
 
 function sendToParent(message: CinemaMessage): void {
     if (window.parent !== window) window.parent.postMessage(message, "*");
+}
+
+function announceEnter(sessionId: string): void {
+    if (window.parent === window) return;
+    ipcRenderer.send(BrowserChannel.guestCinemaEnter, sessionId); // the proof
+    sendToParent(makeMessage("enter", sessionId)); // names the frame element
 }
 
 function sendToChild(state: CinemaState, type: CinemaMessageType): void {
@@ -324,6 +334,8 @@ function createCinemaButton(target: HTMLVideoElement, expanded: boolean, frame: 
     button.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
+        // The button is part of the page's DOM: only the user's (or trusted automation's) click counts.
+        if (!event.isTrusted) return;
         if (activeState && (activeState.target === target || activeState.assistedVideo === target)) exitLocalState(activeState, true, true);
         else if (frame) enterAssistedVideo(frame, target);
         else enterVideo(target);
@@ -371,7 +383,7 @@ function enterVideo(target: HTMLVideoElement): void {
     cinemaButtonTarget = target;
     cinemaButtonFrame = null;
     document.body.appendChild(state.button);
-    sendToParent(makeMessage("enter", state.sessionId));
+    announceEnter(state.sessionId);
     // In an iframe the viewport grows only after the parent frames expand, so check again on resize.
     const checkFill = (): void => {
         state.videoFillTimer = null;
@@ -429,7 +441,7 @@ function enterAssistedVideo(frame: HTMLIFrameElement, video: HTMLVideoElement): 
     cinemaButtonTarget = video;
     cinemaButtonFrame = frame;
     document.body.appendChild(state.button);
-    sendToParent(makeMessage("enter", state.sessionId));
+    announceEnter(state.sessionId);
 }
 
 function findDirectChildFrame(source: MessageEventSource | null): HTMLIFrameElement | null {
@@ -469,17 +481,20 @@ function beginChildLifecycleTracking(state: CinemaState): void {
     if (root instanceof ShadowRoot) state.lifecycleObserver.observe(root, { subtree: true, childList: true });
 }
 
-function handleChildEnter(frame: HTMLIFrameElement, message: CinemaMessage, source: Window): void {
+function handleChildEnter({ frame, source }: CinemaChild, sessionId: string): void {
+    if (!frame.isConnected || frame.contentWindow !== source) return;
     let state = activeState;
-    if (state && state.sessionId === message.sessionId && state.childFrame === frame && state.childWindow === source) return;
+    if (state && state.sessionId === sessionId && state.childFrame === frame && state.childWindow === source) return;
     if (state) exitLocalState(state, true, true);
-    state = expandLocalTarget(frame, "iframe", message.sessionId);
+    state = expandLocalTarget(frame, "iframe", sessionId);
     state.childFrame = frame;
     state.childWindow = source;
-    state.childSessionId = message.sessionId;
+    state.childSessionId = sessionId;
     beginChildLifecycleTracking(state);
-    sendToParent(message);
+    announceEnter(sessionId);
 }
+
+const enterPairing = new CinemaEnterPairing(handleChildEnter);
 
 function handleMessage(event: MessageEvent): void {
     const message = parseMessage(event.data);
@@ -492,9 +507,10 @@ function handleMessage(event: MessageEvent): void {
     if (!frame || !event.source || typeof (event.source as Window).postMessage !== "function") return;
     const source = event.source as Window;
     if (message.type === "enter") {
-        handleChildEnter(frame, message, source);
+        enterPairing.fromWindow(message.sessionId, { frame, source });
         return;
     }
+    enterPairing.drop(message.sessionId);
     const state = activeState;
     if (!state || state.kind !== "iframe" || state.childFrame !== frame || state.childWindow !== source || state.childSessionId !== message.sessionId || state.sessionId !== message.sessionId) return;
     exitLocalState(state, false, true);
@@ -641,6 +657,9 @@ export function installCinemaMode(): void {
     if (installed) return;
     installed = true;
     window.addEventListener("message", handleMessage);
+    ipcRenderer.on(BrowserChannel.cinemaChildEntered, (_event: Electron.IpcRendererEvent, sessionId: unknown) => {
+        if (isCinemaSessionId(sessionId)) enterPairing.fromMain(sessionId);
+    });
     if (!process.isMainFrame) {
         document.addEventListener("keydown", (event) => {
             if (event.key !== "Escape" || !exitCinemaFromEscape()) return;

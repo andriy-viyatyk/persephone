@@ -238,3 +238,4 @@ listed in recent files, is gone when Persephone closes, and cannot be moved to a
 duplicated. **Save As** writes a file that stays, but the page remains session only. A link followed
 from it opens in Incognito unless you choose a profile. **Add to bookmarks** on a private page still
 saves the bookmark.
+Text you copy in a session-only page is not kept in Persephone's clipboard history.

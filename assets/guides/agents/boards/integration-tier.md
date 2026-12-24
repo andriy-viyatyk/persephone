@@ -115,6 +115,11 @@ page. Persephone closes the tab the return created and leaves the tab the user w
   reject during that teardown. This works for simple boards and is the migration path from
   `getFilePath()` when the source is not a local file.
 
+  Permissions (bridge 1.80.0): HTTP(S) needs `network`, and `"internet"` refuses local and private
+  addresses. A Mneme document needs `fileSystem: "full"`, unless the page was opened with it (`"board"`
+  also covers items in the list it was opened with). A download from a Tor or Incognito page is read
+  through that page's session and can be opened **once**; keep the bytes if you need them again.
+
   Size is eager: without a deadline, `open()` may wait for provider metadata or a transformed read.
   Pass `{ timeoutMs: 5000 }` when an escape hatch is needed; the timeout aborts and disposes the
   pending resource. The URL is not an HTTP/127.0.0.1 URL for external consumers.

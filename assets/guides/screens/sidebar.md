@@ -84,7 +84,7 @@ layout anchors.
 ```
 
 Clipboard can be opened from **Tools & Editors** on supported platforms even while history is
-disabled. In that state the
+disabled. Copies from Incognito, Tor and session-only pages are not recorded. In that state the
 panel shows a **Disabled** badge and a top warning with **Open Settings**; **Restart** is not shown.
 Stored rows remain usable: click a row to open its content in the current page, right-click for
 **Remove**, use **Clear** to remove all history after confirmation, or use the row's **Copy** action.

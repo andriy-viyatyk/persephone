@@ -1,4 +1,5 @@
-import { clipboard, type WebContents } from "electron";
+import type { WebContents } from "electron";
+import { writeClipboardText } from "../clipboard/system-clipboard";
 import type { EventPayload } from "../../ipc/event-types";
 import {
     DEFAULT_VOICE_TYPING_SHORTCUT,
@@ -86,7 +87,12 @@ export class VoiceTypingController {
         if (state === "idle") this.clearSessions();
     }
 
-    async insertText(sessionId: string, text: string, deferClipboard = false): Promise<{ copied: boolean }> {
+    async insertText(
+        sessionId: string,
+        text: string,
+        deferClipboard: boolean,
+        isPrivateTarget: (target: WebContents) => boolean,
+    ): Promise<{ copied: boolean }> {
         const session = this.voiceTypingSession;
         if (!session || session.id !== sessionId || !["recording", "transcribing"].includes(this.voiceTypingState)) throw new Error("The voice typing session is no longer active.");
         const target = session.target;
@@ -135,7 +141,7 @@ export class VoiceTypingController {
                 }
             }
         }
-        if (!deferClipboard) await clipboard.writeText(text);
+        if (!deferClipboard) await writeClipboardText(text, isPrivateTarget(target));
         this.clearSession();
         return { copied: true };
     }

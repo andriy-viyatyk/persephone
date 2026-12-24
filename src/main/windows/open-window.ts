@@ -340,7 +340,12 @@ export class OpenWindow {
         this.voiceTypingController.handleInput(event, input, target, { kind: "guest", webContentsId: target.id });
     }
 
-    async insertVoiceTypingText(sessionId: string, text: string, deferClipboard = false): Promise<{ copied: boolean }> {
-        return this.voiceTypingController.insertText(sessionId, text, deferClipboard);
+    async insertVoiceTypingText(
+        sessionId: string,
+        text: string,
+        deferClipboard: boolean,
+        isPrivateTarget: (target: Electron.WebContents) => boolean,
+    ): Promise<{ copied: boolean }> {
+        return this.voiceTypingController.insertText(sessionId, text, deferClipboard, isPrivateTarget);
     }
 }

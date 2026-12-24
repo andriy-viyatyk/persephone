@@ -3,6 +3,7 @@ import { errMessage } from "../../shared/utils";
 import { appPartition } from "../core/constants";
 import { torService } from "../network/tor-service";
 import { onWebContentsGone } from "../ipc/webcontents-lifetime";
+import { emptySession } from "./empty-session";
 
 /**
  * Main owns the life of a private session (a Tor or an Incognito partition): which one is open, for which window,
@@ -52,7 +53,9 @@ export async function endPrivateSession(partition: string, requester?: WebConten
     openSessions.delete(partition);
     current.stopWatching();
     await endStep(partition, "keep the route", () => current.end.keepRoute());
-    await emptyPrivateSession(session.fromPartition(partition), partition);
+    for (const failure of await emptySession(session.fromPartition(partition))) {
+        console.warn(`[private-session] Could not empty ${partition}: ${failure}`);
+    }
     await endStep(partition, "release", async () => current.end.afterEmptied?.());
 }
 
@@ -63,22 +66,6 @@ async function endStep(partition: string, name: string, step: () => Promise<unkn
     } catch (error) {
         console.warn(`[private-session] Could not ${name} for ${partition}: ${errMessage(error)}`);
     }
-}
-
-/**
- * Release everything an ended private session still holds. Electron never destroys a session, so without this a
- * closed page's storage, caches and pooled connections stay in memory until the app quits. The proxy is not
- * touched here: an ended session is never set direct.
- */
-async function emptyPrivateSession(ses: Session, partition: string): Promise<void> {
-    await endStep(partition, "close connections", () => ses.closeAllConnections());
-    await Promise.all([
-        endStep(partition, "clear storage", () => ses.clearStorageData()), // cookies, service workers, cache storage
-        endStep(partition, "clear the cache", () => ses.clearCache()),
-        endStep(partition, "clear the code caches", () => ses.clearCodeCaches({})),
-        endStep(partition, "clear the host resolver cache", () => ses.clearHostResolverCache()),
-        endStep(partition, "clear the auth cache", () => ses.clearAuthCache()),
-    ]);
 }
 
 /**

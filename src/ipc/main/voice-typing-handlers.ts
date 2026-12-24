@@ -1,5 +1,6 @@
 import type { IpcMainEvent } from "electron";
 import { openWindows } from "../../main/windows/open-windows";
+import { isPrivateCopySource } from "../../main/clipboard/private-copy";
 import {
     clearTranscriptLoopbackGrant,
     clearVoiceTypingMediaGrant,
@@ -41,7 +42,7 @@ export function initVoiceTypingHandlers(): void {
                 throw new TypeError("Invalid voice typing result.");
             }
             return openWindows.requireOpenWindow(event.sender)
-                .insertVoiceTypingText(request.sessionId, request.text, request.deferClipboard);
+                .insertVoiceTypingText(request.sessionId, request.text, !!request.deferClipboard, isPrivateCopySource);
         }
     }, {
         setVoiceTypingConfig: { policy: requireAppWindow, deny: () => new Error("permission-denied") },

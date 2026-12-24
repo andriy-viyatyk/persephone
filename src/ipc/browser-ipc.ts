@@ -103,13 +103,21 @@ export const BrowserChannel = {
     // Browser guest frame → Main (fire-and-forget; see `guardedGuestIpcOn`)
     /** A guest document started and needs the current unseen-mode state. No arguments. */
     guestVisibilityRequest: "browser:guest-visibility-request",
+    /** Guest frame → Main: this frame entered Cinema mode. Args: (sessionId) */
+    guestCinemaEnter: "browser:guest-cinema-enter",
     // Main → browser guest frame (`WebFrameMain.send`)
     /** The unseen-mode state this frame must expose, as a boolean. Sent on a change and as the answer to the request. */
     guestVisibilityMode: "browser:guest-visibility-mode",
+    /** Main → the sender's parent frame. Args: (sessionId) */
+    cinemaChildEntered: "browser:cinema-child-entered",
 
     // Main → Renderer
     event: "browser:event",
 } as const;
+
+export function isCinemaSessionId(value: unknown): value is string {
+    return typeof value === "string" && value.length > 0 && value.length <= 128;
+}
 
 // Renderer → Main: page id and zoom of a registered webview, at its `dom-ready`
 export interface BrowserRegisterRequest {

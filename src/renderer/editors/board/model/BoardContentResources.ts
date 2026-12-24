@@ -4,6 +4,7 @@ import type { BoardNetworkPolicy } from "../../../../shared/board/board-grant";
 import { boardRegistry } from "../../../api/boards/board-registry";
 import type { IContentPipe } from "../../../api/types/io.pipe";
 import { pipeFromLink } from "../../../content/rebuild-pipe";
+import { HttpProvider } from "../../../content/providers/HttpProvider";
 import { createPipeFromDescriptor } from "../../../content/ContentPipe";
 import { isBoardClaimedScheme, schemeOf } from "../../../content/scheme-registry";
 import { contentTypeForPipe } from "../../../content/board-pipe-utils";
@@ -18,7 +19,7 @@ export interface ContentResourceInfo {
 }
 
 export interface BoardContentResourcePolicy {
-    readonly networkPolicy?: BoardNetworkPolicy;
+    readonly networkPolicy: BoardNetworkPolicy;
     readonly host: string;
     readonly isCurrent: () => boolean;
 }
@@ -63,7 +64,9 @@ export class BoardContentResources {
         try {
             const descriptor = pipe.toDescriptor();
             let filePath: string | undefined;
-            if (descriptor.provider.type === "http" && policy.networkPolicy?.network === false) {
+            // The provider, not the descriptor: the descriptor omits the policy and the session handle.
+            if (descriptor.provider.type === "http" && (policy.networkPolicy.network === false
+                || !(pipe.provider instanceof HttpProvider && pipe.provider.appliesBoardNetworkPolicy))) {
                 throw BoardGrant.deny("network");
             }
             if (descriptor.provider.type === "file") {
@@ -88,6 +91,13 @@ export class BoardContentResources {
                 throw new Error(
                     "This registered content provider does not expose a path that can be authorized for board access.",
                 );
+            }
+            if (descriptor.provider.type === "mneme") {
+                const mode = boardRegistry.grant(boardRoot)?.fileSystemMode() ?? false;
+                if (mode !== "full" && !this.options.inbox.openedMnemeDocument(
+                    String(descriptor.provider.config.path), mode === "board")) {
+                    throw BoardGrant.deny("fileSystem");
+                }
             }
             const stat = await pipe.stat({ signal });
             if (signal?.aborted) throw new Error("The content resource request was cancelled.");

@@ -3,6 +3,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { chooseTreeMenuItem, dismissAlerts } from "../../helpers/sidebar-helpers.mjs";
+import { withUserClipboard } from "../../helpers/clipboard.mjs";
+
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
 const BOARD = "trees/tree-board";
 const WORK = "us-2256-transfer";
@@ -123,7 +126,7 @@ async function withBoard(ctx, run) {
     try {
         await trustFixtureBoard(ctx, root);
         board = await openBoardPage(ctx, root);
-        await run(root, board);
+        await withUserClipboard(ctx, () => run(root, board));
     } finally {
         for (let attempt = 0; attempt < 4; attempt++) {
             const title = await ctx.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => undefined);

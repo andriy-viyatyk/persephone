@@ -17,10 +17,12 @@ export interface ClipboardApi {
     setClipboardHealthMonitoring: (active: boolean) => Promise<ClipboardStatus>;
     restartClipboard: (maxItems: number) => Promise<ClipboardStatus>;
     startScreenSnip: (hideWindows: boolean) => Promise<string | null>;
-    clipboardWriteText: (text: string) => Promise<void>;
+    clipboardWriteText: (text: string, sessionOnly?: boolean) => Promise<void>;
     clipboardWriteHtml: (html: string, text: string) => Promise<void>;
     clipboardReadText: () => Promise<string>;
-    clipboardWritePng: (bytes: Uint8Array) => Promise<void>;
+    clipboardWritePng: (bytes: Uint8Array, sessionOnly?: boolean) => Promise<void>;
+    /** Whether the page in front of the calling window is private or session only. */
+    setClipboardSourcePrivacy: (isPrivate: boolean) => Promise<void>;
     clipboardReadFilePaths: () => Promise<ClipboardFileList>;
     clipboardWriteFilePaths: (paths: string[], cut: boolean) => Promise<boolean>;
     startOsFileDrag: (paths: string[]) => Promise<void>;

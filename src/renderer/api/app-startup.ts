@@ -236,11 +236,13 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
                 { KeyboardService },
                 { WindowStateService },
                 { RendererEventsService },
+                { CopySourcePrivacyService },
             ] = await Promise.all([
                 import("./internal/GlobalEventService"),
                 import("./internal/KeyboardService"),
                 import("./internal/WindowStateService"),
                 import("./internal/RendererEventsService"),
+                import("./internal/CopySourcePrivacyService"),
             ]);
             const globalEvents = new GlobalEventService();
             const keyboard = new KeyboardService();
@@ -252,6 +254,7 @@ export const appStartupEntries: readonly AppStartupEntry[] = [
                 keyboard.init(),
                 windowState.init(),
                 rendererEvents.init(),
+                new CopySourcePrivacyService().init(),
             ]);
         },
     },

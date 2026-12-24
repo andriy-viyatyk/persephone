@@ -1,13 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { clipboard, ClipboardItem, nativeImage } from "electron";
+import { nativeImage } from "electron";
 import type { BoardCallRequest } from "../../../ipc/board-bridge/port-protocol";
 import type { OpenFileDialogParams, OpenFolderDialogParams, SaveFileDialogParams } from "../../../ipc/api-param-types";
 import { BoardGrantDeniedError } from "../../../shared/board/board-grant";
 import { isValidBoardTreePath } from "../../../shared/board/board-tree-path";
 import { isBoardOpenTreeRequest, isBoardRefreshTreeRequest } from "../../../shared/board/board-tree-request";
 import { boardFileAccess } from "../../board/board-file-access";
+import { isPrivateCopySource } from "../../clipboard/private-copy";
+import { writeClipboardPng, writeClipboardText } from "../../clipboard/system-clipboard";
 import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "../../windows/native-dialogs";
 import { errMessage } from "../../../shared/utils";
 import { isPositiveIntegerTimeout, resolveBoardCallTimeout } from "../../../shared/ai-vision-timeout";
@@ -187,15 +189,15 @@ openFolderDialog: { permission: "dialog", handle: async (entry, params) => {
         await boardFileAccess.recordPickedPaths(entry.root, result, true);
         return result;
     } },
-clipboardWriteImage: { handle: async (_entry, data) => {
+clipboardWriteImage: { handle: async (entry, data) => {
         const bytes = toBytes(data, "clipboard.writeImage");
         const image = nativeImage.createFromBuffer(Buffer.from(bytes));
         if (image.isEmpty()) throw new Error("clipboard.writeImage got bytes that are not a readable image.");
-        await clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(image.toPNG())], { type: "image/png" }) })]);
+        await writeClipboardPng(image.toPNG(), isPrivateCopySource(entry.hostWebContents));
     } },
-clipboardWriteText: { handle: async (_entry, text) => {
+clipboardWriteText: { handle: async (entry, text) => {
         if (typeof text !== "string") throw new Error("clipboard.writeText needs a string.");
-        await clipboard.writeText(text);
+        await writeClipboardText(text, isPrivateCopySource(entry.hostWebContents));
     } },
 registerTypeScriptProject: { handle: async (entry, requested) => {
         if (typeof requested !== "string" || !requested.trim()) throw new BoardRpcError("invalid-argument", "A project folder path is required.");

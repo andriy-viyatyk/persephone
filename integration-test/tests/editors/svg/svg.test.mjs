@@ -1,5 +1,8 @@
 import { test } from "../../../lib/context.mjs";
 import { closeEditorPage, closePage, openSvgPage, waitForDrawingToastToClear } from "../helpers.mjs";
+import { withUserClipboard } from "../../helpers/clipboard.mjs";
+
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
 const initialSvg = [
     '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80">',
@@ -87,7 +90,7 @@ export default [
             const summary = await readPngSummary(ctx, pngPath);
             ctx.expect(summary.size > 8).toBe(true);
             ctx.expect(summary.signature).toEqual(pngSignature);
-            ctx.expect(await ctx.app.pages[page.id].editor.copyImageToClipboard()).toBe(null);
+            ctx.expect(await withUserClipboard(ctx, () => ctx.app.pages[page.id].editor.copyImageToClipboard())).toBe(null);
         } finally {
             await closeEditorPage(ctx, page);
         }

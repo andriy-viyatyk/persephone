@@ -1,5 +1,8 @@
 import { test } from "../../../lib/context.mjs";
 import { closeMermaidPage, openMermaidPage } from "../helpers.mjs";
+import { withUserClipboard } from "../../helpers/clipboard.mjs";
+
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
 const validDiagram = "flowchart TD\n    Start[Start] --> Finish[Finish]\n";
 
@@ -124,7 +127,7 @@ export default [
             ctx.expect(pngSummary.size > 8).toBe(true);
             ctx.expect(pngSummary.signature).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
 
-            ctx.expect(await ctx.app.pages[page.id].editor.copyImageToClipboard()).toBe(null);
+            ctx.expect(await withUserClipboard(ctx, () => ctx.app.pages[page.id].editor.copyImageToClipboard())).toBe(null);
         } finally {
             await closeMermaidPage(ctx, page);
         }

@@ -1,4 +1,5 @@
 // Which partition a main-process browser session has, remembered when main first uses the session.
+import path from "node:path";
 import { session, type Session } from "electron";
 import { parseBrowserPartition, type BrowserPartition } from "../../shared/browser-partition";
 
@@ -8,7 +9,13 @@ const partitions = new WeakMap<Session, BrowserPartition>();
 export function sessionFor(partition: string): Session {
     const ses = session.fromPartition(partition);
     const parsed = parseBrowserPartition(partition);
-    if (parsed) partitions.set(ses, parsed);
+    if (parsed) {
+        // Once per session, and before its first page loads.
+        if (!partitions.has(ses)) {
+            ses.registerPreloadScript({ type: "frame", filePath: path.join(__dirname, "preload-dns-opt-out.js") });
+        }
+        partitions.set(ses, parsed);
+    }
     return ses;
 }
 

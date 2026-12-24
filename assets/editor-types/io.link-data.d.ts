@@ -140,6 +140,8 @@ export interface ILinkPipeline {
     sessionHandle?: string;
     /** Privacy of the page this open was taken out of; `false` says it is not derived from the focused page. Never stored. */
     sessionOnly?: "user" | "agent" | false;
+    /** The kind of agent caller that sent this link event. Set by Persephone; never stored. */
+    scriptCaller?: "agent" | "board";
 }
 
 /**

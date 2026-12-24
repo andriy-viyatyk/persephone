@@ -24,8 +24,23 @@ write; file lists use the Windows helper. Renderer text and PNG writes cross typ
 for focus independence and compatibility with other history tools. Chromium renderer writes that do reach the OS
 clipboard carry `CanIncludeInClipboardHistory = 0` and are owned there by Electron's main process; the watcher is
 given that process id as its sole trusted owner and ignores only that marker for that owner.
-`ExcludeClipboardContentFromMonitorProcessing` remains an unconditional exclusion. This captures copies from Monaco
-and internal browser tabs without making capture depend on the source editor or page.
+`ExcludeClipboardContentFromMonitorProcessing` remains an unconditional exclusion. Copies from Monaco, normal browser
+tabs and other programs are captured.
+
+A copy from a private or session-only page is not captured. `main/clipboard/private-copy.ts` owns the rule. A browser
+page (tab or popup) answers for itself (`pageOwnerOf`); an app window answers for the page in front of it, which its
+renderer reports (`CopySourcePrivacyService`: the pane that last had focus or the selection, else the focused page). It
+applies in two places:
+
+- A copy that Persephone writes (app IPC, board clipboard, voice typing) carries
+  `ExcludeClipboardContentFromMonitorProcessing`, so Windows history and other tools leave it alone too. A caller that
+  knows the source passes `sessionOnly`.
+- A copy that Chromium writes has no such format. `clipboard-service.ts` skips a change that Persephone's process owns
+  while the focused contents, else the window used last, is private.
+
+Limits: the decision is made when the watcher reports the change, so a tab switch in between is judged by the new page;
+a copy in DevTools of a private page counts as normal; a copy made elsewhere in the app while a private page is in front
+is not recorded; other clipboard managers can read a Chromium copy.
 
 The Clipboard panel owns no Explorer state. The panel behavior is in
 [secondary-views.md](secondary-views.md#clipboard-panel). The Clipboard panel view renders the

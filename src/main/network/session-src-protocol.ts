@@ -179,7 +179,7 @@ async function serveSessionSrc(request: Request): Promise<Response> {
         for (let redirects = 0; ; redirects++) {
             if (!isHttpUrl(currentUrl)) throw new Error("Only http(s) redirect targets are allowed.");
             const addresses = entry.boardPolicy
-                ? await assertBoardNetworkAllowed(new URL(currentUrl), entry.boardPolicy.grant.networkPolicy({ mcpUrl: entry.boardPolicy.mcpUrl }), { lookup: dns.lookup, isIP: net.isIP })
+                ? await assertBoardNetworkAllowed(new URL(currentUrl), entry.boardPolicy.grant.networkPolicy({ mcpUrl: entry.boardPolicy.mcpUrl }), { lookup: dns.lookup, isIP: net.isIP }, { resolveNames: !entry.routed })
                 : undefined;
             upstream = entry.boardPolicy && !entry.routed
                 ? await pinnedSessionFetch(currentUrl, {

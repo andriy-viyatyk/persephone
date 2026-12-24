@@ -78,6 +78,7 @@ export function cleanForStorage(data: ILinkData): StoredLinkData {
         folderPath,
         sessionHandle,
         sessionOnly,
+        scriptCaller,
         waitForPageReady,
         ...stored
     } = data;

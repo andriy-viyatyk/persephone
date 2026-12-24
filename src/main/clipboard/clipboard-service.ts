@@ -9,6 +9,7 @@ import type {
 import { errMessage } from "../../shared/utils";
 import { SerialQueue } from "../../shared/serial-queue";
 import { writeClipboardFiles } from "./clip-service";
+import { isPrivateCopyInFront } from "./private-copy";
 import { getSnipToolPath } from "../processes/snip-service";
 import { openWindows } from "../windows/open-windows";
 import { SidecarProcess } from "../processes/sidecar-process";
@@ -346,7 +347,11 @@ function processSidecarLine(line: string): boolean {
         const parsed: unknown = JSON.parse(line);
         if (isClipboardChange(parsed)) {
             markEmittedSequence(parsed.sequence);
-            void enqueue(() => captureChange(parsed));
+            // Chromium writes a page's copy as our own process, so "not for history" is decided here, before any wait.
+            const lastUsedWindow = openWindows.liveRenderers({ includeBoardMode: true, readyOnly: true })[0];
+            if (!(parsed.exclusion.ownerTrusted && isPrivateCopyInFront(lastUsedWindow))) {
+                void enqueue(() => captureChange(parsed));
+            }
             return true;
         }
         if (isClipboardPong(parsed)) {

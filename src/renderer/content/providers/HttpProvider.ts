@@ -405,6 +405,12 @@ export class HttpProvider implements IProvider {
         }, wait);
     }
 
+    /** True when every request of this provider is checked against a board policy. */
+    get appliesBoardNetworkPolicy(): boolean {
+        return this.boardNetworkPolicy !== undefined
+            && (this.sessionHandle === undefined || this.boardNetworkPolicy.boardRoot !== undefined);
+    }
+
     toDescriptor(): IProviderDescriptor {
         return {
             type: "http",

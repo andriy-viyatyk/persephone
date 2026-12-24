@@ -22,8 +22,8 @@ export interface ImageActionsOptions {
 /** `id` is the editor id: an opened image is kept the way the page of its editor is. */
 export type ImageActionSource = IImageExport & IImageEditSource & { readonly id: string };
 
-export async function copyPngBlobToClipboard(blob: Blob): Promise<void> {
-    await api.clipboardWritePng(new Uint8Array(await blob.arrayBuffer()));
+export async function copyPngBlobToClipboard(blob: Blob, sessionOnly?: boolean): Promise<void> {
+    await api.clipboardWritePng(new Uint8Array(await blob.arrayBuffer()), sessionOnly);
 }
 
 export async function writePngToFile(source: IImageExport, filePath: string): Promise<string> {
@@ -63,8 +63,9 @@ export class ImageActions {
     }
 
     async copy(blob?: Blob): Promise<void> {
+        const sessionOnly = !!this.sessionOnly;
         const run = async (image: Blob): Promise<void> => {
-            await copyPngBlobToClipboard(image);
+            await copyPngBlobToClipboard(image, sessionOnly);
         };
         try {
             if (blob) return await run(blob);

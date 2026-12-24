@@ -41,6 +41,16 @@ function restoreGpuCrashLimit(): void {
     gpuCrashLimitLifted = false;
 }
 
+/**
+ * DNS prefetch resolves names with the computer's own resolver, also for a page behind Tor or a proxy. Chrome checks the
+ * proxy first; Electron does not. This setting is only the default of a document; the browser sessions' preload
+ * (`preload-dns-opt-out`) covers a page that turns it on again. A value the user passed is kept.
+ */
+function disableDnsPrefetch(): void {
+    const passed = app.commandLine.getSwitchValue("blink-settings");
+    app.commandLine.appendSwitch("blink-settings", [passed, "dnsPrefetchingEnabled=false"].filter(Boolean).join(","));
+}
+
 /** No new message text: the product name, the service name and the error. */
 function failStartup(error: unknown): void {
     console.error(error);
@@ -57,6 +67,7 @@ export function setupMainProcess(): void {
     let testInstance: ReturnType<typeof testInstanceOptions>;
     try { testInstance = testInstanceOptions(); }
     catch (error) { console.error(error); app.exit(1); return; }
+    disableDnsPrefetch();
     installTestModeMediaCapture();
     redirectTestInstanceLocalAppData();
     configureTestModeMcp(testInstance);

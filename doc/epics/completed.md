@@ -1,3 +1,21 @@
+## EPIC-271 — Private pages stay private (code review round two)
+
+Completed 2026-12-24. Roadmap item 0.2 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): BRW2-B1, BRW2-B2, BRW2-B3, BRW2-B6,
+BRW2-B10, BED-B1, BED-B6 and AUT2-B4. DNS prefetch is off for every renderer, and a preload opts each document of a browser session out;
+`content.open()` carries the board's network policy and the page's session, and refuses a pipe without a policy; `private-copy.ts` keeps copies from
+private pages out of clipboard histories; Incognito pages take links of their own owner only; `emptySession` serves the end of a private session and
+"clear data", which also removes the search history; a frame enters Cinema mode only with a notice through main; `tests/helpers/clipboard.mjs` keeps
+the user's clipboard. Bridge `1.80.0`; no new messages. Epic, plan review and checks by Opus 5.6; plans, code, review and documents by Sonnet 5.6.
+New UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-271.md).
+
+- [x] US-2547: pages cannot start name lookups outside their proxy.
+- [x] US-2548: `content.open()` follows the rules of the board.
+- [x] US-2549: copies from private pages are not recorded.
+- [x] US-2550: an Incognito link opens only in a page of the same owner.
+- [x] US-2551: clearing a browser profile clears everything it kept.
+- [x] US-2552: Cinema mode starts only by the user's click.
+- [x] US-2553: tests keep the user's clipboard private and whole.
+
 ## EPIC-270 — Files are not lost (code review round two)
 
 Completed 2026-12-24. Roadmap item 0.1 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): EDT2-B1, EDT2-B2, CORE2-B1, CORE2-B3,

@@ -4,6 +4,7 @@ import type { MenuItem } from "../../uikit/Menu";
 import { toClipboard } from "../../api/clipboard";
 import { withTimeout } from "../../core/utils/utils";
 import { guard } from "../../core/utils/guard";
+import { isPrivateBrowserSession } from "../../../shared/browser-agent-access";
 import { t, untranslated } from "../../../shared/i18n/t";
 import type { BrowserEditor } from "./BrowserEditor";
 import { showResources } from "./browser-page-menu";
@@ -76,6 +77,7 @@ export async function showBrowserContextMenu({
         const svgSource = await withTimeout<string | null>(svgProbe, SVG_PROBE_TIMEOUT, null);
 
         const items: MenuItem[] = [];
+        const copyOptions = { sessionOnly: isPrivateBrowserSession(model.state.get()) };
 
         // Link items
         if (data.linkURL) {
@@ -88,7 +90,7 @@ export async function showBrowserContextMenu({
             items.push({
                 id: "copy-link-address",
                 label: t("browser.toolbarCopyLinkAddress"),
-                onClick: () => toClipboard(linkURL),
+                onClick: () => toClipboard(linkURL, copyOptions),
             });
             items.push({
                 id: "add-to-bookmarks",
@@ -139,7 +141,7 @@ export async function showBrowserContextMenu({
             items.push({
                 id: "copy-image-address",
                 label: t("browser.toolbarCopyImageAddress"),
-                onClick: () => toClipboard(srcURL),
+                onClick: () => toClipboard(srcURL, copyOptions),
             });
             items.push({
                 id: "use-image-for-bookmark",
@@ -158,7 +160,7 @@ export async function showBrowserContextMenu({
                 label: t("menus.copy"),
                 startGroup: items.length > 0,
                 onClick: () => {
-                    toClipboard(selectionText);
+                    toClipboard(selectionText, copyOptions);
                     webview.focus();
                 },
             });

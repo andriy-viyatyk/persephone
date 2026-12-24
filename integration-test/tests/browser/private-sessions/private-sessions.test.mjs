@@ -2,7 +2,7 @@
 // machine only through Tor (US-2479). Every server is a loopback fake; main.script holds the old session.
 import { test } from "../../../lib/context.mjs";
 import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
-import { activatePage, openBrowserPage } from "../helpers.mjs";
+import { activatePage, fixturePage, openBrowserPage } from "../helpers.mjs";
 import { moveToNewWindow } from "../../core/documents/helpers.mjs";
 import { installFakeTor, startFakeSocks, startRecordingServer } from "../tor/fake-tor.mjs";
 
@@ -121,7 +121,119 @@ async function movePage(ctx, pageId, owned) {
     return index;
 }
 
+const browserPageIds = async (ctx) => (await ctx.app.pages.all)
+    .filter((page) => page.editor === "browser-view").map((page) => page.id);
+
+/** A Markdown page with two web links; `userOpen` opens one through its own "Open in Incognito" menu. */
+async function withLinks(ctx, owned, body) {
+    const base = fixturePage(ctx, "profiles", "storage.html");
+    const urlA = `${base}?m=us2550-a`;
+    const urlB = `${base}?m=us2550-b`;
+    const file = ctx.fixture("us-2550/links.md");
+    await ctx.app.fs.write(file, `[first](${urlA})\n\n[second](${urlB})\n`);
+    const known = new Set((await ctx.app.pages.all).map((page) => page.id));
+    await ctx.app.pages.openFile(file);
+    const pages = await ctx.waitFor((active) => active.app.pages.all,
+        (items) => items.some((item) => !known.has(item.id) && item.editor === "md-view"));
+    const mdId = pages.find((item) => !known.has(item.id) && item.editor === "md-view").id;
+    owned.pages.push(mdId);
+
+    const userOpen = async (url) => {
+        // The screen facade refuses while a private page is visible.
+        await activatePage(ctx, mdId);
+        const link = `[data-page-id="${mdId}"] [data-name="markdown-scroll"] a[href="${url}"]`;
+        await ctx.waitFor((active) => active.app.window.screen.evaluate(
+            `() => !!document.querySelector(${JSON.stringify(link)})`), Boolean);
+        await ctx.call("window.screen.click", [link, { button: "right" }], { dialog: true });
+        await ctx.call("menus[0].click", ["open-in-incognito"], { dialog: true });
+    };
+
+    /** Wait for a browser page that was not in `before`. */
+    const newBrowserPage = async (before) => {
+        const ids = await ctx.waitFor(() => browserPageIds(ctx),
+            (items) => items.some((id) => !before.includes(id)), { timeout: 10000 });
+        const id = ids.find((item) => !before.includes(item));
+        owned.pages.push(id);
+        return id;
+    };
+
+    try {
+        await body({ urlA, urlB, userOpen, newBrowserPage });
+    } finally {
+        try { await ctx.call("menus[0].close", [], { dialog: true }); } catch { /* no open menu */ }
+        owned.pages.push(...(await browserPageIds(ctx)));
+    }
+}
+
 export default [
+    test("a link the user opens in Incognito does not join an agent's page", async (ctx) => {
+        await withServers(ctx, async ({ owned }) => {
+            await withLinks(ctx, owned, async ({ urlA, urlB, userOpen, newBrowserPage }) => {
+                const agentPage = await openBrowserPage(ctx, fixturePage(ctx, "profiles", "storage.html"), { incognito: true });
+                owned.pages.push(agentPage.id);
+                const before = await browserPageIds(ctx);
+
+                await userOpen(urlA);
+                // Wait until the link has arrived somewhere: a new page, or a tab of the agent's page.
+                const agentTabs = async () => (await ctx.app.pages[agentPage.id].editor.tabs).length;
+                await ctx.waitFor(async () => (await browserPageIds(ctx)).length > before.length || (await agentTabs()) > 1,
+                    Boolean, { timeout: 10000 });
+                ctx.expect(await agentTabs()).toBe(1);
+                const userPage = await newBrowserPage(before);
+                // The new page is the user's: an agent may not read it.
+                let refused = false;
+                try { await ctx.app.pages[userPage].editor.tabs; } catch { refused = true; }
+                ctx.expect(refused).toBe(true);
+
+                await userOpen(urlB);
+                const sessions = await ctx.waitFor(() => mainScript(ctx, `const guests = electron.webContents
+                        .getAllWebContents().filter((c) => c.getType() === "webview");
+                    const first = guests.find((c) => c.getURL().includes("us2550-a"));
+                    const second = guests.find((c) => c.getURL().includes("us2550-b"));
+                    const agent = guests.find((c) => c.getURL().endsWith("/storage.html"));
+                    if (!first || !second || !agent) return null;
+                    return {
+                        shared: first.session === second.session,
+                        apart: first.session !== agent.session,
+                        inMemory: !first.session.storagePath,
+                    };`), Boolean, { timeout: 15000 });
+                ctx.expect(sessions).toEqual({ shared: true, apart: true, inMemory: true });
+                ctx.expect((await browserPageIds(ctx)).length).toBe(before.length + 1);
+            });
+        });
+    }, { requires: ["launch"] }),
+
+    test("an agent's Incognito link does not join the user's page", async (ctx) => {
+        await withServers(ctx, async ({ owned }) => {
+            await withLinks(ctx, owned, async ({ urlA, urlB, userOpen, newBrowserPage }) => {
+                const start = await browserPageIds(ctx);
+                await userOpen(urlA);
+                const userPage = await newBrowserPage(start);
+                const before = await browserPageIds(ctx);
+
+                await ctx.script(`await app.events.openRawLink.sendAsync(io.createLinkData(${JSON.stringify(urlB)},
+                    { target: "browser", browserMode: "incognito" })); return true;`);
+                // Wait until the link is loading somewhere, then it must be in a page of its own.
+                await ctx.waitFor(() => mainScript(ctx, `return electron.webContents.getAllWebContents()
+                    .some((c) => c.getURL().includes("us2550-b"));`), Boolean, { timeout: 15000 });
+                ctx.expect((await browserPageIds(ctx)).length).toBe(before.length + 1);
+                const agentPage = await newBrowserPage(before);
+                await ctx.waitFor((active) => active.app.pages[agentPage].editor.tabs,
+                    (tabs) => tabs.some((tab) => tab.url === urlB), { timeout: 15000 });
+
+                const count = (await ctx.app.pages.all).length;
+                await ctx.script(`try { await app.events.openRawLink.sendAsync(io.createLinkData(
+                    ${JSON.stringify(`${urlA}&n=2`)}, { target: "browser", browserPageId: ${JSON.stringify(userPage)} }));
+                } catch { /* a refusal is expected */ } return true;`);
+                // A negative result: give a wrongly added tab time to load.
+                await mainScript(ctx, "await new Promise((resolve) => setTimeout(resolve, 2000)); return true;");
+                ctx.expect(await mainScript(ctx, `return electron.webContents.getAllWebContents()
+                    .filter((c) => c.getURL().includes("n=2")).length;`)).toBe(0);
+                ctx.expect((await ctx.app.pages.all).length).toBe(count);
+            });
+        });
+    }, { requires: ["launch"] }),
+
     test("a Tor page's loopback requests go to the Tor proxy", async (ctx) => {
         await withTor(ctx, async ({ direct, socks, pageUrl, owned }) => {
             await openTorPage(ctx, pageUrl, owned);

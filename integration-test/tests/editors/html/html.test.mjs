@@ -1,5 +1,8 @@
 import { test } from "../../../lib/context.mjs";
 import { closeEditorPage, closePage, openHtmlPage, waitForDrawingToastToClear } from "../helpers.mjs";
+import { withUserClipboard } from "../../helpers/clipboard.mjs";
+
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -172,7 +175,7 @@ export default [
             const summary = await readPngSummary(ctx, pngPath);
             ctx.expect(summary.size > 8).toBe(true);
             ctx.expect(summary.signature).toEqual(pngSignature);
-            ctx.expect(await ctx.app.pages[page.id].editor.copyImageToClipboard()).toBe(null);
+            ctx.expect(await withUserClipboard(ctx, () => ctx.app.pages[page.id].editor.copyImageToClipboard())).toBe(null);
         } finally {
             await closeEditorPage(ctx, page);
         }

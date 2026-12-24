@@ -239,6 +239,68 @@ export default [
         }
     }),
 
+    test("a frame cannot start cinema mode by a window message", async (ctx) => {
+        const page = await openBrowserPage(ctx, fixturePage(ctx, "page-tools", "cinema-frames.html?child=cinema-forge-frame.html"));
+        try {
+            await ctx.waitFor((active) => active.app.pages[page.id].editor.evaluate("Boolean(window.fixture?.sent)"),
+                (sent) => sent === true, { timeout: 10000 });
+            const state = await page.editor.evaluate(`() => ({
+                active: document.documentElement.dataset.cinemaActive ?? "",
+                style: document.querySelector("#child").getAttribute("style") ?? "",
+            })`);
+            ctx.expect(state).toEqual({ active: "", style: "" });
+        } finally {
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("a page script cannot click the cinema button", async (ctx) => {
+        const page = await openBrowserPage(ctx, fixturePage(ctx, "page-tools", "cinema.html"));
+        try {
+            await page.editor.waitFor({ selector: "video[data-cinema-attached]", timeout: 10000 });
+            await page.editor.hover("video");
+            await page.editor.waitFor({ selector: 'div[title="Cinema Mode"]' });
+            const state = await page.editor.evaluate(`() => {
+                document.querySelector('div[title="Cinema Mode"]').click();
+                return {
+                    active: document.documentElement.dataset.cinemaActive ?? "",
+                    controls: document.querySelector("video").controls,
+                };
+            }`);
+            ctx.expect(state).toEqual({ active: "", controls: false });
+        } finally {
+            try { await page.editor.pressKey("Escape"); } catch { /* Preserve the test result. */ }
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
+    test("a click in a nested cross-origin frame expands the page", async (ctx) => {
+        const page = await openBrowserPage(ctx, fixturePage(ctx, "page-tools", "cinema-frames.html?child=cinema-middle-frame.html"));
+        const read = (active, expression) => active.app.pages[page.id].editor.evaluate(expression);
+        try {
+            await ctx.waitFor((active) => read(active, "Boolean(window.fixture?.ready)"),
+                (ready) => ready === true, { timeout: 10000 });
+            // The button follows pointer movement, so alternate between two points over the video.
+            let attempt = 0;
+            const button = await ctx.waitFor(async (active) => {
+                await active.app.pages[page.id].editor.mouseMove({ x: attempt++ % 2 ? 140 : 100, y: 90 });
+                return read(active, "window.fixture.button ?? null");
+            }, Boolean);
+            await page.editor.clickAt({ x: button.x, y: button.y });
+            const layout = `() => ({
+                active: document.documentElement.dataset.cinemaActive ?? "",
+                fills: document.querySelector("#child").getBoundingClientRect().width === innerWidth,
+                width: document.querySelector("#child").style.width,
+            })`;
+            await ctx.waitFor((active) => read(active, layout), (state) => state.active === "1" && state.fills);
+            await page.editor.pressKey("Escape");
+            await ctx.waitFor((active) => read(active, layout), (state) => state.active === "" && state.width === "");
+        } finally {
+            try { await page.editor.pressKey("Escape"); } catch { /* Preserve the test result. */ }
+            await closeBrowserPage(ctx, page);
+        }
+    }),
+
     test("fullscreen without a selector chooses the visible fixture video", async (ctx) => {
         const page = await openBrowserPage(ctx, fixturePage(ctx, "page-tools", "fullscreen.html"));
         try {

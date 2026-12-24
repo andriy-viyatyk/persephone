@@ -25,7 +25,14 @@ function wrapEventChannel<TEvent extends { handled?: boolean }>(
     releaseList: Array<() => void>,
     waitForPageReady = false,
     sessionRequest?: () => SessionPrivacyRequest,
+    scriptCaller?: "agent" | "board",
 ) {
+    /** Always assigned, so a value that the script put there is replaced. */
+    const stampCaller = (event: TEvent) => {
+        if (scriptCaller && event && typeof event === "object") {
+            (event as TEvent & { scriptCaller?: "agent" | "board" }).scriptCaller = scriptCaller;
+        }
+    };
     return {
         subscribe(handler: EventHandler<TEvent>) {
             const sub = channel.subscribe(handler);
@@ -33,9 +40,11 @@ function wrapEventChannel<TEvent extends { handled?: boolean }>(
             return sub;
         },
         send(event: TEvent) {
+            stampCaller(event);
             return channel.send(event);
         },
         sendAsync(event: TEvent) {
+            stampCaller(event);
             if (waitForPageReady && event && typeof event === "object") {
                 (event as TEvent & { waitForPageReady?: boolean }).waitForPageReady = true;
             }
@@ -59,6 +68,7 @@ function createEventsProxy<T extends object>(
     releaseList: Array<() => void>,
     /** Given for the two link pipeline channels, so an agent's opens carry its request. */
     sessionRequest: () => SessionPrivacyRequest,
+    scriptCaller: "agent" | "board" | undefined,
 ): T {
     return new Proxy(target, {
         get(obj, prop) {
@@ -71,10 +81,11 @@ function createEventsProxy<T extends object>(
                         releaseList,
                         prop === "openRawLink",
                         prop === "openRawLink" || prop === "openLink" ? sessionRequest : undefined,
+                        prop === "openRawLink" || prop === "openLink" ? scriptCaller : undefined,
                     );
                 }
                 // Namespace object — recurse
-                return createEventsProxy(value as object, releaseList, sessionRequest);
+                return createEventsProxy(value as object, releaseList, sessionRequest, scriptCaller);
             }
             return value;
         },
@@ -174,7 +185,10 @@ class AppWrapperImplementation {
 
     get events() {
         if (!this._events) {
-            this._events = createEventsProxy(app.events, this.releaseList, () => this._pages.sessionRequest);
+            const scriptCaller = isAgentCaller(this.callerOrigin)
+                ? this.callerOrigin as "agent" | "board"
+                : undefined;
+            this._events = createEventsProxy(app.events, this.releaseList, () => this._pages.sessionRequest, scriptCaller);
         }
         return this._events;
     }

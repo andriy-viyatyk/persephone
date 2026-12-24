@@ -42,19 +42,14 @@ export async function pipeFromLink(
         boardNetworkPolicy?: import("../../shared/board/board-grant").BoardNetworkPolicy;
     } = { unknownScheme: "reject" },
 ): Promise<IContentPipe> {
-    const registered = await resolveRegisteredSourcePath(link);
+    const registered = await resolveRegisteredSourcePath(link, {
+        sessionHandle: options.sessionHandle,
+        boardNetworkPolicy: options.boardNetworkPolicy,
+    });
     if (registered) return registered;
 
-    const descriptor = resolveUrlToPipeDescriptor(link, {
-        url: link,
-        sessionHandle: options.sessionHandle,
-    });
-    if (descriptor) {
-        if (descriptor.provider.type === "http" && options.boardNetworkPolicy) {
-            descriptor.provider.config.boardNetworkPolicy = options.boardNetworkPolicy;
-        }
-        return createPipeFromDescriptor(descriptor);
-    }
+    const descriptor = resolveUrlToPipeDescriptor(link);
+    if (descriptor) return createPipeFromDescriptor(descriptor);
 
     if (options.unknownScheme === "file") return new ContentPipe(new FileProvider(link));
     const scheme = schemeOf(link);

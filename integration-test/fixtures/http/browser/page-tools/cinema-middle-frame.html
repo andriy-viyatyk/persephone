@@ -1,0 +1,16 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Cinema middle frame fixture</title>
+    <style>body { margin: 0; } iframe { display: block; border: 0; }</style>
+</head>
+<body>
+    <iframe title="video frame" width="400" height="300"></iframe>
+    <script>
+        const videoUrl = new URL("cinema-video-frame.html", location.href);
+        videoUrl.hostname = "127.0.0.1";
+        document.querySelector("iframe").src = videoUrl.href;
+    </script>
+</body>
+</html>

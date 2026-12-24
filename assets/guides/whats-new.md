@@ -43,6 +43,10 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Boards record again after a quick cancel.** Starting a capture right after cancelling one that was still opening could leave it silent, with no error.
 - **Pages opened from Incognito or Tor pages are not saved.** Source, images, links and other pages taken out of a private page now last only until Persephone closes.
 - **Agents can't see private pages in the network log.** Incognito and Tor requests are no longer listed there.
+- **Private pages keep more to themselves.** The usual link hints in Tor and proxied pages no longer make your computer look up site names outside the proxy. Text copied in Incognito, Tor and session-only pages stays out of clipboard history, and your Incognito links no longer open in a page an agent opened.
+- **Clearing or deleting a browser profile removes its search history too,** and an open page of a deleted proxied profile stays on its proxy.
+- **Only your click starts Cinema mode,** never the page itself.
+- **Boards' `content.open()` follows their permissions.** It now respects the internet-only network permission, reads a download from an Incognito or Tor page through that page's session, and needs full file access for Mneme documents the board was not opened with (bridge `1.80.0`).
 - **Sign-in data stays with its site on redirects.** `Authorization` and cookies are no longer sent when a request is redirected to another site.
 - **`.env` files are never published.** Boards, toolsets and site extensions leave them out in any letter case; one already tracked blocks Push and Release until deleted or renamed.
 - **Markdown from the web can't load local files.** Mermaid diagrams in it show as code.

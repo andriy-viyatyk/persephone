@@ -6,6 +6,12 @@ summary: "How do browser networking, sign-on, agent APIs, and errors work?"
 
 # Network and Agent
 
+## Profiles and Incognito pages
+
+A link sent to Browser Incognito opens in one of your own Incognito pages, never in one an agent opened
+(an agent's links likewise stay in its own pages). **Clear data** and deleting a browser profile
+(**Settings → Browser Profiles**) also remove the profile's search history.
+
 ## Profile network (proxy)
 
 Every browser profile — a named profile, the built-in Default profile, and Incognito — can be set to

@@ -7,6 +7,7 @@ import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
 import { duplicateTab } from "../../core/documents/helpers.mjs";
 import { activatePage, openBrowserPage } from "../helpers.mjs";
 import { installFakeTor, startFakeSocks, startRecordingServer } from "../tor/fake-tor.mjs";
+import { deleteProfile } from "./helpers.mjs";
 
 const PROXIED = "http://route-test.invalid";
 
@@ -255,6 +256,26 @@ export default [
             });
         });
     }),
+
+    test("route state: a deleted proxied profile's open page stays on its proxy", async (ctx) => {
+        await withServers(ctx, async ({ proxy }) => {
+            await withProfile(ctx, proxy.port, async ({ name }) => {
+                const page = await openBrowserPage(ctx, `${PROXIED}/page`, { profile: name });
+                await ctx.waitFor(() => proxy.requests.includes(`${PROXIED}/page`), Boolean, { timeout: 15000 });
+                await deleteProfile(ctx, name);
+                await settle(ctx);
+
+                // Sends nothing: the made-up name must not be navigated to while the session would go direct.
+                const resolved = await mainScript(ctx, `return await electron.session
+                    .fromPartition(${JSON.stringify(`persist:browser-${name}`)})
+                    .resolveProxy("${PROXIED}/after");`);
+                ctx.expect(resolved).toBe(`PROXY 127.0.0.1:${proxy.port}`);
+
+                await ctx.app.pages[page.id].editor.navigate(`${PROXIED}/after`);
+                await ctx.waitFor(() => proxy.requests.includes(`${PROXIED}/after`), Boolean, { timeout: 15000 });
+            });
+        });
+    }, { requires: ["launch"] }),
 
     test("route state: main refuses a webview on a partition without a route", async (ctx) => {
         await withServers(ctx, async ({ target, targetUrl }) => {

@@ -3,8 +3,11 @@ import { promisify } from "node:util";
 import { test } from "../../../lib/context.mjs";
 import { closePage } from "../../editors/helpers.mjs";
 import { inMain } from "../../helpers/main-script.mjs";
+import { withUserClipboard, writeClipboardText } from "../../helpers/clipboard.mjs";
 
-// The tests that write the OS clipboard keep its content in the main process of the test app and write it back.
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
+
+// The clipboard helper keeps the OS clipboard content in the main process of the test app and writes it back.
 // The content is never returned to the test, and failure messages carry booleans only.
 
 const run = promisify(execFile);
@@ -50,48 +53,6 @@ function copyLateRendered(text) {
         + "$end = [DateTime]::Now.AddSeconds(6); "
         + "while ([DateTime]::Now -lt $end) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }",
     );
-}
-
-function saveClipboard(ctx) {
-    return inMain(ctx, `
-        const data = {};
-        for (const item of await electron.clipboard.read()) {
-            for (const type of item.types) {
-                try { data[type] = await item.getType(type); } catch {}
-            }
-        }
-        globalThis.__captureGuardSaved = data;
-        globalThis.__captureGuardRead = electron.clipboard.read;
-        return true;
-    `);
-}
-
-function restoreClipboard(ctx) {
-    return inMain(ctx, `
-        const data = globalThis.__captureGuardSaved;
-        if (!data) return false;
-        electron.clipboard.read = globalThis.__captureGuardRead;
-        const write = (entries) => electron.clipboard.write([new electron.ClipboardItem({
-            ...Object.fromEntries(entries),
-            ${JSON.stringify(EXCLUDE_TYPE)}: new Blob(["1"]),
-        })]);
-        const entries = Object.entries(data);
-        if (!entries.length) {
-            await electron.clipboard.clear();
-        } else {
-            try {
-                await write(entries);
-            } catch {
-                await write(entries.filter(([type]) => ["text/plain", "text/html", "image/png"].includes(type)));
-            }
-        }
-        delete globalThis.__captureGuardSaved;
-        return true;
-    `);
-}
-
-function writeText(ctx, text) {
-    return inMain(ctx, `await electron.clipboard.writeText(${JSON.stringify(text)}); return true;`);
 }
 
 async function enableHistory(ctx) {
@@ -144,76 +105,80 @@ const options = { requires: ["desktop", "windows"] };
 
 export default [
     test("Capture guard: a copy replaced by a marked copy is not stored", async (ctx) => {
-        const initialPageIds = await pageIds(ctx);
-        const [first, second, secret, last] = ["first", "second", "secret", "late"].map(madeUpText);
-        let owner;
-        try {
-            await enableHistory(ctx);
-            await saveClipboard(ctx);
-            // The first read of the service finds the clipboard replaced twice, the second time by a marked copy.
-            await inMain(ctx, `
-                globalThis.__captureGuardReplaced = false;
-                const original = globalThis.__captureGuardRead;
-                electron.clipboard.read = async (...args) => {
-                    electron.clipboard.read = original;
-                    await electron.clipboard.writeText(${JSON.stringify(second)});
-                    await new Promise((resolve) => setTimeout(resolve, 500));
-                    await electron.clipboard.write([new electron.ClipboardItem({
-                        "text/plain": new Blob([${JSON.stringify(secret)}], { type: "text/plain" }),
-                        ${JSON.stringify(EXCLUDE_TYPE)}: new Blob(["1"]),
-                    })]);
-                    globalThis.__captureGuardReplaced = true;
-                    return original.apply(electron.clipboard, args);
-                };
-                return true;
-            `);
-            await writeText(ctx, first);
-            await ctx.waitFor((c) => inMain(c, "return globalThis.__captureGuardReplaced === true;"), Boolean);
-            // The last copy is an ordinary one, rendered late: it must still be stored.
-            owner = copyLateRendered(last);
-            owner.catch(() => {});
-            await ctx.waitFor(async (c) => (await stored(c, [last]))[0], Boolean);
-            ctx.expect(await stored(ctx, [first, second, secret])).toEqual([false, false, false]);
-        } finally {
-            await owner?.catch(() => {});
-            await restoreClipboard(ctx);
-            await cleanup(ctx, initialPageIds);
-        }
+        await withUserClipboard(ctx, async () => {
+            const initialPageIds = await pageIds(ctx);
+            const [first, second, secret, last] = ["first", "second", "secret", "late"].map(madeUpText);
+            let owner;
+            try {
+                await enableHistory(ctx);
+                await inMain(ctx, "globalThis.__captureGuardRead = electron.clipboard.read; return true;");
+                // The first read of the service finds the clipboard replaced twice, the second time by a marked copy.
+                await inMain(ctx, `
+                    globalThis.__captureGuardReplaced = false;
+                    const original = globalThis.__captureGuardRead;
+                    electron.clipboard.read = async (...args) => {
+                        electron.clipboard.read = original;
+                        await electron.clipboard.writeText(${JSON.stringify(second)});
+                        await new Promise((resolve) => setTimeout(resolve, 500));
+                        await electron.clipboard.write([new electron.ClipboardItem({
+                            "text/plain": new Blob([${JSON.stringify(secret)}], { type: "text/plain" }),
+                            ${JSON.stringify(EXCLUDE_TYPE)}: new Blob(["1"]),
+                        })]);
+                        globalThis.__captureGuardReplaced = true;
+                        return original.apply(electron.clipboard, args);
+                    };
+                    return true;
+                `);
+                await writeClipboardText(ctx, first);
+                await ctx.waitFor((c) => inMain(c, "return globalThis.__captureGuardReplaced === true;"), Boolean);
+                // The last copy is an ordinary one, rendered late: it must still be stored.
+                owner = copyLateRendered(last);
+                owner.catch(() => {});
+                await ctx.waitFor(async (c) => (await stored(c, [last]))[0], Boolean);
+                ctx.expect(await stored(ctx, [first, second, secret])).toEqual([false, false, false]);
+            } finally {
+                await owner?.catch(() => {});
+                await inMain(ctx, "if (globalThis.__captureGuardRead) electron.clipboard.read = globalThis.__captureGuardRead; return true;");
+                await cleanup(ctx, initialPageIds);
+            }
+        });
     }, options),
 
     test("Capture guard: switching history off drops the running capture", async (ctx) => {
-        const initialPageIds = await pageIds(ctx);
-        const text = madeUpText("switched-off");
-        try {
-            await enableHistory(ctx);
-            await saveClipboard(ctx);
-            await inMain(ctx, `
-                globalThis.__captureGuardEntered = false;
-                const gate = new Promise((resolve) => { globalThis.__captureGuardRelease = resolve; });
-                const original = globalThis.__captureGuardRead;
-                electron.clipboard.read = async (...args) => {
-                    electron.clipboard.read = original;
-                    globalThis.__captureGuardEntered = true;
-                    await gate;
-                    return original.apply(electron.clipboard, args);
-                };
-                return true;
-            `);
-            await writeText(ctx, text);
-            await ctx.waitFor((c) => inMain(c, "return globalThis.__captureGuardEntered === true;"), Boolean);
-            await ctx.app.settings.set("clipboard.enabled", false);
-            await sleep(1000);
-            await inMain(ctx, "globalThis.__captureGuardRelease(); return true;");
-            await sleep(1000);
-            await ctx.app.settings.set("clipboard.enabled", true);
-            await ctx.waitFor((c) => c.app.settings.get("clipboard.enabled"), (enabled) => enabled === true);
-            await sleep(1000);
-            ctx.expect(await stored(ctx, [text])).toEqual([false]);
-        } finally {
-            await inMain(ctx, "globalThis.__captureGuardRelease?.(); return true;");
-            await restoreClipboard(ctx);
-            await cleanup(ctx, initialPageIds);
-        }
+        await withUserClipboard(ctx, async () => {
+            const initialPageIds = await pageIds(ctx);
+            const text = madeUpText("switched-off");
+            try {
+                await enableHistory(ctx);
+                await inMain(ctx, "globalThis.__captureGuardRead = electron.clipboard.read; return true;");
+                await inMain(ctx, `
+                    globalThis.__captureGuardEntered = false;
+                    const gate = new Promise((resolve) => { globalThis.__captureGuardRelease = resolve; });
+                    const original = globalThis.__captureGuardRead;
+                    electron.clipboard.read = async (...args) => {
+                        electron.clipboard.read = original;
+                        globalThis.__captureGuardEntered = true;
+                        await gate;
+                        return original.apply(electron.clipboard, args);
+                    };
+                    return true;
+                `);
+                await writeClipboardText(ctx, text);
+                await ctx.waitFor((c) => inMain(c, "return globalThis.__captureGuardEntered === true;"), Boolean);
+                await ctx.app.settings.set("clipboard.enabled", false);
+                await sleep(1000);
+                await inMain(ctx, "globalThis.__captureGuardRelease(); return true;");
+                await sleep(1000);
+                await ctx.app.settings.set("clipboard.enabled", true);
+                await ctx.waitFor((c) => c.app.settings.get("clipboard.enabled"), (enabled) => enabled === true);
+                await sleep(1000);
+                ctx.expect(await stored(ctx, [text])).toEqual([false]);
+            } finally {
+                await inMain(ctx, "globalThis.__captureGuardRelease?.(); return true;");
+                await inMain(ctx, "if (globalThis.__captureGuardRead) electron.clipboard.read = globalThis.__captureGuardRead; return true;");
+                await cleanup(ctx, initialPageIds);
+            }
+        });
     }, options),
 
     test("Capture guard: a watcher that does not answer is reported, and recovery clears it", async (ctx) => {

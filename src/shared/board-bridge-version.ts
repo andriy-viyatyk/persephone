@@ -14,4 +14,5 @@
 // 1.77.0 adds the csvHeaderRow option to persephone.openContent(): a "grid-csv" page takes its column names from the first row.
 // 1.78.0 adds optional full-quality 48 kHz stereo capture to audio@1; window.persephone is unchanged.
 // 1.79.0 makes pages opened out of an Incognito or Tor page session only; persephone.call() refuses the user's ones with private-page; window.persephone is unchanged.
-export const BOARD_BRIDGE_VERSION = "1.79.0";
+// 1.80.0 makes persephone.content.open() follow the board's network permission and the page's session for HTTP(S), and its file access for Mneme documents; window.persephone is unchanged.
+export const BOARD_BRIDGE_VERSION = "1.80.0";

@@ -313,6 +313,17 @@ written; the doc carries the research notes.
 - [ ] **Link Script Library accepts a relative path** and creates it under the app's working folder.
 - [ ] **`assets/guides/scripting/api/ui.md` shows `addScreenLock` and `createProgress` as synchronous**; both return a promise.
 
+### Follow-ups from EPIC-271 (private pages)
+
+The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.md#5-proposed-roadmap), items 1.5 and 1.6.
+
+- [ ] **A page can still cause a local name lookup from a frame that a script fills** (`about:blank`, `document.write`), or from an iframe inside a
+  popup, when it turns DNS prefetch on there and the pointer is over a link. Chromium has no switch for it; candidate for an Electron report. (US-2547)
+- [ ] **A page can restyle the Cinema button** so that a real click meant for something else starts Cinema mode. A button outside the page's DOM
+  would end it. (US-2552)
+- [ ] **A browser profile named "default"** shares data, permissions and search history with the built-in default profile. Reserve the name. (US-2551)
+- [ ] **A board can `openRawLink` a document into its own page** and so gets read access to it as a source, for local files and Mneme documents. (US-2548)
+
 ### Follow-ups from EPIC-270 (files are not lost)
 
 - [ ] **Removing a catalog item or board folder that holds an `.asar` file can fail in main:** `catalog-install-service.ts` and others call the

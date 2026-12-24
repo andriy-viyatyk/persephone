@@ -193,7 +193,8 @@ continues unfiltered. The active recording UI indicates these private captures.
 The **Clipboard** section has an opt-in **Enable clipboard history** toggle and a **Maximum history
 items** limit of 1–1000 (100 by default). When enabled, supported text, HTML, images, and file lists
 are recorded for the [Clipboard panel](./sidebar.md#clipboard), including copies from Text
-Editor/Monaco and Browser. Capture depends on the system clipboard. A copy that is replaced before
+Editor/Monaco and Browser (not Incognito, Tor or
+[session-only](../editors/browser/layout.md#session-only-pages) pages). Capture depends on the system clipboard. A copy that is replaced before
 Persephone has read it is not stored. History is offered on Windows
 only; GNOME Wayland has no supported clipboard-watch API. Secrets may remain on disk. Linux hides
 these settings and marks restored panels unavailable without loading history.

@@ -1,5 +1,8 @@
 import { test } from "../../../lib/context.mjs";
 import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import { withUserClipboard } from "../../helpers/clipboard.mjs";
+
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
 const FIXTURE_TEXT = "hello from the fixture";
 const EDITOR_SELECTOR = ".monaco-editor-host-root .monaco-editor";
@@ -134,34 +137,36 @@ export default [
     test("Transcript transcribes from Both sources", async (ctx) => transcribeFromSource(ctx, "both"), { requires: ["launch"] }),
 
     test("configured voice-typing shortcut transcribes from the microphone", async (ctx) => {
-        let root;
-        let pageId;
-        try {
-            root = fixtureBoard(ctx, "voice/fixture-transcriber");
-            await trustFixtureBoard(ctx, root);
-            pageId = await createTextPage(ctx, "us-2123-voice-shortcut.txt", "Voice shortcut fixture: \n");
-            await ctx.app.window.screen.click(`[data-name="page-slot"][data-page-id="${pageId}"] ${EDITOR_SELECTOR}`);
+        await withUserClipboard(ctx, async () => {
+            let root;
+            let pageId;
+            try {
+                root = fixtureBoard(ctx, "voice/fixture-transcriber");
+                await trustFixtureBoard(ctx, root);
+                pageId = await createTextPage(ctx, "us-2123-voice-shortcut.txt", "Voice shortcut fixture: \n");
+                await ctx.app.window.screen.click(`[data-name="page-slot"][data-page-id="${pageId}"] ${EDITOR_SELECTOR}`);
 
-            const shortcut = await ctx.app.settings.get("voice-typing.shortcut");
-            const overlayVisible = () => ctx.app.window.screen.evaluate(`() => {
-                const overlay = document.querySelector('[data-name="voice-typing-overlay"]');
-                return Boolean(overlay && !overlay.hidden && overlay.textContent.toLowerCase().includes("recording"));
-            }`);
+                const shortcut = await ctx.app.settings.get("voice-typing.shortcut");
+                const overlayVisible = () => ctx.app.window.screen.evaluate(`() => {
+                    const overlay = document.querySelector('[data-name="voice-typing-overlay"]');
+                    return Boolean(overlay && !overlay.hidden && overlay.textContent.toLowerCase().includes("recording"));
+                }`);
 
-            await ctx.app.window.screen.pressKey(shortcut);
-            ctx.expect(await ctx.waitFor(() => overlayVisible(), (recording) => recording === true)).toBe(true);
+                await ctx.app.window.screen.pressKey(shortcut);
+                ctx.expect(await ctx.waitFor(() => overlayVisible(), (recording) => recording === true)).toBe(true);
 
-            const inserted = await ctx.waitFor(
-                () => ctx.callText(`pages[${JSON.stringify(pageId)}].content`),
-                (content) => content.includes(FIXTURE_TEXT),
-            );
-            ctx.expect(inserted).toContain(FIXTURE_TEXT);
+                const inserted = await ctx.waitFor(
+                    () => ctx.callText(`pages[${JSON.stringify(pageId)}].content`),
+                    (content) => content.includes(FIXTURE_TEXT),
+                );
+                ctx.expect(inserted).toContain(FIXTURE_TEXT);
 
-            await ctx.app.window.screen.pressKey(shortcut);
-            const hidden = await ctx.waitFor(() => isVisible(ctx, '[data-name="voice-typing-overlay"]'), (visible) => visible === false);
-            ctx.expect(hidden).toBe(false);
-        } finally {
-            await untrustBoard(ctx, root);
-        }
+                await ctx.app.window.screen.pressKey(shortcut);
+                const hidden = await ctx.waitFor(() => isVisible(ctx, '[data-name="voice-typing-overlay"]'), (visible) => visible === false);
+                ctx.expect(hidden).toBe(false);
+            } finally {
+                await untrustBoard(ctx, root);
+            }
+        });
     }, { requires: ["launch"] }),
 ];

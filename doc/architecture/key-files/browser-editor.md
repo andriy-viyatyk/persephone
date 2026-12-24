@@ -7,6 +7,7 @@ The browser editor, its renderer APIs and the guest preload. Design: [browser ed
 | Typed guest-to-host browser messages | `/src/ipc/browser-guest-messages.ts` |
 | Browser guest translation wire contract (frame-scoped scopes, units, detection samples, activation, and results) | `/src/ipc/browser-translation-messages.ts` |
 | Browser guest preload (entry point and focused page reporters, WebMCP bridge, translation agent, and chrome shim) | `/src/preload-webview.ts`, `/src/preload-webview/page-reporters.ts`, `/src/preload-webview/webmcp-bridge.ts`, `/src/preload-webview/page-translation-agent.ts`, `/src/preload-webview/chrome-shim.ts` |
+| Guest Cinema mode, and the pairing of a child frame's window message with main's notice | `/src/preload-webview/cinema-mode.ts`, `/src/preload-webview/cinema-enter-pairing.ts` |
 | Browser profile persistence rules and permission-decision IPC used by Settings | `/src/renderer/api/browser-profiles.ts` |
 | Browser-session page client and tab session list | `/src/renderer/api/browser-sessions/`, `/src/renderer/ui/tabs/PageTabSessionsButton.ts`, `/src/renderer/ui/tabs/BrowserSessionsPopoverView.ts` |
 | Node.js HTTP proxy tunnels (SOCKS5 and HTTP CONNECT parsing, handshakes, and pooled agents) | `/src/renderer/api/proxy-tunnel.ts` |

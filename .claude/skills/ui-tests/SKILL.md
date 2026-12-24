@@ -45,6 +45,11 @@ user-installed CLIs are unavailable (`test-bin` holds only a `node.cmd` forwardi
 
 ## Add a test
 
+A test that touches the clipboard uses `tests/helpers/clipboard.mjs` (`withUserClipboard`, plus
+`export { restoreClipboard as afterEach } from` that helper), or the stand-ins `clipboard-stand-in.mjs` and
+`clipboard-watch-stand-in.mjs`. The runner refuses a test file that reads the system clipboard. See "Clipboard" in the
+contract. The HTTP fixture `/guarded` counts requests per marker.
+
 The suite setup exposes `ctx.httpUrl(path)` and `ctx.httpsUrl(path)` for fixture files under
 `integration-test/fixtures/http/`. Browser tests are grouped under
 `browser/automation/{input,observe}/`, `browser/page-models/`, `browser/site-extensions/`,

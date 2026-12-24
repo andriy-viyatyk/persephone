@@ -15,7 +15,7 @@ const strictDirectories = [
     "src/renderer/editors/grid/formats",
 ].map((directory) => path.resolve(root, directory));
 const strictFiles = [
-    "src/board-shim.ts", "src/preload-webview.ts",
+    "src/board-shim.ts", "src/preload-webview.ts", "src/preload-dns-opt-out.ts",
     "src/main/network/network-logger.ts", "src/main/network/PageNetworkLog.ts", "src/main/network/session-request-hooks.ts",
 ]
     .map((file) => path.resolve(root, file));

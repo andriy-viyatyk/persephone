@@ -1,6 +1,11 @@
 import { createServer } from "node:http";
+import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../helpers.mjs";
+import { userData } from "../../boards/helpers.mjs";
+import { moveToNewWindow } from "../../core/documents/helpers.mjs";
+import { closeOwnedPages } from "../../helpers/shell-helpers.mjs";
+import { clearProfileData, deleteProfile } from "./helpers.mjs";
 
 const ADD_BOOKMARK_TITLE = "Add Bookmark";
 const EDIT_BOOKMARK_TITLE = "Edit Bookmark";
@@ -125,7 +130,103 @@ async function mainScript(ctx, code) {
     return result.result;
 }
 
+/** A proxy that lets nothing through, so a search records its text and never reaches the search engine. */
+async function startDeadProxy() {
+    const server = createServer((_request, response) => { response.writeHead(502); response.end(); });
+    server.on("connect", (_request, socket) => socket.destroy());
+    await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+    });
+    return {
+        port: server.address().port,
+        close: () => new Promise((resolve) => {
+            server.close(() => resolve());
+            server.closeAllConnections();
+        }),
+    };
+}
+
+/** A made-up profile behind a dead proxy, its history file, and cleanup of the pages and windows the test added. */
+async function withHistoryProfile(ctx, body) {
+    const profiles = await ctx.app.settings.get("browser-profiles");
+    const name = `US-2551 ${Date.now().toString(36)}`;
+    const proxy = await startDeadProxy();
+    const windows = new Set();
+    const known = new Set((await ctx.app.pages.all).map((page) => page.id));
+    const addProfile = () => ctx.app.settings.set("browser-profiles", [
+        ...profiles,
+        { name, color: "Dodger Blue", network: { kind: "proxy", protocol: "http", host: "127.0.0.1", port: proxy.port } },
+    ]);
+    const file = path.join(await userData(ctx), "data", `browserSearchHistory-${name}.txt`);
+    const history = async () => (await ctx.app.fs.exists(file)) ? await ctx.callText("fs.read", [file]) : "";
+    const waitForHistory = (...parts) => ctx.waitFor(history,
+        (content) => parts.every((part) => content.includes(part)), { timeout: 15000 });
+    try {
+        await addProfile();
+        await body({ name, file, addProfile, history, waitForHistory, windows });
+    } finally {
+        await cancelPendingDialog(ctx);
+        for (const index of windows) {
+            try { await ctx.call(`windows[${index}].window.close`, []); } catch { /* already closed */ }
+        }
+        await closeOwnedPages(ctx, (await ctx.app.pages.all).map((page) => page.id).filter((id) => !known.has(id)));
+        await restoreSetting(ctx, "browser-profiles", profiles);
+        await proxy.close();
+    }
+}
+
 export default [
+    test("deleting a browser profile deletes its search history", async (ctx) => {
+        await withHistoryProfile(ctx, async ({ name, file, addProfile, history, waitForHistory }) => {
+            const url = fixturePage(ctx, "profiles", "storage.html");
+            const page = await openBrowserPage(ctx, url, { profile: name });
+            await waitForHistory("127.0.0.1");
+            await page.editor.navigate("us2551 secret words");
+            await waitForHistory("us2551 secret words", "127.0.0.1");
+            await ctx.app.pages.closePage(page.id);
+
+            await deleteProfile(ctx, name);
+            await ctx.waitFor(() => ctx.app.fs.exists(file), (exists) => !exists);
+
+            await addProfile();
+            await openBrowserPage(ctx, url, { profile: name });
+            await waitForHistory("127.0.0.1");
+            ctx.expect((await history()).includes("us2551")).toBe(false);
+        });
+    }),
+
+    test("clearing a profile's data clears its search history in every window", async (ctx) => {
+        await withHistoryProfile(ctx, async ({ name, file, history, waitForHistory, windows }) => {
+            const url = fixturePage(ctx, "profiles", "storage.html");
+            const anchor = (await ctx.app.pages.addEmptyPage()).id;
+            const page = await openBrowserPage(ctx, url, { profile: name });
+            await waitForHistory("127.0.0.1");
+            await page.editor.navigate("us2551 first window");
+            await waitForHistory("us2551 first window");
+
+            await activatePage(ctx, anchor);
+            const index = await moveToNewWindow(ctx, anchor);
+            windows.add(index);
+            await ctx.call(`windows[${index}].pages.showBrowserPage`, [{ profileName: name, url }]);
+            const pages = await ctx.waitFor(() => ctx.call(`windows[${index}].pages.all`),
+                (items) => items.some((item) => item.editor === "browser-view"), { timeout: 15000 });
+            const other = `windows[${index}].pages[${JSON.stringify(pages.find((item) => item.editor === "browser-view").id)}]`;
+            const loaded = () => ctx.waitFor(() => ctx.call(`${other}.editor.tabs`),
+                (tabs) => tabs.some((tab) => tab.url === url), { timeout: 15000 });
+            await loaded();
+            await ctx.call(`${other}.editor.navigate`, ["us2551 second window"]);
+            await waitForHistory("us2551 first window", "us2551 second window");
+
+            await clearProfileData(ctx, name);
+            await ctx.waitFor(() => ctx.app.fs.exists(file), (exists) => !exists);
+
+            await ctx.call(`${other}.editor.navigate`, [`${url}?after=1`]);
+            await waitForHistory("127.0.0.1");
+            ctx.expect((await history()).includes("us2551")).toBe(false);
+        });
+    }, { requires: ["launch"] }),
+
     test("main.networkLog never shows an Incognito page or its popup", async (ctx) => {
         const server = await startNetworkLogServer();
         const scriptsEnabled = await ctx.app.settings.get("main.scripting.enabled");

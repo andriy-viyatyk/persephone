@@ -36,7 +36,7 @@ Choose **Browser** from the arrow beside **+** in its category or under **Other*
 or open a URL from a script with `pages.openUrlInBrowserTab(url, options)`. Browser, Browser Incognito,
 Browser (Tor), and browser profiles are separate choices in the hub.
 Incognito and Tor pages save nothing to disk (pages, searches, downloads) and do not reopen after a
-restart. See [session-only pages](layout.md#session-only-pages).
+restart, and their copies stay out of clipboard history. See [session-only pages](layout.md#session-only-pages).
 
 
 ## URL Bar
@@ -87,8 +87,7 @@ contain inner browser tabs, isolated profiles, incognito sessions, bookmarks, do
 DevTools (`F12`), and session restore. An active browser page handles `F12` for its own DevTools;
 when no browser page claims it, `F12` opens Persephone's DevTools.
 
-Click **+** at the bottom of the browser tab panel to create a blank inner tab; the URL bar is focused
-ready for a URL or search. Tabs opened at a specific URL leave focus with the page.
+Click **+** at the bottom of the browser tab panel to create a blank inner tab; the URL bar takes focus. Tabs opened at a specific URL leave focus with the page.
 
 A web page can open web addresses in new tabs and windows (**Open Link in New Tab**, links and
 scripts that open a new window), but not a local file, a `data:` URL, or another address a page has
@@ -97,7 +96,7 @@ address yourself, paste it into the URL bar.
 
 ### Downloads
 
-Select **Downloads** in the toolbar to see current and completed downloads. Active downloads show
+**Downloads** in the toolbar lists current and completed downloads. Active downloads show
 their progress and can be cancelled. For every completed download, choose **Open in Windows Default
 App** to hand it to the system default. When Persephone has a matching built-in editor, installed board, or
 Monaco language for the file type, **Open in Persephone** also opens the file in a Persephone tab.
@@ -124,8 +123,8 @@ shortcuts change the window zoom instead.
 ### Cinema mode
 
 Move the pointer over a video to show the **Cinema Mode** button, then select it to expand the video
-across the browser page and hide the surrounding page content. This also works for videos embedded
-in nested frames. Select the button again or press `Esc` to leave cinema mode and restore the page.
+across the browser page and hide the surrounding page content. It also works for videos in
+nested frames. Select the button again or press `Esc` to leave cinema mode and restore the page.
 If an embedded video cannot show its own button, the button appears over the video from its
 containing page. Videos that do not resize with their player are fitted to the expanded view.
 
@@ -138,7 +137,7 @@ site ([details](layout.md#when-a-page-asks-for-permission)). Other non-web schem
 
 ## Show Resources
 
-Choose **Show Resources** from the page menu or the page's right-click menu to open a categorized
+Choose **Show Resources** from the page menu or right-click menu to open a categorized
 link collection. It includes fonts loaded by the page, including fonts loaded from stylesheets and
 the cache. Favicons open in Image Viewer, and audio and video resources open in Video Player. A font
 can open in an installed custom editor that supports its file type and web URLs.

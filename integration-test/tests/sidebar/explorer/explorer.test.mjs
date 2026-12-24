@@ -27,6 +27,9 @@ import {
 import { closePendingDialog, shellPagePath } from "../../helpers/shell-helpers.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
 import { pressLayoutKey, UKRAINIAN } from "../../helpers/layout-keys.mjs";
+import { withUserClipboard } from "../../helpers/clipboard.mjs";
+
+export { restoreClipboard as afterEach } from "../../helpers/clipboard.mjs";
 
 // US-2447. Items named `persephone-ui-test-bin-*` skip the test trash folder and meet the real Recycle Bin.
 const BIN_PREFIX = "persephone-ui-test-bin-";
@@ -420,135 +423,141 @@ export default [
     }),
 
     test("Explorer copies and moves fixture entries with the OS file clipboard", async (ctx) => {
-        const fixtureFolder = "us-2039/explorer-file-clipboard";
-        const fixture = await openExplorerFixture(ctx, fixtureFolder, {
-            "source.txt": "Copy and move me.\n",
-            "move.txt": "Move me without replacing another file.\n",
-            "destination/.keep": "placeholder\n",
+        await withUserClipboard(ctx, async () => {
+            const fixtureFolder = "us-2039/explorer-file-clipboard";
+            const fixture = await openExplorerFixture(ctx, fixtureFolder, {
+                "source.txt": "Copy and move me.\n",
+                "move.txt": "Move me without replacing another file.\n",
+                "destination/.keep": "placeholder\n",
+            });
+            const filePath = (name) => ctx.fixture(`${fixtureFolder}/${name}`);
+            try {
+                await fixture.pageRoot.panels.explorer.expand(filePath("destination"));
+
+                // Copy and cut use the Explorer's real OS file clipboard; paste into the destination folder.
+                await openTreeContextMenu(ctx, "source.txt");
+                await chooseTreeMenuItem(ctx, "copy");
+                await openTreeContextMenu(ctx, "destination");
+                await chooseTreeMenuItem(ctx, "paste");
+                await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("destination/source.txt")), Boolean);
+                const copiedSnapshot = await ctx.waitFor(
+                    (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }]),
+                    (snapshot) => (snapshot.match(/treeitem "source\.txt"/g) ?? []).length === 2,
+                );
+                ctx.expect((copiedSnapshot.match(/treeitem "source\.txt"/g) ?? []).length).toBe(2);
+                ctx.expect(await ctx.app.fs.exists(filePath("source.txt"))).toBe(true);
+
+                await openTreeContextMenu(ctx, "move.txt");
+                await chooseTreeMenuItem(ctx, "cut");
+                await openTreeContextMenu(ctx, "destination");
+                await chooseTreeMenuItem(ctx, "paste");
+                await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("destination/move.txt")), Boolean);
+                await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("move.txt")), (exists) => exists === false);
+                const movedSnapshot = await ctx.waitFor(
+                    (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }]),
+                    (snapshot) => snapshot.includes('treeitem "move.txt" [level=3]')
+                        && !snapshot.includes('treeitem "move.txt" [level=2]'),
+                );
+                ctx.expect(movedSnapshot).toContain('treeitem "move.txt" [level=3]');
+                await waitForExplorerEntry(ctx, fixture.pageId, "move.txt", false);
+            } finally {
+                await closeExplorerFixture(ctx, fixture);
+            }
         });
-        const filePath = (name) => ctx.fixture(`${fixtureFolder}/${name}`);
-        try {
-            await fixture.pageRoot.panels.explorer.expand(filePath("destination"));
-
-            // Copy and cut use the Explorer's real OS file clipboard; paste into the destination folder.
-            await openTreeContextMenu(ctx, "source.txt");
-            await chooseTreeMenuItem(ctx, "copy");
-            await openTreeContextMenu(ctx, "destination");
-            await chooseTreeMenuItem(ctx, "paste");
-            await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("destination/source.txt")), Boolean);
-            const copiedSnapshot = await ctx.waitFor(
-                (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }]),
-                (snapshot) => (snapshot.match(/treeitem "source\.txt"/g) ?? []).length === 2,
-            );
-            ctx.expect((copiedSnapshot.match(/treeitem "source\.txt"/g) ?? []).length).toBe(2);
-            ctx.expect(await ctx.app.fs.exists(filePath("source.txt"))).toBe(true);
-
-            await openTreeContextMenu(ctx, "move.txt");
-            await chooseTreeMenuItem(ctx, "cut");
-            await openTreeContextMenu(ctx, "destination");
-            await chooseTreeMenuItem(ctx, "paste");
-            await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("destination/move.txt")), Boolean);
-            await ctx.waitFor((activeContext) => activeContext.app.fs.exists(filePath("move.txt")), (exists) => exists === false);
-            const movedSnapshot = await ctx.waitFor(
-                (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }]),
-                (snapshot) => snapshot.includes('treeitem "move.txt" [level=3]')
-                    && !snapshot.includes('treeitem "move.txt" [level=2]'),
-            );
-            ctx.expect(movedSnapshot).toContain('treeitem "move.txt" [level=3]');
-            await waitForExplorerEntry(ctx, fixture.pageId, "move.txt", false);
-        } finally {
-            await closeExplorerFixture(ctx, fixture);
-        }
     }, { requires: ["desktop", "windows"] }),
 
     test("pasting into a folder that cannot be listed changes nothing", async (ctx) => {
-        const folder = "us-2471/paste-denied";
-        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
-        let fixture;
-        let restore;
-        try {
-            fixture = await openExplorerFixture(ctx, folder, {
-                "source.txt": "new text",
-                "target/source.txt": "old text",
-            });
-            await openTreeContextMenu(ctx, "source.txt");
-            await chooseTreeMenuItem(ctx, "copy");
-            restore = await denyRead(filePath("target"));
-            await openTreeContextMenu(ctx, "target");
-            await chooseTreeMenuItem(ctx, "paste");
+        await withUserClipboard(ctx, async () => {
+            const folder = "us-2471/paste-denied";
+            const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+            let fixture;
+            let restore;
+            try {
+                fixture = await openExplorerFixture(ctx, folder, {
+                    "source.txt": "new text",
+                    "target/source.txt": "old text",
+                });
+                await openTreeContextMenu(ctx, "source.txt");
+                await chooseTreeMenuItem(ctx, "copy");
+                restore = await denyRead(filePath("target"));
+                await openTreeContextMenu(ctx, "target");
+                await chooseTreeMenuItem(ctx, "paste");
 
-            await ctx.waitFor(() => ctx.app.ui.alerts.list(),
-                (alerts) => alerts.some((alert) => alert.message.includes(deniedReadCode)),
-                { timeout: 10000, message: "a message says why nothing was pasted" });
-            ctx.expect(await dialogText(ctx)).toBe("");
-            await restore();
-            restore = undefined;
-            ctx.expect(await nodeFs.readFile(filePath("target/source.txt"), "utf8")).toBe("old text");
-        } finally {
-            if (restore) await restore();
-            await closePendingDialog(ctx);
-            await dismissAlerts(ctx);
-            await closeExplorerFixture(ctx, fixture);
-            await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
-        }
+                await ctx.waitFor(() => ctx.app.ui.alerts.list(),
+                    (alerts) => alerts.some((alert) => alert.message.includes(deniedReadCode)),
+                    { timeout: 10000, message: "a message says why nothing was pasted" });
+                ctx.expect(await dialogText(ctx)).toBe("");
+                await restore();
+                restore = undefined;
+                ctx.expect(await nodeFs.readFile(filePath("target/source.txt"), "utf8")).toBe("old text");
+            } finally {
+                if (restore) await restore();
+                await closePendingDialog(ctx);
+                await dismissAlerts(ctx);
+                await closeExplorerFixture(ctx, fixture);
+                await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
+            }
+        });
     }, { requires: ["desktop", "windows"] }),
 
     test("pasting where the items already are says so", async (ctx) => {
-        const folder = "us-2471/paste-in-place";
-        const rootName = "paste-in-place";
-        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
-        let fixture;
-        const menu = async (row, item) => {
-            await openTreeContextMenu(ctx, row);
-            await chooseTreeMenuItem(ctx, item);
-        };
-        const alreadyThere = (alerts) => alerts.filter((alert) => alert.message.includes("already in this folder"));
-        // Dialog-aware: a question left open must not fail the read.
-        const alerts = () => ctx.call("ui.alerts.list", [], { dialog: true });
-        const expectAlreadyThere = async () => {
-            // A question means the paste went ahead; stop waiting for the message then.
-            await ctx.waitFor(
-                async () => (await dialogText(ctx)) !== "" || alreadyThere(await alerts()).length > 0,
-                Boolean,
-                { timeout: 10000, message: "the paste answers with a message or a question" },
-            );
-            ctx.expect(await dialogText(ctx)).toBe("");
-            ctx.expect(alreadyThere(await alerts()).length).toBeGreaterThan(0);
-            await dismissAlerts(ctx);
-        };
-        try {
-            fixture = await openExplorerFixture(ctx, folder, { "a.txt": "a text", "other/b.txt": "b text" });
-            await menu("a.txt", "copy");
-            await menu(rootName, "paste");
-            await expectAlreadyThere();
+        await withUserClipboard(ctx, async () => {
+            const folder = "us-2471/paste-in-place";
+            const rootName = "paste-in-place";
+            const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+            let fixture;
+            const menu = async (row, item) => {
+                await openTreeContextMenu(ctx, row);
+                await chooseTreeMenuItem(ctx, item);
+            };
+            const alreadyThere = (alerts) => alerts.filter((alert) => alert.message.includes("already in this folder"));
+            // Dialog-aware: a question left open must not fail the read.
+            const alerts = () => ctx.call("ui.alerts.list", [], { dialog: true });
+            const expectAlreadyThere = async () => {
+                // A question means the paste went ahead; stop waiting for the message then.
+                await ctx.waitFor(
+                    async () => (await dialogText(ctx)) !== "" || alreadyThere(await alerts()).length > 0,
+                    Boolean,
+                    { timeout: 10000, message: "the paste answers with a message or a question" },
+                );
+                ctx.expect(await dialogText(ctx)).toBe("");
+                ctx.expect(alreadyThere(await alerts()).length).toBeGreaterThan(0);
+                await dismissAlerts(ctx);
+            };
+            try {
+                fixture = await openExplorerFixture(ctx, folder, { "a.txt": "a text", "other/b.txt": "b text" });
+                await menu("a.txt", "copy");
+                await menu(rootName, "paste");
+                await expectAlreadyThere();
 
-            await menu("a.txt", "cut");
-            await menu(rootName, "paste");
-            await expectAlreadyThere();
-            ctx.expect(await ctx.app.fs.exists(filePath("a.txt"))).toBe(true);
+                await menu("a.txt", "cut");
+                await menu(rootName, "paste");
+                await expectAlreadyThere();
+                ctx.expect(await ctx.app.fs.exists(filePath("a.txt"))).toBe(true);
 
-            await fixture.pageRoot.panels.explorer.expand(filePath("other"));
-            await menu("other", "paste");
-            await ctx.waitFor(() => ctx.app.fs.exists(filePath("other/a.txt")), Boolean,
-                { message: "the clipboard is still cut: a.txt moves into other" });
-            await waitForGone(ctx, filePath("a.txt"));
+                await fixture.pageRoot.panels.explorer.expand(filePath("other"));
+                await menu("other", "paste");
+                await ctx.waitFor(() => ctx.app.fs.exists(filePath("other/a.txt")), Boolean,
+                    { message: "the clipboard is still cut: a.txt moves into other" });
+                await waitForGone(ctx, filePath("a.txt"));
 
-            await nodeFs.writeFile(filePath("c.txt"), "c text");
-            const refs = await explorerRowRefs(ctx, ["a.txt", "c.txt"]);
-            await ctx.app.window.screen.click({ ref: refs["a.txt"] });
-            await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "c.txt") }, { modifiers: ["Control"] });
-            await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.length === 2);
-            await menu("c.txt", "copy");
-            await menu(rootName, "paste");
-            await ctx.waitFor(() => ctx.app.fs.exists(filePath("a.txt")), Boolean, { message: "a.txt appears in the root" });
-            ctx.expect(await dialogText(ctx)).toBe("");
-            ctx.expect(await nodeFs.readFile(filePath("c.txt"), "utf8")).toBe("c text");
-        } finally {
-            await closePendingDialog(ctx);
-            await dismissAlerts(ctx);
-            await closeExplorerFixture(ctx, fixture);
-            await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
-        }
+                await nodeFs.writeFile(filePath("c.txt"), "c text");
+                const refs = await explorerRowRefs(ctx, ["a.txt", "c.txt"]);
+                await ctx.app.window.screen.click({ ref: refs["a.txt"] });
+                await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "c.txt") }, { modifiers: ["Control"] });
+                await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.length === 2);
+                await menu("c.txt", "copy");
+                await menu(rootName, "paste");
+                await ctx.waitFor(() => ctx.app.fs.exists(filePath("a.txt")), Boolean, { message: "a.txt appears in the root" });
+                ctx.expect(await dialogText(ctx)).toBe("");
+                ctx.expect(await nodeFs.readFile(filePath("c.txt"), "utf8")).toBe("c text");
+            } finally {
+                await closePendingDialog(ctx);
+                await dismissAlerts(ctx);
+                await closeExplorerFixture(ctx, fixture);
+                await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
+            }
+        });
     }, { requires: ["desktop", "windows"] }),
 
     test("Explorer Delete moves a file to the Recycle Bin", async (ctx) => {
@@ -736,31 +745,33 @@ export default [
 
 
     test("Small faults: a cut file that cannot be deleted is reported", async (ctx) => {
-        const folder = "us-2500/cut-locked";
-        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
-        let fixture;
-        let release;
-        try {
-            fixture = await openExplorerFixture(ctx, folder, { "locked.txt": "held text", "destination/.keep": "" });
-            await dismissAlerts(ctx);
-            release = await lockFile(filePath("locked.txt"), "Read");
-            await openTreeContextMenu(ctx, "locked.txt");
-            await chooseTreeMenuItem(ctx, "cut");
-            await openTreeContextMenu(ctx, "destination");
-            await chooseTreeMenuItem(ctx, "paste");
+        await withUserClipboard(ctx, async () => {
+            const folder = "us-2500/cut-locked";
+            const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+            let fixture;
+            let release;
+            try {
+                fixture = await openExplorerFixture(ctx, folder, { "locked.txt": "held text", "destination/.keep": "" });
+                await dismissAlerts(ctx);
+                release = await lockFile(filePath("locked.txt"), "Read");
+                await openTreeContextMenu(ctx, "locked.txt");
+                await chooseTreeMenuItem(ctx, "cut");
+                await openTreeContextMenu(ctx, "destination");
+                await chooseTreeMenuItem(ctx, "paste");
 
-            await ctx.waitFor(() => ctx.app.ui.alerts.list(),
-                (alerts) => alerts.some((alert) => alert.message.includes("locked.txt")),
-                { timeout: 10000, message: "a message names the file that stayed" });
-            ctx.expect(await nodeFs.readFile(filePath("destination/locked.txt"), "utf8")).toBe("held text");
-            ctx.expect(await nodeFs.readFile(filePath("locked.txt"), "utf8")).toBe("held text");
-        } finally {
-            if (release) await release();
-            await closePendingDialog(ctx);
-            await dismissAlerts(ctx);
-            await closeExplorerFixture(ctx, fixture);
-            await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
-        }
+                await ctx.waitFor(() => ctx.app.ui.alerts.list(),
+                    (alerts) => alerts.some((alert) => alert.message.includes("locked.txt")),
+                    { timeout: 10000, message: "a message names the file that stayed" });
+                ctx.expect(await nodeFs.readFile(filePath("destination/locked.txt"), "utf8")).toBe("held text");
+                ctx.expect(await nodeFs.readFile(filePath("locked.txt"), "utf8")).toBe("held text");
+            } finally {
+                if (release) await release();
+                await closePendingDialog(ctx);
+                await dismissAlerts(ctx);
+                await closeExplorerFixture(ctx, fixture);
+                await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
+            }
+        });
     }, { requires: ["desktop", "windows"] }),
 
     test("Delete permanently of a folder keeps what its junction points to", async (ctx) => {

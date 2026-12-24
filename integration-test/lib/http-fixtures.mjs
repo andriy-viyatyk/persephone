@@ -156,6 +156,8 @@ export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port = HTTP_
     await new Promise((resolve, reject) => refusedPortReservation.close((error) => error ? reject(error) : resolve()));
     // Fake latest-release source for the update check; it fails unless a test switches it to "ok".
     const updateRelease = { mode: "fail", requests: 0 };
+    // /guarded request counts per marker.
+    const guarded = new Map();
     const handle = async (request, response) => {
         const rawPath = String(request.url ?? "").split(/[?#]/, 1)[0];
         if (/%2f|%5c/i.test(rawPath)) return send(response, 400, "text/plain; charset=utf-8", "Encoded path separators are not allowed\n", request.method === "HEAD");
@@ -275,6 +277,25 @@ export async function startHttpFixtures({ root = HTTP_FIXTURE_ROOT, port = HTTP_
             if (value === null || !/^\d{3}$/.test(value) || Number(value) < 200 || Number(value) > 599) return send(response, 400, "text/plain; charset=utf-8", "Invalid code; expected an integer from 200 to 599\n", request.method === "HEAD");
             const status = Number(value);
             return send(response, status, "text/plain; charset=utf-8", `${status}\n`, request.method === "HEAD");
+        }
+        if (pathname === "/guarded/stats") {
+            const stats = guarded.get(url.searchParams.get("m")) ?? { requests: 0, withCookie: 0 };
+            return send(response, 200, "application/json; charset=utf-8", JSON.stringify(stats));
+        }
+        if (pathname === "/guarded") {
+            // ?m=<marker>[&cookie=1][&name=<file>]: counts requests per marker; cookie=1 needs us2548=1, name sends an attachment.
+            const marker = url.searchParams.get("m");
+            const name = url.searchParams.get("name");
+            if (!marker || (name !== null && !DOWNLOAD_NAME.test(name))) return send(response, 400, "text/plain; charset=utf-8", "Invalid guarded request\n");
+            const stats = guarded.get(marker) ?? { requests: 0, withCookie: 0 };
+            const hasCookie = /(^|;\s*)us2548=1(;|$)/.test(request.headers.cookie ?? "");
+            stats.requests += 1;
+            if (hasCookie) stats.withCookie += 1;
+            guarded.set(marker, stats);
+            if (url.searchParams.get("cookie") === "1" && !hasCookie) return send(response, 403, "text/plain; charset=utf-8", "Forbidden\n");
+            if (name) response.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+            response.setHeader("Cache-Control", "no-store");
+            return send(response, 200, "text/plain; charset=utf-8", `guarded ${marker}\n`, request.method === "HEAD");
         }
         if (pathname === "/redirect") {
             if (request.method !== "GET" && request.method !== "HEAD") return send(response, 405, "text/plain; charset=utf-8", "Method Not Allowed\n");

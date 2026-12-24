@@ -116,6 +116,9 @@ async function discoverTests() {
     const ids = new Set();
     for (const file of files) {
         const module = await import(pathToFileURL(file).href);
+        if (/\b(navigator|electron)\.clipboard\.read(Text)?\s*\(/.test(await readFile(file, "utf8"))) {
+            throw new Error(`Test module ${file} reads the system clipboard; use tests/helpers/clipboard.mjs.`);
+        }
         const exported = module.default;
         const list = Array.isArray(exported) ? exported : [exported];
         if (!list.length) throw new Error(`Test module ${file} exports an empty list.`);

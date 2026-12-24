@@ -32,7 +32,9 @@ persephone.source.onOpen(({ sourceUrl, context }) => {
 ```
 
 When a matching download starts from a Tor or Incognito page, Persephone fetches the source through
-that page's browser session. With bridge 1.24.0, the board receives `privateSession: true` on
+that page's browser session. `content.open()` reads it through that session too, under the board's
+`network` permission, and only once per download: keep the bytes, or ask the user to open the link
+again. With bridge 1.24.0, the board receives `privateSession: true` on
 `source.onOpen` for later source opens, and `source.initialSourcePrivateSession` reports the status
 of the page's initial source. The Torrent Viewer board uses this information to explain that the
 private session applies only to fetching the source; the torrent's tracker and peer connections are

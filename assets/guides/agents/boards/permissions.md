@@ -53,10 +53,10 @@ The flag's runtime gate and denial result depend on the API being called:
 | `execute` | Starting board program and script runs. | The runner refuses the start and reports `permission-denied`. |
 | `service` | Starting a board service and using its service interface. | The service stays stopped or unavailable with reason `permission-denied`; interface calls reject with that code. |
 | `execute` or `service` | `persephone.openTerminal()`; either grant allows the launch request. | The bridge call rejects with `permission-denied`. |
-| `fileSystem` | Host file APIs and file dialogs beyond the hosted document and board assets. | A denied host file operation rejects with `permission-denied`. |
+| `fileSystem` | Host file APIs and file dialogs beyond the hosted document and board assets. | A denied host file operation rejects with `permission-denied`. Bridge 1.80.0: `content.open()` of a Mneme document needs `"full"`, unless the page was opened with it (`"board"` also covers items in the list it was opened with). |
 | `openExternal` | Opening OS paths or launching links in another application. | A denied OS open rejects with `permission-denied`; HTTP(S) links may instead fall back to an internal Browser tab under the configured policy. |
 | `appScripting` | Board `persephone.call()` and service-side app scripting. | The bridge call rejects with `permission-denied`; a service-side endpoint may be unavailable. |
-| `network` | Frame host-mediated remote requests through `persephone.fetch()` and HTTP(S) `content.open()`. | The request rejects with `permission-denied`. It does not sandbox a service or a process started with `execute`/`executeNode`. |
+| `network` | Frame host-mediated remote requests through `persephone.fetch()` and HTTP(S) `content.open()`. | The request rejects with `permission-denied`. Bridge 1.80.0: `"internet"` also holds for `content.open()` redirects and for sources read through a Tor or Incognito page's session (a refusal there reads as `HTTP 502` or `403`). It does not sandbox a service or a process started with `execute`/`executeNode`. |
 | `clipboardRead` | Chromium clipboard-read permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |
 | `camera` | Chromium camera permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |
 | `microphone` | Chromium microphone permission requests. | Electron's permission policy denies the request; any prompt depends on the request flow. |

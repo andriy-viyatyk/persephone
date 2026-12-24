@@ -60,6 +60,8 @@ export async function assertBoardNetworkAllowed(
     url: URL,
     policy: BoardNetworkPolicy,
     dependencies: { lookup: (host: string, options: { all: true; verbatim: true }) => Promise<BoardNetworkAddress[]>; isIP: (address: string) => number },
+    /** `resolveNames: false` for a routed request: the proxy resolves the name, so no local lookup may see it. */
+    options: { resolveNames?: boolean } = {},
 ): Promise<BoardNetworkAddress[]> {
     if (policy.network === false) throw BoardGrant.deny("network");
     const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
@@ -71,9 +73,11 @@ export async function assertBoardNetworkAllowed(
         throw BoardGrant.deny("appScripting");
     }
     const family = dependencies.isIP(targetHost);
+    const unresolved = !family && options.resolveNames === false;
     const addresses = family ? [{ address: targetHost, family }]
-        : await dependencies.lookup(targetHost, { all: true, verbatim: true });
-    if (!addresses.length) throw new Error(`DNS resolution returned no addresses for ${targetHost}.`);
+        : unresolved ? (/(^|\.)localhost\.?$/i.test(targetHost) ? [{ address: "127.0.0.1", family: 4 }] : [])
+            : await dependencies.lookup(targetHost, { all: true, verbatim: true });
+    if (!addresses.length && !unresolved) throw new Error(`DNS resolution returned no addresses for ${targetHost}.`);
     const mcpFamily = dependencies.isIP(mcpHost);
     const mcpAddresses = mcpFamily ? [{ address: mcpHost, family: mcpFamily }]
         : await dependencies.lookup(mcpHost, { all: true, verbatim: true })

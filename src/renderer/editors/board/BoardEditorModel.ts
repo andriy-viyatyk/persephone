@@ -223,6 +223,11 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
         this.sourceInbox = new BoardSourceInbox({
             getSource: () => ({ url: this.state.get().sourceLink?.url, filePath: this.state.get().filePath }),
             blockRestore: () => this.state.update((state) => { state.sourceRestoreBlocked = true; }),
+            // The host's path covers Save As and rename.
+            getOpened: () => ({
+                sources: [this.sourceLink?.url, this.currentFilePath(), this.contentHost?.state.get().filePath],
+                context: this.initialSourceContext(),
+            }),
         });
         this.pageStateStore = new BoardPageStateStore({
             editorId: () => this.id,

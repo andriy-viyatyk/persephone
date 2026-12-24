@@ -98,6 +98,9 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   grants session-only read access to exact local source files delivered to the board and to local
   items in delivered source contexts; this also lets `content.open()` read those files. It grants no
   writes. A `fileSystem: false` board cannot read context siblings.
+  Mneme documents (bridge 1.80.0): `content.open("mneme://…")` needs `fileSystem: "full"`, unless the
+  page was opened with that document (`"board"` also covers items in the list it was opened with),
+  spelled exactly as delivered. A source from a Tor or Incognito page can be opened only once.
 - `persephone.getFilePath()` → `Promise<string | undefined>` — when the board is opened as a **custom
   editor** for a file (associated via `fileMasks` in `board-manifest.json`), resolves to that file's
   absolute path (read/write it with `readFile`/`writeFile`); `undefined` for a board opened plainly.

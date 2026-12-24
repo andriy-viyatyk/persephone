@@ -76,6 +76,9 @@ fixes and stays a few months behind current Chrome rather than a year behind.
       non-configurable `document.visibilityState`. Run `npm run test:ui -- --area core/unseen-mode`.
       If Electron renamed these, the main process logs "[unseen-mode] Electron guest internals
       changed" and the minimized-visibility test fails.
+- [ ] DNS prefetch stays off (US-2547): `npm run test:ui -- --area browser/profiles --test "name lookups"`. It fails when
+      Chromium drops the Blink setting `dnsPrefetchingEnabled`, changes how a document's `x-dns-prefetch-control` opt-out
+      works, or the preload stops running.
 - [ ] Local packaged build with dev stopped: `npm run dist` → `release/persephone-setup-X.Y.Z.exe`
       and the zip. It is Authenticode-signed but **not VMP-signed** (no EVS locally), so DRM won't
       play. The user installs and smoke-tests: clipboard, Explorer file copy, voice insertion,

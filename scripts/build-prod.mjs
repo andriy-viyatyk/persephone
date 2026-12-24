@@ -10,6 +10,7 @@ import "./check-capability-contract.mjs";
  *   .vite/build/main.js           – main process (CJS)
  *   .vite/build/preload.js        – preload script (CJS)
  *   .vite/build/preload-webview.js – webview preload (CJS)
+ *   .vite/build/preload-dns-opt-out.js – preload of browser sessions (CJS)
  *   .vite/build/board-shim.js     – board bridge shim (IIFE, inlined into board HTML)
  *   .vite/build/site-extension-runtime.js – site-extension AiVision runtime (IIFE, EPIC-120 PoC)
  *   .vite/build/search-worker.js  – file-search worker thread (CJS, run via eval)
@@ -124,6 +125,27 @@ await build({
         minify: false,
         rollupOptions: {
             input: { "preload-webview": "src/preload-webview.ts" },
+            output: {
+                format: "cjs",
+                entryFileNames: "[name].js",
+                chunkFileNames: "[name].js",
+            },
+            external: nodeExternals,
+        },
+    },
+});
+
+// ── 3a. Preload of browser sessions ───────────────────────────────────
+
+console.log("\n🔨 Building preload-dns-opt-out...");
+await build({
+    configFile: false,
+    build: {
+        outDir: ".vite/build",
+        emptyOutDir: false,
+        minify: false,
+        rollupOptions: {
+            input: { "preload-dns-opt-out": "src/preload-dns-opt-out.ts" },
             output: {
                 format: "cjs",
                 entryFileNames: "[name].js",
