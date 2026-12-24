@@ -204,6 +204,13 @@ export interface RecordingSessionRequest { region: RecordingRegion }
 export interface RecordingSessionStartResult { recordingId: string; chromeMediaSourceId: string; path: string }
 export interface RecordingFinalizeRequest { recordingId: string; extension: "mp4" | "webm" }
 export interface RecordingSessionChunk { recordingId: string; chunk: Uint8Array }
+export interface RecordingFinalizeResult {
+    /** The kept file (a `.partial` name when it could not be renamed). Absent: nothing was recorded. */
+    path?: string;
+    renameError?: string;
+    /** The last flush or close failed, so the end of the file may be missing. */
+    writeError?: string;
+}
 
 interface VideoStreamSessionConfigOptions {
     /** Custom request headers forwarded to the source URL. */

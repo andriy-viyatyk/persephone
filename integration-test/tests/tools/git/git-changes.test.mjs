@@ -8,7 +8,7 @@ import {
 
 const PULL_BUTTON = '[data-name="git-tree-pull"] button >> nth=0';
 
-/** A new, empty folder of this test. `rmSync` removes a junction without following it. */
+/** A new, empty folder of this test. `rmSync` follows junctions here; the targets of this module are inside the folder. */
 function caseFolder(ctx, name) {
     const folder = ctx.fixture(`us-2511/${name}`);
     rmSync(folder, { recursive: true, force: true });

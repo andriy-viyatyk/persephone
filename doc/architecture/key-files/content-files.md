@@ -5,7 +5,7 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 | Purpose | Files |
 |---|---|
 | Archive I/O (ZIP/RAR/7z/TAR) | `/src/renderer/api/archive-service.ts` |
-| File copy and move operations for local tree providers (`isAlreadyInFolder` is the "already there" rule) | `/src/renderer/api/copy-files.ts` |
+| File copy and move operations for local tree providers (`planCopy` decides, `runCopy` does; `isAlreadyInFolder` is the "already there" rule) | `/src/renderer/api/copy-files.ts` |
 | Renderer data files: per-path queue, shutdown flush, keep aside and report | `/src/renderer/api/data-files.ts`, `/src/renderer/api/data-file-report.ts` |
 | Page cache files (read, copy, delete, protection, memory-only ids) | `/src/renderer/api/editor-cache.ts` |
 | Draft files of unsaved work (`EditorDraftStore`, `DraftReadError`) | `/src/renderer/api/editor-draft-store.ts` |
@@ -39,12 +39,12 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 | Board provider wire client: the one renderer request, result parsing and error mapping of providers and write sessions, plus shared status text | `/src/renderer/content/providers/provider-client.ts`, `/src/ipc/provider-wire.ts`, `/src/shared/provider-status.ts` |
 | Board provider delegate (read/write, optional ranged read, stat and watch over the renderer service lease; operation deadlines and control cap are policy-driven) | `/src/renderer/content/providers/ProxyProvider.ts` |
 | Content-pipe rate sampling | `/src/renderer/content/RateMeter.ts` |
-| Pipe rebuild from persisted source data (`pipeFromSourcePath` and descriptor-first `pipeFromPersistedSource`) | `/src/renderer/content/rebuild-pipe.ts` |
+| Pipe rebuild from persisted source data (`pipeFromSourcePath`, `pipeFromPersistedSource`, `pipeForStoredSource` for a stored link and path) | `/src/renderer/content/rebuild-pipe.ts` |
 | Content pipe registry and script-provider shape validation, with cached verdicts and diagnostics | `/src/renderer/content/registry.ts` |
 | Pipe resolvers (Layer 2; HTTP content extensions and eligible board claims inform browser-vs-content routing; `.pdf` retains its browser fallback) | `/src/renderer/content/resolvers.ts` |
 | URL scheme registry (`isOwnedBoardHref` tells whether a board currently owns an href's declared scheme) | `/src/renderer/content/scheme-registry.ts` |
 | Typed provider-error reporting for source recovery | `/src/renderer/content/source-recovery.ts` |
-| Shared content-pipe source watching and moved-source rebuilding | `/src/renderer/content/source-watch.ts` |
+| Shared content-pipe source watching, moved-source rebuilding and source-link rebasing (`rebaseSourceLink`, `renamedPipe`) | `/src/renderer/content/source-watch.ts` |
 | Content transformers: one archive entry, and AES-GCM decrypt and encrypt | `/src/renderer/content/transformers/ArchiveTransformer.ts`, `/src/renderer/content/transformers/DecryptTransformer.ts` |
 | Document snapshot and kind (plain, locked, unlocked) | `/src/renderer/editors/content-host/document-state.ts` |
 | Refused script/agent save errors | `/src/renderer/editors/content-host/save-errors.ts` |

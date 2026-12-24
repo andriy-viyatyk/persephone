@@ -66,6 +66,22 @@ class BoardLifecycle {
         return true;
     }
 
+    /** Before the folder at `root` is replaced: the busy refusal and "Close board & continue". */
+    releaseForReplace(root: string): Promise<boolean> {
+        return this.release(root, "updating", false);
+    }
+
+    /** The folder at `root` was replaced: the trust was given to the old files. */
+    async forgetReplaced(root: string): Promise<void> {
+        try {
+            await boardRegistry.load();
+            await boardRegistry.untrust(root);
+            invalidateBoardDisplayText(root);
+        } catch (error) {
+            void ui.notify(errMessage(error), "warning");
+        }
+    }
+
     /** Delete a board folder (Boards panel). The caller has confirmed. A folder that is already gone skips steps 1-4. */
     async delete(root: string): Promise<boolean> {
         await boardRegistry.load();
@@ -304,7 +320,8 @@ class BoardLifecycle {
         return true;
     }
 
-    private isIdle(root: string): boolean {
+    /** No service is busy with the board and no page shows it. */
+    isIdle(root: string): boolean {
         return !isBoardRootBusy(root) && pages.boardPageRouter.findPagesByBoardRoot(root).length === 0;
     }
 }

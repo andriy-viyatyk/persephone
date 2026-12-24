@@ -1,6 +1,6 @@
 import { api } from "../../../ipc/renderer/api";
 import { hasTrackedCatalogChanges } from "../../../shared/catalog/catalog-checkout";
-import { CATALOG_FOLDER_EXISTS, CATALOG_ID_IN_USE, CATALOG_LOCAL_CHANGES, CATALOG_TARGET_CHANGED, type CatalogInstallRecord,
+import { CATALOG_FOLDER_EXISTS, CATALOG_ID_IN_USE, CATALOG_LOCAL_CHANGES, CATALOG_TARGET_CHANGED, catalogFolderRemoval, type CatalogInstallRecord,
     type CatalogReleaseRef } from "../../../shared/catalog/catalog-install";
 import type { CatalogKindPublishRequest, CatalogKindPublishResult, CatalogKindReleaseResult, CatalogPublishFile } from "../../../shared/catalog/catalog-publish";
 import type { OnDemandCatalogKind, OnDemandCatalogRelease } from "../../../shared/catalog/catalog-result";
@@ -119,9 +119,10 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
 
     async uninstall(id: string): Promise<CatalogRemoveResult> {
         const record = await this.requireRecord(id);
-        if (!(await this.policy.confirmRemove(record))) return { removed: false, reason: "cancelled" };
+        const removal = catalogFolderRemoval(record, await fs.resolveDataPath("tools"));
+        if (!(await this.policy.confirmRemove(record, removal))) return { removed: false, reason: "cancelled" };
         try {
-            await api.uninstallCatalogItem({ kind: this.kind, id, commit: record.commit });
+            await api.uninstallCatalogItem({ kind: this.kind, id, commit: record.commit, deleteFolder: removal === "delete" });
         } catch (error) {
             const message = errMessage(this.translate(error, id, record.sourceKey));
             throw new Error(`${this.label} removal was incomplete and can be retried: ${message}`, { cause: error });
@@ -133,7 +134,7 @@ export class CatalogItemLifecycle implements CatalogPublishHost {
         catch (error) { failure = new Error(`${this.label} was removed, but its trust could not be revoked: ${errMessage(error)}`, { cause: error }); }
         await this.refreshAll(id);
         if (failure) throw failure;
-        return { removed: true, id, revokedTrust };
+        return { removed: true, id, revokedTrust, folderKept: removal !== "delete" };
     }
 
     async review(id: string, sourceKey: string): Promise<CatalogPublishFile[]> {

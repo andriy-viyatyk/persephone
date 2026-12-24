@@ -1,6 +1,8 @@
 import type { IContentPipe } from "../api/types/io.pipe";
 import type { StoredLinkData } from "../api/types/io.link-data";
-import { fpBasename } from "../core/utils/file-path";
+import { fpBasename, parseArchivePath } from "../core/utils/file-path";
+import { cleanForStorage, type ILinkData } from "../../shared/link-data";
+import { ArchiveTransformer } from "./transformers/ArchiveTransformer";
 
 export interface PipeSourceWatchCallbacks {
     onChanged?: () => void;
@@ -29,28 +31,41 @@ export function watchPipeSource(
     }, label);
 }
 
+/** The link of a document whose source is now `pipe`. Origin fields stay; location fields follow the pipe. */
+export function rebaseSourceLink(link: StoredLinkData, pipe: IContentPipe, moved: boolean): StoredLinkData {
+    const path = pipe.logicalPath;
+    const descriptor = { ...pipe.toDescriptor() };
+    delete descriptor.encoding; // a reopen detects it; a remembered one goes stale after encrypt or "Save as UTF-8"
+    return cleanForStorage({
+        ...link,
+        ...(moved ? { href: path, url: path, ...(link.filePath !== undefined ? { filePath: path } : {}) } : {}),
+        // A non-file link that did not move keeps its own descriptor (HTTP options the pipe does not write back).
+        ...(moved || pipe.provider.type === "file" ? { pipeDescriptor: descriptor } : {}),
+    } as ILinkData);
+}
+
+/** `pipe` for the logical path a rename gave the document. An archive pipe keeps its file and changes the entry. */
+export function renamedPipe(pipe: IContentPipe, logicalPath: string): IContentPipe {
+    if (!pipe.transformers.some((stage) => stage.type === "archive")) return pipe.cloneForMovedSource(logicalPath);
+    const { archivePath, innerPath } = parseArchivePath(logicalPath);
+    const next = pipe.clone(); // keeps decrypt (with its password) and the encoding
+    next.removeTransformer("archive");
+    next.addTransformer(new ArchiveTransformer(archivePath, innerPath), 0); // archive runs before decrypt
+    return next;
+}
+
 /** Rebuild the logical path and pipe after its underlying source moves. */
 export function movedSource(
     pipe: IContentPipe,
     newSourcePath: string,
     state: Readonly<{ filePath?: string; sourceLink?: StoredLinkData }>,
 ): { pipe: IContentPipe; filePath: string; title: string; sourceLink?: StoredLinkData } {
-    const filePath = pipe.logicalPathFor(newSourcePath);
-    const sourceLink = state.sourceLink;
-    const filePathMatches = sourceLink?.filePath === state.filePath;
-    const urlMatches = sourceLink?.url === state.filePath;
-    const movedSourceLink = sourceLink && (filePathMatches || urlMatches)
-        ? {
-            ...sourceLink,
-            ...(filePathMatches ? { filePath } : {}),
-            ...(urlMatches ? { url: filePath } : {}),
-        }
-        : sourceLink;
-
+    const moved = pipe.cloneForMovedSource(newSourcePath);
+    const filePath = moved.logicalPath;
     return {
-        pipe: pipe.cloneForMovedSource(newSourcePath),
+        pipe: moved,
         filePath,
         title: fpBasename(filePath),
-        sourceLink: movedSourceLink,
+        sourceLink: state.sourceLink && rebaseSourceLink(state.sourceLink, moved, true),
     };
 }

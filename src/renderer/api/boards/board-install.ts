@@ -5,6 +5,7 @@
  * install registry. Trusts NOTHING — registration is a separate consent step
  *. `installVersion` reinstalls an existing board in place via a
  * temp-extract + folder swap so a failed download never destroys a working board.
+ * This module also owns "folder aside, work, delete or restore" (`moveFolderAside`, `replaceFolder`).
  */
 import { api } from "../../../ipc/renderer/api";
 import { fs } from "../fs";
@@ -28,17 +29,19 @@ function newInstallId(): string {
  * Download → verify → extract → validate → record a board into `<targetParentDir>/<id>`.
  * Returns the install root. Trusts NOTHING (registration is a separate step). Throws on
  * checksum/network/extract failure, or if the target folder already holds a DIFFERENT board.
+ * With `replace`, an existing target folder is allowed: `replace` moves it aside around the last step.
  */
 export async function downloadZipBoard(
     entry: PublishedCatalogEntry,
     targetParentDir: string,
     installId: string = newInstallId(),
+    replace?: (place: () => Promise<void>) => Promise<void>,
 ): Promise<string> {
     const root = fpJoin(targetParentDir, entry.id);
     assertContained(targetParentDir, root);
 
     if (!entry.archive) throw new Error(t("board.gitVersionUnavailableInSource"));
-    if (await fs.exists(root)) throw new Error(`Target folder already exists: ${root}`);
+    if (!replace && await fs.exists(root)) throw new Error(`Target folder already exists: ${root}`);
 
     // `installId` may be supplied by the caller (Board Info editor) so it can correlate
     // `eBoardInstallProgress` events for the progress bar; otherwise minted here.
@@ -60,18 +63,24 @@ export async function downloadZipBoard(
         }
         const lateConflict = await installedBoardConflictMessage(entry.id);
         if (lateConflict) throw new Error(lateConflict);
-        if (await fs.exists(root)) throw new Error(`Target folder already exists: ${root}`);
-        await renameReleasedFolder(staging, root);
-        try {
-            await boardInstallRegistry.record({
-                id: entry.id,
-                root,
-                version: entry.version,
-                installedAt: Date.now(),
-            });
-        } catch (error) {
-            await fs.removeDir(root, true); // the folder this call just created
-            throw error;
+        const place = async () => {
+            await renameReleasedFolder(staging, root);
+            try {
+                await boardInstallRegistry.record({
+                    id: entry.id,
+                    root,
+                    version: entry.version,
+                    installedAt: Date.now(),
+                });
+            } catch (error) {
+                await fs.removeDir(root, true); // the folder this call just created
+                throw error;
+            }
+        };
+        if (replace && await fs.exists(root)) await replace(place);
+        else {
+            if (await fs.exists(root)) throw new Error(`Target folder already exists: ${root}`);
+            await place();
         }
         return root;
     } finally {
@@ -103,6 +112,52 @@ export async function renameReleasedFolder(from: string, to: string): Promise<vo
 function removeBackup(backupDir: string): void {
     void fs.removeDir(backupDir, true).catch((error: unknown) =>
         console.warn(`Could not delete the board backup ${backupDir}: ${errMessage(error)}`));
+}
+
+/** A folder moved out of the way while another takes its place. */
+export async function moveFolderAside(root: string, aside: string) {
+    assertContained(fpDirname(root), aside);
+    await api.stopModuleService(root); // a service holds the folder as its cwd
+    await renameReleasedFolder(root, aside);
+    return {
+        restore: () => renameReleasedFolder(aside, root),
+        discard: () => removeBackup(aside), // background; a failure only leaves the folder
+    };
+}
+
+/** Remove `folder` only when it is there and holds nothing. */
+async function removeIfEmpty(folder: string): Promise<void> {
+    if (!await fs.exists(folder)) return;
+    if ((await fs.listDirWithTypes(folder)).length === 0) await fs.removeDir(folder);
+}
+
+/**
+ * Replace the folder at `root` with what `work` puts there. `work` failing puts the old folder back.
+ * The aside name is not the `.old-` one: `removeOldBackups` would delete the user's only copy.
+ */
+export async function replaceFolder<T>(root: string, id: string, work: () => Promise<T>): Promise<T> {
+    const aside = fpJoin(fpDirname(root), `.${id}.replaced-${newInstallId()}`);
+    let old: Awaited<ReturnType<typeof moveFolderAside>>;
+    try {
+        old = await moveFolderAside(root, aside);
+    } catch (error) {
+        throw new Error(t("board.failedMoveExistingFolder", { path: root, error: errMessage(error) }), { cause: error });
+    }
+    let result: T;
+    try {
+        result = await work();
+    } catch (error) {
+        try {
+            await removeIfEmpty(root);
+            await old.restore();
+        } catch {
+            throw new Error(t("board.folderRestoreFailed", { error: errMessage(error), path: root, backup: aside }),
+                { cause: error });
+        }
+        throw error;
+    }
+    old.discard();
+    return result;
 }
 
 /** Retry the backups an earlier update could not delete. Only beside a complete board: without a
@@ -171,30 +226,27 @@ export async function installVersion(
             throw new Error("Board was reopened during the update — aborted (nothing changed).");
         }
 
-        // A running module service holds the folder as its cwd, which makes Windows refuse the
-        // rename (EBUSY). Stop it; the board's next request starts it again from the new files.
-        await api.stopModuleService(root);
-
         // The swap and the record are one step; the record is rechecked against `existing` first.
+        let old: Awaited<ReturnType<typeof moveFolderAside>> | undefined;
         await boardInstallRegistry.recordWithFiles({ id, root, version, installedAt: Date.now() }, existing, {
             // Swap: move old aside, move staging in; roll back on failure.
             apply: async () => {
-                await renameReleasedFolder(root, backupDir);
+                // Stops a running module service first: it would hold the folder and refuse the rename.
+                old = await moveFolderAside(root, backupDir);
                 try {
                     await fs.rename(stagingDir, root);
                 } catch (swapErr) {
-                    await fs.rename(backupDir, root); // restore the working board
+                    await old.restore(); // the working board
                     throw swapErr;
                 }
             },
             undo: async () => {
                 await renameReleasedFolder(root, stagingDir);
-                await fs.rename(backupDir, root);
+                await old!.restore(); // `!`: undo runs only after apply succeeded
             },
         });
-        // `backupDir` is the old board DIRECTORY — remove it recursively (`fs.delete` only
-        // unlinks a file). Not awaited: the update is done, and a locked file retries for long.
-        removeBackup(backupDir);
+        // Not awaited: the update is done, and a locked file retries for long.
+        old!.discard(); // `!`: apply ran, or recordWithFiles threw
         await afterInstalledBoardChanged(root);
         return root;
     } finally {

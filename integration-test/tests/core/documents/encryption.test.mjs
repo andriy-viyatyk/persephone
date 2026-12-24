@@ -1,5 +1,6 @@
 import { test } from "../../../lib/context.mjs";
 import { expectNoMarkersOnDisk, profileFolder } from "../../helpers/profile-scan.mjs";
+import { withSaveDialogAnswer } from "./helpers.mjs";
 
 // US-2459: encryption is document state. Every test makes up its own files and passwords.
 const PASSWORD = "US-2459 first password";
@@ -405,23 +406,9 @@ export default [
             const pageId = await open(ctx, openedIds, file);
             await unlock(ctx, pageId, PASSWORD);
 
-            // The native Save dialog cannot be driven, so answer its IPC request once, in the renderer.
-            await ctx.script(`
-                const bridge = window.electron.ipcRenderer;
-                const original = bridge.sendMessage;
-                window.__us2459Restore = () => { bridge.sendMessage = original; };
-                bridge.sendMessage = (channel, args, id) => {
-                    if (channel !== "showSaveFileDialog") return original.call(bridge, channel, args, id);
-                    bridge.sendMessage = original;
-                    setTimeout(() => require("electron").ipcRenderer.emit("endpoint-reply", {}, { id, ok: true, result: ${JSON.stringify(copy)} }), 0);
-                };
-                return "patched";
-            `);
-            try {
+            await withSaveDialogAnswer(ctx, copy, async () => {
                 ctx.expect(await ctx.app.pages[pageId].editor.saveFile(true)).toBe(true);
-            } finally {
-                await ctx.script('window.__us2459Restore?.(); delete window.__us2459Restore; return "restored";');
-            }
+            });
 
             const written = await diskText(ctx, copy);
             ctx.expect(written.startsWith(PREFIX)).toBe(true);

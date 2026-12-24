@@ -33,10 +33,11 @@ The Script Panel toolbar includes a **script selector dropdown** and a **Save bu
 - **Script selector** — lists saved scripts from your Script Library under `script-panel/{language}/` and `script-panel/all/` folders. Scripts from the "all" folder are shown with an "all/" prefix. Select a script to load its content into the editor, or choose "(unsaved script)" for ad-hoc editing.
 - **Save button** — saves the current script to the library:
   - **Ad-hoc scripts:** Opens a dialog where you enter a filename and choose the target folder (current language folder or "all" for shared scripts)
-  - **Library scripts:** Directly overwrites the file when content has been modified
+  - **Library scripts:** Writes the file when content has been modified; asks first if the file changed on disk
   - Folders are created automatically if they don't exist
   - Overwrite confirmation is shown when saving an ad-hoc script with an existing filename
 - **Ctrl+S** shortcut works when the Script Panel editor is focused
+- A library script that changed on disk is read again if you have not edited it in the panel
 
 ## The `page` Object
 

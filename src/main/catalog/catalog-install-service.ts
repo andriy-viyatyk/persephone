@@ -3,7 +3,7 @@ import path from "node:path";
 import { isCatalogSourceKey } from "../../shared/catalog/catalog-source";
 import { hasTrackedCatalogChanges, type CatalogCheckoutStatus } from "../../shared/catalog/catalog-checkout";
 import { validateCatalogEntryPath } from "../../shared/catalog/catalog-format";
-import { CATALOG_ID_IN_USE, CATALOG_LOCAL_CHANGES, CATALOG_TARGET_CHANGED, sameCatalogInstall,
+import { CATALOG_ID_IN_USE, CATALOG_LOCAL_CHANGES, CATALOG_TARGET_CHANGED, catalogFolderRemoval, sameCatalogInstall,
     type CatalogInstallRecord, type CatalogInstallSnapshot, type CatalogItemKey, type CatalogReleaseRef } from "../../shared/catalog/catalog-install";
 import { onDemandCatalogKinds } from "../../shared/catalog/catalog-kinds";
 import type { OnDemandCatalogKind } from "../../shared/catalog/catalog-result";
@@ -13,6 +13,7 @@ import { resolvedPathCompareKey } from "../../shared/path-containment";
 import { SerialQueue } from "../../shared/serial-queue";
 import { errMessage } from "../../shared/utils";
 import { catalogSourceService } from "./catalog-source-service";
+import { getDataFolder } from "../core/utils";
 import { runGit } from "../git/git-runner";
 import { siteExtensionTrustService } from "../site-extensions/site-extension-trust-service";
 import { catalogCheckoutService, type CatalogResolvedRelease, type MappedCatalogCheckout } from "./catalog-checkout";
@@ -145,7 +146,8 @@ export class CatalogInstallService {
             const itemRoot = await catalogInstallKinds[kind].itemRoot(id);
             if (resolvedPathCompareKey(path.resolve(root)) !== resolvedPathCompareKey(itemRoot)) throw targetChanged();
             const record: CatalogInstallRecord = { kind, id, sourceKey, root: itemRoot, path: itemPath, version: release.version,
-                ref: { kind: "release", tag: ref.tag }, commit: release.commit, treeHash: release.treeHash };
+                ref: { kind: "release", tag: ref.tag }, commit: release.commit, treeHash: release.treeHash,
+                origin: "installed" };
             const target = locate(record);
             return catalogCheckoutService.run(target, async () => {
                 await catalogSourceService.requireSource(sourceKey, { enabled: true });
@@ -254,22 +256,25 @@ export class CatalogInstallService {
         }));
     }
 
-    async uninstall(request: ItemRequest): Promise<void> {
+    async uninstall(request: ItemRequest & { deleteFolder: boolean }): Promise<void> {
         assertItem(request);
         const { kind, id, commit } = request;
         assertCommit(commit);
         return this.transaction(kind, id, async () => {
             // Deleted by hand: `reconcile` has dropped the record, and nothing is left to remove.
             if (!await catalogInstallStore.get(kind, id)) return;
-            await this.removeRecorded({ kind, id, commit });
+            await this.removeRecorded({ kind, id, commit }, request.deleteFolder === true);
         });
     }
 
-    private removeRecorded(request: ItemRequest): Promise<void> {
+    private removeRecorded(request: ItemRequest, deleteFolder: boolean): Promise<void> {
         const { kind, id } = request;
         return this.onRecord(request, async (record, target) => {
-            // Only ever the folder of main's own record, after the safety check.
-            if (await assertSafeItemRoot(target.root, id) === "present") {
+            // The user's answer and main's own record must both say delete. Only ever the record's folder,
+            // after the safety check.
+            const remove = deleteFolder
+                && catalogFolderRemoval(record, path.join(getDataFolder(), "tools")) === "delete";
+            if (remove && await assertSafeItemRoot(target.root, id) === "present") {
                 await fs.rm(target.root, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
             }
             await catalogInstallStore.replace(kind, id, record, undefined);

@@ -14,7 +14,6 @@ import {
 import { BoardRoot } from "../../../shared/board/board-root";
 import type { PublishedCatalogEntry } from "../../../shared/board/published-catalog-projection";
 import { t } from "../../../shared/i18n/t";
-import { errMessage } from "../../../shared/utils";
 import { fpJoin } from "../../core/utils/file-path";
 import { fs } from "../fs";
 import type { PublishedVersionResult } from "../types/boards";
@@ -23,7 +22,7 @@ import { boardGitCatalog } from "./board-git-catalog";
 import { installGitBoardRelease } from "./board-git-install";
 import { assertContained } from "./board-install-path";
 import { boardInstallRegistry, sameInstalledBoardEntry, type InstalledBoardEntry } from "./board-install-registry";
-import { downloadZipBoard } from "./board-install";
+import { downloadZipBoard, replaceFolder } from "./board-install";
 import { boardLifecycle } from "./board-lifecycle";
 import { installedBoardConflictMessage } from "./installed-board-conflict";
 import { publishedBoards } from "./published-boards";
@@ -115,21 +114,31 @@ class BoardVersionInstaller {
         }
         const offer = selectBoardOffer(entry, boardGitCatalog.get(entry.sourceKey), undefined, true);
         if (!offer) throw new Error(t("board.gitVersionUnavailableInSource"));
-        let replaced = false;
-        if (options.confirmReplaceFolder && await fs.exists(root)) {          // an untracked folder (a tracked one is a conflict above)
+        let replace: (<T>(work: () => Promise<T>) => Promise<T>) | undefined;
+        if (options.confirmReplaceFolder && await fs.exists(root)) {          // an untracked folder (a tracked id is a conflict above)
+            // Another board's recorded folder (a renamed board) is never replaced.
+            if (boardInstallRegistry.getByRoot(root)) throw new Error(t("board.gitTargetFolderExists", { path: root }));
             if (!await options.confirmReplaceFolder(root)) return undefined;
-            await this.recheck(entry);                                         // conflict + confirmSourceEnabled, BEFORE deleting
-            try { await fs.removeDir(root, true); }
-            catch (error) { throw new Error(errMessage(error, t("board.failedDeleteExistingFolder")), { cause: error }); }
-            replaced = true;
+            if (!await boardLifecycle.releaseForReplace(root)) return undefined;
+            replace = async <T>(work: () => Promise<T>): Promise<T> => {
+                if (!boardLifecycle.isIdle(root)) throw new Error("Board was reopened during the update — aborted (nothing changed).");
+                const result = await replaceFolder(root, entry.id, work);
+                await boardLifecycle.forgetReplaced(root);
+                return result;
+            };
         }
-        if (!replaced) await this.recheck(entry);
+        await this.recheck(entry);                                             // conflict + confirmSourceEnabled, BEFORE replacing
 
         const target = offer.target;
-        const work = target.kind === "git"
-            ? () => installGitBoardRelease({ sourceKey: target.sourceKey, boardId: entry.id, root,
-                version: target.release.version, expectedCommit: target.release.commit, tag: target.release.tag }).then(() => root)
-            : () => downloadZipBoard(entry, dir, options.installId);   // throws gitVersionUnavailableInSource without an archive
+        let work: () => Promise<string>;
+        if (target.kind === "git") {
+            const install = () => installGitBoardRelease({ sourceKey: target.sourceKey, boardId: entry.id, root,
+                version: target.release.version, expectedCommit: target.release.commit, tag: target.release.tag }).then(() => root);
+            work = replace ? () => replace(install) : install;
+        } else {
+            // Throws gitVersionUnavailableInSource without an archive.
+            work = () => downloadZipBoard(entry, dir, options.installId, replace);
+        }
         return options.track ? options.track(work, target) : work();
     }
 

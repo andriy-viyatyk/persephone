@@ -6,6 +6,7 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { expectNoMarkersOnDisk, profileFolder } from "../../helpers/profile-scan.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../../browser/helpers.mjs";
+import { click, dialogTitle, focusEditor, pressSave, tabDeleted, waitDialog, waitNoDialog } from "./helpers.mjs";
 
 // US-2460: saving and reloading check the document and the file.
 //
@@ -116,11 +117,6 @@ async function open(ctx, opened, file) {
     return page.id;
 }
 
-async function focusEditor(ctx, id) {
-    await ctx.app.pages.showPage(id);
-    await ctx.app.window.screen.click('[data-name="page-editor"]');
-}
-
 /** A user edit in the Text editor. */
 async function type(ctx, id, text) {
     await focusEditor(ctx, id);
@@ -128,22 +124,6 @@ async function type(ctx, id, text) {
     await ctx.app.pages[id].editor.replaceSelection(text);
     await ctx.waitFor((active) => active.app.pages[id].content, (value) => value === text, WAIT);
 }
-
-async function pressSave(ctx, id) {
-    await focusEditor(ctx, id);
-    await dcall(ctx, "window.screen.pressKey", ["Control+S"]);
-}
-
-/** The title of the open dialog, or null. */
-async function dialogTitle(ctx) {
-    try { return await ctx.callText("dialogs[0].title", undefined, { dialog: true }); }
-    catch { return null; }
-}
-const waitDialog = (ctx, title) => ctx.waitFor(
-    dialogTitle, (value) => value === title, { ...WAIT, message: `Expected the "${title}" dialog.` },
-);
-const click = (ctx, button) => dcall(ctx, "dialogs[0].click", [button]);
-const waitNoDialog = (ctx) => ctx.waitFor(dialogTitle, (value) => value === null, WAIT);
 
 /** The question after "Save", when the file on disk is expected to have changed. */
 async function askToSave(ctx, id) {
@@ -165,10 +145,7 @@ async function watcherSettled(ctx, opened, root) {
 
 /** Waits for the tab's "file was deleted" mark: a save while it is set opens the native Save As dialog. */
 const waitDeleted = (ctx, id, expected) => ctx.waitFor(
-    (active) => dcall(active, "window.screen.evaluate", [
-        "(id) => Boolean(document.querySelector(`[data-page-id=\\\"${id}\\\"][data-deleted], [data-page-id=\\\"${id}\\\"] [data-deleted]`))",
-        { args: [id] },
-    ]),
+    (active) => tabDeleted(active, id),
     (value) => value === expected,
     { ...WAIT, message: `Expected the tab's deleted mark to be ${expected}.` },
 );

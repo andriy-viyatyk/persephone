@@ -14,7 +14,7 @@ All other editors: text, grid, Markdown, image, video, log view and more. Design
 | Grid codecs (JSON, JSONL, and CSV; each parse returns a `GridDocument` that writes itself back) | `/src/renderer/editors/grid/formats/`, `/src/renderer/editors/grid/formats/GridCodec.ts` |
 | Grid editor model and column-key utilities | `/src/renderer/editors/grid/GridEditor.ts`, `/src/renderer/editors/grid/GridColumnSettings.ts`, `/src/renderer/editors/grid/utils/grid-utils.ts`, `/src/renderer/editors/grid/utils/grid-format.ts` |
 | Native grid page and body (text page shell, toolbar, and UIKit `DataGridView`) | `/src/renderer/editors/grid/GridEditorView.ts`, `/src/renderer/editors/grid/GridBodyView.ts` |
-| Numbers a double cannot hold, kept as source text in the Grid | `/src/renderer/editors/grid/utils/exact-numbers.ts` |
+| Grid numbers: the one text-to-number rule, and numbers a double cannot hold, kept as source text | `/src/renderer/editors/grid/utils/exact-numbers.ts` |
 | Native HTML preview body (sandboxed iframe loaded from the isolated `html-preview://` origin, host-content and pipe-state binding) | `/src/renderer/editors/html/HtmlBodyView.ts` |
 | HTML editor model (live-pipe-derived local resource root and browser source URL; iframe capture/export) | `/src/renderer/editors/html/HtmlEditor.ts` |
 | HTML editor page view and resource button (sandboxed preview, toolbar, and source-resource action) | `/src/renderer/editors/html/HtmlEditorView.ts`, `/src/renderer/editors/html/HtmlResourcesButtonView.ts` |

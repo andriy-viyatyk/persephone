@@ -26,8 +26,10 @@ board storage writes and pending saves.
 
 In the renderer, `api/data-files.ts` runs reads, writes and deletes of one path in call order (`fs.saveDataFile`,
 `editorCache`), and `api/data-file-report.ts` keeps aside and reports. `api/watched-data-file.ts` (settings, menu
-folders) owns parse, echo guard, debounce and merge: a change is a function of the value, applied again on every
-newer content, and a save reads the file first. A store with a delayed write calls `registerDataFlusher`;
+folders, board settings) owns parse, echo guard, debounce and merge: a change is a function of the value, applied
+again on every newer content, and a save reads the file first. `ensureRead` answers whether the content is known, so
+a locked file never counts as empty; `commit` saves one change now and forgets it when that fails; `createMissing:
+false` leaves a missing file alone until something changes. A store with a delayed write calls `registerDataFlusher`;
 `flushDataFiles` runs those at window shutdown and waits for the queued writes.
 
 User documents are not data files. They are written in place (a rename would break links and file identity), after

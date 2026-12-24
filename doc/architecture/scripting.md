@@ -641,18 +641,18 @@ The script panel toolbar includes a **script selector dropdown** (Select) and a 
 - Lists scripts from `script-panel/{pageLanguage}/` and `script-panel/all/` (prefixed with `all/` to distinguish)
 - First entry is always "(unsaved script)" representing the ad-hoc script
 - Selecting a script reads the file and loads its content into the editor
-- Subscribes to `libraryService.state` for live refresh when library files change
+- Subscribes to `libraryService.state` for live refresh when library files change; the model then reads the selected script again, unless the panel has edits of its own
 
 **Save button (SaveIcon):**
 - Disabled when content is unmodified (for selected library scripts); always enabled for ad-hoc scripts (acts as "save as")
 - Ad-hoc script: shows `InputDialog` with filename input + radio buttons for folder choice (`{language}` or `all`)
-- Selected library script: directly overwrites the file (no prompt)
+- Selected library script: overwrites the file; when the file changed since the panel read it, the panel asks first and `saveScript()` of the text editor facade throws without writing
 - Ctrl+S shortcut triggers save when script panel editor is focused
 - Creates `script-panel/{folder}/` directory if it doesn't exist; shows overwrite confirmation if file exists
 
 **State:** `ScriptPanelState` includes `selectedScript: string | null` (file path) and `dirty: boolean` (modification indicator). Both are persisted to cache and restored on app restart.
 
-- Implementation: `/src/renderer/editors/base/script-panel/ScriptPanel.ts` (ScriptPanelModel) and `ScriptPanelView.ts` (native view); library selection and save actions live in `/src/renderer/scripting/script-library-actions.ts`
+- Implementation: `/src/renderer/editors/base/script-panel/ScriptPanel.ts` (`ScriptPanelModel`, which owns selection, save and open in tab) and `ScriptPanelView.ts` (native view); the dropdown entries come from `/src/renderer/scripting/script-library-actions.ts`
 
 ### Library Setup Wizard
 

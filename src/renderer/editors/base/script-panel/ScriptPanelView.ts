@@ -1,6 +1,5 @@
 import { t } from "../../../../shared/i18n/t";
 import { libraryService } from "../../../api/library-service";
-import { pages } from "../../../api/pages";
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../../uikit/Panel/panel-style";
 import { IconButtonView } from "../../../uikit/IconButton/IconButtonView";
 import type { IconButtonProps } from "../../../uikit/IconButton/IconButtonView";
@@ -13,7 +12,8 @@ import { EditorToolbarView } from "../EditorToolbarView";
 import { MonacoEditorHostView } from "../../shared/MonacoEditorHostView";
 import type { TextFileModel } from "../../content-host/TextFileModel";
 import type { ScriptPanelModel, ScriptPanelState } from "./ScriptPanel";
-import { getAvailableScripts, getSelectedDropdownEntry, openScriptInTab, saveScriptToLibrary, selectScript } from "../../../scripting/script-library-actions";
+import { scriptTabOpeners } from "./script-tab-openers";
+import { getAvailableScripts, getSelectedDropdownEntry } from "../../../scripting/script-library-actions";
 import type { ScriptDropdownEntry } from "../../../scripting/script-library-actions";
 import { runPageScript } from "../../../scripting/run-page-script";
 import * as monaco from "monaco-editor";
@@ -188,6 +188,8 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
             language: "typescript",
             onMount: (hostView) => {
                 this.setupSelectionReader(hostView.getEditor());
+                // A reload that ended before the editor was ready must not be lost.
+                hostView.setValue(this.scriptModel.state.get().content);
             },
             onChange: (value) => this.scriptModel.handleEditorChange(value),
             options: {
@@ -324,9 +326,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
             name: "script-select",
             items: [UNSAVED_ENTRY, ...availableScripts],
             value: getSelectedDropdownEntry(this.scriptModel.state.get(), availableScripts) ?? UNSAVED_ENTRY,
-            onChange: (item) => { void selectScript(item, (update) => {
-                this.scriptModel.state.update(update);
-            }); },
+            onChange: (item) => { void this.scriptModel.selectScript(item.entry?.path ?? null); },
             size: "sm",
             minWidth: 120,
             maxWidth: 200,
@@ -340,9 +340,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
             size: "sm",
             icon: "save",
             disabled: !state.dirty,
-            onClick: () => { void saveScriptToLibrary(this.scriptModel.state.get(), this.model.state.get().language, (update) => {
-                this.scriptModel.state.update(update);
-            }); },
+            onClick: () => { void this.scriptModel.save(this.model.state.get().language); },
         };
     }
 
@@ -352,7 +350,7 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
             title: t("editors.openInNewTab"),
             size: "sm",
             icon: "open-file",
-            onClick: () => { void this.openInTab(); },
+            onClick: () => { void this.scriptModel.openInTab(scriptTabOpeners); },
         };
     }
 
@@ -397,21 +395,6 @@ export class ScriptPanelView extends VanillaView<ScriptPanelViewProps> {
         this.scriptModel.clearSelectionReader(this.selectionReader);
         this.selectionReader = undefined;
         this.scriptModel.setHasSelection(false);
-    }
-
-    private async openInTab(): Promise<void> {
-        await openScriptInTab(this.scriptModel.state.get(), {
-            openPath: async (filePath, libraryRoot) => {
-                const page = await pages.openPath(filePath);
-                if (!page || !libraryRoot) return;
-                const { attachExplorer } = await import("../../explorer/page-explorer");
-                await attachExplorer(page, { rootPath: libraryRoot });
-                page.ensureSecondaryViewsModel();
-            },
-            openLibraryRoot: (libraryRoot) => {
-                pages.lifecycle.addEmptyPageWithNavPanel(libraryRoot);
-            },
-        });
     }
 
     private registerBranchView<T extends IOwnedView>(view: T): T {

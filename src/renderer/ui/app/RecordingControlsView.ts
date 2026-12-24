@@ -68,7 +68,8 @@ export class RecordingControlsView extends VanillaView<object> {
             pause: this.recordingButton("recording-pause", "pause", t("shell.pause"), () => { void windowRecording.pause(); }),
             resume: this.recordingButton("recording-resume", "play", t("shell.resume"), () => { void windowRecording.resume(); }),
             stop: this.recordingButton("recording-stop", "stop", t("shell.stop"), () => {
-                void windowRecording.stop("user").catch((error: unknown) => app.ui.notify(t("shell.recordingFinishFailed", { error: errMessage(error) }), "error"));
+                // The model reports failures.
+                void windowRecording.stop("user").catch((_error: unknown): void => undefined);
             }),
         };
         this.root.append(dot, elapsed, parts.start, parts.pause, parts.resume, parts.stop, parts.cancel);

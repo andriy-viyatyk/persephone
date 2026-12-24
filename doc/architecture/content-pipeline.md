@@ -201,7 +201,7 @@ Normal page creation and navigation forward the ephemeral **navigation hints** t
 
 Most hints are consumed only on a **fresh editor build**, never on a reuse/activate path, so they cannot perturb an already-open page. `fragment` is the deliberate exception: an anchor link into a document that happens to be open already is still a jump request, so it is applied on every exit of both open paths — including the editor-reuse early returns and `openFile`'s existing-page dedupe — through the optional `EditorModel.revealFragment?(fragment)` hook (same opt-in shape as `onNavigationReuse?()`; editors without in-document anchors simply don't implement it). A fragment also does **not** join `revealLine`/`highlightText` in forcing the Monaco text editor: those hints address lines and therefore need Monaco, whereas an anchor must keep the language preview editor (e.g. the Markdown view) that renders the headings it points at.
 
-The `sourceLink` (`StoredLinkData`, the persistence-safe subset of `ILinkData`) is stored in `IEditorState.sourceLink` and persisted across app restarts. It records the page's origin (URL, target editor, title, ILink metadata, HTTP fields, etc.) but is informational only — it does not affect page content or I/O.
+The `sourceLink` (`StoredLinkData`, the persistence-safe subset of `ILinkData`) is stored in `IEditorState.sourceLink` and persisted across app restarts. It records the page's origin (URL, target editor, title, ILink metadata, HTTP fields, etc.). It is not informational only: Back/Forward, retry and boards rebuild the pipe from it, so a text document's source changes only through `TextFileIOModel.setSource()`, which rebases the link. `pipeForStoredSource()` (`rebuild-pipe.ts`) ignores a stored descriptor for a local path other than the stored file path, and rebases the link on the pipe it builds.
 
 ## Content Pipe
 
@@ -311,10 +311,10 @@ local leases.
 `watchSourceMove()` to handle it separately from ordinary change/recovery notifications. They
 rebind with `IContentPipe.cloneForMovedSource(newPath)`, which creates a provider for the new path
 and updates path-aware transformers such as `ArchiveTransformer` while preserving other
-transformers and encoding. Text editors replace the pipe through `TextFileIOModel.setPrimary()`,
-which disposes the old one and watches the new source; text and image editors update their source
-metadata without rereading the already-open content. The old watch is disposed as the owner
-rebinds to the new source.
+transformers and encoding. Text editors change their source through `TextFileIOModel.setSource()`,
+the one writer of pipe, `filePath`, `title` and `sourceLink`; it disposes the old pipe and watches
+the new source. Text and image editors rebase `sourceLink` with `rebaseSourceLink()` and do not
+reread the open content.
 
 ### Missing providers and recovery
 
@@ -413,8 +413,9 @@ Window recordings are written as temporary MP4 or WebM files under the app data 
 folder, then opened through the normal video-editor path when requested by the user. A recorder-
 owned recording page offers Save as… and Discard. Closing that page deletes its unsaved file after
 the last duplicate page closes; app quit, window close, and moving the page to another window keep
-the file. Startup cleanup removes interrupted partials and completed temporary recordings older
-than seven days.
+the file. A recording that fails, or whose window goes away, keeps what was written (under the partial
+name when the rename fails); only Cancel and an empty file delete it. Startup cleanup removes empty partials and
+temporary recordings older than seven days.
 
 ## Built-in Transformers
 
@@ -427,7 +428,8 @@ The `persistent` flag controls whether the transformer appears in `toDescriptor(
 
 ## Text document: pipe, drafts, save and encryption
 
-A text host (`TextFileModel`) has one pipe, to its source, owned by `TextFileIOModel`. Unsaved work
+A text host (`TextFileModel`) has one pipe, to its source, owned by `TextFileIOModel`, whose
+`setSource()` is the only writer of pipe, `filePath`, `title` and `sourceLink` after construction. Unsaved work
 and the knowledge of what the source holds are kept beside it. Four rules hold for every operation:
 
 - A document is `{ content, password }`, its **snapshot** (`document-state.ts`). A result computed
@@ -473,11 +475,13 @@ unlocked when its password opens the new cipher text, and never unlocks a locked
 A save compares the stamp first and reads the source when the stamp is suspect. Text equal to the
 baseline or the document is no conflict; a source that was never read successfully is one. After the
 write, `modified` and the draft are cleared only if the snapshot is still current. Characters the
-encoding cannot hold also stop the save. What happens to a stopped save depends on the caller:
+encoding cannot hold also stop the save. So does a save over a source that was not read exactly (bytes shown as
+`U+FFFD`): `SourceSync` keeps that fact beside the baseline and asks before the first save that would change those
+bytes. What happens to a stopped save depends on the caller:
 
 | `saveFile` mode | Used by | On a problem |
 |---|---|---|
-| `ask` (default) | keyboard, menus, close question, visible board page | Dialog: Overwrite, Reload, Compare or Cancel; "Save as UTF-8" or Cancel for encoding |
+| `ask` (default) | keyboard, menus, close question, visible board page | Dialog: Overwrite, Reload, Compare or Cancel; "Save as UTF-8" or Cancel for encoding; save anyway or Cancel for text not read exactly |
 | `notify` | bookmarks autosave, board page that is not visible | Toast that opens the dialog when clicked |
 | `throw` | scripts, agents, board variables | `SaveRefusedError`; nothing is written |
 
@@ -501,13 +505,18 @@ not plain stay out of the session file.
 [`decodeBuffer()`](../../src/renderer/core/utils/text-encoding.ts) detects text encoding with this priority:
 
 1. **BOM detection** (O(1)) -- UTF-8-BOM (`EF BB BF`), UTF-16LE (`FF FE`), UTF-16BE (`FE FF`)
-2. **Large file skip** -- files >20MB default to UTF-8 (skip detection)
+2. **Above 20MB** -- its own path, so that the cost of detection stays bounded: ASCII cipher text; a given encoding
+   other than UTF-8; strict UTF-8; damaged UTF-8 (more valid non-ASCII characters than replacements); jschardet on a
+   sample of the lines that are not ASCII; the fallback of step 7
 3. **ASCII cipher text** (`ENC-v…`) -- UTF-8, whatever the override says; its random Base64 must not be guessed at
 4. **Explicit override** -- if encoding was previously detected and passed in
 5. **jschardet** -- statistical detection when confidence is above `DETECTION_MIN_CONFIDENCE` (`0.05`). jschardet 4 uses lower scores for valid single-byte encodings than earlier releases, so the threshold is intentionally low; UTF-8 and ASCII usually score much higher.
 6. **UTF-8 probe** -- decode as UTF-8 and check for replacement characters (`U+FFFD`)
 7. **Fallback** -- Windows-1251 on Windows. Elsewhere, use a supported legacy charset parsed from
    `LC_ALL`, `LC_CTYPE`, or `LANG`; if none is supported, use UTF-8.
+
+The result's `exact` is false when the text holds `U+FFFD` and encoding it again does not give the same bytes; a
+real `U+FFFD` in a file is exact.
 
 The detector recognizes Windows-1252 and BOM-less UTF-16 when jschardet identifies them. The detected encoding is stored on the pipe (`pipe.encoding`) and persisted in `IPipeDescriptor` so that write-back uses the same encoding. `encodeString()` handles the reverse, including BOM insertion for UTF-8-BOM and UTF-16 variants, and `canEncode()` tells whether an encoding can hold a text unchanged. The threshold is defined in `text-encoding.ts` as `DETECTION_MIN_CONFIDENCE`.
 

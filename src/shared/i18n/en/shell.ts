@@ -82,7 +82,6 @@ export const shellCatalog = {
     clearRecent: { message: "Clear Recent", note: "Menu command clearing the recent-files list, not deleting files." },
     snipFailed: { message: "{product} failed: {error}", note: "Snip is a product name; keep it unchanged." },
     recordingPrepareFailed: { message: "Could not prepare recording: {error}" },
-    recordingFinishFailed: { message: "Could not finish recording: {error}" },
     recordingStartFailed: { message: "Could not start recording: {error}" },
     snipScreen: { message: "Snip Screen", note: "Keep Snip unchanged as the product name." },
     keepScreenAwake: { message: "Keep Screen Awake" },

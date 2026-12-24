@@ -68,6 +68,10 @@ export default [
             await ctx.waitFor((active) => active.app.tools.search(id), (value) => value.tools.some((tool) => tool.id === id + "/echo"));
             ctx.expect(await ctx.app.fs.read(path.join(root, ".env"))).toBe("TOKEN=private-value\n");
             await ctx.call("tools.catalog.uninstall", [id], { dialog: true }); await waitDialog(ctx, "Remove toolset?");
+            const question = await ctx.callText("dialogs[0].message", undefined, { dialog: true });
+            ctx.expect(question).toContain("Permanently");
+            ctx.expect(question.replaceAll("\\", "/").toLowerCase()).toContain(root.replaceAll("\\", "/").toLowerCase());
+            ctx.expect(question).toContain(".env");
             await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
             ctx.expect(await ctx.app.fs.exists(root)).toBe(true);
             ctx.expect(JSON.parse(await readFile(path.join(data, "installedToolsets.json"), "utf8")).some((item) => item.id === id)).toBe(true);
@@ -81,6 +85,7 @@ export default [
             ctx.expect((await readRefs(repoPathFor(ctx, source.key))).some((ref) => ref.startsWith("refs/persephone/installed/"))).toBe(false);
             ctx.expect(await readdir(path.join(repoPathFor(ctx, source.key), "catalog-index"))).toEqual([]);
         } finally {
+            try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
             if (installed) try { await confirmed(ctx, "tools.catalog.uninstall", [id], "Remove toolset?", "Delete"); } catch { /* profile cleanup remains */ }
             if (source) { await removeSourceThroughSettings(ctx, source.key); await removeFixture(slug); }
         }

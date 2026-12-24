@@ -192,3 +192,61 @@ export const encryptText = (ctx, text, password) =>
 
 export const decryptText = (ctx, text, password) =>
     ctx.script(`return await app.shell.encryption.decrypt(${JSON.stringify(text)}, ${JSON.stringify(password)});`);
+
+// ── Keys and dialogs ─────────────────────────────────────────────────
+
+const DIALOG_WAIT = { timeout: 10000 };
+
+export async function focusEditor(ctx, id) {
+    await ctx.app.pages.showPage(id);
+    await ctx.app.window.screen.click('[data-name="page-editor"]');
+}
+
+/** Ctrl+S in the page's editor; works while the answer is a dialog. */
+export async function pressSave(ctx, id) {
+    await focusEditor(ctx, id);
+    await ctx.call("window.screen.pressKey", ["Control+S"], { dialog: true });
+}
+
+/** The title of the open dialog, or null. */
+export async function dialogTitle(ctx) {
+    try { return await ctx.callText("dialogs[0].title", undefined, { dialog: true }); }
+    catch { return null; }
+}
+
+export const waitDialog = (ctx, title) => ctx.waitFor(
+    dialogTitle, (value) => value === title, { ...DIALOG_WAIT, message: `Expected the "${title}" dialog.` },
+);
+
+export const click = (ctx, button) => ctx.call("dialogs[0].click", [button], { dialog: true });
+
+export const waitNoDialog = (ctx) => ctx.waitFor(dialogTitle, (value) => value === null, DIALOG_WAIT);
+
+/** True while the page's tab is marked "file was deleted". */
+export const tabDeleted = (ctx, id) => ctx.call("window.screen.evaluate", [
+    "(id) => Boolean(document.querySelector(`[data-page-id=\\\"${id}\\\"][data-deleted], [data-page-id=\\\"${id}\\\"] [data-deleted]`))",
+    { args: [id] },
+], { dialog: true });
+
+/**
+ * The native Save dialog cannot be driven, so its IPC request is answered once, in the renderer, with `target`.
+ * `action` must return only after the save it starts has been requested.
+ */
+export async function withSaveDialogAnswer(ctx, target, action) {
+    await ctx.script(`
+        const bridge = window.electron.ipcRenderer;
+        const original = bridge.sendMessage;
+        window.__uiTestSaveDialogRestore = () => { bridge.sendMessage = original; };
+        bridge.sendMessage = (channel, args, id) => {
+            if (channel !== "showSaveFileDialog") return original.call(bridge, channel, args, id);
+            bridge.sendMessage = original;
+            setTimeout(() => require("electron").ipcRenderer.emit("endpoint-reply", {}, { id, ok: true, result: ${JSON.stringify(target)} }), 0);
+        };
+        return "patched";
+    `);
+    try {
+        return await action();
+    } finally {
+        await ctx.script('window.__uiTestSaveDialogRestore?.(); delete window.__uiTestSaveDialogRestore; return "restored";');
+    }
+}

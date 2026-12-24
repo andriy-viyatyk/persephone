@@ -113,6 +113,9 @@ and `flaky` do not fail the run. A test that still fails after its retries is `f
 **Desktop state.** `main.session.locked` and `windows[i].desktopVisible` are live main-process values:
 `ctx.call("main.session.locked", [])`. The `main` and `windows` roots stay unprefixed by the test window scope.
 
+**Deleting folders.** Test modules run in Electron's Node, where a recursive `rmSync` follows junctions and deletes
+what they point to. Use `fs.promises.rm`, and unlink a test's junctions first.
+
 ## Requirement tags
 
 A test declares `test(name, run, { requires: [...] })`. The host checks requirements on every run, also for an exact

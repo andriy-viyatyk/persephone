@@ -12,7 +12,8 @@ import { ContentPipe } from "../../content/ContentPipe";
 import { FileProvider } from "../../content/providers/FileProvider";
 import { ArchiveTransformer } from "../../content/transformers/ArchiveTransformer";
 import { DisposableStore } from "../../../shared/disposable-store";
-import { movedSource, watchPipeSource } from "../../content/source-watch";
+import { rebaseSourceLink, renamedPipe, watchPipeSource } from "../../content/source-watch";
+import type { StoredLinkData } from "../../../shared/link-data";
 import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
 import { DecryptTransformer } from "../../content/transformers/DecryptTransformer";
 import { documentKind } from "./document-state";
@@ -47,18 +48,18 @@ export class TextFileIOModel {
         if (bangIndex >= 0) {
             const archivePath = filePath.slice(0, bangIndex);
             const entryPath = filePath.slice(bangIndex + 1);
-            this.setPrimary(new ContentPipe(
+            this.installPipe(new ContentPipe(
                 new FileProvider(archivePath),
                 [new ArchiveTransformer(archivePath, entryPath)],
             ));
         } else {
-            this.setPrimary(new ContentPipe(new FileProvider(filePath)));
+            this.installPipe(new ContentPipe(new FileProvider(filePath)));
         }
         return this.model.pipe;
     }
 
     /** Replace the source pipe (disposing the old one) and watch the new source. */
-    setPrimary(pipe: IContentPipe | null): void {
+    installPipe(pipe: IContentPipe | null): void {
         this.sourceWatch?.();
         this.sourceWatch = null;
         const old = this.model.pipe;
@@ -66,6 +67,23 @@ export class TextFileIOModel {
         this.model.pipe = pipe;
         if (old && old !== pipe) old.dispose();
         this.setupWatch();
+    }
+
+    /** The only writer of pipe, `filePath`, `title` and `sourceLink` after construction. */
+    setSource({ pipe, link }: { pipe: IContentPipe; link?: StoredLinkData }): void {
+        const before = this.model.state.get();
+        const filePath = pipe.logicalPath;
+        const moved = filePath !== before.filePath;
+        const sourceLink = link ?? (before.sourceLink && rebaseSourceLink(before.sourceLink, pipe, moved));
+        this.installPipe(pipe); // first: a state subscriber must see the new pipe
+        if (!moved && !sourceLink) return;
+        this.model.state.update((s) => {
+            if (moved) {
+                s.filePath = filePath;
+                s.title = fpBasename(filePath);
+            }
+            if (sourceLink) s.sourceLink = sourceLink;
+        });
     }
 
     /** Stop watching the source without disposing the pipe. */
@@ -86,7 +104,7 @@ export class TextFileIOModel {
             // from inside this callback.
             onRecovered: this.model.source.onSourceChanged,
             onMoved: (newPath) => {
-                if (newPath !== pipe.provider.sourceUrl) void this.applyRenamedPath(newPath);
+                if (newPath !== pipe.provider.sourceUrl) void this.moveTo(pipe.cloneForMovedSource(newPath));
             },
         }, "text editor"));
     }
@@ -129,10 +147,6 @@ export class TextFileIOModel {
         });
         if (!saved) return false;
         if (savePath !== filePath && !isSessionOnlyPage(this.model.page)) recent.add(savePath);
-        this.model.state.update((s) => {
-            s.filePath = savePath;
-            s.title = fpBasename(savePath);
-        });
         // filePath may have changed (untitled→saved, or Save As across repos): re-run git detection.
         void this.model.detectGitRepo();
         return true;
@@ -169,47 +183,24 @@ export class TextFileIOModel {
             ui.notify(err.message || "Failed to rename file.", "warning");
             return false;
         }
-        await this.applyRenamedPath(newPath);
+        // `!`: `filePath` is set here, so `ensurePipe` returns a pipe.
+        await this.moveTo(renamedPipe(this.ensurePipe()!, newPath));
         return true;
     };
 
-    /** Update filePath, title, pipe and recent-files after a rename on disk. */
-    applyRenamedPath = async (newSourcePath: string, movedPipe?: IContentPipe) => {
-        const currentPipe = this.model.pipe;
-        const snapshot = this.model.state.get();
-        const oldPath = snapshot.filePath;
-        const moved = currentPipe && !movedPipe
-            ? movedSource(currentPipe, newSourcePath, snapshot)
-            : undefined;
-        const newFilePath = moved?.filePath ?? currentPipe?.logicalPathFor(newSourcePath) ?? newSourcePath;
-        const newPipe = movedPipe ?? moved?.pipe ?? new ContentPipe(new FileProvider(newSourcePath));
-        this.setPrimary(newPipe);
-
-        this.model.state.update((s) => {
-            s.filePath = newFilePath;
-            s.title = fpBasename(newFilePath);
-            if (moved) {
-                s.sourceLink = moved.sourceLink;
-            } else if (s.sourceLink) {
-                const filePathMatches = s.sourceLink.filePath === snapshot.filePath;
-                const urlMatches = s.sourceLink.url === snapshot.filePath;
-                if (filePathMatches || urlMatches) {
-                    s.sourceLink = {
-                        ...s.sourceLink,
-                        ...(filePathMatches ? { filePath: newFilePath } : {}),
-                        ...(urlMatches ? { url: newFilePath } : {}),
-                    };
-                }
-            }
-        });
-        if (oldPath && newFilePath !== oldPath) {
+    /** Follow a rename or move: the new source, then recent files. */
+    private async moveTo(pipe: IContentPipe): Promise<void> {
+        const oldPath = this.model.state.get().filePath;
+        this.setSource({ pipe });
+        const newPath = pipe.logicalPath;
+        if (oldPath && newPath !== oldPath) {
             await recent.remove(oldPath);
-            if (!isSessionOnlyPage(this.model.page)) recent.add(newFilePath);
+            if (!isSessionOnlyPage(this.model.page)) recent.add(newPath);
         }
 
         // Rename can move a file across repo boundaries — re-detect.
         void this.model.detectGitRepo();
-    };
+    }
 
     async restore(options?: { signal?: AbortSignal }) {
         const { modified, filePath } = this.model.state.get();
@@ -269,15 +260,16 @@ export class TextFileIOModel {
         const ext = fpExtname(filePath || "").toLowerCase();
         try {
             await this.model.source.load(pipe, async () => {
-                let fileContent: string;
+                let decoded: Awaited<ReturnType<IContentPipe["readDecoded"]>>;
                 try {
-                    fileContent = await pipe.readText(options);
+                    decoded = await pipe.readDecoded(options);
                 } catch (error) {
                     // A cancelled read is not a source error.
                     if (options?.signal?.aborted) return undefined;
                     throw error;
                 }
-                return options?.signal?.aborted ? undefined : fileContent || "";
+                if (options?.signal?.aborted) return undefined;
+                return { content: decoded.content || "", exact: decoded.exact };
             }, (text, keepContent) => {
                 this.model.state.update((s) => {
                     if (!keepContent) {

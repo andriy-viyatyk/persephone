@@ -309,7 +309,7 @@ trust changes and stale choices in the live app. Incognito and Tor do not inject
 - `requestRulesChangedSinceTrust`: whether ordered request rules differ from the grant (`undefined`
   if there is no valid host list).
 
-`siteExtensions.remove(id)` asks the user to confirm and returns `{ removed, revokedTrust }`.
+`siteExtensions.remove(id)` asks the user, then returns `{ removed, revokedTrust, folderKept? }` (published ones stay).
 The same list can be seen and managed in **Tools & Editors → Site extensions**.
 
 ## Verify, then use the model

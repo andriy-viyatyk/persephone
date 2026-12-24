@@ -11,6 +11,7 @@ import { BoardEditorModel, type BoardEditorState } from "./BoardEditorModel";
 import { boardEditorId } from "../../../shared/board/board-editor-id";
 import type { BoardEditorId } from "../../../shared/editor-ids";
 import { errMessage } from "../../../shared/utils";
+import type { StoredLinkData } from "../../../shared/link-data";
 import { DraftReadError } from "../../api/editor-draft-store";
 import { ContentHostSlot } from "../base/content-host-slot";
 
@@ -46,6 +47,7 @@ export class BoardContentEditorModel extends BoardEditorModel {
                 const nextTitle = title || (filePath ? fpBasename(filePath) : undefined) || this.state.get().title;
                 this.state.update((state) => {
                     if (state.title !== nextTitle) state.title = nextTitle;
+                    if (filePath && state.filePath !== filePath) state.filePath = filePath;
                     if (!host.io.providerError && state.contentHostError) state.contentHostError = undefined;
                 });
             },
@@ -55,6 +57,14 @@ export class BoardContentEditorModel extends BoardEditorModel {
     /** A content-host board is always a custom file editor, while persistence remains board-view. */
     override get contentHost(): TextFileModel | null {
         return this.contentHostSlot.document;
+    }
+
+    /** The document's link, plus the sibling list this board page captured. */
+    override get sourceLink(): StoredLinkData | undefined {
+        const own = this.state.get().sourceLink;
+        const document = this.contentHost?.state.get().sourceLink;
+        if (!document) return own;
+        return own?.sourceContext ? { ...document, sourceContext: own.sourceContext } : document;
     }
 
     /**

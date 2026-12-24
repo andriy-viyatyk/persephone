@@ -6,7 +6,7 @@ import type {
     ICategorySegment,
     IFileLink,
 } from "../../api/types/io.tree";
-import { copyPathsInto } from "../../api/copy-files";
+import { planCopy, runCopy } from "../../api/copy-files";
 import { encodeCategoryLink } from "./tree-provider-link";
 import { folderEditorLinkFor } from "../folder-editor-link";
 import { editorRegistry } from "../../editors/base/editorRegistry";
@@ -274,22 +274,39 @@ export class FileTreeProvider implements ITreeProvider {
     /**
      * Import dropped file-like items into `targetCategory` (a directory path).
      * Items with an OS `filePath` are copied recursively (files + folders) via the
-     * shared `copyPathsInto` helper — same behavior as clipboard paste; overwrite
+     * shared `planCopy` / `runCopy` — same behavior as clipboard paste; overwrite
      * confirmation is the caller's responsibility (TreeProviderViewModel prompts).
      * Byte-only producers (no `filePath`) are written directly. Enables OS-file /
      * cross-tree drag-drop onto Explorer folders.
      */
     async importFiles(items: IFileLink[], targetCategory: string): Promise<void> {
         const paths = items.map((i) => i.filePath).filter((p): p is string => !!p);
+        const messages: string[] = [];
+        const taken = new Set<string>();
         if (paths.length) {
-            const result = await copyPathsInto(paths, targetCategory, { move: false });
-            if (result.errors.length) throw new Error(result.errors.join("\n"));
+            const plan = await planCopy(paths, targetCategory);
+            const intoItself = plan.items.find((item) => item.status === "into-itself");
+            if (intoItself) {
+                throw new Error(t("menus.cannotPasteFolderIntoItself", { name: fpBasename(intoItself.source) }));
+            }
+            for (const item of plan.items) {
+                if (item.status === "ready") taken.add(fpNormalizeForCompare(item.target));
+            }
+            const results = await runCopy(plan, { move: false });
+            messages.push(...results.flatMap((result) => result.messages));
         }
         for (const item of items) {
             if (item.filePath) continue;
+            const key = fpNormalizeForCompare(fpJoin(targetCategory, item.name));
+            if (taken.has(key)) {
+                messages.push(t("menus.copyDuplicateName", { path: item.name, name: item.name }));
+                continue;
+            }
+            taken.add(key);
             const bytes = await item.getBytes();
             nodefs.writeFileSync(path.join(targetCategory, item.name), Buffer.from(bytes));
         }
+        if (messages.length) throw new Error(messages.join("\n"));
     }
 
     /** The resolved path of an item strictly inside the tree root; throws for the root and anything outside it. */
@@ -312,7 +329,7 @@ export class FileTreeProvider implements ITreeProvider {
         const target = this.requireInsideRoot(href);
         const s = nodefs.lstatSync(target);
         if (s.isDirectory() && !s.isSymbolicLink()) {
-            nodefs.rmSync(target, { recursive: true });
+            await fs.removeDir(target, true);
         } else {
             nodefs.unlinkSync(target);
         }

@@ -61,7 +61,8 @@ page's text with `await app.fs.write(path, page.content)` (pass the file's encod
 take the file's text with `page.content = await app.fs.read(path)`. For an encrypted or non-file document, ask
 the user to press Ctrl+S in Persephone and choose. It also throws when the file's encoding cannot hold some
 characters of the page: remove them, or ask the user to choose **Save as UTF-8**. The error's `code` is
-`source-changed`, `source-unreadable` (the file could not be read to check it) or `encoding-lossy`.
+`source-changed`, `source-unreadable` (the file could not be read to check it), `encoding-lossy` or
+`decoding-inexact` (saving would replace bytes that could not be read as text).
 
 ```javascript
 const editor = page.editor;

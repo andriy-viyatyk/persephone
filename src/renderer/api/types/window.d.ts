@@ -125,7 +125,9 @@ export interface IWindowRecordingResult {
     readonly mimeType: string;
     readonly width: number;
     readonly height: number;
-    readonly stoppedBy: "user" | "agent" | "page-closed" | "window-close";
+    readonly stoppedBy: "user" | "agent" | "page-closed" | "window-close" | "error";
+    /** Set when the recording is cut short or could not be renamed. */
+    readonly warning?: string;
 }
 export interface IWindowRecording {
     /** Prepare and immediately start a video-only recording. Agent recordings stay closed by default. */

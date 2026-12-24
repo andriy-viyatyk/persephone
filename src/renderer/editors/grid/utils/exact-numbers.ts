@@ -8,6 +8,8 @@ declare global {
 }
 
 const JSON_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+/** A decimal number as a whole. No leading zeros: "007" is a code, not 7. */
+const DECIMAL_NUMBER = /^[+-]?(?:(?:0|[1-9]\d*)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 /** Cheap test: only such a text can hold a number that a double cannot. */
 const MAY_BE_INEXACT = /\d(?:\.?\d){15}|\d[eE][+-]?\d{3}/;
 
@@ -40,6 +42,19 @@ export function isInexactNumberText(text: string): boolean {
     return form.replace(/^-/, "").indexOf("e") > 17; // the count of significant digits
 }
 
+/** The number in this text: a number, the exact text when a double cannot hold it, or undefined for none. */
+export function numberInText(text: string): number | string | undefined {
+    const trimmed = text.trim();
+    if (!DECIMAL_NUMBER.test(trimmed)) return undefined;
+    if (JSON_NUMBER.test(trimmed)) return isInexactNumberText(trimmed) ? trimmed : Number(trimmed);
+    // "+5", ".5", "5." cannot be written verbatim, so they must fit a double.
+    let json = trimmed.startsWith("+") ? trimmed.slice(1) : trimmed;
+    if (json.startsWith(".")) json = `0${json}`;
+    else if (json.startsWith("-.")) json = `-0${json.slice(1)}`;
+    json = json.replace(/\.(?=$|[eE])/, ""); // "5." and "5.e3"
+    return isInexactNumberText(json) ? undefined : Number(json);
+}
+
 export function isExactNumber(holder: unknown, key: string): boolean {
     return !!holder && typeof holder === "object" && !!exactKeys.get(holder)?.has(key);
 }
@@ -51,8 +66,33 @@ export function markExactNumber(holder: unknown, key: string): void {
     keys.add(key);
 }
 
+/** True when a row holds a kept number of its own; Edit Columns can add one to a document that was parsed without any. */
+export function hasExactNumbers(rows: readonly unknown[]): boolean {
+    return rows.some((row) => !!row && typeof row === "object" && !!exactKeys.get(row)?.size);
+}
+
 export function forgetExactNumber(holder: object, key: string): void {
     exactKeys.get(holder)?.delete(key);
+}
+
+/**
+ * Change one cell of a column that becomes "number". False: the value is no number and stays.
+ * Missing and blank values stay and are not counted.
+ */
+export function convertCellToNumber(row: Record<string, unknown>, key: string): boolean {
+    const value = row[key];
+    if (value === null || value === undefined || typeof value === "number") return true;
+    if (typeof value === "boolean") {
+        row[key] = value ? 1 : 0;
+        return true;
+    }
+    if (typeof value !== "string") return false;
+    if (!value.trim()) return true;
+    const number = numberInText(value);
+    if (number === undefined) return false;
+    row[key] = number;
+    if (typeof number === "string") markExactNumber(row, key);
+    return true;
 }
 
 /** JSON.parse that keeps the source text of numbers a double cannot hold. */

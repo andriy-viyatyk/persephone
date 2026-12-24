@@ -64,6 +64,11 @@ player page also deletes it. Closing Persephone, closing its window, or moving t
 window keeps it available when the page is restored; unsaved recordings are removed automatically
 after seven days.
 
+If writing a recording fails, it stops at once and a message names the kept file. What was recorded is
+kept for seven days and the player does not open for it. A file that could not be renamed keeps its
+`.partial` name: rename it to `.mp4` or `.webm` to play it (a cut-off file may not play to the end).
+A window that reloads or crashes keeps its recording too. Only **Cancel** deletes a running recording.
+
 ## Agent API
 
 After narrowing `page.editor.id` to `video-view`, the `VideoEditor` facade exposes source and

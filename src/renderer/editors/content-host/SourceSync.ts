@@ -5,7 +5,8 @@ import { shell } from "../../api/shell";
 import { ui } from "../../api/ui";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import { reportProviderError } from "../../content/source-recovery";
-import { canEncode, decodeBuffer } from "../../core/utils/text-encoding";
+import { fileIdentity } from "../../core/utils/file-path";
+import { canEncode, decodeBuffer, type DecodedText } from "../../core/utils/text-encoding";
 import type { TextFileModel } from "./TextFileModel";
 import { documentKind, isCurrent, takeSnapshot, type DocumentSnapshot } from "./document-state";
 import { saveRefused } from "./save-errors";
@@ -26,18 +27,22 @@ export interface SourceText extends DocumentSnapshot {
     readonly fileEncoding: string | undefined;
     /** The decoded file text before decryption. */
     readonly raw: string;
+    /** False when some bytes of the file were not text in `fileEncoding`. */
+    readonly exact: boolean;
 }
 
 export type SaveProblem =
     | { kind: "changed" | "unverified"; disk: SourceText }
     | { kind: "unreadable"; reason: string }
-    | { kind: "encoding"; encoding: string };
+    | { kind: "encoding"; encoding: string }
+    | { kind: "inexact"; encoding: string };
 
 /** What the user already agreed to for the save in progress. */
 interface SaveConsent {
     /** The file text the user chose to overwrite (`null`: it could not be read). A newer change asks again. */
     overwrite?: { raw: string | null };
     utf8?: boolean;
+    inexact?: boolean;
 }
 
 type Attempt = { problem: SaveProblem } | { saved: boolean };
@@ -73,6 +78,8 @@ export class SourceSync {
     private sourceStamp: SourceStamp | undefined;
     /** The file's own encoding. The pipe's differs after Encrypt until the next save. */
     private sourceEncoding: string | undefined;
+    /** The source holds bytes the document shows as U+FFFD: a save over it asks. */
+    private sourceInexact = false;
     /** A change event arrived that the document does not show, or the stamp says nothing. */
     private changeSeen = false;
     /** The source was never read successfully: its text is unknown, not empty. */
@@ -86,12 +93,16 @@ export class SourceSync {
 
     get stamp(): SourceStamp | undefined { return this.sourceStamp; }
     get encoding(): string | undefined { return this.sourceEncoding; }
+    get inexact(): boolean { return this.sourceInexact; }
     get providerError(): string | undefined { return this.lastProviderError; }
+    /** The source was never read successfully: the document's text is unknown, not empty. */
+    get unread(): boolean { return this.readFailed; }
 
     /** From the persisted host descriptor. */
-    restoreSource(stamp: SourceStamp | undefined, encoding: string | undefined): void {
+    restoreSource(stamp: SourceStamp | undefined, encoding: string | undefined, inexact = false): void {
         this.sourceStamp = stamp;
         this.sourceEncoding = encoding;
+        this.sourceInexact = inexact;
     }
 
     /** The document came from a draft: without a trusted stamp the first save compares with the file. */
@@ -125,13 +136,13 @@ export class SourceSync {
      */
     load(
         pipe: IContentPipe,
-        read: () => Promise<string | undefined>,
+        read: () => Promise<Pick<DecodedText, "content" | "exact"> | undefined>,
         apply: (text: string, keepContent: boolean) => void,
     ): Promise<void> {
         const before = this.snapshot();
         return this.queue.run(async () => {
             const source = await this.probe(pipe);
-            let text: string | undefined;
+            let text: Pick<DecodedText, "content" | "exact"> | undefined;
             try {
                 text = await read();
             } catch (error: unknown) {
@@ -145,14 +156,15 @@ export class SourceSync {
             if (text === undefined) return;
             this.lastProviderError = undefined;
             const keepContent = !this.isCurrent(before);
-            apply(text, keepContent);
+            apply(text.content, keepContent);
             if (keepContent) {
                 this.changeSeen = true;
                 this.readFailed = false;
                 this.sourceEncoding = pipe.encoding;
+                this.sourceInexact = !text.exact;
                 return;
             }
-            this.accept(this.snapshot(), source.stamp, pipe.encoding);
+            this.accept(this.snapshot(), source.stamp, pipe.encoding, text.exact);
         });
     }
 
@@ -232,9 +244,12 @@ export class SourceSync {
         if (onProblem === "throw") throw saveRefused(this.model, first.problem);
         if (onProblem === "notify") {
             const { title } = this.model.state.get();
-            this.notifyNotSaved(first.problem.kind === "encoding"
+            const { kind } = first.problem;
+            this.notifyNotSaved(kind === "encoding"
                 ? t("editors.notSavedEncoding", { title })
-                : t("editors.notSavedChanged", { title }));
+                : kind === "inexact"
+                    ? t("editors.notSavedInexact", { title })
+                    : t("editors.notSavedChanged", { title }));
             return false;
         }
         // Save As asks on its own: a joined "true" would name a path that was never written.
@@ -261,7 +276,9 @@ export class SourceSync {
         for (;;) {
             const choice = await askSaveProblem(this.model, problem);
             if (this.disposed) return false;
-            if (choice === "overwrite" && problem.kind !== "encoding") {
+            if (choice === "overwrite" && problem.kind === "inexact") {
+                consent.inexact = true;
+            } else if (choice === "overwrite" && problem.kind !== "encoding" && problem.kind !== "inexact") {
                 consent.overwrite = { raw: problem.kind === "unreadable" ? null : problem.disk.raw };
             } else if (choice === "utf8") {
                 consent.utf8 = true;
@@ -306,6 +323,14 @@ export class SourceSync {
                         return { saved: false };
                     }
                 }
+                // The identity test also covers a Save As that names the source file in another spelling.
+                const current = this.model.pipe;
+                const replacesSource = !!current
+                    && fileIdentity(pipe.logicalPath) === fileIdentity(current.logicalPath);
+                if (this.sourceInexact && replacesSource && !consent.inexact) {
+                    const source = this.sourceEncoding ?? pipe.encoding ?? "utf-8";
+                    return { problem: { kind: "inexact", encoding: source } };
+                }
                 const encoding = document.password ? undefined : pipe.encoding;
                 const lossy = !canEncode(document.content, encoding);
                 if (lossy && !consent.utf8) {
@@ -332,7 +357,7 @@ export class SourceSync {
     }
 
     private covers(consent: SaveConsent, conflict: SaveProblem): boolean {
-        if (!consent.overwrite || conflict.kind === "encoding") return false;
+        if (!consent.overwrite || conflict.kind === "encoding" || conflict.kind === "inexact") return false;
         return consent.overwrite.raw === (conflict.kind === "unreadable" ? null : conflict.disk.raw);
     }
 
@@ -352,6 +377,7 @@ export class SourceSync {
         if (same(document.content) || same(this.baseline?.content)) {
             this.sourceStamp = source.stamp;
             this.sourceEncoding = disk.fileEncoding;
+            this.sourceInexact = !disk.exact;
             this.changeSeen = false;
             this.readFailed = false;
             return undefined;
@@ -383,9 +409,10 @@ export class SourceSync {
             return false;
         }
         // Only Save As and "Save as UTF-8" install a pipe, and only after the write succeeded.
-        if ((fresh || asUtf8) && target !== this.model.pipe) this.model.io.setPrimary(target);
+        if ((fresh || asUtf8) && target !== this.model.pipe) this.model.io.setSource({ pipe: target });
         const source = await this.probe(target);
-        this.accept(document, source.stamp, target.encoding);
+        // The file now holds what was written.
+        this.accept(document, source.stamp, target.encoding, true);
         this.model.flushPendingEdits();
         // Text typed during the write stays unsaved.
         const saved = this.isCurrent(document);
@@ -453,10 +480,13 @@ export class SourceSync {
         return [password, this.baseline?.password];
     }
 
-    private accept(document: DocumentSnapshot, stamp: SourceStamp | undefined, encoding: string | undefined): void {
+    private accept(
+        document: DocumentSnapshot, stamp: SourceStamp | undefined, encoding: string | undefined, exact: boolean,
+    ): void {
         this.baseline = document;
         this.sourceStamp = stamp;
         this.sourceEncoding = encoding;
+        this.sourceInexact = !exact;
         this.changeSeen = false;
         this.readFailed = false;
     }
@@ -464,7 +494,7 @@ export class SourceSync {
     private apply(read: SourceText, stamp: SourceStamp | undefined): void {
         // One state update: a subscriber must never see the new text still marked modified.
         this.model.encryption.applySource(read, (s) => { s.modified = false; s.deleted = false; });
-        this.accept(this.snapshot(), stamp, read.fileEncoding);
+        this.accept(this.snapshot(), stamp, read.fileEncoding, read.exact);
         void this.model.drafts.clear().catch((): void => undefined);
     }
 
@@ -487,19 +517,18 @@ export class SourceSync {
             if (stage.type !== "decrypt") bytes = await stage.read(bytes);
         }
         const decoded = decodeBuffer(bytes, this.sourceEncoding ?? pipe.encoding);
-        const fileEncoding = decoded.encoding;
-        const raw = decoded.content;
+        const { encoding: fileEncoding, content: raw, exact } = decoded;
         if (shell.encryption.isEncrypted(raw)) {
             for (const password of new Set(passwords)) {
                 if (!password) continue;
                 try {
                     const content = await shell.encryption.decrypt(raw, password);
-                    return { content, password, encoding: "utf-8", fileEncoding, raw };
+                    return { content, password, encoding: "utf-8", fileEncoding, raw, exact };
                 } catch {
                     // Not this password: the next one, else the text stays locked.
                 }
             }
         }
-        return { content: raw, password: undefined, encoding: fileEncoding, fileEncoding, raw };
+        return { content: raw, password: undefined, encoding: fileEncoding, fileEncoding, raw, exact };
     }
 }

@@ -16,7 +16,7 @@ import { BoardGrant } from "../../../shared/board/board-grant";
 import { requestBoardTrust } from "../../api/boards/request-board-trust";
 import { queueLegacyBoardDeprecationNotice } from "./legacy-board-deprecation-notice";
 import { cleanForStorage } from "../../../shared/link-data";
-import { pipeFromPersistedSource } from "../../content/rebuild-pipe";
+import { pipeForStoredSource } from "../../content/rebuild-pipe";
 import { decodePersephoneBoardLink } from "../../content/persephone-board-link";
 import { customEditorRegistry } from "../../api/boards/custom-editor-registry";
 import { boardEditorId } from "../../../shared/board/board-editor-id";
@@ -595,11 +595,11 @@ export class BoardEditorModel extends EditorModel<BoardEditorState> implements I
             // Prefer the PERSISTED pipe descriptor: it carries the true provider (e.g. HttpProvider
             // with its method/headers), which a path-shape guess cannot reconstruct. Falls back to
             // the path-derived pipe for the switch path, which has no sourceLink.
-            this.pipe = await pipeFromPersistedSource(
+            ({ pipe: this.pipe } = await pipeForStoredSource(
                 this.state.get().sourceLink,
                 source,
                 { unknownScheme: "file" },
-            );
+            ));
         }
 
         // A plain file pipe already points at a real local file — hand over the source path

@@ -1,5 +1,7 @@
 const path = require("path");
 const nodefs = require("fs");
+// No asar patch: an .asar is a file. Loaded at run time, because the bundler does not know this Electron module.
+const originalFs = require("module").createRequire(process.execPath)("original-fs") as typeof import("fs");
 
 import { decodeBuffer, encodeString, type CodecDiagnostic } from "../core/utils/text-encoding";
 import { api } from "../../ipc/renderer/api";
@@ -85,6 +87,11 @@ class FileSystem implements IFileSystem {
         } catch (err) {
             return false;
         }
+    }
+
+    /** The path on disk that `filePath` leads to, with every link resolved. Throws when it cannot be resolved. */
+    realPath(filePath: string): string {
+        return nodefs.realpathSync.native(filePath);
     }
 
     /** A missing file is done already; anything else that leaves the item there is an error. */
@@ -355,11 +362,13 @@ class FileSystem implements IFileSystem {
             name: dirent.name,
             // Electron patches fs to treat .asar files as directories — override back to file
             isDirectory: dirent.isDirectory() && !dirent.name.endsWith(".asar"),
+            isLink: dirent.isSymbolicLink(),
         }));
     }
 
     async removeDir(dirPath: string, recursive?: boolean): Promise<void> {
-        if (isArchivePath(dirPath)) {
+        // A real folder named like "data.zip!old" is a folder on disk.
+        if (isArchivePath(dirPath) && !originalFs.existsSync(dirPath)) {
             const { archivePath, innerPath } = parseArchivePath(dirPath);
             await archiveService.removeDir(archivePath, innerPath);
             return;
@@ -371,7 +380,8 @@ class FileSystem implements IFileSystem {
         // Observed deleting an OPEN board folder, where a child under `scripts/` was still
         // in that state; it was gone a moment later. Retrying past the window is exactly
         // what Node's retry options exist for, and they are a no-op elsewhere.
-        await nodefs.promises.rm(dirPath, {
+        // Electron's patched `rm` fails on a folder that holds an `.asar` file.
+        await originalFs.promises.rm(dirPath, {
             recursive: !!recursive,
             force: true,
             maxRetries: 5,

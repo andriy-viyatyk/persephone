@@ -1,6 +1,6 @@
 import { t } from "../../../../shared/i18n/t";
 import { getGridDataWithColumns, getRowKey } from "../utils/grid-utils";
-import { exactColumns, exactNumberReplacer, isExactNumber, parseExactJson } from "../utils/exact-numbers";
+import { exactColumns, exactNumberReplacer, hasExactNumbers, isExactNumber, parseExactJson } from "../utils/exact-numbers";
 import {
     codecErrorText, failedDocument, textLayout, wrapPlainRows, type GridCodec,
 } from "./GridCodec";
@@ -31,7 +31,7 @@ export const jsonCodec: GridCodec = {
                 // A single object stays one while the grid holds exactly that row.
                 const single = objectRoot && liveRows.length === 1 && getRowKey(liveRows[0]) === "0";
                 const text = JSON.stringify(
-                    single ? values[0] : values, exact ? exactNumberReplacer : undefined, 4,
+                    single ? values[0] : values, exact || hasExactNumbers(liveRows) ? exactNumberReplacer : undefined, 4,
                 );
                 return text.replace(/\n/g, eol) + (finalBreak ? eol : "");
             },

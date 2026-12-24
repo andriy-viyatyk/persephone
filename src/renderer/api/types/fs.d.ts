@@ -27,6 +27,8 @@ export interface IDirEntry {
     name: string;
     /** True if entry is a directory. */
     isDirectory: boolean;
+    /** True for a symbolic link or a junction. */
+    isLink?: boolean;
 }
 
 /** File type filter for open/save dialogs. */

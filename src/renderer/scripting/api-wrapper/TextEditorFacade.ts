@@ -6,9 +6,8 @@ import { TEXT_NAVIGATION_TRAIT, TEXT_SELECTION_TRAIT } from "../../editors/base/
 import { runPageScript } from "../run-page-script";
 import type { IAiCallContext } from "../ai-vision/root";
 import { scriptRunOrigin } from "../script-origin";
-import { getAvailableScripts, openScriptInTab, saveScriptToLibrary, selectScript } from "../script-library-actions";
-import type { ScriptDropdownEntry } from "../script-library-actions";
-import { pages } from "../../api/pages";
+import { getAvailableScripts } from "../script-library-actions";
+import { scriptTabOpeners } from "../../editors/base/script-panel/script-tab-openers";
 
 const TEXT_ELEMENTS = [
     { name: "text-compare-left", purpose: "Compare with the left grouped page.", where: "left side of the text toolbar, when comparison is available" },
@@ -57,7 +56,7 @@ const TEXT_EDITOR_MEMBERS: readonly IAiMember[] = [
     { name: "scriptAvailableScripts", kind: "property", summary: "Library script paths for this language." },
     { name: "toggleScriptPanel", kind: "method", signature: "toggleScriptPanel()", summary: "Open or close the related script panel." },
     { name: "selectScript", kind: "method", signature: "selectScript(scriptPath?)", summary: "Select a library script; omit for the ad-hoc script.", caution: "replaces the panel's script" },
-    { name: "saveScript", kind: "method", signature: "saveScript()", summary: "Save the related script to the library; may open setup, name or overwrite dialogs.", caution: "writes a library script" },
+    { name: "saveScript", kind: "method", signature: "saveScript()", summary: "Save the related script to the library; may open setup, name or overwrite dialogs. Throws without writing when the file changed on disk.", caution: "writes a library script" },
     { name: "openScriptInTab", kind: "method", signature: "openScriptInTab()", summary: "Open the related script, or an empty library page, in a new tab." },
     { name: "closeScriptPanel", kind: "method", signature: "closeScriptPanel()", summary: "Close the related script panel." },
 ];
@@ -221,37 +220,19 @@ export class TextEditorFacade extends EditorFacadeBase<MonacoEditor> implements 
     async selectScript(scriptPath?: string): Promise<void> {
         const host = this.requireTextHost();
         const availableScripts = getAvailableScripts(host.state.get().language || "");
-        if (!scriptPath) {
-            await selectScript(null, (update) => host.script.state.update(update));
-            return;
-        }
-
-        const entry = availableScripts.find((script) => script.entry?.path === scriptPath);
-        if (!entry) {
+        if (scriptPath && !availableScripts.some((script) => script.entry?.path === scriptPath)) {
             throw new Error(`Text editor action unavailable: script path not found: ${scriptPath}`);
         }
-        await selectScript(entry as ScriptDropdownEntry, (update) => host.script.state.update(update));
+        await host.script.selectScript(scriptPath || null);
     }
 
     saveScript(): Promise<void> {
         const host = this.requireTextHost();
-        return saveScriptToLibrary(host.script.state.get(), host.state.get().language, (update) => {
-            host.script.state.update(update);
-        });
+        return host.script.save(host.state.get().language, "throw");
     }
 
     openScriptInTab(): Promise<void> {
-        const host = this.requireTextHost();
-        return openScriptInTab(host.script.state.get(), {
-            openPath: async (filePath, libraryRoot) => {
-                const page = await pages.openPath(filePath);
-                if (!page || !libraryRoot) return;
-                const { attachExplorer } = await import("../../editors/explorer/page-explorer");
-                await attachExplorer(page, { rootPath: libraryRoot });
-                page.ensureSecondaryViewsModel();
-            },
-            openLibraryRoot: (libraryRoot) => pages.lifecycle.addEmptyPageWithNavPanel(libraryRoot),
-        });
+        return this.requireTextHost().script.openInTab(scriptTabOpeners);
     }
 
     closeScriptPanel(): void {

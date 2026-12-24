@@ -78,7 +78,8 @@ const stopListening = persephone.settings.onChange(({ id, value }) => {
 });
 ```
 
-`get()` returns the stored value or the current manifest default. `onChange()` reports effective
+`get()` returns the stored value or the current manifest default, and rejects when the
+settings file cannot be read (for example, locked by another program). `onChange()` reports effective
 values after the user changes or resets a setting in Persephone. Call the returned function to
 unsubscribe. Direct manifest edits require a trust refresh or app restart before the Settings
 panel changes.

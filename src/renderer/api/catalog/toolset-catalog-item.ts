@@ -1,4 +1,4 @@
-import { sameCatalogInstall, type CatalogInstallRecord } from "../../../shared/catalog/catalog-install";
+import { sameCatalogInstall, type CatalogFolderRemoval, type CatalogInstallRecord } from "../../../shared/catalog/catalog-install";
 import { toolsetCatalogKind } from "../../../shared/catalog/catalog-kinds";
 import type { OnDemandCatalogEntry, OnDemandCatalogRelease } from "../../../shared/catalog/catalog-result";
 import { summarizeCatalogManifest } from "../../../shared/catalog/catalog-summary";
@@ -72,25 +72,31 @@ async function confirmUpdate({ record, release, sourceName }: CatalogUpdateCandi
     return choice === t("tools.update");
 }
 
-async function confirmRemove(record: CatalogInstallRecord): Promise<boolean> {
+async function confirmRemove(record: CatalogInstallRecord, removal: CatalogFolderRemoval): Promise<boolean> {
+    const deletes = removal === "delete";
     const envFile = fpJoin(record.root, ".env");
-    const hasEnv = await fs.exists(envFile);
+    // A kept folder keeps its .env: it is not read and there is nothing to warn about.
+    const envExists = async () => deletes && await fs.exists(envFile);
+    const hasEnv = await envExists();
     const wasTrusted = toolsTrust.isTrusted(record.root);
     const name = registeredAt(record.root)?.name ?? record.id;
+    const messageKey = deletes ? "tools.toolsetCatalogRemoveConfirmation"
+        : removal === "keep-published" ? "tools.catalogRemoveKeepPublished" : "tools.catalogRemoveKeepUnknown";
+    const confirm = deletes ? DialogButton.delete : DialogButton.remove;
     const ask = async (warn: boolean) => await showConfirmationDialog({
         title: t("tools.toolsetCatalogRemoveTitle"),
-        message: `${t("tools.toolsetCatalogRemoveConfirmation", { name })}${warn ? `\n${t("tools.toolsetCatalogRemoveEnvWarning")}` : ""}`,
-        buttons: [dialogButton(DialogButton.delete), dialogButton(DialogButton.cancel)],
-    }) === DialogButton.delete;
+        message: `${t(messageKey, { name, path: record.root })}${warn ? `\n${t("tools.toolsetCatalogRemoveEnvWarning")}` : ""}`,
+        buttons: [dialogButton(confirm), dialogButton(DialogButton.cancel)],
+    }) === confirm;
     if (!await ask(hasEnv)) return false;
     await toolsTrust.load();
     await catalogInstalls.reload();
     const current = catalogInstalls.snapshot.records.find((item) => item.kind === record.kind && item.id === record.id);
     if (!sameCatalogInstall(current, record)) throw new Error(`Toolset catalog record changed during removal: ${record.id}`);
-    const envNow = await fs.exists(envFile);
+    const envNow = await envExists();
     if (envNow !== hasEnv) {
         if (!await ask(envNow)) return false;
-        if ((await fs.exists(envFile)) !== envNow) throw new Error("The toolset .env state changed during confirmation.");
+        if ((await envExists()) !== envNow) throw new Error("The toolset .env state changed during confirmation.");
     }
     if (toolsTrust.isTrusted(record.root) !== wasTrusted) throw new Error("Toolset registration changed during removal.");
     return true;

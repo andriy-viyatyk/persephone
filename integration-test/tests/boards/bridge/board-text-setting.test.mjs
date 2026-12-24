@@ -1,45 +1,17 @@
 // The text field of a board's declared string setting on the Settings page.
-import fs from "node:fs";
-import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { lockFile } from "../../helpers/lock-file.mjs";
-import { fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
+import {
+    closeSettingsIfNew, fixtureBoard, replaceText, selectBoardSettings, settingsFilePath, storedMode,
+    trustFixtureBoard, untrustBoard, waitUntilActionable,
+} from "../../helpers/boards.mjs";
 
 const BOARD = "bridge/bridge-board";
-const SETTING_SECTION = (namespace) => `[data-name="settings-section-board-${encodeURIComponent(namespace)}"]`;
-
-async function waitUntilActionable(ctx, selector) {
-    const expression = `() => {
-        const target = document.querySelector(${JSON.stringify(selector)});
-        if (!(target instanceof HTMLElement) || target.disabled || target.getClientRects().length === 0) return false;
-        const rect = target.getBoundingClientRect();
-        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        return hit === target || target.contains(hit);
-    }`;
-    await ctx.waitFor((active) => active.app.window.screen.evaluate(expression), (value) => value === true);
-}
-
-async function selectBoardSettings(ctx, namespace) {
-    const settingsSelector = SETTING_SECTION(namespace);
-    await ctx.app.pages.showSettingsPage();
-    await ctx.waitFor((active) => active.app.pages.all, (pages) => pages.some((page) => page.editor === "settings-view"));
-    await ctx.app.window.screen.click(settingsSelector);
-    return settingsSelector;
-}
-
 async function resetMode(ctx, namespace) {
     const section = await selectBoardSettings(ctx, namespace);
     const resetSelector = `${section} button[data-type="button"]`;
     await waitUntilActionable(ctx, resetSelector);
     await ctx.app.window.screen.click(resetSelector);
-}
-
-async function closeSettingsIfNew(ctx, before) {
-    try {
-        const after = await ctx.app.pages.all;
-        const opened = after.filter((page) => page.editor === "settings-view" && !before.some((old) => old.id === page.id));
-        for (const page of opened) await ctx.app.pages.closePage(page.id);
-    } catch { /* Cleanup must not mask the test result. */ }
 }
 
 /** The Mode input of the fixture board, with every value the app writes into it recorded. */
@@ -74,28 +46,11 @@ function typeAtOnce(ctx, selector, text) {
     }`);
 }
 
-/** Replace the whole text in one input event, so that exactly one write starts. */
-function replaceText(ctx, selector, text) {
-    return ctx.app.window.screen.evaluate(`() => {
-        const input = document.querySelector(${JSON.stringify(selector)});
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-    }`);
-}
-
 function inputState(ctx, selector) {
     return ctx.app.window.screen.evaluate(`() => ({
         value: document.querySelector(${JSON.stringify(selector)}).value,
         shown: window.__us2534Shown,
     })`);
-}
-
-async function settingsFilePath(ctx) {
-    return path.join((await ctx.app.main.runtime.paths).userData, "data", "board-settings.json");
-}
-
-function storedMode(file, namespace) {
-    try { return JSON.parse(fs.readFileSync(file, "utf8"))[namespace]?.mode; } catch { return undefined; }
 }
 
 export default [

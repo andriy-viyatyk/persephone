@@ -2,9 +2,11 @@ import type { IContentPipe } from "../api/types/io.pipe";
 import { ContentPipe, createPipeFromDescriptor } from "./ContentPipe";
 import { FileProvider } from "./providers/FileProvider";
 import "./builtin-schemes";
+import { fileIdentity, isVirtualPath } from "../core/utils/file-path";
+import { rebaseSourceLink } from "./source-watch";
 import { resolveUrlToPipeDescriptor } from "./link-utils";
 import { isSchemeRegistered, resolveRegisteredSourcePath, schemeOf } from "./scheme-registry";
-import type { ILinkData } from "../../shared/link-data";
+import type { ILinkData, StoredLinkData } from "../../shared/link-data";
 
 export class UnresolvableLinkError extends Error {
     constructor(
@@ -94,4 +96,30 @@ export async function pipeFromPersistedSource(
         unknownScheme: options.unknownScheme ?? "reject",
         sessionHandle: options.sessionHandle,
     });
+}
+
+/**
+ * The pipe for a stored link and the path stored beside it. A descriptor for another path is ignored (a stored link
+ * can be stale), and the link is rebased on the pipe that was built.
+ */
+export async function pipeForStoredSource(
+    link: StoredLinkData | undefined,
+    filePath: string | undefined,
+    options: { unknownScheme?: "reject" | "file"; sessionHandle?: string } = {},
+): Promise<{ pipe: IContentPipe; sourceLink: StoredLinkData | undefined }> {
+    const stored = link?.pipeDescriptor ? createPipeFromDescriptor(link.pipeDescriptor) : undefined;
+    // Only a local path can be stale: Save As, rename and move always end in a file. A link of any other kind keeps
+    // the descriptor it was opened with.
+    if (stored && (!filePath || isVirtualPath(filePath)
+        || fileIdentity(stored.logicalPath) === fileIdentity(filePath))) {
+        return { pipe: stored, sourceLink: link };
+    }
+    stored?.dispose();
+    const source = filePath || link?.href; // the path wins over `href`
+    if (!source) throw new Error("No persisted content source is available.");
+    const pipe = await pipeFromLink(source, {
+        unknownScheme: options.unknownScheme ?? "reject",
+        sessionHandle: options.sessionHandle,
+    });
+    return { pipe, sourceLink: stored && link ? rebaseSourceLink(link, pipe, true) : link };
 }

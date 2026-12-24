@@ -79,6 +79,14 @@ Release notes and changelog for Persephone (formerly js-notepad).
   be read instead of an empty list.
 - **Commit works on a detached HEAD,** and can be retried after a failed commit on a new branch.
 - **Dragging to copy inside Explorer asks before it overwrites.**
+- **Explorer delete, copy and move spare other files.** Delete permanently no longer deletes what junctions point to, two items with one name no longer overwrite each other, links in a copied folder are skipped and named, and an incomplete move keeps the source.
+- **Back and Forward open the right file after Save As or rename,** and an archive entry renamed from its tab stays editable.
+- **Text that can't be read exactly isn't silently changed.** Files above 20 MB open in their own encoding, and saving over bytes that are not valid text asks first.
+- **Changing a Grid column to "number" keeps other values.** Only values that are wholly a decimal number are converted, you are asked about the rest, and large numbers stay exact.
+- **A locked board settings or variables file gives an error, not empty values.**
+- **The Script Panel no longer overwrites a newer library script** without asking, and shows changes made on disk.
+- **A failed window recording is kept** for 7 days, and the message names the file.
+- **Replacing or removing no longer loses your folders.** A board download from Board Info that replaces an existing folder keeps that folder until the new board is in place. Removing a toolset or site extension that you published from your own folder only unregisters it; the folder stays.
 - **Pasting an item onto itself through another tree no longer deletes it.**
 - **Toolsets and site extensions from catalogs can be released and removed.** The Release dialog takes release notes, a failed update goes back even offline, deleting a folder by hand no longer blocks the catalog, and changing the site extensions folder no longer leaves installs stuck.
 - **A failed board download, install or update leaves nothing half-finished,** and every installed board can be renamed and uninstalled, also after its catalog drops it.

@@ -1,6 +1,6 @@
 import { t } from "../../../../shared/i18n/t";
 import { errMessage } from "../../../../shared/utils";
-import { exactColumn, forgetExactNumber } from "../utils/exact-numbers";
+import { convertCellToNumber, exactColumn, exactColumns, forgetExactNumber } from "../utils/exact-numbers";
 import { TComponentState } from "../../../core/state/state";
 import type { CellEditEvent, Column, DataGridInstance, DataType } from "../../../uikit/DataGrid/types";
 import { resolveFilterMode, rewriteRowKeys, withFilterMode, type GridFilterMode, type RowKeyChange } from "../utils/grid-utils";
@@ -15,8 +15,10 @@ import { createTextElement } from "../../../uikit/Text/text-style";
 import { SubtreeSwap } from "../../../uikit/shared/subtree-swap";
 import { VanillaView } from "../../../uikit/shared/vanilla-view";
 import { TPopperModel } from "../../../api/dialogs/dialog-types";
-import { parseBoolean, parseNumber, parseString } from "../../../core/utils/parse-utils";
+import { parseBoolean, parseString } from "../../../core/utils/parse-utils";
 import { showPopper, visiblePoppers } from "../../../api/dialogs/dialogs-state";
+import { showConfirmationDialog } from "../../../api/dialogs/ConfirmationDialog";
+import { DialogButton, dialogButton } from "../../../api/dialogs/dialog-buttons";
 import type { DialogViewProps } from "../../../api/dialogs/dialog-view-registry";
 import { registerDialogView } from "../../../api/dialogs/dialog-view-registry";
 
@@ -94,6 +96,8 @@ const defaultColumnsOptionsState = {
     deleted: [] as EditColumnRow[],
     changed: false,
     error: "",
+    /** The question about values that are no number is open. */
+    asking: false,
 };
 
 type ColumnsOptionsState = typeof defaultColumnsOptionsState;
@@ -114,6 +118,8 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     width = undefined as number | undefined;
     height = undefined as number | undefined;
     rowIndex = 0;
+    /** The data rows of the last Apply, after conversion. */
+    private writtenRows = [] as any[];
 
     prepareEditColumns = () => {
         const columns = this.gridModel?.getColumns() ?? [];
@@ -195,6 +201,12 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
     };
 
     private updateRows = (rows: any[]) => {
+        this.writtenRows = this.convertRows(rows).rows;
+        return this.writtenRows;
+    };
+
+    /** The rows as Apply writes them, and how many values are no number. Changes nothing in `rows`. */
+    private convertRows = (rows: any[]): { rows: any[]; unfit: number } => {
         const columns = this.liveRows();
         const { deleted } = this.state.get();
         const dropped = new Set(
@@ -213,10 +225,11 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         );
 
         if (!dropped.size && !changed.length && !changedTypes.length) {
-            return rows;
+            return { rows, unfit: 0 };
         }
 
-        return rows.map((row) => {
+        let unfit = 0;
+        const converted = rows.map((row) => {
             const newRow = rewriteRowKeys(row, change);
             if (!newRow || typeof newRow !== "object") return newRow;
             for (const typeChange of changedTypes) {
@@ -224,7 +237,8 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
                 forgetExactNumber(newRow, key);
                 switch (typeChange.newDataType) {
                     case "number":
-                        newRow[key] = parseNumber(newRow[key]);
+                        // Marks an exact value again.
+                        if (!convertCellToNumber(newRow, key)) unfit++;
                         break;
                     case "boolean":
                         newRow[key] = parseBoolean(newRow[key]);
@@ -236,6 +250,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
             }
             return newRow;
         });
+        return { rows: converted, unfit };
     };
 
     private updateColumns = (columns: Column[]): Column[] => {
@@ -260,7 +275,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
                     row.newFilterType ?? "options",
                 );
                 // `sortValue` closes over the key, so a renamed column is built again.
-                return existing?.sortValue ? exactColumn(next) : next;
+                return existing?.sortValue ? exactColumn(next) : exactColumns([next], this.writtenRows)[0];
             });
     };
 
@@ -344,8 +359,8 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         return true;
     };
 
-    applyChanges = () => {
-        if (!this.validate()) {
+    applyChanges = async () => {
+        if (this.state.get().asking || !this.validate()) {
             return;
         }
         // Rows first, then columns — the order matters now, where it did not in the previous grid
@@ -354,6 +369,7 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
         // carries the new key throws `Unknown column`. Rewriting the rows first means every new
         // key is in the data by the time the columns arrive.
         try {
+            if (!(await this.confirmUnfit())) return;
             this.onUpdateRows?.(this.updateRows);
         } catch (error) {
             // The file was locked while the popover was open.
@@ -368,6 +384,44 @@ class ColumnsOptionsModel extends TPopperModel<ColumnsOptionsState, undefined> {
             grid.setColumns(this.updateColumns(grid.getColumns()));
         }
         this.close(undefined);
+    };
+
+    /** Count from the rows Apply will convert; ask again when the count changed while the question was open. */
+    private confirmUnfit = async (): Promise<boolean> => {
+        let accepted = 0;
+        for (;;) {
+            let unfit = 0;
+            this.onUpdateRows?.((rows) => {
+                unfit = this.convertRows(rows).unfit;
+                return rows; // same array: GridEditor writes nothing
+            });
+            if (unfit === 0 || unfit === accepted) return true;
+            if (!(await this.ask(unfit))) return false;
+            if (!this.gridModel?.element.isConnected) {
+                this.close(undefined); // the editor was switched or closed meanwhile
+                return false;
+            }
+            accepted = unfit;
+        }
+    };
+
+    private ask = async (count: number): Promise<boolean> => {
+        const focused = document.activeElement;
+        this.state.update((s) => {
+            s.asking = true;
+        });
+        try {
+            const answer = await showConfirmationDialog({
+                message: t("editors.valuesNotNumbers", { count }),
+                buttons: [dialogButton(DialogButton.yes), dialogButton(DialogButton.cancel)],
+            });
+            return answer === DialogButton.yes;
+        } finally {
+            this.state.update((s) => {
+                s.asking = false;
+            });
+            if (focused instanceof HTMLElement) focused.focus();
+        }
     };
 }
 
@@ -405,7 +459,7 @@ class ColumnsOptionsFooterView extends VanillaView<ColumnsOptionsFooterProps> {
         const applyButton = this.child(new ButtonView({
             name: "columns-options-apply",
             variant: "primary",
-            onClick: this.props.model.applyChanges,
+            onClick: () => { void this.props.model.applyChanges(); },
                     children: t("common.apply"),
         }));
         const spacer = this.child(new SpacerView({}));
@@ -472,6 +526,8 @@ class ColumnsOptionsContentView extends VanillaView<undefined> {
             this.model.state,
             (state) => state,
             (state) => {
+                // The popover would cover the question; hidden, it keeps its grid and edits.
+                this.root.style.visibility = state.asking ? "hidden" : "";
                 this.gridView?.update(this.gridProps());
                 this.syncFooter(state.changed ? state.error : null);
             },

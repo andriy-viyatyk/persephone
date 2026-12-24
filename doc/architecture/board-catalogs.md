@@ -22,6 +22,10 @@ hides an entry from discovery at and after that app version; it does not make an
 remove its catalog record from Board Info and version management. Older cached records have no retirement cutoff
 until a refresh supplies it.
 
+Board Info replaces an existing untracked folder, and a version switch swaps folders, through `board-install.ts`: the
+old folder is moved aside, the new one is put in place, and only then is the old one deleted; a failure puts it back.
+The aside name of a replaced folder (`.<id>.replaced-<uuid>`) is one that no cleanup deletes.
+
 The full catalog contract, the screenshot rule and the Board Info screen are in
 [editors.md](editors.md#editor-catalog).
 
@@ -85,7 +89,9 @@ and broadcasts a snapshot with a revision, which every window mirrors. `CatalogI
 the record inside the item's root and source lock: the renderer names the item and the commit it saw, and main takes
 the folder from its own record. A failed step leaves the item as it was, and `revert` takes back the last install or
 update from local objects. An entry this version cannot read stays in the file. The record of a deleted folder is
-dropped only when the parent folder is there. In the renderer, one `CatalogItemLifecycle` per kind runs the flows,
+dropped only when the parent folder is there. A record's `origin` says whether the folder was `installed` or
+`published` in place; `catalogFolderRemoval` (`src/shared/catalog/catalog-install.ts`) lets removal delete only an
+installed folder, and otherwise the item is just unregistered. In the renderer, one `CatalogItemLifecycle` per kind runs the flows,
 and `CatalogItemKind` holds what differs: texts, checks, trust and list refresh. Boards keep their own flow and
 `CatalogInstallRegistry`.
 

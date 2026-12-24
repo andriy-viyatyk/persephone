@@ -76,6 +76,10 @@ agent stop leaves the player closed and returns `{ path, durationMs, mimeType, w
 Copy `path` to a durable location if the result should be kept; unsaved recordings are cleaned after
 seven days. Pass `openPlayer: true` to open the built-in video player.
 
+When writing fails, the recording stops itself and keeps the file: `stoppedBy` is `"error"` (or the
+stop that found the problem) and the result has `warning`. `stop()` then returns that result, and
+rejects only when nothing was kept. The player does not open for a result with a warning.
+
 ```javascript
 await window.screen.recording.start({ region: "editor" });
 const result = await window.screen.recording.stop();
@@ -218,8 +222,10 @@ holds other text than the page. For a plain file there are two ways out, then ca
 page's text with `await app.fs.write(path, page.content)` (pass the file's encoding when it is not UTF-8), or
 take the file's text with `page.content = await app.fs.read(path)`. For an encrypted or non-file document, ask
 the user to press Ctrl+S in Persephone and choose. It also throws when the file's encoding cannot hold some
-characters of the page: remove them, or ask the user to choose **Save as UTF-8**. In a script the error's
-`code` is `source-changed`, `source-unreadable` (the file could not be read to check it) or `encoding-lossy`.
+characters of the page: remove them, or ask the user to choose **Save as UTF-8**. It also throws when the file
+holds bytes that could not be read as text and saving would replace them: ask the user to press Ctrl+S. In a
+script the error's `code` is `source-changed`, `source-unreadable` (the file could not be read to check it),
+`encoding-lossy` or `decoding-inexact`.
 
 ### Right-pinned page popover
 

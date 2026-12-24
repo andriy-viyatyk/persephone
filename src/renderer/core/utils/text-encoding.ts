@@ -15,9 +15,16 @@ export type CodecDiagnostic = (kind: "provided" | "detected" | "encode", encodin
 export interface DecodedText {
     content: string;
     encoding: string;
+    /** False when bytes that are not text in `encoding` were replaced by U+FFFD: a save would change them. */
+    exact: boolean;
 }
 
+type Decoded = Omit<DecodedText, "exact">;
+
 const LARGE_FILE_THRESHOLD = 20 * 1024 * 1024; // 20MB
+/** Bytes of non-ASCII lines that a large file's encoding is detected from, and how far a line is followed. */
+const LARGE_SAMPLE_BYTES = 1024 * 1024;
+const LARGE_SAMPLE_LINE_REACH = 256;
 /**
  * Lowest jschardet confidence we trust. jschardet 4 scores correct single-byte answers low
  * (Cyrillic windows-1251 text 0.11–0.43, German windows-1252 0.06), while UTF-8 and ASCII score
@@ -80,19 +87,95 @@ function isAsciiCipherText(buffer: Buffer): boolean {
         && /^ENC-v\d+:[A-Za-z0-9+/=\s]*$/.test(buffer.toString("latin1"));
 }
 
+/** The lines of `buffer` that hold a byte >= 0x80, up to `LARGE_SAMPLE_BYTES`. */
+function nonAsciiSample(buffer: Buffer): Buffer {
+    const segments: Buffer[] = [];
+    let size = 0;
+    let from = 0;
+    for (let i = 0; i < buffer.length && size < LARGE_SAMPLE_BYTES; i++) {
+        if (buffer[i] < 0x80) continue;
+        let start = i;
+        const min = Math.max(from, i - LARGE_SAMPLE_LINE_REACH);
+        while (start > min && buffer[start - 1] !== 0x0a) start--;
+        let end = i + 1;
+        const max = Math.min(buffer.length, i + LARGE_SAMPLE_LINE_REACH);
+        while (end < max && buffer[end - 1] !== 0x0a) end++;
+        const segment = buffer.subarray(start, end);
+        segments.push(segment);
+        size += segment.length;
+        from = end;
+        i = end - 1;
+    }
+    return Buffer.concat(segments);
+}
+
+/** More valid non-ASCII characters than replacement characters: UTF-8 with a few damaged bytes. */
+function looksLikeDamagedUtf8(sample: Buffer): boolean {
+    let valid = 0;
+    let replaced = 0;
+    for (const char of sample.toString("utf-8")) {
+        if (char === "\ufffd") replaced++;
+        else if (char > "\x7f") valid++;
+    }
+    return valid > replaced;
+}
+
+/** Above the threshold detection reads a sample of the non-ASCII lines, so its cost stays bounded. */
+function decodeLarge(buffer: Buffer, encoding?: string, diagnostic?: CodecDiagnostic): Decoded {
+    if (isAsciiCipherText(buffer)) return { content: buffer.toString("latin1"), encoding: "utf-8" };
+
+    // A remembered UTF-8 takes the strict check below: on invalid data it could never be exact.
+    if (encoding && !/^utf-?8$/i.test(encoding)) {
+        try {
+            return { content: iconv.decode(buffer, encoding), encoding };
+        } catch (error) {
+            diagnostic?.("provided", encoding, error);
+        }
+    }
+
+    try {
+        return { content: new TextDecoder("utf-8", { fatal: true }).decode(buffer), encoding: "utf-8" };
+    } catch { /* not UTF-8 */ }
+
+    const sample = nonAsciiSample(buffer);
+    if (looksLikeDamagedUtf8(sample)) return { content: buffer.toString("utf-8"), encoding: "utf-8" };
+
+    const detected = jschardet.detect(sample);
+    if (detected && detected.encoding && detected.confidence > DETECTION_MIN_CONFIDENCE) {
+        try {
+            let detectedEncoding = detected.encoding.toLowerCase();
+            if (detectedEncoding === "ascii") detectedEncoding = "utf-8";
+            return { content: iconv.decode(buffer, detectedEncoding), encoding: detectedEncoding };
+        } catch (error) {
+            diagnostic?.("detected", detected.encoding, error);
+        }
+    }
+
+    const fallback = defaultTextEncoding();
+    return { content: iconv.decode(buffer, fallback), encoding: fallback };
+}
+
 /**
  * Decode a binary buffer to string with automatic encoding detection.
  *
  * Detection order:
  * 1. BOM (UTF-8-BOM, UTF-16LE, UTF-16BE) — O(1)
- * 2. Skip detection for files >20MB (use UTF-8)
- * 3. ASCII cipher text is UTF-8, whatever the override says
- * 4. Explicit encoding override (if provided)
+ * 2. ASCII cipher text is UTF-8, whatever the override says
+ * 3. Explicit encoding override (if provided; above 20MB a UTF-8 override is checked like no override)
+ * 4. Above 20MB: strict UTF-8, then damaged UTF-8, then detection on a sample of the non-ASCII lines
  * 5. jschardet detection (above DETECTION_MIN_CONFIDENCE)
  * 6. UTF-8 without replacement characters
  * 7. Fallback: Windows-1251 on Windows; supported legacy charset from locale elsewhere, else UTF-8
  */
 export function decodeBuffer(buffer: Buffer, encoding?: string, diagnostic?: CodecDiagnostic): DecodedText {
+    const decoded = decodeText(buffer, encoding, diagnostic);
+    // A real U+FFFD in the file encodes back to the same bytes.
+    const exact = !decoded.content.includes("\ufffd")
+        || encodeString(decoded.content, decoded.encoding).equals(buffer);
+    return { ...decoded, exact };
+}
+
+function decodeText(buffer: Buffer, encoding?: string, diagnostic?: CodecDiagnostic): Decoded {
     // BOM detection
     if (buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
         return { content: buffer.slice(3).toString("utf-8"), encoding: "utf-8-bom" };
@@ -104,10 +187,7 @@ export function decodeBuffer(buffer: Buffer, encoding?: string, diagnostic?: Cod
         return { content: iconv.decode(buffer.slice(2), "utf16be"), encoding: "utf-16be" };
     }
 
-    // Large files: skip detection
-    if (buffer.length > LARGE_FILE_THRESHOLD) {
-        return { content: buffer.toString("utf-8"), encoding: "utf-8" };
-    }
+    if (buffer.length > LARGE_FILE_THRESHOLD) return decodeLarge(buffer, encoding, diagnostic);
 
     if (isAsciiCipherText(buffer)) {
         return { content: buffer.toString("latin1"), encoding: "utf-8" };

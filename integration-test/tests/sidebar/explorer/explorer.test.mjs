@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { promises as nodeFs } from "node:fs";
+import { promises as nodeFs, symlinkSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { promisify } from "node:util";
 import { isWindows } from "../../../../src/shared/platform.ts";
@@ -12,6 +13,7 @@ import {
     denyRead,
     dialogText,
     dismissAlerts,
+    dropOsFiles,
     explorerItems,
     explorerRowRef,
     explorerRowRefs,
@@ -52,6 +54,34 @@ async function createSparseFile(filePath) {
     await promisify(execFile)("fsutil", ["sparse", "setflag", filePath]);
     await nodeFs.truncate(filePath, 4 * 1024 ** 4);
 }
+
+/** Remove a junction itself, never through it. A test unlinks its junctions before it removes its folder. */
+async function unlinkJunction(link) {
+    await nodeFs.unlink(link).catch((error) => { if (error.code !== "ENOENT") throw error; });
+}
+
+/** The smallest asar archive: an empty file list. Written without Electron's asar patch, which would look inside it. */
+async function writeEmptyAsar(filePath) {
+    const originalFs = createRequire(import.meta.url)("original-fs");
+    const json = Buffer.from('{"files":{}}');
+    const header = Buffer.alloc(8 + Math.ceil(json.length / 4) * 4);
+    header.writeUInt32LE(header.length - 4, 0);
+    header.writeUInt32LE(json.length, 4);
+    json.copy(header, 8);
+    const size = Buffer.alloc(8);
+    size.writeUInt32LE(4, 0);
+    size.writeUInt32LE(header.length, 4);
+    await originalFs.promises.writeFile(filePath, Buffer.concat([size, header]));
+}
+
+const readOrCode = (filePath) => nodeFs.readFile(filePath, "utf8").catch((error) => error.code);
+const exists = (filePath) => nodeFs.lstat(filePath).then(() => true, () => false);
+/** The alert messages; readable while a dialog is open. */
+const alertTexts = async (ctx) => (await ctx.call("ui.alerts.list", [], { dialog: true })).map((alert) => alert.message);
+const clickDialog = async (ctx, label) => {
+    await ctx.waitFor(() => dialogText(ctx), (text) => text.includes(label));
+    await ctx.call("dialogs[0].click", [label], { dialog: true });
+};
 
 export default [
     test("Explorer keeps native filename separators distinct during rename", async (ctx) => {
@@ -732,6 +762,178 @@ export default [
             await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
         }
     }, { requires: ["desktop", "windows"] }),
+
+    test("Delete permanently of a folder keeps what its junction points to", async (ctx) => {
+        const folder = "us-2538";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        const projectPath = filePath("root/project");
+        const linkPath = filePath("root/project/sub/link");
+        let fixture;
+        let release;
+        try {
+            fixture = await openExplorerFixture(ctx, `${folder}/root`, { "project/a.txt": "a", "project/locked.txt": "held" });
+            await nodeFs.mkdir(filePath("outside"), { recursive: true });
+            await nodeFs.writeFile(filePath("outside/keep.txt"), "keep");
+            await nodeFs.mkdir(filePath("root/project/sub"));
+            symlinkSync(filePath("outside"), linkPath, "junction");
+            await writeEmptyAsar(filePath("root/project/app.asar"));
+            // A held file keeps the folder out of the test trash, so the app offers the permanent delete.
+            release = await lockFile(filePath("root/project/locked.txt"), "Read");
+
+            await closePendingDialog(ctx);
+            await askToDelete(ctx, "project");
+            await expectBinQuestion(ctx);
+            await clickButton(ctx, moveToTrashLabel);
+            await waitForDialogText(ctx, "permanently");
+            await release();
+            release = undefined;
+            await clickButton(ctx, "Delete permanently");
+            await waitForGone(ctx, projectPath);
+            ctx.expect(await readOrCode(filePath("outside/keep.txt"))).toBe("keep");
+        } finally {
+            if (release) await release();
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await unlinkJunction(linkPath);
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true).catch(() => {});
+        }
+    }, { requires: ["windows"] }),
+
+    test("Moving two files with one name keeps both", async (ctx) => {
+        const folder = "us-2539/one-name";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, folder, { "a/notes.txt": "a text", "b/notes.txt": "b text", "target/.keep": "" });
+            await dismissAlerts(ctx);
+            await dropOsFiles(ctx, [filePath("a/notes.txt"), filePath("b/notes.txt")], "target");
+            await clickDialog(ctx, "Move");
+            await ctx.waitFor(
+                async () => (await alertTexts(ctx)).some((message) => message.includes("also named"))
+                    || !(await exists(filePath("b/notes.txt"))),
+                Boolean,
+                { timeout: 10000, message: "the move ends" },
+            );
+            ctx.expect(await readOrCode(filePath("target/notes.txt"))).toBe("a text");
+            ctx.expect(await readOrCode(filePath("b/notes.txt"))).toBe("b text");
+            ctx.expect(await exists(filePath("a/notes.txt"))).toBe(false);
+            await ctx.waitFor(() => alertTexts(ctx), (messages) => messages.some((message) => message.includes("also named")));
+        } finally {
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }),
+
+    test("A link in a copied folder is skipped and the rest arrives", async (ctx) => {
+        const folder = "us-2539/link-inside";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        // Every junction points to a folder of this test.
+        const links = [filePath("src/b-link"), filePath("src2/b-link")];
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, folder, {
+                "src/a.txt": "a", "src/c.txt": "c",
+                "src2/a.txt": "a2", "src2/c.txt": "c2",
+                "outside/keep.txt": "keep",
+                "target/.keep": "", "target/src2/old.txt": "old",
+            });
+            for (const link of links) symlinkSync(filePath("outside"), link, "junction");
+            await dismissAlerts(ctx);
+            const report = () => ctx.waitFor(() => alertTexts(ctx), (messages) => messages.length > 0,
+                { timeout: 10000, message: "a message reports the link" });
+
+            await dropOsFiles(ctx, [filePath("src")], "target");
+            await clickDialog(ctx, "Copy");
+            const copied = (await report()).join("\n");
+            ctx.expect(await readOrCode(filePath("target/src/c.txt"))).toBe("c");
+            ctx.expect(await readOrCode(filePath("target/src/a.txt"))).toBe("a");
+            ctx.expect(await exists(filePath("target/src/b-link"))).toBe(false);
+            ctx.expect(copied).toContain("b-link");
+            ctx.expect(copied).toContain("is a link");
+            await dismissAlerts(ctx);
+
+            await dropOsFiles(ctx, [filePath("src2")], "target");
+            await clickDialog(ctx, "Move");
+            await ctx.waitFor(() => dialogText(ctx), (text) => text.includes("overwritten"));
+            await clickDialog(ctx, "Overwrite");
+            const moved = (await report()).join("\n");
+            ctx.expect(await readOrCode(filePath("target/src2/a.txt"))).toBe("a2");
+            ctx.expect(await readOrCode(filePath("target/src2/c.txt"))).toBe("c2");
+            ctx.expect(await exists(filePath("target/src2/b-link"))).toBe(false);
+            ctx.expect(await readOrCode(filePath("src2/c.txt"))).toBe("c2");
+            ctx.expect(await exists(filePath("src2/b-link"))).toBe(true);
+            ctx.expect(await readOrCode(filePath("outside/keep.txt"))).toBe("keep");
+            ctx.expect(moved).toContain("was not removed");
+        } finally {
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            for (const link of links) await unlinkJunction(link);
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }, { requires: ["windows"] }),
+
+    test("Moving a folder onto a junction of itself keeps it", async (ctx) => {
+        const folder = "us-2539/onto-itself";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        const linkPath = filePath("target/data");
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, folder, { "loop/data/x.txt": "x", "target/.keep": "" });
+            symlinkSync(filePath("loop/data"), linkPath, "junction");
+            await dismissAlerts(ctx);
+            const alreadyThere = async () => (await alertTexts(ctx)).some((message) => message.includes("already in this folder"));
+            await dropOsFiles(ctx, [filePath("loop/data")], "target");
+            // A question means the drop went ahead; stop waiting for the message then.
+            await ctx.waitFor(async () => (await dialogText(ctx)) !== "" || await alreadyThere(), Boolean,
+                { timeout: 10000, message: "the drop answers with a message or a question" });
+            ctx.expect(await dialogText(ctx)).toBe("");
+            ctx.expect(await alreadyThere()).toBe(true);
+            ctx.expect(await readOrCode(filePath("loop/data/x.txt"))).toBe("x");
+        } finally {
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await unlinkJunction(linkPath);
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }, { requires: ["windows"] }),
+
+    test("Moving a folder into a target that links back into it keeps it", async (ctx) => {
+        const folder = "us-2539/back-into-itself";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        // Both ends of the junction are folders of this test.
+        const linkPath = filePath("target/src/sub");
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, folder, { "src/a.txt": "a", "src/sub/x.txt": "x", "target/src/.keep": "" });
+            symlinkSync(filePath("src/sub"), linkPath, "junction");
+            await dismissAlerts(ctx);
+            await dropOsFiles(ctx, [filePath("src")], "target");
+            await clickDialog(ctx, "Move");
+            await ctx.waitFor(() => dialogText(ctx), (text) => text.includes("overwritten"));
+            await clickDialog(ctx, "Overwrite");
+            await ctx.waitFor(
+                async () => (await alertTexts(ctx)).length > 0 || !(await exists(filePath("src/a.txt"))),
+                Boolean,
+                { timeout: 10000, message: "the move ends" },
+            );
+            ctx.expect(await readOrCode(filePath("src/sub/x.txt"))).toBe("x");
+            ctx.expect(await readOrCode(filePath("src/a.txt"))).toBe("a");
+            ctx.expect(await readOrCode(filePath("target/src/a.txt"))).toBe("a");
+            await ctx.waitFor(() => alertTexts(ctx),
+                (messages) => messages.some((message) => message.includes("was not removed")));
+        } finally {
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await unlinkJunction(linkPath);
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }, { requires: ["windows"] }),
 
     test("Keyboard layout: Ctrl+F searches the Explorer tree on a Ukrainian layout", async (ctx) => {
         const fixture = await openExplorerFixture(ctx, "us-2533/explorer-find", { "top.txt": "Top level.\n" });

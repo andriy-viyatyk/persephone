@@ -28,6 +28,8 @@ export interface WatchedDataFileOptions<T> {
     /** Label of the path watch, for diagnostics. */
     watchName: string;
     debounceMs: number;
+    /** `false`: a missing file is not written until something changes. Default `true`. */
+    createMissing?: boolean;
     /** The value when the file is missing or unreadable at start. */
     defaultValue(): T;
     parse(text: string): DataParse<T>;
@@ -67,6 +69,8 @@ export class WatchedDataFile<T> {
     private readonly pending: DataChange<T>[] = [];
     /** The file must be written although nothing is pending (created, migrated). */
     private rewrite = false;
+    /** The content of the file, or that there is none, is known. */
+    private established = false;
     private readonly echoGuard = createEchoGuard<string>();
     private watcher: FileWatcher | undefined;
     private started: Promise<void> | undefined;
@@ -96,6 +100,28 @@ export class WatchedDataFile<T> {
             console.warn(`[data-file] ${this.options.fileName}: ${errMessage(error)}`);
         });
         return this.started;
+    }
+
+    /** Reads again when the content is not known. `false`: the file was not read, so it must not count as empty. */
+    async ensureRead(): Promise<boolean> {
+        await this.start();
+        if (!this.established) await this.reload();
+        return this.established;
+    }
+
+    /** Save one change now. Rejects and forgets it when the file cannot be read or written. */
+    async commit(change: DataChange<T>): Promise<void> {
+        await this.start();
+        await onDataPath(this.path, async () => {
+            this.pending.push(change);
+            try {
+                await this.save();
+            } catch (error) {
+                const index = this.pending.indexOf(change);
+                if (index >= 0) this.pending.splice(index, 1);
+                throw error;
+            }
+        });
     }
 
     /** Apply at once, keep pending and save after the debounce. Returns the new value. */
@@ -150,8 +176,10 @@ export class WatchedDataFile<T> {
             if (read.status === "ok" && read.value) {
                 this.accept(read.value);
             } else if (read.status === "ok" || read.status === "missing") {
-                missing = true;
-                this.rewrite = true;
+                if (this.options.createMissing !== false) {
+                    missing = true;
+                    this.rewrite = true;
+                }
             } else if (read.status === "kept") {
                 const problem = parseProblem(read.error);
                 warnDataFile(this.options.messages?.invalidAtStart?.(problem, read.copy)
@@ -160,6 +188,7 @@ export class WatchedDataFile<T> {
                 reportLocked(this.path);
                 this.retryRead();
             }
+            this.established = read.status !== "locked";
             this.options.onValue(this.current(), "start");
             return missing;
         });
@@ -181,6 +210,7 @@ export class WatchedDataFile<T> {
                 this.reportInvalid(read.content, parseProblem(read.error));
                 return;
             }
+            this.established = true;
             if (read.status === "missing" || !read.value) return;
             if (this.echoGuard.consume(read.value.text)) return;
             this.accept(read.value);
@@ -225,6 +255,7 @@ export class WatchedDataFile<T> {
         this.base = { value: next };
         this.pending.splice(0, count);
         this.rewrite = false;
+        this.established = true;
         this.reportedText = undefined;
         this.options.onValue(this.current(), "save");
     }

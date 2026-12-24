@@ -1,6 +1,7 @@
 # Persephone code review, second round, 2026-12-24
 
-> **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). No epic has started yet.
+> **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
+> [EPIC-270](../epics/EPIC-270.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -103,8 +104,9 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 
 ### 5.1 Phase 0: before v5.0.26 is released
 
-- **0.1 Files (S to M):** EDT2-B1, EDT2-B2 with EDT2-1, CORE2-B1 with CORE2-1, CORE2-B3, EDC2-B1, NAV2-B1 and B2, CAT2-B6, CAT2-B10, SCR2-B1,
-  MAIN2-B6. A lint rule forbids recursive `rmSync`.
+- **0.1 Files: done** in [EPIC-270](../epics/EPIC-270.md): EDT2-B1, EDT2-B2 with EDT2-1, CORE2-B1 with CORE2-1, CORE2-B3, EDC2-B1, NAV2-B1 and
+  B2, CAT2-B6, CAT2-B10, SCR2-B1 with SCR2-2, MAIN2-B6. A lint rule forbids recursive `rmSync`. Also CORE2-B5, the copy half of EDT2-B4, and
+  CORE2-4 except its last sentence (try strict UTF-8 before a remembered legacy codec).
 - **0.2 Privacy (S to M):** BRW2-B1, BED-B1, BED-B6, BRW2-B2, B3, B6 and B10, AUT2-B4.
 - **0.3 Bundled boards (M):** BRD-B1 to B5 and B9, with BRD-1 (bridge version bump) and the document half of BRD-2.
 - **0.4 Mneme, safe documents (M):** NAT-B1 to B5, B18 and B19, with NAT-1 and NAT-2.
@@ -112,14 +114,15 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 ### 5.2 Phase 1: by area, in any order
 
 - **1.1 Mneme indexing:** NAT-3, with NAT-B6 to B17 and B20.
-- **1.2 Documents and archives:** CORE2-2, CORE2-3, with CORE2-B2, B4 to B7 and NAV2-B3.
+- **1.2 Documents and archives:** CORE2-2, CORE2-3, with CORE2-B2, B4, B6, B7 and NAV2-B3.
 - **1.3 Grid:** EDC2-1, with EDC2-B2, B3, B5, B6 and B7.
 - **1.4 Trees, links and Git views:** EDT2-2 to EDT2-4, with EDT2-B3 to B12 and MAIN2-B3 to B5.
 - **1.5 Private pages and guests:** BRW2-1 to BRW2-3, SCR2-4, with the open BRW2 bugs and SCR2-B4.
 - **1.6 Board editor:** BED-2, BED-3 and PLAT2-2, with the open BED bugs and PLAT2-B3.
 - **1.7 Terminal, capture, file watching:** PLAT2-1, MAIN2-1, MAIN2-2, with the open PLAT2 and MAIN2 bugs and BRD-B16 to B20.
 - **1.8 REST Client and Excalidraw:** the rest of BRD-2, BRD-3, BRD-4, with BRD-B6 to B15 and B22.
-- **1.9 Catalogs:** CAT2-2 and CAT2-4, with the open CAT2 bugs.
+- **1.9 Catalogs:** CAT2-2 and CAT2-4, with the open CAT2 bugs. Also the board side of CAT2-B10: Uninstall of a board that was published in place
+  deletes the author's folder (found in EPIC-270; decision D2 fits).
 - **1.10 Keyboard, dropdowns, popovers:** UI2-1 and UI2-2, with all UI2 bugs except B5.
 - **1.11 Scripts and automation:** SCR2-1, SCR2-3, AUT2-4, with the open SCR2 and AUT2 bugs.
 - **1.12 Snip tool and launcher:** NAT-4 and NAT-5, with NAT-B21 to B31.
@@ -182,12 +185,12 @@ in the order of section 5.
 
 | ID | Severity | Status | Origin | Bug |
 |---|---|---|---|---|
-| [CORE2-B1](code-review-2026-12-24/04-renderer-core.md) | High | CONFIRMED | older | After Save As, Back shows the old file under the new name, and Save overwrites the old file |
+| [CORE2-B1](code-review-2026-12-24/04-renderer-core.md) | High | Fixed (EPIC-270) | older | After Save As, Back shows the old file under the new name, and Save overwrites the old file |
 | [BRW2-B1](code-review-2026-12-24/05-browser.md) | High | CONFIRMED | older | A page can make Tor and proxied sessions look up host names over the user's own DNS |
-| [EDC2-B1](code-review-2026-12-24/08-editors-content.md) | High | CONFIRMED | older | Changing a column's type to "number" cuts decimals and reads dates as years |
-| [EDT2-B1](code-review-2026-12-24/09-editors-tools.md) | High | CONFIRMED | older | Permanent delete of a folder also deletes what its junctions point to |
-| [EDT2-B2](code-review-2026-12-24/09-editors-tools.md) | High | CONFIRMED | older | Two selected files with the same name: moving them into one folder destroys the first |
-| [NAV2-B1](code-review-2026-12-24/11-navigability.md) | High | CONFIRMED | older | One locked read of `board-settings.json` makes the next change delete the settings of all other boards |
+| [EDC2-B1](code-review-2026-12-24/08-editors-content.md) | High | Fixed (EPIC-270) | older | Changing a column's type to "number" cuts decimals and reads dates as years |
+| [EDT2-B1](code-review-2026-12-24/09-editors-tools.md) | High | Fixed (EPIC-270) | older | Permanent delete of a folder also deletes what its junctions point to |
+| [EDT2-B2](code-review-2026-12-24/09-editors-tools.md) | High | Fixed (EPIC-270) | older | Two selected files with the same name: moving them into one folder destroys the first |
+| [NAV2-B1](code-review-2026-12-24/11-navigability.md) | High | Fixed (EPIC-270) | older | One locked read of `board-settings.json` makes the next change delete the settings of all other boards |
 | [NAT-B1](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | Two parallel edits of one Mneme document lose one of them |
 | [NAT-B2](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | Documents that are not UTF-8 are damaged by edit, by saving in Persephone and by copying between roots |
 | [NAT-B3](code-review-2026-12-24/12-native-crates.md) | High | CONFIRMED | older | `delete` with only the root name deletes the user's folder |
@@ -201,7 +204,7 @@ in the order of section 5.
 | [MAIN2-B3](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | Excluding a folder in file search also skips folders whose name ends the same way |
 | [MAIN2-B4](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | The Git history is broken when the user has `log.showSignature` on |
 | [MAIN2-B5](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | Git loses the user's SSH and credential program |
-| [MAIN2-B6](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | A window recording is deleted when its last step fails |
+| [MAIN2-B6](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-270) | older | A window recording is deleted when its last step fails |
 | [MAIN2-B7](code-review-2026-12-24/01-main-services.md) | Medium | PLAUSIBLE | older | A network folder that goes away is not watched again, or slows the window |
 | [PLAT2-B1](code-review-2026-12-24/02-board-platform.md) | Medium | CONFIRMED | older | Heavy output while a terminal re-attaches ends the shell |
 | [PLAT2-B2](code-review-2026-12-24/02-board-platform.md) | Medium | PLAUSIBLE | older | A flooding detached terminal can crash the terminal host, and with it every terminal |
@@ -211,15 +214,15 @@ in the order of section 5.
 | [CAT2-B3](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | A killed install or update leaves a lock file, and the item can then never be installed again |
 | [CAT2-B4](code-review-2026-12-24/03-catalogs-tools.md) | Medium | PLAUSIBLE | older | The download of an install, update or discard has no time limit and holds the repository |
 | [CAT2-B5](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | A toolset whose folder the user deleted cannot be installed again |
-| [CAT2-B6](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | "Delete and continue" in Board Info deletes the old folder before the new board is downloaded |
+| [CAT2-B6](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-270) | older | "Delete and continue" in Board Info deletes the old folder before the new board is downloaded |
 | [CAT2-B7](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | An item in a folder that is reached through a link or a mapped drive can be installed, but not updated or removed |
 | [CAT2-B8](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | A toolset that is unregistered in one window still runs in the others, and Refresh does not help |
 | [CAT2-B9](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | Publishing from Windows removes the "executable" mark of every file |
-| [CAT2-B10](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | Removing an item that was published in place deletes the author's working folder for good |
+| [CAT2-B10](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-270) | older | Removing an item that was published in place deletes the author's working folder for good |
 | [CORE2-B2](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | Saving two entries of one archive close together loses one edit, also from the open tab |
-| [CORE2-B3](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | Editing a large file that is not UTF-8 destroys every non-ASCII character in it |
+| [CORE2-B3](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-270) | older | Editing a large file that is not UTF-8 destroys every non-ASCII character in it |
 | [CORE2-B4](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | A file that cannot be read opens as an empty page, with no message and no Retry |
-| [CORE2-B5](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | Renaming an archive entry from its tab leaves the tab pointing at a path that does not exist |
+| [CORE2-B5](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-270) | older | Renaming an archive entry from its tab leaves the tab pointing at a path that does not exist |
 | [CORE2-B6](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | `file://` links to a network share do not open: every relative link in Markdown on a share is dead |
 | [BRW2-B2](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | Text copied in an Incognito or Tor page is saved in the clipboard history, where agents can read it |
 | [BRW2-B3](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | A link the user opens in Incognito can open in an Incognito page that an agent owns |
@@ -232,7 +235,7 @@ in the order of section 5.
 | [AUT2-B3](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | `waitForNavigation` times out on a page that is still loading but has a loaded iframe |
 | [AUT2-B4](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | Tests write the user's clipboard into log files and destroy an image on it |
 | [AUT2-B5](code-review-2026-12-24/06-automation-testing.md) | Medium | CONFIRMED | older | When the app crashes in a test run, the test waits 30 s and says "timed out" |
-| [SCR2-B1](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | The script panel edits an old copy of a library script and overwrites the file |
+| [SCR2-B1](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | Fixed (EPIC-270) | older | The script panel edits an old copy of a library script and overwrites the file |
 | [SCR2-B2](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | `highlight`, `elements` and `page.panels.explorer` do not exist in scripts, although typed and documented |
 | [SCR2-B3](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | The Log View drops lines that another program appends, and a parse error never goes away |
 | [SCR2-B4](code-review-2026-12-24/07-scripting-agent-surface.md) | Medium | CONFIRMED | older | An agent sees the dialogs and notifications of a user's private page |
@@ -243,7 +246,7 @@ in the order of section 5.
 | [EDC2-B5](code-review-2026-12-24/08-editors-content.md) | Medium | CONFIRMED | new | A new row in a list of plain values is saved as an object |
 | [EDC2-B6](code-review-2026-12-24/08-editors-content.md) | Medium | CONFIRMED | older | One cell edit still changes text the user did not touch |
 | [EDT2-B3](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | older | File Search results cannot be collapsed after the search has finished |
-| [EDT2-B4](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | older | Folders that are links are shown as files, and stop a copy in the middle |
+| [EDT2-B4](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED; copy half fixed (EPIC-270) | older | Folders that are links are shown as files, and stop a copy in the middle |
 | [EDT2-B5](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | new | Dropping files on a folder in a Mneme tree fails with "could not list" |
 | [EDT2-B6](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | older | Git Diff keeps showing the old "Staged" and "HEAD" text after stage or commit |
 | [EDT2-B7](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | older | Picking a parent category in the link dialog creates a folder without a name |
@@ -252,7 +255,7 @@ in the order of section 5.
 | [UI2-B3](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Checkbox cannot be used with the keyboard and has no role |
 | [UI2-B4](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | With three errors on screen, the next error is not shown |
 | [UI2-B5](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Every encrypted file uses the same salt |
-| [NAV2-B2](code-review-2026-12-24/11-navigability.md) | Medium | CONFIRMED | older | A locked or unreadable board variables file counts as an empty one |
+| [NAV2-B2](code-review-2026-12-24/11-navigability.md) | Medium | Fixed (EPIC-270) | older | A locked or unreadable board variables file counts as an empty one |
 | [NAV2-B3](code-review-2026-12-24/11-navigability.md) | Medium | CONFIRMED | older | A `!` in a folder or file name is taken for an archive entry in three places |
 | [NAT-B5](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | Document and config writes are not atomic |
 | [NAT-B6](code-review-2026-12-24/12-native-crates.md) | Medium | CONFIRMED | older | A failed "Add root" stays registered in memory and is saved later |
@@ -371,11 +374,11 @@ in the order of section 5.
 | [PLAT2-2](code-review-2026-12-24/02-board-platform.md) | P1 | S | The page of a link handler is looked up, not remembered |
 | [CAT2-2](code-review-2026-12-24/03-catalogs-tools.md) | P1 | M | The list of registered toolsets moves to main |
 | [CAT2-4](code-review-2026-12-24/03-catalogs-tools.md) | P1 | S | A catalog checkout step that prepares, then applies |
-| [CORE2-1](code-review-2026-12-24/04-renderer-core.md) | P1 | S | One place that changes the source of a text document |
+| [CORE2-1](code-review-2026-12-24/04-renderer-core.md) | P1 | S | One place that changes the source of a text document - **done (EPIC-270)** |
 | [BRW2-1](code-review-2026-12-24/05-browser.md) | P1 | M | One record for what a page inherits: privacy and route |
 | [AUT2-1](code-review-2026-12-24/06-automation-testing.md) | P1 | M | Make the suite shorter |
 | [SCR2-1](code-review-2026-12-24/07-scripting-agent-surface.md) | P1 | M | Give scripts the same members as the `call` tree, and let the compiler check it |
-| [EDT2-1](code-review-2026-12-24/09-editors-tools.md) | P1 | M | One owner for local copy and move |
+| [EDT2-1](code-review-2026-12-24/09-editors-tools.md) | P1 | M | One owner for local copy and move - **done (EPIC-270)** |
 | [NAV2-1](code-review-2026-12-24/11-navigability.md) | P1 | S | Five more recipes in `how-to-add.md` |
 | [NAT-1](code-review-2026-12-24/12-native-crates.md) | P1 | M | `DocumentStore` becomes the one safe owner of file changes |
 | [NAT-2](code-review-2026-12-24/12-native-crates.md) | P1 | M | One root registry with a state per root |
@@ -396,7 +399,7 @@ in the order of section 5.
 | [AUT2-2](code-review-2026-12-24/06-automation-testing.md) | P2 | S | One way to start a test app |
 | [AUT2-3](code-review-2026-12-24/06-automation-testing.md) | P2 | M | Shared test helpers, and a matcher for a rejected call |
 | [AUT2-4](code-review-2026-12-24/06-automation-testing.md) | P2 | S | `type` and `pressKey` go through the action pipeline |
-| [SCR2-2](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | The library script of the panel gets one owner |
+| [SCR2-2](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | The library script of the panel gets one owner - **done (EPIC-270)** |
 | [SCR2-3](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | S | `JsonlLogDocument` compares text, not line counts |
 | [SCR2-4](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | M | Dialogs and notifications know the page that raised them |
 | [EDC2-1](code-review-2026-12-24/08-editors-content.md) | P2 | M | Write the rows nobody touched from their source text |
@@ -422,7 +425,7 @@ in the order of section 5.
 | [BED-3](code-review-2026-12-24/14-board-editor.md) | P2 | S | The toolbar's current values live in `BoardFrameChrome` |
 | [MAIN2-3](code-review-2026-12-24/01-main-services.md) | P3 | S | Say what the disposal phases mean now |
 | [CAT2-5](code-review-2026-12-24/03-catalogs-tools.md) | P3 | S | Simplify the board search tab |
-| [CORE2-4](code-review-2026-12-24/04-renderer-core.md) | P3 | S | Decoding says whether it was exact |
+| [CORE2-4](code-review-2026-12-24/04-renderer-core.md) | P3 | S | Decoding says whether it was exact - **mostly done (EPIC-270)** |
 | [BRW2-5](code-review-2026-12-24/05-browser.md) | P3 | M | Split the download service |
 | [AUT2-5](code-review-2026-12-24/06-automation-testing.md) | P3 | S | Keep reports for a limited time |
 | [EDC2-3](code-review-2026-12-24/08-editors-content.md) | P3 | M | Give the Image Viewer one owner for "where the picture comes from" |

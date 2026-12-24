@@ -133,6 +133,32 @@ export async function chooseTreeMenuItem(ctx, itemId) {
     await ctx.call("menus[0].click", [itemId], { dialog: true });
 }
 
+/**
+ * Drop `paths` on the Explorer row `rowName` as an OS file drag does, without a native drag, dialog or clipboard.
+ * The app's own drop handlers and tree drop run; only the File-to-path lookup of the preload bridge is replaced.
+ */
+export async function dropOsFiles(ctx, paths, rowName) {
+    await explorerRowRef(ctx, rowName);
+    await ctx.call("window.screen.evaluate", [`() => {
+        const paths = ${JSON.stringify(paths)};
+        const row = [...document.querySelectorAll('[data-type="tree-provider-view"] [role="treeitem"]')]
+            .find((item) => item.textContent.trim().endsWith(${JSON.stringify(rowName)}));
+        if (!row) throw new Error("No Explorer row " + ${JSON.stringify(rowName)});
+        const data = new DataTransfer();
+        paths.forEach((filePath, index) => data.items.add(
+            new File([""], filePath.split(/[\\\\/]/).pop(), { lastModified: index + 1 })));
+        const original = window.electron.getPathForFile;
+        window.electron.getPathForFile = (file) => paths[file.lastModified - 1];
+        try {
+            for (const type of ["dragenter", "dragover", "drop"]) {
+                row.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+            }
+        } finally {
+            window.electron.getPathForFile = original;
+        }
+    }`], { dialog: true });
+}
+
 export async function answerInputDialog(ctx, value, buttonLabel) {
     const snapshot = await ctx.waitFor(
         (activeContext) => activeContext.callText("window.screen.snapshot", [{ interactive: true }], { dialog: true }),

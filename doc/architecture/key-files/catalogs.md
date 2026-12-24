@@ -25,7 +25,7 @@ Git and ZIP catalogs of boards, tools and site extensions: listing, install, upd
 | Published-boards catalog service in main: manifest fetch, cache and offline copy, versions, safe ids and screenshot URLs | `/src/main/board/published-boards-service.ts` |
 | Catalog source management (add with trust confirmation, remove with installed-board handling, enable/disable, move, refresh) | `/src/renderer/api/catalog/catalog-source-actions.ts` |
 | Board install registry (`installedBoards.json`): one entry per board id, source metadata, `recordWithFiles`, stale cleanup | `/src/renderer/api/boards/board-install-registry.ts` |
-| Board ZIP install workers (`downloadZipBoard`, `installVersion`, `assertContained`); callers use the version installer | `/src/renderer/api/boards/board-install.ts` |
+| Board ZIP install workers (`downloadZipBoard`, `installVersion`) and folder replacement (`moveFolderAside`, `replaceFolder`); callers use the version installer | `/src/renderer/api/boards/board-install.ts` |
 | Board update detection and run (`getBoardUpdate`, `listBoardUpdates`, `runBoardUpdate`) | `/src/renderer/api/boards/board-updates.ts` |
 | Board version installer: the one owner of listing, installing and switching versions, from Git release or ZIP | `/src/renderer/api/boards/board-version-install.ts` |
 | Installed-board source conflict rule (one install per id across catalog sources, with the owning source display name) | `/src/renderer/api/boards/installed-board-conflict.ts` |

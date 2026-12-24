@@ -102,7 +102,7 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
 
     /** Replace the source pipe (its owner disposes the old one and watches the new source). */
     setPipe(pipe: IContentPipe | null): void {
-        this.io.setPrimary(pipe);
+        this.io.installPipe(pipe);
     }
 
     setPage(page: IPageHost | null): void {
@@ -250,8 +250,10 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
             }
         }
         // Before the pipe is set: setting it starts the watch.
-        const { sourceStamp, sourceEncoding } = data as { sourceStamp?: SourceStamp; sourceEncoding?: string };
-        this.source.restoreSource(sourceStamp, sourceEncoding);
+        const { sourceStamp, sourceEncoding, sourceInexact } = data as {
+            sourceStamp?: SourceStamp; sourceEncoding?: string; sourceInexact?: boolean;
+        };
+        this.source.restoreSource(sourceStamp, sourceEncoding, sourceInexact);
         this.state.update((s) => {
             s.id = data.id || s.id;
             s.title = data.title || s.title;
@@ -288,6 +290,7 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
         if (s.sourceLink !== undefined) metadata.sourceLink = s.sourceLink;
         if (this.source.stamp) metadata.sourceStamp = this.source.stamp;
         if (this.source.encoding) metadata.sourceEncoding = this.source.encoding;
+        if (this.source.inexact) metadata.sourceInexact = true;
         // View settings repeat document text (column names, filter values, search text), so they stay
         // in memory for a document that is not plain.
         if (s.editorSettings !== undefined && documentKind(s.content, s.password) === "plain") {

@@ -944,6 +944,24 @@ export default tseslint.config(
         },
     },
 
+    // Electron's Node follows junctions in a recursive rmSync and deletes what they point to (US-2538).
+    // This is the one `no-restricted-syntax` entry for src/: add further selectors to this array.
+    {
+        files: ["src/**/*.ts", "src/**/*.tsx"],
+        rules: {
+            "no-restricted-syntax": ["error",
+                {
+                    selector: "CallExpression[callee.name='rmSync']:has(Property[key.name='recursive'])",
+                    message: "Recursive rmSync follows junctions in Electron. Use fs.removeDir or fs.promises.rm.",
+                },
+                {
+                    selector: "CallExpression[callee.property.name='rmSync']:has(Property[key.name='recursive'])",
+                    message: "Recursive rmSync follows junctions in Electron. Use fs.removeDir or fs.promises.rm.",
+                },
+            ],
+        },
+    },
+
     // Declaration files.
     {
         files: ["**/*.d.ts"],

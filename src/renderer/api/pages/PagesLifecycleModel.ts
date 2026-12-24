@@ -26,7 +26,7 @@ import { canBulkClose } from "./page-tab-state";
 import type { ILink } from "../../api/types/io.tree";
 import { buildLinkEditorContent } from "../../editors/link-editor/link-open";
 import type { IContentPipe } from "../../api/types/io.pipe";
-import { pipeFromPersistedSource, pipeFromSourcePath } from "../../content/rebuild-pipe";
+import { pipeForStoredSource, pipeFromSourcePath } from "../../content/rebuild-pipe";
 import { openImageForEdit } from "../capability-feedback";
 import {
     createEditorFromContentHost,
@@ -189,16 +189,19 @@ export class PagesLifecycleModel {
                     },
                 }
                 : sourceLink;
-            const pipe = await pipeFromPersistedSource(retrySource, filePath, {
+            const source = await pipeForStoredSource(retrySource, filePath, {
                 unknownScheme: "file",
                 sessionHandle: options?.sessionHandle,
             });
+            const pipe = source.pipe;
+            // A stale stored link is replaced by the rebased one; `retrySource` carries the session handle.
+            const editorLink = source.sourceLink !== retrySource ? source.sourceLink : sourceLink;
             const editor = await constructEditorFromFile(filePath ?? "", pipe, target, title, {
                 forceText: options?.forceTextEditor,
             });
             if (page.sessionPrivacy) editorCache.keepInMemory(editor.id);
-            if (sourceLink) {
-                (editor.contentHost ?? editor).state.update((state) => { state.sourceLink = sourceLink; });
+            if (editorLink) {
+                (editor.contentHost ?? editor).state.update((state) => { state.sourceLink = editorLink; });
             }
             await page.setMainEditor(editor);
             page.restore.start(async (signal) => { await restoreOpenedEditor(editor, { signal }, page); });

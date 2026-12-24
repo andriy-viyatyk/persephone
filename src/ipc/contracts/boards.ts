@@ -100,7 +100,7 @@ export interface BoardsApi {
     getCatalogItemStatus: (request: CatalogItemKey) => Promise<CatalogCheckoutStatus>;
     updateCatalogItem: (request: CatalogItemKey & { commit: string; ref: CatalogReleaseRef }) => Promise<CatalogInstallRecord>;
     revertCatalogItem: (request: CatalogItemKey & { commit: string }) => Promise<void>;
-    uninstallCatalogItem: (request: CatalogItemKey & { commit: string }) => Promise<void>;
+    uninstallCatalogItem: (request: CatalogItemKey & { commit: string; deleteFolder: boolean }) => Promise<void>;
     detachCatalogItems: (request: { kind: OnDemandCatalogKind; sourceKey: string; ids: string[] }) => Promise<void>;
     listCatalogSources: () => Promise<CatalogSourceEntry[]>;
     addCatalogSource: (input: CatalogSourceInput) => Promise<AddCatalogSourceResult>;
@@ -168,7 +168,7 @@ export const boardTimeoutExemptions = {
     getCatalogItemStatus: "Waits for queued catalog checkout and index refresh.",
     updateCatalogItem: "Queued catalog checkout can materialize Git blobs.",
     revertCatalogItem: "Waits for in-flight operations for the catalog folder and source.",
-    uninstallCatalogItem: "Waits for in-flight operations and removes the item folder.",
+    uninstallCatalogItem: "Waits for in-flight operations and may remove the item folder.",
     addCatalogSource: "Initial catalog clone, refresh, or rollback can take several minutes.",
     removeCatalogSource: "Waits for refresh and removes catalog repository data.",
     listBoardPublishFiles: "Queued file enumeration and ignore checks are not request-bounded.",

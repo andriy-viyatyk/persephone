@@ -2,7 +2,7 @@ import type { IContentPipe, IPipeDescriptor, IPipeStage } from "../api/types/io.
 import type { IProvider, IProviderStat, IPipeStageStatus, ProviderWatchDetails } from "../api/types/io.provider";
 import type { ITransformer } from "../api/types/io.transformer";
 import { createProviderFromDescriptor, createTransformerFromDescriptor } from "./registry";
-import { decodeBuffer, encodeString } from "../core/utils/text-encoding";
+import { decodeBuffer, encodeString, type DecodedText } from "../core/utils/text-encoding";
 import { FileProvider } from "./providers/FileProvider";
 import { ArchiveTransformer } from "./transformers/ArchiveTransformer";
 import { buildArchivePath } from "../core/utils/file-path";
@@ -131,10 +131,14 @@ export class ContentPipe implements IContentPipe {
     }
 
     async readText(options?: { signal?: AbortSignal }): Promise<string> {
+        return (await this.readDecoded(options)).content;
+    }
+
+    async readDecoded(options?: { signal?: AbortSignal }): Promise<DecodedText> {
         const buffer = await this.readBinary(options);
         const decoded = decodeBuffer(buffer, this._encoding);
         this._encoding = decoded.encoding;
-        return decoded.content;
+        return decoded;
     }
 
     createReadStream(

@@ -55,7 +55,7 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Native file drag-out in main: Linux `startDrag` and Windows CF_HDROP with shell icons | `/src/main/os/os-drag-service.ts`, `/src/main/os/os-drag-service-linux.ts` |
 | Cross-window page move in main (order of the steps, outcome when a window is lost; calls `BoardOwnerLifetime.beginTransfer` for board owners) | `/src/main/windows/page-move.ts`, `/src/main/windows/drag-model.ts`, `/src/renderer/api/pages/page-tab-transfer.ts` |
 | Shared path-watch service (main-process `fs.watch` ownership, classified move events, file-identity matching, and bounded diagnostics) | `/src/main/os/path-watch-service.ts` |
-| Window recording file service (main; owner-checked sessions, serialized chunk writes, one-shot media permission grant, finalization, and seven-day cleanup) | `/src/main/media/recording-service.ts` |
+| Window recording files (main): owner-checked sessions, serial chunk writes, media grant; failed recordings are kept (only Cancel or empty deletes); 7-day cleanup | `/src/main/media/recording-service.ts` |
 | Resource scopes in main (`ResourceScope`, `BoardScope`, `BoardConnectionScope`, `BoardOwnerScope`; `add`, `addOnce`) | `/src/main/core/resource-scope.ts`, `/src/main/board-host/BoardScope.ts`, `/src/main/board-host/BoardConnectionScope.ts`, `/src/main/board-host/BoardOwnerScope.ts` |
 | File-search host: one worker per window, relays progress to the renderer; cancel terminates the worker | `/src/main/processes/search-service.ts` |
 | File-search walk in a worker thread: directory walk, include and exclude matchers, line matching, batches, matched-line cap | `/src/main/processes/search-worker.ts` |

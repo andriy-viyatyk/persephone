@@ -86,6 +86,13 @@ bin, a file larger than the bin, or a name ending in a dot or space; anywhere: t
 for example because a file is in use), a second question asks whether to delete it permanently.
 For several items that second question is asked once and lists them. Other trees (boards, Mneme,
 links) delete directly after their own confirmation.
+Deleting a folder permanently removes the links and junctions in it, never what they point to.
+
+### Copying and moving
+
+When two items in one copy or move have the same name, the first goes and the others stay where they
+are. A link inside a copied folder is skipped. A message names what was left behind, and a move that
+could not take everything keeps the source folder.
 
 Every folder page below its root, including folders of archives and board trees, starts with a `..` row.
 It opens the parent folder and accepts dropped items. It cannot be selected, renamed, deleted, copied or

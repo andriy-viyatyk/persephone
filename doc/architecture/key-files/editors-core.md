@@ -23,11 +23,12 @@ Editor base classes, registry, shared editor views, settings, about and storyboo
 | Image-export capability (`exportPng`/`suggestedImageName`; Mermaid/SVG/Image/HTML) | `/src/renderer/editors/base/IImageExport.ts` |
 | Page Back/Forward toolbar buttons (reactive destination titles, enabled state, and shared user-action routing) | `/src/renderer/editors/base/PageHistoryButtonsView.ts` |
 | Page toolbar native view and editor catalog switch projection (File Explorer, page-history buttons, catalog subscription, toolbar slots, and toolbar/node option parity) | `/src/renderer/editors/base/PageToolbarView.ts` |
-| Script panel model and native view | `/src/renderer/editors/base/script-panel/ScriptPanel.ts`, `/src/renderer/editors/base/script-panel/ScriptPanelView.ts` |
+| Script panel model (select, save, reload, open in tab) and native view | `/src/renderer/editors/base/script-panel/ScriptPanel.ts`, `/src/renderer/editors/base/script-panel/ScriptPanelView.ts` |
 | Native secondary-panel loader (cancellable dynamic import, vanilla panel mount, semantic error host, and explicit retirement cleanup) | `/src/renderer/editors/base/secondary-views/LazySecondaryViewView.ts` |
 | Secondary view registry: one panel loader with exact and prefix resolution | `/src/renderer/editors/base/secondary-views/secondary-view-registry.ts` |
 | Native sidebar view host (layout/model state and composite panel-key helpers are in `api/pages/`) | `/src/renderer/editors/base/secondary-views/SecondaryViewsView.ts` |
 | Native shared sidebar panel header (DOM title/badge/actions adoption, `data-part="header-buttons"` action protection, show-main control, and late `headerHost` reparenting) | `/src/renderer/editors/base/secondary-views/SideBarPanelHeaderView.ts` |
+| Pages that the script panel's "Open in new tab" creates (`scriptTabOpeners`) | `/src/renderer/editors/base/script-panel/script-tab-openers.ts` |
 | Native text-host chrome (toolbar, focus/key handling, script panel, footer, overlay, and DOM slot projection) | `/src/renderer/editors/base/TextChromeView.ts` |
 | Text-editor page shell (retained body and contribution slots composed into host-aware chrome) | `/src/renderer/editors/base/TextEditorPageView.ts`, `/src/renderer/editors/base/text-chrome-contributions.ts` |
 | Text-host editor adapter: host lifecycle through `ContentHostSlot`; hooks `adoptHost`, `onHostAttached`, `onHostExtracted`, `untitledName` | `/src/renderer/editors/base/TextHostEditorModel.ts` |

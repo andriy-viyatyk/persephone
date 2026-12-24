@@ -1,7 +1,7 @@
 import type { TextFileModel } from "./TextFileModel";
 import type { SaveProblem } from "./SourceSync";
 
-export type SaveRefusedCode = "source-changed" | "source-unreadable" | "encoding-lossy";
+export type SaveRefusedCode = "source-changed" | "source-unreadable" | "encoding-lossy" | "decoding-inexact";
 
 /** A script or agent save that wrote nothing. The message is what `call` shows to an agent. */
 export class SaveRefusedError extends Error {
@@ -20,6 +20,11 @@ export function saveRefused(model: TextFileModel, problem: SaveProblem): SaveRef
             `Not saved: the encoding of "${title}" (${problem.encoding}) cannot hold some characters in the page. `
             + `Nothing was written. Remove those characters (page.content) and call save() again, or ask the user `
             + `to press Ctrl+S in Persephone and choose "Save as UTF-8".`);
+    }
+    if (problem.kind === "inexact") {
+        return new SaveRefusedError("decoding-inexact",
+            `Not saved: "${title}" holds bytes that are not valid ${problem.encoding} text; the page shows them as `
+            + `U+FFFD and saving would replace them. Nothing was written. ` + askUser);
     }
     if (problem.kind === "unreadable") {
         return new SaveRefusedError("source-unreadable",

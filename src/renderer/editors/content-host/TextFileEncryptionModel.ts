@@ -142,7 +142,7 @@ export class TextFileEncryptionModel {
         const before = takeSnapshot(this.model.state.get());
         const pipe = this.model.pipe;
         // Cloned first: a clone that throws leaves the document as it was.
-        if (pipe) this.model.io.setPrimary(pipeForDocument(pipe, password));
+        if (pipe) this.model.io.setSource({ pipe: pipeForDocument(pipe, password) });
         this.model.state.update((s) => {
             s.content = content;
             s.password = password;
@@ -172,7 +172,7 @@ export class TextFileEncryptionModel {
             } else {
                 next = pipeForDocument(pipe, password);
             }
-            this.model.io.setPrimary(next);
+            this.model.io.setSource({ pipe: next });
         }
         this.model.state.update((s) => {
             s.content = content;

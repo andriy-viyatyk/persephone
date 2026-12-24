@@ -1,6 +1,6 @@
 import { errMessage } from "../../../../shared/utils";
 import { getGridDataWithColumns } from "../utils/grid-utils";
-import { exactColumns, exactNumberReplacer, parseExactJson } from "../utils/exact-numbers";
+import { exactColumns, exactNumberReplacer, hasExactNumbers, parseExactJson } from "../utils/exact-numbers";
 import { failedDocument, textLayout, wrapPlainRows, type GridCodec } from "./GridCodec";
 
 export const jsonlCodec: GridCodec = {
@@ -31,8 +31,9 @@ export const jsonlCodec: GridCodec = {
             rows,
             columns: exactColumns(getGridDataWithColumns(rows).columns, rows),
             serialize(liveRows) {
+                const replacer = exact || hasExactNumbers(liveRows) ? exactNumberReplacer : undefined;
                 const text = liveRows
-                    .map((row) => JSON.stringify(unwrap(row), exact ? exactNumberReplacer : undefined))
+                    .map((row) => JSON.stringify(unwrap(row), replacer))
                     .join(eol);
                 return text && finalBreak ? text + eol : text;
             },

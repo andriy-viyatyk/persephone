@@ -25,6 +25,8 @@ export interface SiteExtensionRemoveResult {
     removed: boolean;
     /** Whether an existing user trust grant was revoked. */
     revokedTrust: boolean;
+    /** The registration was removed and the folder kept. */
+    folderKept?: boolean;
 }
 
 export interface SiteExtensionAgentListing {
@@ -80,7 +82,7 @@ export interface ISiteExtensions {
     create(id: string, options: SiteExtensionCreateOptions): Promise<SiteExtensionCreateResult>;
     /** Re-inject the trusted extension into the browser page's current document. */
     reload(pageId: string): Promise<SiteExtensionReloadResult>;
-    /** Ask before deleting extension files and revoking its trust grant. */
+    /** Ask, then remove the extension and its trust grant; a folder published from this computer stays. */
     remove(id: string): Promise<SiteExtensionRemoveResult>;
 }
 

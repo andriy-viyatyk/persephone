@@ -165,7 +165,26 @@ export default [
             ctx.expect(conflict.error + conflict.outcome).toContain("extension.js");
             await closeDialog(ctx);
             ctx.expect(git(["--git-dir", remote.bare, "rev-parse", "refs/heads/main"]).trim()).toBe(overlapCommit);
+
+            // The folder was published from this computer: removing only drops the registration.
+            const reply = await ctx._getClient().rawCall("siteExtensions.remove", [id], { timeout: 60000 });
+            const runId = reply._meta?.["persephone/pending"]?.runId;
+            ctx.expect(Boolean(runId)).toBe(true);
+            await ctx.waitFor((active) => active.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Remove site extension", { dialog: true });
+            const question = await ctx.callText("dialogs[0].message", undefined, { dialog: true });
+            const spelled = (value) => value.replaceAll("\\", "/").toLowerCase();
+            ctx.expect(spelled(question)).toContain(spelled(root));
+            ctx.expect(question).toContain("stays");
+            await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });
+            const removal = await ctx.call("script.result", [runId]);
+            ctx.expect(removal).toMatchObject({ removed: false, folderKept: true });
+            ctx.expect(await ctx.app.fs.exists(path.join(root, "manifest.json"))).toBe(true);
+            const records = JSON.parse(await readFile(path.join(data, "installedSiteExtensions.json"), "utf8"));
+            ctx.expect(records.some((record) => record.id === id)).toBe(false);
+            const listed = (await ctx.app.siteExtensions.list()).find((entry) => entry.id === id);
+            ctx.expect(listed?.trustState).toBe("untrusted");
         } finally {
+            try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
             await closeAnyDialog(ctx);
             if (source) await removeSourceThroughSettings(ctx, source.key).catch(() => undefined);
             await removeFixture(slug).catch(() => undefined);

@@ -6,7 +6,7 @@ import { t } from "../../../shared/i18n/t";
 import { COMPLETED_RECORDING_PATTERN } from "../../../shared/recording-filenames";
 import { api } from "../../../ipc/renderer/api";
 import color from "../../theme/color";
-import type { RecordingRegion } from "../../../ipc/api-param-types";
+import type { RecordingFinalizeResult, RecordingRegion } from "../../../ipc/api-param-types";
 import { fpBasename, fpDirname, fpNormalizeForCompare } from "../../core/utils/file-path";
 
 export interface RecordingResult {
@@ -15,7 +15,9 @@ export interface RecordingResult {
     mimeType: string;
     width: number;
     height: number;
-    stoppedBy: "user" | "agent" | "page-closed" | "window-close";
+    stoppedBy: "user" | "agent" | "page-closed" | "window-close" | "error";
+    /** Set when the recording is cut short or could not be renamed; the same text the user sees. */
+    warning?: string;
 }
 export interface WindowRecordingState {
     readonly status: "idle" | "ready" | "recording" | "paused";
@@ -40,6 +42,8 @@ interface Session {
     height: number;
     chunkWrites: Promise<void>;
     cancelled?: boolean;
+    /** Why recording could not go on; no later chunk is written. */
+    failure?: string;
     stopPromise?: Promise<RecordingResult>;
     elapsedMs: number;
     startedAt?: number;
@@ -156,7 +160,7 @@ class WindowRecordingModel {
             const recorder = this.current?.recorder;
             if (recorder) await new Promise<void>((resolve) => {
                 recorder.addEventListener("start", () => resolve(), { once: true });
-                // `onerror` already cancels the session; do not wait for a start that never comes.
+                // `onerror` already stops the session; do not wait for a start that never comes.
                 recorder.addEventListener("error", () => resolve(), { once: true });
             });
         } catch (error: unknown) {
@@ -177,12 +181,16 @@ class WindowRecordingModel {
             if (!event.data.size) return;
             session.chunkWrites = session.chunkWrites.then(async () => {
                 // The recorder flushes a last chunk after cancel(), when main has already dropped the session.
-                if (session.cancelled) return;
-                const bytes = new Uint8Array(await event.data.arrayBuffer());
-                await api.appendWindowRecordingChunk({ recordingId: session.id, chunk: bytes });
+                if (session.cancelled || session.failure) return;
+                try {
+                    const bytes = new Uint8Array(await event.data.arrayBuffer());
+                    await api.appendWindowRecordingChunk({ recordingId: session.id, chunk: bytes });
+                } catch (error: unknown) {
+                    this.fail(session, errMessage(error));
+                }
             });
         };
-        recorder.onerror = (event) => { app.ui.notify(t("api.recordingFailed", { error: errMessage(event) }), "error"); void this.cancel(); };
+        recorder.onerror = (event) => this.fail(session, errMessage((event as Event & { error?: unknown }).error ?? event));
         recorder.onstart = () => {
             session.startedAt = performance.now();
             this.setState({ status: "recording", elapsedMs: 0, region: session.region });
@@ -225,47 +233,84 @@ class WindowRecordingModel {
 
     async cancel(): Promise<void> {
         const session = this.current;
-        if (!session) return;
+        // A recording that is already stopping is kept: cancelling now would race the rename.
+        if (!session || session.stopPromise) return;
+        await this.discardSession(session);
+    }
+
+    /** Recording cannot go on: stop now and keep what was written. */
+    private fail(session: Session, reason: string): void {
+        if (this.current !== session || session.cancelled) return;
+        session.failure ??= reason;
+        // finish() reports; it rejects only when nothing is kept.
+        void this.stop("error").catch((_error: unknown): void => undefined);
+    }
+
+    private async discardSession(session: Session): Promise<void> {
         session.cancelled = true;
         this.current = undefined;
-        this.stopTimer();
         this.unwatchPages();
+        this.releaseCapture(session);
+        await api.cancelWindowRecording(session.id).catch((error: unknown) => app.ui.notify(t("api.recordingCouldNotRemove", { error: errMessage(error) }), "error"));
+        this.setState({ status: "idle", elapsedMs: 0 });
+    }
+
+    private releaseCapture(session: Session): void {
+        this.stopTimer();
         // `output` holds the crop canvas track, which exists before any recorder does.
         session.output.getTracks().forEach((track) => track.stop());
         session.media.getTracks().forEach((track) => track.stop());
         if (session.video) { session.video.pause(); session.video.srcObject = null; }
-        await api.cancelWindowRecording(session.id).catch((error: unknown) => app.ui.notify(t("api.recordingCouldNotRemove", { error: errMessage(error) }), "error"));
+    }
+
+    private endSession(): void {
+        this.current = undefined;
+        this.unwatchPages();
         this.setState({ status: "idle", elapsedMs: 0 });
     }
 
     private async finish(session: Session, stoppedBy: RecordingResult["stoppedBy"]): Promise<RecordingResult> {
         const recorder = session.recorder;
-        if (!recorder) { await this.cancel(); throw new Error("Recording has not started."); }
+        if (!recorder) { await this.discardSession(session); throw new Error("Recording has not started."); }
         this.pauseElapsed(session);
-        let path: string;
+        if (recorder.state !== "inactive") await new Promise<void>((resolve) => {
+            recorder.addEventListener("stop", () => resolve(), { once: true });
+            recorder.addEventListener("error", () => resolve(), { once: true });
+            try { recorder.stop(); } catch (error: unknown) { session.failure ??= errMessage(error); resolve(); }
+        });
+        await session.chunkWrites;
+        this.releaseCapture(session);
+        let saved: RecordingFinalizeResult;
         try {
-            if (recorder.state !== "inactive") await new Promise<void>((resolve, reject) => {
-                recorder.addEventListener("stop", () => resolve(), { once: true });
-                recorder.addEventListener("error", () => reject(new Error("MediaRecorder failed to stop.")), { once: true });
-                recorder.stop();
-            });
-            await session.chunkWrites;
-            session.media.getTracks().forEach((track) => track.stop());
-            session.output.getTracks().forEach((track) => track.stop());
-            if (session.video) { session.video.pause(); session.video.srcObject = null; }
-            this.stopTimer();
             const extension = session.mimeType?.includes("mp4") ? "mp4" : "webm";
-            path = await api.finalizeWindowRecording({ recordingId: session.id, extension });
+            saved = await api.finalizeWindowRecording({ recordingId: session.id, extension });
         } catch (error: unknown) {
+            // Main could not be asked: nothing is deleted here.
+            this.endSession();
             app.ui.notify(t("api.recordingCouldNotFinish", { error: errMessage(error) }), "error");
-            await this.cancel();
             throw error;
         }
-        const result: RecordingResult = { path, durationMs: session.elapsedMs, mimeType: session.mimeType ?? "video/webm", width: session.width, height: session.height, stoppedBy };
+        const failure = session.failure ?? saved.writeError;
+        if (!saved.path) {
+            this.endSession();
+            const message = t("api.recordingNothingKept", { error: failure ?? "no data" });
+            app.ui.notify(message, "error");
+            throw new Error(message);
+        }
+        const partial = !COMPLETED_RECORDING_PATTERN.test(fpBasename(saved.path));
+        const warning = partial
+            ? t("api.recordingKeptPartial", { error: [failure, saved.renameError].filter(Boolean).join("; "), path: saved.path })
+            : failure ? t("api.recordingCutShort", { error: failure, path: saved.path }) : undefined;
+        const result: RecordingResult = {
+            path: saved.path, durationMs: session.elapsedMs, mimeType: session.mimeType ?? "video/webm",
+            width: session.width, height: session.height, stoppedBy, ...(warning ? { warning } : {}),
+        };
         this.current = undefined;
         this.unwatchPages();
         this.setState({ status: "idle", elapsedMs: 0, last: result });
-        if (session.openPlayer) await pages.openPath(path);
+        if (warning) app.ui.notify(warning, "warning", { persistent: true });
+        // Closing an unsaved recording in the player deletes it, so one with a warning does not open there.
+        else if (session.openPlayer) await pages.openPath(saved.path);
         return result;
     }
 

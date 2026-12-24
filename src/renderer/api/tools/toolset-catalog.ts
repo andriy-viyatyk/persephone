@@ -4,7 +4,7 @@ import type { CatalogInstallResult } from "../catalog/catalog-item-kind";
 import { catalogLifecycles } from "../catalog/catalog-lifecycles";
 import { toolsetOnDemandCatalog } from "../catalog/on-demand-catalog";
 
-export type ToolsetCatalogRemoveResult = { removed: true; id: string } | { removed: false; reason: "cancelled" };
+export type ToolsetCatalogRemoveResult = { removed: true; id: string; folderKept?: boolean } | { removed: false; reason: "cancelled" };
 
 export interface ToolsetCatalog {
     readonly kind: "toolset";
@@ -25,7 +25,8 @@ export const toolsetCatalog: ToolsetCatalog = {
     update: (id) => catalogLifecycles.toolset.update(id),
     uninstall: async (id) => {
         const result = await catalogLifecycles.toolset.uninstall(id);
-        return result.removed === true ? { removed: true, id: result.id } : result;
+        if (result.removed !== true) return result;
+        return { removed: true, id: result.id, ...(result.folderKept ? { folderKept: true } : {}) };
     },
     review: (id, sourceKey) => catalogLifecycles.toolset.review(id, sourceKey),
     publish: (id) => catalogLifecycles.toolset.publish(id),

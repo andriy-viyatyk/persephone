@@ -67,6 +67,8 @@ export interface IContentPipe {
     stat(options?: { signal?: AbortSignal }): Promise<IProviderStat>;
     /** Read as text — readBinary() then decode using detected encoding (auto-detected on first read, defaults to UTF-8). */
     readText(options?: { signal?: AbortSignal }): Promise<string>;
+    /** `readText()` with the encoding used. `exact` is false when bytes that are not text in it show as U+FFFD. */
+    readDecoded(options?: { signal?: AbortSignal }): Promise<{ content: string; encoding: string; exact: boolean }>;
     /** Write binary content — reverse-piped through transformers back to provider.
      *  Throws if `!writable`. Check `writable` before calling. */
     writeBinary(data: Buffer): Promise<void>;

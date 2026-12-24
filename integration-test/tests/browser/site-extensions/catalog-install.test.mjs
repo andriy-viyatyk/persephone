@@ -118,6 +118,17 @@ async function cleanup(ctx, state) {
     catch (error) { ctx.log(`US-2418 cleanup could not restore site-extensions.path: ${String(error)}`); }
 }
 
+/** A path as it may be spelled in a message: one kind of separator, one case. */
+const spelled = (value) => value.replaceAll("\\", "/").toLowerCase();
+
+/** Start a removal and return the question it asks. */
+async function removalQuestion(ctx, id) {
+    const pending = await ctx.call("siteExtensions.remove", [id], { dialog: true });
+    ctx.expect(pending?.pending).toBe(true);
+    await waitDialog(ctx, "Remove site extension");
+    return ctx.callText("dialogs[0].message", undefined, { dialog: true });
+}
+
 function registryPath(ctx, sourceKey) {
     const data = path.dirname(path.dirname(path.dirname(repoPathFor(ctx, sourceKey))));
     return path.join(data, "installedSiteExtensions.json");
@@ -164,7 +175,11 @@ export default [
             ctx.expect(status).toBe("catalog-ready");
             await closeBrowserPage(ctx, page);
             page = undefined;
-            await removeExtension(ctx, id);
+            const question = await removalQuestion(ctx, id);
+            ctx.expect(question).toContain("Permanently");
+            ctx.expect(spelled(question)).toContain(spelled(installedFolder));
+            await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
+            await ctx.waitFor((active) => active.app.siteExtensions.list(), (items) => !items.some((item) => item.id === id));
             state.removed.add(id);
             ctx.expect(await ctx.app.fs.exists(installedFolder)).toBe(false);
             await ctx.waitFor(async () => (await readRefs(catalog.repo)).some((ref) => ref.startsWith("refs/persephone/installed/")), (present) => present === false);
@@ -176,7 +191,49 @@ export default [
                 (items) => items.find((item) => item.id === id)?.trustState === "untrusted");
             ctx.expect(recreated.requiresTrust).toBe(true);
         } finally {
+            try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
             await closeBrowserPage(ctx, page);
+            await cleanup(ctx, state);
+        }
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2544 an installed record without origin keeps the folder, and the local extension then deletes it", async (ctx) => {
+        const state = await begin(ctx, "older-record");
+        const id = uniqueId("older");
+        state.ids.add(id);
+        try {
+            const catalog = await addCatalog(ctx, state, "older", id);
+            await ctx.app.siteExtensions.catalog.refresh();
+            await confirmedCall(ctx, "siteExtensions.catalog.install", [id], "Install site extension?", INSTALL_BUTTON);
+            await ctx.waitFor((active) => active.app.siteExtensions.list(), (items) => items.some((item) => item.id === id && item.trustState === "trusted"));
+            const folder = path.join(state.folder, id);
+            const registry = registryPath(ctx, catalog.source.key);
+            const readRecords = async () => JSON.parse(await readFile(registry, "utf8"));
+            const older = (await readRecords()).map((record) => {
+                if (record.id !== id) return record;
+                const { origin, ...rest } = record;
+                return rest;
+            });
+            await writeFile(registry, JSON.stringify(older, null, 2), "utf8");
+            await ctx.restartApp();
+
+            const first = await removalQuestion(ctx, id);
+            ctx.expect(first).toContain("stays");
+            ctx.expect(spelled(first)).toContain(spelled(folder));
+            await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });
+            await ctx.waitFor(async () => (await readRecords()).some((record) => record.id === id), (present) => present === false);
+            ctx.expect(await ctx.app.fs.exists(path.join(folder, "manifest.json"))).toBe(true);
+            await ctx.waitFor((active) => active.app.siteExtensions.list(),
+                (items) => items.find((item) => item.id === id)?.trustState === "untrusted");
+
+            const second = await removalQuestion(ctx, id);
+            ctx.expect(second).toContain("Permanently");
+            ctx.expect(spelled(second)).toContain(spelled(folder));
+            await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
+            await ctx.waitFor((active) => active.app.fs.exists(folder), (exists) => exists === false);
+            state.removed.add(id);
+        } finally {
+            try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
             await cleanup(ctx, state);
         }
     }, { requires: ["launch", "git"] }),

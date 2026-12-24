@@ -131,6 +131,8 @@ editor when available, or the guide contents otherwise.
 - If the file changed on disk after you opened or last saved it, saving asks first: **Overwrite**, **Reload**
   (in the Text Editor, Undo brings your text back), **Compare** (both side by side) or **Cancel**
 - If the file's encoding cannot hold some characters of your text, saving offers **Save as UTF-8**
+- If a file holds bytes that are not valid text in its encoding, they show as `�`, and the first save that
+  would replace them asks **File Was Not Read Exactly**; use Save As to keep the original
 - A background save (for example a board you are not looking at) asks nothing: a notification says the file
   **was not saved**, and clicking it saves with the question
 - Unsaved changes survive a restart, whatever the file's encoding, also for files inside archives and for

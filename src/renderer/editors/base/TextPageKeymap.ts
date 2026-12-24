@@ -1,6 +1,5 @@
 import type { EditorModelInstance as EditorModel } from "./EditorModel";
 import { runPageScript } from "../../scripting/run-page-script";
-import { saveScriptToLibrary } from "../../scripting/script-library-actions";
 
 export class TextPageKeymap {
     constructor(
@@ -20,9 +19,7 @@ export class TextPageKeymap {
             if (panelFocused && state.dirty && !event.shiftKey && !event.altKey) {
                 event.preventDefault();
                 event.stopPropagation();
-                void saveScriptToLibrary(state, host.state.get().language, (update) => {
-                    host.script.state.update(update);
-                });
+                void host.script.save(host.state.get().language);
                 return;
             }
             if (this.boardCompatible) return;

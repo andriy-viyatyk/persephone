@@ -22,24 +22,51 @@ export async function askSaveProblem(model: TextFileModel, problem: SaveProblem)
         return answer === DialogButton.saveAsUtf8 ? "utf8" : "cancel";
     }
 
-    const lines: string[] = [];
-    const buttons: string[] = [DialogButton.overwrite];
-    if (problem.kind === "unreadable") {
-        lines.push(t("editors.sourceUnreadableMessage", { title, reason: problem.reason }), "",
-            t("editors.overwriteHint"));
-    } else {
-        lines.push(t(problem.kind === "changed" ? "editors.sourceChangedMessage" : "editors.sourceDiffersMessage",
-            { title }), "", t("editors.overwriteHint"), t("editors.reloadHint"));
-        buttons.push(DialogButton.reload);
-        // A locked disk text cannot be compared with an unlocked document.
-        const comparable = !(model.state.get().password && !problem.disk.password
-            && shell.encryption.isEncrypted(problem.disk.content));
-        if (comparable && model.page?.documentPages?.canCompareWithDisk(model)) {
-            lines.push(t("editors.compareHint"));
-            buttons.push(DialogButton.compare);
-        }
+    if (problem.kind === "inexact") {
+        const answer = await ui.confirm(
+            t("editors.inexactMessage", { title, encoding: problem.encoding }),
+            {
+                title: t("editors.inexactTitle"),
+                buttons: [DialogButton.overwrite, DialogButton.cancel],
+                defaultButton: DialogButton.cancel,
+            },
+        );
+        return answer === DialogButton.overwrite ? "overwrite" : "cancel";
     }
-    buttons.push(DialogButton.cancel);
+
+    if (problem.kind === "unreadable") {
+        return askOverConflict(
+            [t("editors.sourceUnreadableMessage", { title, reason: problem.reason }), "", t("editors.overwriteHint")],
+            [DialogButton.overwrite],
+        );
+    }
+    // A locked disk text cannot be compared with an unlocked document.
+    const comparable = !(model.state.get().password && !problem.disk.password
+        && shell.encryption.isEncrypted(problem.disk.content));
+    return askSourceChanged(
+        title,
+        problem.kind === "changed" ? "editors.sourceChangedMessage" : "editors.sourceDiffersMessage",
+        comparable && !!model.page?.documentPages?.canCompareWithDisk(model),
+    );
+}
+
+/** The question before a save over a file that holds another text than the one that was read. */
+export async function askSourceChanged(
+    title: string,
+    message: "editors.sourceChangedMessage" | "editors.sourceDiffersMessage",
+    canCompare = false,
+): Promise<SaveChoice> {
+    const lines = [t(message, { title }), "", t("editors.overwriteHint"), t("editors.reloadHint")];
+    const buttons: string[] = [DialogButton.overwrite, DialogButton.reload];
+    if (canCompare) {
+        lines.push(t("editors.compareHint"));
+        buttons.push(DialogButton.compare);
+    }
+    return askOverConflict(lines, buttons);
+}
+
+async function askOverConflict(lines: string[], choices: string[]): Promise<SaveChoice> {
+    const buttons = [...choices, DialogButton.cancel];
     const answer = await ui.confirm(lines.join("\n"), {
         title: t("editors.sourceChangedTitle"), buttons, defaultButton: DialogButton.cancel,
     });

@@ -17,6 +17,7 @@ import {
 } from "./types";
 import { errMessage } from "../../../shared/utils";
 import { SerialQueue } from "../../../shared/serial-queue";
+import { fpBasename } from "../../core/utils/file-path";
 
 // =============================================================================
 // BoardEnvStore.
@@ -180,6 +181,14 @@ class BoardEnvStore {
             if (generation !== this.generation || path !== (settings.get("board-vars.file") || "").trim()) {
                 await model.dispose();
                 return { status: "not-configured" };
+            }
+            // restore() swallows a failed read; an unread file is not an empty one, so no model is kept.
+            if (model.source.unread) {
+                await model.dispose();
+                return {
+                    status: "error",
+                    message: `The board environment variables file ${fpBasename(path)} could not be read. Try again.`,
+                };
             }
             this.resetModelOnly();
             this.model = model;

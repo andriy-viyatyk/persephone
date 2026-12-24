@@ -1,3 +1,23 @@
+## EPIC-270 — Files are not lost (code review round two)
+
+Completed 2026-12-24. Roadmap item 0.1 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): EDT2-B1, EDT2-B2, CORE2-B1, CORE2-B3,
+CORE2-B5, EDC2-B1, NAV2-B1, NAV2-B2, CAT2-B6, CAT2-B10, SCR2-B1, MAIN2-B6, with EDT2-1, CORE2-1 and SCR2-2. `fs.removeDir` never follows a junction,
+and a lint rule forbids recursive `rmSync`; `copy-files.ts` plans a copy or move before it runs; `TextFileIOModel.setSource` is the one writer of a
+document's source; text that was not decoded exactly asks before a save; board settings are a `WatchedDataFile`; an install record knows whether
+its folder was published in place; a failed recording is kept. No bridge change; 19 new or changed messages in every pack.
+Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and rewritten UI tests run one by one, all
+passed; the full suite has not run on this code. [Epic doc](EPIC-270.md).
+
+- [x] US-2538: permanent delete keeps what junctions point to.
+- [x] US-2539: one owner for local copy and move.
+- [x] US-2540: one place that changes the source of a text document.
+- [x] US-2541: text that was not decoded exactly asks before a save.
+- [x] US-2542: a column changed to "number" keeps every value.
+- [x] US-2543: unread board settings and variables are not empty.
+- [x] US-2544: board and catalog item folders are kept until they may go.
+- [x] US-2545: the library script of the panel gets one owner.
+- [x] US-2546: a recording survives a failed last step.
+
 ## EPIC-269 — Editor bugs the roadmap missed
 
 Completed 2026-12-23. Nine bugs of the [2026-12-21 code review](../reviews/code-review-2026-12-21.md) that no epic had picked up (EDC-B6, B7, B10,

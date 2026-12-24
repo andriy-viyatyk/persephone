@@ -27,11 +27,11 @@ const recordingMembers: readonly IAiMember[] = [
     { name: "start", kind: "method", signature: "start({ region: 'window' | 'page' | 'editor', openPlayer?, hideStatusChrome? }) -> null", summary: "Start recording at once." },
     { name: "pause", kind: "method", signature: "pause()", summary: "Pause the recording." },
     { name: "resume", kind: "method", signature: "resume()", summary: "Resume the recording." },
-    { name: "stop", kind: "method", signature: "stop() -> { path, durationMs, mimeType, width, height, stoppedBy }", summary: "Finish and return the temporary file." },
+    { name: "stop", kind: "method", signature: "stop() -> { path, durationMs, mimeType, width, height, stoppedBy, warning? }", summary: "Finish and return the temporary file." },
     { name: "cancel", kind: "method", signature: "cancel()", summary: "Discard the unfinished recording." },
     { name: "state", kind: "property", summary: "Status, elapsed time, region and latest result." },
 ];
-const recordingHelp = `Video only. The file stays in a temporary recordings folder for seven days: copy the returned path elsewhere to keep it. No player opens unless openPlayer: true; closing that player without Save as… deletes the file. hideStatusChrome: true hides the recording controls and the MCP indicator until stop, cancel or an error. A recording the user stopped is still returned by the next stop() until another recording starts.`;
+const recordingHelp = `Video only. The file stays in a temporary recordings folder for seven days: copy the returned path elsewhere to keep it. No player opens unless openPlayer: true; closing that player without Save as… deletes the file. hideStatusChrome: true hides the recording controls and the MCP indicator until stop, cancel or an error. A recording the user stopped is still returned by the next stop() until another recording starts. When writing fails the recording stops itself, the file is kept, and the result has \`warning\`.`;
 
 export function describeWindowScreen(_instance: unknown): IAiVisionDescriptor {
     const instance = _instance as IWindowScreen;

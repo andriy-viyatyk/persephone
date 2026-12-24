@@ -8,15 +8,14 @@
 import type { ITreeProvider } from "../../api/types/io.tree";
 import { api } from "../../../ipc/renderer/api";
 import { ui } from "../../api/ui";
-import { copyPathsInto, isAlreadyInFolder } from "../../api/copy-files";
-import { fpBasename } from "../../core/utils/file-path";
+import { isAlreadyInFolder } from "../../api/copy-files";
 import { t } from "../../../shared/i18n/t";
 import { isLinux } from "../../../shared/platform";
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
-import { errMessage } from "../../../shared/utils";
 import type { ClipboardFileList } from "../../../ipc/clipboard-ipc";
 import { writeLocalTreeClipboard } from "./tree-clipboard";
-import { confirmOverwriteClashes, itemsToBring } from "./tree-drop-actions";
+import { itemsToBring } from "./tree-drop-actions";
+import { transferLocalFiles } from "./local-file-actions";
 
 /** Put N files/folders on the OS clipboard (Windows Explorer can paste them).
  *  `cut: true` marks them for move — pasting (here or in Explorer) relocates them. */
@@ -53,44 +52,26 @@ export async function pasteOsClipboardInto(
     }
     const move = clip.dropEffect === "cut";
 
-    // Collision confirm BEFORE the progress overlay (same wording as the
-    // drag-drop import in TreeProviderViewModel.importFiles).
     const paths = itemsToBring(clip.paths, (path) => isAlreadyInFolder(path, targetDir));
     if (!paths.length) return false;
-    if (!await confirmOverwriteClashes(provider, targetDir, paths.map((path) => fpBasename(path)), "items")) return false;
-
-    const progress = await ui.createProgress(move
-        ? t("menus.movingProgressTitle")
-        : t("menus.copyingProgressTitle"));
-    try {
-        const result = await progress.show(
-            copyPathsInto(paths, targetDir, {
-                move,
-                onProgress: (done, total, name) => {
-                    progress.label = move
-                        ? t("menus.movingProgress", { done, total, name })
-                        : t("menus.copyingProgress", { done, total, name });
-                },
-            }),
-        );
-        if (result.errors.length) {
-            const shown = result.errors.slice(0, 5).join("\n");
-            const remaining = result.errors.length - 5;
-            ui.notify(remaining > 0
-                ? t("menus.itemsCouldNotBePastedWithMore", { errors: shown, count: remaining } as never)
-                : t("menus.itemsCouldNotBePasted", { errors: shown }), "warning");
-        } else if (move) {
-            // Cut clipboard fully consumed — clear it so a second paste
-            // doesn't fail on the now-moved sources (Explorer behavior).
-            const current = isLinux ? await api.clipboardReadFilePaths() : clip;
-            if (!isLinux || (current.dropEffect === clip.dropEffect &&
-                current.paths.length === clip.paths.length &&
-                current.paths.every((filePath, index) => filePath === clip.paths[index]))) {
-                await api.clipboardWriteFilePaths([], false);
-            }
+    const result = await transferLocalFiles({
+        provider,
+        sources: paths,
+        targetDir,
+        wording: "items",
+        report: "pasted",
+        ask: async () => move,
+    });
+    if (!result) return false;
+    if (result.move && !result.failed) {
+        // Cut clipboard fully consumed — clear it so a second paste
+        // doesn't fail on the now-moved sources (Explorer behavior).
+        const current = isLinux ? await api.clipboardReadFilePaths() : clip;
+        if (!isLinux || (current.dropEffect === clip.dropEffect &&
+            current.paths.length === clip.paths.length &&
+            current.paths.every((filePath, index) => filePath === clip.paths[index]))) {
+            await api.clipboardWriteFilePaths([], false);
         }
-    } catch (err) {
-        ui.notify(errMessage(err, t("menus.failedToPaste")), "warning");
     }
     return true;
 }

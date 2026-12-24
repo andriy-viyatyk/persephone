@@ -32,22 +32,38 @@ export async function installGitBoardRelease(args: {
     if (await fs.exists(args.root)) throw new Error(t("board.gitTargetFolderExists", { path: args.root }));
     const result = await api.installGitBoard({ sourceKey: args.sourceKey, boardId: args.boardId,
         root: args.root, ref: { kind: "release", version: args.version, expectedCommit: args.expectedCommit } });
-    if (result.commit !== args.expectedCommit) throw new Error(t("board.gitInstallTargetMismatch"));
-    const manifest = await readBoardManifest(args.root);
-    if (!manifest || manifest.version !== result.version || result.version !== args.version) {
-        throw new Error(t("board.gitManifestMismatch"));
+    let entry: InstalledBoardEntry;
+    try {
+        if (result.commit !== args.expectedCommit) throw new Error(t("board.gitInstallTargetMismatch"));
+        const manifest = await readBoardManifest(args.root);
+        if (!manifest || manifest.version !== result.version || result.version !== args.version) {
+            throw new Error(t("board.gitManifestMismatch"));
+        }
+        const tag = args.tag && parseCatalogReleaseTag(args.tag, [args.boardId])?.version === result.version
+            ? args.tag : releaseTag(args.sourceKey, args.boardId, result.version, result.commit);
+        if (!tag) throw new Error(t("board.gitReleaseUnavailable"));
+        entry = { id: args.boardId, root: args.root, version: result.version, installedAt: Date.now(),
+            source: args.sourceKey, tag, commit: result.commit, treeHash: result.treeHash, path: result.path };
+        const lateConflict = await installedBoardConflictMessage(args.boardId);
+        if (lateConflict) throw new Error(lateConflict);
+        await boardInstallRegistry.load();
+        await boardInstallRegistry.record(entry);
+    } catch (error) {
+        await removeFailedCheckout(args);
+        throw error;
     }
-    const tag = args.tag && parseCatalogReleaseTag(args.tag, [args.boardId])?.version === result.version
-        ? args.tag : releaseTag(args.sourceKey, args.boardId, result.version, result.commit);
-    if (!tag) throw new Error(t("board.gitReleaseUnavailable"));
-    const entry: InstalledBoardEntry = { id: args.boardId, root: args.root, version: result.version,
-        installedAt: Date.now(), source: args.sourceKey, tag, commit: result.commit, treeHash: result.treeHash, path: result.path };
-    const lateConflict = await installedBoardConflictMessage(args.boardId);
-    if (lateConflict) throw new Error(lateConflict);
-    await boardInstallRegistry.load();
-    await boardInstallRegistry.record(entry);
-    await afterInstalledBoardChanged(args.root);
+    // The install has happened: a failed refresh does not undo it.
+    try { await afterInstalledBoardChanged(args.root); }
+    catch (error) { console.warn(`Could not refresh after installing ${args.boardId}: ${errMessage(error)}`); }
     return entry;
+}
+
+/** Remove what main has just checked out, when it cannot be recorded. Never replaces the first error. */
+async function removeFailedCheckout({ sourceKey, boardId, root }: { sourceKey: string; boardId: string; root: string }): Promise<void> {
+    try { await fs.removeDir(root, true); }
+    catch (error) { console.warn(`Could not remove the failed install at ${root}: ${errMessage(error)}`); }
+    try { await api.dropGitBoardIndex({ sourceKey, boardId, root }); }
+    catch (error) { console.warn(`Could not drop the Git index of a failed install: ${errMessage(error)}`); }
 }
 
 export async function reconcileGitBoard(entry: InstalledBoardEntry): Promise<InstalledBoardEntry> {

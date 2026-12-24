@@ -1,4 +1,4 @@
-import type { CatalogInstallRecord } from "../../../shared/catalog/catalog-install";
+import type { CatalogFolderRemoval, CatalogInstallRecord } from "../../../shared/catalog/catalog-install";
 import { siteExtensionCatalogKind } from "../../../shared/catalog/catalog-kinds";
 import type { OnDemandCatalogEntry, OnDemandCatalogRelease } from "../../../shared/catalog/catalog-result";
 import { t } from "../../../shared/i18n/t";
@@ -12,13 +12,16 @@ import { siteExtensionStore, type SiteExtensionRecord } from "../site-extensions
 import type { CatalogItemKind, CatalogUpdateCandidate } from "./catalog-item-kind";
 
 /** The removal question of a site extension, with or without a catalog record. */
-export async function askSiteExtensionRemoval(name: string): Promise<boolean> {
+export async function askSiteExtensionRemoval(name: string, folder: string, removal: CatalogFolderRemoval): Promise<boolean> {
+    const messageKey = removal === "delete" ? "api.removeSiteExtensionConfirmation"
+        : removal === "keep-published" ? "tools.catalogRemoveKeepPublished" : "tools.catalogRemoveKeepUnknown";
+    const confirm = removal === "delete" ? DialogButton.delete : DialogButton.remove;
     const choice = await showConfirmationDialog({
         title: t("api.removeSiteExtensionTitle"),
-        message: t("api.removeSiteExtensionConfirmation", { name }),
-        buttons: [dialogButton(DialogButton.delete), dialogButton(DialogButton.cancel)],
+        message: t(messageKey, { name, path: folder }),
+        buttons: [dialogButton(confirm), dialogButton(DialogButton.cancel)],
     });
-    return choice === DialogButton.delete;
+    return choice === confirm;
 }
 
 function permissionSetsMatch(record: SiteExtensionRecord, release: OnDemandCatalogRelease): boolean {
@@ -108,9 +111,10 @@ export const siteExtensionCatalogItem: CatalogItemKind<SiteExtensionRecord> = {
     checkInstalled,
     grantTrust: (record, installed) => siteExtensionTrust.trust(record.id, installed.hosts, installed.fetchHosts, installed.requestRules),
     confirmUpdate,
-    confirmRemove: async (record) => {
+    confirmRemove: async (record, removal) => {
         const listing = (await siteExtensionStore.list()).find((entry) => entry.id === record.id);
-        return askSiteExtensionRemoval(listing && listing.status !== "invalid" ? listing.name : record.id);
+        const name = listing && listing.status !== "invalid" ? listing.name : record.id;
+        return askSiteExtensionRemoval(name, record.root, removal);
     },
     revokeTrust: async (record) => {
         await siteExtensionTrust.load();

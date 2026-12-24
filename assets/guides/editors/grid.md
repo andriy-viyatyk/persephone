@@ -118,7 +118,9 @@ four-space indentation.
 In JSON and JSONL, a number too large or too precise for an ordinary number (for example a 20-digit id)
 is kept and edited as typed; a decimal of up to 17 significant digits is treated as an ordinary number.
 In a number column, invalid or emptied input writes `0` and **Delete** clears the cell to `null`, also
-for these numbers. Changing the column's type in **Edit Columns** converts them like any other value.
+for these numbers. Changing a column's type to number in **Edit Columns** converts only values that are a
+decimal number as a whole; other values (also codes such as `007`) stay as they are, and Persephone
+asks first, with their count. Large numbers stay exact.
 
 Use **Search** to find text across cells. Column-header filters use an options checklist by default;
 choose **Text** for a column in **Edit Columns** to filter with **contains**, **equals**, **starts

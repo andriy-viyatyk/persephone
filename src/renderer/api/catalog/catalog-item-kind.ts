@@ -1,10 +1,10 @@
-import type { CatalogInstallRecord } from "../../../shared/catalog/catalog-install";
+import type { CatalogFolderRemoval, CatalogInstallRecord } from "../../../shared/catalog/catalog-install";
 import type { OnDemandCatalogKindDescription } from "../../../shared/catalog/catalog-kind";
 import type { OnDemandCatalogEntry, OnDemandCatalogKind, OnDemandCatalogRelease } from "../../../shared/catalog/catalog-result";
 import type { MessageKey } from "../../../shared/i18n/en";
 
 export type CatalogInstallResult = { installed: true; id: string; version: string } | { installed: false; reason: "cancelled" };
-export type CatalogRemoveResult = { removed: true; id: string; revokedTrust: boolean } | { removed: false; reason: "cancelled" };
+export type CatalogRemoveResult = { removed: true; id: string; revokedTrust: boolean; folderKept: boolean } | { removed: false; reason: "cancelled" };
 export interface CatalogUpdateCandidate { record: CatalogInstallRecord; release: OnDemandCatalogRelease; sourceName: string; }
 
 /** What differs between the on-demand catalog kinds; `CatalogItemLifecycle` owns the flows. */
@@ -29,7 +29,7 @@ export interface CatalogItemKind<Checked = unknown> {
     grantTrust(record: CatalogInstallRecord, checked: Checked): Promise<void>;
     confirmUpdate(candidate: CatalogUpdateCandidate): Promise<boolean>;
     /** Asks and re-checks; false means cancelled. */
-    confirmRemove(record: CatalogInstallRecord): Promise<boolean>;
+    confirmRemove(record: CatalogInstallRecord, removal: CatalogFolderRemoval): Promise<boolean>;
     /** True when a grant was removed. */
     revokeTrust(record: CatalogInstallRecord): Promise<boolean>;
     /** The kind's own list. */

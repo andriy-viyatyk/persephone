@@ -205,11 +205,18 @@ export default [
             await ctx.app.pages.showToolsHubPage({ tab: "tools" });
             const removeSelector = '[data-name="catalog-toolset-remove-' + id + '"]';
             await ctx.waitFor((active) => active.app.window.screen.evaluate("() => Boolean(document.querySelector(" + JSON.stringify(removeSelector) + "))"), Boolean);
+            // Publishing, releasing and updating do not change who made the folder, so removing keeps it.
+            const finalRecord = JSON.parse(await readFile(path.join(data, "installedToolsets.json"), "utf8")).find((record) => record.id === id);
+            ctx.expect(finalRecord.origin).toBe("published");
             await ctx.call("window.screen.click", [removeSelector], { dialog: true });
             await ctx.waitFor((active) => active.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (title) => title === "Remove toolset?", { dialog: true });
-            await ctx.call("dialogs[0].click", ["Delete"], { dialog: true });
-            await ctx.waitFor((active) => active.app.fs.exists(root), (exists) => exists === false);
+            await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });
+            await ctx.waitFor(async () => JSON.parse(await readFile(path.join(data, "installedToolsets.json"), "utf8")).some((record) => record.id === id),
+                (present) => present === false, { timeout: 15000 });
+            ctx.expect(await ctx.app.fs.exists(path.join(root, "tools-manifest.json"))).toBe(true);
+            ctx.expect(await ctx.app.fs.exists(path.join(root, "fixture.js"))).toBe(true);
         } finally {
+            try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
             await closeAnyDialog(ctx);
             if (source) await removeSourceThroughSettings(ctx, source.key).catch(() => undefined);
             await removeFixture(slug).catch(() => undefined);

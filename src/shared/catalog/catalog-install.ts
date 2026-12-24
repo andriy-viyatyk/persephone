@@ -1,5 +1,9 @@
+import { resolvedPathCompareKey } from "../path-containment";
 import type { CatalogCheckoutRef, CatalogInstallRef } from "./catalog-checkout";
 import type { OnDemandCatalogKind } from "./catalog-result";
+
+/** Who made the folder of an item: a catalog install, or the author who published it in place. */
+export type CatalogInstallOrigin = "installed" | "published";
 
 /** One installed on-demand catalog item, in the format of the installed-items files. */
 export interface CatalogInstallRecord {
@@ -12,6 +16,22 @@ export interface CatalogInstallRecord {
     ref: CatalogInstallRef;
     commit: string;
     treeHash: string;
+    /** Absent in a record written by an older version. */
+    origin?: CatalogInstallOrigin;
+}
+
+export type CatalogFolderRemoval = "delete" | "keep-published" | "keep-unknown";
+
+/** What removing an item does with its folder. `toolsFolder` is where toolset installs go. */
+export function catalogFolderRemoval(record: CatalogInstallRecord, toolsFolder: string): CatalogFolderRemoval {
+    if (record.origin === "installed") return "delete";
+    if (record.origin === "published") return "keep-published";
+    if (record.origin !== undefined) return "keep-unknown";
+    // Only publishing in place writes a branch ref.
+    if (record.ref.kind === "branch") return "keep-published";
+    if (record.kind !== "toolset") return "keep-unknown";
+    const root = resolvedPathCompareKey(record.root);
+    return root.slice(0, root.lastIndexOf("/")) === resolvedPathCompareKey(toolsFolder) ? "delete" : "keep-published";
 }
 
 export interface CatalogInstallSnapshot {
@@ -38,7 +58,7 @@ export function sameCatalogInstall(a?: CatalogInstallRecord, b?: CatalogInstallR
     if (!a || !b) return a === b;
     return a.kind === b.kind && a.id === b.id && a.sourceKey === b.sourceKey && a.root === b.root
         && a.path === b.path && a.version === b.version && a.commit === b.commit && a.treeHash === b.treeHash
-        && sameRef(a.ref, b.ref);
+        && a.origin === b.origin && sameRef(a.ref, b.ref);
 }
 
 function sameRef(a: CatalogInstallRef, b: CatalogInstallRef): boolean {

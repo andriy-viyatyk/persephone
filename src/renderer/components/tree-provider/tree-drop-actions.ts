@@ -9,9 +9,8 @@
 
 import type { IFileLink, ILink, ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
 import { ui } from "../../api/ui";
-import { copyPathsInto, isAlreadyInFolder } from "../../api/copy-files";
-import { fpBasename, fpDirname, fpIsInside } from "../../core/utils/file-path";
-import { hrefCompareKey } from "../../../shared/path-containment";
+import { isAlreadyInFolder } from "../../api/copy-files";
+import { fpDirname } from "../../core/utils/file-path";
 import { pruneNestedItems } from "./plural-actions";
 import { isLinkCategory, isTransferOntoItself, treeActionPolicy, treeLinkCapability, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
@@ -24,11 +23,12 @@ import { showTextDialog } from "../../api/dialogs/TextDialog";
 import { createProgress } from "../../uikit/Progress/progressModel";
 import type { TreeDropMode } from "./tree-drop-mode";
 import { createOsTreeDropProvider, osTreeDropRoot, resolveOsTreeDropItem } from "./tree-drop-os-source";
+import { confirmOverwriteClashes, transferLocalFiles } from "./local-file-actions";
 
 /**
  * Where a drop lands.
  *
- * `path` is what gets passed to `provider.list` and `copyPathsInto`, and its exact flavor
+ * `path` is what gets passed to `provider.list` and `planCopy`, and its exact flavor
  * is the provider's **list path** (the archive provider's inner path, not its
  * `archive.zip!inner` href). Every action here, including `dropOsFilesInto`, receives it. The
  * category-href flavour used by `importFilesInto` / `importLinksInto` lives in `TreeDropTarget`.
@@ -114,24 +114,19 @@ export async function copyLocalItemsInto(provider: ITreeProvider, sourceItems: I
     if (!treeActionPolicy(provider).localFilesystem) return false;
     const items = itemsToBring(sourceItems, (item) => isAlreadyInFolder(item.href, target.path));
     if (!items.length) return false;
-    const button = await ui.confirm(t("dialogs.treeTransferLocalCopyConfirm", {
-        countLabel: t("dialogs.treeTransferItemCount", { count: items.length }), target: target.title,
-    }), { title: t("dialogs.treeTransferTitle"), buttons: [DialogButton.copy, DialogButton.cancel] });
-    if (button !== DialogButton.copy) return true;
-    if (!await confirmOverwriteClashes(provider, target.path, items.map((item) => fpBasename(item.href)), "items")) return true;
-    const progress = await ui.createProgress(t("menus.copyingProgressTitle"));
-    try {
-        const result = await progress.show(copyPathsInto(items.map((item) => item.href), target.path, {
-            move: false,
-            onProgress: (done, total, name) => { progress.label = t("menus.copyingProgress", { done, total, name }); },
-        }));
-        if (result.errors.length) await showTextDialog({
-            title: t("dialogs.treeTransferResultsTitle"), text: result.errors.join("\n"), readOnly: true,
-            options: { wordWrap: "on", minimap: false },
-        });
-    } catch (error: unknown) {
-        ui.notify(errMessage(error, t("menus.failedToCopy")), "warning");
-    }
+    await transferLocalFiles({
+        provider,
+        sources: items.map((item) => item.href),
+        targetDir: target.path,
+        wording: "items",
+        report: "results-dialog",
+        ask: async (count) => {
+            const button = await ui.confirm(t("dialogs.treeTransferLocalCopyConfirm", {
+                countLabel: t("dialogs.treeTransferItemCount", { count }), target: target.title,
+            }), { title: t("dialogs.treeTransferTitle"), buttons: [DialogButton.copy, DialogButton.cancel] });
+            return button === DialogButton.copy ? false : undefined;
+        },
+    });
     return true;
 }
 
@@ -331,12 +326,12 @@ async function showTransferSummary(items: TreeTransferResult["items"]): Promise<
  * Move `sourceItems` into `target`. Branch order is load-bearing:
  *   1. The link capability (by item), then `moveToCategory` — link/catalog providers, batch, no confirm.
  *   2. `treeActionPolicy(provider).localFilesystem` — the file provider (hrefs are absolute paths): batch move via
- *      `copyPathsInto`, i.e. the same machinery the clipboard paste and the OS-file drop use,
+ *      `transferLocalFiles`, i.e. the same flow the clipboard paste and the OS-file drop use,
  *      so N items move with one confirm, one progress overlay and collected per-item failures.
  *   3. `provider.rename` with exactly one item — Mneme's provider-level single-item move.
  *
  * Testing `rename` before `localFilesystem` would be a bug: `MnemeTreeProvider` implements
- * `rename`, but its hrefs are not local absolute paths, so `copyPathsInto` would be handed
+ * `rename`, but its hrefs are not local absolute paths, so `planCopy` would be handed
  * something it cannot resolve.
  *
  * Returns true when the caller should re-list.
@@ -394,38 +389,6 @@ export async function moveItemsInto(
     return true;
 }
 
-/** Batch "overwrite N existing items?" prompt. Lists `targetPath`, compares names with `hrefCompareKey`
- *  (case-insensitive on Windows), and asks once. `wording` picks the text pair: "items" = menus.overwriteItems /
- *  menus.overwrite, "files" = menus.overwriteFiles / menus.overwriteFilesTitle. Returns false when the user
- *  cancels or the folder cannot be listed. Per-item conflict handling (overwrite / keep both / skip) stays in TreeTransfer. */
-export async function confirmOverwriteClashes(
-    provider: ITreeProvider,
-    targetPath: string,
-    names: string[],
-    wording: "items" | "files",
-): Promise<boolean> {
-    let listed: ILink[];
-    try {
-        listed = await provider.list(targetPath);
-    } catch (error: unknown) {
-        // A folder that cannot be listed never means "no clash".
-        ui.notify(errMessage(error, t("menus.failedToLoadItems")), "warning");
-        return false;
-    }
-    const existing = new Set(listed.map((l) => hrefCompareKey(l.title)));
-    const clashing = names.filter((name) => existing.has(hrefCompareKey(name)));
-    if (!clashing.length) return true;
-    const values = { count: clashing.length, names: clashing.join(", ") } as never;
-    const bt = await ui.confirm(
-        wording === "files" ? t("menus.overwriteFiles", values) : t("menus.overwriteItems", values),
-        {
-            title: wording === "files" ? t("menus.overwriteFilesTitle") : t("menus.overwrite"),
-            buttons: [DialogButton.overwrite, DialogButton.cancel],
-        },
-    );
-    return bt === DialogButton.overwrite;
-}
-
 /**
  * Move N absolute-path items into `target` (file providers only). Returns false when the
  * caller should skip its refresh — nothing was attempted (all no-ops, an illegal
@@ -442,49 +405,28 @@ async function moveFilesInto(
     // (dragItemsFor), but a cross-window drop is a raw payload.
     const targets = pruneNestedItems(items);
     // Sources already sitting in the target folder are pure no-ops — skip them silently
-    // (copyPathsInto does the same, but filtering here keeps them out of the confirm count).
+    // (planCopy marks them too, but filtering here keeps a drop onto the own folder without a message).
     const moving = targets.filter((i) => !isAlreadyInFolder(i.href, targetPath));
     if (!moving.length) return false;
 
-    // A folder can't move into itself or one of its own descendants — copyPathsInto throws
-    // on this, but catching it after the confirm would be a worse experience.
-    const illegal = moving.find((i) => i.isDirectory && fpIsInside(i.href, targetPath));
-    if (illegal) {
-        ui.notify(t("menus.cannotMoveFolderIntoItself", { name: illegal.title }), "warning");
-        return false;
-    }
-
-    const bt = await ui.confirm(
-        moving.length === 1
-            ? t("menus.moveOneConfirmation", { name: moving[0].title, target: target.title })
-            : t("menus.moveManyConfirmation", { count: moving.length, target: target.title } as never),
-        { title: t("menus.move"), buttons: [DialogButton.move, DialogButton.cancel] },
-    );
-    if (bt !== DialogButton.move) return false;
-
-    if (!await confirmOverwriteClashes(provider, targetPath, moving.map((i) => i.title), "items")) return false;
-
-    const progress = await ui.createProgress(t("menus.movingProgressTitle"));
-    try {
-        const result = await progress.show(
-            copyPathsInto(moving.map((i) => i.href), targetPath, {
-                move: true,
-                onProgress: (done, total, name) => {
-                    progress.label = t("menus.movingProgress", { done, total, name });
-                },
-            }),
-        );
-        if (result.errors.length) {
-            const shown = result.errors.slice(0, 5).join("\n");
-            const remaining = result.errors.length - 5;
-            ui.notify(remaining > 0
-                ? t("menus.itemsCouldNotBeMovedWithMore", { errors: shown, count: remaining } as never)
-                : t("menus.itemsCouldNotBeMoved", { errors: shown }), "warning");
-        }
-    } catch (err) {
-        ui.notify(errMessage(err, t("menus.failedToMove")), "warning");
-    }
-    return true;
+    const result = await transferLocalFiles({
+        provider,
+        sources: moving.map((i) => i.href),
+        targetDir: targetPath,
+        wording: "items",
+        report: "moved",
+        intoItself: (name) => t("menus.cannotMoveFolderIntoItself", { name }),
+        ask: async (count) => {
+            const bt = await ui.confirm(
+                count === 1 && moving.length === 1
+                    ? t("menus.moveOneConfirmation", { name: moving[0].title, target: target.title })
+                    : t("menus.moveManyConfirmation", { count, target: target.title } as never),
+                { title: t("menus.move"), buttons: [DialogButton.move, DialogButton.cancel] },
+            );
+            return bt === DialogButton.move ? true : undefined;
+        },
+    });
+    return result !== undefined;
 }
 
 /** Import dropped file-like items (IFileLink) into `targetCategory`. Confirms before
@@ -532,46 +474,27 @@ export async function dropOsFilesInto(
         return importFilesInto(provider, items, targetDir);
     }
 
-    const bt = await ui.confirm(items.length === 1
-        ? t("menus.moveOrCopyOneConfirmation", { name: items[0].name, target: target.title })
-        : t("menus.moveOrCopyManyConfirmation", { count: items.length, target: target.title } as never), {
-        title: t("menus.moveOrCopy"),
-        buttons: [DialogButton.move, DialogButton.copy, DialogButton.cancel],
+    let cancelled = false;
+    await transferLocalFiles({
+        provider,
+        sources: paths,
+        targetDir,
+        wording: "files",
+        report: (move) => move ? "moved" : "copied",
+        ask: async (count) => {
+            const bt = await ui.confirm(count === 1 && items.length === 1
+                ? t("menus.moveOrCopyOneConfirmation", { name: items[0].name, target: target.title })
+                : t("menus.moveOrCopyManyConfirmation", { count, target: target.title } as never), {
+                title: t("menus.moveOrCopy"),
+                buttons: [DialogButton.move, DialogButton.copy, DialogButton.cancel],
+            });
+            if (bt === DialogButton.move) return true;
+            if (bt === DialogButton.copy) return false;
+            cancelled = true;
+            return undefined;
+        },
     });
-    if (bt !== DialogButton.move && bt !== DialogButton.copy) return false;
-    const move = bt === DialogButton.move;
-
-    if (!await confirmOverwriteClashes(provider, targetDir, items.map((i) => i.name), "files")) return false;
-
-    const progress = await ui.createProgress(move
-        ? t("menus.movingProgressTitle")
-        : t("menus.copyingProgressTitle"));
-    try {
-        const result = await progress.show(
-            copyPathsInto(paths, targetDir, {
-                move,
-                onProgress: (done, total, name) => {
-                    progress.label = move
-                        ? t("menus.movingProgress", { done, total, name })
-                        : t("menus.copyingProgress", { done, total, name });
-                },
-            }),
-        );
-        if (result.errors.length) {
-            const shown = result.errors.slice(0, 5).join("\n");
-            const remaining = result.errors.length - 5;
-            ui.notify(move
-                ? remaining > 0
-                    ? t("menus.itemsCouldNotBeMovedWithMore", { errors: shown, count: remaining } as never)
-                    : t("menus.itemsCouldNotBeMoved", { errors: shown })
-                : remaining > 0
-                    ? t("menus.itemsCouldNotBeCopiedWithMore", { errors: shown, count: remaining } as never)
-                    : t("menus.itemsCouldNotBeCopied", { errors: shown }), "warning");
-        }
-    } catch (err) {
-        ui.notify(errMessage(err, move ? t("menus.failedToMove") : t("menus.failedToCopy")), "warning");
-    }
-    return true;
+    return !cancelled;
 }
 
 /** Import dragged links into `targetCategory` (catalog providers). True when the caller should re-list. */

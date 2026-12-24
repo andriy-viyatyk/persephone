@@ -47,7 +47,7 @@ export async function confirmAndTrustSiteExtension(
     return true;
 }
 
-/** Confirm deletion, then remove the folder and revoke any existing user trust grant. */
+/** Confirm, then remove the extension and its trust grant; a folder published from this computer stays. */
 export async function confirmAndRemoveSiteExtension(
     id: string,
     displayName?: string,
@@ -64,16 +64,16 @@ export async function confirmAndRemoveSiteExtension(
     const lifecycle = catalogLifecycles.siteExtension;
     if (await lifecycle.record(id)) {
         const result = await lifecycle.uninstall(id);
-        return result.removed === true
-            ? { removed: stat.exists, revokedTrust: result.revokedTrust }
-            : { removed: false, revokedTrust: false };
+        if (result.removed !== true) return { removed: false, revokedTrust: false };
+        return { removed: result.folderKept ? false : stat.exists, revokedTrust: result.revokedTrust,
+            ...(result.folderKept ? { folderKept: true } : {}) };
     }
 
     const listing = listings.find((entry) => entry.id === id);
     const name = displayName?.trim()
         || (listing && listing.status !== "invalid" ? listing.name : undefined)
         || id;
-    if (!(await askSiteExtensionRemoval(name))) return { removed: false, revokedTrust: false };
+    if (!(await askSiteExtensionRemoval(name, folder, "delete"))) return { removed: false, revokedTrust: false };
 
     if (stat.exists) await fs.removeDir(folder, true);
     const revokedTrust = !!siteExtensionTrust.get(id);

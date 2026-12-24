@@ -110,7 +110,10 @@ function migrateLegacyExcalidrawLibraryPath(
             }
         }
         settings.set(EXCALIDRAW_LIBRARY_MIGRATED_KEY, true);
-    })();
+    })().catch((error: unknown) => {
+        legacyExcalidrawLibraryPathMigration = undefined;
+        throw error;
+    });
 
     return legacyExcalidrawLibraryPathMigration;
 }

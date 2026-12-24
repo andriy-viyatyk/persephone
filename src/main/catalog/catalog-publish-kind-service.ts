@@ -188,7 +188,8 @@ export class CatalogPublishKindService {
                     try {
                         await catalogInstallStore.replace(request.kind, request.id, prior, { kind: request.kind, sourceKey: request.sourceKey,
                             id: request.id, root: target.root.path, path: link.path, version: linked.version,
-                            ref: { kind: "branch", branch: link.branch }, commit: linked.commit, treeHash: linked.treeHash });
+                            ref: { kind: "branch", branch: link.branch }, commit: linked.commit, treeHash: linked.treeHash,
+                            origin: "published" });
                         catalogInstallService.forgetUndo(request.kind, request.id);
                     } catch (error) {
                         await catalogCheckoutService.dropIndex({ repo: target.repo, root: target.root.path, index: target.index, pin: target.pin,

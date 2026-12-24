@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { cp, rm, writeFile } from "node:fs/promises";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { addSourceThroughSettings, createRemote, git, removeFixture, removeSourceThroughSettings, repoPathFor } from "../../helpers/git-catalog.mjs";
@@ -19,6 +19,18 @@ async function installToolset(ctx, id, options) {
 async function removeToolset(ctx, id) {
     await confirmedCall(ctx, "tools.catalog.uninstall", [id], "Remove toolset?", "Delete");
     await ctx.waitFor(async () => (await readRecords(ctx, RECORDS)).some((record) => record.id === id), (present) => present === false);
+}
+
+/** A path as it may be spelled in a message or a file: one kind of separator, one case. */
+const spelled = (value) => value.replaceAll("\\", "/").toLowerCase();
+
+async function dialogMessage(ctx, title) {
+    await ctx.waitFor((active) => active.callText("dialogs[0].title", undefined, { dialog: true }).catch(() => ""), (value) => value === title, { dialog: true });
+    return ctx.callText("dialogs[0].message", undefined, { dialog: true });
+}
+
+async function trustedLines(ctx) {
+    return (await readFile(path.join(dataPath(ctx), "trustedTools.txt"), "utf8")).split(/\r?\n/).map(spelled);
 }
 
 /** Put a catalog-installable toolset into an existing fixture catalog, keeping the entries already there. */
@@ -43,7 +55,7 @@ async function moveToolset(ctx, id, root, parent) {
 }
 
 export default [
-    test("US-2472 a toolset published in place outside the tools folder is removed and the toolset catalog keeps working", async (ctx) => {
+    test("US-2544 a toolset published in place keeps its folder when removed and the toolset catalog keeps working", async (ctx) => {
         const id = newId("inplace"); const other = newId("other"); const slug = id;
         const parent = ctx.fixture(`us2472/${slug}`);
         let source;
@@ -59,10 +71,15 @@ export default [
             await ctx.app.pages.showToolsHubPage({ tab: "tools" });
             await ctx.waitFor((active) => active.app.window.screen.evaluate(`() => Boolean(document.querySelector('[data-name="catalog-toolset-remove-${id}"]'))`), Boolean);
             await ctx.call("window.screen.click", [`[data-name="catalog-toolset-remove-${id}"]`], { dialog: true });
-            await answerDialog(ctx, "Remove toolset?", "Delete");
-            await ctx.waitFor((active) => active.app.fs.exists(root), (exists) => exists === false);
+            const message = await dialogMessage(ctx, "Remove toolset?");
+            ctx.expect(spelled(message)).toContain(spelled(root));
+            ctx.expect(message).toContain("stays");
+            await ctx.call("dialogs[0].click", ["Remove"], { dialog: true });
             await ctx.waitFor(async () => (await readRecords(ctx, RECORDS)).some((record) => record.id === id), (present) => present === false, { timeout: 15000 });
             ctx.expect(await installedPins(ctx, source.key)).toBe("");
+            await ctx.waitFor(() => trustedLines(ctx), (lines) => !lines.includes(spelled(root)));
+            ctx.expect(await ctx.app.fs.exists(path.join(root, "tools-manifest.json"))).toBe(true);
+            ctx.expect(await ctx.app.fs.exists(path.join(root, "fixture.js"))).toBe(true);
 
             await addRelease(remote, other, "1.0.0");
             await ctx.call("tools.catalog.refresh", []);
@@ -71,6 +88,7 @@ export default [
             await dropSource(ctx, source.key);
             source = undefined;
         } finally {
+            try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
             await closePublishDialog(ctx);
             if (source) await removeSourceThroughSettings(ctx, source.key);
             await removeFixture(slug);
@@ -175,6 +193,52 @@ export default [
             if (source) await removeSourceThroughSettings(ctx, source.key);
             await removeFixture(slug);
             await removeFixture(otherSlug);
+        }
+    }, { requires: ["launch", "git"] }),
+
+    test("US-2544 a record written by an older version keeps a published folder and still deletes an installed one", async (ctx) => {
+        const id = newId("oldpub"); const other = newId("oldinst"); const slug = id;
+        const parent = ctx.fixture(`us2472/${slug}`);
+        let source; let root; let installed = false;
+        try {
+            setTestGitIdentity(ctx);
+            const remote = await createRemote(slug, { "tools-catalog.json": toolsetCatalog() });
+            source = await addSourceThroughSettings(ctx, slug, slug);
+            root = await createLocalToolset(ctx, id, parent);
+            ctx.expect((await publishItem(ctx, "toolset", id, slug)).error).toBe("");
+            await waitRecord(ctx, RECORDS, id, (record) => record?.root === root);
+            await addRelease(remote, other, "1.0.0");
+            await ctx.call("tools.catalog.refresh", []);
+            await installToolset(ctx, other);
+            installed = true;
+
+            const records = await readRecords(ctx, RECORDS);
+            const older = records.map((record) => {
+                if (record.id !== id && record.id !== other) return record;
+                const { origin, ...rest } = record;
+                return rest;
+            });
+            await writeFile(path.join(dataPath(ctx), RECORDS), JSON.stringify(older, null, 2), "utf8");
+            await ctx.restartApp();
+            await ctx.app.pages.showToolsHubPage({ tab: "tools" }); // the app reads the records
+            await waitRecord(ctx, RECORDS, id, (record) => record?.origin === "published");
+
+            await confirmedCall(ctx, "tools.catalog.uninstall", [id], "Remove toolset?", "Remove");
+            await ctx.waitFor(async () => (await readRecords(ctx, RECORDS)).some((record) => record.id === id), (present) => present === false, { timeout: 15000 });
+            ctx.expect(await ctx.app.fs.exists(path.join(root, "tools-manifest.json"))).toBe(true);
+
+            const installedRoot = path.join(dataPath(ctx), "tools", other);
+            await removeToolset(ctx, other);
+            installed = false;
+            await ctx.waitFor((active) => active.app.fs.exists(installedRoot), (exists) => exists === false);
+        } finally {
+            try { await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }); } catch { /* no dialog is open */ }
+            await closePublishDialog(ctx);
+            if (installed) try { await removeToolset(ctx, other); } catch { /* profile cleanup */ }
+            if (root) try { await ctx.call("tools.unregisterToolset", [root]); } catch { /* not registered */ }
+            if (source) await removeSourceThroughSettings(ctx, source.key);
+            await removeFixture(slug);
+            await rm(parent, { recursive: true, force: true });
         }
     }, { requires: ["launch", "git"] }),
 

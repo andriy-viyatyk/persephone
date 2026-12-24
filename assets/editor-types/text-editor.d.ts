@@ -96,7 +96,8 @@ export interface ITextEditor {
     /** Select a library script by path, or use the ad-hoc script when omitted. */
     selectScript(scriptPath?: string): Promise<void>;
 
-    /** Save the related script to the script library. */
+    /** Save the related script to the library; may open setup, name or overwrite dialogs. Throws without
+     *  writing when the file changed on disk. */
     saveScript(): Promise<void>;
 
     /** Open the selected related script, or a library-rooted empty page, in a new tab. */

@@ -52,8 +52,16 @@ function parseRecord(kind: OnDemandCatalogKind, entry: unknown): CatalogInstallR
     return entry as CatalogInstallRecord;
 }
 
-/** An older record names its release in `tag`. */
+/** An older record names its release in `tag`, and has no `origin`. */
 function upgradeRecord(kind: OnDemandCatalogKind, entry: unknown): unknown {
+    const upgraded = upgradeTag(kind, entry);
+    const record = parseRecord(kind, upgraded);
+    // Only publishing in place writes a branch ref; a later release would erase that clue.
+    return record && record.origin === undefined && record.ref.kind === "branch"
+        ? { ...record, origin: "published" } : upgraded;
+}
+
+function upgradeTag(kind: OnDemandCatalogKind, entry: unknown): unknown {
     if (!entry || typeof entry !== "object") return entry;
     const { tag, ...rest } = entry as Record<string, unknown>;
     if (typeof tag !== "string") return entry;

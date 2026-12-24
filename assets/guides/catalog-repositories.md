@@ -132,10 +132,15 @@ When the repository has a newer stable release, an installed toolset or extensio
 Tracked files you have edited block the update. If an update fails, the previous version is put
 back, also when you are offline.
 
-**Remove** (on a toolset row) or **×** (on an extension card) asks first, then deletes the item's
-folder and its trust, also for an item you published from your own folder. If you delete the folder
-yourself, Persephone forgets the install, so you can install the item again. Removing a repository
-in **Search** keeps the installed folders and makes those items local.
+**Remove** (on a toolset row) or **×** (on an extension card) asks first, and the question says what
+happens to the folder. An installed item's folder is deleted permanently, with its trust. An item you
+published from this computer is only unregistered (its trust is removed) and its folder stays. An
+older site extension install whose origin is unknown also stays; its card then deletes it. A removed
+toolset must be registered again before you can publish it again, and publishing changed files over
+an already published entry is refused ("occupied").
+
+If you delete the folder yourself, Persephone forgets the install, so you can install the item again.
+Removing a repository in **Search** keeps the installed folders and makes those items local.
 
 For item-specific guidance, see [Boards](./boards/index.md), [Agent Tools](./agent-tools.md), and
 [Site Extensions](./site-extensions.md).

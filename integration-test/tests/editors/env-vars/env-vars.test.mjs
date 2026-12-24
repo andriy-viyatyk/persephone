@@ -1,4 +1,5 @@
 import { test } from "../../../lib/context.mjs";
+import { lockFile } from "../../helpers/lock-file.mjs";
 import { createStore, openEnvVarsFromSettings, restoreStore, screenSnapshot } from "./helpers.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 
@@ -169,4 +170,31 @@ export default [
             },
         );
     }),
+
+    test("A locked variables file is an error, not an empty store", async (ctx) => {
+        const root = fixtureBoard(ctx, "bridge/bridge-board");
+        const namespace = await ctx.app.boardVars.namespaceFor(root);
+        const content = `${JSON.stringify({ [namespace]: { default: { TOKEN: "made-up" } } }, null, 4)}\n`;
+        const readToken = "async () => { try { return { value: await window.persephone.var.get('TOKEN') }; }"
+            + " catch (error) { return { code: error.code }; } }";
+        let store;
+        let board;
+        let unlock;
+        try {
+            // Setting the path drops any loaded variables file, so the board's call is the first read.
+            store = await createStore(ctx, "us-2052/locked-read", "vars.env.json", content);
+            await trustFixtureBoard(ctx, root);
+            unlock = await lockFile(store.filePath, "None");
+            board = await openBoardPage(ctx, root);
+            ctx.expect(await board.editor.evaluate(readToken)).toEqual({ code: "board-vars-unavailable" });
+            await unlock();
+            unlock = undefined;
+            ctx.expect(await board.editor.evaluate(readToken)).toEqual({ value: "made-up" });
+        } finally {
+            await unlock?.();
+            await closeBoardPage(ctx, board?.id);
+            await untrustBoard(ctx, root);
+            await restoreStore(ctx, store);
+        }
+    }, { requires: ["windows"] }),
 ];

@@ -313,6 +313,14 @@ written; the doc carries the research notes.
 - [ ] **Link Script Library accepts a relative path** and creates it under the app's working folder.
 - [ ] **`assets/guides/scripting/api/ui.md` shows `addScreenLock` and `createProgress` as synchronous**; both return a promise.
 
+### Follow-ups from EPIC-270 (files are not lost)
+
+- [ ] **Removing a catalog item or board folder that holds an `.asar` file can fail in main:** `catalog-install-service.ts` and others call the
+  asar-patched `fs.promises.rm`. The renderer's `fs.removeDir` uses `original-fs` now. (US-2538)
+- [ ] **A variables file on a drive that is not reachable answers "not configured"** instead of an error, because `fs.exists` is false. (US-2543)
+- [ ] **A library script that is not UTF-8 is read and saved as UTF-8** by the script panel, so its other characters are lost. (US-2545)
+- [ ] **Edit Columns, type "boolean":** any text but `false`, `no` and `0` becomes `true` without a question. (US-2542)
+
 ### Follow-ups from EPIC-268 (folder moves)
 
 - [ ] **A guide names code that is gone:** `assets/guides/agents/capabilities/index.md` explains the provider key with `boardRootKey(root)` in

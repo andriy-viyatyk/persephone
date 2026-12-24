@@ -8,7 +8,7 @@ Renderer APIs of boards and user tools, and the shared board rules. Design: [boa
 | Host-managed board-service settings bridge (validates trust and service permission, reads effective settings, and relays changes to service processes) | `/src/renderer/api/module-service/board-service-settings.ts` |
 | Board service settings and environment-variable RPC registration and renderer client | `/src/renderer/api/module-service/board-service-vars.ts` |
 | Board settings bridge (manifest declaration normalization, effective defaults, validation, reset, legacy Excalidraw migration, and frame subscriptions) | `/src/renderer/api/board-settings/board-settings-bridge.ts` |
-| Board settings store (renderer-owned scalar values in `board-settings.json`, serialized mutations, and change notifications) | `/src/renderer/api/board-settings/BoardSettingsStore.ts` |
+| Board settings store (renderer-owned scalar values in `board-settings.json`, a `WatchedDataFile` from `/src/renderer/api/watched-data-file.ts`, and change notifications) | `/src/renderer/api/board-settings/BoardSettingsStore.ts` |
 | Board settings types (declarations, scalar values, persisted file/change payloads, and multiselect codec) | `/src/renderer/api/board-settings/types.ts` |
 | Admin API `app.boardVars`: get, set, list and show in any namespace, unlike the board bridge | `/src/renderer/api/board-vars/admin-api.ts` |
 | Board vars bridge: `persephone.var.*` requests of pages and services against the caller's namespace | `/src/renderer/api/board-vars/board-vars-bridge.ts` |
