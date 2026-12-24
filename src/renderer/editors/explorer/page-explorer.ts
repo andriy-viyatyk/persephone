@@ -1,5 +1,6 @@
 import { TComponentState } from "../../core/state/state";
 import { fpDirname } from "../../core/utils/file-path";
+import { isFileBackedPipe } from "../../content/archive-entry-form";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { PageModel } from "../../api/pages/PageModel";
 import { ExplorerEditor, getDefaultExplorerEditorState } from "./ExplorerEditorModel";
@@ -26,7 +27,7 @@ export function explorerRootForPanels(page: PageModel): string {
         if (!e.contributesPanels()) continue;
         const target = e.getNavigatorTarget();
         if (!target) continue;
-        if (target.pipe?.provider.type === "file" && target.pipe.provider.sourceUrl) {
+        if (target.pipe && isFileBackedPipe(target.pipe) && target.pipe.provider.sourceUrl) {
             return fpDirname(target.pipe.provider.sourceUrl);
         }
         if (target.filePath) {
@@ -147,7 +148,7 @@ export async function toggleNavigator(
     let rootPath = options?.rootPath ?? "";
     if (rootPath) {
         // Explicit roots are already folders; do not reinterpret them as file targets.
-    } else if (pipe?.provider.type === "file" && pipe.provider.sourceUrl) {
+    } else if (pipe && isFileBackedPipe(pipe) && pipe.provider.sourceUrl) {
         rootPath = fpDirname(pipe.provider.sourceUrl);
     } else if (filePath) {
         rootPath = fpDirname(filePath);

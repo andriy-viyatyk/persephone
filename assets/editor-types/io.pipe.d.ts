@@ -67,7 +67,8 @@ export interface IContentPipe {
     stat(options?: { signal?: AbortSignal }): Promise<IProviderStat>;
     /** Read as text — readBinary() then decode using detected encoding (auto-detected on first read, defaults to UTF-8). */
     readText(options?: { signal?: AbortSignal }): Promise<string>;
-    /** `readText()` with the encoding used. `exact` is false when bytes that are not text in it show as U+FFFD. */
+    /** `readText()` with the encoding used. `exact` is false when bytes that are not text in it show as U+FFFD.
+     *  A legacy encoding remembered from an earlier read gives way to bytes that are UTF-8. */
     readDecoded(options?: { signal?: AbortSignal }): Promise<{ content: string; encoding: string; exact: boolean }>;
     /** Write binary content — reverse-piped through transformers back to provider.
      *  Throws if `!writable`. Check `writable` before calling. */
@@ -92,8 +93,9 @@ export interface IContentPipe {
     /** Clone this pipe onto a moved file source, updating path-aware transformers. */
     cloneForMovedSource(newPath: string): IContentPipe;
     /** Clone this pipe with same provider and transformers (deep copy). `encoding` replaces the
-     *  clone's text encoding. */
-    clone(options?: { encoding?: string }): IContentPipe;
+     *  clone's text encoding and is obeyed by its reads.
+     *  `remembered`: the encoding was read from the source, not chosen, so it gives way to UTF-8 as above. */
+    clone(options?: { encoding?: string; remembered?: boolean }): IContentPipe;
     /** Dispose the provider. */
     dispose(): void;
 }

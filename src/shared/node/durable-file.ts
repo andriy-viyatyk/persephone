@@ -184,6 +184,62 @@ export function writeFileAtomicSync(target: string, data: string | Buffer): void
     }
 }
 
+/** The target cannot be replaced by a complete new file. Nothing was touched. */
+export class NotReplaceableError extends Error {
+    constructor(
+        /** The file has other hard links, or no file can be created beside it. */
+        readonly kind: "hard-links" | "no-sibling",
+        readonly failure?: unknown,
+    ) {
+        super(kind === "hard-links" ? "The file has other hard links." : "No file can be created beside the file.");
+        this.name = "NotReplaceableError";
+    }
+}
+
+/** Make the open file hold exactly `data`, and flush it. */
+async function storeAll(handle: fs.promises.FileHandle, data: Buffer): Promise<void> {
+    for (let done = 0; done < data.length;) {
+        done += (await handle.write(data, done, data.length - done, done)).bytesWritten;
+    }
+    await handle.truncate(data.length);
+    await syncHandle(handle);
+}
+
+/**
+ * Replace the content of an existing file; a missing `target` throws ENOENT and nothing is created.
+ * The new content is built in a sibling that starts as a copy of the file (mode; on Windows also attributes and
+ * alternate data streams, such as the downloaded-file mark), then renamed over it. `beforeReplace` runs when the
+ * sibling is complete; when it throws, the file is untouched. A symbolic link stays a link. The file is never
+ * written in place (a crash would leave it half written): a file with several hard links, or in a folder where no
+ * file can be created, throws `NotReplaceableError`.
+ * Limits: explicit ACL entries of the file are not copied (the new file inherits the folder's); on Linux the owner
+ * becomes the saving user; a crash can leave the temporary file beside the target; a target deleted in the instant
+ * between `beforeReplace` and the rename comes back.
+ */
+export async function replaceExistingFile(
+    target: string, data: Buffer, beforeReplace: () => Promise<void>,
+): Promise<void> {
+    const file = await linkedFile(target);
+    if ((await fs.promises.stat(file)).nlink > 1) throw new NotReplaceableError("hard-links");
+    const temporary = temporaryFor(file, ".tmp");
+    try {
+        await fs.promises.copyFile(file, temporary);
+    } catch (error) {
+        await fs.promises.rm(temporary, { force: true }).catch((): void => undefined);
+        if (errorCode(error) === "ENOENT") throw error;
+        throw new NotReplaceableError("no-sibling", error);
+    }
+    try {
+        const handle = await fs.promises.open(temporary, "r+"); // "w" fails on a hidden file
+        try { await storeAll(handle, data); } finally { await handle.close(); }
+        await beforeReplace();
+        await renameWithRetry(temporary, file);
+    } catch (error) {
+        await fs.promises.rm(temporary, { force: true }).catch((): void => undefined);
+        throw error;
+    }
+}
+
 /**
  * Put a new file at `target` without touching the old one until the new one is complete: `stage` writes a sibling
  * file, which is then renamed over the target. Does not flush to disk (the stage does, if it must).

@@ -6,6 +6,7 @@ import { isCanonicalGuidePath } from "../../shared/guides/guide-links";
 import type { IProvider, IProviderDescriptor } from "../api/types/io.provider";
 import type { ITransformer, ITransformerDescriptor } from "../api/types/io.transformer";
 import { FileProvider } from "./providers/FileProvider";
+import { ArchiveEntryProvider } from "./providers/ArchiveEntryProvider";
 import { HttpProvider } from "./providers/HttpProvider";
 import { DataUrlProvider } from "./providers/DataUrlProvider";
 import { MnemeProvider } from "./providers/MnemeProvider";
@@ -494,6 +495,7 @@ export function createTransformerFromDescriptor(descriptor: ITransformerDescript
 // ── Built-in provider and transformer registrations ─────────────────────────
 
 registerProvider("file", (config) => new FileProvider(config.path as string), { origin: "platform" });
+registerProvider("archive-entry", (config) => new ArchiveEntryProvider(config.archivePath as string, config.entryPath as string), { origin: "platform" });
 registerProvider("http", (config) => new HttpProvider(
     config.url as string,
     {

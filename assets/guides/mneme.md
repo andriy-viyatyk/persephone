@@ -171,6 +171,7 @@ The **Mneme** sidebar panel shows the root as a navigable tree — like the File
 - **Create, rename, delete** files and folders directly in the tree. Delete moves a file or folder to the Recycle Bin (Trash on Linux). If it
   can't go there, a second question comes before it is deleted permanently. Agents' `delete` is permanent and refuses a whole root.
 - **Other encodings** — a document that is not UTF-8 is shown and saved in its own encoding. An agent's `edit` of it is refused.
+- **Before Mneme connects** — an open Mneme document waits and loads once Mneme is connected.
 - **Changes by agents** — saving a document that an agent or another program changed asks **Overwrite / Reload / Compare**; an open document that was removed is marked deleted, and **Save** then opens **Save As**, as for a deleted local file.
 - **Drag-and-drop import** — drop files from Windows Explorer or GNOME Files onto the tree to add them to the knowledge base.
 - **Move & copy** — drag documents within a root to move them; drag between two different roots (even across separate windows) to copy them.

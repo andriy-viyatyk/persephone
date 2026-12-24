@@ -288,7 +288,7 @@ const nodefs = require("fs");
 **Why:** These modules are the single source of truth for file and path operations. The `file-path` module provides archive-aware path functions (for `zip!inner/path` and `.asar` path support). The `app.fs` module routes archive paths to the appropriate service. Centralizing all usage ensures consistent behavior and makes it easy to review/change path and file logic.
 
 **Exceptions (allowed direct usage):**
-- `file-path.ts` itself — the one module that wraps `require("path")`
+- `file-path.ts` itself — wraps `require("path")`, and `statSync` for the archive `!` rule (`fs.ts` imports it)
 - `fs.ts` itself — the one module that wraps `require("fs")`
 - `archive-service.ts` — low-level archive I/O provider that `fs.ts` routes to (using `fs.ts` would create circular dependency)
 - `src/renderer/api/file-watcher.ts` — synchronous `statSync` snapshot used to keep `FileWatcher.stat` current

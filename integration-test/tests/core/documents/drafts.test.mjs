@@ -4,8 +4,8 @@ import { test } from "../../../lib/context.mjs";
 import { expectNoMarkersOnDisk, profileFolder, restartWithDiskCheck } from "../../helpers/profile-scan.mjs";
 import {
     addUntitled, blockDraft, closeOwnedPages, content, decryptText, draftPaths, duplicateTab, encryptPage,
-    encryptText, exists, hostId, member, moveToNewWindow, openBytes, removeDrafts, restoredContent, setContent,
-    uniqueMarker, unlockPage, waitForAlert, waitForDraft, waitForSavedModified, windowHolding,
+    encryptText, exists, hostId, member, moveToNewWindow, openBytes, removeDrafts, restoredContent, savedState,
+    setContent, uniqueMarker, unlockPage, waitForAlert, waitForDraft, waitForSavedModified, windowHolding,
 } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
@@ -225,6 +225,36 @@ export default [
             await closeOwnedPages(ctx, [page?.id]);
         }
     }, { requires: ["launch"] }),
+
+    test("drafts: text that never pauses reaches its draft and the session", async (ctx) => {
+        let page;
+        try {
+            const base = "a log that never pauses\n";
+            page = await openBytes(ctx, `${root}/stream/stream.txt`, base);
+            const id = await hostId(ctx, page.id);
+            const { current } = await draftPaths(ctx, id);
+            let ticks = 0;
+            let largestGap = 0;
+            let last;
+            let draftFound = false;
+            let sessionFound = false;
+            const end = Date.now() + 14000;
+            while (Date.now() < end && !(draftFound && sessionFound)) {
+                await setContent(ctx, page.id, base + "tick\n".repeat(++ticks));
+                if (last !== undefined) largestGap = Math.max(largestGap, Date.now() - last);
+                last = Date.now();
+                await new Promise((resolve) => setTimeout(resolve, 150));
+                draftFound ||= (await readFile(current, "utf8").catch(() => "")).includes("tick");
+                sessionFound ||= (await savedState(ctx))?.pages.find((item) => item.id === page.id)?.modified === true;
+            }
+            // A longer gap is a pause, and the run would prove nothing.
+            ctx.expect(largestGap < 450).toBe(true);
+            ctx.expect(draftFound).toBe(true);
+            ctx.expect(sessionFound).toBe(true);
+        } finally {
+            await closeOwnedPages(ctx, [page?.id]);
+        }
+    }),
 
     test("an edit made just before quitting is kept", async (ctx) => {
         let page;

@@ -211,6 +211,7 @@ popover over it without becoming active; inspect `app.pages.popoverPage` to find
 | `editor` | `string` | Editor type, e.g. `"monaco"`, `"grid-json"` (**read/write**) |
 | `filePath` | `string?` | File path if backed by a file (read-only) |
 | `modified` | `boolean` | Has unsaved changes (read-only) |
+| `loadError` | `string?` | Why the content could not be loaded (read-only). While set, `content`, `editor` and `save()` throw |
 | `pinned` | `boolean` | Whether the tab is pinned on the left; right-pinned pages are false |
 | `pinSide` | `"left"` \| `"right"` \| `undefined` | This page's tab pin side (read-only) |
 | `data` | `object` | In-memory storage, persists across script runs |

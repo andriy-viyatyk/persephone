@@ -4,7 +4,7 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 
 | Purpose | Files |
 |---|---|
-| Archive I/O (ZIP/RAR/7z/TAR) | `/src/renderer/api/archive-service.ts` |
+| Archive I/O (ZIP/RAR/7z/TAR); the only writer of an archive (`rewrite`: fully saved or unchanged) | `/src/renderer/api/archive-service.ts` |
 | File copy and move operations for local tree providers (`planCopy` decides, `runCopy` does; `isAlreadyInFolder` is the "already there" rule) | `/src/renderer/api/copy-files.ts` |
 | Renderer data files: per-path queue, shutdown flush, keep aside and report | `/src/renderer/api/data-files.ts`, `/src/renderer/api/data-file-report.ts` |
 | Page cache files (read, copy, delete, protection, memory-only ids) | `/src/renderer/api/editor-cache.ts` |
@@ -13,6 +13,7 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 | File operations | `/src/renderer/api/fs.ts` |
 | Renderer path-watch client (local reference-counted subscriptions and opt-in folder recovery over IPC) | `/src/renderer/api/path-watch.ts` |
 | Data file that other windows or programs change too (pending changes, echo guard, debounce, merge); settings file parse and serialize | `/src/renderer/api/watched-data-file.ts`, `/src/renderer/api/settings/settings-file.ts` |
+| Stored form of an archive entry (`file` + `archive`) and `isFileBackedPipe` | `/src/renderer/content/archive-entry-form.ts` |
 | Board pipe content-type helper (logical extension and archive-entry MIME mapping for ranged resource responses) | `/src/renderer/content/board-pipe-utils.ts` |
 | Board provider factory (constructs the renderer-side service delegate) | `/src/renderer/content/board-provider-factory.ts` |
 | Built-in URL-scheme hooks | `/src/renderer/content/builtin-schemes.ts` |
@@ -32,6 +33,7 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 | `persephone-board://` link scheme (encode/decode; dispatched by the registered-scheme adapter to `target: "board-view"`) | `/src/renderer/content/persephone-board-link.ts` |
 | `persephone-toolset://` link scheme (encode/decode + `openToolset`; dispatched by the registered-scheme adapter to `target: "toolset-view"`) | `/src/renderer/content/persephone-toolset-link.ts` |
 | Board pipe resource server (owning renderer): page pipes and content resources, ranges, streaming and buffered providers | `/src/renderer/content/pipe-resource-server.ts` |
+| Archive entry provider (read and write one entry, stat and watch of the archive) | `/src/renderer/content/providers/ArchiveEntryProvider.ts` |
 | File provider (including typed moved-source watch events) | `/src/renderer/content/providers/FileProvider.ts` |
 | Guide provider (read-only packaged guide content; scheme identity and front-matter stripping) | `/src/renderer/content/providers/GuideProvider.ts` |
 | HTTP provider (content-only default User-Agent; `nodeFetch` remains header-neutral) | `/src/renderer/content/providers/HttpProvider.ts` |
@@ -43,6 +45,8 @@ The content pipeline, content host, saving, drafts, watching and file services. 
 | Content pipe registry and script-provider shape validation, with cached verdicts and diagnostics | `/src/renderer/content/registry.ts` |
 | Pipe resolvers (Layer 2; HTTP content extensions and eligible board claims inform browser-vs-content routing; `.pdf` retains its browser fallback) | `/src/renderer/content/resolvers.ts` |
 | URL scheme registry (`isOwnedBoardHref` tells whether a board currently owns an href's declared scheme) | `/src/renderer/content/scheme-registry.ts` |
+| Load errors of a source (`LoadError`, `toLoadError`, waiting and unavailable errors) | `/src/renderer/content/source-errors.ts` |
+| "Is this source missing for sure" (`isSourceMissing`), for Back/Forward and navigation | `/src/renderer/content/source-presence.ts` |
 | Typed provider-error reporting for source recovery | `/src/renderer/content/source-recovery.ts` |
 | Shared content-pipe source watching, moved-source rebuilding and source-link rebasing (`rebaseSourceLink`, `renamedPipe`) | `/src/renderer/content/source-watch.ts` |
 | Content transformers: one archive entry, and AES-GCM decrypt and encrypt | `/src/renderer/content/transformers/ArchiveTransformer.ts`, `/src/renderer/content/transformers/DecryptTransformer.ts` |

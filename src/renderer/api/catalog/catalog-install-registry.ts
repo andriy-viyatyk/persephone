@@ -1,6 +1,7 @@
 import { SerialQueue } from "../../../shared/serial-queue";
 import { errMessage } from "../../../shared/utils";
 import { TGlobalState } from "../../core/state/state";
+import { underWindowLock } from "../../core/utils/window-lock";
 import { readJsonData } from "../data-file-report";
 import { fs } from "../fs";
 
@@ -33,23 +34,7 @@ export class CatalogInstallRegistry<T> {
 
     /** One read-and-write at a time, in this window and across windows. Not reentrant. */
     private exclusive<R>(task: () => Promise<R>): Promise<R> {
-        return this.changes.run(() => this.underWindowLock(task));
-    }
-
-    /** Runs `task` once: an error of the task is thrown, a lock that cannot be requested is skipped. */
-    private async underWindowLock<R>(task: () => Promise<R>): Promise<R> {
-        if (!navigator.locks) return task();
-        let started = false;
-        try {
-            return await navigator.locks.request(`persephone:${this.options.fileName}`, () => {
-                started = true;
-                return task();
-            }) as R;
-        } catch (error) {
-            if (started) throw error;
-            console.warn(`Could not lock ${this.options.fileName} across windows: ${errMessage(error)}`);
-            return task();
-        }
+        return this.changes.run(() => underWindowLock(`persephone:${this.options.fileName}`, task));
     }
 
     /** Read the file, drop dead records. Call only inside `exclusive`. */

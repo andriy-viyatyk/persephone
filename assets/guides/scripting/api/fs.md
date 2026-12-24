@@ -48,7 +48,12 @@ const info = await app.fs.stat("C:/data/bundle.zip!README.md");
 
 The following methods support archive paths: `read`, `readFile`, `readBinary`, `write`, `writeBinary`, `exists`, `delete`, `stat`, `listDir`, and `listDirWithTypes`. The routing is automatic — you simply pass an archive path and `app.fs` handles the rest.
 
-Write operations read the full archive, modify the entry, and write it back. For best performance, batch multiple writes to the same archive.
+A `!` separates only after an archive extension, and a real file or folder whose name contains `!` is used as
+it is (on a UNC path a name such as `data.zip!old` is still taken for an archive entry).
+
+Write operations read the full archive, modify the entry, and write it back. The archive is either fully
+written or unchanged; a write throws when the archive is read-only, open in another program, has other hard
+links, is in a folder that does not allow new files, or holds file names that are not UTF-8. For best performance, batch multiple writes to the same archive.
 
 ## Watching paths
 

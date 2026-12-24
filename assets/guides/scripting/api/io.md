@@ -176,6 +176,9 @@ const provider = new io.FileProvider("C:/data/report.json");
 
 The resulting provider is **writable** -- pipes built from it support `writeText()` and `writeBinary()`.
 
+`stat()` returns `exists: false` only when the file is really not there; it throws when that cannot be judged
+(a locked or denied file, a drive or share that is away).
+
 ### HttpProvider
 
 Fetch content from an HTTP or HTTPS URL.
@@ -222,7 +225,10 @@ const transformer = new io.ArchiveTransformer("C:/reports/archive.zip", "reports
 | `archivePath` | `string` | Absolute path to the archive file on disk. |
 | `entryPath` | `string` | Path of the entry inside the archive. |
 
-On write, the entry is replaced and the archive is rebuilt. Write is only supported for ZIP-based formats (`.zip`, `.docx`, `.xlsx`, etc.). Calling `writeText()` or `writeBinary()` on a non-ZIP archive throws an error — check `pipe.writable` first.
+A `FileProvider` and an `ArchiveTransformer` over the same path become one source, the entry: the pipe has no
+`"archive"` stage, so `removeTransformer("archive")` finds none.
+
+On write, the entry is replaced and the archive is rebuilt; it is either fully written or unchanged. Write is only supported for ZIP-based formats (`.zip`, `.docx`, `.xlsx`, etc.). Calling `writeText()` or `writeBinary()` on a non-ZIP archive throws an error — check `pipe.writable` first.
 
 ### DecryptTransformer
 

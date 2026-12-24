@@ -233,9 +233,6 @@ written; the doc carries the research notes.
 
 - [ ] **An open Edit Columns popover stays after its page closes** and covers the next page. (US-2448)
 - [ ] **Ctrl+S does nothing while a Grid cell editor is open.** (US-2448)
-- [ ] **A crash while writing a ZIP damages all its entries** (`archive-service.ts`, and `FileProvider` under
-  `ArchiveTransformer`): a rename-over would fix it but changes the identity of a user's file, which EPIC-257 keeps in
-  place.
 - [ ] **A kept download of a private page that moved to another window** is not listed there; its file goes when the
   source window or the app closes. (US-2449)
 - [ ] **Mneme:** `write` has no "create only" mode, so New File checks first and then writes. It needs a sidecar
@@ -339,6 +336,17 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
   would end it. (US-2552)
 - [ ] **A browser profile named "default"** shares data, permissions and search history with the built-in default profile. Reserve the name. (US-2551)
 - [ ] **A board can `openRawLink` a document into its own page** and so gets read access to it as a source, for local files and Mneme documents. (US-2548)
+
+### Follow-ups from EPIC-275 (documents and archives)
+
+- [ ] **Showing a local Markdown document or a link tile can contact another computer:** an image with the address `file://host/...` (or a UNC path)
+  is loaded by Chromium's own `<img>`, without a click. Documents from the web are already cleaned. A rule must keep the own images of a
+  document that lies on a share. (US-2568)
+- [ ] **Relative links in a document opened as `\\localhost\share\...` do not work:** Node's `pathToFileURL` drops the name `localhost`. (US-2568)
+- [ ] **Saving an entry of an EPUB or ODF file compresses its `mimetype` entry,** which the formats want stored (JSZip recompresses every entry). Keep
+  the compression of the untouched entries. (US-2565)
+- [ ] **A ZIP with old names (not UTF-8) cannot be saved,** only read. JSZip cannot write such names back unchanged. (US-2565)
+- [ ] **A real name like `data.zip!old` on a UNC path** is still taken for an archive entry, because the rule does not look at shares. (US-2566)
 
 ### Follow-ups from EPIC-270 (files are not lost)
 
@@ -952,7 +960,6 @@ programme closed.
 | `BoardNotificationFocus` duplicates `BrowserNotificationFocus` | The board editor's notification-click focus handling is a near copy of the browser editor's (seen in EPIC-247 / US-2395). Give the rule one home that both editors use (guardrail 8). | Low |
 | `PageInitFeature.removeBestEffort` is a no-op after the tab goes | On tab release, `PageInitFeature` drops the tab and its best-effort CDP removal targets a tab that has already left `state.tabs` in the same tick, so the removal silently does nothing (the guest goes anyway, so nothing leaks). Pre-existing; seen in EPIC-247 / US-2394. Remove the scripts before the tab leaves the state, or drop the call. | Low |
 | Quit after a draft could not be written | When a draft write fails (disk full, 30 s limit) the error toast is up and retries run, but quitting still closes the window and that unsaved text is lost. Keep the window open once and say why (`save-window-state.ts`, `RendererEventsService.handleBeforeQuit`). Seen in EPIC-255. | Medium |
-| A reload decodes with the remembered encoding | When another program converts an open windows-1251 file to UTF-8, the reload still decodes windows-1251 and shows garbage; saving after an edit writes it. Pre-existing. In `SourceSync.readSource`, prefer valid non-ASCII UTF-8 over a remembered legacy encoding. Seen in EPIC-255. | Medium |
 | A refused bookmark save is lost when the browser tab closes | `BrowserBookmarks.dispose` saves a waiting edit, but if the bookmarks file changed on disk it only shows a toast, and the edit is gone. Ask before the tab closes, or merge by link id. Seen in EPIC-255. | Low |
 | Compare mode marks a reloaded or locked page as modified | `CompareEditor` sets the model text without suppressing its own change listener, so a reload, lock or unlock while two pages are compared sets `modified`. Return when the value equals the host content. Pre-existing; seen in EPIC-255. | Low |
 | Log view entries of the last 300 ms miss a move or Duplicate | `LogViewEditor` has no `saveState` override. Call `flushPendingEdits()` in `TextHostEditorModel.saveState`. Pre-existing; seen in EPIC-255. | Low |
@@ -973,7 +980,6 @@ programme closed.
 | Discard for toolsets and site extensions | A local change blocks an update, and the only way out is Remove, which deletes the folder and a toolset's `.env`. CAT-8 of the 2026-12-21 review: move `discard` from `BoardCheckoutService` to `CatalogCheckoutService`, with a question. Easier since EPIC-259 (main owns the record). | Low |
 | Tools tab does not notice a manifest changed on disk | `registeredTools` reads manifests when a toolset is registered or an item changes; a manifest edited, deleted or restored outside Persephone keeps its old state (for example no Publish button) until then. Read again when the tab opens. Seen in EPIC-259. | Low |
 | Renaming an open Explorer root from outside is not noticed | Windows sends no event for the watched folder itself, so the tree shows old rows until a refresh (`path-watch-service`). Seen in EPIC-258 (US-2471). | Low |
-| A damaged archive looks empty | `ArchiveTreeProvider.list` returns `[]` on any error; let it throw as the file and Mneme trees do. Seen in EPIC-258 (US-2471). | Low |
 | Tor pages send requests to a foreign program on the Tor port | A Tor page is put on the configured port before Tor is up and stays there after a failed start, so another program on that port gets its requests. Use a dead proxy until the app's own Tor is ready. Seen in EPIC-264 (US-2508). | Medium |
 | `.asar` files outside path watching | `file-trash.ts`, `app.fs.stat` and `FileTreeProvider.stat` use Electron's patched `fs`: an `.asar` file looks like a folder and stays open, so moving it to the Recycle Bin or renaming it can fail. Seen in EPIC-264 (US-2508). | Low |
 | A nested capability call can outlive the time of its parent | `deadlineAt` sent to the provider is not cut to the parent's remaining time; more than ten `open` calls at once also stack `before-quit` listeners. Seen in EPIC-264 (US-2502). | Low |
@@ -984,6 +990,7 @@ programme closed.
 | Stage, unstage or reset of very many files fails on Windows | The paths are command-line arguments, so about 1,500 files end with `ENAMETOOLONG`. The failure is shown and nothing is changed. Send them in groups or through `--pathspec-from-file`. Seen in EPIC-265. | Medium |
 | Reset of a submodule or nested repository does nothing | `git checkout` and `git clean` leave both alone and end without an error, so the row stays and nothing says why. Seen in EPIC-265. | Low |
 | "Open Environment Variables" does not switch a text page | The Settings button calls `app.openRawLink`, which only activates the page when the file is already open as text; `openEnvVarsPage()` would switch it. Seen in EPIC-269 (US-2534). | Low |
+| REST Client board's cURL parser mis-reads options that take a value | `assets/boards/rest-client/src/request-parser.js` has the bugs fixed in the renderer by US-2570: `-u`, `-o` and similar values are taken as the address, and a second `-d` replaces the first (only `--data-urlencode` is joined). It cannot import renderer TypeScript. | Low |
 
 ---
 

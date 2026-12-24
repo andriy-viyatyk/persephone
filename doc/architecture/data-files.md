@@ -33,7 +33,9 @@ false` leaves a missing file alone until something changes. A store with a delay
 `flushDataFiles` runs those at window shutdown and waits for the queued writes.
 
 User documents are not data files. They are written in place (a rename would break links and file identity), after
-the draft and the `modified` session state are on disk, and `fsync`ed before the draft is deleted.
+the draft and the `modified` session state are on disk, and `fsync`ed before the draft is deleted. An archive is the
+exception: it is replaced by a complete new file, never written in place
+([archive entries](content-pipeline.md#archive-entries)).
 
 Trust, permission decisions, installed toolsets and site extensions, UI preferences, open windows and recent
 downloads are `JsonFileStore` files. The Git board catalog source registry and each source's last successful refresh

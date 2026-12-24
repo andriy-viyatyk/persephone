@@ -81,6 +81,7 @@ The `app.*` services of the renderer, core utilities and audio. Design: [object 
 | Component and dialog model lifecycle (initial prop pump, explicit `mount`/`update`/`dispose`, model-owned cleanup, derive-on-write fields, `TDialogModel.runBusy`) | `/src/renderer/core/state/model.ts` |
 | Drag-and-drop utilities (trait payloads honoured only for drags this document started — per-drag nonce, US-2145) | `/src/renderer/core/traits/dnd.ts` |
 | ILink trait definition | `/src/renderer/core/traits/linkTraits.ts` |
+| `underWindowLock`: one task at a time across windows (Web Lock) | `/src/renderer/core/utils/window-lock.ts` |
 | Trait registry + TraitTypeId | `/src/renderer/core/traits/TraitRegistry.ts` |
 | Trait system core (`resolveTraited`, `resolveTraitedOne`, and `resolveTraitAccessor`) | `/src/renderer/core/traits/traits.ts` |
 | cURL/fetch parser | `/src/renderer/core/utils/curl-parser.ts` |

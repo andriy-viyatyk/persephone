@@ -366,6 +366,8 @@ export class PagesLifecycleModel {
                 const adopted = !privacy
                     && existingPage.mainEditor?.traits.get(REOPEN_TRAIT)?.onReopen(pipe) === true;
                 if (!adopted) pipe?.dispose();
+                // A source that failed or was missing is tried again.
+                void existingPage.mainEditor?.contentHost?.io.loadAgain();
             }
             // The document is already open — an anchor link into it is still a jump
             // request, so honor the fragment on the live editor.
@@ -492,6 +494,7 @@ export class PagesLifecycleModel {
         };
         let existingFirst = this.model.query.findPageByFilePath(firstPath);
         let existingSecond = this.model.query.findPageByFilePath(secondPath);
+        for (const page of [existingFirst, existingSecond]) void page?.mainEditor?.contentHost?.io.loadAgain();
 
         // Either side can fail to build; report and abort rather than grouping a
         // half-built comparison state.

@@ -62,7 +62,8 @@ summary: "Native file dialogs, listFolder, watch, folder grants, trashFile, Type
   `openRawLink` that you register, because a page's file is matched to the project by path.
   Limits: `.ts`/`.tsx` only (no `.mts`/`.cts`, no JS), `extends` is not followed, compiler options are
   not applied (highlighted errors are a subset of `tsc --noEmit`), at most 8 projects per board, 2000
-  source files / 1 MiB per source / 512 KiB per JSON / 16 MiB total (a toast reports truncation).
+  source files / 1 MiB per source / 512 KiB per JSON / 16 MiB total. A file over the per-file limit is
+  skipped and named in a toast; only the file-count and total limits stop the loading.
   A page that was already open when the project registered keeps its text, cursor and scroll but loses
   its undo history. Pages can show errors through the toolbar "Show TypeScript errors" toggle.
 - `persephone.unregisterTypeScriptProject(root)` → `Promise<void>` (bridge 1.47.0) — drop this frame's

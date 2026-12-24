@@ -23,6 +23,12 @@ export const boardShortcutExtension: ".desktop" | ".lnk" = isLinux ? ".desktop" 
 /** Windows path identity follows its case-insensitive filesystem behavior. */
 export const pathsAreCaseInsensitive = isWindows;
 
+/** A drive-letter path on Windows (also a mapped drive), a rooted path elsewhere; never UNC, a device path or a URL. */
+export function isAbsoluteLocalPath(nativePath: string): boolean {
+    if (isWindows) return /^[A-Za-z]:[\\/]/.test(nativePath);
+    return nativePath.startsWith("/") && !nativePath.startsWith("//");
+}
+
 /** Native Windows paths use "\\"; the rest of the code stores and compares "/". POSIX paths keep "\\" (a legal name character). */
 export function toForwardSlashPath(nativePath: string): string {
     return isWindows ? nativePath.replace(/\\/g, "/") : nativePath;

@@ -174,6 +174,9 @@ deferred open failed and is installed as `page.restore.retry` for the loading sh
 reconstructs a page from `page.recovery.descriptor` after session restore failed; `RestoreFailedEditor` invokes this
 path by default, but a startup placeholder retries through `StartupPageRestore.retryPage` from both of its buttons.
 The former retries an editor restore on an existing page, while the latter replaces the recovery placeholder.
+A document that was never read is neither: `pageLoadState(page)` (`api/pages/page-load-state.ts`) joins the restore
+status with the main editor's `loadError`, and `retryPageLoad` picks the right retry
+([source state](content-pipeline.md#source-state-and-save)).
 `PageWrapper.ready` remains the script-facing readiness name and forwards to `page.restore.ready`.
 
 `PageModel`'s attached-editor operations are typed: `releaseEditor(editor, { dispose })` detaches before optionally
@@ -260,8 +263,8 @@ descriptors rather than restored sidebar state.
   the page immediately and start restore asynchronously; `page.restore.ready` settles when that attempt
   completes. Await it before work that depends on restored content. It rejects on restore failure
   or cancellation. Editors that do not opt in preserve restore-before-add behavior.
-- **Loading UI:** while `page.restore.state.status` is `loading`, `PageContentView` shows a loading shell with
-  pipe stage status. For a fresh deferred open, the tile's close icon cancels its restore; an error
+- **Loading UI:** while `pageLoadState(page)` is not `ready`, `PageContentView` shows a loading shell instead of
+  the editor, with pipe stage status; after a successful restore the sidebar stays. For a fresh deferred open, the tile's close icon cancels its restore; an error
   replaces the loading message with the failure and offers Retry. A persisted page that fails
   restoration instead keeps its tab and descriptor behind `page.recovery`, with Retry and Close
   actions. The intended editor is shown after restore succeeds.
@@ -275,7 +278,7 @@ descriptors rather than restored sidebar state.
   tab-strip order, skipping right-pinned pages. This is separate from `ordered[]`, which tracks
   activation order.
 - **Navigation:** `await page.setMainEditor(newEditor)` — full lifecycle swap (beforeNavigateAway, dispose old, notify secondaries)
-- **Reopen:** `PagesLifecycleModel.openFile()` shows an existing page and invokes its main editor's optional `onReopen(pipe?)` hook with the newly resolved pipe. The hook returns `true` to take ownership; otherwise the lifecycle disposes the pipe. Editors can use this to retry a failed source without replacing the page.
+- **Reopen:** `PagesLifecycleModel.openFile()` shows an existing page and invokes its main editor's optional `onReopen(pipe?)` hook with the newly resolved pipe. The hook returns `true` to take ownership; otherwise the lifecycle disposes the pipe. Editors can use this to retry a failed source without replacing the page. A text document that failed to load, or was missing, is loaded again.
 - **Duplicate:** `PageTransfer.duplicate()` flushes the source page before copying its descriptor, then assigns fresh page/editor identities. For editors with a content host, the host state uses the fresh editor id and its cache files are copied under that id so the duplicate restores independently. A draft that cannot be written stops Duplicate, and Move to another window, with a message. A copy or build that fails removes the copied cache files.
 - **Closed:** `page.close()` → checks unsaved → `onClose()` → `detachPage` → `removePage` → `page.dispose()`
 

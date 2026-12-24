@@ -51,7 +51,6 @@ export class BoardContentEditorModel extends BoardEditorModel {
                 this.state.update((state) => {
                     if (state.title !== nextTitle) state.title = nextTitle;
                     if (filePath && state.filePath !== filePath) state.filePath = filePath;
-                    if (!host.io.providerError && state.contentHostError) state.contentHostError = undefined;
                 });
             },
         });
@@ -115,9 +114,6 @@ export class BoardContentEditorModel extends BoardEditorModel {
         await super.restore();
         try {
             await this.contentHostSlot.restore(options);
-            this.state.update((state) => {
-                state.contentHostError = this.contentHostSlot.host?.io.providerError;
-            });
         } catch (err) {
             // An unreadable draft becomes the "restore failed" page with Retry.
             if (err instanceof DraftReadError) throw err;

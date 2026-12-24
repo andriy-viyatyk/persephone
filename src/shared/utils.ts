@@ -37,6 +37,11 @@ export function isUint8Array(value: unknown): value is Uint8Array {
     return value instanceof Uint8Array && Number.isInteger(value.byteLength) && value.byteLength === value.length;
 }
 
+/** `delay`, shortened so that the action runs at most `maxWait` ms after `since`. */
+export function limitedDelay(delay: number, since: number, maxWait: number): number {
+    return Math.max(0, Math.min(delay, since + maxWait - Date.now()));
+}
+
 /** Join binary chunks (stdout/stderr from a spawned process) into one buffer. */
 export function concatChunks(chunks: Uint8Array[]): Uint8Array {
     let total = 0;
@@ -56,14 +61,18 @@ export type Debounced<T extends (...args: unknown[]) => void> =
 export function debounce<T extends (...args: unknown[]) => void>(
     func: T,
     delay: number,
-    canRun?: () => boolean
+    canRun?: () => boolean,
+    maxWait?: number
 ): Debounced<T> {
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    /** The first call that no run of `func` has taken yet. */
+    let waitingSince: number | null = null;
 
     const debounced = ((...args: Parameters<T>) => {
         const run = () => {
             timeoutId = null;
             if (!canRun || canRun()) {
+                waitingSince = null;
                 func(...args);
                 return;
             }
@@ -73,10 +82,12 @@ export function debounce<T extends (...args: unknown[]) => void>(
         if (timeoutId !== null) {
             clearTimeout(timeoutId);
         }
-        timeoutId = setTimeout(run, delay);
+        waitingSince ??= Date.now();
+        timeoutId = setTimeout(run, maxWait === undefined ? delay : limitedDelay(delay, waitingSince, maxWait));
     }) as Debounced<T>;
 
     debounced.cancel = () => {
+        waitingSince = null;
         if (timeoutId === null) return;
         clearTimeout(timeoutId);
         timeoutId = null;

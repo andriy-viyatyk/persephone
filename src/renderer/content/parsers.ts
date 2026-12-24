@@ -1,5 +1,4 @@
 import { app } from "../api/app";
-import { isArchivePath } from "../core/utils/file-path";
 import { parseHttpRequest } from "../core/utils/curl-parser";
 import { canonicalizeScheme, dispatchRegisteredSchemeParse } from "./scheme-registry";
 import { runOpenStep } from "./open-actions/dispatch";
@@ -24,20 +23,6 @@ export function registerRawLinkParsers(): void {
             return;
         }
         data.url = filePath;
-        await handoff(data, () => app.events.openLink.sendAsync(data));
-    }));
-
-    // Archive parser — registered after the file fallback so LIFO keeps archive ahead of file.
-    app.events.openRawLink.subscribe(async (data) => runOpenStep(data, async () => {
-        // Raw-link events are created with an href.
-        if (!isArchivePath(data.href!)) return;
-        let archivePath = data.href!;
-        if (isFileUrl(archivePath)) {
-            const split = splitUrlFragment(archivePath);
-            archivePath = normalizeFileUrl(split.url);
-            if (split.fragment) data.fragment ??= split.fragment;
-        }
-        data.url = archivePath;
         await handoff(data, () => app.events.openLink.sendAsync(data));
     }));
 

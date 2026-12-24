@@ -10,8 +10,8 @@ import type { PageHistoryEntry } from "../../../shared/persistence";
 import { newTextFileModel } from "../../editors/content-host/TextFileModel";
 import { restoreOpenedEditor } from "../../editors/base/host-transfer";
 import { isFocusInSidebar } from "../../core/utils/focus-utils";
-import { fileIdentity, fpBasename, isVirtualPath } from "../../core/utils/file-path";
-import { fs as appFs } from "../fs";
+import { fileIdentity, fpBasename } from "../../core/utils/file-path";
+import { isSourceMissing } from "../../content/source-presence";
 import { editorCache } from "../editor-cache";
 import { ui } from "../ui";
 import { errMessage } from "../../../shared/utils";
@@ -138,7 +138,8 @@ async function buildEditor(
 ): Promise<EditorModel> {
     /** Before the first write of a restore. */
     const keep = (editor: { readonly id: string }): void => { if (sessionOnly) editorCache.keepInMemory(editor.id); };
-    const found = isVirtualPath(newFilePath) || await appFs.exists(newFilePath);
+    // A path that cannot be read is not missing: its editor shows the reason.
+    const found = !(await isSourceMissing(newFilePath, options?.pipe));
     // A dropped navigation reports nothing: `navigatePageTo` turns this into `false`.
     signal.throwIfAborted();
     if (!found) {
@@ -280,6 +281,7 @@ async function runNavigation(
         options?.pipe?.dispose();
         if (page.mainEditor !== existing) await page.setMainEditor(existing);
         existing.onNavigationReuse?.();
+        void existing.contentHost?.io.loadAgain();
         const editor = page.mainEditor;
         if (editor) applyOpenHints(page, editor, request, { exit: "reuse" });
         commitHistory(page, leavingEntry, options, newFilePath);

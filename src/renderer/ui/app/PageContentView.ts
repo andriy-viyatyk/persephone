@@ -3,6 +3,7 @@ import { CompareEditor } from "../../editors/compare/CompareEditor";
 import type { TextFileModel } from "../../editors/content-host/TextFileModel";
 import { pages } from "../../api/pages";
 import type { PageModel } from "../../api/pages/PageModel";
+import { pageLoadState, retryPageLoad, subscribePageLoadState } from "../../api/pages/page-load-state";
 import { SecondaryViewsView } from "../../editors/base/secondary-views/SecondaryViewsView";
 import { afterDispatch } from "../../core/state/dispatch";
 import { guard } from "../../core/utils/guard";
@@ -17,14 +18,18 @@ export interface PageContentProps { pageId: string; }
 export class PageContentView extends VanillaView<PageContentProps> {
     private page: PageModel | undefined;
     private pageSubscription: (() => void) | undefined;
-    private restoreSubscription: (() => void) | undefined;
+    private loadSubscription: (() => void) | undefined;
+    /** The right page of a compare: its document can fail too. */
+    private compareSubscription: (() => void) | undefined;
+    private compareRight: PageModel | undefined;
     private navSubscription: (() => void) | undefined;
     private navModel: PageModel["secondaryViewsModel"] | undefined;
     private secondaryView: SecondaryViewsView | undefined;
     private contentRoot: HTMLElement | undefined;
     private renderEditor: RenderEditorView | undefined;
     private loadingShell: PageLoadingShellView | undefined;
-    private loadingShellPageId: string | undefined;
+    /** The page object the shell is bound to: startup restore replaces a placeholder under the same id. */
+    private loadingShellPage: PageModel | undefined;
     private contentIdentity: string | undefined;
     private compareView: CompareEditor | undefined;
     private live = true;
@@ -50,10 +55,11 @@ export class PageContentView extends VanillaView<PageContentProps> {
 
     protected onDispose(): void {
         this.pageSubscription?.();
-        this.restoreSubscription?.();
+        this.loadSubscription?.();
         this.navSubscription?.();
+        this.watchCompare(undefined);
         this.pageSubscription = undefined;
-        this.restoreSubscription = undefined;
+        this.loadSubscription = undefined;
         this.navSubscription = undefined;
         this.clearCompare();
         this.clearLoadingShell();
@@ -67,14 +73,15 @@ export class PageContentView extends VanillaView<PageContentProps> {
         if (page !== this.page) {
             this.pageSubscription?.();
             this.pageSubscription = page ? this.ownSubscription(page.state.subscribe(() => this.sync())) : undefined;
-            this.restoreSubscription?.();
-            this.restoreSubscription = page ? this.ownSubscription(page.restore.state.subscribe(() => this.sync())) : undefined;
+            this.loadSubscription?.();
+            this.loadSubscription = page ? this.ownSubscription(subscribePageLoadState(page, () => this.sync())) : undefined;
             this.navSubscription?.();
             this.navSubscription = undefined;
             this.navModel = undefined;
             this.page = page;
         }
         if (!page) {
+            this.watchCompare(undefined);
             this.clearCompare();
             this.clearLoadingShell();
             this.clearContent();
@@ -82,14 +89,26 @@ export class PageContentView extends VanillaView<PageContentProps> {
             return;
         }
         const compareInfo = pages.query.isInCompareMode(page.id);
+        // A failed restore has no sidebar.
         if (page.restore.state.get().status !== "ready") {
+            this.watchCompare(undefined);
             this.clearCompare();
             this.clearSecondary();
             this.syncLoadingShell(page);
             return;
         }
-        this.clearLoadingShell();
         if (compareInfo.active) {
+            const isLeft = compareInfo.leftId === page.id && !!compareInfo.rightId;
+            const right = isLeft ? pages.query.findPage(compareInfo.rightId as string) ?? undefined : undefined;
+            this.watchCompare(right);
+            const failed = right ? [page, right].find((side) => pageLoadState(side).status !== "ready") : undefined;
+            if (failed) {
+                this.clearCompare();
+                this.clearSecondary();
+                this.syncLoadingShell(failed);
+                return;
+            }
+            this.clearLoadingShell();
             this.clearContent();
             this.clearSecondary();
             if (compareInfo.leftId === page.id && compareInfo.rightId) {
@@ -100,9 +119,24 @@ export class PageContentView extends VanillaView<PageContentProps> {
             } else this.clearCompare();
             return;
         }
+        this.watchCompare(undefined);
         this.clearCompare();
+        // The document was never read: the shell replaces the editor, the sidebar stays.
+        if (pageLoadState(page).status !== "ready") {
+            this.syncSecondary(page);
+            this.syncLoadingShell(page);
+            return;
+        }
+        this.clearLoadingShell();
         this.syncSecondary(page);
         this.syncContent(page.mainEditor);
+    }
+
+    private watchCompare(page: PageModel | undefined): void {
+        if (page === this.compareRight) return;
+        this.compareSubscription?.();
+        this.compareRight = page;
+        this.compareSubscription = page ? this.ownSubscription(subscribePageLoadState(page, () => this.sync())) : undefined;
     }
 
     private syncSecondary(page: PageModel): void {
@@ -124,7 +158,8 @@ export class PageContentView extends VanillaView<PageContentProps> {
             this.clearSecondary();
             return;
         }
-        const views = page.panelEditors;
+        // The panels of a document that was never read would show it as empty.
+        const views = page.panelEditors.filter((editor) => !editor.contentHost?.loadError);
         // The sidebar model outlives its panels (e.g. leaving Archive view for a board editor);
         // with no panel left there is nothing to show, so render no sidebar rather than an empty one.
         if (!views.length) {
@@ -215,15 +250,15 @@ export class PageContentView extends VanillaView<PageContentProps> {
     }
 
     private syncLoadingShell(page: PageModel): void {
-        if (this.loadingShell && this.loadingShellPageId === page.id) return;
+        if (this.loadingShell && this.loadingShellPage === page) return;
         this.clearContent();
         this.clearLoadingShell();
         this.loadingShell = new PageLoadingShellView({
             page,
             onClose: () => { void page.close(); },
-            onRetry: () => { void page.restore.retry?.(); },
+            onRetry: () => retryPageLoad(page),
         });
-        this.loadingShellPageId = page.id;
+        this.loadingShellPage = page;
         this.contentRoot = this.loadingShell.root;
         this.root.append(this.loadingShell.root);
         this.loadingShell.mount();
@@ -233,7 +268,7 @@ export class PageContentView extends VanillaView<PageContentProps> {
         const view = this.loadingShell;
         if (!view) return;
         this.loadingShell = undefined;
-        this.loadingShellPageId = undefined;
+        this.loadingShellPage = undefined;
         void guard("Failed to dispose page loading shell", () => {
             try {
                 view.dispose();

@@ -1,4 +1,4 @@
-import { isWindows, toForwardSlashPath } from "../../../shared/platform";
+import { isAbsoluteLocalPath, isWindows, toForwardSlashPath } from "../../../shared/platform";
 
 /**
  * Archive-aware path utility module.
@@ -15,6 +15,7 @@ import { isWindows, toForwardSlashPath } from "../../../shared/platform";
 import { isKeyInside, resolvedPathCompareKey, type PathContainmentOptions } from "../../../shared/path-containment";
 
 const path = require("path") as typeof import("path");
+const nodefs = require("fs") as typeof import("fs");
 
 // ── Archive path separator ──────────────────────────────────────────
 
@@ -51,18 +52,69 @@ export function parseArchivePath(filePath: string): { archivePath: string; inner
 }
 
 /**
- * Find the position of the `!` archive separator in a file path.
- * Returns the index of the `!` where the left side has a known archive extension,
- * or -1 if no valid archive separator is found.
+ * Find the position of the `!` archive separator in a file path, or -1 when there is none.
+ * This is the one place that decides whether a `!` separates an archive from its entry.
+ *
+ * A `!` counts only after a known archive extension. In an absolute local path the disk then decides:
+ * a path segment that exists under its full name is a real name and holds no separator; else the
+ * separator is the `!` of that segment whose left side is an existing file (the last such one), else
+ * the first one, so a missing archive is still an archive path. UNC and device paths, URLs and
+ * relative paths are never looked at: the first candidate wins.
  */
 function findArchiveSeparator(filePath: string): number {
+    const candidates = archiveSeparatorCandidates(filePath);
+    if (!candidates.length) return -1;
+    if (!isAbsoluteLocalPath(filePath)) return candidates[0];
+
+    let next = 0;
+    while (next < candidates.length) {
+        const first = candidates[next];
+        const start = Math.max(filePath.lastIndexOf("/", first), filePath.lastIndexOf("\\", first)) + 1;
+        const offset = filePath.slice(first).search(/[\\/]/);
+        const end = offset < 0 ? filePath.length : first + offset;
+        const inSegment = candidates.filter((index) => index >= first && index < end);
+
+        // The folder first: when it is not there (a dead drive), nothing else is looked at.
+        if (probeKind(filePath.slice(0, start)) !== "dir") return first;
+        if (probeKind(filePath.slice(0, end)) === null) {
+            for (let i = inSegment.length - 1; i >= 0; i--) {
+                if (probeKind(filePath.slice(0, inSegment[i])) === "file") return inSegment[i];
+            }
+            return first;
+        }
+        next += inSegment.length; // a real name: this segment holds no separator
+    }
+    return -1;
+}
+
+/** Every `!` whose left side has a known archive extension. */
+function archiveSeparatorCandidates(filePath: string): number[] {
+    const candidates: number[] = [];
     let idx = -1;
     while ((idx = filePath.indexOf(ARCHIVE_SEPARATOR, idx + 1)) !== -1) {
         const left = filePath.substring(0, idx);
-        const ext = getArchiveExtension(left);
-        if (ARCHIVE_EXTENSIONS.has(ext)) return idx;
+        if (ARCHIVE_EXTENSIONS.has(getArchiveExtension(left))) candidates.push(idx);
     }
-    return -1;
+    return candidates;
+}
+
+type ProbeKind = "file" | "dir" | null;
+
+/** What the disk held, remembered for the current turn only; a later turn looks again. */
+const probes = new Map<string, ProbeKind>();
+
+function probeKind(probePath: string): ProbeKind {
+    let kind = probes.get(probePath);
+    if (kind !== undefined) return kind;
+    if (!probes.size) queueMicrotask(() => probes.clear());
+    try {
+        const stats = nodefs.statSync(probePath, { throwIfNoEntry: false });
+        kind = !stats ? null : stats.isDirectory() ? "dir" : "file";
+    } catch {
+        kind = null;
+    }
+    probes.set(probePath, kind);
+    return kind;
 }
 
 /** Combine an archive file path and inner path into an archive path. */
@@ -124,7 +176,7 @@ export function isArchiveFile(filePath: string): boolean {
 
 /**
  * True for a plain local filesystem path — no URL scheme (`https://`, `mneme://`, and also
- * slash-less ones such as `magnet:?xt=…` or `data:`), no archive `!entry` bang. Windows drive
+ * slash-less ones such as `magnet:?xt=…` or `data:`), no archive entry. Windows drive
  * paths (`C:\…`, `C:/…`) qualify: a one-letter prefix is a drive, never a scheme.
  * Gates custom-editor-board resolution / switch (a board edits a real local file
  * only — https / archive / virtual schemes are excluded).
@@ -132,7 +184,7 @@ export function isArchiveFile(filePath: string): boolean {
 export function isPlainLocalPath(p: string): boolean {
     if (!p) return false;
     if (/^[a-z][a-z0-9+.-]+:/i.test(p)) return false;    // http(s)://, mneme://, magnet:, data:, …
-    if (p.includes("!")) return false;                    // archive entry (archivePath!entryPath)
+    if (isArchivePath(p)) return false;                   // archive entry (archivePath!entryPath)
     return true;
 }
 
@@ -177,6 +229,11 @@ export function fpBasename(filePath: string, ext?: string): string {
             : path.posix.basename(innerPath || filePath, ext);
     }
     return path.basename(filePath, ext);
+}
+
+/** The drive or share of an absolute path ("C:\\", "\\\\host\\share\\", "/"); "" for a relative one. */
+export function fpRoot(p: string): string {
+    return path.parse(p).root;
 }
 
 /**

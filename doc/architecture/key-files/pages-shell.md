@@ -36,6 +36,7 @@ Pages, tabs, the window shell, sidebar, dialogs views and icons. Design: [pages]
 | Application page-group splitter and absolute pane layout | `/src/renderer/components/page-manager/GroupContainer.ts`, `/src/renderer/components/page-manager/SplitLayout.ts`, `/src/renderer/uikit/Splitter/SplitterView.ts` |
 | Browser internal-tab native host (append-only placeholders and retained per-tab native views) | `/src/renderer/components/page-manager/PageManagerView.ts` |
 | Page-manager placeholder ownership bridge (stable page slots with one native view arm and detach-before-dispose teardown) | `/src/renderer/components/page-manager/PageSlot.ts` |
+| What a page can show (restore, then document load): `pageLoadState`, `subscribePageLoadState`, `retryPageLoad` | `/src/renderer/api/pages/page-load-state.ts` |
 | Pipe status snapshots and loading/status UI (page badge/popover, stage list, loading shell) | `/src/renderer/components/pipe-status/` |
 | Page-pipe resolution shared by the pipe status and the provider badge (`subscribePagePipe`) | `/src/renderer/components/pipe-status/page-pipe.ts` |
 | App and board-window header compositions and app-only status controls | `/src/renderer/ui/app/AppHeaderView.ts`, `/src/renderer/ui/app/BoardWindowHeaderView.ts`, `/src/renderer/ui/app/HeaderStatusIndicatorsView.ts`, `/src/renderer/ui/app/RecordingControlsView.ts`, `/src/renderer/ui/app/GlobalMuteButtonView.ts`, `/src/renderer/ui/app/header-buttons.ts` |

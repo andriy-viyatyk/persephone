@@ -30,6 +30,8 @@ export interface IHttpProviderConstructor {
  * Transformer constructor for archive entry extraction.
  * Supports ZIP, RAR, 7z, TAR, and other formats via libarchive-wasm (read).
  * Write operations (save back) are supported only for ZIP-based archives.
+ * A pipe built from a `FileProvider` and this transformer over the same path becomes one source, the entry:
+ * it has no "archive" stage (`removeTransformer("archive")` finds none) and saves one at a time per archive.
  * @example
  * const transformer = new io.ArchiveTransformer("C:\\data.zip", "data/report.csv");
  */

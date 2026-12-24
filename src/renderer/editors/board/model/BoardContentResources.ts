@@ -3,7 +3,8 @@ import { BoardGrant } from "../../../../shared/board/board-grant";
 import type { BoardNetworkPolicy } from "../../../../shared/board/board-grant";
 import { boardRegistry } from "../../../api/boards/board-registry";
 import type { IContentPipe } from "../../../api/types/io.pipe";
-import { pipeFromLink } from "../../../content/rebuild-pipe";
+import { pipeFromLink, UnresolvableLinkError } from "../../../content/rebuild-pipe";
+import { isRemoteFileUrl } from "../../../content/link-utils";
 import { HttpProvider } from "../../../content/providers/HttpProvider";
 import { createPipeFromDescriptor } from "../../../content/ContentPipe";
 import { isBoardClaimedScheme, schemeOf } from "../../../content/scheme-registry";
@@ -55,6 +56,8 @@ export class BoardContentResources {
         if (scheme && isBoardClaimedScheme(scheme) && !boardRegistry.grant(boardRoot)?.allows("service")) {
             throw BoardGrant.deny("service");
         }
+        // A board asks by itself, and authorizing a path already contacts its host.
+        if (isRemoteFileUrl(link)) throw new UnresolvableLinkError("file", false);
         let pipe = await pipeFromLink(link, {
             sessionHandle: sourceSessionHandle,
             boardNetworkPolicy: policy.networkPolicy,

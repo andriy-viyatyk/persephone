@@ -2,7 +2,8 @@
 
 > **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
-> [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md).
+> [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md) and 1.2 in
+> [EPIC-275](../epics/EPIC-275.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -118,7 +119,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 
 - **1.1 Mneme indexing: done** in [EPIC-274](../epics/EPIC-274.md): NAT-3, with NAT-B7, B9, B11 to B14, B16, B17 and B20, and
   the rest of B8, B10 and B15. NAT-7 is smaller now: the false texts about `model_update` and about embedding inside `write` are gone.
-- **1.2 Documents and archives:** CORE2-2, CORE2-3, with CORE2-B2, B4, B6, B7 and NAV2-B3.
+- **1.2 Documents and archives: done** in [EPIC-275](../epics/EPIC-275.md): CORE2-2, CORE2-3, with CORE2-B2, B4, B6, B7 and NAV2-B3. Also
+  CORE2-B8, CORE2-B9 and the last sentence of CORE2-4.
 - **1.3 Grid:** EDC2-1, with EDC2-B2, B3, B5, B6 and B7.
 - **1.4 Trees, links and Git views:** EDT2-2 to EDT2-4, with EDT2-B3 to B12 and MAIN2-B3 to B5.
 - **1.5 Private pages and guests:** BRW2-1 to BRW2-3, SCR2-4, with the open BRW2 bugs and SCR2-B4. Also decision D5: protected media (`mediaKeySystem`) and
@@ -229,11 +231,11 @@ in the order of section 5.
 | [CAT2-B8](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | A toolset that is unregistered in one window still runs in the others, and Refresh does not help |
 | [CAT2-B9](code-review-2026-12-24/03-catalogs-tools.md) | Medium | CONFIRMED | older | Publishing from Windows removes the "executable" mark of every file |
 | [CAT2-B10](code-review-2026-12-24/03-catalogs-tools.md) | Medium | Fixed (EPIC-270) | older | Removing an item that was published in place deletes the author's working folder for good |
-| [CORE2-B2](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | Saving two entries of one archive close together loses one edit, also from the open tab |
+| [CORE2-B2](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-275) | older | Saving two entries of one archive close together loses one edit, also from the open tab |
 | [CORE2-B3](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-270) | older | Editing a large file that is not UTF-8 destroys every non-ASCII character in it |
-| [CORE2-B4](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | A file that cannot be read opens as an empty page, with no message and no Retry |
+| [CORE2-B4](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-275) | older | A file that cannot be read opens as an empty page, with no message and no Retry |
 | [CORE2-B5](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-270) | older | Renaming an archive entry from its tab leaves the tab pointing at a path that does not exist |
-| [CORE2-B6](code-review-2026-12-24/04-renderer-core.md) | Medium | CONFIRMED | older | `file://` links to a network share do not open: every relative link in Markdown on a share is dead |
+| [CORE2-B6](code-review-2026-12-24/04-renderer-core.md) | Medium | Fixed (EPIC-275) | older | `file://` links to a network share do not open: every relative link in Markdown on a share is dead |
 | [BRW2-B2](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | Text copied in an Incognito or Tor page is saved in the clipboard history, where agents can read it |
 | [BRW2-B3](code-review-2026-12-24/05-browser.md) | Medium | Fixed (EPIC-271) | older | A link the user opens in Incognito can open in an Incognito page that an agent owns |
 | [BRW2-B4](code-review-2026-12-24/05-browser.md) | Medium | CONFIRMED | older | Pages taken out of a Tor or proxied page load their content over the direct connection |
@@ -266,7 +268,7 @@ in the order of section 5.
 | [UI2-B4](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | With three errors on screen, the next error is not shown |
 | [UI2-B5](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Every encrypted file uses the same salt |
 | [NAV2-B2](code-review-2026-12-24/11-navigability.md) | Medium | Fixed (EPIC-270) | older | A locked or unreadable board variables file counts as an empty one |
-| [NAV2-B3](code-review-2026-12-24/11-navigability.md) | Medium | CONFIRMED | older | A `!` in a folder or file name is taken for an archive entry in three places |
+| [NAV2-B3](code-review-2026-12-24/11-navigability.md) | Medium | Fixed (EPIC-275) | older | A `!` in a folder or file name is taken for an archive entry in three places |
 | [NAT-B5](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | Document and config writes are not atomic |
 | [NAT-B6](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-273) | older | A failed "Add root" stays registered in memory and is saved later |
 | [NAT-B7](code-review-2026-12-24/12-native-crates.md) | Medium | Fixed (EPIC-274) | older | A downloaded embedding model is not used until Mneme restarts, while the UI says "Ready" |
@@ -324,9 +326,9 @@ in the order of section 5.
 | [CAT2-B14](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | Publishing waits for all other repositories before the dialog can be closed |
 | [CAT2-B15](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | new | Retrying a release of a board on another branch can link the wrong commit or never link |
 | [CAT2-B16](code-review-2026-12-24/03-catalogs-tools.md) | Low | CONFIRMED | older | Push and Release from a disabled repository change the remote and then always fail to link |
-| [CORE2-B7](code-review-2026-12-24/04-renderer-core.md) | Low | CONFIRMED | older | Text that never pauses is never written to its draft |
-| [CORE2-B8](code-review-2026-12-24/04-renderer-core.md) | Low | CONFIRMED | older | One large file stops the loading of a whole TypeScript project |
-| [CORE2-B9](code-review-2026-12-24/04-renderer-core.md) | Low | CONFIRMED | older | A pasted cURL command with an option that takes a value opens the wrong address |
+| [CORE2-B7](code-review-2026-12-24/04-renderer-core.md) | Low | Fixed (EPIC-275) | older | Text that never pauses is never written to its draft |
+| [CORE2-B8](code-review-2026-12-24/04-renderer-core.md) | Low | Fixed (EPIC-275) | older | One large file stops the loading of a whole TypeScript project |
+| [CORE2-B9](code-review-2026-12-24/04-renderer-core.md) | Low | Fixed (EPIC-275) | older | A pasted cURL command with an option that takes a value opens the wrong address |
 | [BRW2-B7](code-review-2026-12-24/05-browser.md) | Low | CONFIRMED | older | A crashed web page shows an empty area with no message |
 | [BRW2-B8](code-review-2026-12-24/05-browser.md) | Low | CONFIRMED | older | The find bar shows the numbers of another tab |
 | [BRW2-B9](code-review-2026-12-24/05-browser.md) | Low | PLAUSIBLE | older | A download from a private page is added to Windows' list of recent files |
@@ -400,8 +402,8 @@ in the order of section 5.
 | [PLAT2-3](code-review-2026-12-24/02-board-platform.md) | P2 | S | Put the board host's composition into `board-host/` (replaces PLAT-5) |
 | [CAT2-1](code-review-2026-12-24/03-catalogs-tools.md) | P2 | L | Main owns the board install record and its Git transaction |
 | [CAT2-3](code-review-2026-12-24/03-catalogs-tools.md) | P2 | L | One publish and release flow without policies (CAT-3 and CAT-4 of the first round, still open) |
-| [CORE2-2](code-review-2026-12-24/04-renderer-core.md) | P2 | M | An archive entry is a source, not a transform |
-| [CORE2-3](code-review-2026-12-24/04-renderer-core.md) | P2 | S | A failed load is a state of the document, not an empty text |
+| [CORE2-2](code-review-2026-12-24/04-renderer-core.md) | P2 | M | An archive entry is a source, not a transform - **done (EPIC-275)** |
+| [CORE2-3](code-review-2026-12-24/04-renderer-core.md) | P2 | S | A failed load is a state of the document, not an empty text - **done (EPIC-275)** |
 | [CORE2-5](code-review-2026-12-24/04-renderer-core.md) | P2 | S | "Session only" is applied where a page's editor is created |
 | [BRW2-2](code-review-2026-12-24/05-browser.md) | P2 | S | One "document left" signal per tab |
 | [BRW2-3](code-review-2026-12-24/05-browser.md) | P2 | S | The end of a private session also ends its downloads and handles |
@@ -435,7 +437,7 @@ in the order of section 5.
 | [BED-3](code-review-2026-12-24/14-board-editor.md) | P2 | S | The toolbar's current values live in `BoardFrameChrome` |
 | [MAIN2-3](code-review-2026-12-24/01-main-services.md) | P3 | S | Say what the disposal phases mean now |
 | [CAT2-5](code-review-2026-12-24/03-catalogs-tools.md) | P3 | S | Simplify the board search tab |
-| [CORE2-4](code-review-2026-12-24/04-renderer-core.md) | P3 | S | Decoding says whether it was exact - **mostly done (EPIC-270)** |
+| [CORE2-4](code-review-2026-12-24/04-renderer-core.md) | P3 | S | Decoding says whether it was exact - **done (EPIC-270, EPIC-275)** |
 | [BRW2-5](code-review-2026-12-24/05-browser.md) | P3 | M | Split the download service |
 | [AUT2-5](code-review-2026-12-24/06-automation-testing.md) | P3 | S | Keep reports for a limited time |
 | [EDC2-3](code-review-2026-12-24/08-editors-content.md) | P3 | M | Give the Image Viewer one owner for "where the picture comes from" |

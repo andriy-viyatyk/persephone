@@ -66,7 +66,82 @@ async function saveWithoutQuestion(ctx, id, file, expected) {
     await ctx.waitFor(() => modified(ctx, id), (value) => value === false, WAIT);
 }
 
+// Long enough for the encoding detector to recognize windows-1251.
+const LEGACY = "Это исходный текст файла в кодировке windows-1251. Он достаточно длинный для определения.\n";
+const CONVERTED = "Другая программа переписала этот файл в UTF-8. Текст достаточно длинный для проверки.\n";
+
+const encodingLabel = (ctx) => ctx.app.window.screen.evaluate(
+    `() => [...document.querySelectorAll('[data-part="encoding-label"]')]
+        .find((label) => label.getClientRects().length > 0)?.textContent ?? ""`,
+);
+
+const waitContent = (ctx, id, text) => ctx.waitFor(() => content(ctx, id), (value) => value === text, WAIT);
+
+/** A windows-1251 file, opened and shown as such. */
+const withLegacyFile = (ctx, folderName, body) =>
+    withFile(ctx, folderName, "legacy.txt", iconv.encode(LEGACY, "windows-1251"), async (page) => {
+        await ctx.app.pages.showPage(page.id);
+        ctx.expect(await content(ctx, page.id)).toBe(LEGACY);
+        ctx.expect(await encodingLabel(ctx)).toBe("windows-1251");
+        await body(page);
+    });
+
 export default [
+    test("remembered encoding: a windows-1251 file rewritten as UTF-8 reloads and saves as UTF-8", async (ctx) => {
+        await withLegacyFile(ctx, "converted", async ({ id, file }) => {
+            await writeFile(file, CONVERTED, "utf8");
+            await waitContent(ctx, id, CONVERTED);
+            await ctx.waitFor(() => encodingLabel(ctx), (value) => value === "utf-8", WAIT);
+            const mine = `${CONVERTED}Правка после перезагрузки.\n`;
+            await setContent(ctx, id, mine);
+            await saveWithoutQuestion(ctx, id, file, Buffer.from(mine, "utf8"));
+        });
+    }),
+
+    test("remembered encoding: a conversion under unsaved edits saves UTF-8 without a question", async (ctx) => {
+        await withLegacyFile(ctx, "converted-edits", async ({ id, file }) => {
+            const mine = `${LEGACY}Несохранённая правка.\n`;
+            await setContent(ctx, id, mine);
+            await writeFile(file, LEGACY, "utf8");
+            await saveWithoutQuestion(ctx, id, file, Buffer.from(mine, "utf8"));
+            ctx.expect(await encodingLabel(ctx)).toBe("utf-8");
+        });
+    }),
+
+    test("remembered encoding: a second read of a pipe follows the file, an asked encoding is obeyed", async (ctx) => {
+        const root = await folder(ctx, "pipe");
+        const file = path.join(root, "legacy.txt");
+        await writeFile(file, iconv.encode(LEGACY, "windows-1251"));
+        const result = await ctx.script(`
+            const file = ${JSON.stringify(file)};
+            const next = ${JSON.stringify(CONVERTED)};
+            const pipe = io.createPipe(new io.FileProvider(file));
+            const first = await pipe.readText();
+            await app.fs.write(file, next, "utf-8");
+            const second = await pipe.readText();
+            const asked = await pipe.clone({ encoding: "windows-1251" }).readText();
+            const read = await app.fs.read(file, "windows-1251");
+            return JSON.stringify({ first, second, asked, read });
+        `);
+        const { first, second, asked, read } = JSON.parse(result);
+        const misread = iconv.decode(Buffer.from(CONVERTED, "utf8"), "windows-1251");
+        ctx.expect(first).toBe(LEGACY);
+        ctx.expect(second).toBe(CONVERTED);
+        ctx.expect(asked).toBe(misread);
+        ctx.expect(read).toBe(misread);
+    }),
+
+    test("remembered encoding: an ASCII rewrite keeps windows-1251", async (ctx) => {
+        await withLegacyFile(ctx, "ascii", async ({ id, file }) => {
+            const ascii = "Another program wrote plain ASCII text here.\n";
+            await writeFile(file, ascii, "utf8");
+            await waitContent(ctx, id, ascii);
+            const mine = `${ascii}Снова кириллица.\n`;
+            await setContent(ctx, id, mine);
+            await saveWithoutQuestion(ctx, id, file, iconv.encode(mine, "windows-1251"));
+        });
+    }),
+
     test("exact decoding: a large windows-1251 file keeps its letters", async (ctx) => {
         const root = await folder(ctx, "large");
         const file = path.join(root, "large.log");

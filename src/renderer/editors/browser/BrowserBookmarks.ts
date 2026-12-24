@@ -8,6 +8,7 @@ import { BrowserPanelHost } from "./BrowserPanelHost";
 import { EditorId } from "../../../shared/editor-ids";
 import { shell } from "../../api/shell";
 import { ui } from "../../api/ui";
+import { t } from "../../../shared/i18n/t";
 import { DisposableStore } from "../../../shared/disposable-store";
 
 export class BrowserBookmarks {
@@ -49,6 +50,12 @@ export class BrowserBookmarks {
      */
     async init(options?: { silent?: boolean }): Promise<boolean> {
         await this.textFileHost.restore();
+        // An unread file is not an empty collection: none is made, so nothing can be saved over it.
+        const unread = this.textFileHost.loadError;
+        if (unread) {
+            if (!options?.silent) ui.notify(t("editors.bookmarksUnreadable", { error: unread.message }), "warning");
+            return false;
+        }
 
         // If the bookmarks file is encrypted, prompt for password (unless silent)
         if (shell.encryption.isEncrypted(this.textFileHost.state.get().content || "")) {

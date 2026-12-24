@@ -5,8 +5,10 @@ import { shell } from "../../api/shell";
 import { ui } from "../../api/ui";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import { reportProviderError } from "../../content/source-recovery";
+import { SourceUnavailableError, toLoadError, type LoadError } from "../../content/source-errors";
+import { TOneState } from "../../core/state/state";
 import { fileIdentity } from "../../core/utils/file-path";
-import { canEncode, decodeBuffer, type DecodedText } from "../../core/utils/text-encoding";
+import { canEncode, decodeBuffer, rememberedEncoding, type DecodedText } from "../../core/utils/text-encoding";
 import type { TextFileModel } from "./TextFileModel";
 import { documentKind, isCurrent, takeSnapshot, type DocumentSnapshot } from "./document-state";
 import { saveRefused } from "./save-errors";
@@ -50,6 +52,9 @@ type Attempt = { problem: SaveProblem } | { saved: boolean };
 interface Probe {
     exists: boolean;
     stamp?: SourceStamp;
+    /** `stat` threw: the source cannot be judged, so it counts as existing. */
+    unknown?: boolean;
+    error?: unknown;
 }
 
 /** Builds the Save As target. Called in the queue, so its cipher stage follows the document being written. */
@@ -82,8 +87,13 @@ export class SourceSync {
     private sourceInexact = false;
     /** A change event arrived that the document does not show, or the stamp says nothing. */
     private changeSeen = false;
-    /** The source was never read successfully: its text is unknown, not empty. */
-    private readFailed = false;
+    /** Set by `compare`: the file of a legacy document now holds UTF-8, so a save must write UTF-8. */
+    private convertedToUtf8 = false;
+    /**
+     * Set while the source exists (or cannot be judged) and was never read: the document's text is unknown,
+     * not empty. Nothing shows, saves or drafts it. A missing file is not a load error.
+     */
+    readonly loadError = new TOneState<LoadError | undefined>(undefined);
     private question: Promise<boolean> | undefined;
     private toastOpen = false;
     private lastProviderError: string | undefined;
@@ -94,9 +104,6 @@ export class SourceSync {
     get stamp(): SourceStamp | undefined { return this.sourceStamp; }
     get encoding(): string | undefined { return this.sourceEncoding; }
     get inexact(): boolean { return this.sourceInexact; }
-    get providerError(): string | undefined { return this.lastProviderError; }
-    /** The source was never read successfully: the document's text is unknown, not empty. */
-    get unread(): boolean { return this.readFailed; }
 
     /** From the persisted host descriptor. */
     restoreSource(stamp: SourceStamp | undefined, encoding: string | undefined, inexact = false): void {
@@ -109,6 +116,7 @@ export class SourceSync {
     noteDraftRestored(): void {
         // Never cleared here: a change event can arrive while the draft is read.
         if (this.sourceStamp?.mtime === undefined) this.changeSeen = true;
+        this.loadError.set(undefined);
     }
 
     /**
@@ -147,9 +155,19 @@ export class SourceSync {
                 text = await read();
             } catch (error: unknown) {
                 // A cancelled load (page closed while loading) is not a source error.
+                // No toast: the page shows the reason.
                 if (!this.disposed) {
-                    this.readFailed = true;
-                    this.lastProviderError = reportProviderError(error, this.lastProviderError);
+                    this.changeSeen = true;
+                    if (!source.exists) {
+                        this.model.state.update((s) => { s.deleted = true; });
+                        this.loadError.set(undefined);
+                    } else {
+                        // A script wrote during the read: the page has text of its own.
+                        this.loadError.set(this.isCurrent(before)
+                            // The read of a file on a missing drive says only "not found".
+                            ? toLoadError(source.error instanceof SourceUnavailableError ? source.error : error)
+                            : undefined);
+                    }
                 }
                 throw error;
             }
@@ -159,16 +177,18 @@ export class SourceSync {
             apply(text.content, keepContent);
             if (keepContent) {
                 this.changeSeen = true;
-                this.readFailed = false;
                 this.sourceEncoding = pipe.encoding;
                 this.sourceInexact = !text.exact;
+                this.loadError.set(undefined);
                 return;
             }
-            this.accept(this.snapshot(), source.stamp, pipe.encoding, text.exact);
+            this.accept(this.snapshot(), source, pipe.encoding, text.exact);
         });
     }
 
     onSourceChanged = (): void => {
+        // The read is queued first, so a change made during it is still seen by the event below.
+        if (this.loadError.get()) void this.model.io.retryLoad();
         void this.queue.run(() => this.handleSourceChanged())
             .catch((error: unknown) => console.warn("[source-sync] change event:", errMessage(error)));
     };
@@ -180,11 +200,12 @@ export class SourceSync {
             if (!pipe) return;
             const source = await this.probe(pipe);
             if (!source.exists) throw new Error(`The file ${this.model.state.get().filePath} no longer exists.`);
-            this.apply(await this.readSource(pipe, this.passwords()), source.stamp);
+            this.apply(await this.readSource(pipe, this.passwords()), source);
         });
     }
 
     private async handleSourceChanged(): Promise<void> {
+        if (this.loadError.get()) return;
         const pull = this.model.remoteEdits.pull();
         if (pull) await pull;
         const pipe = this.model.pipe;
@@ -192,6 +213,11 @@ export class SourceSync {
         this.model.flushPendingEdits();
         const source = await this.probe(pipe);
         if (this.disposed) return;
+        // A drive that goes away never marks a document deleted or modified.
+        if (source.unknown) {
+            this.changeSeen = true;
+            return;
+        }
         const wasDeleted = this.model.state.get().deleted;
         if (!source.exists) {
             if (wasDeleted) return;
@@ -201,7 +227,7 @@ export class SourceSync {
         }
         if (wasDeleted) this.model.state.update((s) => { s.deleted = false; });
         // Our own save and a repeated event: the stamp is the one already known.
-        if (!wasDeleted && !this.readFailed && !this.changeSeen
+        if (!wasDeleted && !this.changeSeen
             && provesSame(this.sourceStamp, source.stamp)) return;
         if (this.hasEdits()) {
             this.changeSeen = true;
@@ -234,7 +260,7 @@ export class SourceSync {
             this.changeSeen = true;
             return;
         }
-        this.apply(read, source.stamp);
+        this.apply(read, source);
     }
 
     // ── Save ────────────────────────────────────────────────────────
@@ -311,7 +337,7 @@ export class SourceSync {
                 await this.secureDraft();
                 if (this.disposed) return { saved: false };
             }
-            const pipe = target ? target() : this.model.pipe;
+            let pipe = target ? target() : this.model.pipe;
             if (!pipe) return { saved: false };
             /** A new Save As pipe: ours until it is installed. */
             const fresh = pipe !== this.model.pipe;
@@ -320,15 +346,16 @@ export class SourceSync {
                 const document = this.snapshot();
                 if (!target) {
                     const source = await this.probe(pipe);
-                    if (source.exists) {
-                        const conflict = await this.compare(pipe, source, document);
-                        if (conflict && !this.covers(consent, conflict)) return { problem: conflict };
-                    }
+                    this.convertedToUtf8 = false;
+                    const conflict = source.exists ? await this.compare(pipe, source, document) : undefined;
                     // Renamed or moved while comparing: writing the old pipe would recreate the old file.
                     if (this.model.pipe !== pipe) {
                         this.changeSeen = true;
                         return { saved: false };
                     }
+                    // Before the question, so that "Overwrite" writes UTF-8 too.
+                    if (this.convertedToUtf8) pipe = this.followConversion(pipe);
+                    if (conflict && !this.covers(consent, conflict)) return { problem: conflict };
                 }
                 // The identity test also covers a Save As that names the source file in another spelling.
                 const current = this.model.pipe;
@@ -363,6 +390,14 @@ export class SourceSync {
         await documentPages?.writeSession().catch((): void => undefined);
     }
 
+    /** Another program rewrote a legacy file as UTF-8: the document keeps it UTF-8. */
+    private followConversion(pipe: IContentPipe): IContentPipe {
+        const next = pipe.clone({ encoding: "utf-8" }); // keeps decrypt and the other stages
+        this.model.io.setSource({ pipe: next });
+        this.model.state.update((s) => { s.encoding = "utf-8"; });
+        return next;
+    }
+
     private covers(consent: SaveConsent, conflict: SaveProblem): boolean {
         if (!consent.overwrite || conflict.kind === "encoding" || conflict.kind === "inexact") return false;
         return consent.overwrite.raw === (conflict.kind === "unreadable" ? null : conflict.disk.raw);
@@ -372,7 +407,7 @@ export class SourceSync {
     private async compare(
         pipe: IContentPipe, source: Probe, document: DocumentSnapshot,
     ): Promise<SaveProblem | undefined> {
-        const suspect = this.readFailed || this.changeSeen || stampSuspect(this.sourceStamp, source.stamp);
+        const suspect = this.changeSeen || stampSuspect(this.sourceStamp, source.stamp);
         if (!suspect) return undefined;
         let disk: SourceText;
         try {
@@ -380,13 +415,15 @@ export class SourceSync {
         } catch (error: unknown) {
             return { kind: "unreadable", reason: errMessage(error) };
         }
+        // Cipher text is ASCII, so "UTF-8" says nothing about a conversion.
+        this.convertedToUtf8 = disk.fileEncoding === "utf-8" && !/^utf/i.test(pipe.encoding ?? "utf-8")
+            && !shell.encryption.isEncrypted(disk.raw);
         const same = (text: string | undefined) => text !== undefined && (disk.content === text || disk.raw === text);
         if (same(document.content) || same(this.baseline?.content)) {
             this.sourceStamp = source.stamp;
             this.sourceEncoding = disk.fileEncoding;
             this.sourceInexact = !disk.exact;
             this.changeSeen = false;
-            this.readFailed = false;
             return undefined;
         }
         return { kind: this.baseline ? "changed" : "unverified", disk };
@@ -419,7 +456,7 @@ export class SourceSync {
         if ((fresh || asUtf8) && target !== this.model.pipe) this.model.io.setSource({ pipe: target });
         const source = await this.probe(target);
         // The file now holds what was written.
-        this.accept(document, source.stamp, target.encoding, true);
+        this.accept(document, source, target.encoding, true);
         this.model.flushPendingEdits();
         // Text typed during the write stays unsaved.
         const saved = this.isCurrent(document);
@@ -465,7 +502,7 @@ export class SourceSync {
                 }
                 this.model.flushPendingEdits();
                 // The text changed while reading: leave it; the next save asks again.
-                if (this.isCurrent(before)) this.apply(read, source.stamp);
+                if (this.isCurrent(before)) this.apply(read, source);
             });
         } catch (error: unknown) {
             ui.notify(errMessage(error, "Failed to reload file."), "warning");
@@ -495,20 +532,21 @@ export class SourceSync {
     }
 
     private accept(
-        document: DocumentSnapshot, stamp: SourceStamp | undefined, encoding: string | undefined, exact: boolean,
+        document: DocumentSnapshot, source: Probe, encoding: string | undefined, exact: boolean,
     ): void {
         this.baseline = document;
-        this.sourceStamp = stamp;
+        this.sourceStamp = source.stamp;
         this.sourceEncoding = encoding;
         this.sourceInexact = !exact;
-        this.changeSeen = false;
-        this.readFailed = false;
+        // Without a stamp to go by, the next save reads the file and compares.
+        this.changeSeen = source.unknown === true;
+        this.loadError.set(undefined);
     }
 
-    private apply(read: SourceText, stamp: SourceStamp | undefined): void {
+    private apply(read: SourceText, source: Probe): void {
         // One state update: a subscriber must never see the new text still marked modified.
         this.model.encryption.applySource(read, (s) => { s.modified = false; s.deleted = false; });
-        this.accept(this.snapshot(), stamp, read.fileEncoding, read.exact);
+        this.accept(this.snapshot(), source, read.fileEncoding, read.exact);
         void this.model.drafts.clear().catch((): void => undefined);
     }
 
@@ -517,10 +555,10 @@ export class SourceSync {
             const stat = await pipe.provider.stat?.();
             if (!stat) return { exists: true };
             if (!stat.exists) return { exists: false };
-            const stamped = stat.mtime !== undefined || stat.size !== undefined;
-            return { exists: true, stamp: stamped ? { mtime: stat.mtime, size: stat.size } : undefined };
-        } catch {
-            return { exists: true };
+            const { mtime, size } = stat.stamp ?? stat;
+            return { exists: true, stamp: mtime !== undefined || size !== undefined ? { mtime, size } : undefined };
+        } catch (error: unknown) {
+            return { exists: true, unknown: true, error };
         }
     }
 
@@ -530,7 +568,7 @@ export class SourceSync {
         for (const stage of pipe.transformers) {
             if (stage.type !== "decrypt") bytes = await stage.read(bytes);
         }
-        const decoded = decodeBuffer(bytes, this.sourceEncoding ?? pipe.encoding);
+        const decoded = decodeBuffer(bytes, rememberedEncoding(bytes, this.sourceEncoding ?? pipe.encoding));
         const { encoding: fileEncoding, content: raw, exact } = decoded;
         if (shell.encryption.isEncrypted(raw)) {
             for (const password of new Set(passwords)) {

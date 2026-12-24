@@ -1,6 +1,7 @@
 import type { IProvider, IProviderDescriptor, IProviderStat } from "../../api/types/io.provider";
 import { mnemeConnection } from "../../api/mneme/mneme-connection";
 import { mnemeClient } from "../../api/mneme/mneme-client";
+import { SourceWaitingError } from "../source-errors";
 
 /**
  * MnemeProvider — reads/writes Mneme wiki documents over MCP.
@@ -33,7 +34,7 @@ export class MnemeProvider implements IProvider {
 
     private requireClient() {
         const client = mnemeConnection.getClient();
-        if (!client) throw new Error("Mneme is not connected");
+        if (!client) throw new SourceWaitingError("Mneme is not connected");
         return client;
     }
 

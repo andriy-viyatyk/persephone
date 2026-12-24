@@ -123,6 +123,13 @@ editor when available, or the guide contents otherwise.
 - Press `Ctrl+O` to open file dialog
 - Drag and drop files onto the window
 - Use recent files in the sidebar
+- `file://` links and relative Markdown links that lead to a network share open when you click them
+- A pasted cURL command opens its address, reading options that take a value (`-u`, `-o`, several `-d`,
+  `-G` and so on); with headers or data it opens as content rather than as a web page
+- A file that cannot be read (in use, no permission, drive or share away, too large) shows the reason and a
+  **Retry** button instead of an empty page, and cannot be saved over. Opening it again also tries again.
+  A web page opened as content that fails (offline, 404) shows the same, and a Mneme document waits until
+  Mneme connects
 
 ### Saving Files
 - Press `Ctrl+S` to save
@@ -137,6 +144,10 @@ editor when available, or the guide contents otherwise.
   **was not saved**, and clicking it saves with the question
 - Unsaved changes survive a restart, whatever the file's encoding, also for files inside archives and for
   encrypted files (they reopen locked). If Persephone cannot write or read them, it warns you
+- Text that keeps arriving without a pause (a streaming log) is still kept for restart, within about 10 seconds
+- A file that another program converted to UTF-8 is read and saved as UTF-8
+- A file or folder with `!` in its name works like any other (except a name such as `data.zip!old` on a UNC
+  path, which is taken for an archive entry)
 
 ### Closing Files
 - Press `Ctrl+W` to close current tab

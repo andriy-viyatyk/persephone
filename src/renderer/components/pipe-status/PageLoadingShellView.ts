@@ -5,6 +5,7 @@ import { VanillaView } from "../../uikit/shared/vanilla-view";
 import { PipeStageListView } from "./PipeStageListView";
 import "./PageLoadingShellView.css";
 import { t } from "../../../shared/i18n/t";
+import { pageLoadState, subscribePageLoadState } from "../../api/pages/page-load-state";
 
 export interface PageLoadingShellViewProps {
     page: PageModel;
@@ -56,8 +57,7 @@ export class PageLoadingShellView extends VanillaView<PageLoadingShellViewProps>
         this.tile.append(this.closeButton.root, this.message, actions);
         this.root.append(this.tile);
         this.closeButton.mount();
-        this.releasePage = this.props.page.restore.state.subscribe(() => this.refresh());
-        this.own(this.releasePage);
+        this.releasePage = subscribePageLoadState(this.props.page, () => this.refresh());
         this.refresh();
     }
 
@@ -65,7 +65,7 @@ export class PageLoadingShellView extends VanillaView<PageLoadingShellViewProps>
         this.releasePage?.();
         this.releasePipe?.();
         this.boundPipe = null;
-        this.releasePage = props.page.restore.state.subscribe(() => this.refresh());
+        this.releasePage = subscribePageLoadState(props.page, () => this.refresh());
         this.refresh();
     }
 
@@ -77,7 +77,7 @@ export class PageLoadingShellView extends VanillaView<PageLoadingShellViewProps>
     }
 
     private refresh(): void {
-        const state = this.props.page.restore.state.get();
+        const state = pageLoadState(this.props.page);
         const editor = this.props.page.mainEditor;
         const host = editor?.contentHost as unknown as { pipe?: IContentPipe } | null | undefined;
         const pipe = host?.pipe ?? editor?.pipe ?? null;
@@ -87,14 +87,14 @@ export class PageLoadingShellView extends VanillaView<PageLoadingShellViewProps>
             this.releasePipe = pipe?.onStatusChange(() => this.refresh()) ?? undefined;
         }
         if (!this.tile || !this.message || !this.retryButton) return;
-        const isError = state.status === "error";
-        this.root.dataset.state = isError ? "error" : "loading";
-        this.root.setAttribute("aria-busy", String(!isError));
-        this.message.textContent = isError
-            ? state.error ?? t("menus.unableToLoadContentPeriod")
+        const failed = state.status === "waiting" || state.status === "error" ? state : undefined;
+        this.root.dataset.state = failed?.status ?? "loading";
+        this.root.setAttribute("aria-busy", String(!failed));
+        this.message.textContent = failed
+            ? failed.message ?? t("menus.unableToLoadContentPeriod")
             : t("common.loading");
-        this.retryButton.hidden = !isError;
-        if (this.actions) this.actions.hidden = !isError;
+        this.retryButton.hidden = !failed;
+        if (this.actions) this.actions.hidden = !failed;
         const stages = pipe?.stages ?? [];
         if (!this.stageList) {
             this.stageList = this.child(new PipeStageListView({ stages, density: "expanded" }));

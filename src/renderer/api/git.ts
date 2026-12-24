@@ -9,7 +9,7 @@
  *
  * Honors the "git.enabled" setting — when off, no git activity happens at all.
  */
-import { fpDirname } from "../core/utils/file-path";
+import { fpDirname, isArchivePath } from "../core/utils/file-path";
 import { errMessage } from "../../shared/utils";
 import { api } from "../../ipc/renderer/api";
 import { settings } from "./settings/settings";
@@ -46,10 +46,10 @@ export const git = {
     /**
      * Detect repo membership for a file path. Returns `null` (no git spawn)
      * when the "git.enabled" setting is off, for untitled buffers, or for
-     * archive entries (paths containing "!" are not real on-disk files).
+     * archive entries (they are not real on-disk files).
      */
     detectRepoForFile(filePath: string | undefined): Promise<GitRepoInfo | null> {
-        if (!settings.get("git.enabled") || !filePath || filePath.includes("!")) {
+        if (!settings.get("git.enabled") || !filePath || isArchivePath(filePath)) {
             return Promise.resolve(null);
         }
         const dir = fpDirname(filePath);

@@ -8,30 +8,28 @@ import { getLanguageByExtension } from "../../core/utils";
 import { ui } from "../../api/ui";
 import type { TextFileModel } from "./TextFileModel";
 import type { IContentPipe } from "../../api/types/io.pipe";
-import { ContentPipe } from "../../content/ContentPipe";
+import { ContentPipe, createPipe, createPipeFromDescriptor } from "../../content/ContentPipe";
+import { resolveUrlToPipeDescriptor } from "../../content/link-utils";
 import { FileProvider } from "../../content/providers/FileProvider";
-import { ArchiveTransformer } from "../../content/transformers/ArchiveTransformer";
 import { DisposableStore } from "../../../shared/disposable-store";
 import { rebaseSourceLink, renamedPipe, watchPipeSource } from "../../content/source-watch";
 import type { StoredLinkData } from "../../../shared/link-data";
 import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
 import { DecryptTransformer } from "../../content/transformers/DecryptTransformer";
 import { documentKind } from "./document-state";
+import { saveRefused } from "./save-errors";
 import type { SaveProblemMode } from "./SourceSync";
 
 export class TextFileIOModel {
     private sourceWatch: (() => void) | null = null;
     private readonly disposables = new DisposableStore();
     private disposed = false;
+    private retrying: Promise<void> | undefined;
 
     constructor(private model: TextFileModel) {}
 
     get isDisposed(): boolean {
         return this.disposed;
-    }
-
-    get providerError(): string | undefined {
-        return this.model.source.providerError;
     }
 
     // ── Pipe helpers ─────────────────────────────────────────────────
@@ -44,17 +42,10 @@ export class TextFileIOModel {
         if (!filePath) return null;
 
         // Legacy compatibility: create pipe from filePath
-        const bangIndex = filePath.indexOf("!");
-        if (bangIndex >= 0) {
-            const archivePath = filePath.slice(0, bangIndex);
-            const entryPath = filePath.slice(bangIndex + 1);
-            this.installPipe(new ContentPipe(
-                new FileProvider(archivePath),
-                [new ArchiveTransformer(archivePath, entryPath)],
-            ));
-        } else {
-            this.installPipe(new ContentPipe(new FileProvider(filePath)));
-        }
+        const descriptor = resolveUrlToPipeDescriptor(filePath);
+        this.installPipe(descriptor
+            ? createPipeFromDescriptor(descriptor)
+            : createPipe(new FileProvider(filePath)));
         return this.model.pipe;
     }
 
@@ -109,6 +100,35 @@ export class TextFileIOModel {
         }, "text editor"));
     }
 
+    // ── A failed load ────────────────────────────────────────────────
+
+    /** Read again. Safe inside a watch callback: it does not touch the subscription. */
+    retryLoad = (): Promise<void> => this.retrying ??= this.runRetry().finally(() => { this.retrying = undefined; });
+
+    /** Retry asked for by the user: the watch may have been refused, so it is set up again. */
+    retryByUser = (): Promise<void> => {
+        this.setupWatch();
+        return this.retryLoad();
+    };
+
+    /** Opened again by the user: try a failed or missing source once more. */
+    loadAgain = async (): Promise<void> => {
+        if (this.model.loadError) return this.retryByUser();
+        if (this.model.state.get().deleted) {
+            this.setupWatch();
+            this.model.source.onSourceChanged();
+        }
+    };
+
+    private async runRetry(): Promise<void> {
+        const pipe = this.model.pipe;
+        const error = this.model.loadError;
+        if (this.disposed || !pipe || !error) return;
+        this.model.source.loadError.set({ ...error, retrying: true });
+        // No await before this call: `readSource` queues the load in this turn.
+        await this.readSource(pipe, this.model.state.get().filePath);
+    }
+
     // ── Public API ───────────────────────────────────────────────────
 
     /** The document changed: its draft must be written. */
@@ -124,6 +144,15 @@ export class TextFileIOModel {
         }
         const { filePath, title, deleted } = this.model.state.get();
         const pipe = this.model.pipe;
+        // A document that was never read has no text to write, to this file or another.
+        const unread = this.model.loadError;
+        if (unread) {
+            if (onProblem === "throw") throw saveRefused(this.model, { kind: "unreadable", reason: unread.message });
+            const message = t("editors.notSavedUnread", { title });
+            if (onProblem === "notify") this.model.source.notifyNotSaved(message);
+            else ui.notify(message, "warning");
+            return false;
+        }
         if (!saveAs && pipe?.writable && filePath && !deleted) {
             if (!(await this.model.source.save(onProblem))) return false;
             // A save names the tab after the file.
@@ -302,15 +331,12 @@ export class TextFileIOModel {
         } catch {
             // A cancelled open (page closed while loading) leaves a model that may already be disposed.
             if (options?.signal?.aborted) return;
-            // The error is reported by `source`. File read failed: check if deleted.
-            try {
-                const stat = await pipe.provider.stat?.();
-                if (stat && !stat.exists) {
-                    this.model.state.update((s) => { s.deleted = true; });
-                }
-            } catch {
-                // ignore
-            }
+            // `source` holds the reason. Name the tab; content, language and encoding stay untouched.
+            const basename = fpBasename(filePath || "");
+            this.model.state.update((s) => {
+                if (basename && (!s.title || s.title === "untitled")) s.title = basename;
+                s.temp = false;
+            });
         }
     }
 

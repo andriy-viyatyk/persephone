@@ -72,18 +72,21 @@ export function filePathMenuItems(filePath: string | undefined): MenuItem[] {
  * the first contributed item so it sits below the tab-level options.
  */
 export function textFileMenuItems(host: TextFileModel): MenuItem[] {
+    const unread = !!host.loadError;
     return [
         {
             id: "save",
             label: t("menus.save"),
             icon: createIconElement("save"),
             onClick: () => host.saveFile(false),
+            disabled: unread,
         },
         {
             id: "save-as",
             label: t("menus.saveAs"),
             icon: createIconElement("save"),
             onClick: () => host.saveFile(true),
+            disabled: unread,
         },
         {
             id: "rename",
@@ -98,7 +101,7 @@ export function textFileMenuItems(host: TextFileModel): MenuItem[] {
             label: t("menus.decrypt"),
             icon: createIconElement("unlock"),
             onClick: () => host.showEncryptionDialog(),
-            disabled: !host.encrypted,
+            disabled: unread || !host.encrypted,
             startGroup: true,
         },
         {
@@ -106,14 +109,14 @@ export function textFileMenuItems(host: TextFileModel): MenuItem[] {
             label: host.withEncryption ? t("menus.changePassword") : t("menus.encrypt"),
             icon: createIconElement("lock"),
             onClick: () => host.showEncryptionDialog(),
-            disabled: host.encrypted,
+            disabled: unread || host.encrypted,
         },
         {
             id: "make-unencrypted",
             label: t("menus.makeUnencrypted"),
             icon: createIconElement("key-off"),
             onClick: () => host.makeUnencrypted(),
-            disabled: !host.decrypted,
+            disabled: unread || !host.decrypted,
         },
     ];
 }

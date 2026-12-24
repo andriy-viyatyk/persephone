@@ -20,6 +20,7 @@ import {
 import type { IPageHost } from "./IPageHost";
 import type { IDocumentPages } from "./document-pages";
 import type { IContentPipe } from "../types/io.pipe";
+import { isFileBackedPipe } from "../../content/archive-entry-form";
 import type { EditorReleaseReason } from "../../editors/base/EditorModel";
 import { editorCache } from "../editor-cache";
 import { PageHistory } from "./PageHistory";
@@ -726,7 +727,7 @@ export class PageModel implements IPageHost {
         if (this.isInert) return false;
         if (this.findExplorer()) return true;
         if (this.secondaryViewsModel) return true;
-        if (pipe?.provider.type === "file") return true;
+        if (pipe && isFileBackedPipe(pipe)) return true;
         if (filePath) return true;
         return false;
     }

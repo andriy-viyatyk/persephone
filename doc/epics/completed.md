@@ -1,3 +1,21 @@
+## EPIC-275 — Documents and archives (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.2 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): CORE2-B2, B4, B6 to B9 and NAV2-B3, with
+CORE2-2, CORE2-3 and the rest of CORE2-4. `archiveService.rewrite` is the only writer of an archive: one at a time per archive and across windows, a
+complete new file renamed over the old one, or a refusal with the reason. An archive entry is a source (`ArchiveEntryProvider`) with the stored form
+of the released versions. `SourceSync.loadError` says that a document was never read: every text editor and content board shows the reason and Retry,
+and nothing is saved, drafted or read by a script as empty. `findArchiveSeparator` decides about `!` in names by looking at what exists. `file://`
+links to a share open on a click only. Drafts wait at most 10 seconds; a remembered legacy encoding gives way to UTF-8. Thirteen new messages in
+every pack; no bridge change. Epic, plan review and checks by Opus 5.6; plans, code, review, documents and translations by Sonnet 5.6. New and
+rewritten UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-275.md).
+
+- [x] US-2565: an archive entry is a source with one writer per archive.
+- [x] US-2566: one rule for `!` in names.
+- [x] US-2567: a failed load is a state of the document.
+- [x] US-2568: `file://` links to a network share.
+- [x] US-2569: drafts of text that never pauses; strict UTF-8 before a remembered codec.
+- [x] US-2570: large files in a TypeScript project; options of a pasted cURL command.
+
 ## EPIC-274 — Mneme indexes in the background (code review round two)
 
 Completed 2026-12-24. Roadmap item 1.1 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): NAT-B7 to B17 and NAT-B20, with NAT-3. Each

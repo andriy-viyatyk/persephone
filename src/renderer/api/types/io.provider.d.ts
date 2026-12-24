@@ -15,6 +15,8 @@ export interface IProviderStat {
     mtime?: string;
     /** Whether the resource exists. */
     exists: boolean;
+    /** Stamp of the stored file when `size` describes something inside it (an archive entry). Used to see changes. */
+    stamp?: { mtime?: string; size?: number };
 }
 
 /** Provider watch event. `details` is present for `moved`. */
@@ -84,7 +86,10 @@ export interface IProvider {
     writeBinary?(data: Buffer): Promise<void>;
     /** Optional ordered chunked write. Each chunk is at most 1 MiB; commit replaces the target. */
     beginWrite?(options?: { signal?: AbortSignal }): Promise<IProviderWrite>;
-    /** Get resource metadata (size, modified date, existence). */
+    /**
+     * Get resource metadata (size, modified date, existence). `exists: false` means the resource is not there;
+     * it throws when that cannot be judged (a locked or denied file, a drive that is away).
+     */
     stat?(options?: { signal?: AbortSignal }): Promise<IProviderStat>;
     /** Watch for external changes. Returns a disposer to stop watching. */
     watch?(

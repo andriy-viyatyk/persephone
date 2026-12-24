@@ -19,6 +19,7 @@ import { SourceSync, type SaveProblemMode, type SourceStamp } from "./SourceSync
 import type { HostDescriptor } from "../../../shared/persistence";
 import type { IContentPipe } from "../../api/types/io.pipe";
 import type { IPageHost } from "../../api/pages/IPageHost";
+import type { LoadError } from "../../content/source-errors";
 import { createPipeFromDescriptor } from "../../content/ContentPipe";
 
 export interface TextFileEditorModelState extends IEditorState {
@@ -223,10 +224,25 @@ export class TextFileModel extends TDialogModel<TextFileEditorModelState, void> 
     }
 
     // =========================================================================
+    // A source that was never read
+    // =========================================================================
+
+    get loadError(): LoadError | undefined {
+        return this.source.loadError.get();
+    }
+
+    /** Throws with the reason while the document was never read: its text is unknown, not empty. */
+    assertLoaded(): void {
+        const error = this.loadError;
+        if (error) throw new Error(`"${this.title}" could not be loaded: ${error.message}`);
+    }
+
+    // =========================================================================
     // Core state methods (remain on TextFileModel)
     // =========================================================================
 
     changeContent = (newContent: string, byUser?: boolean) => {
+        this.assertLoaded();
         this.state.update((state) => {
             state.content = newContent;
             state.modified = true;

@@ -58,6 +58,12 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **Markdown from the web can't load local files.** Mermaid diagrams in it show as code.
 - **Links with percent codes work in Markdown.** Links and images containing codes like `%20` now open and load correctly.
 - **Programs are no longer picked up from the current folder.** Terminal, Tor and VLC paths in Settings must be a name on `PATH` or a full path.
+- **A file that can't be read is no longer an empty page.** It shows the reason and **Retry**, and can't be saved over. Scripts and agents see `page.loadError`, and reading or writing `page.content` of such a page throws.
+- **Saving inside archives is safe.** Entries saved at the same time all keep their edits, and an archive is fully saved or unchanged; a save that can't be done safely is refused and the edit stays in the tab. A damaged archive shows an error instead of an empty tree.
+- **Names with `!` work,** and `file://` and relative Markdown links to network shares open.
+- **Drafts and encodings.** A log that never pauses is still kept for restart, and a file converted to UTF-8 by another program is read and saved as UTF-8.
+- **Pasted cURL commands open the right address** when they have options that take a value, such as `-u`, `-o` or several `-d`.
+- **One large file no longer stops a TypeScript project from loading.** It is skipped and named.
 - **Large non-ASCII text from agents arrives intact.** Big writes over MCP could damage characters outside plain English; output from processes and services is decoded correctly too.
 - **Script errors show their name and line again.** The line counts from the start of the script or selection you ran.
 - **Paths in Cyrillic, Greek or CJK open.** This covers links to folders, boards, toolsets and wikis.

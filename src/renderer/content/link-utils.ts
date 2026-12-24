@@ -1,11 +1,11 @@
 import type { IContentPipe, IPipeDescriptor } from "../api/types/io.pipe";
 import type { ILinkData } from "../../shared/link-data";
 import type { BoardNetworkPolicy } from "../../shared/board/board-grant";
-import { isArchivePath, parseArchivePath } from "../core/utils/file-path";
-import { isWindows } from "../../shared/platform";
+import { buildArchivePath, isArchivePath, parseArchivePath } from "../core/utils/file-path";
+import { isWindows, toForwardSlashPath } from "../../shared/platform";
 import { TREE_CATEGORY_PREFIX } from "./tree-providers/tree-provider-link";
 
-// Node's `url` module for `pathToFileURL` (correct drive-letter / percent
+// Node's `url` module for `pathToFileURL` and `fileURLToPath` (correct drive-letter / percent
 // encoding). `require` rather than `import` because Vite externalizes Node
 // builtins into broken browser stubs when statically imported — same pattern
 // as `path-utils.ts`. `file-path.ts` does not expose `pathToFileURL`.
@@ -18,23 +18,44 @@ export type SourceLinkData = ILinkData & { boardNetworkPolicy?: BoardNetworkPoli
 // URL helpers
 // =============================================================================
 
-/**
- * Normalize a file:// URL to a plain file path.
- * Strips "file://" or "file:///" prefix and decodes URI-encoded characters.
- */
+/** A `file:` URL as a native path (`\\host\share\...` for a host). A literal `#` or `?` stays part of the name. */
 export function normalizeFileUrl(raw: string): string {
+    let filePath: string;
+    try {
+        filePath = url.fileURLToPath(raw.replace(/#/g, "%23").replace(/\?/g, "%3F"));
+    } catch {
+        return cutFileUrlPrefix(raw); // forms that Node refuses
+    }
+    if (!isArchivePath(filePath)) return filePath;
+    // Node turns every slash into a backslash; an archive entry is named with "/".
+    const { archivePath, innerPath } = parseArchivePath(filePath);
+    return buildArchivePath(archivePath, toForwardSlashPath(innerPath));
+}
+
+/** Strip the "file://" or "file:///" prefix by hand and decode the percent signs. */
+function cutFileUrlPrefix(raw: string): string {
     let path = raw;
-    if (path.startsWith("file:///")) {
+    if (/^file:\/\/\//i.test(path)) {
         if (isWindows) path = path.slice(8); // "file:///C:/..." → "C:/..."
         else path = path.slice(7); // Preserve the leading slash in POSIX paths.
-    } else if (path.startsWith("file://")) {
+    } else if (/^file:\/\//i.test(path)) {
         path = path.slice(7); // "file://C:/..." → "C:/..."
     }
     return decodeURIComponent(path);
 }
 
 export function isFileUrl(raw: string): boolean {
-    return raw.startsWith("file://");
+    return /^file:\/\//i.test(raw);
+}
+
+/** A `file:` URL that leads to another host or a share. Only an act of the user may read it. */
+export function isRemoteFileUrl(raw: string): boolean {
+    if (!isFileUrl(raw)) return false;
+    try {
+        return /^[\\/]{2}/.test(normalizeFileUrl(raw)); // Windows takes "//host" as a share too
+    } catch {
+        return false;
+    }
 }
 
 /**

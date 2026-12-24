@@ -2,8 +2,9 @@ import { syncHandle } from "../../../shared/node/durable-file";
 import type { IProvider, IProviderDescriptor, IProviderStat, IProviderWrite } from "../../api/types/io.provider";
 import type { PathWatchBatch } from "../../../ipc/api-types";
 import { subscribe } from "../../api/path-watch";
-import { fpBasename, isArchivePath, isAsarPath } from "../../core/utils/file-path";
+import { fpBasename, fpRoot, isArchivePath, isAsarPath } from "../../core/utils/file-path";
 import { createFileWriteSession } from "./file-write-session";
+import { SourceUnavailableError } from "../source-errors";
 
 const nodefs = require("fs");
 
@@ -65,7 +66,18 @@ export class FileProvider implements IProvider {
                 mtime: new Date(stats.mtime).toISOString(),
                 exists: true,
             };
-        } catch {
+        } catch (error) {
+            // Only "not there" means missing: a locked or denied file cannot be judged.
+            const code = (error as NodeJS.ErrnoException).code;
+            if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+            const root = fpRoot(this.filePath);
+            if (root) {
+                try {
+                    await nodefs.promises.stat(root);
+                } catch {
+                    throw new SourceUnavailableError(`The drive or share ${root} is not available`);
+                }
+            }
             return { exists: false };
         }
     }

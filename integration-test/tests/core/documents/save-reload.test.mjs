@@ -6,6 +6,7 @@ import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { expectNoMarkersOnDisk, profileFolder } from "../../helpers/profile-scan.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../../browser/helpers.mjs";
+import { elementShown } from "../../helpers/sidebar-helpers.mjs";
 import { click, dialogTitle, focusEditor, pressSave, tabDeleted, waitDialog, waitNoDialog } from "./helpers.mjs";
 
 // US-2460: saving and reloading check the document and the file.
@@ -619,17 +620,22 @@ export default [
         await writeFile(file, "precious text\n");
         await failReads(ctx, file);
         const id = await open(ctx, opened, file);
-        await ctx.waitFor((active) => active.app.pages[id].content, (value) => value === "", WAIT);
-        await release(ctx, "readFile", file);
-        await pressSave(ctx, id);
-        await ctx.waitFor(
-            async (active) => ({ title: await dialogTitle(active), text: await disk(file) }),
-            (value) => value.title !== null || value.text !== "precious text\n",
-            WAIT,
+        const scope = `[data-page-id=${JSON.stringify(id)}]`;
+        const shell = `${scope} [data-name="page-loading-shell"][data-state="error"]`;
+        await ctx.waitFor((active) => elementShown(active, shell), Boolean, WAIT);
+        const attempt = (body) => ctx.script(
+            `const p = app.pages.findPage(${JSON.stringify(id)});
+             try { ${body}; return "done"; } catch (e) { return "error: " + e.message; }`,
         );
+        ctx.expect(await attempt("return 'read: ' + p.content")).toContain("could not be loaded");
+        await release(ctx, "readFile", file);
+        ctx.expect(await attempt("await p.save()")).toContain("error:");
+        await ctx.app.window.screen.pressKey("Control+S");
+        ctx.expect(await dialogTitle(ctx)).toBe(null);
         ctx.expect(await disk(file)).toBe("precious text\n");
-        ctx.expect(await dialogTitle(ctx)).toBe(CONFLICT_TITLE);
-        await click(ctx, "Cancel");
+        await ctx.app.window.screen.click(`${scope} [data-name="page-loading-retry"]`);
+        await ctx.waitFor((active) => content(active, id), (value) => value === "precious text\n", WAIT);
+        ctx.expect(await disk(file)).toBe("precious text\n");
     }),
 
     documentTest("bookmarks: an external change plus an edit is not overwritten, a toast asks, and later edits save", "bookmarks-conflict", async (ctx, root, opened) => {

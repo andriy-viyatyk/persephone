@@ -34,6 +34,22 @@ export function parseHttpRequest(text: string): ParsedHttpRequest | null {
 // cURL parser
 // =============================================================================
 
+/** curl options that take a value: the value is never the address. */
+const CURL_SHORT_VALUE_OPTIONS: Record<string, string> = {
+    H: "header", X: "request", d: "data", b: "cookie", u: "user", A: "user-agent", e: "referer",
+    o: "output", x: "proxy", U: "proxy-user", m: "max-time", F: "form", T: "upload-file", c: "cookie-jar",
+    E: "cert", K: "config", D: "dump-header", w: "write-out", r: "range", C: "continue-at",
+    y: "speed-time", Y: "speed-limit", z: "time-cond", P: "ftp-port", Q: "quote", t: "telnet-option",
+};
+const CURL_LONG_VALUE_OPTIONS = new Set([
+    ...Object.values(CURL_SHORT_VALUE_OPTIONS),
+    "url", "url-query", "data-raw", "data-binary", "data-ascii", "data-urlencode", "json", "form-string",
+    "oauth2-bearer", "connect-timeout", "retry", "retry-delay", "retry-max-time", "max-redirs", "max-filesize",
+    "limit-rate", "resolve", "connect-to", "interface", "unix-socket", "noproxy", "dns-servers", "local-port",
+    "keepalive-time", "cacert", "capath", "key", "pass", "cert-type", "key-type", "ciphers", "output-dir",
+    "stderr", "trace", "trace-ascii",
+]);
+
 function parseCurl(text: string): ParsedHttpRequest | null {
     try {
         // Normalize: remove line continuations (bash \ and cmd ^)
@@ -50,66 +66,118 @@ function parseCurl(text: string): ParsedHttpRequest | null {
         const tokens = tokenize(normalized);
         if (tokens.length < 2 || tokens[0].toLowerCase() !== "curl") return null;
 
-        let url = "";
-        let method = "";
-        const headers: Record<string, string> = {};
-        let body = "";
-        let cookies = "";
-
-        let i = 1;
-        while (i < tokens.length) {
-            const token = tokens[i];
-
-            if (token === "-H" || token === "--header") {
-                i++;
-                if (i < tokens.length) {
-                    const colonIdx = tokens[i].indexOf(":");
-                    if (colonIdx < 0 && tokens[i].endsWith(";")) headers[tokens[i].slice(0, -1).trim()] = "";
-                    if (colonIdx > 0) {
-                        const key = tokens[i].substring(0, colonIdx).trim();
-                        const value = tokens[i].substring(colonIdx + 1).trim();
-                        headers[key] = value;
-                    }
-                }
-            } else if (token === "-X" || token === "--request") {
-                i++;
-                if (i < tokens.length) method = tokens[i].toUpperCase();
-            } else if (token === "--url") {
-                i++;
-                if (i < tokens.length) url = tokens[i];
-            } else if (token === "-d" || token === "--data" || token === "--data-raw" || token === "--data-binary" || token === "--data-urlencode") {
-                i++;
-                if (i < tokens.length) body = tokens[i];
-            } else if (token === "-b" || token === "--cookie") {
-                i++;
-                if (i < tokens.length) cookies = tokens[i];
-            } else if (
-                token === "--compressed" || token === "-L" || token === "--location" ||
-                token === "-s" || token === "--silent" || token === "-k" || token === "--insecure" ||
-                token === "-v" || token === "--verbose" || token === "-i" || token === "--include"
-            ) {
-                // Skip known flags without arguments
-            } else if (!token.startsWith("-")) {
-                if (!url) url = token;
-            }
-
-            i++;
-        }
-
-        if (cookies) {
-            headers["Cookie"] = cookies;
-        }
-
-        if (!method) {
-            method = body ? "POST" : "GET";
-        }
-
-        if (!url) return null;
-
-        return { url, method, headers, body };
+        return readCurlTokens(tokens);
     } catch {
         return null;
     }
+}
+
+/** Read the options and the address from the tokens of a cURL command. */
+function readCurlTokens(tokens: string[]): ParsedHttpRequest | null {
+    let explicitUrl: string | undefined;
+    const candidates: string[] = [];
+    let method = "";
+    const headers: Record<string, string> = {};
+    const data: string[] = [];
+    const json: string[] = [];
+    const cookies: string[] = [];
+    let user: string | undefined;
+    let bearer: string | undefined;
+    let userAgent: string | undefined;
+    let referer: string | undefined;
+    let asQuery = false;
+    let head = false;
+
+    const apply = (name: string, value?: string): void => {
+        // Flags without a value.
+        if (name === "get" || name === "G") { asQuery = true; return; }
+        if (name === "head" || name === "I") { head = true; return; }
+        if (value === undefined) return;
+        switch (name) {
+            case "header": {
+                const colonIdx = value.indexOf(":");
+                if (colonIdx < 0 && value.endsWith(";")) headers[value.slice(0, -1).trim()] = "";
+                if (colonIdx > 0) headers[value.substring(0, colonIdx).trim()] = value.substring(colonIdx + 1).trim();
+                break;
+            }
+            case "request": method = value.toUpperCase(); break;
+            case "url": explicitUrl = value; break;
+            case "data":
+            case "data-raw":
+            case "data-binary":
+            case "data-ascii": data.push(value); break;
+            case "data-urlencode": data.push(urlEncodeData(value)); break;
+            case "json": json.push(value); break;
+            // Without `=` curl reads a cookie file.
+            case "cookie": if (value.includes("=")) cookies.push(value); break;
+            case "user": user = value; break;
+            case "oauth2-bearer": bearer = value; break;
+            case "user-agent": userAgent = value; break;
+            case "referer": referer = value.replace(/;auto$/, ""); break;
+        }
+    };
+
+    for (let i = 1; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (token.startsWith("--") && token.length > 2) {
+            const eq = token.indexOf("=");
+            const name = eq < 0 ? token.slice(2) : token.slice(2, eq);
+            if (!CURL_LONG_VALUE_OPTIONS.has(name)) apply(name);
+            else apply(name, eq < 0 ? tokens[++i] : token.slice(eq + 1));
+        } else if (token.startsWith("-") && token.length > 1) {
+            // Combined short flags: `-sSLo file`, `-XPOST`, `-ufoo:bar`.
+            for (let j = 1; j < token.length; j++) {
+                const name = CURL_SHORT_VALUE_OPTIONS[token[j]];
+                if (!name) { apply(token[j]); continue; }
+                apply(name, token.slice(j + 1) || tokens[++i]);
+                break;
+            }
+        } else {
+            candidates.push(token);
+        }
+    }
+
+    let url = explicitUrl
+        ?? candidates.find((item) => /^[a-z][a-z\d+.-]*:\/\//i.test(item))
+        ?? candidates.find((item) => /^(localhost|\[[\da-f:.]+\]|[^\s/:@]+\.[^\s/:@]+)(:\d+)?([/?#]|$)/i.test(item))
+        ?? candidates[0];
+    if (!url) return null;
+
+    // curl joins `-d` values with `&` and `--json` values with nothing.
+    let body = json.length ? json.join("") : data.join("&");
+    if (asQuery && body) {
+        url += (url.includes("?") ? "&" : "?") + body;
+        body = "";
+    }
+
+    const addHeader = (name: string, value: string): void => {
+        const lower = name.toLowerCase();
+        if (!Object.keys(headers).some((key) => key.toLowerCase() === lower)) headers[name] = value;
+    };
+    if (user !== undefined) {
+        const credentials = user.includes(":") ? user : `${user}:`;
+        addHeader("Authorization", `Basic ${Buffer.from(credentials, "utf8").toString("base64")}`);
+    }
+    if (bearer !== undefined) addHeader("Authorization", `Bearer ${bearer}`);
+    if (userAgent !== undefined) addHeader("User-Agent", userAgent);
+    if (referer) addHeader("Referer", referer);
+    if (body && json.length) {
+        addHeader("Content-Type", "application/json");
+        addHeader("Accept", "application/json");
+    } else if (body) {
+        addHeader("Content-Type", "application/x-www-form-urlencoded");
+    }
+    if (cookies.length) headers["Cookie"] = cookies.join("; ");
+
+    method = method || (head ? "HEAD" : asQuery ? "GET" : body ? "POST" : "GET");
+    return { url, method, headers, body };
+}
+
+/** The value of `--data-urlencode`: `name=text` keeps the name; `=text` and plain text are encoded whole. */
+function urlEncodeData(value: string): string {
+    const eq = value.indexOf("=");
+    if (eq > 0) return `${value.slice(0, eq)}=${encodeURIComponent(value.slice(eq + 1))}`;
+    return encodeURIComponent(value.slice(eq + 1));
 }
 
 // =============================================================================

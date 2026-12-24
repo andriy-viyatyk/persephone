@@ -38,12 +38,8 @@ export class ArchiveTreeProvider implements ITreeProvider {
     }
 
     async list(innerDir: string): Promise<ITreeProviderItem[]> {
-        let entries: { name: string; isDirectory: boolean }[];
-        try {
-            entries = await archiveService.listDir(this.sourceUrl, innerDir);
-        } catch {
-            return [];
-        }
+        // A damaged or unreadable archive throws: the tree shows the reason, not an empty folder.
+        const entries = await archiveService.listDir(this.sourceUrl, innerDir);
 
         const folders: ITreeProviderItem[] = [];
         const files: ITreeProviderItem[] = [];

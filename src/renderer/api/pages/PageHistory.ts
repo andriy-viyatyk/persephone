@@ -4,10 +4,10 @@ import type { PageHistoryEntry, PageHistorySnapshot, PersistedPageSourceLink } f
 import type { HistoryMove } from "./PageNavigator";
 import type { NavigationTicket } from "./PageLeave";
 import type { PageModel } from "./PageModel";
-import { fs as appFs } from "../fs";
 import { ui } from "../ui";
 import { t } from "../../../shared/i18n/t";
-import { fileIdentity, fpBasename, isVirtualPath } from "../../core/utils/file-path";
+import { fileIdentity, fpBasename } from "../../core/utils/file-path";
+import { isSourceMissing } from "../../content/source-presence";
 import { pipeForStoredSource } from "../../content/rebuild-pipe";
 import type { IContentPipe } from "../types/io.pipe";
 import { decodeFolderEditorLink } from "../../content/folder-editor-link";
@@ -141,7 +141,8 @@ export class PageHistory {
         const ticket = this.page.leave.begin();
         let pipe: IContentPipe | undefined;
         try {
-            if (!isVirtualPath(entry.filePath) && !(await appFs.exists(entry.filePath))) {
+            // A drive that is away does not drop the entry.
+            if (await isSourceMissing(entry.filePath)) {
                 entries.pop();
                 this.onChanged();
                 ui.notify(t("api.fileNotFound", { name: fpBasename(entry.filePath) }), "error");

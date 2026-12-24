@@ -156,6 +156,16 @@ function decodeLarge(buffer: Buffer, encoding?: string, diagnostic?: CodecDiagno
 }
 
 /**
+ * The encoding to decode with when `remembered` comes from an earlier read (not from a caller who asked for
+ * it): a legacy codec gives way to UTF-8 text with non-ASCII characters, because the file was converted.
+ */
+export function rememberedEncoding(buffer: Buffer, remembered: string | undefined): string | undefined {
+    if (!remembered || /^utf-?(8|16|32)/i.test(remembered)) return remembered;
+    const { isAscii, isUtf8 } = require("buffer") as typeof import("buffer");
+    return !isAscii(buffer) && isUtf8(buffer) ? "utf-8" : remembered;
+}
+
+/**
  * Decode a binary buffer to string with automatic encoding detection.
  *
  * Detection order:

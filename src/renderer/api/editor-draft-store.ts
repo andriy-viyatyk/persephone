@@ -1,7 +1,7 @@
 import { t } from "../../shared/i18n/t";
 import { replaceFile, syncHandle } from "../../shared/node/durable-file";
 import { SerialQueue } from "../../shared/serial-queue";
-import { errMessage } from "../../shared/utils";
+import { errMessage, limitedDelay } from "../../shared/utils";
 import { fpDirname } from "../core/utils/file-path";
 import { decodeLegacyDraft } from "../core/utils/text-encoding";
 import { editorCache } from "./editor-cache";
@@ -13,6 +13,8 @@ const nodefs = require("fs");
 
 /** A burst of typing becomes one write. */
 const DRAFT_WRITE_DELAY_MS = 1000;
+/** The longest a change waits for a pause: text that never pauses is written this often. */
+const DRAFT_MAX_WAIT_MS = 10_000;
 /** Wait before a failed write is tried again. */
 const DRAFT_RETRY_DELAY_MS = 5000;
 /** The draft name whose old form is `{id}.txt`. */
@@ -54,6 +56,8 @@ export class EditorDraftStore {
     /** Raised by `schedule`; the draft is dirty while `written` is behind it. */
     private revision = 0;
     private written = 0;
+    /** When the first change that no write has taken was made. */
+    private dirtySince: number | undefined;
     private failing = false;
     private disposed = false;
 
@@ -68,7 +72,8 @@ export class EditorDraftStore {
     schedule(): void {
         if (this.disposed) return;
         this.revision++;
-        this.arm(this.options.delayMs ?? DRAFT_WRITE_DELAY_MS);
+        this.dirtySince ??= Date.now();
+        this.arm(limitedDelay(this.options.delayMs ?? DRAFT_WRITE_DELAY_MS, this.dirtySince, DRAFT_MAX_WAIT_MS));
     }
 
     /**
@@ -121,6 +126,7 @@ export class EditorDraftStore {
     /** Drop the draft and any write still waiting (the document was saved). */
     clear(): Promise<void> {
         this.cancelTimer();
+        this.dirtySince = undefined;
         const upTo = this.revision;
         return this.queue.run(async () => {
             if (this.disposed) return;
@@ -143,6 +149,8 @@ export class EditorDraftStore {
         this.cancelTimer();
         this.timer = setTimeout(() => {
             this.timer = undefined;
+            // A write that runs long must not make every later change arm a timer without a delay.
+            this.dirtySince = undefined;
             // The failure is reported and retried inside.
             void this.queue.run(() => this.writeDirty()).catch((): void => undefined);
         }, delay);
@@ -156,6 +164,7 @@ export class EditorDraftStore {
     private async writeDirty(): Promise<void> {
         if (this.disposed || this.written >= this.revision) return;
         const revision = this.revision;
+        this.dirtySince = undefined;
         try {
             const content = this.options.content();
             if (content) await this.write(content);

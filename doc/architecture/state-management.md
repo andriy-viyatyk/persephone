@@ -373,6 +373,9 @@ interface IPipeDescriptor {
 }
 ```
 
+**Never read:** `TextFileModel.loadError` (observable on `source`) says that the text is unknown, not empty. See
+[source state](./content-pipeline.md#source-state-and-save).
+
 **Unsaved text:** the pipe's descriptor is stored in `IEditorState.pipe` for restore. Unsaved text is not in the state file: it is in the host's draft (`EditorDraftStore`). See [content-pipeline.md](./content-pipeline.md#text-document-pipe-drafts-save-and-encryption).
 
 **Non-persistent transformers:** `DecryptTransformer` is marked `persistent: false` — it is excluded from serialized descriptors. After restart, encrypted files show as encrypted (user must re-enter password).

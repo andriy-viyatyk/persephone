@@ -75,6 +75,8 @@ export interface IPage {
     readonly filePath?: string;
     /** The project folder this page's Explorer is rooted at, or undefined without a folder Explorer or while browsing an archive. */
     readonly workspaceFolder?: string;
+    /** Why the page's content could not be loaded. While set, reading or writing `content` and `save()` throw. */
+    readonly loadError?: string;
     /** Current primary content pipe, when this page has one. */
     readonly pipe?: IContentPipe;
     content: string;

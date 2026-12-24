@@ -3,6 +3,7 @@
 // it, so no lookup of the name leaves the computer.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import { test } from "../../../lib/context.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 import { activatePage, closeBrowserPage, fixturePage, openBrowserPage } from "../../browser/helpers.mjs";
@@ -197,6 +198,20 @@ export default [
             ctx.expect((await guardedStats(ctx, allowed)).requests).toBe(1);
         });
     }),
+
+    test("content.open: a file link with a host is not read", async (ctx) => {
+        // The share of this computer over the test's own file: no other computer is contacted.
+        const file = path.resolve(ctx.fixture("us-2568/content-open/own.txt"));
+        await ctx.app.fs.write(file, "shared text\n");
+        ctx.expect(file.slice(0, 3).toUpperCase()).toBe("C:\\");
+        const url = `file://127.0.0.1/${file[0]}$/${file.slice(3).split("\\").map(encodeURIComponent).join("/")}`;
+        await withBoards(ctx, ["full"], async ([root], pages) => {
+            const board = await openOwnedBoard(ctx, root, pages);
+            const read = await openInBoard(board, url);
+            ctx.expect(read.text).toBe("");
+            ctx.expect(read.error !== "").toBe(true);
+        });
+    }, { requires: ["windows"] }),
 
     test("content.open: a claimed Incognito download is read through the page's session", async (ctx) => {
         await withBoards(ctx, ["claim-full"], async ([root], pages) => {

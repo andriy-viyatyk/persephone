@@ -25,6 +25,8 @@ import { toForwardSlashPath } from "../../../shared/platform";
 const PROJECT_WATCH_DEBOUNCE_MS = 300;
 /** Delay before a coalesced full re-enumeration runs. */
 const PROJECT_REFRESH_DELAY_MS = 200;
+/** Most skipped files named in the truncation toast. */
+const MAX_NAMED_SKIPPED_FILES = 3;
 
 interface FileEntry {
     path: string;
@@ -173,9 +175,11 @@ async function loadAll(loaded: LoadedProject, notifyTruncation: boolean): Promis
         await upsertFile(loaded, item.path, item.kind);
         if (loaded.disposed) return;
     }
-    if (notifyTruncation && set.truncated) {
-        const count = loaded.files.size;
-        void ui.notify(t("api.tsProjectTruncated", { count }), "warning");
+    if (notifyTruncation && (set.truncated || set.skipped.length > 0)) {
+        const message = t("api.tsProjectTruncated", { count: loaded.files.size });
+        const names = set.skipped.slice(0, MAX_NAMED_SKIPPED_FILES).join(", ")
+            + (set.skipped.length > MAX_NAMED_SKIPPED_FILES ? ", …" : "");
+        void ui.notify(names ? `${message}\n${names}` : message, "warning");
     }
 }
 

@@ -14,6 +14,7 @@ import type { LinkViewMode } from "./linkTypes";
 import type { LinksTilesProps } from "./LinksTiles";
 import { FaviconRowTracker } from "./FaviconRowTracker";
 import { getPipeImageSrcSync, resolvePipeImageSrc } from "./pipe-image-src";
+import { isRemoteFileUrl } from "../../content/link-utils";
 import { resolveRoutedSrc, type ImageRoute } from "./routed-src";
 import { t } from "../../../shared/i18n/t";
 import "../../uikit/IconButton/IconButton.css";
@@ -207,8 +208,13 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
     }
 
     private ensureImageResolution(source: string): void {
+        // A tile is shown without a click: it must not read an archive on another host.
+        if (isRemoteFileUrl(source)) return;
         const generation = this.imageGeneration;
-        void resolvePipeImageSrc(source).then(() => this.repaintImage(source, generation));
+        // No repaint for an unreadable source: it would ask again, without end, and freeze the window.
+        void resolvePipeImageSrc(source).then((blobUrl) => {
+            if (blobUrl) this.repaintImage(source, generation);
+        });
     }
 
     private createCell(row: number, col: number): CellRecord {

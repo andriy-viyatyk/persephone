@@ -92,7 +92,15 @@ export class TextFileEncryptionModel {
             : { content: now.content, password: undefined, edited: true });
     };
 
+    /** A document that was never read must not be encrypted: that would be a new, empty text. */
+    private refuseUnread(): boolean {
+        if (!this.model.loadError) return false;
+        ui.notify(t("editors.notSavedUnread", { title: this.model.title }), "warning");
+        return true;
+    }
+
     showEncryptionDialog = async (message?: string) => {
+        if (this.refuseUnread()) return;
         const kind = this.kind;
         const mode = kind === "locked" ? "decrypt" : kind === "unlocked" ? "change" : "encrypt";
         const password = await ui.password({
@@ -115,6 +123,7 @@ export class TextFileEncryptionModel {
     private change(
         compute: (now: DocumentSnapshot) => Promise<DocumentChange | undefined>,
     ): Promise<boolean> {
+        if (this.refuseUnread()) return Promise.resolve(false);
         return this.model.source.queue.run(async () => {
             for (;;) {
                 if (this.model.io.isDisposed) return false;
@@ -177,7 +186,7 @@ export class TextFileEncryptionModel {
         if (pipe && (password !== this.model.state.get().password || pipe.encoding !== stored)) {
             let next: IContentPipe;
             if (password === undefined) {
-                next = pipe.clone({ encoding: stored });
+                next = pipe.clone({ encoding: stored, remembered: true });
                 next.removeTransformer("decrypt");
             } else {
                 next = pipeForDocument(pipe, password);

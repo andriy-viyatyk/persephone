@@ -22,6 +22,7 @@ import { isArchiveFile, isArchivePath, isPlainLocalPath } from "../../core/utils
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import type { ExplorerEditor } from "../../editors/explorer/ExplorerEditorModel";
 import { editorlessPageTitle } from "../../editors/explorer/page-explorer";
+import { pageLoadState } from "../../api/pages/page-load-state";
 
 const PAGE_MEMBERS: readonly IAiMember[] = [
     { name: "id", kind: "property", summary: "Stable page id (pages[\"<id>\"])." },
@@ -36,6 +37,7 @@ const PAGE_MEMBERS: readonly IAiMember[] = [
         summary: "The page's text (text-based editors; empty for browser and image pages). Assign with \"value\".",
         help: "A read or assignment is the raw source; success does not mean a structured editor rendered it. Parse JSON before writing structured content, and to check the rendered editor, activate the page and use window.screen.snapshot().",
     },
+    { name: "loadError", kind: "property", summary: "Why the page's content could not be loaded, or undefined." },
     { name: "pipe", kind: "property", node: true, summary: "Content pipe status." },
     { name: "language", kind: "property", writable: true, summary: "Language id; assigning returns { ok: true }. Asked where it is changed, use page.tab.highlight(\"tab-language\")." },
     { name: "tab", kind: "property", node: true, summary: "This page's tab and its controls." },
@@ -127,6 +129,8 @@ export class PageWrapper implements IAiVisible {
     }
 
     private contentOf(editor: EditorModel): string {
+        // A document that was never read has no text to give, not even an empty one.
+        editor.contentHost?.assertLoaded();
         return editor.contentHost?.state.get().content ?? "";
     }
 
@@ -180,6 +184,13 @@ export class PageWrapper implements IAiVisible {
         return e ? this.contentOf(e) : "";
     }
 
+    get loadError(): string | undefined {
+        const page = this.page;
+        if (!page) return undefined;
+        const state = pageLoadState(page);
+        return state.status === "waiting" || state.status === "error" ? state.message : undefined;
+    }
+
     get pipe(): IContentPipe | undefined {
         const e = this.mainEditor;
         const host = e?.contentHost;
@@ -208,6 +219,7 @@ export class PageWrapper implements IAiVisible {
     }
 
     get editor(): IEditorFacade {
+        this.mainEditor?.contentHost?.assertLoaded();
         const id = this.currentEditorId();
         if (!id) return editorFacadeRegistry.create("", null, "None");
         const name = editorCatalog.describe(id)?.label
@@ -273,10 +285,11 @@ export class PageWrapper implements IAiVisible {
 
     private aiChildren(): IAiChild[] {
         if (this.sessionRefused) return [];
-        const editor = this.editor;
+        // A failed document has no facade to offer; a listing never throws.
+        const editor = this.mainEditor?.contentHost?.loadError ? undefined : this.editor;
         // No `.editor` child on an empty page: there is nothing to drive, and offering one would
         // read as "this page has an editor". `navigatePageTo` is what makes the tab useful again.
-        const children: IAiChild[] = editor.id
+        const children: IAiChild[] = editor?.id
             ? [{
                 segment: ".editor",
                 kind: editor.aiVision.kind,
@@ -303,7 +316,7 @@ export class PageWrapper implements IAiVisible {
                 active: pages.query.activePage?.id === this.id,
             };
         }
-        const editorId = this.editor.id;
+        const editorId = this.currentEditorId();
         const workspaceFolder = this.workspaceFolder;
         const summary: Record<string, unknown> = {
             kind: "Page", id: this.id, title: this.title, editor: editorId || null,
@@ -311,6 +324,8 @@ export class PageWrapper implements IAiVisible {
             pinSide: this.pinSide, pinned: this.pinned, active: pages.query.activePage?.id === this.id,
         };
         if (workspaceFolder) summary.workspaceFolder = workspaceFolder;
+        const loadError = this.loadError;
+        if (loadError) summary.loadError = loadError;
         if (!editorId) {
             // A folder-browsing page is editorless BY DESIGN — `openFile(folderPath)` opens
             // exactly this, an empty page whose Explorer panel is rooted at the folder. The

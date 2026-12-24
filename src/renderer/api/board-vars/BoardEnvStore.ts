@@ -183,11 +183,12 @@ class BoardEnvStore {
                 return { status: "not-configured" };
             }
             // restore() swallows a failed read; an unread file is not an empty one, so no model is kept.
-            if (model.source.unread) {
+            const unread = model.loadError;
+            if (unread) {
                 await model.dispose();
                 return {
                     status: "error",
-                    message: `The board environment variables file ${fpBasename(path)} could not be read. Try again.`,
+                    message: `The board environment variables file ${fpBasename(path)} could not be read. ${unread.message}`,
                 };
             }
             this.resetModelOnly();

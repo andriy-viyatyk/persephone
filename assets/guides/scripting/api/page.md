@@ -45,6 +45,12 @@ board is deleted. Its identity facade has `id === ""`; its `page.editorSwitches.
 `page.editorSwitches.options` are empty. Use `app.pages.navigatePageTo(page.id, filePath)` to open
 a file in it, or `app.pages.closePage(page.id)` to close it.
 
+## A page that could not be loaded
+
+When the page's file or source cannot be read, the page shows the reason and **Retry**, and `page.loadError`
+holds the reason (otherwise it is `undefined`). While it is set, reading or writing `page.content`, reading
+`page.editor` and calling `save()` throw.
+
 ## Save the page
 
 `page.save()` saves the current main editor's content host and returns `true` when saved or `false`

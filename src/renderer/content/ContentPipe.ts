@@ -2,10 +2,12 @@ import type { IContentPipe, IPipeDescriptor, IPipeStage } from "../api/types/io.
 import type { IProvider, IProviderStat, IPipeStageStatus, ProviderWatchDetails } from "../api/types/io.provider";
 import type { ITransformer } from "../api/types/io.transformer";
 import { createProviderFromDescriptor, createTransformerFromDescriptor } from "./registry";
-import { decodeBuffer, encodeString, type DecodedText } from "../core/utils/text-encoding";
+import { decodeBuffer, encodeString, rememberedEncoding, type DecodedText } from "../core/utils/text-encoding";
 import { FileProvider } from "./providers/FileProvider";
 import { ArchiveTransformer } from "./transformers/ArchiveTransformer";
 import { buildArchivePath } from "../core/utils/file-path";
+import { ArchiveEntryProvider } from "./providers/ArchiveEntryProvider";
+import { toEntrySource, toStoredSource } from "./archive-entry-form";
 
 /**
  * ContentPipe — chains a provider with an ordered list of transformers.
@@ -17,6 +19,8 @@ export class ContentPipe implements IContentPipe {
     readonly provider: IProvider;
     private readonly _transformers: ITransformer[];
     private _encoding: string | undefined;
+    /** A caller chose `_encoding` with `clone({ encoding })`: obey it. */
+    private encodingAsked = false;
     private readonly statusListeners = new Set<() => void>();
     private readonly stageUnsubscribers = new Map<object, () => void>();
     private readonly stageUpdateOrder = new Map<object, number>();
@@ -38,8 +42,9 @@ export class ContentPipe implements IContentPipe {
 
     /** Return this pipe's logical path using another provider source path. */
     logicalPathFor(sourcePath: string): string {
-        const archive = this._transformers.find((transformer) => transformer.type === "archive");
-        const entryPath = archive?.config.entryPath;
+        const entryPath = this.provider instanceof ArchiveEntryProvider
+            ? this.provider.entryPath
+            : this._transformers.find((transformer) => transformer.type === "archive")?.config.entryPath;
         return typeof entryPath === "string" && entryPath.length > 0
             ? buildArchivePath(sourcePath, entryPath)
             : sourcePath;
@@ -136,7 +141,8 @@ export class ContentPipe implements IContentPipe {
 
     async readDecoded(options?: { signal?: AbortSignal }): Promise<DecodedText> {
         const buffer = await this.readBinary(options);
-        const decoded = decodeBuffer(buffer, this._encoding);
+        const hint = this.encodingAsked ? this._encoding : rememberedEncoding(buffer, this._encoding);
+        const decoded = decodeBuffer(buffer, hint);
         this._encoding = decoded.encoding;
         return decoded;
     }
@@ -244,7 +250,9 @@ export class ContentPipe implements IContentPipe {
 
     cloneWithProvider(provider: IProvider): IContentPipe {
         const transformers = this._transformers.map((t) => t.clone());
-        return new ContentPipe(provider, transformers, this._encoding);
+        const copy = new ContentPipe(provider, transformers, this._encoding);
+        copy.encodingAsked = this.encodingAsked;
+        return copy;
     }
 
     cloneForMovedSource(newPath: string): IContentPipe {
@@ -255,23 +263,31 @@ export class ContentPipe implements IContentPipe {
                 ? new ArchiveTransformer(newPath, entryPath)
                 : transformer.clone();
         });
-        return new ContentPipe(new FileProvider(newPath), transformers, this._encoding);
+        const provider = this.provider instanceof ArchiveEntryProvider
+            ? new ArchiveEntryProvider(newPath, this.provider.entryPath)
+            : new FileProvider(newPath);
+        const copy = new ContentPipe(provider, transformers, this._encoding);
+        copy.encodingAsked = this.encodingAsked;
+        return copy;
     }
 
-    clone(options?: { encoding?: string }): IContentPipe {
+    clone(options?: { encoding?: string; remembered?: boolean }): IContentPipe {
         const provider = createProviderFromDescriptor(this.provider.toDescriptor());
         const transformers = this._transformers.map((t) => t.clone());
-        return new ContentPipe(provider, transformers, options?.encoding ?? this._encoding);
+        const copy = new ContentPipe(provider, transformers, options?.encoding ?? this._encoding);
+        copy.encodingAsked = options?.encoding === undefined ? this.encodingAsked : !options.remembered;
+        return copy;
     }
 
     // ── Serialization ───────────────────────────────────────────────
 
     toDescriptor(): IPipeDescriptor {
+        const source = toStoredSource(this.provider);
         return {
-            provider: this.provider.toDescriptor(),
-            transformers: this._transformers
+            provider: source.provider,
+            transformers: [...source.transformers, ...this._transformers
                 .filter((t) => t.persistent)
-                .map((t) => t.toDescriptor()),
+                .map((t) => t.toDescriptor())],
             encoding: this._encoding,
         };
     }
@@ -350,12 +366,15 @@ export class ContentPipe implements IContentPipe {
 }
 
 export function createPipeFromDescriptor(descriptor: IPipeDescriptor): IContentPipe {
-    const provider = createProviderFromDescriptor(descriptor.provider);
-    const transformers = descriptor.transformers.map(createTransformerFromDescriptor);
-    return new ContentPipe(provider, transformers, descriptor.encoding);
+    const source = toEntrySource(
+        createProviderFromDescriptor(descriptor.provider),
+        descriptor.transformers.map(createTransformerFromDescriptor),
+    );
+    return new ContentPipe(source.provider, source.transformers, descriptor.encoding);
 }
 
 /** Create a content pipe from a provider and optional transformers. */
 export function createPipe(provider: IProvider, ...transformers: ITransformer[]): IContentPipe {
-    return new ContentPipe(provider, transformers);
+    const source = toEntrySource(provider, transformers);
+    return new ContentPipe(source.provider, source.transformers);
 }

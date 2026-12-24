@@ -38,6 +38,9 @@ const isPersistedPage = (descriptor: PageDescriptor): boolean =>
 /** A locked session file is worth a longer wait at start than other data: without it the window opens empty. */
 const SESSION_READ_RETRIES = 4;
 const SESSION_READ_RETRY_MS = 500;
+const SESSION_SAVE_DELAY_MS = 500;
+/** The longest a change waits for a pause before the window state is written. */
+const SESSION_SAVE_MAX_WAIT_MS = 10_000;
 
 /** `undefined`: a blank file. Throws when the text is not a window state, so the file is kept aside. */
 function parseWindowState(content: Buffer): Partial<WindowState> | undefined {
@@ -134,7 +137,9 @@ export class PagesPersistenceModel {
 
     // The `canRun` gate re-schedules rather than drops, so a save suppressed
     // during restore still runs once restore completes.
-    saveStateDebounced = debounce(this.saveState, 500, () => this.restored);
+    saveStateDebounced = debounce(
+        this.saveState, SESSION_SAVE_DELAY_MS, () => this.restored, SESSION_SAVE_MAX_WAIT_MS,
+    );
 
     restoreState = async () => {
         if (windowIdentity.isEphemeral) return;

@@ -35,8 +35,17 @@ The content registry is split by the kind of extension point it owns:
 The `pages.openUrl` validation boundary asks `scheme-registry.ts` whether a scheme is registered,
 so adding a platform or script scheme does not require a second hand-maintained allow-list. Plain
 filesystem paths and archive `archive.zip!entry` paths are intentionally fallbacks rather than
-scheme registrations; the archive adapter is registered after the file fallback so LIFO dispatch
-evaluates archive paths ahead of plain files.
+scheme registrations; the file adapter takes both, and the pipe resolution splits an archive path.
+
+### `!` in names
+
+`findArchiveSeparator` in `core/utils/file-path.ts` is the one rule for whether a `!` separates an archive from
+its entry; other code calls `isArchivePath` / `parseArchivePath` and never tests for `!` itself. A `!` counts only
+after a known archive extension. In an absolute local path the disk then decides: a segment that exists under its
+full name is a real name; else the separator is the `!` whose left side is an existing file, else the first one, so
+a missing archive is still an archive path. UNC and device paths, URLs and relative paths are never looked at (these
+functions run while a document is shown), so a real name such as `data.zip!old` on a share reads as an entry. An
+answer from the disk is remembered for the current turn only.
 
 ### Board provider and scheme registrations
 
@@ -130,7 +139,6 @@ the URL.
 |--------|---------|---------------|
 | cURL/fetch auxiliary parser | `curl ` or `fetch(` prefix | `parsers.ts` |
 | Registered scheme dispatcher | Platform schemes such as `https://`, `data:`, `mneme://`, `persephone-guide://`, `persephone-board://`, and `tree-category://`; script schemes use the same hook contract | `scheme-registry.ts` + `builtin-schemes.ts` |
-| Archive fallback | `!` separator (via `isArchivePath`) | `parsers.ts` |
 | File fallback | Everything else, including plain paths and `file://` URLs | `parsers.ts` |
 
 The scripting/MCP `pages.openUrl` boundary applies the same pipeline-input validation before
@@ -138,7 +146,11 @@ dispatch. In addition to HTTP(S), `file://`, Windows/UNC paths, and `data:` URLs
 any URL whose scheme is currently registered. Built-in schemes are loaded before validation;
 script registrations are session-scoped and are therefore accepted by the same registry lookup.
 
-**Fragment extraction.** A trailing `#fragment` on an incoming href is an in-document anchor, not part of the path, so the file, archive, `mneme://`, and `persephone-guide://` parsers split it off into the ephemeral `data.fragment` hint (URL-decoded, without the `#`) before resolving. This is done **only for real URLs** (`file://`, `mneme://`, `persephone-guide://`), never for a bare filesystem path: in a URL a literal `#` must be percent-encoded as `%23`, which makes the split unambiguous, whereas `#` is a legal character in Windows file and folder names (`C:\notes\C#\readme.md`). The HTTP parser leaves fragments in the URL, where the browser handles them.
+**Fragment extraction.** A trailing `#fragment` on an incoming href is an in-document anchor, not part of the path, so the file, `mneme://`, and `persephone-guide://` parsers split it off into the ephemeral `data.fragment` hint (URL-decoded, without the `#`) before resolving. This is done **only for real URLs** (`file://`, `mneme://`, `persephone-guide://`), never for a bare filesystem path: in a URL a literal `#` must be percent-encoded as `%23`, which makes the split unambiguous, whereas `#` is a legal character in Windows file and folder names (`C:\notes\C#\readme.md`). The HTTP parser leaves fragments in the URL, where the browser handles them.
+
+**`file://` links.** `normalizeFileUrl()` (`link-utils.ts`) turns a link into a native path, a host into a UNC
+path; a literal `#` or `?` stays part of the name. `isRemoteFileUrl()` marks a link to a share: only an act of the
+user may read it, so link tiles and board content resources, which read by themselves, refuse it.
 
 Scheme hooks can use `context.handoff()` after preparing their data. In the open phase the shared
 `link-handoff.ts` helper resets `data.handled`, calls the existing delegate, then marks the data
@@ -254,6 +266,22 @@ Transformers are walked in reverse order. Each receives the new data and a lazy 
 
 `writeText()` encodes the string first: `encodeString() → writeBinary()`.
 
+### Archive entries
+
+A pipe on an archive entry has one `ArchiveEntryProvider` and no `archive` transformer. Its stored form is
+unchanged: a `file` provider plus a first `archive` transformer. `content/archive-entry-form.ts` converts between
+the two for `createPipe()`, `createPipeFromDescriptor()` and `toDescriptor()`, so code that asks for the stored
+type uses `toDescriptor()`, and code that asks whether a pipe reads a local file uses `isFileBackedPipe()`. The
+provider's `sourceUrl` is the archive file. Its `stat()` answers for the entry, with the archive's `mtime`, and
+carries the archive's `stamp`.
+
+`archiveService` is the only writer of an archive; `ArchiveTransformer.write` only builds bytes. Every change runs
+through its `rewrite()`: one at a time per archive, across windows by a Web Lock (`core/utils/window-lock.ts`);
+reads take no window lock. The archive is **fully saved or unchanged**: a complete sibling is renamed over it
+(`replaceExistingFile`), after a check that the archive did not change meanwhile. It is never written in place: an
+archive with several hard links, or in a folder where no file can be created, is refused, as are a locked or
+read-only one and one whose entry names cannot be kept. A missing archive is not created.
+
 Board providers may opt into transactional chunked writes by declaring `writable: true` and
 implementing `writeBegin(config, { signal })`, `writeChunk(handle, bytes, { signal })`,
 `writeCommit(handle, { signal })`, and `writeAbort(handle)`. The renderer exposes these through
@@ -339,11 +367,12 @@ deadline on provider reads.
 | Provider | Type | Writable | Watch | Description |
 |----------|------|----------|-------|-------------|
 | `FileProvider` | `file` | Yes | Yes | Local file read/write via `fs`. Debounced watch (300ms). |
+| `ArchiveEntryProvider` | `archive-entry` | ZIP formats | Yes | One entry of an archive through `archiveService`; watches the archive file. Stored as `file` + `archive`. |
 | `HttpProvider` | `http` | No | No | HTTP/HTTPS fetch via `nodeFetch`; adds the content-pipe default User-Agent only when the caller supplied none. Supports method, headers, body. Re-fetches on each read (no internal caching). |
 | `GuideProvider` | `guide` | No | No | Read-only access to application-shipped Markdown guides through `persephone-guide://`; strips front matter and returns UTF-8 body bytes. |
 | `ProxyProvider` | board-declared type | Depends on service | Service-defined | Renderer-side delegate to a trusted board's module service over that window's optional `MessagePort` lease. Whole-resource fallback reads and writes are bounded by the buffered payload limit; providers may also expose ranged reads. Provider-operation deadlines and control-request classification are defined by the renderer policy. |
 
-All providers implement `toDescriptor()` for serialization and `sourceUrl` for display/identity. `HttpProvider` builds request headers at call time so its default `CONTENT_USER_AGENT` is not written into the descriptor; an explicitly supplied User-Agent, including one with different casing, wins. `nodeFetch` remains header-neutral because REST requests must send exactly the headers the user supplied. `GuideProvider` is the intentional encoding exception: its packaged corpus has a known UTF-8 encoding, so it decodes the source to remove front matter before returning body bytes.
+All providers implement `toDescriptor()` for serialization and `sourceUrl` for display/identity. `FileProvider.stat()` answers `exists: false` only when the file is really not there; a locked or denied file, or a drive or share that is away, throws. `HttpProvider` builds request headers at call time so its default `CONTENT_USER_AGENT` is not written into the descriptor; an explicitly supplied User-Agent, including one with different casing, wins. `nodeFetch` remains header-neutral because REST requests must send exactly the headers the user supplied. `GuideProvider` is the intentional encoding exception: its packaged corpus has a known UTF-8 encoding, so it decodes the source to remove front matter before returning body bytes.
 
 ## Board stream-host delivery
 
@@ -428,7 +457,7 @@ temporary recordings older than seven days.
 
 | Transformer | Type | Persistent | Description |
 |-------------|------|------------|-------------|
-| `ArchiveTransformer` | `archive` | Yes | Extracts an archive entry through `archiveService`; writes replace an entry in ZIP-based archives via jszip (dynamic import). |
+| `ArchiveTransformer` | `archive` | Yes | The stage that scripts build and the stored form names; a `file` pipe of the same archive becomes an `ArchiveEntryProvider`. |
 | `DecryptTransformer` | `decrypt` | No | AES-GCM encrypt/decrypt via `shell.encryption`. Non-persistent -- password must never be serialized to disk. |
 
 The `persistent` flag controls whether the transformer appears in `toDescriptor()` output. Non-persistent transformers are excluded from serialization but still participate in `clone()` (in-memory only).
@@ -461,6 +490,10 @@ so no file appears after the page's cache files were deleted. For a session-only
 in memory (`editorCache.keepInMemory`) and no file is written. Hosts without a page (`skipSave`)
 write no draft.
 
+A draft waits for a pause, but at most 10 seconds after the first change that no write has taken, so a
+text that never pauses (a streaming log) is written too. The window state follows the same rule
+(`debounce`'s `maxWait`, `limitedDelay` in `shared/utils.ts`).
+
 Restore reads the draft of a `modified` host; a draft never changes `state.encoding`. A draft that
 exists but cannot be read throws `DraftReadError`, and the page becomes the "restore failed"
 placeholder. A missing draft loads the source and tells the user. A `{id}.txt` draft, the old form, is
@@ -480,8 +513,16 @@ without edits is reloaded; one with edits keeps its text and remembers that the 
 deleted source marks the document modified and keeps the draft. A reload keeps an unlocked document
 unlocked when its password opens the new cipher text, and never unlocks a locked one.
 
+`SourceSync.loadError` is set while the source exists, or cannot be judged, and was never read: the text is
+unknown, not empty. A missing file is not a load error; the document is marked deleted. A `stat` that throws never
+marks a document deleted or modified. While `loadError` is set the page shows its loading shell with the reason and
+Retry instead of the editor (`api/pages/page-load-state.ts`), nothing is shown, drafted, saved or encrypted, and a
+script that reads or writes the content gets the reason as an error (`TextFileModel.assertLoaded`). Retry, a
+watcher event, a provider becoming available and opening the file again load it again. A Mneme document that is not
+connected yet has the `waiting` kind. A page with a draft shows the draft.
+
 A save compares the stamp first and reads the source when the stamp is suspect. Text equal to the
-baseline or the document is no conflict; a source that was never read successfully is one. After the
+baseline or the document is no conflict. After the
 write, `modified` and the draft are cleared only if the snapshot is still current. Characters the
 encoding cannot hold also stop the save. So does a save over a source that was not read exactly (bytes shown as
 `U+FFFD`): `SourceSync` keeps that fact beside the baseline and asks before the first save that would change those
@@ -517,7 +558,11 @@ not plain stay out of the session file.
    other than UTF-8; strict UTF-8; damaged UTF-8 (more valid non-ASCII characters than replacements); jschardet on a
    sample of the lines that are not ASCII; the fallback of step 7
 3. **ASCII cipher text** (`ENC-v…`) -- UTF-8, whatever the override says; its random Base64 must not be guessed at
-4. **Explicit override** -- if encoding was previously detected and passed in
+4. **Explicit override** -- if encoding was previously detected and passed in. A *remembered* legacy encoding
+   (from an earlier read, not asked for by a caller) is first passed through `rememberedEncoding()`: bytes that are
+   UTF-8 with non-ASCII characters are read as UTF-8, because another program converted the file. A pure ASCII file
+   keeps the legacy codec. `app.fs.read(path, encoding)` and `pipe.clone({ encoding })` are asked, and obeyed. When
+   `SourceSync` finds such a conversion under unsaved edits, the next save writes UTF-8.
 5. **jschardet** -- statistical detection when confidence is above `DETECTION_MIN_CONFIDENCE` (`0.05`). jschardet 4 uses lower scores for valid single-byte encodings than earlier releases, so the threshold is intentionally low; UTF-8 and ASCII usually score much higher.
 6. **UTF-8 probe** -- decode as UTF-8 and check for replacement characters (`U+FFFD`)
 7. **Fallback** -- Windows-1251 on Windows. Elsewhere, use a supported legacy charset parsed from
@@ -553,7 +598,7 @@ Key rules:
 | `/src/renderer/content/registry.ts` | Provider/transformer factory registry |
 | `/src/renderer/content/scheme-registry.ts` | Parse/resolve registry for platform and script URL schemes, including source-path reconstruction |
 | `/src/renderer/content/builtin-schemes.ts` | Built-in URL-scheme hooks and browser/content resolution |
-| `/src/renderer/content/parsers.ts` | Layer 1 -- scheme dispatch plus plain-file/archive and cURL/fetch adapters |
+| `/src/renderer/content/parsers.ts` | Layer 1 -- scheme dispatch plus plain-file and cURL/fetch adapters |
 | `/src/renderer/content/resolvers.ts` | Layer 2 -- fallback resolver and registered-scheme dispatch |
 | `/src/renderer/content/open-actions/dispatch.ts` | Layer 3 -- executes typed non-content actions recorded by parser/resolver steps |
 | `/src/renderer/content/link-handoff.ts` | Shared handled-state sequence for scheme hand-offs |
@@ -563,6 +608,8 @@ Key rules:
 | `/src/renderer/content/open-handler.ts` | Layer 3 -- page creation from pipe |
 | `/src/renderer/core/utils/text-encoding.ts` | Shared text codec: encoding detection (`decodeBuffer`) and encoding (`encodeString`) |
 | `/src/renderer/content/providers/FileProvider.ts` | Local file provider |
+| `/src/renderer/content/providers/ArchiveEntryProvider.ts` | Archive entry provider |
+| `/src/renderer/content/archive-entry-form.ts` | Stored form of an archive entry; `isFileBackedPipe` |
 | `/src/renderer/content/providers/HttpProvider.ts` | HTTP/HTTPS provider |
 | `/src/renderer/content/providers/GuideProvider.ts` | Read-only application guide provider |
 | `/src/renderer/guides/guide-source.ts` | Renderer `GuideSource` over the packaged guide corpus |

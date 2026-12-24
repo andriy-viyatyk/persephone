@@ -367,7 +367,7 @@ class FileSystem implements IFileSystem {
     }
 
     async removeDir(dirPath: string, recursive?: boolean): Promise<void> {
-        // A real folder named like "data.zip!old" is a folder on disk.
+        // The name rule does not look at a share: a real folder named like "data.zip!old" there is found here.
         if (isArchivePath(dirPath) && !originalFs.existsSync(dirPath)) {
             const { archivePath, innerPath } = parseArchivePath(dirPath);
             await archiveService.removeDir(archivePath, innerPath);

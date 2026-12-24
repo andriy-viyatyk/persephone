@@ -182,7 +182,7 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
             state.id = oldEditor.id;
         });
         this.owner.adoptHost(host);
-        this.options.onAttached?.(host);
+        this.attach(host);
         this._loaded = true;
         return host;
     }
@@ -205,7 +205,7 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         }
         if (!host.state.get().restored) await host.restore(options);
         this.owner.adoptHost(host);
-        this.options.onAttached?.(host);
+        this.attach(host);
         this._loaded = true;
         this.stash(undefined);
         return host;
@@ -213,8 +213,22 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
 
     bootstrap(): void {
         if (!this._host) return;
-        this.options.onAttached?.(this._host);
+        this.attach(this._host);
         this._loaded = true;
+    }
+
+    /** The load hook runs on read text only: now, or when the failed load succeeds. */
+    private attach(host: TextFileModel): void {
+        if (!host.loadError) {
+            this.options.onAttached?.(host);
+            return;
+        }
+        const off = host.source.loadError.subscribe(() => {
+            if (host.loadError) return;
+            off();
+            this.options.onAttached?.(host);
+        });
+        this.registerSubscription(off);
     }
 
     registerSubscription(unsubscribe: () => void): void {
@@ -230,7 +244,7 @@ export class ContentHostSlot<T extends EditorStateBase = EditorStateBase> {
         // A late debounced write, a log append or a board write would replace cipher text with plain
         // text that has no password.
         const target = this.document;
-        if (!target || target.encrypted) return;
+        if (!target || target.encrypted || target.loadError) return;
         if (this._host) this.echoGuard.arm(content); // no content subscription while lent
         target.changeContent(content, byUser);
     }

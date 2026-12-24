@@ -9,6 +9,7 @@ import {
 import type { EditorDescriptor } from "../../../shared/persistence";
 import { createFileIconElement } from "../../components/icons/icon-elements";
 import { fpBasename, fpExtname } from "../../core/utils/file-path";
+import { isFileBackedPipe } from "../../content/archive-entry-form";
 import { fs as appFs } from "../../api/fs";
 import { editorCache } from "../../api/editor-cache";
 import { ui } from "../../api/ui";
@@ -214,7 +215,7 @@ export class ImageEditor extends EditorModel<ImageEditorState> implements IImage
                         );
                     }
                 }
-            } else if (this.pipe.provider.type !== "file") {
+            } else if (!isFileBackedPipe(this.pipe)) {
                 // URL already set (HTTP image) — cache in background for
                 // offline restart
                 this.pipe.readBinary()

@@ -185,7 +185,7 @@ the [Page API](../scripting/api/page.md#content-restore-and-pipe-status):
 | [provider status and progress]                                      |  live source status
 | [transformer status]                                                |  one row for each pipe stage
 +---------------------------------------------------------------------+
-| [error message]                                         [Retry]     |  failed restore state
+| [error message]                                         [Retry]     |  failed restore or load
 +---------------------------------------------------------------------+
 ```
 
@@ -215,9 +215,9 @@ Evidence: `PageContentView.ts:91-125`, `SecondaryViewsView.ts:69-80`, `PageToolb
 | Page host | Every page lives here | `[data-name="pages-container"]` |
 | Active page editor container | The editor body for the active page | `[data-name="page-editor"]` |
 | Page pipe status | Shows source loading, completion, or error; opens stage details when clicked | `[data-name="page-pipe-status"]` |
-| Loading page shell | Shown while an opted-in editor restores content | `[data-name="page-loading-shell"]` |
+| Loading page shell | Shown while an opted-in editor restores content, and when a page's file or source cannot be read | `[data-name="page-loading-shell"]` |
 | Close loading page | Close icon on the loading tile; closes the page while it is loading or after an error | `[data-name="page-loading-close"]` |
-| Retry page restore | Starts another restore attempt after an error | `[data-name="page-loading-retry"]` |
+| Retry page restore | Tries to restore or read the content again after an error | `[data-name="page-loading-retry"]` |
 | Empty page | The page state before content is opened | `[data-name="page-empty"]` |
 | Sidebar panel container | Present while a page has panels open | `[data-name="secondary-views-container"]` |
 | Sidebar panel stack | The collapsible stack of page panels | `[data-name="secondary-views-stack"]` |
