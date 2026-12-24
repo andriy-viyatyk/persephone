@@ -1,3 +1,23 @@
+## EPIC-277 — Trees, links and Git views (code review round two)
+
+Completed 2026-12-24. Roadmap item 1.4 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): EDT2-2 to EDT2-4 with EDT2-B3 to B12, and MAIN2-B3 to
+B5. Delete, copy, cut and drag take only rows that are rendered, and the delete question names them; `TreeProviderViewModel` projects and publishes in
+one place. A link to a folder is a folder with a mark (`isLink`), and deleting it never touches its target. A drop has one target path. In a link tree
+only a category is a directory, in one normal form. Search rows stay outside reactive state, and an exclude name means whole folder names. The Git Diff
+follows the repository (`GitRepoWatch`, `GitRepoInfo.commonDir`). Working-copy Git keeps five named connection variables of the user's environment
+(`connection-environment.ts`), drops values that could start a file of the repository, and has a fixed output format. Folder view modes use
+`WatchedDataFile` under a window lock. One new message in every pack; no bridge change. Epic, plan review and checks by Opus 5.6; plans, code, review and
+documents by Sonnet 5.6. New and rewritten UI tests run one by one, all passed; the full suite has not run on this code. [Epic doc](EPIC-277.md).
+
+- [x] US-2577: one projection of the tree; actions take only the rows that are shown.
+- [x] US-2578: links to folders are shown as folders.
+- [x] US-2579: one kind of target path for a drop.
+- [x] US-2580: link collections: directories, categories, order, drag.
+- [x] US-2581: file search: collapse results, exact exclusions.
+- [x] US-2582: the Git Diff follows the repository.
+- [x] US-2583: Git runs with the user's connection programs and a fixed output format.
+- [x] US-2584: folder view modes are shared between windows.
+
 ## EPIC-276 — Grid keeps the text nobody touched (code review round two)
 
 Completed 2026-12-24. Roadmap item 1.3 of the [2026-12-24 code review](../reviews/code-review-2026-12-24.md): EDC2-1 with EDC2-B2, B3, B5, B6 and B7, and

@@ -12,7 +12,7 @@ import { ui } from "../../api/ui";
 import { isAlreadyInFolder } from "../../api/copy-files";
 import { fpDirname } from "../../core/utils/file-path";
 import { pruneNestedItems } from "./plural-actions";
-import { isLinkCategory, isTransferOntoItself, treeActionPolicy, treeLinkCapability, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { isTransferOntoItself, treeActionPolicy, treeLinkCapability, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
@@ -30,8 +30,7 @@ import { confirmOverwriteClashes, transferLocalFiles } from "./local-file-action
  *
  * `path` is what gets passed to `provider.list` and `planCopy`, and its exact flavor
  * is the provider's **list path** (the archive provider's inner path, not its
- * `archive.zip!inner` href). Every action here, including `dropOsFilesInto`, receives it. The
- * category-href flavour used by `importFilesInto` / `importLinksInto` lives in `TreeDropTarget`.
+ * `archive.zip!inner` href). Every action receives it, the imports included.
  *
  * `title` is the folder name shown in the confirm dialogs ("Move 3 items to "src/"?").
  */
@@ -346,7 +345,7 @@ export async function moveItemsInto(
 
     // Separate directory (category) items from regular link items
     const links = treeLinkCapability(provider);
-    const isCategory = (item: ILink) => links ? isLinkCategory(provider, item) : item.isDirectory;
+    const isCategory = (item: ILink) => item.isDirectory;
     const dirItems = sourceItems.filter(isCategory);
     const linkItems = sourceItems.filter((i) => !isCategory(i));
     const dirsHandled = !!(provider.renameCategoryPath && dirItems.length);

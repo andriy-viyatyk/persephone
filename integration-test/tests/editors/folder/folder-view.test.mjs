@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { promises as nodeFs } from "node:fs";
+import { promises as nodeFs, symlinkSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import JSZip from "jszip";
@@ -703,4 +703,96 @@ export default [
             await removeFixtureDirectory(ctx, folder);
         }
     }),
+
+    test("a filtered folder page counts and names only the shown items", async (ctx) => {
+        const folder = ctx.fixture("us-2577/folder-view");
+        const workspaceParent = ctx.fixture("us-2577/folder-view/workspace");
+        const projectPath = ctx.fixture("us-2577/folder-view/workspace/project");
+        const names = ["hidden-note.txt", "shown-one.txt", "shown-two.txt"];
+        const press = (key) => ctx.call("window.screen.pressKey", [key], { dialog: true });
+        const footerText = () => ctx.call("window.screen.evaluate",
+            ["() => document.querySelector('[data-name=category-footer]')?.textContent ?? ''"], { dialog: true });
+        let pageId;
+        try {
+            await removeFixtureDirectory(ctx, folder);
+            await nodeFs.mkdir(projectPath, { recursive: true });
+            for (const name of names) await nodeFs.writeFile(path.join(projectPath, name), name);
+            pageId = await openFolderView(ctx, workspaceParent, "project");
+
+            const ref = await snapshotRowRef(ctx, '[data-type="category-view"]', names[0]);
+            await ctx.app.window.screen.click({ ref });
+            await press("Control+a");
+            await ctx.waitFor(footerText, (text) => text.includes("3 selected"));
+            await ctx.app.window.screen.type('[data-name="category-search-host"] input', "shown");
+            await ctx.waitFor(
+                (activeContext) => activeContext.app.window.screen.snapshot({ interactive: true, root: '[data-type="category-view"]' }),
+                (snapshot) => !rowLine(snapshot, names[0]),
+            );
+            ctx.expect(await footerText()).toContain("2 selected");
+
+            // The search highlight splits the accessible name: "shown -one.txt".
+            await openContextMenu(ctx, '[data-type="category-view"]', "-one.txt");
+            await chooseMenuAction(ctx, "delete");
+            await ctx.waitFor(() => dialogText(ctx), (text) => text.includes("2 items"));
+            const question = await dialogText(ctx);
+            ctx.expect(question).toContain(names[1]);
+            ctx.expect(question).toContain(names[2]);
+            ctx.expect(question).not.toContain(names[0]);
+            await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
+            for (const name of names) ctx.expect(await nodeFs.readFile(path.join(projectPath, name), "utf8")).toBe(name);
+        } finally {
+            try {
+                await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true });
+            } catch {
+                // No dialog is open.
+            }
+            await closeOpenMenu(ctx);
+            await closePage(ctx, pageId);
+            await removeFixtureDirectory(ctx, folder);
+        }
+    }),
+    test("Folder View opens a junction as a folder", async (ctx) => {
+        const folder = ctx.fixture("us-2578/folder-link");
+        const workspaceParent = ctx.fixture("us-2578/folder-link/workspace");
+        const projectPath = ctx.fixture("us-2578/folder-link/workspace/project");
+        const outsidePath = ctx.fixture("us-2578/folder-link/outside");
+        const linkPath = path.join(projectPath, "linked");
+        let pageId;
+        try {
+            await removeFixtureDirectory(ctx, folder);
+            await nodeFs.mkdir(projectPath, { recursive: true });
+            await nodeFs.mkdir(outsidePath, { recursive: true });
+            await nodeFs.writeFile(path.join(outsidePath, "inner.txt"), "inner");
+            await nodeFs.writeFile(path.join(projectPath, "a.txt"), "a");
+            symlinkSync(outsidePath, linkPath, "junction");
+            pageId = await openFolderView(ctx, workspaceParent, "project");
+            await chooseViewMode(ctx, pageId, "list");
+            const items = await ctx.waitFor(
+                (activeContext) => activeContext.app.pages[pageId].editor.items,
+                (value) => value.length === 3);
+            ctx.expect(items.slice(1).map((item) => item.title)).toEqual(["linked", "a.txt"]);
+            await ctx.waitFor(() => elementShown(ctx, '[data-type="category-view"] [data-link-mark]'), Boolean,
+                { timeout: 5000, message: "the list row of the link has the mark" });
+
+            await chooseViewMode(ctx, pageId, "tiles-landscape");
+            await ctx.waitFor(() => ctx.call("window.screen.evaluate",
+                [`() => [...document.querySelectorAll('[data-type="category-view"] [data-name="link-tile"]')]
+                    .filter((tile) => tile.parentElement.title.endsWith("linked (link)") && tile.children[2].querySelector("svg"))
+                    .length`], { dialog: true }), (count) => count > 0,
+                { timeout: 5000, message: "the tile of the link has the badge and says that it is a link" });
+
+            // A tile is named by its tooltip.
+            const ref = await snapshotRowRef(ctx, '[data-type="category-view"]', "linked (link)");
+            await ctx.app.window.screen.click({ ref }, { clickCount: 2 });
+            await ctx.waitFor((activeContext) => activeContext.app.pages[pageId].editor.items,
+                (value) => value.some((item) => item.title === "inner.txt"));
+        } finally {
+            await closeOpenMenu(ctx);
+            await closePage(ctx, pageId);
+            // The junction itself, never through it.
+            await nodeFs.unlink(linkPath).catch((error) => { if (error.code !== "ENOENT") throw error; });
+            await removeFixtureDirectory(ctx, folder);
+        }
+    }, { requires: ["windows"] }),
+
 ];

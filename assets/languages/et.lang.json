@@ -1235,6 +1235,7 @@
       "one": "Üksus on juba selles kaustas.",
       "other": "Üksused on juba selles kaustas."
     },
+    "menus.linkTooltip": "{path} (link)",
     "menus.moveSourceKept": "Kausta „{name}” ei eemaldatud oma kohalt, sest kogu selle sisu ei teisaldatud.",
     "menus.moveToRecycleBin": "Teisalda prügikasti",
     "menus.moveToTrash": "Teisalda prügisse",
@@ -3570,6 +3571,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

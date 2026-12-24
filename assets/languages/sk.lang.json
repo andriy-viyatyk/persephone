@@ -1275,6 +1275,7 @@
       "many": "Položky už sú v tomto priečinku.",
       "other": "Položky už sú v tomto priečinku."
     },
+    "menus.linkTooltip": "{path} (odkaz)",
     "menus.moveSourceKept": "Priečinok „{name}“ sa neodstránil z pôvodného miesta, pretože sa nepresunul celý jeho obsah.",
     "menus.moveToRecycleBin": "Presunúť do Koša",
     "menus.moveToTrash": "Presunúť do Koša",
@@ -3682,6 +3683,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

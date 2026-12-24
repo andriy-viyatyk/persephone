@@ -7,6 +7,8 @@ import { fpRelative } from "../../core/utils/file-path";
 import { GitTreeModel } from "../../components/git-tree";
 import { CompareIcon } from "../../theme/icons";
 import { git } from "../../api/git";
+import { GitRepoWatch } from "../../api/git-repo-watch";
+import { CoalescedRequest } from "../../core/utils/coalesced-request";
 import type { ILinkDiffRevision } from "../../api/types/io.link-data";
 import { toForwardSlashPath } from "../../../shared/platform";
 
@@ -32,6 +34,10 @@ export interface FileDiffEditorState extends EditorStateBase {
      *  hide the "Staged" option (it would just show HEAD). Detected on adopt;
      *  derived (not persisted). */
     hasStaged: boolean;
+    /** Nobody chose `from`: it follows the staged state while `to` is Unstaged. */
+    fromIsDefault: boolean;
+    /** Counts the refreshes, so that the moving revisions are read again; not persisted. */
+    refreshCount: number;
 }
 
 export const defaultFileDiffEditorState: FileDiffEditorState = {
@@ -42,7 +48,15 @@ export const defaultFileDiffEditorState: FileDiffEditorState = {
     from: { kind: "staged" },
     to: { kind: "unstaged" },
     hasStaged: false,
+    fromIsDefault: true,
+    refreshCount: 0,
 };
+
+/** What the repository says about the file. */
+interface RepoFacts {
+    hasStaged: boolean;
+    latest: RevSel;
+}
 
 /**
  * File Diff editor.
@@ -59,12 +73,13 @@ export class FileDiffEditor extends TextHostEditorModel<FileDiffEditorState> {
     protected readonly displayName = "File Diff";
 
     private _diffStateReady = false;
-    private _diffResolution = 0;
-
-    /** Set once `applyDiffRevisions` has installed a caller-chosen comparison
-     *. Tells `initDiffDefaults` to keep `from`/`to` untouched so a late
-     *  git-detection re-run can't clobber the explicit selection. */
-    private _explicitRevs = false;
+    /** One read at a time, so a repository that keeps changing still gets answers. */
+    private readonly repoFacts = new CoalescedRequest<RepoFacts | null>(
+        () => this.readRepoFacts(),
+        (facts) => this.applyRepoFacts(facts),
+        (error) => console.error("File Diff: reading the repository failed", error),
+    );
+    private readonly repoWatch = new GitRepoWatch(() => this.refresh(true), "git diff");
 
     /** Single file-scoped commit-list model (model-view), shared by both toolbar
      *  popovers AND the "Revisions" secondary panel. All three render the
@@ -102,7 +117,7 @@ export class FileDiffEditor extends TextHostEditorModel<FileDiffEditorState> {
     }
 
     setFrom = (sel: RevSel): void => {
-        this.state.update((s) => { s.from = sel; });
+        this.state.update((s) => { s.from = sel; s.fromIsDefault = false; });
     };
 
     setTo = (sel: RevSel): void => {
@@ -112,82 +127,79 @@ export class FileDiffEditor extends TextHostEditorModel<FileDiffEditorState> {
     /**
      * Apply a caller-chosen comparison from link metadata. Called once,
      * right after a fresh File Diff editor is constructed on open (the open
-     * pipeline never calls this on a reuse/activate path). Marks the selection
-     * explicit so a late `initDiffDefaults()` (fired when git detection lands on
-     * the restore/open path) won't overwrite it. A no-op when neither side is given.
+     * pipeline never calls this on a reuse/activate path). A given `from` is a choice,
+     * so a later refresh keeps it. A no-op when neither side is given.
      */
     applyDiffRevisions = (from?: RevSel, to?: RevSel): void => {
         if (!from && !to) return;
-        this._explicitRevs = true;
         this.state.update((s) => {
-            if (from) s.from = from;
+            if (from) {
+                s.from = from;
+                s.fromIsDefault = false;
+            }
             if (to) s.to = to;
         });
     };
 
-    /**
-     * On adopt, resolve the diff defaults from git:
-     *   - `hasStaged` (index ≠ HEAD) — when false the pickers hide "Staged".
-     *   - the file's **latest commit**, used as the default left side instead of
-     *     a "HEAD" pointer (matches the grid; user request). When there are
-     *     staged changes the default stays "Staged"; otherwise it becomes the
-     *     latest commit (falling back to `head` only when the file has no commits).
-     * Only replaces a still-default `staged`/`head` selection — a restored or
-     * user-picked commit is left untouched.
-     */
-    /** Configure the shared commit-list model for the current repo/file and resolve
-     *  the diff defaults. Called on adopt and again when git detection lands
-     *  (restore). Eagerly reloads so the "Revisions" panel shows history immediately;
-     *  the popovers' lazy `ensureLoaded()` then finds it already loaded. */
+    /** Point the commit list, the watch and the defaults at the current repo/file. Called on
+     *  adopt and again when git detection lands (restore). Eagerly reloads so the "Revisions"
+     *  panel shows history immediately; the popovers' lazy `ensureLoaded()` then finds it. */
     private configureForRepo(): void {
         this._diffStateReady = false;
-        const resolution = ++this._diffResolution;
+        this.repoFacts.cancel();
+        this.repoWatch.watch(this._host?.state.get().gitRepo?.commonDir);
         this.fileTree.configure(this.repoRoot, this.relPath);
         void this.fileTree.reload();
-        void this.initDiffDefaults(resolution);
+        void this.repoFacts.run();
     }
 
-    /** Header "Refresh" for the Revisions panel: reload the commit list
-     *  and re-derive `hasStaged` (which drives the panel's Staged endpoint row).
-     *  `configure` is a no-op when the repo/file is unchanged, so this just
-     *  re-fetches (it never wipes the list). */
-    refreshPanel = (): void => {
-        this.configureForRepo();
+    /** Read what the repository holds now: the commit list, `hasStaged` and the moving revisions.
+     *  The diff stays ready, and a chosen revision stays chosen. */
+    refresh = (fromWatch = false): void => {
+        if (fromWatch) this.fileTree.reloadFromWatch();
+        else void this.fileTree.reload();
+        void this.repoFacts.run();
     };
 
-    private async initDiffDefaults(resolution: number): Promise<void> {
+    refreshDiff(): void {
+        this.refresh();
+    }
+
+    private async readRepoFacts(): Promise<RepoFacts | null> {
         const root = this.repoRoot;
         const relPath = this.relPath;
-        // Repo not resolved yet (restore: detection still in flight) — wait for the
-        // gitRepo subscription to re-run this; don't normalize against unknowns.
-        if (!root || !relPath) {
-            this.state.update((s) => { s.hasStaged = false; });
-            return;
-        }
+        // Repo not resolved yet (restore): the gitRepo subscription runs this again.
+        if (!root || !relPath) return null;
         const [index, head, log] = await Promise.all([
             git.show(root, "", relPath),   // index (`:path`)
             git.show(root, "HEAD", relPath),
             git.log(root, { file: relPath, maxCount: 1 }),
         ]);
-        if (resolution !== this._diffResolution || this._host === null) return;
-        const hasStaged = index !== head;
-        const c = log.commits[0];
-        const fallback: RevSel = c
-            ? { kind: "commit", hash: c.hash, shortHash: c.shortHash }
-            : { kind: "head" };
+        const commit = log.commits[0];
+        return {
+            hasStaged: index !== head,
+            latest: commit
+                ? { kind: "commit", hash: commit.hash, shortHash: commit.shortHash }
+                : { kind: "head" },
+        };
+    }
+
+    /** One state update, so each side is read once. The default left side is the staged text, else
+     *  the file's latest commit (a concrete hash, so the label matches the grid). */
+    private applyRepoFacts(facts: RepoFacts | null): void {
+        if (this._host === null) return;
         this.state.update((s) => {
-            s.hasStaged = hasStaged;
-            // A caller-chosen comparison (link metadata) wins — never normalize
-            // over an explicit selection.
-            if (this._explicitRevs) return;
-            if (!hasStaged) {
-                // No staged version → "Staged"/"HEAD" all equal the latest commit;
-                // prefer the concrete commit so the label matches the grid.
-                if (s.from.kind === "staged" || s.from.kind === "head") s.from = fallback;
-                if (s.to.kind === "staged" || s.to.kind === "head") s.to = fallback;
+            s.hasStaged = facts?.hasStaged ?? false;
+            if (!facts) return;
+            if (s.fromIsDefault && s.to.kind === "unstaged") {
+                const next: RevSel = facts.hasStaged ? { kind: "staged" } : facts.latest;
+                const same = next.kind === s.from.kind
+                    && (next.kind !== "commit" || (s.from.kind === "commit" && next.hash === s.from.hash));
+                if (!same) s.from = next;
             }
+            if (this._diffStateReady) s.refreshCount++;
         });
-        this._diffStateReady = true;
+        if (facts) this._diffStateReady = true;
     }
 
     // ── Persistence ─────────────────────────────────────────────────────
@@ -199,6 +211,7 @@ export class FileDiffEditor extends TextHostEditorModel<FileDiffEditorState> {
         const s = this.state.get();
         (d.state as Record<string, unknown>).from = s.from;
         (d.state as Record<string, unknown>).to = s.to;
+        (d.state as Record<string, unknown>).fromIsDefault = s.fromIsDefault;
         return d;
     }
 
@@ -215,7 +228,11 @@ export class FileDiffEditor extends TextHostEditorModel<FileDiffEditorState> {
             if (st.title !== undefined) cur.title = st.title;
             if (st.modified !== undefined) cur.modified = st.modified;
             if (st.secondaryView !== undefined) cur.secondaryView = st.secondaryView;
-            if (st.from !== undefined) cur.from = st.from;
+            if (st.from !== undefined) {
+                cur.from = st.from;
+                // Pages saved without the flag: only "Staged" was surely nobody's choice.
+                cur.fromIsDefault = st.fromIsDefault ?? st.from.kind === "staged";
+            }
             if (st.to !== undefined) cur.to = st.to;
         });
         if (d.host) this.contentHostSlot.stash(d.host);
@@ -249,12 +266,15 @@ export class FileDiffEditor extends TextHostEditorModel<FileDiffEditorState> {
 
     protected onHostExtracted(): void {
         this._diffStateReady = false;
-        this._diffResolution++;
+        this.repoFacts.cancel();
+        this.repoWatch.dispose();
     }
 
     // ── Save / release / dispose ────────────────────────────────────────
 
     async dispose(): Promise<void> {
+        this.repoFacts.cancel();
+        this.repoWatch.dispose();
         this.fileTree.dispose();
         await super.dispose();
     }

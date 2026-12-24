@@ -3,6 +3,8 @@ import {
     createTreeProviderItemIconElement,
 } from "../../components/icons/icon-elements";
 import { TraitTypeId, setTraitDragData } from "../../core/traits";
+import { pointsToFolder } from "../../core/traits/linkTraits";
+import { linkAsItem } from "./link-collection";
 import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { ListItemView } from "../../uikit/ListBox/ListItemView";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
@@ -46,7 +48,7 @@ interface CellParts extends PooledRowView {
     dropTarget: boolean;
     isDragging: boolean;
     searchText: string;
-    dragSourceId?: string;
+    dragSourceId?: LinksListProps["dragSourceId"];
     onDragStartOverride?: LinksListProps["onDragStartOverride"];
     allTags?: string[];
     imageProxy?: ImageRoute | null;
@@ -257,7 +259,7 @@ export class LinksListView extends VanillaView<LinksListProps> {
 
         record.rowWrapper.style.opacity = "";
 
-        record.rowView.root.style.fontWeight = link.isDirectory ? "500" : "";
+        record.rowView.root.style.fontWeight = pointsToFolder(link) ? "500" : "";
         record.rowView.update({
             name: "link-row",
             variant: "browse",
@@ -379,8 +381,8 @@ export class LinksListView extends VanillaView<LinksListProps> {
             )) return;
             if (!event.dataTransfer) return;
             setTraitDragData(event.dataTransfer, TraitTypeId.ILink, {
-                items: [current.link],
-                sourceId: current.dragSourceId,
+                items: [linkAsItem(current.link)],
+                sourceId: typeof current.dragSourceId === "function" ? current.dragSourceId() : current.dragSourceId,
             });
             current.isDragging = true;
             current.rowWrapper.style.opacity = "0.4";

@@ -31,6 +31,14 @@ Release notes and changelog for Persephone (formerly js-notepad).
 - **The last edit is no longer lost in Excalidraw, REST Client and boards.** A change made just before `Ctrl+S`, closing the tab, reloading or switching the editor is now saved. Board authors: other content-host boards get this with `persephone.host.onFlush()` (bridge `1.81.0`).
 - **The Excalidraw library is shared, not overwritten.** Items added in one drawing or window are no longer removed by another, and a library file that cannot be read is never replaced. Installing a library from the web works. Board authors: `writeFile()` can refuse to overwrite a file that changed, with its `expected` option (bridge `1.82.0`).
 - **REST Client's "Copy as cURL (cmd)" is safe to paste.** The pasted command sends the request as written and runs nothing else; a request that `cmd` cannot carry is refused with a message.
+- **Link collections.** A saved link to a folder opens the folder, can be edited and is listed under its tags and host, and dragging it to another collection adds one link instead of the folder's files. Categories are stored in one form (no stray slashes or empty parts), imported links keep their order, links of a collection that was never saved can be dragged, and keys of the file that Persephone does not know are kept.
+- **Delete takes only the rows you see.** Delete, copy, cut and drag in a tree leave out selected rows that the search or a closed folder hides, and a question about several items names them.
+- **Linked folders open as folders.** Junctions and symbolic links to folders are marked with an arrow, and deleting one removes the link only.
+- **File search skips exactly the folders you name** (`out` no longer skips `layout`), and results of a file can always be collapsed. Enter runs one search.
+- **Git Diff follows the repository.** Staged and HEAD are read again after a stage, commit or checkout, and a renamed file compares with its old name.
+- **Git uses your SSH and password programs** (`GIT_SSH_COMMAND`, `GIT_ASKPASS` and the like), and signature or encoding settings no longer break the history.
+- **Files dropped onto a Mneme folder are imported,** and Persephone asks before it replaces a document.
+- **Folder view modes chosen in two windows are both kept,** and a failed save shows a message.
 - **The `..` row can't be deleted.** It can no longer be selected, renamed, deleted or dragged, and `Ctrl+A` leaves it out.
 - **New File, New Folder and Rename no longer overwrite.** A name that already exists or isn't valid is refused, and the dialog stays open with the reason.
 - **The Grid keeps every CSV column.** A CSV opened directly in the Grid shows and saves all its columns. In Edit Columns, swapping or shifting keys keeps the values, and adding a column works.

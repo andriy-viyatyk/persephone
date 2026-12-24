@@ -61,6 +61,7 @@ export interface IPagePanelNode {
 
 export interface IExplorerPanel extends IPagePanelNode {
     readonly rootPath: string | undefined;
+    /** The href of the item last opened or navigated to; not the set of selected rows. */
     readonly selectedHref: string | undefined;
     readonly providerType: string | undefined;
     readonly items: Promise<readonly Record<string, unknown>[] | undefined>;

@@ -314,6 +314,9 @@ When in doubt: if `app.fs` or `file-path` can do the job, use them.
 Never call `rmSync` with `recursive` in `src/` (an ESLint rule): in Electron it follows junctions and deletes what
 they point to. Use `fs.removeDir` or `fs.promises.rm`.
 
+For `fs` without Electron's `.asar` patch the renderer imports `originalFs` from `core/utils/original-fs.ts`. A plain
+`require("original-fs")` works in dev and breaks the production build (an ESLint rule).
+
 ### Bypassing Vite Bundling with `require()`
 
 In the renderer process, Vite bundles `import` statements and externalizes `node:*` builtins into broken browser stubs. When a Node.js library must work with real `node:*` modules (e.g., `@modelcontextprotocol/sdk` uses `import process from 'node:process'` for stdio transport), use `require()` instead of `import` to load it at runtime via Electron's Node.js integration:

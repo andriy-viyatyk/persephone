@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { GitCommit, GitCommitFilesResult, GitFileChange, GitLogOptions, GitLogResult, GitRef } from "../../ipc/git-ipc";
+import { isGitObjectId } from "../../shared/git-object-id";
 import { errMessage } from "../../shared/utils";
 import { requireNulList } from "./git-output";
 import { acceptExit, runWorkingCopy, withPaths } from "./git-runner";
@@ -64,6 +65,8 @@ function parseLog(output: string): GitCommit[] {
     const out: GitCommit[] = [];
     for (let index = 0; index < values.length; index += LOG_FIELDS) {
         const [hash, parents, subject, authorName, authorEmail, at, decorations] = values.slice(index, index + LOG_FIELDS);
+        // Anything Git printed around the format lands here.
+        if (!isGitObjectId(hash)) throw new Error("Git returned a malformed log.");
         out.push({
             hash,
             shortHash: hash.slice(0, 7),

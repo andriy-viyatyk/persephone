@@ -167,17 +167,17 @@ export class ProviderTreeExpansion {
         return { changed, expandedHrefs, collapsed };
     }
 
-    /** Resolve current visibility from the provider-owned normal map or the active deep-search
+    /** The rendered nodes in row order, by the provider-owned normal map or the active deep-search
      *  collapsed-key set. The root remains open in both projections. */
-    visibleHrefs = (tree: TreeProviderNode | null, searchText: string): Set<string> => {
-        const out = new Set<string>();
+    visibleNodes = (tree: TreeProviderNode | null, searchText: string): TreeProviderNode[] => {
+        const out: TreeProviderNode[] = [];
         if (!tree) return out;
         const expansion = this.expansionMap;
-        /** Every href currently rendered as a row: walk from the root, descending into a
-         *  directory only when it is effectively expanded. The root is always expanded (it is
-         *  chevron-less and `canCollapse` blocks collapsing it). */
+        /** Every row currently rendered: walk from the root, descending into a directory only
+         *  when it is effectively expanded. The root is always expanded (it is chevron-less and
+         *  `canCollapse` blocks collapsing it). */
         const walk = (node: TreeProviderNode, isRoot: boolean) => {
-            out.add(hrefKey(node.data.href));
+            out.push(node);
             if (!node.data.isDirectory || !node.items) return;
             const isExpanded = searchText.length >= 3
                 ? !this.deepSearchCollapsedKeys.has(hrefKey(node.data.href))
@@ -188,6 +188,9 @@ export class ProviderTreeExpansion {
         walk(tree, true);
         return out;
     };
+
+    visibleHrefs = (tree: TreeProviderNode | null, searchText: string): Set<string> =>
+        new Set(this.visibleNodes(tree, searchText).map(node => hrefKey(node.data.href)));
 
     enterSearchBoundary(isDeep: boolean): void {
         if (isDeep) {

@@ -26,11 +26,12 @@ board storage writes and pending saves.
 
 In the renderer, `api/data-files.ts` runs reads, writes and deletes of one path in call order (`fs.saveDataFile`,
 `editorCache`), and `api/data-file-report.ts` keeps aside and reports. `api/watched-data-file.ts` (settings, menu
-folders, board settings) owns parse, echo guard, debounce and merge: a change is a function of the value, applied
+folders, board settings, folder view modes) owns parse, echo guard, debounce and merge: a change is a function of the value, applied
 again on every newer content, and a save reads the file first. `ensureRead` answers whether the content is known, so
 a locked file never counts as empty; `commit` saves one change now and forgets it when that fails; `createMissing:
 false` leaves a missing file alone until something changes. A store with a delayed write calls `registerDataFlusher`;
-`flushDataFiles` runs those at window shutdown and waits for the queued writes.
+`flushDataFiles` runs those at window shutdown and waits for the queued writes. The queue is per window: a user of
+`commit` that needs two windows not to lose a change holds `underWindowLock` around it.
 
 User documents are not data files. They are written in place (a rename would break links and file identity), after
 the draft and the `modified` session state are on disk, and `fsync`ed before the draft is deleted. An archive is the

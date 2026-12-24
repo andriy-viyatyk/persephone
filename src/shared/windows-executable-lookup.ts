@@ -5,6 +5,10 @@ const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
 /** `C:\...` or `\\server\...`. `\dir` and `C:dir` depend on the current drive or folder. */
 const FULLY_QUALIFIED = /^(?:[a-z]:[\\/]|[\\/]{2})/i;
 
+export function isFullyQualifiedWindowsPath(file: string): boolean {
+    return FULLY_QUALIFIED.test(file);
+}
+
 /** A Windows App Execution Alias (Store pwsh, wt): `stat` fails on it, only `lstat` sees it. It starts normally. */
 export function isAppExecutionAlias(file: string): boolean {
     try {
@@ -38,12 +42,12 @@ function candidates(base: string): string[] {
 export function findWindowsExecutable(command: string): string | undefined {
     if (!command) return undefined;
     if (/[\\/:]/.test(command)) {
-        if (!FULLY_QUALIFIED.test(command)) return undefined;
+        if (!isFullyQualifiedWindowsPath(command)) return undefined;
         return candidates(path.win32.normalize(command)).find(isProgramFile);
     }
     for (const entry of (process.env.PATH ?? "").split(";")) {
         const directory = entry.trim().replace(/^"|"$/g, "");
-        if (!FULLY_QUALIFIED.test(directory)) continue;
+        if (!isFullyQualifiedWindowsPath(directory)) continue;
         const found = candidates(path.win32.join(directory, command)).find(isProgramFile);
         if (found) return found;
     }

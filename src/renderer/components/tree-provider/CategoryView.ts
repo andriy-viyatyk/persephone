@@ -279,8 +279,10 @@ export class CategoryView extends VanillaView<CategoryViewProps> {
     private updateFooter(state: CategoryViewState): void {
         const totalCount = state.items.length + (state.parentRow ? 1 : 0);
         const filteredCount = state.rows.length;
-        if (state.selectedHrefs.length > 1) {
-            this.footerCount.textContent = t("menus.selectedCount", { count: state.selectedHrefs.length });
+        // Counts what an action would take: a selected row that the search hides is left alone.
+        const selected = this.model.selectionItems().length;
+        if (selected > 1) {
+            this.footerCount.textContent = t("menus.selectedCount", { count: selected });
         } else {
             this.footerCount.textContent = filteredCount === totalCount
                 ? t("menus.itemsCount", { count: totalCount })

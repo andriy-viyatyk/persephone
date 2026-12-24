@@ -1,6 +1,7 @@
 import path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { SimpleGit } from "simple-git";
+import { redactConnectionValues } from "./connection-environment";
 import { catalogGit, workingCopyGit } from "./git-binary";
 import { errMessage } from "../../shared/utils";
 
@@ -121,6 +122,8 @@ export interface WorkingCopyOptions {
 }
 
 const MAX_FAILURE_TEXT = 64 * 1024;
+/** The user's display settings that would change what the parsers read. */
+const FIXED_OUTPUT = ["-c", "log.showSignature=false", "-c", "log.showRoot=true", "-c", "i18n.logOutputEncoding=UTF-8"];
 
 /** stderr then stdout, with the progress text before each `\r` dropped. */
 function outputText(...streams: Buffer[][]): string {
@@ -174,7 +177,7 @@ export async function runWorkingCopy(dir: string, args: string[], options: Worki
         }, {
             maxOutputBytes: Number.POSITIVE_INFINITY,
             ...(options.network ? { deadlineMs: GIT_NETWORK_DEADLINE_MS } : {}),
-        }, false, (git) => git.raw(args));
+        }, false, (git) => git.raw([...FIXED_OUTPUT, ...args]));
     } catch (error) {
         const command = `git ${commandName(args)}`;
         if (signal?.aborted) {
@@ -184,7 +187,7 @@ export async function runWorkingCopy(dir: string, args: string[], options: Worki
         const exitCode = typeof result?.exitCode === "number" ? result.exitCode : undefined;
         const silent = exitCode === undefined ? `${command} failed.` : `${command} failed with exit code ${exitCode}.`;
         const output = result ? outputText(result.stdErr, result.stdOut) : "";
-        throw new GitFailure(output || (result ? silent : errMessage(error)), exitCode);
+        throw new GitFailure(redactConnectionValues(output || (result ? silent : errMessage(error))), exitCode);
     }
 }
 

@@ -1,5 +1,6 @@
 import type { ITreeProviderItem } from "../../api/types/io.tree";
 import { createBoardGlyphElement } from "./board-glyph-element";
+import { pointsToFolder } from "../../core/traits/linkTraits";
 import { GitIcon, MemoryIcon, type SvgIconComponent, type SvgIconProps } from "../../theme/icons";
 import { DefaultIcon } from "../../theme/language-icons";
 import { MEMORY_ICON_COLOR } from "../../theme/palette-colors";
@@ -11,6 +12,9 @@ import {
     subscribeFileIconChanges,
     type FileTypeIconProps,
 } from "./language-icon-resolver";
+import { createIconElement } from "../../uikit/shared/slots";
+import { t } from "../../../shared/i18n/t";
+import "./icon-elements.css";
 
 /** The result of resolving an editor icon into a native element. */
 export type EditorIconElement =
@@ -102,14 +106,29 @@ function getHttpPathExtension(href: string): string | undefined {
     }
 }
 
-/** Create the direct-DOM equivalent of TreeProviderItemIcon's complete branch order. */
+/** The icon of a tree or list row. A link gets a mark on top of the icon of what it is. */
 export function createTreeProviderItemIconElement(item: ITreeProviderItem): Element {
+    const icon = createItemIcon(item);
+    if (!item.isLink) return icon;
+    const marked = document.createElement("span");
+    marked.setAttribute("data-link-mark", "");
+    marked.append(icon, createIconElement("open-link", { width: 9, height: 9 }));
+    return marked;
+}
+
+/** The place of an item as a tooltip says it: a link is named as one. */
+export function itemLocationText(item: ITreeProviderItem): string {
+    return item.isLink ? t("menus.linkTooltip", { path: item.href }) : item.href;
+}
+
+/** Create the direct-DOM equivalent of TreeProviderItemIcon's complete branch order. */
+function createItemIcon(item: ITreeProviderItem): Element {
     if (item.icon === "git") return createSvg(GitIcon, { width: 16, height: 16 });
     if (item.icon === "mneme") {
         return createSvg(MemoryIcon, { width: 16, height: 16, color: MEMORY_ICON_COLOR });
     }
     if (item.icon === "board") return createBoardGlyphElement(item.boardIconRoot, 16);
-    if (item.isDirectory) return createFolderIconElement();
+    if (pointsToFolder(item)) return createFolderIconElement();
 
     const httpExt = getHttpPathExtension(item.href);
     if (httpExt !== undefined) {

@@ -335,6 +335,8 @@ export abstract class EditorModel<
      *  delivered to an existing page. This context is never persisted. */
     /** Optional. Apply caller-selected revisions when opening a comparison editor. */
     applyDiffRevisions?(from?: ILinkDiffRevision, to?: ILinkDiffRevision): void;
+    /** Optional. Read the compared revisions again. */
+    refreshDiff?(): void;
 
     // ── In-document anchor navigation  ────────────────────────────
 

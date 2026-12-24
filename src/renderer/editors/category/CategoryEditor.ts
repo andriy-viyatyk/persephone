@@ -269,10 +269,7 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
             });
             return this.listHandle(host, view);
         }
-        const view = createLinksItemsView(initialProps.viewMode, {
-            ...this.categoryItemsViewProps(initialProps),
-            viewMode: initialProps.viewMode,
-        });
+        const view = createLinksItemsView(initialProps.viewMode, this.tilesProps(initialProps));
         return this.tilesHandle(host, view);
     };
 
@@ -290,6 +287,8 @@ export class CategoryEditorView extends VanillaView<{ model: CategoryEditorModel
         return {
             ...this.categoryItemsViewProps(itemProps),
             viewMode: itemProps.viewMode,
+            // Tiles draw an image, not the item icon that carries the link mark.
+            getAdditionalIcon: (link) => link.isLink ? "open-link" : undefined,
         };
     }
 

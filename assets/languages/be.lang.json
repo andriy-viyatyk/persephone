@@ -1275,6 +1275,7 @@
       "many": "Элементы ўжо ёсць у гэтай папцы.",
       "other": "Элементы ўжо ёсць у гэтай папцы."
     },
+    "menus.linkTooltip": "{path} (спасылка)",
     "menus.moveSourceKept": "Папка «{name}» не была выдалена са свайго месца, бо не ўсё яе змесціва было перамешчана.",
     "menus.moveToRecycleBin": "Перамясціце ў Кошык",
     "menus.moveToTrash": "Перамясціце ў Сметніцу",
@@ -3682,6 +3683,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

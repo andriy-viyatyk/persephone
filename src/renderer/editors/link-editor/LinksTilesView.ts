@@ -1,6 +1,7 @@
 import type { ILink } from "../../api/types/io.tree";
 import { getFaviconPathSync, getHostname } from "../../components/icons/favicon-cache";
 import { TraitTypeId, setTraitDragData } from "../../core/traits";
+import { linkAsItem } from "./link-collection";
 import { isArchivePath } from "../../core/utils/file-path";
 import color from "../../theme/color";
 import type { IconName } from "../../theme/icon-registry";
@@ -9,6 +10,7 @@ import { IconButtonView } from "../../uikit/IconButton/IconButtonView";
 import { createPanelElement, applyPanelAttributes, resolvePanelAttributes } from "../../uikit/Panel/panel-style";
 import { PooledRowHost, type PooledRowView, type RowAdapter } from "../../uikit/shared/pooled-row-host";
 import { createIconElement } from "../../uikit/shared/slots";
+import { itemLocationText } from "../../components/icons/icon-elements";
 import { VanillaView } from "../../uikit/shared/vanilla-view";
 import type { LinkViewMode } from "./linkTypes";
 import type { LinksTilesProps } from "./LinksTiles";
@@ -56,7 +58,7 @@ interface CellRecord extends PooledRowView {
     failedSrc?: string;
     imageSource: string | null;
     imageProxy?: ImageRoute | null;
-    dragSourceId?: string;
+    dragSourceId?: LinksTilesProps["dragSourceId"];
     additionalIcon?: IconName;
     onDragStartOverride?: LinksTilesProps["onDragStartOverride"];
     onSelect?: LinksTilesProps["onSelect"];
@@ -387,7 +389,7 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
 
         record.tileRoot.style.display = "flex";
         record.tileRoot.draggable = !!record.dragSourceId;
-        record.tileRoot.title = link.href || link.title;
+        record.tileRoot.title = itemLocationText(link) || link.title;
         record.tileRoot.style.opacity = record.isDragging ? "0.4" : "";
         record.imageHost.style.height = `${dimensions.imageHeight}px`;
         record.titleElement.textContent = link.title || t("links.untitled");
@@ -466,6 +468,7 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
 
     private syncAdditionalIcon(record: CellRecord): void {
         record.additionalIconHost.replaceChildren();
+        record.additionalIconHost.style.display = record.additionalIcon ? "flex" : "none";
         if (record.additionalIcon) {
             record.additionalIconHost.append(createIconElement(record.additionalIcon, { width: 14, height: 14 }));
         }
@@ -560,8 +563,8 @@ export class LinksTilesView extends VanillaView<LinksTilesProps> {
             )) return;
             if (!event.dataTransfer) return;
             setTraitDragData(event.dataTransfer, TraitTypeId.ILink, {
-                items: [current.link],
-                sourceId: current.dragSourceId,
+                items: [linkAsItem(current.link)],
+                sourceId: typeof current.dragSourceId === "function" ? current.dragSourceId() : current.dragSourceId,
             });
             current.isDragging = true;
             current.tileRoot.style.opacity = "0.4";

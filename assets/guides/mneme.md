@@ -173,7 +173,7 @@ The **Mneme** sidebar panel shows the root as a navigable tree — like the File
 - **Other encodings** — a document that is not UTF-8 is shown and saved in its own encoding. An agent's `edit` of it is refused.
 - **Before Mneme connects** — an open Mneme document waits and loads once Mneme is connected.
 - **Changes by agents** — saving a document that an agent or another program changed asks **Overwrite / Reload / Compare**; an open document that was removed is marked deleted, and **Save** then opens **Save As**, as for a deleted local file.
-- **Drag-and-drop import** — drop files from Windows Explorer or GNOME Files onto the tree to add them to the knowledge base.
+- **Drag-and-drop import** — drop files from Windows Explorer or GNOME Files onto a folder or root of the tree to add them to the knowledge base. Persephone asks before it replaces a document; of two dropped files with the same name only the first is imported, and a message names what was not imported.
 - **Move & copy** — drag documents within a root to move them; drag between two different roots (even across separate windows) to copy them.
 - **Drag to Link editor** — drag a document node from the Mneme tree onto a category in the Collections panel (or onto the main links area) of an open Link editor to create a `mneme://` link to that document.
 - **Copy Path** — right-click a tree node and choose **Copy Path** to copy its full `mneme://{root}/{path}` URL to the clipboard.

@@ -201,7 +201,7 @@ function panelElements(kind: ReturnType<typeof panelKind>): readonly IAiElementD
 
 function panelSpecificMembers(kind: ReturnType<typeof panelKind>): readonly IAiMember[] {
     if (kind === "explorer") return [
-        { name: "rootPath", kind: "property", summary: "The tree provider's root (the workspace folder, not necessarily the shown folder), or undefined." }, { name: "selectedHref", kind: "property", summary: "The selected href, or undefined." },
+        { name: "rootPath", kind: "property", summary: "The tree provider's root (the workspace folder, not necessarily the shown folder), or undefined." }, { name: "selectedHref", kind: "property", summary: "The href of the item last opened or navigated to; not the set of selected rows." },
         { name: "providerType", kind: "property", summary: "The tree provider type, or undefined." }, { name: "items", kind: "property", summary: "Promise of copied root items; [] is a real empty folder." },
         { name: "itemCount", kind: "property", summary: "Promise of the root item count." }, { name: "listItems", kind: "method", signature: "listItems()", summary: "List copied root items." },
         { name: "openItem", kind: "method", signature: "openItem(item)", summary: "Open an item, navigating this page." }, { name: "revealItem", kind: "method", signature: "revealItem(href)", summary: "Reveal a loaded href while the panel is active; non-local trees reject unknown hrefs." },

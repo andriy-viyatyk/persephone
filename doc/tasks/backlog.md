@@ -337,6 +337,23 @@ The larger ones are in the [review's roadmap](../reviews/code-review-2026-12-24.
 - [ ] **A browser profile named "default"** shares data, permissions and search history with the built-in default profile. Reserve the name. (US-2551)
 - [ ] **A board can `openRawLink` a document into its own page** and so gets read access to it as a source, for local files and Mneme documents. (US-2548)
 
+### Follow-ups from EPIC-277 (trees, links and Git views)
+
+- [ ] **A folder that meets a folder of the same name "will be overwritten"**, says the question of a copy or move. The two are merged; only files with the
+  same names are replaced. Needs one new message and a change in `confirmOverwriteClashes`. (US-2579)
+- [ ] **Folders dropped on a Mneme tree are not imported;** the message is the raw `EISDIR` text. (US-2579)
+- [ ] **Changes behind a linked folder are not seen by the Explorer** until the tree is listed again: Windows reports nothing through a junction. (US-2578)
+- [ ] **Tiles of a folder page show a globe** for folders and files that have no picture. (US-2578)
+- [ ] **A repository that Git refuses because of its owner** (`safe.directory`, common on network drives) looks like "no repository" on a file page. `detectRepo`
+  has no way to say why; needs a result with a reason, a place in the UI and a message. The Git Tree shows Git's text. (US-2583)
+- [ ] **A Git Tree opened on a linked worktree or submodule** does not notice a stage made outside Persephone: its Git folder is not below the watched folder.
+  `GitRepoInfo.commonDir` has the path. (US-2582)
+- [ ] **An exclude pattern such as `*.min.js` in File Search matches only in the search root**, because patterns are compared with the relative path. (US-2581)
+- [ ] **The rows of a large File Search are saved with the page**, which makes the session file large. (US-2581)
+- [ ] **Automation reads a name with a highlighted search match as two parts** (`shown -one.txt`). (US-2577)
+- [ ] **English text outside the catalog:** `RevisionPickerView.makeLeadingRows`, `side-select-cell.ts`, `MnemeRootEditorModel`, "Restarting Mneme…"
+  (`MnemeConfigEditorModel`). Listed in the [review](../reviews/code-review-2026-12-24/09-editors-tools.md#small-items).
+
 ### Follow-ups from EPIC-276 (Grid source text)
 
 - [ ] **A Date that a script puts into a JSON row** makes the Grid write the whole row anew, so the other numbers and escapes of that row lose their
@@ -993,7 +1010,6 @@ programme closed.
 | `.asar` files outside path watching | `file-trash.ts`, `app.fs.stat` and `FileTreeProvider.stat` use Electron's patched `fs`: an `.asar` file looks like a folder and stays open, so moving it to the Recycle Bin or renaming it can fail. Seen in EPIC-264 (US-2508). | Low |
 | A nested capability call can outlive the time of its parent | `deadlineAt` sent to the provider is not cut to the parent's remaining time; more than ten `open` calls at once also stack `before-quit` listeners. Seen in EPIC-264 (US-2502). | Low |
 | Plural forms of `menus.truncatedResultSummary` in the Slovak and Lithuanian packs | `many` and `other` look swapped (`many` is the form for fractions there). Seen in EPIC-264. | Low |
-| Rest of EDT-5: one projection function in `TreeProviderViewModel` | EPIC-258 fixed the bug it explains (EDT-B17) with one line. See [09-editors-tools.md](../reviews/code-review-2026-12-21/09-editors-tools.md). | Low |
 | Normal editor keeps the old line ending after a disk change | A disk change that only switches LF/CRLF leaves the model of `MonacoEditorHostView.setValue` on the old ending, and the next edit writes the whole file with it (seen live in EPIC-269 / US-2532). `asModelText` + `pushEOL` of `MonacoDiffEditorHostView.setDiffValues` would fix it; extract the shared rule. | Low |
 | Push goes to `origin` when the branch follows another remote | `push()` takes `origin` whenever it exists, while ahead/behind counts against the upstream. Some users want exactly that (pull from one remote, push to a fork), so it needs a decision. Seen in EPIC-265. | Low |
 | Stage, unstage or reset of very many files fails on Windows | The paths are command-line arguments, so about 1,500 files end with `ENAMETOOLONG`. The failure is shown and nothing is changed. Send them in groups or through `--pathspec-from-file`. Seen in EPIC-265. | Medium |

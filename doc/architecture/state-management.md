@@ -124,7 +124,8 @@ this.state.update(s => { s.resultsVersion += 1; });
 
 The view then depends on `resultsVersion` rather than the array, and reads the rows from the model
 when it rebuilds. Batch the producer as well where you control it — one state write per flush
-rather than per item. `components/file-search/FileSearchModel.ts` does both.
+rather than per item. `components/file-search/FileSearchModel.ts` does both. Its owner keeps to the same rule:
+`ExplorerEditorModel` holds the saved search rows in a plain field, never in state, and the set of collapsed files.
 
 When a versioned update changes only part of a rendered collection, publish its invalidation scope
 next to the version in the same state write. A consumer can use an index list, a contiguous range,
@@ -359,7 +360,7 @@ Editors compose one via `this.contentHost` and read content through it. Switchin
 
 ### Host-centric git detection
 
-`TextFileModel` carries an optional `gitRepo: { root: string; branch: string } | null | undefined` in its state (`undefined` = not yet checked, `null` = checked and not a repo). With Git integration enabled (the default), detection runs **once** as `filePath` resolves — `git rev-parse --show-toplevel` through the renderer git API (`api/git.ts`, directory-keyed cache) over the main-process `main/git/working-copy-status.ts`. The main-process `git-binary.ts` selects a recent-enough system Git for working-copy operations when available, otherwise it uses the bundled Git. Because the host is transferred on every editor switch (not re-created), detection never re-runs as the user switches Monaco → Preview → Diff. Editors read this fact off the shared host rather than detecting per-editor — see the host-state-driven switch offer for `file-diff` in [editors.md](editors.md#editor-switching). When `git.enabled` is off, the subsystem is inert: no `rev-parse` and no Git spawns.
+`TextFileModel` carries an optional `gitRepo: { root: string; branch: string; commonDir: string } | null | undefined` in its state (`undefined` = not yet checked, `null` = checked and not a repo). With Git integration enabled (the default), detection runs **once** as `filePath` resolves — `git rev-parse --show-toplevel` through the renderer git API (`api/git.ts`, directory-keyed cache) over the main-process `main/git/working-copy-status.ts`. The main-process `git-binary.ts` selects a recent-enough system Git for working-copy operations when available, otherwise it uses the bundled Git. Because the host is transferred on every editor switch (not re-created), detection never re-runs as the user switches Monaco → Preview → Diff. Editors read this fact off the shared host rather than detecting per-editor — see the host-state-driven switch offer for `file-diff` in [editors.md](editors.md#editor-switching). When `git.enabled` is off, the subsystem is inert: no `rev-parse` and no Git spawns.
 
 ### Content Pipe State (IPipeDescriptor)
 

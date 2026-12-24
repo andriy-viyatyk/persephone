@@ -130,6 +130,7 @@ export const menusCatalog = {
     copyDuplicateName: { message: "\"{path}\" was left where it is: another selected item is also named \"{name}\".", note: "Copy or move report line; `{path}` is the source path, `{name}` its file or folder name." },
     copySkippedLink: { message: "\"{path}\" is a link and was not copied.", note: "Copy or move report line; `{path}` is a symbolic link or junction inside a copied folder." },
     moveSourceKept: { message: "\"{name}\" was not removed from its place, because not everything in it was moved.", note: "Move report line; `{name}` is the source folder name." },
+    linkTooltip: { message: "{path} (link)", note: "Tooltip of a file or folder that is a symbolic link or junction; `{path}` is its path." },
     closePage: { message: "Close page" },
     contentLoadingProgress: { message: "Content loading progress" },
     closeSearch: { message: "Close Search" },

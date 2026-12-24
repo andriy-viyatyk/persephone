@@ -1188,6 +1188,7 @@
     "menus.itemsAlreadyInFolder": {
       "other": "항목이 이미 이 폴더에 있습니다."
     },
+    "menus.linkTooltip": "{path}(링크)",
     "menus.moveSourceKept": "“{name}” 안의 모든 항목이 이동되지는 않았으므로 원래 위치에서 제거하지 않았습니다.",
     "menus.moveToRecycleBin": "휴지통으로 이동",
     "menus.moveToTrash": "휴지통으로 이동",
@@ -3487,6 +3488,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

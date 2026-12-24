@@ -10,7 +10,6 @@ import { api } from "../../../ipc/renderer/api";
 import { ui } from "../../api/ui";
 import { isAlreadyInFolder } from "../../api/copy-files";
 import { t } from "../../../shared/i18n/t";
-import { isLinux } from "../../../shared/platform";
 import { treeActionPolicy } from "../../content/tree-providers/tree-provider-capabilities";
 import type { ClipboardFileList } from "../../../ipc/clipboard-ipc";
 import { writeLocalTreeClipboard } from "./tree-clipboard";
@@ -27,12 +26,6 @@ export async function copyPathsToOsClipboard(paths: string[], cut: boolean): Pro
             ? t("menus.failedPutOneOnClipboard")
             : t("menus.failedPutManyOnClipboard"), "warning");
     }
-}
-
-/** Single-path shim over `copyPathsToOsClipboard` (kept for the many single-item
- *  call sites in TreeProviderViewModel and CategoryViewModel). */
-export async function copyPathToOsClipboard(path: string, cut: boolean): Promise<void> {
-    await copyPathsToOsClipboard([path], cut);
 }
 
 /** Paste the OS clipboard's file list into `targetDir`. Confirms overwrites,
@@ -65,11 +58,12 @@ export async function pasteOsClipboardInto(
     if (!result) return false;
     if (result.move && !result.failed) {
         // Cut clipboard fully consumed — clear it so a second paste
-        // doesn't fail on the now-moved sources (Explorer behavior).
-        const current = isLinux ? await api.clipboardReadFilePaths() : clip;
-        if (!isLinux || (current.dropEffect === clip.dropEffect &&
+        // doesn't fail on the now-moved sources (Explorer behavior). Something copied
+        // during a long move is not the cut any more and stays.
+        const current = await api.clipboardReadFilePaths();
+        if (current.dropEffect === clip.dropEffect &&
             current.paths.length === clip.paths.length &&
-            current.paths.every((filePath, index) => filePath === clip.paths[index]))) {
+            current.paths.every((filePath, index) => filePath === clip.paths[index])) {
             await api.clipboardWriteFilePaths([], false);
         }
     }

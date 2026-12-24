@@ -1,6 +1,7 @@
 import { app } from "../../api/app";
 import { fpIsAbsolute, fpJoin, fpNormalizeForCompare, isPlainLocalPath } from "../../core/utils/file-path";
 import type { ILink } from "../../api/types/io.tree";
+import { pointsToFolder } from "../../core/traits/linkTraits";
 import type { LinkItem } from "./linkTypes";
 
 function linkIdentity(href: string): string {
@@ -60,6 +61,7 @@ export class LinkImporter {
                     tags: item.tags?.length ? item.tags : undefined,
                     imgSrc: item.imgSrc,
                     target: item.target,
+                    isDirectory: pointsToFolder(item),
                 });
             }
         }

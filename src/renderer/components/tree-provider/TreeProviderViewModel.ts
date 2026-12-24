@@ -1,9 +1,8 @@
 import type { SlotContent } from "../../uikit/shared/fill-slot";
 import { TComponentModel } from "../../core/state/model";
-import type { ITreeProvider, ITreeProviderItem, ILink } from "../../api/types/io.tree";
+import type { ITreeProvider, ITreeProviderItem } from "../../api/types/io.tree";
 import type { ContextMenuEvent } from "../../api/events/events";
 import type { TraitDragPayload } from "../../core/traits";
-import { pruneNestedItems } from "./plural-actions";
 import { resolveDropTarget } from "./tree-drop-actions";
 import type { TreeDropTarget } from "./drop-dispatch";
 import { ProviderItemController } from "./provider-item-controller";
@@ -102,6 +101,15 @@ export const defaultTreeProviderViewState: TreeProviderViewState = {
     selectedValues: [],
 };
 
+/** Which selected rows a publish keeps: all of them, those whose item still exists, or those in
+ *  open folders (the search filter is ignored, so filtered-out rows stay selected). */
+type SelectionRule = "all" | "existing" | "open";
+
+interface PublishOptions {
+    selection?: SelectionRule;
+    patch?: Partial<TreeProviderViewState>;
+}
+
 // =============================================================================
 // Model
 // =============================================================================
@@ -118,11 +126,8 @@ export class TreeProviderViewModel extends TComponentModel<
     );
     private readonly treeWatch = new ProviderTreeWatchController(this.store, {
         getProvider: () => this.props.provider,
-        getSearchText: () => this.state.get().searchText,
-        getShowLinks: () => this.props.showLinks !== false,
-        getExpansion: () => this.expansion,
         rebuild: () => this.buildTree(),
-        publish: (tree, displayTree, expandedValues) => this.publishWatchTree(tree, displayTree, expandedValues),
+        publish: (tree) => this.publish(tree, { selection: "existing" }),
     });
     private readonly folderWatches = new ProviderTreeFolderWatches((batch, isCurrent) => this.treeWatch.queue(batch, isCurrent));
     private revealRequest: ((href: string) => Promise<void>) | undefined;
@@ -135,7 +140,7 @@ export class TreeProviderViewModel extends TComponentModel<
                 state.loadErrors = loadErrors;
             });
         },
-        onLoaded: tree => this.publishLoadedChildren(tree),
+        onLoaded: tree => this.publish(tree),
         onStale: () => this.treeWatch.queue(),
     });
     private disposed = false;
@@ -215,7 +220,7 @@ export class TreeProviderViewModel extends TComponentModel<
             this.reconcileFolderWatches(null);
             this.buildTree();
         } else if (showLinksChanged) {
-            this.recomputeDisplayTree();
+            this.publish(this.state.get().tree);
         }
 
         // Adopt an external selection change (main-editor navigation). A null
@@ -237,25 +242,23 @@ export class TreeProviderViewModel extends TComponentModel<
 
     // ── Selection ────────────────────────────────────────────────────────
 
-    /** Selected hrefs resolved to live nodes. Misses are dropped — a refresh can
-     *  delete a file that is still in `selectedValues`. */
+    /** The selected rows that are rendered now — what every action takes. A selected row that a
+     *  filter or a closed folder hides stays selected, but is left alone. */
     get selectedNodes(): TreeProviderNode[] {
-        const { tree, selectedValues } = this.state.get();
+        const { tree, displayTree, searchText, selectedValues } = this.state.get();
         if (!tree) return [];
+        // The filter copies nodes but keeps `data`, which therefore identifies the row, not the href.
+        const shown = new Set(this.expansion.visibleNodes(displayTree, searchText).map((n) => n.data));
         return selectedValues
             .map((href) => this.selectedNode(tree, href))
-            .filter((n): n is TreeProviderNode => !!n);
+            .filter((n): n is TreeProviderNode => !!n && shown.has(n.data));
     }
 
     /** The primary row — what paste targeting operates on when several rows are selected.
      *  The Tree emits selections in flat visible order, so with a multi-selection
      *  this is the bottom-most selected row rather than literally the last-clicked one.
      *  Exact for a single selection, which is the case that matters for Ctrl+V. */
-    private primaryNode = (): TreeProviderNode | null => {
-        const { tree, selectedValues } = this.state.get();
-        if (!tree || !selectedValues.length) return null;
-        return this.selectedNode(tree, selectedValues[selectedValues.length - 1]);
-    };
+    private primaryNode = (): TreeProviderNode | null => this.selectedNodes.at(-1) ?? null;
 
     /** The node a selected href stands for. A repeated href resolves only to the picked row, never to a guess. */
     private selectedNode(tree: TreeProviderNode, href: string): TreeProviderNode | null {
@@ -265,10 +268,6 @@ export class TreeProviderViewModel extends TComponentModel<
         const { picked } = this;
         return matches.find((n) => !!picked && n.data.id === picked.id && n.data.isDirectory === picked.isDirectory) ?? null;
     }
-
-    /** Nested-selection pruning — see `pruneNestedItems`, which both views share. */
-    private operationItems = <T extends Pick<ILink, "href" | "isDirectory">>(items: T[]): T[] =>
-        pruneNestedItems(items);
 
     /** Sink for the UIKit Tree's `onSelectionChange` (multiSelect mode). */
     setSelection = (hrefs: string[]) => {
@@ -286,24 +285,43 @@ export class TreeProviderViewModel extends TComponentModel<
         // Release watch resources when the owner disposes this model.
     };
 
-    private publishWatchTree = (
-        tree: TreeProviderNode,
-        displayTree: TreeProviderNode,
-        expandedValues: Readonly<Record<string | number, boolean>>,
-    ): void => {
+    /** The tree as drawn: filtered by `showLinks` and the search, with the matching expansion. */
+    private project(tree: TreeProviderNode | null, searchText: string) {
+        const displayTree = computeDisplayTree(
+            tree,
+            searchText,
+            this.props.showLinks !== false,
+            getExpandedPaths(this.expansion.normalExpansionRecord()),
+        );
+        return { displayTree, expandedValues: this.expansion.getDisplayExpansion(displayTree, searchText) };
+    }
+
+    private keptSelection(tree: TreeProviderNode | null, searchText: string, rule: SelectionRule): string[] {
+        const { selectedValues } = this.state.get();
+        if (rule === "all") return selectedValues;
+        if (rule === "open") {
+            const open = this.expansion.visibleHrefs(tree, searchText);
+            return selectedValues.filter((href) => open.has(hrefKey(href)));
+        }
         const { provider } = this.props;
-        this.state.update(state => {
-            state.tree = tree;
-            state.displayTree = displayTree;
-            state.expandedValues = expandedValues;
-            state.selectedValues = state.selectedValues.filter(href => !!findNode(
-                tree,
-                treeItemKey(provider, href),
-                (nodeHref, target) => treeItemKey(provider, nodeHref) === target,
-            ));
+        return selectedValues.filter((href) => !!findNode(
+            tree,
+            treeItemKey(provider, href),
+            (nodeHref, target) => treeItemKey(provider, nodeHref) === target,
+        ));
+    }
+
+    /** The one way a tree, or a new view of it, reaches the store, the state and the folder watches. */
+    private publish(tree: TreeProviderNode | null, { selection = "all", patch }: PublishOptions = {}): void {
+        const searchText = patch?.searchText ?? this.state.get().searchText;
+        const { displayTree, expandedValues } = this.project(tree, searchText);
+        const selectedValues = this.keptSelection(tree, searchText, selection);
+        this.store.setSnapshot(tree);
+        this.state.update((s) => {
+            Object.assign(s, patch, { tree, displayTree, expandedValues, selectedValues });
         });
         this.reconcileFolderWatches(tree);
-    };
+    }
 
     private initializeTree = async () => {
         // buildTree seeds the canonical map before publishing the first display tree, so its
@@ -325,9 +343,7 @@ export class TreeProviderViewModel extends TComponentModel<
         this.expansion.invalidateProjection();
         const { displayTree, searchText } = this.state.get();
         const expandedValues = this.expansion.getDisplayExpansion(displayTree, searchText);
-        const selectedValues = pruneSelection
-            ? this.selectionVisibleValues()
-            : this.state.get().selectedValues;
+        const selectedValues = this.keptSelection(this.state.get().tree, searchText, pruneSelection ? "open" : "all");
         this.state.update((state) => {
             state.expandedValues = expandedValues;
             state.selectedValues = selectedValues;
@@ -381,45 +397,19 @@ export class TreeProviderViewModel extends TComponentModel<
             }
             this.expansion.seedTree(workingTree, provider.rootPath);
 
-            const displayTree = computeDisplayTree(
-                workingTree,
-                searchText,
-                this.props.showLinks !== false,
-                getExpandedPaths(this.expansion.normalExpansionRecord()),
-            );
-            const expandedValues = this.expansion.getDisplayExpansion(displayTree, searchText);
-            const visible = this.expansion.visibleHrefs(workingTree, searchText);
-
-            this.store.setSnapshot(workingTree);
             this.loading.expireLoaded(workingTree);
-            this.state.update((s) => {
-                s.tree = workingTree;
-                s.displayTree = displayTree;
-                s.expandedValues = expandedValues;
-                s.selectedValues = s.selectedValues.filter((href) => visible.has(hrefKey(href)));
-                s.error = null;
-                s.loading = false;
-            });
+            this.publish(workingTree, { selection: "open", patch: { error: null, loading: false } });
             if (this.failedBuild) {
                 this.failedBuild = undefined;
                 // A watch of a folder that was missing when it subscribed is dead.
                 this.treeWatch.subscribe(provider);
             }
-            this.reconcileFolderWatches(workingTree);
+            const { displayTree } = this.state.get();
             void this.loading.loadMany(this.expansion.expandedPaths(displayTree, searchText), !!previousTree);
         } catch (err) {
             if (!operation.isCurrent()) return;
             this.failedBuild = { lastTree: previousTree };
-            this.store.setSnapshot(null);
-            const expandedValues = this.expansion.getDisplayExpansion(null, this.state.get().searchText);
-            this.state.update((s) => {
-                s.tree = null;
-                s.displayTree = null;
-                s.expandedValues = expandedValues;
-                s.error = err;
-                s.loading = false;
-            });
-            this.reconcileFolderWatches(null);
+            this.publish(null, { patch: { error: err, loading: false } });
         }
     };
 
@@ -429,24 +419,6 @@ export class TreeProviderViewModel extends TComponentModel<
         if (this.state.get().loadingHrefs.some(value => hrefKey(value) === key)) return;
         await this.loading.load(href, force);
     };
-
-    private publishLoadedChildren(tree: TreeProviderNode): void {
-        const { searchText } = this.state.get();
-        const displayTree = computeDisplayTree(
-            tree,
-            searchText,
-            this.props.showLinks !== false,
-            getExpandedPaths(this.expansion.normalExpansionRecord()),
-        );
-        const expandedValues = this.expansion.getDisplayExpansion(displayTree, searchText);
-        this.store.setSnapshot(tree);
-        this.state.update(state => {
-            state.tree = tree;
-            state.displayTree = displayTree;
-            state.expandedValues = expandedValues;
-        });
-        this.reconcileFolderWatches(tree);
-    }
 
     retryLoad = (href: string): void => {
         void this.loadChildrenIfNeeded(href, true);
@@ -459,8 +431,6 @@ export class TreeProviderViewModel extends TComponentModel<
     private invalidateFolderLoads(): void {
         this.loading.invalidateAll();
     }
-
-    // ── Lazy loading ─────────────────────────────────────────────────────
 
     // ── State persistence ────────────────────────────────────────────────
 
@@ -491,16 +461,6 @@ export class TreeProviderViewModel extends TComponentModel<
         this.publishExpansionChange(result.collapsed);
     };
 
-    // ── Visible-row selection pruning ────────────────────────────────────
-
-    /** Resolve current visibility from the provider-owned normal map or the active deep-search
-     *  collapsed-key set. The root remains open in both projections. */
-    private selectionVisibleValues = (): string[] => {
-        const { tree, searchText } = this.state.get();
-        const visible = this.expansion.visibleHrefs(tree, searchText);
-        return this.state.get().selectedValues.filter((href) => visible.has(hrefKey(href)));
-    };
-
     // ── Search ───────────────────────────────────────────────────────────
 
     showSearch = () => {
@@ -510,20 +470,7 @@ export class TreeProviderViewModel extends TComponentModel<
     hideSearch = () => {
         const wasDeep = this.state.get().searchText.length >= 3;
         if (wasDeep) this.expansion.enterSearchBoundary(false);
-        const displayTree = computeDisplayTree(
-            this.state.get().tree,
-            "",
-            this.props.showLinks !== false,
-            getExpandedPaths(this.expansion.normalExpansionRecord()),
-        );
-        const expandedValues = this.expansion.getDisplayExpansion(displayTree, "");
-        this.state.update((s) => {
-            s.searchText = "";
-            s.searchVisible = false;
-            s.displayTree = displayTree;
-            s.expandedValues = expandedValues;
-        });
-        this.reconcileFolderWatches();
+        this.publish(this.state.get().tree, { patch: { searchText: "", searchVisible: false } });
         if (wasDeep) this.props.onStateChange?.(this.getState());
     };
 
@@ -534,39 +481,10 @@ export class TreeProviderViewModel extends TComponentModel<
 
         if (wasDeep !== isDeep) this.expansion.enterSearchBoundary(isDeep);
 
-        const displayTree = computeDisplayTree(
-            tree,
-            text,
-            this.props.showLinks !== false,
-            getExpandedPaths(this.expansion.normalExpansionRecord()),
-        );
-        const expandedValues = this.expansion.getDisplayExpansion(displayTree, text);
-        this.state.update((s) => {
-            s.searchText = text;
-            s.displayTree = displayTree;
-            s.expandedValues = expandedValues;
-        });
-        this.reconcileFolderWatches();
+        this.publish(tree, { patch: { searchText: text } });
         // Deep search also shows what collapsed folders hold.
         if (isDeep && !wasDeep) void this.loading.loadExpired();
         if (wasDeep && !isDeep) this.props.onStateChange?.(this.getState());
-    };
-
-    /** Recompute displayTree from the current raw tree (e.g., after showLinks changes). */
-    private recomputeDisplayTree = () => {
-        const { tree, searchText } = this.state.get();
-        const displayTree = computeDisplayTree(
-            tree,
-            searchText,
-            this.props.showLinks !== false,
-            getExpandedPaths(this.expansion.normalExpansionRecord()),
-        );
-        const expandedValues = this.expansion.getDisplayExpansion(displayTree, searchText);
-        this.state.update((s) => {
-            s.displayTree = displayTree;
-            s.expandedValues = expandedValues;
-        });
-        this.reconcileFolderWatches();
     };
 
     // ── Reveal item ───────────────────────────────────────────────────────
@@ -723,22 +641,10 @@ export class TreeProviderViewModel extends TComponentModel<
     drop = (node: TreeProviderNode, payload: TraitDragPayload, event: DragEvent): Promise<void> =>
         this.itemController.drop(node.data, payload, event);
 
-    /** The tree's drop target rule. Two flavours, deliberately not unified: the provider list path
-     *  (move, copy, transfer, local import; a file row lands in its own category) and the category
-     *  href (catalog import: a folder is itself, anything else its parent category). */
+    /** The tree's drop target rule: the provider list path; a file row lands in its own category. */
     private resolveDropTarget = (item: ITreeProviderItem | null): TreeDropTarget => {
         const { provider } = this.props;
-        if (!item) {
-            return {
-                guardHref: provider.rootPath,
-                target: { path: provider.rootPath, title: provider.displayName },
-                importCategory: provider.rootPath,
-            };
-        }
-        return {
-            guardHref: item.href,
-            target: resolveDropTarget(provider, item),
-            importCategory: item.isDirectory ? item.href : (item.category || provider.rootPath),
-        };
+        if (!item) return { guardHref: provider.rootPath, target: { path: provider.rootPath, title: provider.displayName } };
+        return { guardHref: item.href, target: resolveDropTarget(provider, item) };
     };
 }

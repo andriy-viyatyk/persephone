@@ -9,7 +9,9 @@ import { treeActionPolicy, treeLinkCapability, treeTrashCapability, type TreeTra
 import { selectPlatformBackend } from "../../../shared/platform-backend";
 import { t } from "../../../shared/i18n/t";
 import { errMessage } from "../../../shared/utils";
-import { pruneNestedItems } from "./plural-actions";
+import { fpJoin } from "../../core/utils/file-path";
+import { pruneProviderItems } from "./plural-actions";
+import { joinTreeChild } from "./tree-path";
 import type { ItemCrudContext } from "./item-crud-actions";
 
 const MAX_NAME_LENGTH = 80;
@@ -65,6 +67,33 @@ function refusalText(reason: TrashRefusal): string {
         "failed": "menus.trashReasonFailed",
     };
     return t(keys[reason]);
+}
+
+/** The folder of an item as seen from the tree root. */
+function folderInTree(provider: ITreeProvider, item: ILink): string {
+    const { category } = item;
+    const root = provider.rootPath.replace(/[\\/]+$/, "");
+    if (category === root || category === provider.rootPath) return "";
+    const separator = category.charAt(root.length);
+    return category.startsWith(root) && (separator === "/" || separator === "\\")
+        ? category.slice(root.length + 1)
+        : category;
+}
+
+/** The names a question lists, one per line. A title that occurs twice in `all` is shown with its folder. */
+function listedNames(provider: ITreeProvider, items: ILink[], all: ILink[]): string {
+    const names = items.slice(0, MAX_LISTED_NAMES).map(item => {
+        const folder = all.some(other => other !== item && other.title === item.title)
+            ? folderInTree(provider, item)
+            : "";
+        if (!folder) return shortName(item.title);
+        return shortName(treeActionPolicy(provider).localFilesystem
+            ? fpJoin(folder, item.title)
+            : joinTreeChild(folder, item.title));
+    });
+    const remaining = items.length - names.length;
+    if (remaining > 0) names.push(t("menus.andMoreItems", { count: remaining }));
+    return names.join("\n");
 }
 
 /** One sentence for several refusals. The warning about a partly removed folder is never left out. */
@@ -192,7 +221,7 @@ function reportDeleteErrors(errors: string[]): void {
 async function trashMany(provider: ITreeProvider, trash: TreeTrashCapability, targets: ILink[]): Promise<boolean> {
     const move = wording.button;
     const button = await ui.confirm(
-        wording.questionMany(targets.length),
+        `${wording.questionMany(targets.length)}\n${listedNames(provider, targets, targets)}`,
         { title: t("menus.deleteConfirmation"), buttons: [move, DialogButton.cancel] },
     );
     if (button !== move) return false;
@@ -208,10 +237,8 @@ async function trashMany(provider: ITreeProvider, trash: TreeTrashCapability, ta
     });
 
     if (refused.length) {
-        const names = refused.slice(0, MAX_LISTED_NAMES).map(({ item }) => shortName(item.title));
-        const remaining = refused.length - names.length;
-        if (remaining > 0) names.push(t("menus.andMoreItems", { count: remaining }));
-        const message = `${wording.couldNotMoveMany(refused.length, names.join("\n"))}\n${sharedRefusalText(refused.map(entry => entry.reason))}`;
+        const names = listedNames(provider, refused.map(entry => entry.item), targets);
+        const message = `${wording.couldNotMoveMany(refused.length, names)}\n${sharedRefusalText(refused.map(entry => entry.reason))}`;
         if (await confirmPermanentDelete(message)) {
             await forEachWithProgress(refused.map(entry => entry.item), errors, async item => {
                 await provider.deleteItem?.(item.href);
@@ -224,7 +251,7 @@ async function trashMany(provider: ITreeProvider, trash: TreeTrashCapability, ta
 
 async function deleteManyDirectly(provider: ITreeProvider, targets: ILink[]): Promise<boolean> {
     const button = await ui.confirm(
-        t("menus.deleteItemsConfirmation", { count: targets.length }),
+        `${t("menus.deleteItemsConfirmation", { count: targets.length })}\n${listedNames(provider, targets, targets)}`,
         { title: t("menus.deleteConfirmation"), buttons: [DialogButton.delete, DialogButton.cancel] },
     );
     if (button !== DialogButton.delete) return false;
@@ -237,8 +264,7 @@ async function deleteManyDirectly(provider: ITreeProvider, targets: ILink[]): Pr
 
 /**
  * Confirm once, then delete every item. Prunes nested selections first, so a folder plus files
- * inside it deletes the folder only — and the count in the confirm is the pruned count (count
- * only, no name list).
+ * inside it deletes the folder only — and the count and names in the confirm are the pruned set.
  *
  * `onSingle` handles the one-item case so each view keeps its own singular confirm wording and
  * its own refresh; nothing changes for the common case.
@@ -252,7 +278,13 @@ export async function deleteItemsBatch(
     if (!policy.canDelete || !items.length) return "none";
     if (!items.every((item) => policy.canDeleteItem(item))) return "none";
 
-    const targets = pruneNestedItems(items);
+    let targets: ILink[];
+    try {
+        targets = pruneProviderItems(provider, items);
+    } catch (error) {
+        ui.notify(errMessage(error, t("menus.failedToDelete")), "warning");
+        return "none";
+    }
     if (!targets.length) return "none";
     if (targets.length === 1) {
         await onSingle(targets[0]);

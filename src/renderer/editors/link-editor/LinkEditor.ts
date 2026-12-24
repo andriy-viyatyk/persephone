@@ -15,16 +15,16 @@ import { createLinkData } from "../../../shared/link-data";
 import { LinkTreeProvider } from "./LinkTreeProvider";
 import { englishMessage, t, untranslated } from "../../../shared/i18n/t";
 import type { ILinkSource, LinkItem, LinkEditorData, LinkViewMode } from "./linkTypes";
-import { LinkCollection, isInCategory, movedCategoryPath, type LinkFilterCriteria } from "./link-collection";
+import { LinkCollection, isInCategory, movedCategoryPath, normalizeCategory, type LinkFilterCriteria } from "./link-collection";
 import { LinkImporter } from "./link-importer";
 import { showEditLinkDialog } from "./EditLinkDialog";
 import { DialogButton } from "../../api/dialogs/dialog-buttons";
-
-const IMPORT_ALL = englishMessage("links.importAll");
-const MAX_LISTED_FOLDERS = 5;
 import type { ImageRoute } from "./routed-src";
 import { isBoardContextSourceId } from "../base/editor-ids";
 import { isSessionOnlyPage } from "../../api/pages/page-session-privacy";
+
+const IMPORT_ALL = englishMessage("links.importAll");
+const MAX_LISTED_FOLDERS = 5;
 
 export type ExpandedPanel = "tags" | "categories" | "hostnames";
 
@@ -130,16 +130,6 @@ export class LinkEditor
     gridModel: GridModelCapability | null = null;
     containerElement: HTMLElement | null = null;
 
-
-    /**
-     * Route fetches through the embedding page's session when its network is routed (for example, a browser bookmark editor on Tor or a proxied profile), so remote link images do not use a direct connection.
-     * bookmarks editor on a Tor page or a proxied profile) so remote link images
-     * are fetched through that page's session instead of leaking direct. A
-     * function, not a value: `torStatus` and the profile's network change after
-     * this editor is wired up, and this model outlives every blank tab in the page.
-     * Left null for standalone `.links.json` editors and direct pages.
-     */
-
     /** Current routing for remote images, read fresh at render time. */
     get imageProxy(): ImageRoute | null {
         return this.embedding?.imageRoute() ?? null;
@@ -218,6 +208,11 @@ export class LinkEditor
         if (link?.id) this.selectLink(link.id);
     };
 
+    /** The collection's file, else this editor: two unsaved collections never share a drag identity. */
+    get dragSourceId(): string {
+        return this._host?.state.get().filePath || this.id;
+    }
+
     // ── Host adoption ───────────────────────────────────────────────────
 
     adoptHost(host: TextFileModel): void {
@@ -243,7 +238,7 @@ export class LinkEditor
             (saved) => {
                 this.state.update((s) => {
                     if (saved.expandedPanel !== undefined) s.expandedPanel = saved.expandedPanel;
-                    if (saved.selectedCategory !== undefined) s.selectedCategory = saved.selectedCategory;
+                    if (saved.selectedCategory !== undefined) s.selectedCategory = normalizeCategory(saved.selectedCategory);
                     if (saved.selectedTag !== undefined) s.selectedTag = saved.selectedTag;
                     if (saved.selectedHostname !== undefined) s.selectedHostname = saved.selectedHostname;
                 });
@@ -343,9 +338,6 @@ export class LinkEditor
         return sourceId === "link-hostname";
     }
 
-    // ────────────────────────────────────────────────────────────────────
-    // ────────────────────────────────────────────────────────────────────
-
     // ── Serialization: state → file content ─────────────────
 
     private onDataChanged = () => {
@@ -400,7 +392,7 @@ export class LinkEditor
 
     setSelectedCategory = (category: string): void => {
         this.state.update((s) => {
-            s.selectedCategory = category;
+            s.selectedCategory = normalizeCategory(category);
             // Selecting a category folder is a fresh selection in the Collections
             // tree — drop any selected-link highlight so the category shows as the
             // selected node (last click wins). The category panel highlights
@@ -521,7 +513,7 @@ export class LinkEditor
     private createLinkItem(link?: Partial<LinkItem>): LinkItem {
         const defaults = this.getLinkDefaults();
         // Defaults only for omitted values: an empty string or list the caller gave stays empty.
-        const category = link?.category ?? defaults.category ?? "";
+        const category = normalizeCategory(link?.category ?? defaults.category);
         const tags = link?.tags ?? defaults.tags ?? [];
         const title = link?.title ?? defaults.title ?? "";
         return {
@@ -530,7 +522,7 @@ export class LinkEditor
             href: link?.href ?? "",
             category,
             tags,
-            isDirectory: false,
+            isDirectory: link?.isDirectory ?? false,
             imgSrc: link?.imgSrc,
             target: link?.target,
         };
@@ -616,6 +608,7 @@ export class LinkEditor
     };
 
     moveCategory = async (fromCategory: string, toCategory: string): Promise<void> => {
+        fromCategory = normalizeCategory(fromCategory);
         const newCategory = movedCategoryPath(fromCategory, toCategory);
         if (newCategory === undefined) return;
         const count = this.state.get().data.links.filter((l) => isInCategory(l.category, fromCategory)).length;

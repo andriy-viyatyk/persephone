@@ -27,6 +27,8 @@ export interface GitRepoInfo {
     root: string;
     /** Current branch, or "HEAD" when detached / no commits yet. */
     branch: string;
+    /** Absolute folder with the index, HEAD and refs: not below `root` for a submodule or linked worktree. */
+    commonDir: string;
 }
 
 /** Options for a `git log` query. */

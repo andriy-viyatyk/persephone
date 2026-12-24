@@ -23,6 +23,12 @@ export const boardShortcutExtension: ".desktop" | ".lnk" = isLinux ? ".desktop" 
 /** Windows path identity follows its case-insensitive filesystem behavior. */
 export const pathsAreCaseInsensitive = isWindows;
 
+/** Windows does not tell the spellings of an environment variable name apart. */
+export const environmentNamesAreCaseInsensitive = isWindows;
+
+/** A fully qualified path needs a drive or a share: `\\dir` and `C:dir` depend on the current drive or folder. */
+export const pathsNeedDrive = isWindows;
+
 /** A drive-letter path on Windows (also a mapped drive), a rooted path elsewhere; never UNC, a device path or a URL. */
 export function isAbsoluteLocalPath(nativePath: string): boolean {
     if (isWindows) return /^[A-Za-z]:[\\/]/.test(nativePath);

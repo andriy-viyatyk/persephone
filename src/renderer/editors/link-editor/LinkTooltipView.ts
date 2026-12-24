@@ -1,6 +1,7 @@
 import color from "../../theme/color";
 import { createPanelElement } from "../../uikit/Panel/panel-style";
 import { createIconElement } from "../../uikit/shared/slots";
+import { itemLocationText } from "../../components/icons/icon-elements";
 import { spacing } from "../../theme/tokens";
 import { toClipboard } from "../../api/clipboard";
 import type { ILink } from "../../api/types/io.tree";
@@ -71,7 +72,7 @@ export function createLinkTooltipContent({
         href.style.whiteSpace = "normal";
         href.style.wordBreak = "break-all";
         href.style.userSelect = "text";
-        href.textContent = link.href;
+        href.textContent = itemLocationText(link);
         root.append(href);
     }
 

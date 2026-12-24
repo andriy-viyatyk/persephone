@@ -1246,6 +1246,7 @@
       "many": "Os itens já estão nesta pasta.",
       "other": "Os itens já estão nesta pasta."
     },
+    "menus.linkTooltip": "{path} (link)",
     "menus.moveSourceKept": "\"{name}\" não foi removida do local de origem porque nem todo o seu conteúdo foi movido.",
     "menus.moveToRecycleBin": "Mover para a Lixeira",
     "menus.moveToTrash": "Mover para a Lixeira",
@@ -3617,6 +3618,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

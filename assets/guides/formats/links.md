@@ -59,7 +59,7 @@ Fields marked recommended or optional can be left out:
 | `imgSrc` | string | optional | Preview image URL for tile view |
 | `target` | string | optional | Editor that opens the link, such as `"monaco"` |
 
-A link with a missing or repeated `id` gets one from Persephone, and a missing `category` or `tags` means `""` or `[]`. Loading does not modify the file; these values are written with the next change.
+A link with a missing or repeated `id` gets one from Persephone, and a missing `category` or `tags` means `""` or `[]`. Loading does not modify the file; these values are written with the next change. Keys that Persephone does not know are kept, also at the top level of the file.
 
 ## Full Example
 
@@ -96,7 +96,7 @@ A links collection with 3 bookmarks in 2 categories:
 
 ## Categories and Tags
 
-- **Categories** are hierarchical strings separated by `/` (e.g., `"Development"`, `"Development/Tools"`)
+- **Categories** are hierarchical strings separated by `/` (e.g., `"Development"`, `"Development/Tools"`). Spaces around a part, empty parts and a slash at either end are removed
 - **Tags** are flat strings for cross-category labeling
 - The left panel shows categories as a tree and tags as a flat list
 - Links can be viewed in list mode or tile mode (with preview images)

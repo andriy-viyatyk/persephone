@@ -169,10 +169,7 @@ export class CategoryViewModel extends TComponentModel<
         canStartOsDrag: () => !!this.props.provider.writable,
         excludeRootFromDrag: false,
         allowLinkImport: false,
-        resolveDropTarget: (item) => {
-            const target = this.dropTargetFor(item);
-            return { guardHref: this.dropDirHref(item), target, importCategory: target.path };
-        },
+        resolveDropTarget: (item) => ({ guardHref: this.dropDirHref(item), target: this.dropTargetFor(item) }),
     });
 
     /** Shift+click / Shift-range anchor, held as an href rather than an index — the visible

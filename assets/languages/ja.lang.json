@@ -1188,6 +1188,7 @@
     "menus.itemsAlreadyInFolder": {
       "other": "項目は既にこのフォルダーにあります。"
     },
+    "menus.linkTooltip": "{path}（リンク）",
     "menus.moveSourceKept": "「{name}」内のすべての項目は移動されなかったため、元の場所から削除されませんでした。",
     "menus.moveToRecycleBin": "ごみ箱に移動",
     "menus.moveToTrash": "ゴミ箱に移動",
@@ -3487,6 +3488,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

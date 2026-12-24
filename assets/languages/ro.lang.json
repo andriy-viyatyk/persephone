@@ -1246,6 +1246,7 @@
       "few": "Elementele se află deja în acest folder.",
       "other": "Elementele se află deja în acest folder."
     },
+    "menus.linkTooltip": "{path} (link)",
     "menus.moveSourceKept": "„{name}” nu a fost eliminat din locul său, deoarece nu a fost mutat tot conținutul.",
     "menus.moveToRecycleBin": "Mutare în Coșul de reciclare",
     "menus.moveToTrash": "Mutare în Coșul de gunoi",
@@ -3617,6 +3618,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

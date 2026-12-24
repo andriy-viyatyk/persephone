@@ -30,7 +30,7 @@ Main-process lifecycle, windows, IPC endpoints and OS services. Design: [main-pr
 | Main-process electron-store wrapper (lazily creates the per-profile `config.json` store after the active `userData` path is applied) | `/src/main/storage/e-store.ts` |
 | Default-browser registration owner and backends (Windows registry; Linux XDG registration/check/removal) | `/src/main/os/browser-registration.ts`, `/src/main/os/browser-registration-windows.ts`, `/src/main/os/browser-registration-linux.ts` |
 | External executable lookup (Tor, VLC, terminal: configured path validation, default install locations and PATH search, `desktop.executableLookup` backend; detached launch) | `/src/main/os/external-executable.ts`, `/src/main/os/external-executable-windows.ts`, `/src/main/os/external-executable-linux.ts`, `/src/main/network/tor-executable.ts`, `/src/shared/windows-executable-lookup.ts` |
-| Windows pre-checks before the OS trash (items Windows would destroy or confuse: no bin, bin off, file over capacity, name ending in a dot or space) | `/src/main/os/file-trash-windows.ts` |
+| Windows pre-checks before the OS trash (no bin, bin off, file over capacity, name ending in a dot or space), also for where an item behind a linked folder really is | `/src/main/os/file-trash-windows.ts` |
 | Recycle Bin / Trash (`trashPath`): releases the app's watches first and bounds the wait; serves `moveToTrash` and board `trashFile` | `/src/main/os/file-trash.ts` |
 | Global audio mute lease owner (composes board leases with local webContents mute state and applies effective mute across managed application contents) | `/src/main/media/global-mute-service.ts` |
 | Main-process locale and pack loading (tray and native dialogs) | `/src/main/app/i18n-locale.ts` |

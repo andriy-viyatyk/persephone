@@ -1,8 +1,7 @@
 const path = require("path");
 const nodefs = require("fs");
-// No asar patch: an .asar is a file. Loaded at run time, because the bundler does not know this Electron module.
-const originalFs = require("module").createRequire(process.execPath)("original-fs") as typeof import("fs");
 
+import { originalFs } from "../core/utils/original-fs";
 import { decodeBuffer, encodeString, type CodecDiagnostic } from "../core/utils/text-encoding";
 import { api } from "../../ipc/renderer/api";
 import type { CommonFolder } from "../../ipc/api-param-types";

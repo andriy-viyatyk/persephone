@@ -1188,6 +1188,7 @@
     "menus.itemsAlreadyInFolder": {
       "other": "这些项目已在此文件夹中。"
     },
+    "menus.linkTooltip": "{path}（链接）",
     "menus.moveSourceKept": "“{name}”未从原位置移除，因为其中的内容没有全部移动。",
     "menus.moveToRecycleBin": "移到回收站",
     "menus.moveToTrash": "移到回收站",
@@ -3487,6 +3488,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

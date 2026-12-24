@@ -74,14 +74,25 @@ export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostPr
         if (!originalModel || !modifiedModel) return;
 
         this.withoutChangeEvents(() => {
-            if (originalModel.getValue() !== asModelText(original, originalModel.getEOL()).value) {
-                originalModel.setValue(original);
-            }
+            // Edits in place: `setValue` scrolls to the top, and the scroll of one side moves the other.
+            const nextOriginal = asModelText(original, originalModel.getEOL());
+            if (originalModel.getValue() !== nextOriginal.value) this.applyText(originalModel, nextOriginal);
             const next = asModelText(modified, modifiedModel.getEOL());
-            if (modifiedModel.getValue() === next.value) return;
             const modifiedEditor = editor.getModifiedEditor();
-            if (replaceModified || modifiedEditor.getOption(monaco.editor.EditorOption.readOnly)) {
+            const same = modifiedModel.getValue() === next.value;
+            if (replaceModified) {
+                // Also for the same text: `setValue` drops the undo history, whose offsets would not fit the
+                // text that a later refresh of this revision applies in place.
+                const view = same ? modifiedEditor.saveViewState() : null;
                 modifiedEditor.setValue(modified);
+                if (view) modifiedEditor.restoreViewState(view);
+                return;
+            }
+            if (same) return;
+            if (modifiedEditor.getOption(monaco.editor.EditorOption.readOnly)) {
+                const view = modifiedEditor.saveViewState();
+                this.applyText(modifiedModel, next);
+                modifiedEditor.restoreViewState(view);
                 return;
             }
             // What the user typed before the sync stays an undo step of its own.
@@ -105,6 +116,22 @@ export class MonacoDiffEditorHostView extends VanillaView<MonacoDiffEditorHostPr
             }
             modifiedEditor.pushUndoStop();
         });
+    }
+
+    /** Change a model to `next` by its differing span only, so cursors and scroll stay. No undo entry. */
+    private applyText(model: monaco.editor.ITextModel, next: { value: string; eol: string }): void {
+        if (model.getEOL() !== next.eol) {
+            model.setEOL(next.eol === "\r\n"
+                ? monaco.editor.EndOfLineSequence.CRLF
+                : monaco.editor.EndOfLineSequence.LF);
+        }
+        const current = model.getValue();
+        if (current === next.value) return;
+        const span = findChangedSpan(current, next.value);
+        model.applyEdits([{
+            range: monaco.Range.fromPositions(model.getPositionAt(span.start), model.getPositionAt(span.currentEnd)),
+            text: next.value.slice(span.start, span.nextEnd),
+        }]);
     }
 
     /** Another document (or another kind of it): both sides are replaced, with no undo back. */

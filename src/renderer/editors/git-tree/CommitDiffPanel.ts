@@ -307,7 +307,7 @@ export class CommitDiffPanelView extends VanillaView<CommitDiffPanelProps> {
         if (!commit) return;
         const parent = commit.parents[0] ?? "";
         const diffFrom: ILinkDiffRevision = parent
-            ? { kind: "commit", hash: parent, shortHash: parent.slice(0, 7) }
+            ? { kind: "commit", hash: parent, shortHash: parent.slice(0, 7), ...(change.oldPath ? { path: change.oldPath } : {}) }
             : { kind: "commit", hash: "", shortHash: "" };
         const diffTo: ILinkDiffRevision = {
             kind: "commit",

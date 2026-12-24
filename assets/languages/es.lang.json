@@ -1246,6 +1246,7 @@
       "many": "Los elementos ya están en esta carpeta.",
       "other": "Los elementos ya están en esta carpeta."
     },
+    "menus.linkTooltip": "{path} (vínculo)",
     "menus.moveSourceKept": "«{name}» no se quitó de su sitio porque no se movió todo su contenido.",
     "menus.moveToRecycleBin": "Mover a la Papelera de reciclaje",
     "menus.moveToTrash": "Mover a la Papelera",
@@ -3617,6 +3618,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

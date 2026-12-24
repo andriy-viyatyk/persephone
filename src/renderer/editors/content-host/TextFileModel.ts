@@ -1,4 +1,5 @@
 import { t, untranslated } from "../../../shared/i18n/t";
+import type { GitRepoInfo } from "../../../ipc/git-ipc";
 import { TComponentState, TOneState } from "../../core/state/state";
 import { TDialogModel } from "../../core/state/model";
 import { ui } from "../../api/ui";
@@ -34,7 +35,7 @@ export interface TextFileEditorModelState extends IEditorState {
      *  the "Git integration" setting is on. `undefined` = not yet checked;
      *  `null` = checked, not a repo (or git unavailable). Not persisted —
      *  re-detected on restore. */
-    gitRepo?: { root: string; branch: string } | null;
+    gitRepo?: GitRepoInfo | null;
     /** Editor-keyed view-state slot map. Each text-bearing editor that
      *  wraps this host reads + writes its own slot via
      *  `getEditorState<XxxSettings>(this.editorId)` /

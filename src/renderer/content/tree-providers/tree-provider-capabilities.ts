@@ -70,9 +70,9 @@ export function treeLinkCapability(provider: ITreeProvider): TreeLinkCapability 
     return (provider as ITreeProvider & { links?: TreeLinkCapability }).links;
 }
 
-/** A category row of a link tree. A saved link can point to a folder (`isDirectory`), but only links have an id. */
-export function isLinkCategory(provider: ITreeProvider, item: Pick<ILink, "id" | "isDirectory">): boolean {
-    return !!treeLinkCapability(provider) && item.isDirectory && item.id === undefined;
+/** What a drag from this tree carries. Ask at drag and drop time: a collection's file can change. */
+export function treeDragSourceId(provider: ITreeProvider): string {
+    return (provider as ITreeProvider & { dragSourceId?: string }).dragSourceId ?? provider.sourceUrl;
 }
 
 export type ClassifiedTreeWatchBatch =
@@ -135,7 +135,7 @@ export interface TreeActionPolicy {
     readonly canDownload: boolean;
     readonly canDelete: boolean;
     /** Delete is offered for this item: a link tree deletes links, never a category. */
-    canDeleteItem(item: Pick<ILink, "id" | "isDirectory">): boolean;
+    canDeleteItem(item: Pick<ILink, "isDirectory">): boolean;
     /** What the Delete action does: move to the Recycle Bin / Trash, or remove through `deleteItem`. */
     readonly deleteMode: "trash" | "direct";
     readonly canRename: boolean;
@@ -173,7 +173,7 @@ export function treeActionPolicy(provider: ITreeProvider): TreeActionPolicy {
         canPaste: localFilesystem || (clipboard === "snapshot" && writable),
         canDownload: !!transfer?.createClipboardSource,
         canDelete,
-        canDeleteItem: (item) => canDelete && !isLinkCategory(provider, item),
+        canDeleteItem: (item) => canDelete && !(links && item.isDirectory),
         deleteMode: treeTrashCapability(provider) ? "trash" : "direct",
         canRename: writable && !!provider.rename,
         canCreateFile: writable && !!provider.addItem && !links,

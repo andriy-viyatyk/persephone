@@ -1275,6 +1275,7 @@
       "many": "Елементи вже є в цій папці.",
       "other": "Елементи вже є в цій папці."
     },
+    "menus.linkTooltip": "{path} (посилання)",
     "menus.moveSourceKept": "Папку «{name}» не видалено з її місця, бо не весь її вміст переміщено.",
     "menus.moveToRecycleBin": "Перемістити в Кошик",
     "menus.moveToTrash": "Перемістити у смітник",
@@ -3682,6 +3683,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

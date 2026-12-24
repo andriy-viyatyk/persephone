@@ -99,6 +99,8 @@ export class LinkBodyView extends VanillaView<{ model: LinkEditor }> {
         this.applyProjection(selectBody(this.model.state.get(), this.model));
     }
 
+    private readonly dragSourceId = (): string => this.model.dragSourceId;
+
     protected onUpdate(props: { model: LinkEditor }): void {
         if (props.model !== this.model) {
             this.model.containerElement = null;
@@ -316,7 +318,7 @@ export class LinkBodyView extends VanillaView<{ model: LinkEditor }> {
             onDelete: this.handleDelete,
             onContextMenu: this.handleContextMenu,
             getAdditionalIcon: (link: ILink) => this.getAdditionalIcon(link, projection.pinnedLinkIds),
-            dragSourceId: this.model.treeProvider?.sourceUrl,
+            dragSourceId: this.dragSourceId,
             imageProxy: this.model.imageProxy,
             onGridModel: this.handleGridModel,
         };
@@ -367,9 +369,8 @@ export class LinkBodyView extends VanillaView<{ model: LinkEditor }> {
         if (!payload) return;
         const linkTrait = resolveTraits(payload.typeId)?.get(LINK);
         if (!linkTrait) return;
-        // Our own list or Collections tree. An untitled collection has no source url, so it matches nothing.
-        const own = this.model.treeProvider?.sourceUrl;
-        if (own && linkTrait.getSourceId?.(payload.data) === own) return;
+        // Our own list or Collections tree.
+        if (linkTrait.getSourceId?.(payload.data) === this.model.dragSourceId) return;
         const items = linkTrait.getItems(payload.data);
         if (items.length) void this.model.importLinks(items);
     };

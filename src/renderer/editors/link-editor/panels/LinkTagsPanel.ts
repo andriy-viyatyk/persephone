@@ -72,5 +72,3 @@ export class LinkTagsPanelView extends VanillaView<LinkTagsPanelProps> {
         this.categoryList?.update(this.categoryProps());
     };
 }
-
-export const LinkTagsPanel = LinkTagsPanelView;

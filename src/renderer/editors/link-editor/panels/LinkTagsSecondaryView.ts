@@ -34,7 +34,7 @@ export const linkTagsNavigationStrategy: LinkFilterNavigationStrategy = {
     selectedKey: (state) => state.selectedTag,
     itemsFor: (editor, key) => (key
         ? editor.treeProvider?.getTagItems(key) ?? []
-        : editor.state.get().data.links).filter((item) => !item.isDirectory),
+        : editor.state.get().data.links),
     sourceId: "link-tag",
 };
 

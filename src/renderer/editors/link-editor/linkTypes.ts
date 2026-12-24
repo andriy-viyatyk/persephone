@@ -68,6 +68,8 @@ export interface ILinkSource {
         subscribe<R>(listener: (value: R) => void, selector: (state: ILinkSourceSnapshot) => R): () => void;
     };
     readonly collection: LinkCollection;
+    /** The identity a drag from this collection carries. */
+    readonly dragSourceId: string;
     addLink(link?: Partial<LinkItem>): LinkItem;
     importLinks(
         items: ILink[],

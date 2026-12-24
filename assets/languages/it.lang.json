@@ -1246,6 +1246,7 @@
       "many": "Gli elementi sono già in questa cartella.",
       "other": "Gli elementi sono già in questa cartella."
     },
+    "menus.linkTooltip": "{path} (collegamento)",
     "menus.moveSourceKept": "La cartella \"{name}\" non è stata rimossa dalla sua posizione, perché non tutto il suo contenuto è stato spostato.",
     "menus.moveToRecycleBin": "Sposta nel Cestino",
     "menus.moveToTrash": "Sposta nel cestino",
@@ -3617,6 +3618,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

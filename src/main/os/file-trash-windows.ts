@@ -96,7 +96,36 @@ function volumeFactsOf(root: string): Promise<VolumeFacts> {
     return facts;
 }
 
+/**
+ * The path where the item really is when a folder above it is a link, else `input`. The item itself is not
+ * resolved: a link is judged where the link is. `undefined` when there is no such folder.
+ */
+async function realItemPath(input: string): Promise<string | undefined> {
+    const resolved = path.win32.resolve(input);
+    let parent: string;
+    try {
+        parent = await fs.promises.realpath(path.win32.dirname(resolved));
+    } catch (error: unknown) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+        throw error;
+    }
+    const real = path.win32.join(parent, path.win32.basename(resolved));
+    return real.toLowerCase() === resolved.toLowerCase() ? input : real;
+}
+
+/**
+ * The path is judged as written and, through a link, where it leads: the shell follows a linked folder, maybe to a
+ * drive or share without a bin. The written path stays first: a `subst` drive is refused although it leads to a disk.
+ */
 async function refusal(input: string): Promise<TrashRefusal | undefined> {
+    const written = await refusalAt(input);
+    if (written) return written;
+    const real = await realItemPath(input);
+    return real === undefined || real === input ? undefined : refusalAt(real);
+}
+
+async function refusalAt(input: string): Promise<TrashRefusal | undefined> {
     if (input.split(/[\\/]/).some(segment => segment !== "." && segment !== ".." && /[. ]$/.test(segment))) {
         return "unsafe-name";
     }

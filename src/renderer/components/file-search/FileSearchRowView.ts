@@ -5,6 +5,8 @@ import type { SearchResultFileRow, SearchResultLineRow, SearchResultRow } from "
 
 interface FileSearchRowProps {
     row: SearchResultRow;
+    /** Whether a file row shows its lines. */
+    expanded: boolean;
     onToggleExpanded(filePath: string): void;
 }
 
@@ -60,7 +62,7 @@ export class FileSearchRowView extends VanillaView<FileSearchRowProps> {
             throw new Error("FileSearch file row parts were not initialized");
         }
         chevron.replaceChildren(createIconElement(
-            row.expanded ? "chevron-down" : "chevron-right",
+            this.props.expanded ? "chevron-down" : "chevron-right",
             { width: 12, height: 12 },
         ));
         const icon = createFileIconElement({ path: row.filePath, width: 16, height: 16 });

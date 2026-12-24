@@ -1246,6 +1246,7 @@
       "many": "Les éléments se trouvent déjà dans ce dossier.",
       "other": "Les éléments se trouvent déjà dans ce dossier."
     },
+    "menus.linkTooltip": "{path} (lien)",
     "menus.moveSourceKept": "Le dossier « {name} » n’a pas été retiré de son emplacement, car tout son contenu n’a pas été déplacé.",
     "menus.moveToRecycleBin": "Déplacer vers la Corbeille",
     "menus.moveToTrash": "Mettre à la corbeille",
@@ -3617,6 +3618,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

@@ -14,8 +14,9 @@ import type { BoardSourceContext } from "../../../shared/board-source-context";
 export type ILinkDiffRevision =
     | { kind: "unstaged" }
     | { kind: "staged" }
-    | { kind: "head" }
-    | { kind: "commit"; hash: string; shortHash: string };
+    /** `path`: the repository-relative name at that revision, when the file was renamed. */
+    | { kind: "head"; path?: string }
+    | { kind: "commit"; hash: string; shortHash: string; path?: string };
 
 /** Output recorded by a Layer 1 or Layer 2 subscriber for Layer 3 to execute. */
 export type ILinkAction =

@@ -1,6 +1,14 @@
 import type { ILink } from "../../api/types/io.tree";
 import { TraitKey } from "./traits";
 
+/** The icon of a saved link to a folder. In a link tree only a category is a directory. */
+export const FOLDER_LINK_ICON = "folder";
+
+/** The target of the item is a folder: a directory, or a saved link to one. */
+export function pointsToFolder(item: Pick<ILink, "isDirectory" | "icon">): boolean {
+    return item.isDirectory || item.icon === FOLDER_LINK_ICON;
+}
+
 // ── Trait interface ──────────────────────────────────────────────────────────
 
 /** Trait for data that can be represented as ILink items. */

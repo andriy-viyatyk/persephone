@@ -24,7 +24,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { toForwardSlashPath } from "../../shared/platform";
+import { pathsAreCaseInsensitive, toForwardSlashPath } from "../../shared/platform";
 import { parentPort } from "node:worker_threads";
 import picomatch from "picomatch";
 import {
@@ -91,30 +91,31 @@ function buildIncludeMatcher(patterns: string[]): (relPath: string) => boolean {
 
 /**
  * Build a matcher function from exclude patterns.
- * Simple names like "node_modules" match any directory segment.
- * Glob patterns like "dist/**" match against relative path.
+ * A plain name like "node_modules" (a trailing slash is allowed) names a folder: only a folder with exactly that
+ * name is skipped, compared as the platform compares file names. It never excludes a file.
+ * Glob patterns like "dist/**" match against the relative file path.
  */
 function buildExcludeMatcher(
     patterns: string[]
 ): { matchDir: (dirName: string) => boolean; matchFile: (relPath: string) => boolean } {
-    const dirNames: string[] = [];
+    const fold = (name: string) => (pathsAreCaseInsensitive ? name.toLowerCase() : name);
+    const dirNames = new Set<string>();
     const fileMatchers: Array<(relPath: string) => boolean> = [];
 
-    for (const p of patterns) {
-        if (!p.includes("/") && !p.includes("*") && !p.includes("?")) {
-            // Simple name — matches a directory name exactly
-            dirNames.push(p);
+    for (const pattern of patterns) {
+        const name = pattern.replace(/[\\/]+$/, "");
+        if (!name) continue;
+        if (!/[/*?]/.test(name)) {
+            dirNames.add(fold(name));
         } else {
-            const isMatch = picomatch(p, { dot: true });
+            const isMatch = picomatch(pattern, { dot: true });
             fileMatchers.push((relPath) => isMatch(relPath));
         }
     }
 
     return {
-        matchDir: (dirName: string) => dirNames.includes(dirName),
-        matchFile: (relPath: string) =>
-            dirNames.some((d) => relPath.includes(d + "/") || relPath.includes(d + "\\")) ||
-            fileMatchers.some((m) => m(relPath)),
+        matchDir: (dirName: string) => dirNames.has(fold(dirName)),
+        matchFile: (relPath: string) => fileMatchers.some((matches) => matches(relPath)),
     };
 }
 

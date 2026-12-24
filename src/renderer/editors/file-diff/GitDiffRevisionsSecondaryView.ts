@@ -64,7 +64,7 @@ export default class GitDiffRevisionsSecondaryView extends VanillaView<Secondary
             icon: "refresh",
             onClick: (event) => {
                 event.stopPropagation();
-                model.refreshPanel();
+                model.refresh();
             },
         }));
         this.tree = this.child(new GitTreeView(this.treeProps(model)));

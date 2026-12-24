@@ -1,3 +1,4 @@
+import { pointsToFolder } from "../../core/traits/linkTraits";
 import type { IPageHost } from "../../api/pages/IPageHost";
 import type { ITreeProvider, ILink } from "../../api/types/io.tree";
 import { fpBasename, fpDirname } from "../../core/utils/file-path";
@@ -107,7 +108,7 @@ export async function getSiblingItems(
         allItems = await provider.list(parentPath);
     }
 
-    const items = allItems.filter((item) => !item.isDirectory && (options.include?.(item) ?? true));
+    const items = allItems.filter((item) => !pointsToFolder(item) && (options.include?.(item) ?? true));
     if (items.length === 0) return null;
     const current = currentHref || sourceLink?.href || "";
     return {

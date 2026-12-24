@@ -61,7 +61,7 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
         super(props, document.createElement("div"));
         this.root.dataset.type = "file-search";
 
-        this.model = new FileSearchModel(props.folder, props.state, props.onStateChange);
+        this.model = new FileSearchModel(props.folder, props.collapsedFiles, props.state, props.onStateChange);
         this.iconSubscription = subscribeFileIconElements(() => {
             // The shared file-icon projection is globally invalidated, and this view has no
             // per-path dirty set for the visible results.
@@ -254,6 +254,19 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
         this.emptyHost.toggleAttribute("data-hidden", !showEmpty);
     }
 
+    /** Search again in another folder. */
+    public setSearchFolder(folder: string): void {
+        this.model.setSearchFolder(folder);
+    }
+
+    private rowProps(row: SearchResultRow) {
+        return {
+            row,
+            expanded: row.type === "file" && this.model.isExpanded(row.filePath),
+            onToggleExpanded: this.model.toggleFileExpanded,
+        };
+    }
+
     private rowAdapter(): RowAdapter<"row", FileSearchRowView> {
         return {
             events: ["click"],
@@ -262,14 +275,11 @@ export class FileSearchView extends VanillaView<FileSearchProps> {
             create: (_kind, row, _col, wrapper) => {
                 const result = this.filtered[row];
                 if (!result) throw new Error(`FileSearch row ${row} is missing`);
-                return new FileSearchRowView(wrapper, {
-                    row: result,
-                    onToggleExpanded: this.model.toggleFileExpanded,
-                });
+                return new FileSearchRowView(wrapper, this.rowProps(result));
             },
             update: (view, row) => {
                 const result = this.filtered[row];
-                if (result) view.update({ row: result, onToggleExpanded: this.model.toggleFileExpanded });
+                if (result) view.update(this.rowProps(result));
             },
             onRowEvent: (_type, row) => {
                 const result = this.filtered[row];

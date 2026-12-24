@@ -37,6 +37,6 @@ export const linkHostnamesNavigationStrategy: LinkFilterNavigationStrategy = {
     selectedKey: (state) => state.selectedHostname,
     itemsFor: (editor, key) => (key
         ? editor.treeProvider?.getHostnameItems(key) ?? []
-        : editor.state.get().data.links).filter((item) => !item.isDirectory),
+        : editor.state.get().data.links),
     sourceId: "link-hostname",
 };

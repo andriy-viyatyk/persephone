@@ -12,7 +12,7 @@ import type { WikiRootState, WikiSearchHit } from "../../api/mneme/mneme-types";
 import { decodeMnemeFolderLink } from "../../content/mneme-folder-link";
 import type { MnemeTreeProvider } from "../../content/tree-providers/MnemeTreeProvider";
 import { createTreeProvider } from "../../content/tree-providers/tree-provider-factory";
-import { fpJoin } from "../../core/utils/file-path";
+import { fpJoin, fpNormalizeForCompare } from "../../core/utils/file-path";
 import { editorRegistry } from "../base/editorRegistry";
 import { untranslated } from "../../../shared/i18n/t";
 
@@ -78,11 +78,6 @@ export interface MnemeRootEditorState extends EditorStateBase {
 /** Folder name (basename) of a root folder path, or "Mneme" when empty. */
 function rootFolderName(rootFolder: string): string {
     return rootFolder.replace(/[/\\]+$/, "").split(/[/\\]/).pop() || "Mneme";
-}
-
-/** Normalize a filesystem path for case-insensitive, separator-agnostic compare. */
-function normPath(p: string): string {
-    return p.replace(/[\\/]+/g, "/").replace(/\/+$/, "").toLowerCase();
 }
 
 export const getDefaultMnemeRootEditorState = (): MnemeRootEditorState => ({
@@ -180,7 +175,7 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
     matchesNavigationTarget(target: string | undefined, filePath: string): boolean {
         if (target !== EditorId.mnemeRoot) return false;
         const link = decodeMnemeFolderLink(filePath);
-        return !!link && normPath(link.rootFolder) === normPath(this.state.get().rootFolder);
+        return !!link && fpNormalizeForCompare(link.rootFolder) === fpNormalizeForCompare(this.state.get().rootFolder);
     }
 
     /** Manual close (the panel "x"): detach + dispose this editor only. */
@@ -321,8 +316,8 @@ export class MnemeRootEditorModel extends EditorModel<MnemeRootEditorState> {
         this.state.update((s) => { s.resolving = true; s.error = undefined; });
         try {
             const roots = (await mnemeClient.listRoots(client))?.roots ?? [];
-            const target = normPath(rootFolder);
-            const match = roots.find((r) => normPath(r.folder) === target);
+            const target = fpNormalizeForCompare(rootFolder);
+            const match = roots.find((r) => fpNormalizeForCompare(r.folder) === target);
             if (!match) {
                 this.showNotRegistered();
                 return;

@@ -2,7 +2,7 @@ import type { IFileLink, ILink, ITreeProvider } from "../../api/types/io.tree";
 import { FILE_LINK, LINK, resolveTraits, type TraitDragPayload } from "../../core/traits";
 import { normalizeHref } from "./href-utils";
 import { boardSchemeOwner, schemeOf } from "../../content/scheme-registry";
-import { treeActionPolicy, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
+import { treeActionPolicy, treeDragSourceId, treeTransferCapability } from "../../content/tree-providers/tree-provider-capabilities";
 import { resolveTreeDragSource } from "./tree-drag-source";
 import { ui } from "../../api/ui";
 import { t } from "../../../shared/i18n/t";
@@ -39,7 +39,7 @@ export interface TraitDropRequest {
 }
 
 export interface TraitDropResolution {
-    /** The one "same source" rule: link trait source id equals `provider.sourceUrl`. */
+    /** The one "same source" rule: link trait source id equals `treeDragSourceId(provider)`. */
     sameSource: boolean;
     /** Action when the drop mode is "move". */
     move: TraitDropAction;
@@ -47,12 +47,10 @@ export interface TraitDropResolution {
     copy: TraitDropAction;
 }
 
-/** Where a resolved drop lands: the two target flavours plus the self/descendant guard href. */
+/** Where a resolved drop lands: the target plus the self/descendant guard href. */
 export interface TreeDropTarget {
-    /** List path and title for the confirm dialogs (move, copy, transfer, local import). */
+    /** List path for every action, and title for the confirm dialogs. */
     target: DropTarget;
-    /** Category-href flavour for importFiles / importLinks on catalog providers. */
-    importCategory: string;
     /** Href checked by the same-source self/descendant guards. */
     guardHref: string;
 }
@@ -68,7 +66,7 @@ export async function executeTraitDropAction(
     action: NonNullable<TraitDropAction>,
     run: TreeDropExecution,
 ): Promise<void> {
-    const { provider, target: { target, importCategory }, mode } = run;
+    const { provider, target: { target }, mode } = run;
     switch (action.kind) {
         case "move":
             await moveItemsInto(provider, action.items, target);
@@ -89,11 +87,11 @@ export async function executeTraitDropAction(
             ui.notify(t("dialogs.treeTransferLiveSourceUnavailable"), "warning");
             return;
         case "import-links":
-            await importLinksInto(provider, action.items, importCategory);
+            await importLinksInto(provider, action.items, target.path);
             return;
         case "import-files":
             if (treeActionPolicy(provider).localFilesystem) await dropOsFilesInto(provider, action.files, target);
-            else await importFilesInto(provider, action.files, importCategory);
+            else await importFilesInto(provider, action.files, target.path);
             return;
         default: {
             const unreachable: never = action;
@@ -114,7 +112,7 @@ export function resolveTraitDrop(
     const linkTrait = traits?.get(LINK);
     const items = linkTrait?.getItems(payload.data) ?? [];
     const sameSource = !!linkTrait
-        && linkTrait.getSourceId?.(payload.data) === provider.sourceUrl;
+        && linkTrait.getSourceId?.(payload.data) === treeDragSourceId(provider);
     const sourceProvider = resolveTreeDragSource(linkTrait?.getTreeDragToken?.(payload.data));
     const sourceTransfer = sourceProvider && treeTransferCapability(sourceProvider);
     const targetTransfer = treeTransferCapability(provider);

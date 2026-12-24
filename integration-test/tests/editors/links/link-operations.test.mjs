@@ -1,6 +1,7 @@
 import { test } from "../../../lib/context.mjs";
 import { dialogText } from "../../helpers/sidebar-helpers.mjs";
-import { closePendingDialog } from "../../helpers/shell-helpers.mjs";
+import { closePendingDialog, closeShellPage } from "../../helpers/shell-helpers.mjs";
+import { withSaveDialogAnswer } from "../../helpers/save-dialog.mjs";
 import {
     activate, answerDialog, center, chooseMenuItem, cleanUp, clickElement, drag, dropOn, evaluate, expandTreeRow,
     focusTree, isModified, linkRow, linkTitles, markToasts, newToastText, openLinksPage, pressKey, readCollection,
@@ -18,6 +19,34 @@ const openCollection = (ctx, folder, links, state) =>
     openLinksPage(ctx, `us-2470/${folder}`, "collection.link.json", collection(links, state));
 
 const categoriesByTitle = (saved) => Object.fromEntries(saved.links.map((item) => [item.title, item.category]));
+
+const pageIds = async (ctx) => new Set((await ctx.app.pages.all).map((page) => page.id));
+
+/** A folder with the named files, rebuilt at every run. */
+async function makeFolder(ctx, path, names) {
+    const folder = ctx.fixture(path);
+    await ctx.app.fs.removeDir(folder, true);
+    await ctx.app.fs.mkdir(folder);
+    for (const name of names) await ctx.app.fs.write(ctx.fixture(`${path}/${name}`), "x\n");
+    return folder;
+}
+
+const folderLink = (folder, extra = {}) => ({
+    id: "docs", title: "Docs", href: folder, category: "", tags: [], isDirectory: true, ...extra,
+});
+
+const linkCount = (ctx, page) => ctx.app.pages[page.id].editor.linksCount;
+
+/** A collection of this module's own folder. */
+const openOwnCollection = (ctx, folder, links) =>
+    openLinksPage(ctx, `us-2580/${folder}`, "collection.link.json", collection(links));
+
+async function cleanUpSince(ctx, existing) {
+    await cleanUp(ctx);
+    // Page by page: closing the last page opens a blank one, which is nobody's to close.
+    const created = (await ctx.app.pages.all).filter((page) => !existing.has(page.id));
+    for (const page of created) await closeShellPage(ctx, page.id);
+}
 
 export default [
     test("Link operations: Deleting one link of a file without ids keeps the others", async (ctx) => {
@@ -346,6 +375,187 @@ export default [
         } finally {
             await closePendingDialog(ctx);
             await cleanUp(ctx, page);
+        }
+    }),
+
+    test("Link categories: A link to a folder opens the folder", async (ctx) => {
+        const existing = await pageIds(ctx);
+        try {
+            const folder = await makeFolder(ctx, "us-2580/folder-link/target", ["inside.txt"]);
+            const page = await openLinksPage(ctx, "us-2580/folder-link", "collection.link.json",
+                collection([folderLink(folder, { tags: ["t1"] })]));
+            await waitForElement(ctx, treeRow("Docs"));
+            ctx.expect(await evaluate(ctx, `() => ${treeRow("Docs").find}.textContent.includes("\\u{1F4C1}")`)).toBe(true);
+            const menu = await rightClick(ctx, treeRow("Docs"));
+            await pressKey(ctx, "Escape");
+
+            await ctx.app.pages[page.id].panels.expand("link-tags");
+            const tag = {
+                selector: '[data-name="link-tags-navigation-top"] *',
+                find: `Array.from(document.querySelectorAll('[data-name="link-tags-navigation-top"] *')).find((element) => element.childElementCount === 0 && element.textContent.trim() === "t1" && element.checkVisibility({ checkVisibilityCSS: true }))`,
+                label: "tag t1",
+            };
+            await clickElement(ctx, tag);
+            const listed = await sample(() => evaluate(ctx, `() => Array.from(document.querySelectorAll('[data-name="link-tags-navigation"] [data-name="link-row"]')).some((row) => row.innerText.includes("Docs"))`), 3000);
+
+            await ctx.app.pages[page.id].panels.expand("link-category");
+            const before = (await ctx.app.pages.all).length;
+            await clickElement(ctx, treeRow("Docs"));
+            const opened = await sample(async () => (await ctx.app.pages.all).length > before
+                && await evaluate(ctx, `() => document.body.innerText.includes("inside.txt")`), 8000);
+
+            ctx.expect({ canEdit: menu.includes("edit-link"), listedUnderTag: listed, opensFolder: opened })
+                .toEqual({ canEdit: true, listedUnderTag: true, opensFolder: true });
+        } finally {
+            await cleanUpSince(ctx, existing);
+        }
+    }),
+
+    test("Link categories: A dragged folder link stays one link", async (ctx) => {
+        const existing = await pageIds(ctx);
+        try {
+            const folder = await makeFolder(ctx, "us-2580/drag-folder/target", ["inside.txt"]);
+            const a = await openOwnCollection(ctx, "drag-folder/a", [folderLink(folder), link("o", "Old", "Archive")]);
+            const b = await openOwnCollection(ctx, "drag-folder/b", []);
+            const c = await openOwnCollection(ctx, "drag-folder/c", []);
+            const received = {};
+            for (const [name, target, row] of [["fromList", b, linkRow("Docs")], ["fromTree", c, treeRow("Docs")]]) {
+                await activate(ctx, a);
+                await startDrag(ctx, row);
+                await activate(ctx, target);
+                await dropOn(ctx, treeRow("All"));
+                const saved = await saveAndRead(ctx, target);
+                received[name] = saved.links.map(({ title, href, isDirectory }) => ({ title, href, isDirectory }));
+            }
+            const one = [{ title: "Docs", href: folder, isDirectory: true }];
+            ctx.expect(received).toEqual({ fromList: one, fromTree: one });
+
+            await activate(ctx, a);
+            await drag(ctx, linkRow("Docs"), treeRow("Archive"));
+            const saved = await saveAndRead(ctx, a);
+            const moved = saved.links.find((item) => item.id === "docs");
+            ctx.expect({ count: saved.links.length, category: moved.category, isDirectory: moved.isDirectory })
+                .toEqual({ count: 2, category: "Archive", isDirectory: true });
+        } finally {
+            await cleanUpSince(ctx, existing);
+        }
+    }),
+
+    test("Link categories: A category has one form", async (ctx) => {
+        const existing = await pageIds(ctx);
+        try {
+            const page = await openOwnCollection(ctx, "category-form", [link("a", "Alpha"), link("b", "Beta", "Work/Old")]);
+            await rightClick(ctx, linkRow("Alpha"));
+            await chooseMenuItem(ctx, "link-edit");
+            const input = '[data-name="edit-link-category"] input';
+            const save = { find: `document.querySelector('[data-name="edit-link-save"]')`, label: "Save" };
+            await waitForElement(ctx, save);
+            await ctx.call("window.screen.type", [input, "W"], { dialog: true });
+            await clickElement(ctx, {
+                selector: '[data-part="suggestion-row"]',
+                find: `Array.from(document.querySelectorAll('[data-part="suggestion-row"]')).find((row) => row.querySelector('[data-part="segment"]').textContent === "Work")`,
+                label: "suggestion Work",
+            });
+            await ctx.waitFor((active) => evaluate(active, `() => document.querySelector('${input}').value`), (value) => value === "Work/");
+            await evaluate(ctx, `() => ${save.find}.click()`);
+            await ctx.waitFor((active) => evaluate(active, `() => !${save.find}`), Boolean);
+            await ctx.app.pages[page.id].editor.addLink("https://example.com/gamma", "Gamma", " Work // Sub/ ");
+
+            const saved = await saveAndRead(ctx, page);
+            await expandTreeRow(ctx, "Work");
+            await sample(() => evaluate(ctx, `() => Boolean(${treeRow("Sub").find})`), 2000);
+            const unnamed = await evaluate(ctx, `() => Array.from(document.querySelectorAll('[data-name="link-category-panel"] [role="treeitem"]'))
+                .filter((row) => row.checkVisibility({ checkVisibilityCSS: true }) && !row.innerText.replace(/[\\u{1F4C1}\\d\\s]/gu, "")).length`);
+            ctx.expect({ categories: categoriesByTitle(saved), unnamed })
+                .toEqual({ categories: { Alpha: "Work", Beta: "Work/Old", Gamma: "Work/Sub" }, unnamed: 0 });
+        } finally {
+            await cleanUpSince(ctx, existing);
+        }
+    }),
+
+    test("Link categories: A dropped folder keeps its order", async (ctx) => {
+        const existing = await pageIds(ctx);
+        try {
+            const folder = await makeFolder(ctx, "us-2580/order/files", ["a.txt", "b.txt", "c.txt"]);
+            const target = await openOwnCollection(ctx, "order/target", [link("o", "Old")]);
+            const source = await openOwnCollection(ctx, "order/source", [link("r", "Rider")]);
+            await startDrag(ctx, linkRow("Rider"), [{ title: "files", href: folder, isDirectory: true, category: "", tags: [] }]);
+            await activate(ctx, target);
+            await dropOn(ctx, treeRow("All"));
+            const saved = await saveAndRead(ctx, target);
+            ctx.expect(saved.links.map((item) => item.title)).toEqual(["a.txt", "b.txt", "c.txt", "Old"]);
+            ctx.expect(await linkCount(ctx, source)).toBe(1);
+        } finally {
+            await cleanUpSince(ctx, existing);
+        }
+    }),
+
+    test("Link categories: Unsaved collections can be dragged", async (ctx) => {
+        const existing = await pageIds(ctx);
+        try {
+            const make = async (title, links) => {
+                const page = await ctx.app.pages.addEditorPage("link-view", "json", title, collection(links));
+                await activate(ctx, page);
+                return page;
+            };
+            const a = await make("a-2580.link.json", [link("a", "Alpha"), link("x", "Xray", "One"), link("y", "Yankee", "Two")]);
+            const b = await make("b-2580.link.json", []);
+            const linksOf = (page) => ctx.app.pages[page.id].editor.links;
+            const categoryOfAlpha = async () => (await linksOf(a)).find((item) => item.title === "Alpha").category;
+            const moveOnto = async (category) => {
+                try {
+                    await drag(ctx, linkRow("Alpha"), treeRow(category));
+                } catch (error) {
+                    return { category: error.message, count: await linkCount(ctx, a) };
+                }
+                await sample(async () => (await categoryOfAlpha()) === category);
+                return { category: await categoryOfAlpha(), count: await linkCount(ctx, a) };
+            };
+
+            await activate(ctx, a);
+            await startDrag(ctx, treeRow("Alpha"));
+            await activate(ctx, b);
+            await dropOn(ctx, treeRow("All"));
+            await sample(async () => (await linkCount(ctx, b)) > 0);
+            const imported = (await linksOf(b)).map((item) => item.title);
+
+            await activate(ctx, a);
+            const listMove = await moveOnto("One");
+
+            let afterSave = "not reached";
+            if (await isModified(ctx, a)) {
+                const target = ctx.fixture("us-2580/unsaved/saved.link.json");
+                await ctx.app.fs.delete(target).catch(() => undefined);
+                await ctx.app.fs.write(ctx.fixture("us-2580/unsaved/folder.txt"), "x\n");
+                await withSaveDialogAnswer(ctx, target, async () => {
+                    await save(ctx, a);
+                    await ctx.waitFor((active) => active.app.fs.exists(target), Boolean, { message: "The collection was not saved" });
+                });
+                afterSave = await moveOnto("Two");
+            }
+
+            ctx.expect({ imported, listMove, afterSave }).toEqual({
+                imported: ["Alpha"], listMove: { category: "One", count: 3 }, afterSave: { category: "Two", count: 3 },
+            });
+        } finally {
+            await cleanUpSince(ctx, existing);
+        }
+    }),
+
+    test("Link categories: Extra keys of the file survive a change", async (ctx) => {
+        const existing = await pageIds(ctx);
+        try {
+            const version = 3;
+            const meta = { owner: "synthetic", list: [1, 2] };
+            const page = await openLinksPage(ctx, "us-2580/extra-keys", "collection.link.json",
+                JSON.stringify({ version, links: [link("a", "Alpha")], meta, state: {} }, null, 2) + "\n");
+            await rightClick(ctx, linkRow("Alpha"));
+            await chooseMenuItem(ctx, "link-pin");
+            const saved = await saveAndRead(ctx, page);
+            ctx.expect({ keys: Object.keys(saved), version: saved.version, meta: saved.meta, pinned: saved.state.pinnedLinks })
+                .toEqual({ keys: ["type", "version", "links", "meta", "state"], version, meta, pinned: ["a"] });
+        } finally {
+            await cleanUpSince(ctx, existing);
         }
     }),
 ];

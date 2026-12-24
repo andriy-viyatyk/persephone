@@ -134,8 +134,17 @@ export interface ILink {
     category: string;
     /** Metadata tags — extension, type, etc. */
     tags: string[];
-    /** Whether this entry is a directory/container. */
+    /**
+     * Whether this entry is a directory/container. In a link collection's tree only a category is one; a saved
+     * link to a folder is `false` there and has `icon: "folder"`.
+     */
     isDirectory: boolean;
+    /**
+     * The entry is a symbolic link or a junction on disk. With `isDirectory`, a link to a folder; without it, a
+     * link to a file, or a link whose target is missing or did not answer. Set by file trees only; not saved in
+     * link collections.
+     */
+    isLink?: boolean;
     /** File size in bytes. */
     size?: number;
     /** Last modified time (ISO string). */
@@ -156,7 +165,7 @@ export interface ILink {
     hasItems?: boolean;
     /** Preferred editor target for opening this link (e.g., "image-view", "monaco"). */
     target?: string;
-    /** Optional semantic icon hint (e.g., "git") overriding the default folder/file icon. */
+    /** Optional semantic icon hint (e.g., "git") overriding the default folder/file icon. "folder" marks a link to a folder. */
     icon?: string;
     /** Icon-cache root for a claimed board; not a navigation target or board claim. */
     boardIconRoot?: string;

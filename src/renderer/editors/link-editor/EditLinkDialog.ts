@@ -6,6 +6,7 @@ import type { LinkItem } from "./linkTypes";
 import type { ImageRoute } from "./routed-src";
 import { EditLinkDialogView } from "./EditLinkDialogView";
 import { t } from "../../../shared/i18n/t";
+import { normalizeCategory } from "./link-collection";
 
 // =============================================================================
 // Types
@@ -82,7 +83,7 @@ export class EditLinkDialogModel extends TDialogModel<EditLinkDialogState, EditL
         this.close({
             title: state.linkTitle.trim(),
             href: state.href.trim(),
-            category: state.category.trim(),
+            category: normalizeCategory(state.category),
             tags: state.tags,
             isDirectory: false,
             imgSrc: state.imgSrc.trim() || undefined,

@@ -1293,6 +1293,7 @@
       "many": "Elementai jau yra šiame aplanke.",
       "other": "Elementai jau yra šiame aplanke."
     },
+    "menus.linkTooltip": "{path} (saitas)",
     "menus.moveSourceKept": "„{name}“ nebuvo pašalintas iš savo vietos, nes perkeltas ne visas jo turinys.",
     "menus.moveToRecycleBin": "Perkelti į šiukšlinę",
     "menus.moveToTrash": "Perkelti į šiukšlinę",
@@ -3700,6 +3701,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

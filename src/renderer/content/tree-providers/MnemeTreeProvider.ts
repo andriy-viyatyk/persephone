@@ -12,6 +12,9 @@ import { api } from "../../../ipc/renderer/api";
 import { toMnemeAddress, toMnemeHref } from "../mneme-link";
 import { fpExtname, fpIsAbsolute, fpIsInside, fpResolve } from "../../core/utils/file-path";
 import { assertLocalEntryName } from "./local-entry-name";
+import { hrefCompareKey } from "../../../shared/path-containment";
+import { t } from "../../../shared/i18n/t";
+import { errMessage } from "../../../shared/utils";
 import { TraitTypeId } from "../../core/traits";
 import type { TreeTrashCapability } from "./tree-provider-capabilities";
 import "./mnemeLinkTraits"; // side-effect: registers the MnemeLink TraitSet (LINK + IFileLink)
@@ -66,24 +69,25 @@ export class MnemeTreeProvider implements ITreeProvider {
     };
 
     async list(path: string): Promise<ILink[]> {
-        const tree = await mnemeClient.tree(this.requireClient(), path);
+        const address = toMnemeAddress(path);
+        const tree = await mnemeClient.tree(this.requireClient(), address);
         // A tool error comes back as text, which parses to null.
-        if (!tree) throw new Error(`Mneme could not list "${path}".`);
+        if (!tree) throw new Error(`Mneme could not list "${address}".`);
         const entries = tree.entries;
 
-        // Immediate children of `path` have absolute depth === the parent's
+        // Immediate children of `address` have absolute depth === the parent's
         // segment count (a child adds exactly one segment / one slash).
-        const childDepth = path.split("/").length;
+        const childDepth = address.split("/").length;
         const folders: ILink[] = [];
         const files: ILink[] = [];
         for (const e of entries) {
             if (e.depth !== childDepth) continue;
             const href = toMnemeHref(e.uri);
             if (e.isDir) {
-                folders.push({ title: e.name, href, category: path, tags: [], isDirectory: true });
+                folders.push({ title: e.name, href, category: address, tags: [], isDirectory: true });
             } else {
                 const ext = fpExtname(e.name).toLowerCase();
-                files.push({ title: e.name, href, category: path, tags: ext ? [ext] : [], isDirectory: false });
+                files.push({ title: e.name, href, category: address, tags: ext ? [ext] : [], isDirectory: false });
             }
         }
         folders.sort((a, b) => a.title.localeCompare(b.title));
@@ -173,18 +177,32 @@ export class MnemeTreeProvider implements ITreeProvider {
         await mnemeClient.delete(client, toMnemeAddress(href));
     }
 
-    /** Import dropped files into `targetCategory`. Always `upload` (binary-safe, no
-     *  extension sniffing); the mneme watcher/reconcile indexes any `.md` shortly after.
-     *  `targetCategory` may arrive scheme-less (root) or qualified (a folder node's href),
-     *  so it is normalized before building the upload path. */
+    /** Import dropped files directly into `targetCategory`, a list path (a script may pass an href). Always `upload`
+     *  (binary-safe, no extension sniffing); the mneme watcher/reconcile indexes any `.md` shortly after. One item
+     *  never stops the others, and no item replaces a document other than the one of its own name. */
     async importFiles(items: IFileLink[], targetCategory: string): Promise<void> {
         const client = this.requireClient();
-        const cat = toMnemeAddress(targetCategory);
+        const folder = toMnemeAddress(targetCategory);
+        const taken = new Set<string>();
+        const messages: string[] = [];
         for (const item of items) {
-            const path = `${cat}/${item.name}`;
-            const bytes = Buffer.from(await item.getBytes());
-            await mnemeClient.upload(client, path, bytes.toString("base64"));
+            const { name } = item;
+            try {
+                // A separator would write another document than the one the overwrite question compared.
+                try { this.validateEntryName(name); } catch { throw new Error(t("menus.invalidName", { name })); }
+                const key = hrefCompareKey(name);
+                if (taken.has(key)) {
+                    messages.push(t("menus.copyDuplicateName", { path: item.filePath ?? name, name }));
+                    continue;
+                }
+                taken.add(key);
+                const bytes = Buffer.from(await item.getBytes());
+                await mnemeClient.upload(client, `${folder}/${name}`, bytes.toString("base64"));
+            } catch (error) {
+                messages.push(`${name}: ${errMessage(error)}`);
+            }
         }
+        if (messages.length) throw new Error(messages.join("\n"));
     }
 
     /** Live-refresh: rebuild the tree on any `resources/list_changed` (create/rename/delete),

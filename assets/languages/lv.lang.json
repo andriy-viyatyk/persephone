@@ -1264,6 +1264,7 @@
       "one": "Vienums jau ir šajā mapē.",
       "other": "Vienumi jau ir šajā mapē."
     },
+    "menus.linkTooltip": "{path} (saite)",
     "menus.moveSourceKept": "“{name}” netika noņemta no savas vietas, jo netika pārvietots viss tās saturs.",
     "menus.moveToRecycleBin": "Pārvietot uz atkritni",
     "menus.moveToTrash": "Pārvietot uz miskasti",
@@ -3635,6 +3636,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

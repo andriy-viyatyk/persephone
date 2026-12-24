@@ -118,3 +118,5 @@ A Git command that fails, also because of a hook, is reported as failed. A pull 
 reported with the conflicting files. When Git cannot read the repository, a red line shows Git's message
 and the last lists stay until a read succeeds. Reset changes only the selected files and refuses when it
 would delete a file you did not select.
+
+Fetch, pull and push use `GIT_SSH`, `GIT_SSH_COMMAND`, `GIT_SSH_VARIANT`, `GIT_ASKPASS` and `SSH_ASKPASS` from the environment that Persephone was started with (restart Persephone after you change one). A value that names a file by a relative path is not used, and neither is a `GIT_SSH_COMMAND` with shell operators or variables.

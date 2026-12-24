@@ -143,19 +143,6 @@ export class ProviderTreeStore {
             },
             items: items.map(toNode),
         };
-
-        // Refresh children for every expanded directory INLINE, before publishing the
-        // new tree. Doing this atomically avoids an intermediate render where the tree
-        // is shrunk to root-only entries (all child folders' `items` momentarily
-        // undefined). That shrink would force the native RenderGrid model through its
-        // over-large-offset clamp in the grid model, wiping the user's scroll
-        // position on every FS watch tick — exactly what an AI agent
-        // editing files in the project folder triggers repeatedly.
-        //
-        // Sorted by length so parent paths are populated before child paths — needed
-        // for findNode/updateNodeChildren to locate the deeper expanded entries.
-        // Sequential await is fine: FileTreeProvider.watch is debounced 500ms, and the
-        // OLD tree remains visible the entire time (no intermediate state.update).
         return rootTree;
     }
 

@@ -11,9 +11,12 @@ import { findWindowsExecutable } from "../../shared/windows-executable-lookup";
 import { getAppRootPath } from "../core/utils";
 import { findLinuxExecutable } from "../os/linux-executable-lookup";
 import { getTestGitConfigGlobal } from "../test-mode/git-config";
+import { connectionEnvironment } from "./connection-environment";
 
 const execFile = promisify(execFileCallback);
 const MINIMUM_GIT_VERSION = "2.23.0";
+/** A probe can fail for a moment (a busy machine, a scanner), so its failure is not kept for the session. */
+const PROBE_RETRY_MS = 30_000;
 const BASE_ALLOWED_ENV = ["GIT_OPTIONAL_LOCKS", "GIT_TERMINAL_PROMPT"] as const;
 
 interface GitVersion {
@@ -127,13 +130,29 @@ async function detectBundledGit(): Promise<BinaryDetection> {
     return result;
 }
 
+/** `forget` must drop only this promise: a preference change may have replaced it. */
+function detectWithRetry(
+    detect: () => Promise<BinaryDetection>,
+    forget: (failed: Promise<BinaryDetection>) => void,
+): Promise<BinaryDetection> {
+    const detection = detect().catch((): BinaryDetection => ({ reason: "probe-failed" }));
+    void detection.then((result) => {
+        if (result.reason === "probe-failed") setTimeout(() => forget(detection), PROBE_RETRY_MS).unref();
+    });
+    return detection;
+}
+
 function getSystemDetection(): Promise<BinaryDetection> {
-    systemDetection ??= detectSystemGit().catch((): BinaryDetection => ({ reason: "probe-failed" }));
+    systemDetection ??= detectWithRetry(detectSystemGit, (failed) => {
+        if (systemDetection === failed) systemDetection = undefined;
+    });
     return systemDetection;
 }
 
 function getBundledDetection(): Promise<BinaryDetection> {
-    bundledDetection ??= detectBundledGit().catch((): BinaryDetection => ({ reason: "probe-failed" }));
+    bundledDetection ??= detectWithRetry(detectBundledGit, (failed) => {
+        if (bundledDetection === failed) bundledDetection = undefined;
+    });
     return bundledDetection;
 }
 
@@ -232,6 +251,12 @@ function createGit(
     // Board checkouts pass --git-dir=<catalog.git> and --work-tree=<board root>, which simple-git refuses unless this
     // is set. Catalog code builds both paths itself (data folder and the install registry), never from user input.
     if (catalog) unsafe.allowUnsafeConfigPaths = true;
+    // Only Git on the user's own repositories connects with the user's programs.
+    const connection = catalog ? undefined : connectionEnvironment();
+    if (connection) {
+        allowEnvironment.push(...connection.allowEnvironment);
+        Object.assign(unsafe, connection.unsafe);
+    }
 
     const git = simpleGit(dir, {
         ...options,
@@ -243,6 +268,7 @@ function createGit(
     // A fresh object per instance: later `.env(name, value)` calls add to it.
     const environment = root ? bundledEnvironment(root) : childEnvironment(process.env);
     if (testGlobalConfig) environment.GIT_CONFIG_GLOBAL = testGlobalConfig;
+    if (connection) Object.assign(environment, connection.variables);
     git.env(environment);
     return git;
 }

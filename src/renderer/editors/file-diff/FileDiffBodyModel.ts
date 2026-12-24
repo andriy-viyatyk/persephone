@@ -31,9 +31,15 @@ export interface FileDiffBodyProps {
     model: FileDiffEditor;
 }
 
-/** Dependency key for a side selection — changes only when the chosen rev changes. */
+/** Which revision a side shows — changes only when the chosen rev changes. */
 function revKey(sel: RevSel): string {
-    return sel.kind === "commit" ? `commit:${sel.hash}` : sel.kind;
+    if (sel.kind === "commit") return `commit:${sel.hash}:${sel.path ?? ""}`;
+    return sel.kind === "head" ? `head:${sel.path ?? ""}` : sel.kind;
+}
+
+/** When a side is read again: "staged" and "head" name a revision that moves, so every refresh counts. */
+function readKey(sel: RevSel, refreshCount: number): string {
+    return sel.kind === "staged" || sel.kind === "head" ? `${revKey(sel)}:${refreshCount}` : revKey(sel);
 }
 
 export class FileDiffBodyModel extends TComponentModel<FileDiffBodyState, FileDiffBodyProps> {
@@ -53,12 +59,16 @@ export class FileDiffBodyModel extends TComponentModel<FileDiffBodyState, FileDi
         const relPath = editor.relPath;
         if (!root || !relPath) return "";
         if (sel.kind === "staged") return git.show(root, "", relPath); // `:path` (index)
-        if (sel.kind === "head") return git.show(root, "HEAD", relPath);
+        if (sel.kind === "head") {
+            // The old name of a rename answers only until the rename is committed.
+            const text = await git.show(root, "HEAD", relPath);
+            return text || !sel.path ? text : git.show(root, "HEAD", sel.path);
+        }
         // Empty commit hash = the empty tree (root commit's absent parent). Guard
         // it explicitly: `git.show(root, "", relPath)` would return the index, not
         // empty.
         if (!sel.hash) return "";
-        return git.show(root, sel.hash, relPath);
+        return git.show(root, sel.hash, sel.path ?? relPath);
     }
 
     /** The latest request of a side wins. `resolveSide` cannot reject (`git.show` returns ""). */
@@ -82,8 +92,8 @@ export class FileDiffBodyModel extends TComponentModel<FileDiffBodyState, FileDi
         const editor = this.editor;
         void this.resolveAndSet("from");
         void this.resolveAndSet("to");
-        this.own(editor.state.subscribe(() => void this.resolveAndSet("from"), (s) => revKey(s.from)));
-        this.own(editor.state.subscribe(() => void this.resolveAndSet("to"), (s) => revKey(s.to)));
+        this.own(editor.state.subscribe(() => void this.resolveAndSet("from"), (s) => readKey(s.from, s.refreshCount)));
+        this.own(editor.state.subscribe(() => void this.resolveAndSet("to"), (s) => readKey(s.to, s.refreshCount)));
         // The Unstaged `to` side tracks live host content (edits + external changes).
         const host = editor.host;
         if (host) {

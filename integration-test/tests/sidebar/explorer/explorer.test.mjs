@@ -14,9 +14,11 @@ import {
     dialogText,
     dismissAlerts,
     dropOsFiles,
+    elementShown,
     explorerItems,
     explorerRowRef,
     explorerRowRefs,
+    explorerTreeRows,
     focusedButton,
     moveToTrashLabel,
     openExplorerFixture,
@@ -85,6 +87,73 @@ const clickDialog = async (ctx, label) => {
     await ctx.waitFor(() => dialogText(ctx), (text) => text.includes(label));
     await ctx.call("dialogs[0].click", [label], { dialog: true });
 };
+
+const SEARCH_INPUT = '[data-name="tree-provider-search-input"] input';
+
+/** Keys go to the tree itself: a targeted key press clicks its target, which would change the selection. */
+async function treeKey(ctx, key) {
+    await ctx.call("window.screen.evaluate",
+        ["() => document.querySelector('[data-type=\"tree-provider-view\"] [data-name=\"tree-provider\"]').focus()"]);
+    await press(ctx, key);
+}
+
+async function openSearch(ctx) {
+    await treeKey(ctx, "Control+f");
+    await ctx.waitFor((active) => active.app.window.screen.count(SEARCH_INPUT), (count) => count > 0);
+}
+
+const waitForRowShown = (ctx, name, present) => ctx.waitFor(() => explorerTreeRows(ctx),
+    (rows) => rows.some((row) => row.includes(name)) === present);
+
+async function filterTree(ctx, text, hiddenName) {
+    await openSearch(ctx);
+    await ctx.app.window.screen.type(SEARCH_INPUT, text);
+    await waitForRowShown(ctx, hiddenName, false);
+}
+
+/** Click the first row, which opens its file, then add the others with Ctrl+click. */
+async function selectRows(ctx, fixture, firstPath, [first, ...others]) {
+    await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, first) });
+    await ctx.waitFor((active) => active.app.pages[fixture.pageId].filePath, (value) => value === firstPath);
+    for (const name of others) {
+        await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, name) }, { modifiers: ["Control"] });
+    }
+    await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.length === others.length + 1);
+}
+
+/** Whether the tree row named `name` carries the link mark. */
+const rowHasLinkMark = (ctx, name) => ctx.call("window.screen.evaluate",
+    [`() => [...document.querySelectorAll('[data-type="tree-provider-view"] [role="treeitem"]')]
+        .find((row) => row.textContent.trim().endsWith(${JSON.stringify(name)}))
+        ?.querySelector("[data-link-mark]") != null`]);
+
+/** Junctions of one test: `remove` unlinks each one itself, so a folder is removed only when no link is left in it. */
+function junctions() {
+    const links = [];
+    return {
+        add(target, link) {
+            symlinkSync(target, link, "junction");
+            links.push(link);
+        },
+        async remove() {
+            for (const link of links.splice(0)) await unlinkJunction(link);
+        },
+    };
+}
+
+/** The ref of a folder row, whose accessible name starts with the chevron and the folder emoji. */
+async function folderRowRef(ctx, name) {
+    const line = await ctx.waitFor(
+        async () => (await ctx.callText("window.screen.snapshot", [{ interactive: true, root: '[data-type="tree-provider-view"]' }]))
+            .split("\n").find((entry) => new RegExp(`treeitem "[^"]*${name.replaceAll(".", "\\.")}"`).test(entry)),
+        Boolean);
+    return line.match(/\b(?:ref=)?(e\d+)\b/)[1];
+}
+
+async function openContextMenuOnRef(ctx, ref) {
+    await ctx.call("window.screen.click", [{ ref }, { button: "right" }], { dialog: true });
+    await ctx.call("menus[0].items", undefined, { dialog: true });
+}
 
 export default [
     test("Explorer keeps native filename separators distinct during rename", async (ctx) => {
@@ -956,4 +1025,365 @@ export default [
             await closeExplorerFixture(ctx, fixture);
         }
     }),
+
+    test("Delete in a filtered tree takes only the shown rows and names them", async (ctx) => {
+        const folder = "us-2577/filtered-delete";
+        const fixture = await openExplorerFixture(ctx, folder, {
+            "hidden-note.txt": "hidden", "shown-one.txt": "one", "shown-two.txt": "two",
+        });
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        try {
+            await selectRows(ctx, fixture, filePath("hidden-note.txt"), ["hidden-note.txt", "shown-one.txt", "shown-two.txt"]);
+            await filterTree(ctx, "shown", "hidden-note.txt");
+            await openTreeContextMenu(ctx, "shown-one.txt");
+            const items = await ctx.call("menus[0].items", undefined, { dialog: true });
+            ctx.expect(items.find((item) => item.id === "delete").label).toBe("Delete (2)");
+            await chooseTreeMenuItem(ctx, "delete");
+            await waitForDialogText(ctx, "2 items");
+            const question = await dialogText(ctx);
+            ctx.expect(question).toContain("shown-one.txt");
+            ctx.expect(question).toContain("shown-two.txt");
+            ctx.expect(question).not.toContain("hidden-note.txt");
+            await clickDialog(ctx, moveToTrashLabel);
+            await waitForGone(ctx, filePath("shown-one.txt"));
+            await waitForGone(ctx, filePath("shown-two.txt"));
+            ctx.expect(await nodeFs.readFile(filePath("hidden-note.txt"), "utf8")).toBe("hidden");
+        } finally {
+            await ctx.call("menus[0].close", [], { dialog: true }).catch(() => undefined);
+            await closePendingDialog(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
+        }
+    }),
+
+    test("Delete and F2 leave a row that the filter hides", async (ctx) => {
+        const folder = "us-2577/hidden-keys";
+        const fixture = await openExplorerFixture(ctx, folder, { "shown-one.txt": "one", "hidden-note.txt": "hidden" });
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        try {
+            await selectRows(ctx, fixture, filePath("hidden-note.txt"), ["hidden-note.txt"]);
+            await filterTree(ctx, "shown", "hidden-note.txt");
+            for (const key of ["Delete", "F2"]) {
+                await treeKey(ctx, key);
+                // A dialog that must not open gives nothing to wait for.
+                await new Promise((resolve) => setTimeout(resolve, 500));
+                ctx.expect(await dialogText(ctx)).toBe("");
+            }
+            await ctx.app.window.screen.click('[data-name="tree-provider-search-close"]');
+            await ctx.waitFor(() => selectedExplorerRows(ctx),
+                (rows) => rows.length === 1 && rows[0].includes("hidden-note.txt"));
+        } finally {
+            await closePendingDialog(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
+        }
+    }),
+
+    test("a match in a folder closed again is not deleted", async (ctx) => {
+        const folder = "us-2577/closed-match";
+        const fixture = await openExplorerFixture(ctx, folder, {
+            "match-root.txt": "root", "sub/match-inner.txt": "inner",
+        });
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        try {
+            await fixture.pageRoot.panels.explorer.expand(filePath("sub"));
+            await explorerRowRef(ctx, "match-inner.txt");
+            await fixture.pageRoot.panels.explorer.collapse(filePath("sub"));
+            await waitForRowShown(ctx, "match-inner.txt", false);
+            await selectRows(ctx, fixture, filePath("match-root.txt"), ["match-root.txt"]);
+            await openSearch(ctx);
+            await ctx.app.window.screen.type(SEARCH_INPUT, "match");
+            await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "match-inner.txt") }, { modifiers: ["Control"] });
+            await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.length === 2);
+            await ctx.app.window.screen.click('[data-name="tree-provider-search-close"]');
+            await waitForRowShown(ctx, "match-inner.txt", false);
+            await treeKey(ctx, "Delete");
+            await ctx.waitFor(() => dialogText(ctx), (text) => text !== "");
+            const question = await dialogText(ctx);
+            ctx.expect(question).not.toContain("2 items");
+            ctx.expect(question).toContain("match-root.txt");
+            ctx.expect(question).not.toContain("match-inner.txt");
+            await closePendingDialog(ctx);
+            ctx.expect(await nodeFs.readFile(filePath("match-root.txt"), "utf8")).toBe("root");
+            ctx.expect(await nodeFs.readFile(filePath("sub/match-inner.txt"), "utf8")).toBe("inner");
+        } finally {
+            await closePendingDialog(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
+        }
+    }),
+
+    test("the delete question tells equal names apart", async (ctx) => {
+        const folder = "us-2577/equal-names";
+        const flat = ["f1.txt", "f2.txt", "f3.txt", "f4.txt", "f5.txt"];
+        const names = ["a/report.txt", "b/report.txt", ...flat];
+        const fixture = await openExplorerFixture(ctx, folder, Object.fromEntries(names.map((name) => [name, name])));
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        try {
+            await fixture.pageRoot.panels.explorer.expand(filePath("a"));
+            await fixture.pageRoot.panels.explorer.expand(filePath("b"));
+            const reports = await ctx.waitFor(async (active) => {
+                const snapshot = await active.callText("window.screen.snapshot", [{ interactive: true, root: '[data-type="tree-provider-view"]' }]);
+                return snapshot.split("\n").filter((line) => line.includes('treeitem "report.txt"'))
+                    .map((line) => line.match(/\b(?:ref=)?(e\d+)\b/)?.[1]);
+            }, (refs) => refs.length === 2 && refs.every(Boolean));
+            await ctx.app.window.screen.click({ ref: reports[0] });
+            await ctx.waitFor((active) => active.app.pages[fixture.pageId].filePath, (value) => value === filePath("a/report.txt"));
+            await ctx.app.window.screen.click({ ref: reports[1] }, { modifiers: ["Control"] });
+            for (const name of flat) {
+                await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, name) }, { modifiers: ["Control"] });
+            }
+            await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.length === 7);
+            await treeKey(ctx, "Delete");
+            await waitForDialogText(ctx, "7 items");
+            const shown = await ctx.call("window.screen.evaluate", ["() => document.querySelector('[data-type=dialog]').innerText"], { dialog: true });
+            const lines = shown.split(/\r?\n/);
+            for (const line of [path.join("a", "report.txt"), path.join("b", "report.txt"), "f1.txt", "f2.txt", "f3.txt", "and 2 more"]) {
+                ctx.expect(lines).toContain(line);
+            }
+            ctx.expect(lines).not.toContain("f4.txt");
+            await closePendingDialog(ctx);
+            for (const name of names) ctx.expect(await nodeFs.readFile(filePath(name), "utf8")).toBe(name);
+        } finally {
+            await closePendingDialog(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
+        }
+    }),
+
+    test("Make Root lists the new root once", async (ctx) => {
+        const folder = "us-2581/make-root";
+        const fixture = await openExplorerFixture(ctx, folder, {
+            "sub/inner.txt": "Inner.\n",
+            "top.txt": "Top.\n",
+        });
+        const sub = ctx.fixture(`${folder}/sub`);
+        try {
+            await ctx.script(`
+                const fs = require("fs");
+                const original = fs.readdirSync;
+                const normalize = (value) => String(value).replace(/\\\\/g, "/").replace(/\\/+$/, "").toLowerCase();
+                const target = normalize(${JSON.stringify(sub)});
+                window.__subLists = 0;
+                window.__restoreReaddir = () => { fs.readdirSync = original; };
+                fs.readdirSync = function (dirPath, ...args) {
+                    if (normalize(dirPath) === target) window.__subLists++;
+                    return original.call(this, dirPath, ...args);
+                };
+                return "ok";
+            `);
+            await openTreeContextMenu(ctx, "sub");
+            await chooseTreeMenuItem(ctx, "make-root");
+            await ctx.waitFor(() => explorerTreeRows(ctx), (rows) => rows.includes("inner.txt"));
+            ctx.expect(await ctx.script("return String(window.__subLists);")).toBe("1");
+        } finally {
+            await ctx.script('window.__restoreReaddir?.(); return "ok";');
+            await closeExplorerFixture(ctx, fixture);
+            await nodeFs.rm(ctx.fixture(folder), { recursive: true, force: true });
+        }
+    }),
+    test("A junction is a folder with a link mark", async (ctx) => {
+        const folder = "us-2578/link-row";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        const links = junctions();
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, `${folder}/root`, { "plain.txt": "plain" });
+            await nodeFs.mkdir(filePath("outside"), { recursive: true });
+            await nodeFs.writeFile(filePath("outside/inner.txt"), "inner");
+            links.add(filePath("outside"), filePath("root/linked"));
+            links.add(filePath("missing"), filePath("root/gone"));
+            links.add(filePath("root"), filePath("root/linked-up"));
+            const items = await explorerItems(ctx, fixture.pageId, ["linked", "gone", "linked-up", "plain.txt"]);
+            const item = (title) => items.find((entry) => entry.title === title);
+            ctx.expect([item("linked").isDirectory, item("linked").isLink]).toEqual([true, true]);
+            ctx.expect([item("gone").isDirectory, item("gone").isLink]).toEqual([false, true]);
+            ctx.expect([item("plain.txt").isDirectory, Boolean(item("plain.txt").isLink)]).toEqual([false, false]);
+            await waitForRowShown(ctx, "linked-up", true);
+            await waitForRowShown(ctx, "gone", true);
+            ctx.expect(await rowHasLinkMark(ctx, "linked")).toBe(true);
+            ctx.expect(await rowHasLinkMark(ctx, "gone")).toBe(true);
+            ctx.expect(await rowHasLinkMark(ctx, "plain.txt")).toBe(false);
+
+            const explorer = fixture.pageRoot.panels.explorer;
+            await explorer.expand(filePath("root/linked"));
+            await waitForRowShown(ctx, "inner.txt", true);
+            await explorer.expand(filePath("root/linked-up"));
+            await explorer.expand(filePath("root/linked-up/linked-up"));
+            await ctx.waitFor(() => explorerTreeRows(ctx),
+                (rows) => rows.filter((row) => row.endsWith("plain.txt")).length >= 3);
+        } finally {
+            await closeExplorerFixture(ctx, fixture);
+            await links.remove();
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }, { requires: ["windows"] }),
+
+    test("A linked folder that cannot be listed shows the load error", async (ctx) => {
+        const folder = "us-2578/link-denied";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        const linkPath = filePath("root/shut");
+        const links = junctions();
+        // As the compatibility junctions of a Windows user profile: the link itself refuses to be listed.
+        const icacls = (...args) => promisify(execFile)("icacls", [linkPath, ...args, "/L"]);
+        let denied = false;
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, `${folder}/root`, { "plain.txt": "plain" });
+            await nodeFs.mkdir(filePath("outside"), { recursive: true });
+            await nodeFs.writeFile(filePath("outside/inner.txt"), "inner");
+            links.add(filePath("outside"), linkPath);
+            await icacls("/deny", "*S-1-1-0:(RD)");
+            denied = true;
+            await waitForExplorerEntry(ctx, fixture.pageId, "shut");
+            const items = await explorerItems(ctx, fixture.pageId, ["shut", "plain.txt"]);
+            ctx.expect(items.find((entry) => entry.title === "shut").isDirectory).toBe(true);
+
+            await waitForRowShown(ctx, "shut", true);
+            await fixture.pageRoot.panels.explorer.expand(linkPath);
+            await ctx.waitFor(() => elementShown(ctx, '[data-name="tree-provider-folder-retry"]'), Boolean,
+                { timeout: 10000, message: "the denied link offers Retry" });
+            ctx.expect((await explorerTreeRows(ctx)).some((row) => row.endsWith("plain.txt"))).toBe(true);
+        } finally {
+            if (denied) await icacls("/remove:d", "*S-1-1-0");
+            await closeExplorerFixture(ctx, fixture);
+            await links.remove();
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }, { requires: ["windows"] }),
+
+    test("Deleting a linked folder to the bin keeps its target", async (ctx) => {
+        const folder = "us-2578/link-bin";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        const name = `${BIN_PREFIX}link`;
+        const linkPath = filePath(`root/${name}`);
+        const links = junctions();
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, `${folder}/root`, { "plain.txt": "plain" });
+            await nodeFs.mkdir(filePath("outside"), { recursive: true });
+            await nodeFs.writeFile(filePath("outside/inner.txt"), "inner");
+            links.add(filePath("outside"), linkPath);
+            await waitForRowShown(ctx, name, true);
+            await fixture.pageRoot.panels.explorer.expand(linkPath);
+            await waitForRowShown(ctx, "inner.txt", true);
+            await closePendingDialog(ctx);
+            await ctx.app.window.screen.click({ ref: await explorerRowRef(ctx, "inner.txt") });
+            await ctx.app.window.screen.click({ ref: await folderRowRef(ctx, name) }, { modifiers: ["Control"] });
+            await ctx.waitFor(() => selectedExplorerRows(ctx), (rows) => rows.length === 2);
+            await openContextMenuOnRef(ctx, await folderRowRef(ctx, name));
+            await chooseTreeMenuItem(ctx, "delete");
+            await waitForDialogText(ctx, "Recycle Bin?");
+            await clickButton(ctx, moveToTrashLabel);
+            // The shell can take long to answer for the real Recycle Bin.
+            await ctx.waitFor(() => exists(linkPath), (value) => value === false, { timeout: 65000 });
+            ctx.expect(await readOrCode(filePath("outside/inner.txt"))).toBe("inner");
+        } finally {
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await links.remove();
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }, { requires: ["windows"] }),
+
+    test("Delete permanently of a linked folder keeps its target", async (ctx) => {
+        const folder = "us-2578/link-permanent";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        const name = `${BIN_PREFIX}linkdot`;
+        // Only the long-path form addresses a name ending in a dot.
+        const linkPath = `\\\\?\\${path.resolve(filePath(`root/${name}`))}.`;
+        const links = junctions();
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, `${folder}/root`, { "plain.txt": "plain" });
+            await nodeFs.mkdir(filePath("outside"), { recursive: true });
+            await nodeFs.writeFile(filePath("outside/inner.txt"), "inner");
+            links.add(filePath("outside"), linkPath);
+            const items = await explorerItems(ctx, fixture.pageId, [`${name}.`]);
+            ctx.expect(items.find((entry) => entry.title === `${name}.`).isDirectory).toBe(true);
+
+            await closePendingDialog(ctx);
+            await openContextMenuOnRef(ctx, await folderRowRef(ctx, `${name}.`));
+            await chooseTreeMenuItem(ctx, "delete");
+            await expectBinQuestion(ctx);
+            await clickButton(ctx, moveToTrashLabel);
+            await waitForDialogText(ctx, "permanently");
+            await clickButton(ctx, "Delete permanently");
+            await ctx.waitFor(() => exists(linkPath), (value) => value === false);
+            ctx.expect(await readOrCode(filePath("outside/inner.txt"))).toBe("inner");
+        } finally {
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await links.remove();
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }, { requires: ["windows"] }),
+
+    test("A file dropped on a linked folder goes into its target", async (ctx) => {
+        const folder = "us-2578/link-drop";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        const links = junctions();
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, `${folder}/root`, { "plain.txt": "plain" });
+            await nodeFs.mkdir(filePath("outside"), { recursive: true });
+            await nodeFs.mkdir(filePath("from"), { recursive: true });
+            await nodeFs.writeFile(filePath("from/new.txt"), "new");
+            links.add(filePath("outside"), filePath("root/linked"));
+            await waitForExplorerEntry(ctx, fixture.pageId, "linked");
+            await dismissAlerts(ctx);
+            await dropOsFiles(ctx, [filePath("from/new.txt")], "linked");
+            await clickDialog(ctx, "Copy");
+            await ctx.waitFor(async () => await exists(filePath("outside/new.txt")) || exists(filePath("root/new.txt")), Boolean);
+            ctx.expect(await readOrCode(filePath("outside/new.txt"))).toBe("new");
+            ctx.expect(await exists(filePath("root/new.txt"))).toBe(false);
+        } finally {
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await links.remove();
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }, { requires: ["windows"] }),
+
+    test("An item inside a link is checked where it really is", async (ctx) => {
+        const folder = "us-2578/link-checked";
+        const filePath = (name) => ctx.fixture(`${folder}/${name}`);
+        const name = `${BIN_PREFIX}inner.txt`;
+        // The real folder ends in a dot, which the bin refuses; the path through the link does not show it.
+        const dottedTarget = `\\\\?\\${path.resolve(filePath("outside/tgt"))}.`;
+        const linkPath = filePath("root/linked");
+        const links = junctions();
+        let fixture;
+        try {
+            fixture = await openExplorerFixture(ctx, `${folder}/root`, { "plain.txt": "plain" });
+            await nodeFs.mkdir(filePath("outside"), { recursive: true });
+            await nodeFs.mkdir(dottedTarget);
+            await nodeFs.writeFile(`${dottedTarget}\\${name}`, "inner");
+            links.add(dottedTarget, linkPath);
+            await waitForRowShown(ctx, "linked", true);
+            await fixture.pageRoot.panels.explorer.expand(linkPath);
+            await waitForRowShown(ctx, name, true);
+            await closePendingDialog(ctx);
+            await askToDelete(ctx, name);
+            await expectBinQuestion(ctx);
+            await clickButton(ctx, moveToTrashLabel);
+            await waitForDialogText(ctx, "permanently");
+            ctx.expect(await dialogText(ctx)).toContain("ends with a dot or a space");
+            await clickButton(ctx, "Cancel");
+            await waitForNoDialog(ctx);
+            ctx.expect(await readOrCode(`${dottedTarget}\\${name}`)).toBe("inner");
+        } finally {
+            await closePendingDialog(ctx);
+            await dismissAlerts(ctx);
+            await closeExplorerFixture(ctx, fixture);
+            await links.remove();
+            // The plain path cannot name the dot folder; it holds no link.
+            await nodeFs.rm(dottedTarget, { recursive: true, force: true });
+            await ctx.app.fs.removeDir(ctx.fixture(folder), true);
+        }
+    }, { requires: ["windows"] }),
+
 ];

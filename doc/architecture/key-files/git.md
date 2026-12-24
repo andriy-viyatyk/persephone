@@ -7,6 +7,7 @@ Git in main and the renderer: binary, plumbing, panel, tree, diff and working-co
 | Fetch, SHA-256 verify, and extract the pinned dugite-native Git bundle into the local cache | `/scripts/fetch-git.mjs` |
 | Git IPC types | `/src/ipc/git-ipc.ts` |
 | Git binary selection and simple-git factories: system or bundled, version floor, environment, working-copy and catalog roles | `/src/main/git/git-binary.ts` |
+| Working-copy Git's connection variables (`GIT_SSH*`, `GIT_ASKPASS`, `SSH_ASKPASS`): which are kept (none that runs a repository file) and their redaction in errors | `/src/main/git/connection-environment.ts` |
 | Generic main Git plumbing (`runGit`, `withTempIndex`, `pushRefspecs`, output parsers); no board or catalog rules | `/src/main/git/git-output.ts`, `/src/main/git/git-temp-index.ts`, `/src/main/git/git-push.ts` |
 | Working-copy Git runner (`runWorkingCopy`: only exit 0 is success, deadline for network commands only; `acceptExit` for a normal "no"; `withPaths` builds every path list) | `/src/main/git/git-runner.ts` |
 | What "Reset" may destroy (the check before discard: unselected files under a folder that stands at a file, links and junctions, unmerged paths) | `/src/main/git/working-copy-discard-guard.ts` |
@@ -15,6 +16,7 @@ Git in main and the renderer: binary, plumbing, panel, tree, diff and working-co
 | Git catalog mirror, install and adoption: `owningSourceKey`, `isSourceEnabled`, ZIP adoption, reconciliation | `/src/renderer/api/boards/board-git-catalog.ts`, `/src/renderer/api/boards/board-git-install.ts`, `/src/renderer/api/boards/board-git-adoption.ts`, `/src/renderer/api/boards/board-install-path.ts` |
 | Git board error mapping (checkout and publish error codes to localized messages) | `/src/renderer/api/boards/board-git-errors.ts` |
 | Git renderer API | `/src/renderer/api/git.ts` |
+| Watch of one repository folder for an open Git Tree or Git Diff (`GitRepoWatch`, off with `git.enabled`) | `/src/renderer/api/git-repo-watch.ts` |
 | Paths touched by stage / unstage / reset, and which resets delete a file | `/src/renderer/components/git-tree/git-change-paths.ts` |
 | Git history date formatter (shared) | `/src/renderer/components/git-tree/git-date.ts` |
 | Git read error line (one per Git surface) | `/src/renderer/components/git-tree/git-read-error-line.ts` |

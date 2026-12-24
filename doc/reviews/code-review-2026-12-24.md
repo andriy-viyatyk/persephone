@@ -3,7 +3,7 @@
 > **Status:** the roadmap ([§5](#5-proposed-roadmap)) is accepted, with the decisions in [§6](#6-decisions). Done so far: 0.1 in
 > [EPIC-270](../epics/EPIC-270.md), 0.2 in [EPIC-271](../epics/EPIC-271.md), 0.3 in [EPIC-272](../epics/EPIC-272.md) and 0.4 in
 > [EPIC-273](../epics/EPIC-273.md): Phase 0 is complete. From Phase 1: 1.1 in [EPIC-274](../epics/EPIC-274.md), 1.2 in
-> [EPIC-275](../epics/EPIC-275.md) and 1.3 in [EPIC-276](../epics/EPIC-276.md).
+> [EPIC-275](../epics/EPIC-275.md), 1.3 in [EPIC-276](../epics/EPIC-276.md) and 1.4 in [EPIC-277](../epics/EPIC-277.md).
 > Reviewed at commit `a1e2d0b09`, after EPIC-252 to EPIC-269 fixed the [first round](code-review-2026-12-21.md). Line numbers in the area
 > reports drift; search by symbol when they no longer match.
 
@@ -122,7 +122,8 @@ Each line is about one epic. Effort is the agents' estimate: S under half a day,
 - **1.2 Documents and archives: done** in [EPIC-275](../epics/EPIC-275.md): CORE2-2, CORE2-3, with CORE2-B2, B4, B6, B7 and NAV2-B3. Also
   CORE2-B8, CORE2-B9 and the last sentence of CORE2-4.
 - **1.3 Grid: done** in [EPIC-276](../epics/EPIC-276.md): EDC2-1, with EDC2-B2, B3, B5, B6 and B7. Also EDC2-2 with EDC2-B8, EDC2-B4 and EDC2-B9.
-- **1.4 Trees, links and Git views:** EDT2-2 to EDT2-4, with EDT2-B3 to B12 and MAIN2-B3 to B5.
+- **1.4 Trees, links and Git views: done** in [EPIC-277](../epics/EPIC-277.md): EDT2-2 to EDT2-4, with EDT2-B3 to B12 and MAIN2-B3 to B5. Also small
+  items of the two reports about trees, links, file search and Git.
 - **1.5 Private pages and guests:** BRW2-1 to BRW2-3, SCR2-4, with the open BRW2 bugs and SCR2-B4. Also decision D5: protected media (`mediaKeySystem`) and
   notifications are refused in Tor pages and asked for in Incognito (`permission-policy-service.ts`; no bug entry covers it). Also what EPIC-271
   left: a new page of a *deleted* proxied profile opens on the direct route; open pages of a deleted profile stay open.
@@ -213,9 +214,9 @@ in the order of section 5.
 | [BED-B1](code-review-2026-12-24/14-board-editor.md) | High | Fixed (EPIC-271) | older | `persephone.content.open()` ignores the "internet only" permission and the private session of a link |
 | [MAIN2-B1](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | An open file is no longer watched after its folder was deleted and made again |
 | [MAIN2-B2](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | A damaged or locked `config.json` stops Persephone from starting |
-| [MAIN2-B3](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | Excluding a folder in file search also skips folders whose name ends the same way |
-| [MAIN2-B4](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | The Git history is broken when the user has `log.showSignature` on |
-| [MAIN2-B5](code-review-2026-12-24/01-main-services.md) | Medium | CONFIRMED | older | Git loses the user's SSH and credential program |
+| [MAIN2-B3](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-277) | older | Excluding a folder in file search also skips folders whose name ends the same way |
+| [MAIN2-B4](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-277) | older | The Git history is broken when the user has `log.showSignature` on |
+| [MAIN2-B5](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-277) | older | Git loses the user's SSH and credential program |
 | [MAIN2-B6](code-review-2026-12-24/01-main-services.md) | Medium | Fixed (EPIC-270) | older | A window recording is deleted when its last step fails |
 | [MAIN2-B7](code-review-2026-12-24/01-main-services.md) | Medium | PLAUSIBLE | older | A network folder that goes away is not watched again, or slows the window |
 | [PLAT2-B1](code-review-2026-12-24/02-board-platform.md) | Medium | CONFIRMED | older | Heavy output while a terminal re-attaches ends the shell |
@@ -257,11 +258,11 @@ in the order of section 5.
 | [EDC2-B4](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | A remote image page shows a broken picture after a restart, although its copy is in the cache |
 | [EDC2-B5](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | new | A new row in a list of plain values is saved as an object |
 | [EDC2-B6](code-review-2026-12-24/08-editors-content.md) | Medium | Fixed (EPIC-276) | older | One cell edit still changes text the user did not touch |
-| [EDT2-B3](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | older | File Search results cannot be collapsed after the search has finished |
-| [EDT2-B4](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED; copy half fixed (EPIC-270) | older | Folders that are links are shown as files, and stop a copy in the middle |
-| [EDT2-B5](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | new | Dropping files on a folder in a Mneme tree fails with "could not list" |
-| [EDT2-B6](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | older | Git Diff keeps showing the old "Staged" and "HEAD" text after stage or commit |
-| [EDT2-B7](code-review-2026-12-24/09-editors-tools.md) | Medium | CONFIRMED | older | Picking a parent category in the link dialog creates a folder without a name |
+| [EDT2-B3](code-review-2026-12-24/09-editors-tools.md) | Medium | Fixed (EPIC-277) | older | File Search results cannot be collapsed after the search has finished |
+| [EDT2-B4](code-review-2026-12-24/09-editors-tools.md) | Medium | Fixed (EPIC-270, EPIC-277) | older | Folders that are links are shown as files, and stop a copy in the middle |
+| [EDT2-B5](code-review-2026-12-24/09-editors-tools.md) | Medium | Fixed (EPIC-277) | new | Dropping files on a folder in a Mneme tree fails with "could not list" |
+| [EDT2-B6](code-review-2026-12-24/09-editors-tools.md) | Medium | Fixed (EPIC-277) | older | Git Diff keeps showing the old "Staged" and "HEAD" text after stage or commit |
+| [EDT2-B7](code-review-2026-12-24/09-editors-tools.md) | Medium | Fixed (EPIC-277) | older | Picking a parent category in the link dialog creates a folder without a name |
 | [UI2-B1](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | A dialog taller than the window loses its title and its buttons |
 | [UI2-B2](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Typing in a Select keeps the old highlight, so Enter picks another row or nothing |
 | [UI2-B3](code-review-2026-12-24/10-uikit-shell.md) | Medium | CONFIRMED | older | Checkbox cannot be used with the keyboard and has no role |
@@ -342,11 +343,11 @@ in the order of section 5.
 | [EDC2-B8](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | older | Switching to an editor that loads the file itself does not check anything after the wait |
 | [EDC2-B9](code-review-2026-12-24/08-editors-content.md) | Low | Fixed (EPIC-276) | older | Markdown search loses the current match when the number of matches stays the same |
 | [EDC2-B10](code-review-2026-12-24/08-editors-content.md) | Low | PLAUSIBLE | older | The Image Viewer never shows a changed image file |
-| [EDT2-B8](code-review-2026-12-24/09-editors-tools.md) | Low | CONFIRMED | older | A saved link to a folder cannot be opened from the Collections tree |
-| [EDT2-B9](code-review-2026-12-24/09-editors-tools.md) | Low | CONFIRMED | older | Imported links appear in reverse order |
-| [EDT2-B10](code-review-2026-12-24/09-editors-tools.md) | Low | CONFIRMED | older | In a collection that was never saved, links cannot be dragged to a category |
-| [EDT2-B11](code-review-2026-12-24/09-editors-tools.md) | Low | CONFIRMED | older | Two windows overwrite each other's folder view modes |
-| [EDT2-B12](code-review-2026-12-24/09-editors-tools.md) | Low | CONFIRMED | older | Delete in a filtered tree also deletes selected rows that the filter hides |
+| [EDT2-B8](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | A saved link to a folder cannot be opened from the Collections tree |
+| [EDT2-B9](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | Imported links appear in reverse order |
+| [EDT2-B10](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | In a collection that was never saved, links cannot be dragged to a category |
+| [EDT2-B11](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | Two windows overwrite each other's folder view modes |
+| [EDT2-B12](code-review-2026-12-24/09-editors-tools.md) | Low | Fixed (EPIC-277) | older | Delete in a filtered tree also deletes selected rows that the filter hides |
 | [UI2-B6](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | The suggestion list of tag and category fields does not follow the highlight |
 | [UI2-B7](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Shift+Tab leaves a dialog when the dialog itself has the focus |
 | [UI2-B8](code-review-2026-12-24/10-uikit-shell.md) | Low | CONFIRMED | older | Popovers and the Menu Bar do not give the keyboard back |
@@ -416,9 +417,9 @@ in the order of section 5.
 | [SCR2-4](code-review-2026-12-24/07-scripting-agent-surface.md) | P2 | M | Dialogs and notifications know the page that raised them |
 | [EDC2-1](code-review-2026-12-24/08-editors-content.md) | P2 | M | Write the rows nobody touched from their source text - **done (EPIC-276)** |
 | [EDC2-2](code-review-2026-12-24/08-editors-content.md) | P2 | S | One owner for "install the new editor after a wait" - **done (EPIC-276)** |
-| [EDT2-2](code-review-2026-12-24/09-editors-tools.md) | P2 | S | One kind of target path for a drop |
-| [EDT2-3](code-review-2026-12-24/09-editors-tools.md) | P2 | S | In a link tree, only a category is a directory |
-| [EDT2-4](code-review-2026-12-24/09-editors-tools.md) | P2 | S | Finish EDT-5: one projection in `TreeProviderViewModel` |
+| [EDT2-2](code-review-2026-12-24/09-editors-tools.md) | P2 | S | One kind of target path for a drop - **done (EPIC-277)** |
+| [EDT2-3](code-review-2026-12-24/09-editors-tools.md) | P2 | S | In a link tree, only a category is a directory - **done (EPIC-277)** |
+| [EDT2-4](code-review-2026-12-24/09-editors-tools.md) | P2 | S | Finish EDT-5: one projection in `TreeProviderViewModel` - **done (EPIC-277)** |
 | [UI2-1](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Popovers and the Menu Bar join the overlay focus owner, and a popover knows its own anchor |
 | [UI2-2](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | One dropdown field for `Select` and `MultiSelect`; delete `Autocomplete` |
 | [UI2-3](code-review-2026-12-24/10-uikit-shell.md) | P2 | M | Split `PageTabView` (UI-8, still valid) |

@@ -425,7 +425,7 @@ The panel is assembled from a container plus three header-less segment bodies:
 
 **Reads.** The three submodels extend `GitRepoModel` (`components/git-tree/`), which owns the settings and probe gate, drops overtaken answers and holds the error state; a subclass says only how to load and what "empty" is. A failed read keeps the last lists of the same repository and sets `error`, which each surface (Changes, Branches / Tags, history, Diff tab, Revisions) shows as one line (`git-read-error-line.ts`) until the next good read, with no toast. Normal states (no repository, no commits, detached HEAD, no upstream) are not errors. The history model remembers how much was asked for, so reload, "Load more" and "Load all" are one request for that amount; a watcher read passes the listed history's `refsKey`, and an `unchanged` answer writes nothing, so selection and scroll position stay.
 
-**Working-copy Git (main).** Every command goes through `runWorkingCopy` (`main/git/git-runner.ts`): only exit code 0 is success, and a caller accepts a normal "no" by its code (`acceptExit`), never by a blanket `catch`. Path lists are built only by `withPaths` (literal pathspecs after `--`). Reads parse NUL-separated output; status, refs, log and commit-file results carry `error` when Git could not be read.
+**Working-copy Git (main).** Every command goes through `runWorkingCopy` (`main/git/git-runner.ts`): only exit code 0 is success, and a caller accepts a normal "no" by its code (`acceptExit`), never by a blanket `catch`. Path lists are built only by `withPaths` (literal pathspecs after `--`). Reads parse NUL-separated output; status, refs, log and commit-file results carry `error` when Git could not be read. Every command gets fixed `-c` settings for the display options that would change what the parsers read, and Git keeps the user's SSH and password programs from the environment (`connection-environment.ts`), redacted in `GitFailure`. Catalog Git keeps none of those.
 
 **Multiple repos coexist.** Opening a second repo's `.git` creates a second `GitTreeEditorModel`, so the page shows one panel per repo (distinct composite keys — see §5a). Each header leads with the repository name (`model.repoName`) rendered as an outlined `Tag` badge — mirroring the Git Tree editor toolbar — to disambiguate.
 
@@ -433,7 +433,16 @@ The panel is assembled from a container plus three header-less segment bodies:
 
 **Commit-graph row context menu.** Right-clicking a commit row in the graph offers the same "Switch to …" actions as the Branches segment plus **"Create branch here…"** (`createBranchAt` → name prompt → `git switch -c <name> <commit>`, creating + checking out a branch at that commit; invalid/duplicate names toast). Single-commit only — disabled on a multi-row selection.
 
-**Visibility-aware refresh.** A recursive `DirectoryWatcher` on the repo root (debounced 500 ms, started in `syncGitTree()`, disposed in `dispose()`; always-on under `git.enabled`) drives `onRepoChanged()` on any repo change — including edits, staging, commits, and checkouts (the watch covers `.git`). It and the full `refresh()` reload `changes` and the **currently-visible** surfaces and mark the others stale (the watcher's reload waits for a running read and keeps an unmoved history); a stale surface reloads lazily when next revealed. Visibility is segment-aware: the `changes` submodel counts as visible only when the panel is expanded **and** the `Changes` segment is active; the `branches` submodel (shared by `Branches` and `Tags`) only when one of those segments is active. Switching segments (`setGitPanelTab`) and expanding the panel (`onPanelExpanded`) both reload the now-active segment's submodel if it went stale while hidden. To keep the watch loop-free, the reads (`git status`, `git for-each-ref`) run with `GIT_OPTIONAL_LOCKS=0` (`main/git/git-runner.ts`) so they never rewrite `.git/index` and re-trigger the watcher.
+**Visibility-aware refresh.** A `GitRepoWatch` (`api/git-repo-watch.ts`: recursive, debounced 500 ms, off without
+`git.enabled`) on the repo root, set in `syncGitTree()` and disposed in `dispose()`, drives `onRepoChanged()` on any repo change — including edits, staging, commits, and checkouts (the watch covers `.git`). It and the full `refresh()` reload `changes` and the **currently-visible** surfaces and mark the others stale (the watcher's reload waits for a running read and keeps an unmoved history); a stale surface reloads lazily when next revealed. Visibility is segment-aware: the `changes` submodel counts as visible only when the panel is expanded **and** the `Changes` segment is active; the `branches` submodel (shared by `Branches` and `Tags`) only when one of those segments is active. Switching segments (`setGitPanelTab`) and expanding the panel (`onPanelExpanded`) both reload the now-active segment's submodel if it went stale while hidden. To keep the watch loop-free, the reads (`git status`, `git for-each-ref`) run with `GIT_OPTIONAL_LOCKS=0` (`main/git/git-runner.ts`) so they never rewrite `.git/index` and re-trigger the watcher.
+
+#### The Git Diff follows the repository
+
+`FileDiffEditor.refresh()` reads `hasStaged`, the commit list and the moving revisions (`staged`, `head`) again. The
+History panel's Refresh, `openChangeDiff` on the diff that is already shown, and a `GitRepoWatch` on
+`GitRepoInfo.commonDir` call it. That folder holds the index and refs, also for a submodule or linked worktree. A
+chosen commit stays; the default left side follows the staged state while the right side is Unstaged. A side of a
+renamed file carries its old `path` in `RevSel`.
 
 #### `Branches` / `Tags` segments (`GitRefsView`)
 
@@ -717,10 +726,20 @@ and Rename go through `resolveNewChild`, which never replaces an existing item; 
 items that already sit in the target folder are left out (`itemsToBring`, `isAlreadyInFolder` in
 `api/copy-files.ts`).
 
+**Shown selection** (tree and folder page) — an action takes only rows that are rendered now: in the filtered tree
+and with every ancestor open (`selectedNodes`, `selectionItems()`). A hidden row stays selected and is left alone.
+The delete question names the items it takes. The tree publishes every new tree or view of it through one
+`publish`, which projects filter and expansion, prunes the selection and reconciles folder watches.
+
+**Links on disk.** `FileTreeProvider` asks a symbolic link or junction for its target asynchronously, with a time
+limit; a link to a folder is a directory item with `isLink`, a broken or unanswered one a file row. Deleting a link
+removes the link only. Walks do not follow links: transfer skips a directory link, copy and file search skip links.
+
 **Link trees** expose `TreeLinkCapability` (`treeLinkCapability(provider)`): their items are links, not files,
 so delete and move take the item (two links can share an href). The policy offers no New File, and
-`policy.canDeleteItem(item)` refuses a category (`isLinkCategory`). `LinkCollection` owns the data rules
-(`isInCategory`, `movedCategoryPath`); `LinkEditor` asks the user before a category move.
+`policy.canDeleteItem(item)` refuses a category. Only a category has `isDirectory: true` in a link tree: a saved
+link to a folder is one link with `icon: "folder"` (`linkAsItem`, `pointsToFolder`). `LinkCollection` owns the data
+rules (`normalizeCategory`, `isInCategory`, `movedCategoryPath`); `LinkEditor` asks the user before a category move.
 
 What the gate turns on:
 
@@ -741,8 +760,7 @@ What the gate turns on:
   and Teams accept it. A native drag dropped back inside any Persephone window re-enters as an
   ordinary OS file drop, so one gesture serves external and internal targets alike.
 
-Only *visible* items participate: rows hidden by the search filter are excluded from every plural
-action, and the selection is pruned so an item inside a selected folder is never acted on twice.
+Only *visible* items participate, and an item inside a selected folder is never acted on twice.
 
 **Live refresh.** The page subscribes to the provider's optional `watch(callback)` and re-lists on
 each tick, so it tracks changes made anywhere else — the Explorer tree beside it, another window,

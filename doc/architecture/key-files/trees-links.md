@@ -27,9 +27,9 @@ Tree providers, Explorer, file lists, link editor, archive and folder pages. Des
 | Tree live source (resolves the owned, page-independent source and its transfer capability for clipboard and drop actions, with caller-chosen unavailable wording) | `/src/renderer/components/tree-provider/tree-live-source.ts` |
 | New name in a tree folder (`resolveNewChild`: the one rule for New File, New Folder and Rename, valid and not taken; a case-only rename is not a clash) | `/src/renderer/components/tree-provider/tree-provider-path.ts` |
 | Native provider-tree and folder-content views: hover changes, selection predicate, secondary row content, CategoryView | `/src/renderer/components/tree-provider/TreeProviderView.ts`, `/src/renderer/components/tree-provider/CategoryView.ts` |
-| Tree plural selection (`selectedValues`, `operationItems`, `dragItemsFor`); nested items are pruned before every plural action | `/src/renderer/components/tree-provider/TreeProviderViewModel.ts` |
+| Tree plural selection (`selectedValues`, `selectedNodes`: only rendered rows, `dragItemsFor`); nested items are pruned before every plural action | `/src/renderer/components/tree-provider/TreeProviderViewModel.ts` |
 | Accepted tree provider tracker: follows the board that owns a provider type and reports owner changes, for Explorer, folder pages and watches | `/src/renderer/content/tree-providers/accepted-tree-provider-tracker.ts` |
-| File tree provider (filesystem listing, shared root/child folder presentation, click-time folder-editor resolution, and watch classification) | `/src/renderer/content/tree-providers/FileTreeProvider.ts` |
+| File tree provider (filesystem listing, folder presentation and folder-editor resolution, watch classification); a link to a folder is a folder item with `isLink` | `/src/renderer/content/tree-providers/FileTreeProvider.ts` |
 | Mneme link traits (`MnemeLink`: `LINK` + `FILE_LINK`) | `/src/renderer/content/tree-providers/mnemeLinkTraits.ts` |
 | Mneme tree provider (browse a root like a filesystem; create/rename, delete to Recycle Bin; drag-drop import) | `/src/renderer/content/tree-providers/MnemeTreeProvider.ts` |
 | Parent `..` row rules (`parentRowFor`, `isParentRowOf`) and local file name rules (`assertLocalEntryName`) | `/src/renderer/content/tree-providers/parent-row.ts`, `/src/renderer/content/tree-providers/local-entry-name.ts` |
@@ -39,11 +39,12 @@ Tree providers, Explorer, file lists, link editor, archive and folder pages. Des
 | Cross-tree copy/move engine (entry point and owner; per-call phases in `TransferRun`; per-file content copy in `copyPipeContent`; public types and helpers in the model file) | `/src/renderer/content/tree-providers/TreeTransfer.ts`, `/src/renderer/content/tree-providers/TransferRun.ts`, `/src/renderer/content/tree-providers/copy-pipe-content.ts`, `/src/renderer/content/tree-providers/tree-transfer-model.ts` |
 | Archive editor view (native page toolbar and archive content surface) | `/src/renderer/editors/archive/ArchiveEditorView.ts` |
 | Category editor view (native page toolbar and provider-backed category surface) | `/src/renderer/editors/category/CategoryEditor.ts` |
+| Folder view modes: inheritance from parent folders, `folderViewMode.json` shared between windows, unknown modes ignored | `/src/renderer/editors/category/FolderViewModeService.ts` |
 | Board tree page opening and descriptor identity (validates caller ownership, reuses matching Explorer pages, and restores board tree roots) | `/src/renderer/editors/explorer/board-tree-pages.ts`, `/src/renderer/content/tree-providers/tree-provider-identity.ts` |
 | Explorer model's file-tree provider, navigation state, search state, listing/open operations, and tree-host trait | `/src/renderer/editors/explorer/ExplorerEditorModel.ts` |
 | Explorer provisioning for a page (`toggleNavigator`): auto-init beside a required sidebar, root folder from panel editors or board page | `/src/renderer/editors/explorer/page-explorer.ts` |
 | Native Explorer Search panel (vanilla secondary view over `FileSearchView`) | `/src/renderer/editors/explorer/SearchSecondaryView.ts` |
-| Link editor data owner: parse and serialize, collections, filtering, view modes, pins, mutations (`isInCategory`, `movedCategoryPath`) | `/src/renderer/editors/link-editor/link-collection.ts` |
+| Link editor data owner: parse, serialize, filtering, view modes, pins, mutations, category form (`normalizeCategory`), a link as trees and drags see it (`linkAsItem`) | `/src/renderer/editors/link-editor/link-collection.ts` |
 | Link editor folder scan and duplicate-aware import | `/src/renderer/editors/link-editor/link-importer.ts` |
 | Link editor model lifecycle (host-backed structured data, pending-serialize dirty state, release and host-extraction flushes) | `/src/renderer/editors/link-editor/LinkEditor.ts` |
 | Native link editor page composition, body, and chrome (list/tiles switching, pinned links, and tooltip content) | `/src/renderer/editors/link-editor/LinkEditorView.ts`, `/src/renderer/editors/link-editor/LinkBody.ts`, `/src/renderer/editors/link-editor/PinnedLinksPanelView.ts` |

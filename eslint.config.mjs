@@ -311,7 +311,6 @@ const platformChecks = {
     "src/main/windows/window-platform-policy.ts": { max: 3, reason: "The policy table itself: Linux compositors restrict window positioning and ready-to-show." },
     "src/main/app/main-setup.ts": { max: 1, reason: "window-all-closed quits except on macOS (Electron convention)." },
     "src/main/git/git-binary.ts": { max: 11, reason: "One owner of the bundled Git layout: cmd/git.exe plus MSYS ucrt64 PATH on Windows, bin/git plus GIT_CONFIG_SYSTEM / GIT_TEMPLATE_DIR on Linux, x64 win32 or linux bundles only." },
-    "src/renderer/components/tree-provider/os-clipboard.ts": { max: 2, reason: "Linux re-reads clipboard file paths because the clipboard file-copy flag has no effect there." },
     "src/renderer/api/settings/external-executable-settings.ts": { max: 1, reason: "The renderer's platform-keyed text table for the Tor, VLC and terminal settings (platformKey): the one ternary for them (US-2385)." },
     "src/renderer/editors/board/board-shortcut.ts": { max: 1, reason: "Linux uses a custom save dialog (linux-board-shortcut-options.ts) because .desktop files need a name and location choice; Windows uses the native save dialog." },
     "src/renderer/editors/browser/BrowserEditor.ts": { max: 1, reason: "Windows needs a configured tor.exe (existence check); Linux resolves Tor from PATH." },
@@ -957,6 +956,10 @@ export default tseslint.config(
                 {
                     selector: "CallExpression[callee.property.name='rmSync']:has(Property[key.name='recursive'])",
                     message: "Recursive rmSync follows junctions in Electron. Use fs.removeDir or fs.promises.rm.",
+                },
+                {
+                    selector: "CallExpression[callee.name='require'][arguments.0.value='original-fs']",
+                    message: "The production build cannot resolve original-fs. Import originalFs from core/utils/original-fs.",
                 },
             ],
         },

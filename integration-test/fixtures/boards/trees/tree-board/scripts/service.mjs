@@ -58,6 +58,8 @@ function waitForRelease(signal) {
 }
 
 function hrefFor(connection, path) {
+    // `opaque` hrefs are not path-shaped: a folder's href is no prefix of its children's.
+    if (connection === "opaque") return `testtree://opaque/~${encodeURIComponent(path)}`;
     const encodedPath = path.split("/").map((part) => encodeURIComponent(part)).join("/");
     return `testtree://${encodeURIComponent(connection)}${encodedPath}`;
 }
@@ -66,6 +68,7 @@ function pathFromUrl(value) {
     const url = new URL(value);
     if (url.protocol !== "testtree:") throw new Error("tree-test-invalid-href");
     const connection = decodeURIComponent(url.hostname);
+    if (connection === "opaque" && url.pathname.startsWith("/~")) return { connection, path: decodeURIComponent(url.pathname.slice(2)) };
     const path = url.pathname.split("/").map((part) => decodeURIComponent(part)).join("/") || "/";
     return { connection, path };
 }
@@ -104,7 +107,7 @@ function createSeed() {
 }
 
 function treeFor(connection) {
-    if (connection === "ro" || connection === "b" || connection === "a") {
+    if (connection === "ro" || connection === "b" || connection === "a" || connection === "opaque") {
         if (!connections.has(connection)) connections.set(connection, createSeed());
         return connections.get(connection);
     }

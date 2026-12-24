@@ -12,12 +12,11 @@ import { app } from "../../api/app";
 import { api } from "../../../ipc/renderer/api";
 import { git } from "../../api/git";
 import { ui } from "../../api/ui";
-import { settings } from "../../api/settings/settings";
 import { createLinkData } from "../../../shared/link-data";
 import { fpBasename, fpJoin } from "../../core/utils/file-path";
 import { toForwardSlashPath } from "../../../shared/platform";
 import { toClipboard } from "../../api/clipboard";
-import { DirectoryWatcher } from "../../api/file-watcher";
+import { GitRepoWatch } from "../../api/git-repo-watch";
 import { decodeGitTreeLink, encodeGitTreeLink } from "../../content/git-tree-link";
 import type { GitFileChange, GitSwitchTarget, GitPullOptions } from "../../../ipc/git-ipc";
 import type { ILinkDiffRevision } from "../../api/types/io.link-data";
@@ -122,8 +121,7 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
      *  checkouts all trigger a debounced `refresh()`. Loop-safe: `refresh()` only
      *  reads (`git log` + `--no-optional-locks` status), so it never writes back
      *  into the tree it's watching. */
-    private repoWatcher: DirectoryWatcher | undefined;
-    private watchedRoot: string | undefined;
+    private readonly repoWatch = new GitRepoWatch(() => this.onRepoChanged(), "git tree");
 
     /** Absolute path of an in-flight `openChangeDiff` navigation. A
      *  double-click fires two single clicks; the 2nd lands before the async
@@ -406,19 +404,7 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
         void this.changes.reload();
         this.branches.configure(repoRoot);
         void this.branches.reload();
-        this.startWatching();
-    }
-
-    /** Start (or re-point) the repo-root auto-refresh watcher. Always-on
-     *  whenever git is enabled and a repoRoot is set. Idempotent — keeps the
-     *  existing watcher when the root is unchanged; re-creates it when it changes. */
-    private startWatching(): void {
-        const repoRoot = this.state.get().repoRoot;
-        if (!settings.get("git.enabled") || !repoRoot) return;
-        if (this.repoWatcher && this.watchedRoot === repoRoot) return;
-        this.repoWatcher?.dispose();
-        this.watchedRoot = repoRoot;
-        this.repoWatcher = new DirectoryWatcher(repoRoot, this.onRepoChanged, 500, "git tree");
+        this.repoWatch.watch(repoRoot || undefined);
     }
 
     /** Tree body visible ⟺ the Git Tree is the page's main editor. */
@@ -511,7 +497,7 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
      *  link pipeline (`diffFrom`/`diffTo`) and is consumed only when the fresh
      *  File Diff editor mounts. Accepted limitation: when the file's diff is
      *  already this page's main editor, the same-file early-return below makes a
-     *  repeat click a no-op (it won't re-switch the comparison). */
+     *  repeat click only refresh that diff (it won't re-switch the comparison). */
     openChangeDiff(change: GitFileChange, list: "unstaged" | "staged"): void {
         const repoRoot = this.state.get().repoRoot;
         if (!repoRoot || !this.page) return;
@@ -524,6 +510,7 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
         // Skip redundant navigation. The file's diff is already the
         // page's main editor → nothing to do (also covers slow repeat clicks).
         if (norm(this.page.mainEditor?.getNavigatorTarget?.()?.filePath) === norm(absPath)) {
+            this.page.mainEditor?.refreshDiff?.();
             return;
         }
         // A navigation to this same path is already in flight → ignore the
@@ -531,7 +518,8 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
         // navigation has swapped the main editor — otherwise the diff blinks).
         if (norm(this.diffNavInFlight) === norm(absPath)) return;
         const diffFrom: ILinkDiffRevision | undefined =
-            list === "staged" ? { kind: "head" } : undefined;
+            // A staged rename has nothing under its new name in HEAD.
+            list === "staged" ? { kind: "head", ...(change.oldPath ? { path: change.oldPath } : {}) } : undefined;
         const diffTo: ILinkDiffRevision | undefined =
             list === "staged" ? { kind: "staged" } : undefined;
         this.diffNavInFlight = absPath;
@@ -599,7 +587,7 @@ export class GitTreeEditorModel extends EditorModel<GitTreeEditorState> {
     }
 
     async dispose(): Promise<void> {
-        this.repoWatcher?.dispose();
+        this.repoWatch.dispose();
         this.gitTree.dispose();
         this.changes.dispose();
         this.branches.dispose();

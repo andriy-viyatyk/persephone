@@ -3,6 +3,7 @@
  * History and commit content are in `working-copy-log.ts`, changes in `working-copy-mutations.ts`.
  * No function throws.
  */
+import path from "node:path";
 import type { GitAheadBehind, GitFileChange, GitIdentity, GitRefs, GitRepoInfo, GitStatusResult } from "../../ipc/git-ipc";
 import { errMessage } from "../../shared/utils";
 import { requireNulList } from "./git-output";
@@ -19,9 +20,11 @@ async function headRef(dir: string, short: boolean): Promise<string | undefined>
 /** The repo root and branch ("HEAD" when detached) of a directory; null when it is in no repository. */
 export async function detectRepo(dir: string): Promise<GitRepoInfo | null> {
     try {
-        const root = (await read(dir, ["rev-parse", "--show-toplevel"])).trim();
-        if (!root) return null;
-        return { root, branch: await headRef(dir, true) ?? "HEAD" };
+        const [root, commonDir] = (await read(dir, ["rev-parse", "--show-toplevel", "--git-common-dir"]))
+            .split("\n").map((line) => line.trim());
+        if (!root || !commonDir) return null;
+        // Relative to `dir` when Git is run from a subfolder.
+        return { root, branch: await headRef(dir, true) ?? "HEAD", commonDir: path.resolve(dir, commonDir) };
     } catch {
         return null; // There is no error channel: callers treat every failure as "no repository".
     }

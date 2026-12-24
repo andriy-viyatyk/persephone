@@ -29,6 +29,7 @@ export interface IFolderViewEditor {
     readonly sourceUrl: string | undefined;
     readonly rootPath: string | undefined;
     readonly categoryPath: string | undefined;
+    /** The href of the item last opened or navigated to; not the set of selected rows. */
     readonly selectedHref: string | undefined;
     /**
      * Below the provider root the list starts with a ".." row (href = the parent folder; openItem on it

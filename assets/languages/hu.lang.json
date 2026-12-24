@@ -1235,6 +1235,7 @@
       "one": "Az elem már ebben a mappában van.",
       "other": "Az elemek már ebben a mappában vannak."
     },
+    "menus.linkTooltip": "{path} (hivatkozás)",
     "menus.moveSourceKept": "A(z) „{name}” nem lett eltávolítva a helyéről, mert nem minden került át belőle.",
     "menus.moveToRecycleBin": "Áthelyezés a Lomtárba",
     "menus.moveToTrash": "Áthelyezés a Kukába",
@@ -3570,6 +3571,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

@@ -1275,6 +1275,7 @@
       "many": "Elementy są już w tym folderze.",
       "other": "Elementy są już w tym folderze."
     },
+    "menus.linkTooltip": "{path} (łącze)",
     "menus.moveSourceKept": "Folder „{name}” nie został usunięty ze swojego miejsca, ponieważ nie przeniesiono całej jego zawartości.",
     "menus.moveToRecycleBin": "Przenieś do Kosza",
     "menus.moveToTrash": "Przenieś do kosza",
@@ -3682,6 +3683,7 @@
     "menus.deleteCount": "9ba5e614",
     "menus.deleteItemConfirmation": "a39a0b7b",
     "menus.itemsAlreadyInFolder": "0a9e86fe",
+    "menus.linkTooltip": "f1c88b57",
     "menus.moveSourceKept": "dee793b7",
     "menus.moveToRecycleBin": "1e65f311",
     "menus.moveToTrash": "a036661b",

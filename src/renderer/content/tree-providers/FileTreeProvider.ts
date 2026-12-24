@@ -15,6 +15,8 @@ import type { PathWatchBatch } from "../../../ipc/api-types";
 import { subscribe } from "../../api/path-watch";
 import { api } from "../../../ipc/renderer/api";
 import { fs } from "../../api/fs";
+import { originalFs } from "../../core/utils/original-fs";
+import { withTimeout } from "../../core/utils/utils";
 import { fpBasename, fpDirname, fpIsInside, fpJoin, fpNormalizeForCompare, isArchivePath, isAsarPath } from "../../core/utils/file-path";
 import { isKeyInside } from "../../../shared/path-containment";
 import { toForwardSlashPath } from "../../../shared/platform";
@@ -28,6 +30,9 @@ import type { ClassifiedTreeWatchBatch, TransferEntry, TransferNodeKind, TreeTra
 // coding-style.md exceptions alongside FileProvider.
 const nodefs = require("fs") as typeof import("fs");
 const path = require("path") as typeof import("path");
+
+/** A link whose target does not answer in this time is shown as a file. */
+const LINK_STAT_TIMEOUT_MS = 2000;
 
 const IMAGE_EXTENSIONS = new Set([
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".svg",
@@ -121,15 +126,26 @@ export class FileTreeProvider implements ITreeProvider {
         return this.listStrict(dirPath);
     }
 
-    private listStrict(dirPath: string): ITreeProviderItem[] {
+    /**
+     * A link (symbolic link or junction) to a folder is a folder: `Dirent` says neither, so the links are asked
+     * for their target, all at once and never synchronously (a target on a dead share would block the window).
+     */
+    private async listStrict(dirPath: string): Promise<ITreeProviderItem[]> {
         const entries = nodefs.readdirSync(dirPath, { withFileTypes: true });
+        const linkFolders = new Set<string>();
+        await Promise.all(entries.filter((entry) => entry.isSymbolicLink()).map(async (entry) => {
+            // Unpatched: Electron reports an .asar file as a folder.
+            const target = originalFs.promises.stat(path.join(dirPath, entry.name)).then((s) => s.isDirectory());
+            if (await withTimeout(target, LINK_STAT_TIMEOUT_MS, false)) linkFolders.add(entry.name);
+        }));
 
         const folders: ITreeProviderItem[] = [];
         const files: ITreeProviderItem[] = [];
 
         for (const entry of entries) {
             const fullPath = path.join(dirPath, entry.name);
-            const isDir = entry.isDirectory();
+            const isLink = entry.isSymbolicLink();
+            const isDir = entry.isDirectory() || linkFolders.has(entry.name);
 
             if (isDir) {
                 folders.push({
@@ -138,6 +154,7 @@ export class FileTreeProvider implements ITreeProvider {
                     category: dirPath,
                     tags: [],
                     isDirectory: true,
+                    ...(isLink ? { isLink: true } : {}),
                     ...folderPresentation(fullPath),
                 });
             } else {
@@ -148,6 +165,7 @@ export class FileTreeProvider implements ITreeProvider {
                     category: dirPath,
                     tags: ext ? [ext] : [],
                     isDirectory: false,
+                    ...(isLink ? { isLink: true } : {}),
                     imgSrc: IMAGE_EXTENSIONS.has(ext) ? fullPath : undefined,
                 });
             }
@@ -181,7 +199,7 @@ export class FileTreeProvider implements ITreeProvider {
     }
 
     private async listTransferChildren(folderPath: string): Promise<TransferEntry[]> {
-        const links = this.listStrict(folderPath);
+        const links = await this.listStrict(folderPath);
         const entries: TransferEntry[] = [];
         for (const link of links) {
             const itemPath = this.transfer.pathForLink(link);

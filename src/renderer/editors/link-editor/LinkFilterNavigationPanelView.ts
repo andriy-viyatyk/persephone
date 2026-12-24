@@ -137,7 +137,7 @@ export class LinkFilterNavigationPanelView extends VanillaView<LinkFilterNavigat
     private readonly applyState = (state: NavigationState): void => {
         const items = state.selectedKey
             ? this.props.strategy.itemsFor(this.props.editor, state.selectedKey)
-            : state.links.filter((item) => !item.isDirectory);
+            : state.links;
         this.syncBottom(items, state.selectedLinkId, state.allTags);
         this.scrollSelected(items, state.selectedLinkId);
     };

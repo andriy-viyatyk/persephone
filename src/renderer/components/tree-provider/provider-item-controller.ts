@@ -21,7 +21,7 @@ import {
     type ItemMenuActions,
 } from "./item-menus";
 import { hrefKey, sameHref } from "./href-utils";
-import { buildMultiItemMenuItems, pruneNestedItems, pruneProviderItems } from "./plural-actions";
+import { buildMultiItemMenuItems, pruneProviderItems } from "./plural-actions";
 import { deleteItemAction, deleteItemsBatch } from "./delete-actions";
 import { writeBoardTreeClipboard } from "./tree-clipboard";
 import { downloadBoardTreeItems } from "./tree-download-actions";
@@ -214,7 +214,7 @@ export class ProviderItemController {
         const items = this.options.isMultiSelect() && selected.length > 1 && isSelected
             ? selected
             : [item];
-        const targets = pruneNestedItems(items);
+        const targets = this.prunedOrAll(items);
         return this.options.excludeRootFromDrag
             ? targets.filter((target) => !sameHref(target.href, this.options.provider().rootPath))
             : targets;
@@ -266,17 +266,21 @@ export class ProviderItemController {
         }
     };
 
+    /** A menu or a drag keeps the whole set when containment is unknown. */
+    private prunedOrAll(items: ITreeProviderItem[]): ITreeProviderItem[] {
+        try {
+            return pruneProviderItems(this.options.provider(), items);
+        } catch {
+            return items;
+        }
+    }
+
     private multiTargets(item: ITreeProviderItem): ITreeProviderItem[] | null {
         if (!this.options.isMultiSelect()) return null;
         const selected = this.options.getSelectedItems();
         if (selected.length < 2) return null;
         if (!selected.some((selectedItem) => hrefKey(selectedItem.href) === hrefKey(item.href))) return null;
-        let targets: ITreeProviderItem[];
-        try {
-            targets = pruneProviderItems(this.options.provider(), selected);
-        } catch {
-            targets = selected;
-        }
+        const targets = this.prunedOrAll(selected);
         return targets.length > 1 ? targets : null;
     }
 

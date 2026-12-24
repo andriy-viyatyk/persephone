@@ -1,5 +1,5 @@
 import { test } from "../../../lib/context.mjs";
-import { answerInputDialog, chooseTreeMenuItem, openTreeContextMenu } from "../../helpers/sidebar-helpers.mjs";
+import { answerInputDialog, chooseTreeMenuItem, dialogText, openTreeContextMenu } from "../../helpers/sidebar-helpers.mjs";
 import { closeBoardPage, fixtureBoard, openBoardPage, trustFixtureBoard, untrustBoard } from "../../helpers/boards.mjs";
 
 const BOARD = "trees/tree-board";
@@ -215,6 +215,43 @@ export default [
             await closeBoardPage(ctx, board?.id);
             await untrustBoard(ctx, root);
             await untrustBoard(ctx, foreignRoot);
+        }
+    }, { requires: ["launch"] }),
+
+    test("Delete of a board folder and its child asks once", async (ctx) => {
+        const root = fixtureBoard(ctx, BOARD);
+        let board;
+        try {
+            await trustFixtureBoard(ctx, root);
+            board = await openBoardPage(ctx, root);
+            const id = await openTree(ctx, board, "opaque");
+            const tree = `[data-name="page-slot"][data-page-id=${JSON.stringify(id)}] [data-type="tree-provider-view"]`;
+            const rowRef = async (name) => await ctx.waitFor(async (active) => {
+                const snapshot = await active.callText("window.screen.snapshot", [{ interactive: true, root: tree }], { dialog: true });
+                const row = snapshot.split("\n").find((line) => line.includes("treeitem") && line.includes(name));
+                return row?.match(/\bref=(e\d+)\b/)?.[1] ?? null;
+            }, Boolean);
+            const selected = () => ctx.call("window.screen.evaluate",
+                [`() => Array.from(document.querySelectorAll(${JSON.stringify(`${tree} [role="treeitem"][aria-selected="true"]`)})).map((row) => row.innerText.trim())`], { dialog: true });
+
+            await ctx.app.pages[id].panels.explorer.expand("/docs");
+            await ctx.app.window.screen.click({ ref: await rowRef("docs") }, { modifiers: ["Control"] });
+            await ctx.waitFor(selected, (rows) => rows.length === 1);
+            await ctx.app.window.screen.click({ ref: await rowRef("nested") }, { modifiers: ["Control"] });
+            await ctx.waitFor(selected, (rows) => rows.length === 2);
+            await ctx.call("window.screen.evaluate",
+                [`() => document.querySelector(${JSON.stringify(`${tree} [data-name="tree-provider"]`)}).focus()`], { dialog: true });
+            await ctx.call("window.screen.pressKey", ["Delete"], { dialog: true });
+            await ctx.waitFor(() => dialogText(ctx), (text) => text !== "");
+            const question = await dialogText(ctx);
+            ctx.expect(question).not.toContain("2 items");
+            ctx.expect(question).toContain("docs");
+            ctx.expect(question).not.toContain("nested");
+        } finally {
+            await ctx.call("dialogs[0].click", ["Cancel"], { dialog: true }).catch(() => undefined);
+            for (const id of await treePageIds(ctx)) await ctx.app.pages.closePage(id).catch(() => undefined);
+            await closeBoardPage(ctx, board?.id);
+            await untrustBoard(ctx, root);
         }
     }, { requires: ["launch"] }),
 ];

@@ -32,7 +32,6 @@ export interface SearchResultFileRow {
     filePath: string;
     fileName: string;
     matchedLinesCount: number;
-    expanded: boolean;
 }
 
 export interface SearchResultLineRow {
@@ -110,15 +109,25 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
     /** Accumulated result rows — deliberately outside the immer-managed state (see above). */
     private allResults: SearchResultRow[] = [];
 
+    /** Paths of collapsed files; kept by the owner, so it outlives this view. */
+    private readonly collapsedFiles: Set<string>;
+
     private currentSearchId: string | null = null;
     private rootPath: string;
     private onStateChange?: (state: FileSearchState) => void;
 
-    constructor(rootPath: string, savedState?: FileSearchState, onStateChange?: (state: FileSearchState) => void) {
+    constructor(
+        rootPath: string,
+        collapsedFiles: Set<string>,
+        savedState?: FileSearchState,
+        onStateChange?: (state: FileSearchState) => void,
+    ) {
+        // The rows stay out of reactive state: immer would freeze them.
+        const { results = [], ...saved } = savedState ?? {};
         // Restore from saved state or use defaults
         const initial: FileSearchInternalState = savedState
             ? {
-                  ...savedState,
+                  ...(saved as Omit<FileSearchState, "results">),
                   isSearching: false,
                   error: null,
                   filesSearched: 0,
@@ -130,8 +139,9 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
         super(new TComponentState<FileSearchInternalState>(initial));
 
         this.rootPath = rootPath;
+        this.collapsedFiles = collapsedFiles;
         this.onStateChange = onStateChange;
-        this.allResults = savedState?.results ?? [];
+        this.allResults = results;
         this.subscribeToIpc();
     }
 
@@ -157,7 +167,6 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
                     filePath: file.filePath,
                     fileName: fpBasename(file.filePath),
                     matchedLinesCount: file.matches.length,
-                    expanded: true,
                 });
                 // Deduplicate lines by lineNumber (multiple matches on same line → show first)
                 const seenLines = new Set<number>();
@@ -230,7 +239,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
         const searchId = `search-${++searchIdCounter}`;
         this.currentSearchId = searchId;
 
-        this.allResults = [];
+        this.clearRows();
         this.state.update((s) => {
             s.isSearching = true;
             s.error = null;
@@ -297,7 +306,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
             this.sendSearchDebounced();
         } else {
             this.cancelSearch();
-            this.allResults = [];
+            this.clearRows();
             this.state.update((s) => {
                 s.error = null;
                 s.totalMatches = 0;
@@ -326,11 +335,10 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
         }
     };
 
+    /** Another folder was chosen: its results replace these at once. */
     setSearchFolder = (folder: string) => {
         this.state.update((s) => { s.searchFolder = folder; });
-        if (this.state.get().query.trim()) {
-            this.sendSearchDebounced();
-        }
+        this.triggerSearch();
     };
 
     toggleFilters = () => {
@@ -339,6 +347,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
 
     /** Trigger search immediately (Enter key or Refresh button). */
     triggerSearch = () => {
+        this.sendSearchDebounced.cancel();
         if (this.state.get().query.trim()) {
             this.sendSearch();
         }
@@ -346,17 +355,25 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
 
     /** Toggle file row expand/collapse and rebuild filtered view. */
     toggleFileExpanded = (filePath: string) => {
-        const fileRow = this.allResults.find(
-            (r): r is SearchResultFileRow => r.type === "file" && r.filePath === filePath,
-        );
-        if (!fileRow) return;
-        const filteredIndex = this.getFilteredResults().indexOf(fileRow);
-        fileRow.expanded = !fileRow.expanded;
+        const filteredIndex = this.getFilteredResults()
+            .findIndex((row) => row.type === "file" && row.filePath === filePath);
+        if (filteredIndex < 0) return;
+        if (!this.collapsedFiles.delete(filePath)) this.collapsedFiles.add(filePath);
         this.state.update((s) => {
             s.firstChangedRow = filteredIndex;
             s.resultsVersion += 1;
         });
     };
+
+    isExpanded(filePath: string): boolean {
+        return !this.collapsedFiles.has(filePath);
+    }
+
+    /** Drop the rows; the next run opens every file. */
+    private clearRows(): void {
+        this.allResults = [];
+        this.collapsedFiles.clear();
+    }
 
     /** Build filtered result array (collapsed files have their lines removed). */
     getFilteredResults(): SearchResultRow[] {
@@ -367,7 +384,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
         for (const row of results) {
             if (row.type === "file") {
                 filtered.push(row);
-                currentFileExpanded = row.expanded;
+                currentFileExpanded = this.isExpanded(row.filePath);
             } else if (currentFileExpanded) {
                 filtered.push(row);
             }
@@ -377,7 +394,7 @@ export class FileSearchModel extends TModel<FileSearchInternalState> {
 
     clearSearch = () => {
         this.cancelSearch();
-        this.allResults = [];
+        this.clearRows();
         this.state.update((s) => {
             s.query = "";
             s.includePattern = "";

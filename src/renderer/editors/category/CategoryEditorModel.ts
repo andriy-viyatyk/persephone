@@ -10,7 +10,7 @@ import {
     type EditorStateBase,
 } from "../base/EditorModel";
 import { createFolderIconElement } from "../../components/icons/icon-elements";
-import { fpBasename, fpNormalizeForCompare } from "../../core/utils/file-path";
+import { fpBasename, fpIsInside } from "../../core/utils/file-path";
 import { TREE_PROVIDER_HOST_TRAIT } from "../base/tree-provider-host";
 import type { ITreeProviderHost } from "../base/tree-provider-host";
 import { createLinkData } from "../../../shared/link-data";
@@ -79,21 +79,13 @@ function findTreeProviderHost(
     return null;
 }
 
-function pathContainsFolder(rootPath: string, folderPath: string): boolean {
-    const normalizedRoot = fpNormalizeForCompare(rootPath);
-    const normalizedFolder = fpNormalizeForCompare(folderPath);
-    if (normalizedRoot === normalizedFolder) return true;
-    const separator = normalizedRoot.endsWith("/") ? "" : "/";
-    return normalizedFolder.startsWith(normalizedRoot + separator);
-}
-
 /** Build a filesystem Category link that preserves the page's matching tree provider. */
 export function buildFolderCategoryLink(page: IPageHost, anchorFolder: string): ITreeProviderLink {
     for (const editor of page.panelEditors) {
         const host = editor.traits.get(TREE_PROVIDER_HOST_TRAIT);
         if (!host) continue;
         const provider = host.provider;
-        if (!provider || !pathContainsFolder(provider.rootPath, anchorFolder)) continue;
+        if (!provider || !fpIsInside(provider.rootPath, anchorFolder)) continue;
         return {
             type: provider.type,
             url: provider.sourceUrl,
@@ -183,6 +175,8 @@ export class CategoryEditorModel extends EditorModelClass<CategoryEditorModelSta
 
     setViewMode(mode: CategoryViewMode): void {
         const categoryPath = this.categoryPath ?? "";
+        // A load that still runs must not replace the user's choice.
+        this.viewModeGeneration++;
         this.viewModeState.set(mode);
         // A category name of a session-only page comes from private content; it is not saved.
         if (!isSessionOnlyPage(this.page)) void folderViewModeService.setViewMode(categoryPath, mode);

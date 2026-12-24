@@ -14,7 +14,7 @@ const FOLDER_VIEW_MEMBERS: readonly IAiMember[] = [
     { name: "sourceUrl", kind: "property", summary: "Provider source URL." },
     { name: "rootPath", kind: "property", summary: "The provider root (e.g. the workspace folder), not the shown folder." },
     { name: "categoryPath", kind: "property", summary: "The folder currently shown." },
-    { name: "selectedHref", kind: "property", summary: "Selected item href, or undefined." },
+    { name: "selectedHref", kind: "property", summary: "The href of the item last opened or navigated to; not the set of selected rows." },
     {
         name: "items", kind: "property", summary: "IFolderItem[] of the shown folder; below the provider root it starts with a \"..\" row.",
         help: "IFolderItem: { id?, title, href, category, tags, isDirectory, size?, mtime?, imgSrc?, hasSubDirectories?, hasItems?, target?, icon? }. "

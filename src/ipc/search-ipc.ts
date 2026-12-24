@@ -105,8 +105,9 @@ export const defaultSearchableExtensions = [
 ];
 
 // Default exclude patterns — seeds the `search-exclude` setting, which the renderer sends
-// as `excludePatterns` on every request. A plain name excludes any folder with that name;
-// a glob (containing / * ?) is matched against the path relative to the search root.
+// as `excludePatterns` on every request. A plain name (a trailing slash is allowed) excludes folders with
+// exactly that name, without regard to case on Windows, and no files; a glob (containing / * ?) is matched
+// against the path relative to the search root.
 export const defaultExcludePatterns = ["node_modules", ".git"];
 
 // Default max file size (1 MB)

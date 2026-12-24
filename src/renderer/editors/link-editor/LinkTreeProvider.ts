@@ -7,7 +7,7 @@ import type {
     ICategorySegment,
 } from "../../api/types/io.tree";
 import type { TreeLinkCapability } from "../../content/tree-providers/tree-provider-capabilities";
-import { isInCategory } from "./link-collection";
+import { isInCategory, linkAsItem } from "./link-collection";
 import { encodeCategoryLink, relativeCategorySegments } from "../../content/tree-providers/tree-provider-link";
 import { getHostname } from "../../components/icons/favicon-cache";
 import { fpBasename } from "../../core/utils/file-path";
@@ -45,6 +45,10 @@ export class LinkTreeProvider implements ITreeProvider {
     ) {
         this.sourceUrl = sourceUrl;
         this.displayName = sourceUrl ? fpBasename(sourceUrl) : untranslated("Links");
+    }
+
+    get dragSourceId(): string {
+        return this.source.dragSourceId;
     }
 
     // =========================================================================
@@ -107,7 +111,7 @@ export class LinkTreeProvider implements ITreeProvider {
         }
         const link = data.links.find(l => l.href === path);
         if (link) {
-            return { exists: true, isDirectory: !!link.isDirectory };
+            return { exists: true, isDirectory: false };
         }
         return { exists: false, isDirectory: false };
     }
@@ -311,11 +315,11 @@ export class LinkTreeProvider implements ITreeProvider {
 
     private linkToItem(link: LinkItem): ILink {
         return {
-            ...link,
+            ...linkAsItem(link),
             title: link.title || link.href,
             category: link.category || "",
             tags: link.tags || [],
-            isDirectory: !!link.isDirectory,
+            isDirectory: false,
         };
     }
 }

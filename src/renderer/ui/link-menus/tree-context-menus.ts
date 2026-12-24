@@ -3,6 +3,7 @@ import { createLinkData } from "../../../shared/link-data";
 import { createOpenWithMenuItem, isOnDiskPath } from "./open-with-editor";
 import { t } from "../../../shared/i18n/t";
 import { fpIsAbsolute } from "../../core/utils/file-path";
+import { pointsToFolder } from "../../core/traits/linkTraits";
 
 /**
  * Register default context menu handlers for ILink items.
@@ -52,7 +53,7 @@ export function registerTreeContextMenuHandlers(): void {
         if (item.href.startsWith("http://") || item.href.startsWith("https://")) return;
         // `mneme:` and board-tree links are not paths on disk; only on-disk items get OS-level actions.
         const onDisk = isOnDiskPath(item.href);
-        if (item.isDirectory) {
+        if (pointsToFolder(item)) {
             // A category of a link collection ("Work") has no scheme either, but it is not an absolute path.
             if (!onDisk || !fpIsAbsolute(item.href)) return;
             event.items.push(
